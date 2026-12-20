@@ -3014,3 +3014,15 @@ peeking, a pager or dots, arrows), never a hidden gesture. The verdicts by place
 "Sideways swiping, by place"): try one card a game on the watch along's overview (the chips and the people row as one row, the next
 game peeking, a pager), yes on Scores' episodes and head to head's weeks and on the win or end card, keep the cast rail, the field, the
 score strip and the reveal as they are, no on the tabs, Home's hero, the Games sheet, Tonight and the bell.
+
+## 2026-12-19 · The game-type plan: the user's five answers
+
+The user (~11:20 PM, relayed by the main session), on the plan's "Open for the user" (docs/PLAN-game-types.md): "go with your picks on all
+five, keep going".
+
+1. **Sports (lane 6) run after the show lanes** for now, and beside them once the user upgrades the plan.
+2. **A champion plate on Home for a finished season stays until the next game on that show starts,** and the person can dismiss it.
+3. **"Ep 6" at the glance size** (a chip, a plate, a row, the bell, the push), "Episode 6" everywhere else (TV guides use "Ep").
+4. **Head to head's first read, as built:** this week's matchup while it plays, your place between episodes.
+5. **The watch along's top:** the user picks on lane 1's real renders of both (today's chips and row, decluttered, and the swipe
+   pager), as the plan says.

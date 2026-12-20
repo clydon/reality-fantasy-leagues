@@ -8,6 +8,8 @@ import { switchOn } from "./guard";
 import { lateMark, revealAcrossGroup } from "./late-join";
 import { markResultsSeen } from "./results-seen";
 import { seatMark } from "./shared-seats";
+import { notifyGameEnded } from "./push-events";
+import { after } from "next/server";
 
 // One member's "Reveal": they've now seen results through episode n in a league (StateLogic.SpoilerLogic). Forward
 // only. Classic's results-seen route and the new design's reveal (season-episodes.ts: one reveal per episode for
@@ -79,6 +81,18 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
     // Their other linked leagues; one they're catching up in follows only when in step (late-join.ts).
     await revealAcrossGroup(user.id, leagueId, before, n, false, skip);
   }
+
+  // Each of their games (this one and its linked games) that ended by what they've now seen says how it ended, once, in the bell (the
+  // game-type plan's end card at G: "You won Lineup League"). Never before their reveal: it would say who won the show.
+  if (n > (before ?? 0))
+    after(async () => {
+      const { rows: mine } = await pool.query<{ id: string }>(
+        `SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
+          WHERE l.id = $1 OR (l.group_id IS NOT NULL AND l.group_id = (SELECT group_id FROM leagues WHERE id = $1))`,
+        [leagueId, user.id]
+      );
+      for (const r of mine) await notifyGameEnded(user.id, r.id, n, false).catch((e) => console.error("[reveal] game ended:", e));
+    });
 
   if (before !== null && n > before) {
     const name = personName(user);

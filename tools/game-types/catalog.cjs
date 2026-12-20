@@ -256,9 +256,17 @@ const MODULES = [
   {
     id: 'claims', group: 'yours', name: 'Waivers (claims)',
     on: ['dial:extras.waivers.own=exclusive', 'dial:extras.waivers.own=shared'],
-    G: '"Claim: Ori · runs Thu"', C: 'Your claim and your place in the order', E: 'Everyone\'s claims after they run: who got whom', F: 'Waivers',
-    grandma: 'Who you asked for, and when you\'ll know.', lover: 'The order, every claim, what each bid.',
+    // The user, 2026-12-19 ~11:55 PM (relayed): "the waiver schedule and process still is confusing for Grandma and frankly me ... Im not
+    // confident if or when a waiver period is open and/or if I'm able to pickup players as they are eliminated and if the player pool is
+    // shared or exclusive." Its cold-read test: three questions answered without opening anything (`test`).
+    G: 'Open: "Waivers open · until Tue 8:00 PM"; owed: "Carter went home: pick a replacement"; claimed: "Claim: Ori · runs Thu"; closed: "Next waivers after Ep 6"',
+    C: 'The window drawn on the episode timeline she already knows (open from the episode to its close); when owed, "Carter went home: pick a replacement · 1 owed · 2 claims left", said only when it is true; your claim and your place in the order',
+    E: 'Who you can pick, shown not explained: exclusive, taken players greyed with their owner\'s face on them; shared, several faces on one player ("anyone can pick anyone"); everyone\'s claims after they run: who got whom',
+    F: 'Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result',
+    grandma: 'Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read.', lover: 'The order, every claim, what each bid, the window\'s every date.',
     s: V('--BBMM', '--MM--', '------', '------', '--PP--', '--BB--', '--PP--', '--MM--'),
+    test: ['Is a window open, and until when?', 'Can I replace someone who went home (how many owed, how many claims left)?', 'Is the pool shared or exclusive (taken players greyed with their owner\'s face; shared: several faces on one player)?'],
+    notes: ['Today\'s Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven\'t used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game\'s spec (private claims; a replacement owed to every holder), never one game\'s words. The waiver pages go to L2 and L3.'],
   },
   {
     id: 'point-why', group: 'yours', name: 'Why it scored',
@@ -266,6 +274,17 @@ const MODULES = [
     G: '"4.5 points · won immunity"', C: 'The points with their reason under a face', E: 'Each player\'s events or stat line with points ("2 TD · 84 yds")', F: 'Castaways / Players: the stat table',
     grandma: 'One reason in words.', lover: 'The full stat line, the scoring table.',
     s: V('--BBBP', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--PP--'),
+  },
+
+  {
+    // The user, 2026-12-19 ~11:30 PM (relayed): "while I was setting a lineup, it would be nice to see what individual players scored and
+    // separate there positive moments, neutrals, and negative as that will inform me on good game choices."
+    id: 'player-scoring', group: 'yours', name: "A player's scoring (for, neutral, against)",
+    on: ['dial:score.by=moments', 'dial:score.by=stats'],
+    G: 'On the lineup editor’s row: the last episode’s points split, "+4 · −1"', C: 'A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance', E: 'Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)', F: 'The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name',
+    grandma: 'The sign and the number first: green plus, red minus.', lover: 'Every moment and its points, by episode, one tap down; for and against over the season.',
+    s: V('--PPPM', '--MM--', '------', '--MM--', '------', '------', '------', '--MM--'),
+    notes: ['Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.'],
   },
 
   // ── What you answer ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -516,7 +535,7 @@ const FRAMES = [
 // the page in every state and every glance view at mid-season and the end; tier 3 every view at mid-season and the page in every
 // state. Every module appears in at least one witness (the check says which don't), so every module meets every view.
 const WITNESSES = [
-  { id: 'W1', tier: 1, lane: 'L2', base: 'fantasy', name: 'Weekly Lineup', why: "The couch's Lineup League; the most played", modules: ['lineup', 'bench-left', 'points-race', 'point-why', 'ownership'] },
+  { id: 'W1', tier: 1, lane: 'L2', base: 'fantasy', name: 'Weekly Lineup', why: "The couch's Lineup League; the most played", modules: ['lineup', 'bench-left', 'points-race', 'point-why', 'ownership', 'player-scoring'] },
   { id: 'W2', tier: 1, lane: 'L4', base: 'pool', name: 'Survival Pool', why: "The couch's Pool Party", modules: ['pool-pick', 'streak', 'used'] },
   { id: 'W3', tier: 1, lane: 'L3', base: 'outlast', name: 'Outlast (snake draft)', why: "The couch's Couch Cup", modules: ['draft-board', 'team-roster', 'points-race', 'season-calls', 'events'] },
   { id: 'W4', tier: 1, lane: 'L2', base: 'h2h', name: 'Head to head, five of us (a bye), playoffs', why: "The user's first ask; the sports Season league's shape", modules: ['head-to-head', 'lineup', 'bench-left', 'cut-line'] },

@@ -243,13 +243,15 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 
 ### Waivers (claims) (`claims`)
 
-- **G:** "Claim: Ori · runs Thu"
-- **C:** Your claim and your place in the order
-- **E:** Everyone's claims after they run: who got whom
-- **F:** Waivers
-- **Grandma:** Who you asked for, and when you'll know. **Data lover:** The order, every claim, what each bid.
+- **G:** Open: "Waivers open · until Tue 8:00 PM"; owed: "Carter went home: pick a replacement"; claimed: "Claim: Ori · runs Thu"; closed: "Next waivers after Ep 6"
+- **C:** The window drawn on the episode timeline she already knows (open from the episode to its close); when owed, "Carter went home: pick a replacement · 1 owed · 2 claims left", said only when it is true; your claim and your place in the order
+- **E:** Who you can pick, shown not explained: exclusive, taken players greyed with their owner's face on them; shared, several faces on one player ("anyone can pick anyone"); everyone's claims after they run: who got whom
+- **F:** Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result
+- **Grandma:** Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read. **Data lover:** The order, every claim, what each bid, the window's every date.
 - **Turned on by:** `dial:extras.waivers.own=exclusive`, `dial:extras.waivers.own=shared`
 - **Status** (before, draft, mid, final, end, archived): Game page `--BBMM`; Tonight's card `--MM--`; Watch along: chip + row `------`; Watch along: its door `------`; Games sheet row `--PP--`; Home plate + strip `--BB--`; Bell + push `--PP--`; Reveal's game slide `--MM--`
+- **Its cold-read test:** Is a window open, and until when? Can I replace someone who went home (how many owed, how many claims left)? Is the pool shared or exclusive (taken players greyed with their owner's face; shared: several faces on one player)?
+- Today's Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven't used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game's spec (private claims; a replacement owed to every holder), never one game's words. The waiver pages go to L2 and L3.
 
 ### Why it scored (`point-why`)
 
@@ -260,6 +262,17 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 - **Grandma:** One reason in words. **Data lover:** The full stat line, the scoring table.
 - **Turned on by:** `dial:score.by=moments`, `dial:score.by=stats`, `dial:score.by=answers`
 - **Status** (before, draft, mid, final, end, archived): Game page `--BBBP`; Tonight's card `--PP--`; Watch along: chip + row `--PP--`; Watch along: its door `--PP--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `--PP--`; Reveal's game slide `--PP--`
+
+### A player's scoring (for, neutral, against) (`player-scoring`)
+
+- **G:** On the lineup editor’s row: the last episode’s points split, "+4 · −1"
+- **C:** A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance
+- **E:** Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)
+- **F:** The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name
+- **Grandma:** The sign and the number first: green plus, red minus. **Data lover:** Every moment and its points, by episode, one tap down; for and against over the season.
+- **Turned on by:** `dial:score.by=moments`, `dial:score.by=stats`
+- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--MM--`; Watch along: chip + row `------`; Watch along: its door `--MM--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--MM--`
+- Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.
 
 ## What you answer
 
@@ -570,11 +583,11 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 
 | View | Before the start | The draft | Mid-season | The final | Won / ended | Archived |
 |---|---|---|---|---|---|---|
-| Game page | 12 / 5 / 0 / 12 | 2 / 1 / 0 / 0 | 16 / 21 / 1 / 4 | 15 / 19 / 1 / 8 | 11 / 16 / 0 / 15 | 0 / 17 / 0 / 25 |
-| Tonight's card | 0 / 0 / 0 / 20 | 0 / 0 / 0 / 2 | 0 / 22 / 3 / 15 | 0 / 21 / 2 / 18 | 0 / 16 / 0 / 5 | — |
+| Game page | 12 / 5 / 0 / 12 | 2 / 1 / 0 / 0 | 16 / 22 / 1 / 4 | 15 / 20 / 1 / 8 | 11 / 17 / 0 / 15 | 0 / 17 / 0 / 26 |
+| Tonight's card | 0 / 0 / 0 / 20 | 0 / 0 / 0 / 2 | 0 / 22 / 3 / 16 | 0 / 21 / 2 / 19 | 0 / 16 / 0 / 5 | — |
 | Watch along: chip + row | 0 / 0 / 0 / 19 | — | 7 / 5 / 0 / 26 | 5 / 7 / 0 / 27 | 0 / 0 / 0 / 22 | — |
-| Watch along: its door | 0 / 0 / 0 / 19 | — | 2 / 15 / 0 / 21 | 1 / 11 / 0 / 27 | 0 / 0 / 0 / 22 | — |
+| Watch along: its door | 0 / 0 / 0 / 19 | — | 2 / 15 / 0 / 22 | 1 / 11 / 0 / 28 | 0 / 0 / 0 / 22 | — |
 | Games sheet row | 0 / 11 / 0 / 11 | 0 / 2 / 0 / 1 | 0 / 23 / 0 / 11 | 0 / 20 / 0 / 15 | 0 / 16 / 0 / 8 | 0 / 17 / 0 / 7 |
 | Home plate + strip | 7 / 1 / 0 / 14 | 2 / 0 / 0 / 1 | 7 / 13 / 0 / 17 | 8 / 11 / 0 / 19 | 0 / 0 / 0 / 22 | — |
 | Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 0 / 13 / 0 / 22 | 0 / 11 / 0 / 25 | 0 / 0 / 0 / 22 | — |
-| Reveal's game slide | — | — | 5 / 7 / 0 / 27 | 7 / 6 / 0 / 27 | 3 / 3 / 0 / 15 | — |
+| Reveal's game slide | — | — | 5 / 7 / 0 / 28 | 7 / 6 / 0 / 28 | 3 / 3 / 0 / 15 | — |

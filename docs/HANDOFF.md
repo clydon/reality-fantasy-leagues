@@ -368,6 +368,22 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+**Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is
+included (or we ensure the bug doesn't exist in the redesign)". Each is a reusable check in scripts/dev-test that fails on master's
+behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs/PLAN-game-types.md):
+
+1. **Moves from Tonight run in place** (the user ~11:35 PM: saving a move opened from Tonight landed on the game page beside its
+   Reveal). A move opened from Tonight's strip, card or "N more" opens only its sheet; saving says "Saved" and opens the next due
+   move; after the last, back on Tonight with "All set"; a way out at every step; never a Reveal near the run. Check:
+   `scripts/dev-test/check-moves-run.js` (three due moves across three games as alex, a mis-tap and Back).
+2. **Reveal's wait** (the user ~11:40 PM: "Revealing..." with no motion, the other buttons live, and a blank gap before the cards).
+   Motion on the pressed control; everything else blocked and looking blocked; a double tap reveals once; the screen kept awake;
+   the first card the moment it's ready, no blank frame; a failure said in place, everything unlocked. Check:
+   `scripts/dev-test/check-reveal-wait.js` (a slow filmstrip from the press to the first card; a tap on Watch along during the wait
+   does nothing).
+
+Status: see the latest lane-1 session's entry below for which checks and fixes are in.
+
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
   (each route walked at 390, the three questions and a verdict a screen, the plainly wrong sports bits with file and line, the data
@@ -537,8 +553,13 @@ Newest first. The plan or archive section named holds the detail.
   swipes (~11:05 PM: "open to horizontal swipe scrolling if it's clear that that ability is there") judged by place (the catalog's
   SWIPE). No world brought up: the grid's examples are today's frames from sessions 9, 14, 16 and 17 (real pictures, 390). No long
   checks ran (planning: nothing scores differently).
-  **First, next session: lane 1 of the game-type plan** (the glance views and lifecycle cards; its seed is in the plan), after the
-  user's upgrade.
+  **Session 19, 2026-12-19: lane 1, part 1** (BACKLOG 576 says what's built and what's left). The composer
+  (src/lib/game/modules.ts, tests/modules.test.js), the shot tools (scripts/dev-test/game-types-world.js: a witness world at any of
+  the six states, `--held`; game-types-shots.js: every view at 390), every state's before frames, the design round
+  (design-round/l1-views-intent.md, -pfd.md, -shape.md), the watch along's layout A and its door, layout B behind `?wa=swipe` (dev
+  only), the held results words and the end line in the bell. The user's five answers, `player-scoring` and the waivers test are in
+  the catalog and decisions.md. No long checks: nothing scores differently. The release checklist above is part 2's first job.
+  **First, next session: lane 1, part 2** (BACKLOG 576, in its order), then L2.
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

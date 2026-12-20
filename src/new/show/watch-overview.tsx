@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
 import { CastFace, firstOf, whatOf } from "./live-view";
-import { gameLine, useGameChanges } from "./live-cards";
+import { useGameChanges } from "./live-cards";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -62,9 +63,6 @@ export function useChipChanges(games: Game[], sc: ScoreIt | null) {
   return { fresh: was.fresh, line: was.line };
 }
 
-const ord = (x: number) => (x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th"));
-// A tie is said in the row's words ("Tied with Jordan"), never "T1" on a chip (the cold read took it for "Team 1").
-const placeWord = (place: number) => `${place}${ord(place)}`;
 const num = (x: number) => String(Math.round(x * 10) / 10);
 
 /** The chosen chip as kept on this phone per season (a league's id or "calls"); `lensOf` reads it against the chips there are. */
@@ -112,8 +110,6 @@ export function Tag({ id, name, on = false, square = false }: { id: string; name
     </span>
   );
 }
-/** The game's own colour along a chip's foot: its name tag's colour, never a mark of yours or of a change. */
-const Foot = ({ id, name }: { id: string; name: string }) => <i aria-hidden className="absolute inset-x-1.5 bottom-0 h-[3px] rounded-t-[1px]" style={{ background: gameMark(id, name).color }} />;
 
 /**
  * Row 1: your games as chips, one connected strip (a tablist): the game's tag over your place, the chosen one lifted. One game is
@@ -123,6 +119,15 @@ const Foot = ({ id, name }: { id: string; name: string }) => <i aria-hidden clas
  */
 export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { games: Game[]; calls: { right: number; decided: number } | null; chosen: string | null; onChoose: (id: string) => void; fresh: Record<string, ChipChange>; waiting: boolean }) {
   const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : [])];
+  // Changed chips you haven't chosen since (the quiet dot): a change lands, its chip keeps the dot until you choose it.
+  // Kept as the chip changes do (useChipChanges): worked out in render when a change or the choice moves, never in an effect.
+  const freshKeys = Object.entries(fresh).map(([id, c]) => `${id}=${c.key}`).join("|");
+  const [dots, setDots] = useState<{ keys: string; chosen: string | null; ids: string[] }>({ keys: freshKeys, chosen, ids: [] });
+  if (dots.keys !== freshKeys || dots.chosen !== chosen) {
+    const landed = freshKeys && dots.keys !== freshKeys ? freshKeys.split("|").map((x) => x.split("=")[0]) : [];
+    setDots({ keys: freshKeys, chosen, ids: [...new Set([...dots.ids, ...landed])].filter((id) => id !== chosen) });
+  }
+  const unseen = new Set(dots.ids);
   const box = useRef<HTMLDivElement>(null);
   // The chosen chip in view on open (at 8 games the strip scrolls).
   useEffect(() => {
@@ -141,17 +146,25 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
     const me = g.rows.find((r) => r.you) ?? null;
     const ch = fresh[g.leagueId];
     const on = chosen === g.leagueId;
-    const place = me ? placeWord(me.place) : "–";
-    const label = `${g.name}, ${me ? `${place} of ${g.rows.length}` : `${g.rows.length} playing`}${ch?.plus ? `, up ${ch.plus.replace(/^\+/, "")} tonight` : ""}`;
+    // The lead's chip form over the season at your moment (the game-type plan: "2nd", "2 lives", "New", "Won"), never tonight's alone.
+    const form = chipForm(g);
+    const label = `${g.name}, ${g.life?.line ?? g.lead.line}${ch?.plus ? `, up ${ch.plus.replace(/^\+/, "")} tonight` : ""}`;
     const rise = ch?.plus ? (
       <small key={ch.key} aria-hidden data-wa-plus className="type-num pointer-events-none absolute right-1 top-0.5 text-[12px] leading-none text-good motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:6px]">
         {ch.plus}
       </small>
     ) : null;
-    const foot = null;
-    const numeral = (
-      <b key={ch?.key ?? "at-rest"} className={`type-num leading-none ${me ? "" : "text-muted-foreground"} ${ch ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : ""} ${wide ? "text-[22px]" : "text-[20px]"}`}>
-        {place}
+    // A change you haven't looked at keeps a quiet dot until you choose its chip (the user: "dot yes, no buzz").
+    const foot = unseen.has(g.leagueId) && !on ? <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" /> : null;
+    const roll = ch ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : "";
+    const numeral = form.word ? (
+      <b key={ch?.key ?? "at-rest"} className={`type-caption leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-[15px]`}>
+        {form.word}
+      </b>
+    ) : (
+      <b key={ch?.key ?? "at-rest"} className={`flex items-baseline gap-0.5 leading-none ${roll}`}>
+        <span className={`type-num ${me ? "" : "text-muted-foreground"} ${wide ? "text-[22px]" : "text-[20px]"}`}>{form.num}</span>
+        {form.unit && <small className="text-[11px] font-bold text-muted-foreground">{form.unit}</small>}
       </b>
     );
     if (wide)
@@ -169,10 +182,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         >
           <i aria-hidden className="size-[9px] flex-none rounded-[1px]" style={{ background: gameMark(g.leagueId, g.name).color }} />
           <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{g.name}</b>
-          <span className="flex flex-none items-baseline gap-1">
-            {numeral}
-            {me && <small className="text-[12.5px] text-muted-foreground">of {g.rows.length}</small>}
-          </span>
+          <span className="flex flex-none items-baseline gap-1">{numeral}</span>
           {rise}
           {foot}
         </button>
@@ -189,10 +199,10 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         onClick={() => onChoose(g.leagueId)}
         className={`nd-press relative flex h-12 min-w-11 flex-1 basis-0 snap-start flex-col items-center justify-center gap-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
       >
-        <Tag id={g.leagueId} name={g.name} on={on} />
+        <Tag id={g.leagueId} name={g.name} on={on} square />
         {numeral}
         {rise}
-        <Foot id={g.leagueId} name={g.name} />
+        {foot}
       </button>
     );
   };
@@ -234,9 +244,10 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
   );
 }
 
-/** One of yours in the row: the face (a 2 px white rule along its top: yours; green once it came true), the first name, a second line. */
+/** One of yours in the row: the face (a green rule along its top once it came true; the whole row is yours, so no rule otherwise), the
+ *  first name, a second line. */
 function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: string; sc: ScoreIt; second: React.ReactNode; tone?: "rest" | "out" | "gone" | "right" | "wrong"; onOpen: () => void; label: string }) {
-  const rule = tone === "right" ? "bg-good" : tone === "out" || tone === "gone" ? "bg-transparent" : "bg-foreground";
+  const rule = tone === "right" ? "bg-good" : "bg-transparent";
   return (
     <button type="button" data-wa-person={name} aria-label={label} onClick={onOpen} className={`nd-press relative flex h-11 flex-none items-center gap-1.5 pr-1 text-left ${tone === "wrong" ? "opacity-55" : ""}`}>
       <span className={`relative ${tone === "out" || tone === "gone" ? "grayscale" : ""}`}>
@@ -250,6 +261,20 @@ function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: stri
     </button>
   );
 }
+
+/** A chip's form (the game-type plan's chip form): a place ("2nd"), a number with its unit ("2 lives"), or a word ("New", "Won",
+ *  "Starts"). The finale keeps the place on the chip; the row says "Finale". */
+export function chipForm(g: Pick<Game, "lead" | "life">): { word: string | null; num: string; unit: string; tone: "ink" | "good" | "muted" } {
+  const life = g.life && g.life.state !== "final" ? g.life : null;
+  const form = (life?.chip || g.lead.chip || "–").trim();
+  const tone = form === "Won" ? "good" : form === "Out" || form === "Starts" ? "muted" : "ink";
+  const m = /^(\d+(?:\.\d+)?)(st|nd|rd|th)?(?: (.+))?$/.exec(form);
+  if (!m) return { word: form, num: "", unit: "", tone };
+  return { word: null, num: m[2] ? `${m[1]}${m[2]}` : m[1], unit: m[3] ?? "", tone };
+}
+
+/** The row's fact (the lead's words less the place, which the chip says), or the lifecycle's line. Never "N playing". */
+export const factOf = (g: Pick<Game, "lead" | "life">) => g.life?.line ?? g.lead.fact;
 
 /** Words for where you stand against the nearest seat ("level with Jordan", "1.5 ahead of Riley", "2 behind Jordan"). */
 export function gapWords(g: Game): string | null {
@@ -269,7 +294,7 @@ export function gapWords(g: Game): string | null {
  * tonight's calls with how each came out. The kicker is the game's name and one fact (never the place: the chip has it). The door at
  * the end opens the game's card in the top.
  */
-export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
+export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, card = false }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void; cap?: number; card?: boolean }) {
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
@@ -326,7 +351,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
     door = `Open ${game.name}`;
     if (sc && me && pic?.kind === "lineup") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
-      kicker = gapWords(game) ?? `${game.rows.length} playing`;
+      kicker = factOf(game);
       // In the cast's order all night (PFD R4: the row reordered after a score).
       const castAt = (name: string) => {
         const i = sc.cast.findIndex((c) => c.name === name);
@@ -362,7 +387,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
         );
     } else if (sc && me && pic?.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
-      kicker = mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `all ${mine.team.length} out`) : game.name;
+      kicker = game.life ? game.life.line : [mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null, game.lead.fact].filter(Boolean).join(" · ");
       people = (mine?.team ?? []).map((f) => {
         const tonight = f.outEp === n;
         const gone = f.outEp != null && !tonight;
@@ -382,7 +407,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
       const mine = pic.picks.find((p) => p.playerId === me.playerId);
       const best = Math.max(0, ...pic.picks.filter((p) => p.playerId !== me.playerId).map((p) => p.streak));
       const leader = game.rows.find((r) => !r.you && pic.picks.find((p) => p.playerId === r.playerId)?.streak === best);
-      kicker = mine?.out ? `Run ended at ${mine.streak}` : [`${mine?.streak ?? 0} in a row`, leader && best ? `${leader.name.split(" ")[0]} has ${best}` : null].filter(Boolean).join(" · ");
+      kicker = game.life ? game.life.line : mine?.out ? `Run ended at ${mine.streak}${leader && best ? ` · ${leader.name.split(" ")[0]} has ${best}` : ""}` : factOf(game);
       people = mine?.castaway
         ? [
             <Person
@@ -401,15 +426,21 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
             </span>,
           ];
     } else {
-      kicker = gameLine(game, sc, n).fact;
+      kicker = factOf(game);
     }
   }
+  // A swipe card (layout B) holds what fits with no sideways scroll of its own: three people, then "+2" opening the door.
+  const over = cap != null && people.length > cap ? people.length - cap : 0;
+  if (over) people = [...people.slice(0, cap), <button key="more" type="button" onClick={onDoor} className="nd-press flex h-11 flex-none items-center"><span className="rounded-[2px] bg-background/60 px-1.5 py-[3px] text-[10.5px] font-extrabold uppercase text-muted-foreground">+{over}</span></button>];
   return (
-    <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role={card ? undefined : "tabpanel"} aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
-        <small className="block truncate text-[11px] font-extrabold uppercase leading-none tracking-[0.08em] text-muted-foreground">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</small>
+        <small className="flex min-w-0 items-center gap-1.5 truncate text-[12.5px] font-medium leading-none text-muted-foreground">
+          {card && game && <Tag id={game.leagueId} name={game.name} square />}
+          <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
+        </small>
         {people.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className={`-mb-1.5 -mt-0.5 flex min-w-0 gap-2 pr-2 ${card ? "overflow-hidden" : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}`} style={card ? undefined : { maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {people}
           </div>
         )}
@@ -417,6 +448,57 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
       <button type="button" data-wa-door={calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
+    </div>
+  );
+}
+
+/** The swipe try's switch (`?wa=swipe`), in development only until the user picks a layout. */
+export function useSwipeTry(): boolean {
+  const on = useSearchParams().get("wa") === "swipe";
+  return process.env.NODE_ENV !== "production" && on;
+}
+
+/**
+ * Layout B, the swipe pager (the game-type plan's swipe "try", docs/design-round/l1-views-shape.md; dev-only behind `?wa=swipe` until the
+ * user picks): under the chips (its pager), one card a game in the chips' order, Calls last, the next card's first 20 px peeking. A
+ * swipe settles on a card and chooses its chip; a chip tapped scrolls the track to its card. Cards not shown are inert.
+ */
+export function SwipeTrack({ ids, chosen, onChoose, card }: { ids: string[]; chosen: string | null; onChoose: (id: string) => void; card: (id: string) => React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const settling = useRef(false);
+  const at = Math.max(0, ids.indexOf(chosen ?? ""));
+  // A chip tapped: the track goes to its card (instant under reduced motion).
+  useEffect(() => {
+    const el = box.current;
+    const to = el?.children[at] as HTMLElement | undefined;
+    if (!el || !to || Math.abs(el.scrollLeft - to.offsetLeft) < 4) return;
+    settling.current = true;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: to.offsetLeft, behavior: calm ? "auto" : "smooth" });
+    const t = window.setTimeout(() => (settling.current = false), calm ? 50 : 400);
+    return () => window.clearTimeout(t);
+  }, [at]);
+  // A swipe settled: its card's chip is chosen.
+  const onScroll = () => {
+    const el = box.current;
+    if (!el || settling.current) return;
+    window.clearTimeout(Number(el.dataset.t));
+    el.dataset.t = String(
+      window.setTimeout(() => {
+        const kids = [...el.children] as HTMLElement[];
+        const near = kids.reduce((b, k, i) => (Math.abs(k.offsetLeft - el.scrollLeft) < Math.abs(kids[b].offsetLeft - el.scrollLeft) ? i : b), 0);
+        if (ids[near] && ids[near] !== chosen) onChoose(ids[near]);
+      }, 120)
+    );
+  };
+  return (
+    <div ref={box} data-wa-swipe={ids.length} role="tabpanel" onScroll={onScroll} className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {ids.map((id, i) => (
+        <div key={id} data-wa-swipe-card={id} inert={i !== at} className="w-[calc(100%-28px)] flex-none snap-start rounded-[3px] bg-secondary">
+          {card(id)}
+        </div>
+      ))}
+      <i aria-hidden className="w-5 flex-none" />
     </div>
   );
 }

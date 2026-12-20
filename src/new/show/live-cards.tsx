@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Info } from "lucide-react";
+import { Avatar } from "../ui/bars";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
@@ -78,7 +78,9 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
   const near = pic?.kind === "lineup";
   const team = pic?.kind === "team" ? pic.players : null;
   const [vsId, setVsId] = useState<string | null>(null);
-  const shown = near ? nearOf(rows) : windowOf(rows);
+  // The season at your moment (the game-type plan: one place a game, never tonight's alone); a lineup's night is its compare below.
+  const season = game.season.length ? game.season : rows;
+  const shown = near ? nearOf(season) : windowOf(rows);
   // Where each row was: a row that moves slides to its new place first, then its bar and number move (move, bar, number).
   const was = useRef(new Map<string, number>());
   const [moving, setMoving] = useState(false);
@@ -94,40 +96,19 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
     return () => clearTimeout(t);
   }, [order]);
   const above = me ? rows.filter((r) => r.total > me.total).at(-1) : null;
-  const below = me ? rows.find((r) => r.total < me.total) : null;
-  const level = me ? rows.filter((r) => !r.you && r.total === me.total) : [];
-  const gap = !me ? "" : above ? `${fmt(above.total - me.total)} behind ${above.name}` : level.length ? `level with ${level[0].name}` : below ? `${fmt(me.total - below.total)} ahead of ${below.name}` : "";
   const unit = game.measure === "pts" ? "" : ` ${game.measure}`;
-  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
-  // A pool's card says your streak and the best of the rest's.
+  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
   const picks = pic?.kind === "picks" ? pic.picks : null;
-  const myStreak = picks?.find((p) => p.playerId === me?.playerId)?.streak ?? 0;
-  const best = picks ? [...picks].filter((p) => p.playerId !== me?.playerId).sort((a, b) => b.streak - a.streak)[0] : null;
-  const bestName = best ? rows.find((r) => r.playerId === best.playerId)?.name : null;
-  const mine = team?.find((p) => p.playerId === me?.playerId) ?? null;
-  const standing = mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : gap;
-  const line = picks ? `${myStreak} in a row${best && bestName ? ` · ${bestName} has ${best.streak}` : ""}` : team ? standing : gap;
   return (
     <section data-game-card={game.leagueId} className="rounded-[12px] bg-card p-4">
       <header className="flex items-center gap-2">
         <b className="min-w-0 truncate text-[15.5px]">{game.name}</b>
         {fold.just && <JustNow />}
-        <span className="ml-auto flex flex-none items-center gap-1 rounded-[4px] px-2 py-[3px] text-[11.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-muted-foreground/60" title="A draft from tonight's results you can see. Research's results replace it.">
+        <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
           Early
-          <Info className="size-3.5" aria-hidden />
         </span>
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
-      {me && (
-        <div className="mt-1.5 flex items-end gap-2">
-          <span className="type-num text-[44px] leading-[.9]" data-game-place={me.place}>
-            {me.place}
-            <sup className="text-[20px]">{ord(me.place)}</sup>
-          </span>
-          <span className="pb-1 text-[15px] text-muted-foreground">of {rows.length}</span>
-          <span className="ml-auto truncate pb-1 text-[14px] text-muted-foreground">{line}</span>
-        </div>
-      )}
       {picks && sc ? (
         <Picks picks={picks} rows={rows} sc={sc} onFace={onFace} />
       ) : team && sc ? (
@@ -145,12 +126,9 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
             style={{ top: i * ROW, height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
           >
             <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
-            <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "var(--secondary)" : r.color, color: r.you ? "var(--foreground)" : undefined, boxShadow: r.you ? "inset 0 0 0 1.5px var(--foreground)" : undefined }}>
-              {r.you ? "Y" : r.name[0]?.toUpperCase()}
-            </span>
+            <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
             <span className={`flex min-w-0 items-center gap-1.5 text-[15px] ${r.you ? "font-extrabold" : ""}`}>
               <span className="truncate">{r.you ? "You" : r.name}</span>
-              {vs?.playerId === r.playerId && <b className="flex-none rounded-full bg-foreground px-1.5 text-[11.5px] font-extrabold leading-[18px] text-background">VS</b>}
             </span>
             {pic?.kind === "team" ? (
               <span className={`text-right text-[14px] font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
@@ -170,7 +148,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         ))}
       </ol>
       )}
-      {near && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare lineups</p>}
+      {near && <p className="mt-3 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Compare with someone: tap their row</p>}
       {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
   );
@@ -207,14 +185,12 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
   return (
     <div data-compare={vs.name} className="mt-3">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="flex items-baseline gap-2">
-          <b className="text-[15px]">Yours</b>
-          <span className="type-num text-[34px] leading-none">{pts(total(mine), whole)}</span>
+        {/* Two heads, no "vs" (the game-type plan: no codes): "Your lineup · 0" and "Jordan's lineup · 0". */}
+        <span className="flex items-baseline gap-1.5 text-[13px] font-semibold">
+          Your lineup ·<span className="type-num text-[15px]">{fmt(total(mine))}</span>
         </span>
-        <span className="text-[15px] font-bold text-muted-foreground">vs</span>
-        <span className="flex items-baseline gap-2">
-          <span className="type-num text-[34px] leading-none">{pts(total(theirs), whole)}</span>
-          <b className="max-w-[110px] truncate text-[15px]">{vs.name}&apos;s</b>
+        <span className="flex min-w-0 items-baseline gap-1.5 text-[13px] font-semibold">
+          <span className="max-w-[120px] truncate">{vs.name}&apos;s lineup</span> ·<span className="type-num text-[15px]">{fmt(total(theirs))}</span>
         </span>
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
@@ -268,9 +244,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
           >
             <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
               <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
-              <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "var(--secondary)" : r.color, color: r.you ? "var(--foreground)" : undefined, boxShadow: r.you ? "inset 0 0 0 1.5px var(--foreground)" : undefined }}>
-                {r.you ? "Y" : r.name[0]?.toUpperCase()}
-              </span>
+              <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
               <b className={`truncate text-[15px] ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
               <span className={`text-right text-[15px] tabular-nums ${r.you ? "font-extrabold" : ""}`}>
                 <Count value={r.total} delay={300} />
@@ -338,9 +312,7 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
                 <small className={`block truncate text-[14px] ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : r.you ? "your pick" : `${r.name}'s pick`}</small>
               </span>
               <span className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 ${r.you ? "bg-[#121018]/15" : "bg-background/40"}`}>
-                <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#ffffff" : r.color }}>
-                  {r.you ? "Y" : r.name[0]?.toUpperCase()}
-                </span>
+                <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                 <b className="text-[16px] tabular-nums">{p.out ? 0 : p.streak}</b>
               </span>
               </button>

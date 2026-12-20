@@ -1,0 +1,201 @@
+// Dev-only: every view a game appears in, at phone size, for a witness world at a lifecycle state (game-types-world.js), so the
+// game-type plan's lanes (docs/PLAN-game-types.md) judge each module on every view, the small glance views as weighted as the page:
+//   home      Home's first view (the plate and the strip)        games     Home's Games sheet (each game's row)
+//   bell      the bell's lines                                    tonight   the show's Tonight (its games' cards), first view and down
+//   open-W1   Tonight's Lineup League card opened (the expander)  page-W1.. each witness's game page (W1 lineup, W2 pool, W3 Outlast)
+//   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
+//   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
+//   reveal    the reveal (when one is waiting: --held), its first game slides
+// Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
+// (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
+//
+//   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...]
+//        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390]
+//
+// Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
+// or a door and never makes a move. zt people only; the frames are private (.ui-atlas is ignored), never committed.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { open, BASE } = require("./browser");
+const { overlapsIn } = require("./overlaps");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+const LABEL = arg("label", "now");
+const WHO = arg("who", "alex,casey,sam").split(",");
+const W = Number(arg("width", "390"));
+const H = 844;
+const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
+const ALL = ["home", "games", "bell", "tonight", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
+const VIEWS = arg("views", ALL.join(",")).split(",");
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup" };
+
+const settle = (p, ms = 1200) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
+const draft = WORLD.state === "draft" && WORLD.draft;
+const seasonId = draft ? WORLD.draft.seasonId : WORLD.seasonId;
+const show = `/show/${seasonId}`;
+const league = (w) => (draft ? { W1: WORLD.draft.leagues.lineup, W3: WORLD.draft.leagues.outlast }[w] : WORLD.leagues[w]);
+
+async function goto(p, url) {
+  await p.goto(BASE + url, { waitUntil: "load" });
+  await p.locator("main, [data-game-page], [data-top-start]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await settle(p, 1500);
+}
+
+/** The words in the first phone view. */
+const firstView = (p) =>
+  p.evaluate(() => {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.textContent.replace(/\s+/g, " ").trim();
+      const el = n.parentElement;
+      if (!t || !el || el.closest("[aria-hidden=true],.sr-only")) continue;
+      if (el.checkVisibility && !el.checkVisibility()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      const b = r.getBoundingClientRect();
+      if (b.width && b.height && b.bottom > 0 && b.top < innerHeight) out.push(t);
+    }
+    return out.join(" · ");
+  });
+
+
+// The watch along opens on an episode that has aired: the next one (results are through WORLD.through) is put on air an hour ago
+// for the watch along's views and put back after (as the walker's route l does), and the person is back in at 14:00 of it.
+const EP = WORLD.through + 1;
+let schedule = null;
+async function aired(on) {
+  const { Pool } = require("pg");
+  const DB = process.env.AUTH_DATABASE_URL || "";
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+  const pool = new Pool({ connectionString: DB });
+  try {
+    if (!schedule) schedule = (await pool.query("SELECT premiere_date::text AS d, air_time::text AS t FROM show_seasons WHERE id = $1", [seasonId])).rows[0];
+    if (!on) await pool.query("UPDATE show_seasons SET premiere_date = $2::date, air_time = $3::time WHERE id = $1", [seasonId, schedule.d, schedule.t]);
+    else
+      await pool.query(
+        "UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '60 minutes')::date - $2::int, air_time = ((now() AT TIME ZONE air_tz) - interval '60 minutes')::time WHERE id = $1",
+        [seasonId, 7 * (EP - 1)]
+      );
+  } finally {
+    await pool.end();
+  }
+}
+async function watchIn(p, extra = "") {
+  if (EP > 13) return "none";
+  if (!schedule) await aired(true);
+  if (!p.url().startsWith(BASE)) await goto(p, show);
+  await p.evaluate(({ k, at }) => localStorage.setItem(k, JSON.stringify({ at, mode: "stream", savedAt: Date.now() - 60_000 })), { k: `gys-watch:${seasonId}:${EP}`, at: 14 * 60_000 });
+  await goto(p, `${show}/tonight?page=watch&ep=${EP}${extra}`);
+  const start = p.locator("[data-start=pick] button[type=submit], [data-start=carry]").first();
+  if (await tap(start)) {
+    await p.request.delete(`${BASE}/api/seasons/${seasonId}/lock-in`, { data: { episode: EP } }).catch(() => {});
+  }
+  await settle(p, 6000);
+}
+
+/** A tap that gives up quickly (a disabled or missing control costs seconds, not Playwright's half minute); false when not taken. */
+async function tap(loc) {
+  if (!(await loc.count())) return false;
+  return loc.click({ timeout: 4000 }).then(() => true, () => false);
+}
+
+/** Each view: how to get there from a fresh page; `whole` also shoots the page scrolled through. */
+const STEPS = {
+  home: { whole: true, go: (p) => goto(p, "/home") },
+  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
+  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
+  tonight: { whole: true, go: (p) => goto(p, show) },
+  "open-W1": {
+    go: async (p) => {
+      await goto(p, show);
+      const card = p.locator(`[data-glance-row="${league("W1")}"]`).first();
+      if (await card.count()) {
+        await card.scrollIntoViewIfNeeded();
+        if (!(await tap(card.locator("[data-board-toggle]:not([disabled])").first()))) return "none";
+        await settle(p, 1200);
+        await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await p.evaluate(() => scrollBy(0, -60));
+      }
+    },
+  },
+  ...Object.fromEntries(["W1", "W2", "W3"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  wa: { go: (p) => watchIn(p) },
+  swipe: { go: (p) => watchIn(p, "&wa=swipe") },
+  ...Object.fromEntries(
+    ["W1", "W2", "W3"].map((w) => [
+      `door-${w}`,
+      {
+        go: async (p) => {
+          await watchIn(p);
+          const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
+          if (!(await chip.count())) return "none";
+          await tap(chip);
+          await p.waitForTimeout(500);
+          if (!(await tap(p.locator("[data-wa-door]").first()))) return "none";
+          await settle(p, 1500);
+        },
+      },
+    ])
+  ),
+  reveal: {
+    go: async (p) => {
+      // The latest results' reveal (a replay when it's been seen), past its first beat to the games.
+      await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
+      await settle(p, 2500);
+    },
+  },
+};
+
+(async () => {
+  const record = {};
+  for (const who of WHO) {
+    const user = draft ? `zt_dr_${who}` : `zt_nd_${who}`;
+    const dir = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-${who}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const b = await open({ user, pass: "zt-pass-12345", width: W, height: H });
+    const p = b.page;
+    await p.context().addInitScript(() => {
+      try {
+        localStorage.setItem("gys_tour", "off");
+      } catch {}
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      });
+    });
+    await p.context().addCookies([{ name: "gys_tour", value: "off", url: BASE }]).catch(() => {});
+    for (const view of VIEWS) {
+      const step = STEPS[view];
+      if (!step) continue;
+      const t0 = Date.now();
+      try {
+        const r = await step.go(p);
+        if (r === "none") {
+          record[`${who}/${view}`] = { none: true };
+          continue;
+        }
+        await p.screenshot({ path: path.join(dir, `${view}.png`) });
+        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
+        record[`${who}/${view}`] = { words: await firstView(p), over: await overlapsIn(p, H).catch(() => []), ms: Date.now() - t0 };
+      } catch (e) {
+        record[`${who}/${view}`] = { error: String(e.message || e).split("\n")[0] };
+      }
+    }
+    await b.close();
+    if (schedule) {
+      await aired(false);
+      schedule = null;
+    }
+    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
+  }
+  const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
+  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

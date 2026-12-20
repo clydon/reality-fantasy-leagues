@@ -1,0 +1,469 @@
+import type { MainBlock } from "./game-page/grammar";
+import type { GamePage } from "./game-page/compile";
+import { GLANCE, type GlanceDesign, type GlanceM } from "./glance";
+import type { GameView } from "./game-view";
+import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
+
+// The game-type plan's composer (docs/PLAN-game-types.md, "The approach"; the catalog: docs/design-round/game-types-catalog.md, from
+// tools/game-types/catalog.cjs). A game is drawn from modules, each modifier that changes what a player wants to see turning one on,
+// at four sizes: G the glance line (a chip, the plate, the strip, the bell, the push), C the card (Tonight's closed card, the Games
+// row, the watch along's row), E the expander (Tonight opened, the watch along's door, Scores) and F the full tab. `modulesOf` picks a
+// game's modules from its compiled page and its lifecycle state: the lead (from how it ranks), yours, the answers or moments, the
+// marks and the lifecycle card. Every view fills its slots from that list in one precedence: the move when due, then the lifecycle
+// card, then the lead, then yours, then one mark. GLANCE and NIGHT_ROWS are the lead's C (`leadDesign`): what the built modules draw
+// is unchanged. The words every view says a game in live here too, one grammar for all of them (`leadWords`, `lifeWords`,
+// `heldWords`), so Tonight, the watch along, the Games sheet, Home, the bell and the reveal never say the same thing four ways.
+// Pure: no React, no fetching; the server's reads (live-games.ts, the bell's lines) call it too. tests/modules.test.js checks the
+// ids against the catalog and the words against the catalog's rules.
+
+export type ModuleId =
+  // How you win (one leads every game).
+  | "points-race" | "streak" | "still-in" | "head-to-head" | "categories" | "weeks-won" | "race" | "co-op" | "worth" | "objectives" | "stages" | "teams"
+  // What you hold.
+  | "lineup" | "bench-left" | "best-ball" | "team-roster" | "fresh-picks" | "pool-pick" | "draft-board" | "budget" | "claims" | "point-why" | "player-scoring"
+  // What you answer.
+  | "answers" | "live-calls" | "stakes" | "bracket" | "live-line" | "slate" | "bank" | "payoff" | "season-calls" | "trivia"
+  // Cards, boards and events.
+  | "bingo" | "squares" | "events"
+  // Marks on others.
+  | "captain" | "multipliers" | "cut-line" | "group-slots" | "ownership" | "extras" | "used"
+  // Lifecycle cards.
+  | "before-start" | "draft-card" | "finale-card" | "end-card" | "archived";
+
+export type ModuleGroup = "lead" | "yours" | "answers" | "moments" | "marks" | "life";
+export type Size = "G" | "C" | "E" | "F";
+/** A game's lifecycle, as the person looking at it has seen it: not started, its draft, mid-season, the finale next, won or ended,
+ *  archived. */
+export type LifeState = "before" | "draft" | "mid" | "final" | "end" | "archived";
+export type ViewId = "page" | "tonight" | "wa" | "door" | "games" | "home" | "bell" | "reveal";
+
+/**
+ * A module: its group, and what draws it at each size on the redesign branch today (a component or function), or null where the
+ * catalog designs it and nothing draws it yet (a lane fills it in when it builds that size). A `Record`, so a module without its four
+ * sizes doesn't compile; tests/modules.test.js checks the ids are the catalog's.
+ */
+export interface ModuleDef {
+  group: ModuleGroup;
+  sizes: Record<Size, string | null>;
+}
+
+const at = (G: string | null, C: string | null, E: string | null, F: string | null): Record<Size, string | null> => ({ G, C, E, F });
+
+export const MODULES: Record<ModuleId, ModuleDef> = {
+  "points-race": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail", "board.tsx Open (the rail and everyone)", "league-page.tsx Standings (bars, grid); league-moments.tsx the Final's line") },
+  streak: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (streak)", null, "league-page.tsx Standings (the ladder)") },
+  "still-in": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (hearts)", null, "league-page.tsx Standings (hearts)") },
+  "head-to-head": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Pair", "board.tsx Open (matchups)", "league-page.tsx Matchup") },
+  categories: { group: "lead", sizes: at("modules.ts leadWords", null, null, null) },
+  "weeks-won": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Tally", null, "league-page.tsx Standings") },
+  race: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (the finish)", null, "league-page.tsx Standings") },
+  "co-op": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Hearts", null, "league-page.tsx The couch") },
+  worth: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (worth)", null, null) },
+  objectives: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail", null, "league-page.tsx Standings") },
+  stages: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (the overall)", null, "score-stages.tsx") },
+  teams: { group: "lead", sizes: at(null, null, null, "league-page.tsx Standings (teams)") },
+  lineup: { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", "night.tsx the open card", "league-page.tsx My team") },
+  "bench-left": { group: "yours", sizes: at(null, null, null, "league-page.tsx Scores (yours)") },
+  "best-ball": { group: "yours", sizes: at(null, "board.tsx Faces", null, "league-page.tsx My team") },
+  "team-roster": { group: "yours", sizes: at("watch-overview.tsx YoursRow", "board.tsx Faces", null, "league-page.tsx My team") },
+  "fresh-picks": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My picks") },
+  "pool-pick": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My pick") },
+  "draft-board": { group: "yours", sizes: at(null, null, null, "league-moments.tsx DraftBoard (while it's on)") },
+  budget: { group: "yours", sizes: at(null, null, null, "league-moments.tsx the board's prices") },
+  claims: { group: "yours", sizes: at(null, null, null, "waivers.tsx") },
+  "point-why": { group: "yours", sizes: at(null, null, "game-sheets.tsx the person sheet", "league-page.tsx Castaways") },
+  // The user's ask of 2026-12-19 ~11:30 PM: each player's points split into scored-for, neutral and against (lane 2 builds it).
+  "player-scoring": { group: "yours", sizes: at(null, null, null, "cast-sheet.tsx the person's sheet (moments as words, no points)") },
+  answers: { group: "answers", sizes: at("glance.ts nowOf", "board.tsx Rail", null, "league-page.tsx My answers") },
+  "live-calls": { group: "answers", sizes: at("watch-overview.tsx GameChips (Calls)", "watch-overview.tsx YoursRow (calls)", "calls.tsx", "calls.tsx") },
+  stakes: { group: "answers", sizes: at(null, null, null, "league-page.tsx My answers") },
+  bracket: { group: "answers", sizes: at(null, null, null, null) },
+  "live-line": { group: "answers", sizes: at(null, null, null, "sports watch-yours.tsx") },
+  slate: { group: "answers", sizes: at(null, null, null, "sports week page") },
+  bank: { group: "answers", sizes: at("glance.ts nowOf", null, null, "league-page.tsx My bets") },
+  payoff: { group: "answers", sizes: at(null, null, null, "rule-text.tsx") },
+  "season-calls": { group: "answers", sizes: at(null, null, null, "league-moments.tsx FinalePanel") },
+  trivia: { group: "answers", sizes: at(null, null, null, "trivia.tsx") },
+  bingo: { group: "moments", sizes: at("glance.ts nowOf", "board.tsx Rail (lines)", null, "bingo.tsx") },
+  squares: { group: "moments", sizes: at(null, null, null, null) },
+  events: { group: "moments", sizes: at(null, null, null, "league-page.tsx header chips") },
+  captain: { group: "marks", sizes: at(null, null, null, "league-page.tsx My team") },
+  multipliers: { group: "marks", sizes: at(null, null, null, "league-page.tsx header chip") },
+  "cut-line": { group: "marks", sizes: at("glance.ts standing", "board.tsx Rail (the cut)", null, "league-page.tsx Standings") },
+  "group-slots": { group: "marks", sizes: at(null, null, null, "lineup-sheet.tsx") },
+  ownership: { group: "marks", sizes: at(null, null, null, "league-page.tsx Castaways") },
+  extras: { group: "marks", sizes: at(null, null, null, "league-page.tsx My pick") },
+  used: { group: "marks", sizes: at(null, "board.tsx Faces", null, "league-page.tsx My pick") },
+  "before-start": { group: "life", sizes: at("modules.ts lifeWords", "modules.ts lifeWords", null, "league-page.tsx the first look") },
+  "draft-card": { group: "life", sizes: at("modules.ts lifeWords", "modules.ts lifeWords", null, "league-moments.tsx Draft") },
+  "finale-card": { group: "life", sizes: at("modules.ts lifeWords", "modules.ts lifeWords", null, "league-moments.tsx FinalePanel") },
+  "end-card": { group: "life", sizes: at("modules.ts lifeWords", "modules.ts lifeWords", null, "league-moments.tsx the Final tab") },
+  archived: { group: "life", sizes: at("modules.ts lifeWords", "modules.ts lifeWords", null, "league-moments.tsx the Final tab, read-only") },
+};
+
+// ---------- which modules a game has ----------
+
+type PageIn = Pick<GamePage, "main" | "rank" | "get" | "facts" | "places" | "questions">;
+const has = (p: Pick<GamePage, "places">, place: string) => p.places.includes(place);
+
+/** The module that says how a game is won (its rank, with the main blocks that bring their own: a race, objectives, stages). */
+export function leadOf(page: Pick<GamePage, "main" | "rank" | "facts"> & Partial<Pick<GamePage, "places">>): ModuleId {
+  if (page.main === "race" || page.facts.raceTo) return "race";
+  if (page.main === "stages" || page.rank === "overall") return "stages";
+  if (page.main === "objectives") return "objectives";
+  switch (page.rank) {
+    case "streak":
+      return "streak";
+    case "standing":
+      return "still-in";
+    case "matchups":
+      return "head-to-head";
+    case "categories":
+    case "roto":
+      return "categories";
+    case "weeks":
+      return "weeks-won";
+    case "worth":
+      return "worth";
+    case "coop":
+      return "co-op";
+    default:
+      return page.facts.teams ? "teams" : "points-race";
+  }
+}
+
+/** The lead's card as Tonight's board and the Games tab draw it today: GLANCE and NIGHT_ROWS, by the page's main block. */
+export const leadDesign = (main: MainBlock): { glance: GlanceDesign; night: NightRowDesign } => ({ glance: GLANCE[main] ?? GLANCE.ballot, night: NIGHT_ROWS[main] ?? NIGHT_ROWS.ballot });
+
+export interface GameModules {
+  lead: ModuleId;
+  yours: ModuleId[];
+  /** What it asks (questions, calls, bets) or carries (a card, a board, the season's events). */
+  answers: ModuleId[];
+  moments: ModuleId[];
+  /** The marks a card may carry, in the one-mark order: double points, the cut, extras, captain; the rest after. */
+  marks: ModuleId[];
+  /** The lifecycle card for the state, in the lead's place; null mid-season. */
+  life: ModuleId | null;
+}
+
+const LIFE_CARD: Record<LifeState, ModuleId | null> = { before: "before-start", draft: "draft-card", mid: null, final: "finale-card", end: "end-card", archived: "archived" };
+
+/** A game's modules, from its compiled page and its lifecycle state. */
+export function modulesOf(page: PageIn, life: LifeState): GameModules {
+  const f = page.facts;
+  const yours: ModuleId[] = [];
+  const get = page.get;
+  if (get === "draft" || has(page, "move:draft") || has(page, "move:blind") || has(page, "move:auction")) yours.push("draft-board");
+  if (has(page, "table:budget")) yours.push("budget");
+  if (f.start) yours.push("lineup", "bench-left");
+  else if (has(page, "badge:counted")) yours.push("best-ball");
+  else if (page.main === "team" || page.main === "race" || page.main === "worth" || f.scoreBy === "place") yours.push("team-roster");
+  if (page.main === "ladder") yours.push("pool-pick");
+  else if (page.main === "picks") yours.push("fresh-picks");
+  if (has(page, "move:waivers")) yours.push("claims");
+  if (f.scoreBy === "moments" || f.scoreBy === "stats" || f.scoreBy === "place") yours.push("point-why");
+  if ((f.scoreBy === "moments" || f.scoreBy === "stats") && (f.start || yours.includes("team-roster") || yours.includes("best-ball"))) yours.push("player-scoring");
+  const answers: ModuleId[] = [];
+  if (page.main === "slate") answers.push("slate");
+  if (page.questions.length) answers.push(page.questions.some((q) => q.lock === "finale" || q.section === "season") ? "season-calls" : "answers");
+  if (f.bank != null) answers.push("bank");
+  if (page.questions.some((q) => q.riders.some((r) => r.kind === "rank" || r.kind === "stake"))) answers.push("stakes");
+  if (page.questions.some((q) => q.riders.some((r) => r.kind === "share" || r.kind === "rollover" || r.kind === "majority" || r.kind === "beat" || r.kind === "double"))) answers.push("payoff");
+  const moments: ModuleId[] = [];
+  if (page.main === "card") moments.push("bingo");
+  if (page.main === "board") moments.push("squares");
+  if (has(page, "event:change") || has(page, "event:roles") || has(page, "event:twist") || has(page, "badge:bounty")) moments.push("events");
+  const marks: ModuleId[] = [];
+  if (f.times || has(page, "event:times")) marks.push("multipliers");
+  if (f.cut || has(page, "table:cut")) marks.push("cut-line");
+  if (f.mulligans || f.buyback || has(page, "move:second") || has(page, "badge:times")) marks.push("extras");
+  if (f.captainTimes || has(page, "badge:captain")) marks.push("captain");
+  if (has(page, "badge:group")) marks.push("group-slots");
+  if (has(page, "badge:used")) marks.push("used");
+  if (has(page, "badge:taken") || has(page, "line")) marks.push("ownership");
+  return { lead: leadOf(page), yours, answers, moments, marks, life: LIFE_CARD[life] };
+}
+
+/** Where a game is in its life, for the person looking (their copy: `over` and `through` are as far as they've seen). The finale is the
+ *  episode before the season's last has been seen and the last hasn't; `seasonLast` is the show's (its episode count), when known. */
+export function lifeOf(g: { archived?: boolean | null; over?: boolean; drafting?: boolean; pace?: { draft?: string | null } | null; from?: number | null; through: number; table?: { length: number } | null; last?: number | null }, seasonLast?: number | null): LifeState {
+  if (g.archived) return "archived";
+  if (g.over) return "end";
+  if (g.drafting || g.pace?.draft) return "draft";
+  if (g.from == null || g.through < g.from) return "before";
+  const last = g.last ?? seasonLast ?? null;
+  if (last != null && g.through === last - 1) return "final";
+  return "mid";
+}
+
+// ---------- the words ----------
+
+/** One seat as every view's words read it: its place, its value in the game's own measure, whether it's you. */
+export interface Seat {
+  name: string;
+  place: number;
+  /** The game's own measure: points, a streak, weeks won, worth, wins (with ties as halves). */
+  value: number;
+  you: boolean;
+  out?: boolean;
+  /** A pool's lives left; null without lives. */
+  lives?: number | null;
+  record?: { wins: number; losses: number; ties: number } | null;
+}
+
+export interface LeadIn {
+  lead: ModuleId;
+  seats: Seat[];
+  /** A race's finish. */
+  raceTo?: number | null;
+  /** Head to head: this week's opponent by name, and tonight's score while it plays at your mark. */
+  next?: string | null;
+  live?: { you: number; them: number } | null;
+  /** The last matchup's result (between episodes, the chip says it). */
+  result?: "win" | "loss" | "tie" | null;
+  /** The couch's shared lives (co-op). */
+  coop?: { lives: number; result?: "won" | "lost" | null } | null;
+  /** A bingo game's values are lines; a bank's are its own number. */
+  unit?: "points" | "lines" | "worth";
+}
+
+export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+const n1 = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
+const first = (s: string) => String(s ?? "").split(" ")[0];
+/** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
+export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
+  if (unit === "worth") return n1(n);
+  const one = unit === "lines" ? "line" : "point";
+  return `${n1(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
+}
+/** "Tied 2nd" / "2nd": a place in words (never "T2"). */
+export const placeWords = (place: number, tied: boolean) => `${tied ? "Tied " : ""}${ordinal(place)}`;
+const record = (r: Seat["record"]) => {
+  if (!r) return "no games yet";
+  const w = `${r.wins} ${r.wins === 1 ? "win" : "wins"}, ${r.losses} ${r.losses === 1 ? "loss" : "losses"}`;
+  return r.ties ? `${w}, ${r.ties} ${r.ties === 1 ? "tie" : "ties"}` : w;
+};
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs[0]} and ${xs.length - 1} more`);
+
+export interface LeadWords {
+  /** G: the glance line, one grammar for every lead: [place in words] · [gap with its unit] [behind or ahead of] [name]. */
+  line: string;
+  /** The chip form: a word of the game goes over it ("2nd", "Up 3", "2 lives", "8 to go"). */
+  chip: string;
+  /** A watcher's line (nobody ringed): who leads and by how much. */
+  watcher: string;
+  /** The fact: the line less its place, for beside a chip that says it ("Tied with Riley · 1 point behind Jordan"): a place is said
+   *  once in a view. A watcher's is their line. */
+  fact: string;
+}
+
+/** The lead's words at the glance size, for you (or a watcher when no seat is yours). */
+export function leadWords(x: LeadIn): LeadWords {
+  const w = leadForms(x);
+  return { ...w, fact: w.fact ?? factOf(w.line) };
+}
+
+/** A line less its leading place: "Tied 2nd · 1 point behind Jordan" → "Tied · 1 point behind Jordan" is never said; the tie is said
+ *  with whom by the lead's own `fact` where it has one. A line with no place (co-op, head to head live) is its own fact. */
+const factOf = (line: string) => {
+  const m = /^(?:Tied )?\d+(?:st|nd|rd|th)(?: · | with )?(.*)$/.exec(line);
+  if (!m) return line;
+  const rest = m[1];
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : line;
+};
+
+function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
+  const unit = x.unit ?? "points";
+  const seats = [...x.seats].sort((a, b) => a.place - b.place || b.value - a.value);
+  const live = seats.filter((s) => !s.out);
+  const leader = seats[0] ?? null;
+  const you = seats.find((s) => s.you) ?? null;
+  const tiedWith = (s: Seat) => seats.filter((o) => o !== s && o.value === s.value && !!o.out === !!s.out);
+  const next = (s: Seat) => live.filter((o) => o.value > s.value).sort((a, b) => a.value - b.value)[0] ?? null;
+  const below = (s: Seat) => live.filter((o) => o.value < s.value).sort((a, b) => b.value - a.value)[0] ?? null;
+  const second = leader ? (seats.find((s) => s !== leader && s.value < leader.value) ?? null) : null;
+  const leads = (s: Seat | null) => {
+    if (!s) return "Nobody's on the board yet";
+    const ties = tiedWith(s);
+    return ties.length ? `${andList([first(s.name), ...ties.map((t) => first(t.name))])} lead` : `${first(s.name)} leads`;
+  };
+  // A place and its gap, the grammar every lead but co-op and head to head speaks.
+  const placeGap = (s: Seat, gapUnit: (n: number) => string) => {
+    const ties = tiedWith(s);
+    const head = placeWords(s.place, ties.length > 0);
+    const up = next(s);
+    if (up) return `${head} · ${gapUnit(up.value - s.value)} behind ${first(up.name)}`;
+    if (ties.length) return `${head} with ${andList(ties.map((t) => first(t.name)))}`;
+    const down = below(s);
+    return down ? `${head} · ${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : head;
+  };
+  // Beside a chip that says the place: the tie with whom, then the gap ("Tied with Riley · 1 point behind Jordan").
+  const gapFact = (s: Seat, gapUnit: (n: number) => string) => {
+    const ties = tiedWith(s);
+    const tie = ties.length ? `Tied with ${andList(ties.map((t) => first(t.name)))}` : null;
+    const up = next(s);
+    const down = below(s);
+    const gap = up ? `${gapUnit(up.value - s.value)} behind ${first(up.name)}` : !ties.length && down ? `${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : null;
+    const words = [tie, gap].filter(Boolean).join(" · ");
+    return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+  };
+  const chipPlace = (s: Seat) => ordinal(s.place);
+  const watcherGap = (gapUnit: (n: number) => string) => {
+    if (!leader) return leads(null);
+    if (tiedWith(leader).length) return `${leads(leader)} on ${gapUnit(leader.value)}`;
+    return second ? `${leads(leader)} · ${gapUnit(leader.value - second.value)} ahead of ${first(second.name)}` : leads(leader);
+  };
+  const pts = (n: number) => amountOf(n, unit);
+
+  switch (x.lead) {
+    case "streak": {
+      const run = (n: number) => `${n1(n)} in a row`;
+      const watcher = leader ? `${leads(leader)} · ${run(leader.value)}` : leads(null);
+      if (!you) return { line: watcher, chip: leader ? run(leader.value) : "", watcher };
+      if (you.out) return { line: `Out · your run ended at ${n1(you.value)}`, chip: "Out", watcher, fact: `Your run ended at ${n1(you.value)}` };
+      const ties = tiedWith(you);
+      return { line: `${placeWords(you.place, ties.length > 0)} · ${run(you.value)}`, chip: chipPlace(you), watcher, fact: `${run(you.value)}${ties.length ? ` · tied with ${andList(ties.map((t) => first(t.name)))}` : ""}` };
+    }
+    case "still-in": {
+      const lives = (n: number | null | undefined) => `${n ?? 0} ${n === 1 ? "life" : "lives"}`;
+      const left = live.length;
+      const watcher = `${left} still in${leader && leader.lives != null ? ` · ${first(leader.name)} has ${lives(leader.lives)}` : ""}`;
+      if (!you) return { line: watcher, chip: `${left} in`, watcher };
+      if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher };
+      return { line: you.lives != null ? `Still in · ${lives(you.lives)} left` : `Still in · ${left} left`, chip: you.lives != null ? lives(you.lives) : "In", watcher };
+    }
+    case "head-to-head": {
+      const watcher = leader ? `${leads(leader)} · ${record(leader.record)}` : leads(null);
+      if (!you) return { line: watcher, chip: "", watcher };
+      if (x.live && x.next) {
+        const d = x.live.you - x.live.them;
+        const line = d > 0 ? `Beating ${first(x.next)} by ${pts(d)} this week` : d < 0 ? `Behind ${first(x.next)} by ${pts(-d)} this week` : `Level with ${first(x.next)} this week`;
+        return { line, chip: d > 0 ? `Up ${n1(d)}` : d < 0 ? `Down ${n1(-d)}` : "Level", watcher };
+      }
+      const line = `${placeWords(you.place, tiedWith(you).length > 0)}${x.next ? ` · ${first(x.next)} next` : ` · ${record(you.record)}`}`;
+      return { line, chip: x.result === "win" ? "Won" : x.result === "loss" ? "Lost" : x.result === "tie" ? "Tied" : chipPlace(you), watcher };
+    }
+    case "co-op": {
+      const c = x.coop;
+      const line = !c ? "The couch together" : c.result === "won" ? "The couch won" : c.result === "lost" ? "The couch lost" : `The couch has ${c.lives} ${c.lives === 1 ? "life" : "lives"} left`;
+      return { line, chip: c ? (c.result ? (c.result === "won" ? "Won" : "Lost") : `${c.lives} ${c.lives === 1 ? "life" : "lives"}`) : "", watcher: line };
+    }
+    case "race": {
+      const to = x.raceTo ?? 0;
+      const left = (s: Seat) => Math.max(0, to - s.value);
+      const watcher = leader ? `${first(leader.name)} is ${pts(left(leader))} from the finish` : leads(null);
+      if (!you) return { line: watcher, chip: "", watcher };
+      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${pts(left(you))} to the finish`, chip: `${n1(left(you))} to go`, watcher };
+    }
+    case "weeks-won": {
+      const wk = (n: number) => `${n1(n)} ${n === 1 ? "week" : "weeks"} won`;
+      const watcher = leader ? `${leads(leader)} · ${wk(leader.value)}` : leads(null);
+      if (!you) return { line: watcher, chip: "", watcher };
+      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, chip: `${n1(you.value)} ${you.value === 1 ? "week" : "weeks"}`, watcher };
+    }
+    case "worth": {
+      const w = (n: number) => `worth ${n1(n)}`;
+      const watcher = leader ? `${leads(leader)} · ${w(leader.value)}` : leads(null);
+      if (!you) return { line: watcher, chip: "", watcher };
+      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${w(you.value)}`, chip: chipPlace(you), watcher };
+    }
+    default: {
+      // A points race, and every lead that ranks by a total (objectives, stages' overall, teams, categories' roto).
+      const watcher = watcherGap(pts);
+      if (!you) return { line: watcher, chip: "", watcher };
+      return { line: placeGap(you, pts), chip: chipPlace(you), watcher, fact: gapFact(you, pts) };
+    }
+  }
+}
+
+export interface LifeIn {
+  life: LifeState;
+  game: string;
+  /** Its first episode (before the start), and how many are playing. */
+  starts?: number | null;
+  playing?: number;
+  /** The draft: whether it's your turn, whose it is, and when it starts. */
+  draft?: { yours: boolean; who?: string | null; when?: string | null } | null;
+  /** The finale: what must happen for you to win, in words ("Jenna wins"); null where nothing can make you win. */
+  winIf?: string | null;
+  /** The end: the winners (names), your place and whether you're one of them; the episode it ended. */
+  winners?: string[];
+  you?: { place: number; tied: boolean; won: boolean } | null;
+  ended?: number | null;
+}
+
+/** The lifecycle card's words at G (the bell, the push, the Games row's line, the chip's), the game's name left to the view. */
+export function lifeWords(x: LifeIn): { line: string; chip: string } {
+  switch (x.life) {
+    case "before":
+      return { line: `Starts${x.starts ? ` Ep ${x.starts}` : " soon"}${x.playing ? ` · ${x.playing} playing` : ""}`, chip: "Starts" };
+    case "draft":
+      if (x.draft?.yours) return { line: "Your turn in the draft", chip: "Your turn" };
+      return { line: x.draft?.who ? `${first(x.draft.who)}'s turn in the draft` : x.draft?.when ? `Draft ${x.draft.when}` : "The draft", chip: "Draft" };
+    case "final":
+      return { line: x.winIf ? `Finale · you win if ${x.winIf}` : "Finale next", chip: "Finale" };
+    case "end":
+    case "archived": {
+      const w = x.winners ?? [];
+      const yours = x.you;
+      let line: string;
+      if (!w.length) line = "It's over";
+      else if (yours?.won) line = w.length > 1 ? `You and ${andList(w.filter(Boolean).slice(1).map(first))} tied for 1st` : "You won";
+      else line = `${andList(w.map(first))} won${yours ? ` · you were ${placeWords(yours.place, yours.tied).toLowerCase().replace(/^tied/, "tied")}` : ""}`;
+      if (x.life === "archived") line = `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${line.replace(/^You won$/, "you won")}`;
+      // The chip is your finish (a 50 px chip can't hold "Riley won"): "Won", else your place.
+      return { line, chip: yours?.won ? "Won" : yours ? ordinal(yours.place) : "Over" };
+    }
+    default:
+      return { line: "", chip: "" };
+  }
+}
+
+/** "You won Lineup League" / "Lineup League: Riley won · you were 2nd": an end line with its game, for the bell and the push. */
+export function endWithGame(game: string, end: string): string {
+  if (end === "You won") return `You won ${game}`;
+  if (end.startsWith("You and ")) return `${game}: ${end}`;
+  return `${game}: ${end}`;
+}
+
+/** Before your reveal, nothing spoils: the bell, the push and Home say only this (the catalog's rule `held`). "Ep 6" at the glance
+ *  size (the user's answer, 2026-12-19). */
+export function heldWords(episode: number, games: number): string {
+  return `Ep ${episode} results are ready${games > 1 ? ` · ${games} games` : ""}`;
+}
+
+/** A game's first night at your mark, before anyone in it has scored: its chip says "New", never a place everyone shares. */
+export const firstNight = (seats: Pick<Seat, "value">[]) => seats.length > 0 && seats.every((s) => s.value === 0);
+
+// ---------- from today's reads ----------
+
+/** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now">, g: Pick<GameView, "page" | "matchups" | "coop">): LeadWords {
+  return leadWords({
+    lead: leadOf(g.page),
+    seats: gl.field.map((p) => ({ name: p.name, place: p.place, value: p.value, you: p.you, out: p.out, lives: p.lives, record: p.record })),
+    raceTo: g.page.facts.raceTo,
+    next: gl.now.opponent,
+    result: g.matchups?.last?.result ?? null,
+    coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
+    unit: gl.design.value === "lines" ? "lines" : gl.design.value === "worth" ? "worth" : "points",
+  });
+}
+
+/** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */
+export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name">, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
+  const life = lifeOf(g, seasonLast);
+  const top = gl.byPlace.filter((p) => p.place === 1);
+  const you = gl.you;
+  const words = lifeWords({
+    life,
+    game: g.name,
+    starts: g.from,
+    playing: g.players,
+    winners: top.map((p) => (p.you ? "You" : p.name)),
+    you: you ? { place: you.place, tied: gl.byPlace.some((p) => p !== you && p.place === you.place), won: you.place === 1 } : null,
+    ended: g.to ?? g.last ?? g.through,
+  });
+  return { life, ...words };
+}

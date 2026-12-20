@@ -2348,6 +2348,30 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
+**576. The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
+docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six
+states and the held end, as alex, casey and sam). Built in part 1: the composer (src/lib/game/modules.ts: 48 modules at four sizes,
+`leadOf`, `modulesOf`, `lifeOf`, the words `leadWords` with the fact, `lifeWords`, `heldWords`, `glanceLead`, `glanceLife`), the tools
+(scripts/dev-test/game-types-world.js, game-types-shots.js), the watch along's layout A (the season's chip form, the colour square, the
+fact in sentence case, no rule on each face, the quiet dot for a change unseen) and its door (real faces, the season's standings, no
+"VS", no big place, a quiet Early), layout B behind `?wa=swipe` (dev only), the held results words and "You won Lineup League" in the
+bell after your reveal. Left, in this order:
+1. **The two release checks and their fixes** (HANDOFF's release checklist, must pass before the redesign ships): moves from Tonight
+   run in place (check-moves-run.js; the strip's own-pace sheet move goes to the game page today: strip.tsx `href: ...?to=move`), and
+   Reveal's wait (check-reveal-wait.js; pace-plate.tsx, reveal-ask.tsx, game-page.tsx, dock.tsx).
+2. **Layout B settles on the last card** instead of the chosen one (SwipeTrack's first scroll); the compare's "Compare with someone:
+   tap their row" becomes the shape's face chip group; the cast rail's boxed opener a plain chevron (layout A's fourth removal).
+3. **Tonight's card** to the shape (a 112 px card: the chip, the fact, your people; the rail, the "You" and "Ep 5" columns, "T2" and the
+   yellow ring gone; before the start in Up next with no place; the finale line; the end card; archived filtered out: night.tsx:761).
+4. **The Games sheet row and the Games tab card** (the lead's fact and chip; the old two-word kind gone; ended and archived rows), **Home**
+   (the held plate, the finale, the champion plate until the next game on that show starts, dismissable), **the bell and push** (the
+   draft's "Your turn in the draft", the finale's "you win if ..."), **the reveal** (a slide a game, "You won" for every kind) and **the
+   game page's lifecycle cards** (no places before the start for any kind; a watcher's look-in on an ended game, never Join).
+5. The check (critique, PFD evaluate, a cold read), one batch, the after frames on every state, the catalog's letters and FRAMES, the
+   grid republished, the story (the watch along's A and B side by side for the user's pick; the reveal's game slide for each witness).
+6. `claims` (waivers) now carries the user's three questions as its cold-read test (the catalog); its glance rows in this lane, its
+   pages in L2 and L3. `player-scoring` (the user's ask, 2026-12-19 ~11:30 PM) goes to L2.
+
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
 games-pfd-eval.md 43 to 64/100, games-cold-read.md, games-batch.md). (1) **The user's review (2026-12-19 ~9:50 PM, relayed):** "it seems

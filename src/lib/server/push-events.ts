@@ -17,6 +17,8 @@ import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { games } from "./show-space";
+import { tableOf } from "@/lib/game/game-view";
+import { endWithGame, lifeWords } from "@/lib/game/modules";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -225,10 +227,12 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       if (!kind) return null;
       const sees = (await markOf(reader.userId, ls.seasonId, leagueId)) >= n;
       const waiver = kind === "final" ? "" : await resultsLine(pool, state, n, reader.tz);
-      // "Ep 6", number first: a phone cuts a notification's title after a dozen letters or so (the user, 2026-11-01).
+      // "Ep 6", number first: a phone cuts a notification's title after a dozen letters or so (the user, 2026-11-01). Before your
+      // reveal nothing spoils (the game-type plan's rule `held`): that results are ready, and in how many of your games.
+      const mine = ls.seasonId ? await gamesOnSeason(reader.userId, ls.seasonId) : 1;
       const safe = {
-        title: `${epTag} ${kind === "final" ? "final results are" : "results are"} in`,
-        body: `${ls.label} · Reveal when you've watched.${waiver}`,
+        title: `${epTag} ${kind === "final" ? "final results are ready" : "results are ready"}`,
+        body: `${ls.label}${mine > 1 ? ` · ${mine} games` : ""} · Reveal when you've watched.${waiver}`,
       };
       const named = kind !== "final" && sees;
       const words = named
@@ -249,6 +253,55 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
     };
     return { userIds, seasonId: ls.seasonId, message, type: early ? "episodeResults" : "finalScores" };
   });
+  // The game's last results: whoever sees results straight away hears how it ended now (everyone else at their reveal: markRevealed).
+  if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? n) <= n)
+    after(async () => {
+      const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL", [leagueId]);
+      for (const r of rows) if ((await markOf(r.user_id, (await leagueSeason(leagueId)).seasonId, leagueId)) >= n) await notifyGameEnded(r.user_id, leagueId, n, true);
+    });
+}
+
+/** How many of a person's games are on a season (the held results line's "3 games"), archived ones aside. */
+async function gamesOnSeason(userId: string, seasonId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
+      WHERE m.user_id = $1 AND ss.id = $2 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''`,
+    [userId, seasonId]
+  );
+  return rows[0]?.n ?? 1;
+}
+
+/**
+ * A game's end, said once to one person after they've seen it (the game-type plan's end card at G: "You won Lineup League", "Lineup
+ * League: Riley won · you were 2nd"): at their reveal of its last episode (markRevealed: the bell only, they're in the app), or at the
+ * results for someone who sees them straight away (`push`). Nothing before: a finale's "You won" would say who won the show.
+ */
+export async function notifyGameEnded(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+  const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
+    "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1",
+    [leagueId, userId]
+  );
+  const r = rows[0];
+  if (!r?.player_id || !r.state) return;
+  const state = StateLogic.migrateLeagueState(structuredClone(r.state));
+  const end = StateLogic.lastEpisode(state) ?? (StateLogic.seasonEnded(state) ? StateLogic.SpoilerLogic.latestWithResults(state) : null);
+  if (!StateLogic.gameOver(state) || end == null || end > seen) return;
+  const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
+  const me = table.find((x) => x.you) ?? null;
+  const words = lifeWords({
+    life: "end",
+    game: r.name,
+    winners: table.filter((x) => x.place === 1).map((x) => (x.you ? "You" : x.name)),
+    you: me ? { place: me.place, tied: table.some((x) => x !== me && x.place === me.place), won: me.place === 1 } : null,
+  });
+  const ls = await leagueSeason(leagueId);
+  await sendPush(
+    pool,
+    [userId],
+    "finalScores",
+    { title: endWithGame(r.name, words.line), body: `${ls.label} · The final standings`, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
+    { seasonId: ls.seasonId, push }
+  );
 }
 
 // ---------- waivers ----------

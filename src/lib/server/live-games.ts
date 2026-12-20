@@ -1,6 +1,8 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
+import { compileGame } from "@/lib/game/game-page/compile";
+import { leadOf, leadWords, lifeWords, type LifeState, type ModuleId } from "@/lib/game/modules";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
@@ -21,6 +23,8 @@ import type { LiveSeen } from "./live-results";
 
 export interface LiveGameRow {
   playerId: string;
+  /** Their account (a computer player has none), for their face. */
+  userId: string | null;
   name: string;
   /** Their colour in the game (the face chip's). */
   color: string;
@@ -57,6 +61,15 @@ export interface LiveGame {
   measure: string;
   rows: LiveGameRow[];
   picture: LiveGamePicture | null;
+  /** The game-type plan's lead (src/lib/game/modules.ts) over the SEASON as you've seen it with tonight's counted results in: its
+   *  glance line ("Tied 2nd · 1 point behind Jordan"), its chip form ("2nd") and the module that says it. A lineup game's `rows` rank
+   *  tonight's lineups; this never does. */
+  lead: { module: ModuleId; line: string; chip: string; fact: string };
+  /** Where the game is in its life for you, and its lifecycle words where it isn't mid-season ("Starts Ep 6 · 4 playing", "Finale
+   *  next", "You won"); null mid-season. */
+  life: { state: LifeState; line: string; chip: string } | null;
+  /** The season's places (a lineup game's; the others' `rows` are the season's already). */
+  season: LiveGameRow[];
 }
 
 /** What reaches the live view about your games: each card, and your points from each result (your first game's), by its id. */
@@ -164,6 +177,40 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   return null;
 }
 
+/** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer). */
+function leadOfLive(draft: LeagueState, season: TableRow[], n: number): Pick<LiveGame, "lead" | "life"> {
+  const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
+  const leadId = leadOf(page);
+  const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
+  const words = leadWords({
+    lead: leadId,
+    seats: season.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null })),
+    raceTo: page.facts.raceTo,
+    unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points",
+  });
+  const lead = { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+  const start = StateLogic.GhostLogic.startFor(draft, season.find((r) => r.you)?.playerId ?? "") || 1;
+  const last = StateLogic.lastEpisode(draft);
+  let state: LifeState = "mid";
+  if (StateLogic.gameOver(draft)) state = "end";
+  else if (start > n) state = "before";
+  // A game's first night at your moment, before anyone in it has scored: "New", never a place everyone shares.
+  else if (start === n && season.every((r) => r.total === 0)) return { lead, life: { state: "before", line: `First night · ${season.length} playing`, chip: "New" } };
+  else if (last != null && n === last) state = "final";
+  if (state === "mid") return { lead, life: null };
+  const me = season.find((r) => r.you) ?? null;
+  const top = season.filter((r) => r.place === 1);
+  const w = lifeWords({
+    life: state,
+    game: "",
+    starts: start,
+    playing: season.length,
+    winners: top.map((r) => (r.you ? "You" : r.name)),
+    you: me ? { place: me.place, tied: season.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
+  });
+  return { lead, life: { state, line: w.line, chip: w.chip } };
+}
+
 export async function liveGames(userId: string, seasonId: string, n: number, couchId: string | null, seen: LiveSeen[]): Promise<LiveGames> {
   if (!couchId) return { games: [], yours: {}, moved: {} };
   const [{ rows: leagues }, { rows: cast }, { rows: merged }] = await Promise.all([
@@ -183,6 +230,9 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   ]);
   if (!leagues.length) return { games: [], yours: {}, moved: {} };
   const states = await statesOf(leagues.map((l) => l.id));
+  // Each seat's account, for faces (a computer player has none).
+  const { rows: seats } = await pool.query<{ league_id: string; player_id: string; user_id: string | null }>("SELECT league_id, player_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues.map((l) => l.id)]);
+  const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
   const counted = countable(seen);
   // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
   const { rows: answerRows } = await pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
@@ -199,14 +249,17 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     const view = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
-    const ranked = (draft: LeagueState): { rows: TableRow[]; picture: LiveGamePicture | null } => {
+    const ranked = (draft: LeagueState): { rows: TableRow[]; season: TableRow[]; picture: LiveGamePicture | null } => {
       const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), StateLogic.AnswerLogic.facts(draft)).points : null;
-      const t = tableOf(draft, l.player_id, () => null, graded ? (pid: string) => graded.get(pid) ?? 0 : undefined);
+      const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : undefined);
       const picture = pictureOf(draft, n, t);
-      return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, picture };
+      return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, season: t, picture };
     };
     const table = (with_: typeof counted): TableRow[] => ranked(draftState(view, n, with_, cast, postMerge)).rows;
-    const { rows, picture } = ranked(draftState(view, n, counted, cast, postMerge));
+    const drafted = draftState(view, n, counted, cast, postMerge);
+    const { rows, season, picture } = ranked(drafted);
+    const { lead, life } = leadOfLive(drafted, season, n);
+    const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
     // as the draft with it less the draft without it.
     const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;
@@ -223,7 +276,10 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       name: l.name,
       measure: picture?.kind === "lineup" ? "tonight" : measureOf(view),
       picture,
-      rows: rows.map((r) => ({ playerId: r.playerId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total })),
+      rows: rows.map(rowOf),
+      lead,
+      life,
+      season: picture?.kind === "lineup" ? season.map(rowOf) : [],
     };
   });
   return { games, yours, moved };

@@ -5,6 +5,7 @@ import { useSeasonsGames, type LiveGames } from "../data";
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
+import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
@@ -29,13 +30,11 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
   const views = reads.flatMap((r) => r.data?.games ?? []);
   return mine.map((g) => {
     const v = views.find((x) => x.leagueId === g.leagueId);
-    return {
-      leagueId: g.leagueId,
-      name: v?.name ?? g.join.name,
-      measure: "pts",
-      picture: null,
-      rows: (v?.table ?? []).map((r) => ({ playerId: r.playerId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total })),
-    };
+    const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total }));
+    // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
+    const leadId = v ? leadOf(v.page) : "points-race";
+    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead: { module: leadId, line: words.line, chip: words.chip, fact: words.fact }, life: null, season: [] };
   });
 }
 

@@ -1,0 +1,139 @@
+// Dev-only world for the game-type plan (docs/PLAN-game-types.md, "The coverage plan"): a witness game at a lifecycle state, on the
+// real routes, with real pictures, so game-types-shots.js can shoot every view a game appears in. Lane 1's witnesses are the couch's
+// three real-shaped games on new-fixture.js's zt_nd couch (ZT Survivor 51, 13 episodes): W1 Lineup League (Weekly Lineup), W2 Pool
+// Party (Survival Pool), W3 Couch Cup (Outlast). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
+// behind; casey is on the couch and plays none of it (a watcher). Each state is the same couch at a different point in its life:
+//   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
+//   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
+//             --live=6: its own people, alex, riley, jordan, sam, dressed with the same made-up faces), Pool Party beside them
+//   mid       results through Ep 5, Ep 6 in three days (new-fixture's default)
+//   final     results through Ep 12 of 13: the finale next
+//   end       results through Ep 13: the winner crowned, everyone but sam revealed it
+//   archived  the end, every game archived (settings.archivedAt)
+// --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
+// Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
+// show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
+// database, zt rows only; never committed.
+//
+//   node scripts/dev-test/game-types-world.js up --state=mid [--held] [--out=.ui-atlas/game-types/world.json]
+//   node scripts/dev-test/game-types-world.js down
+//   const w = require("./game-types-world"); const info = await w.up(pool, { state: "final" }); ... await w.down(pool);
+//
+// Writes { state, held, couchId, seasonId, leagues: { W1, W2, W3 }, users, people: { you, watcher, behind }, urls } to --out for the
+// shots. Sign in as zt_nd_<who> (zt_dr_<who> in the draft state), password zt-pass-12345. One check at a time on the zt_nd couch.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const nf = require("./new-fixture");
+const rp = require("./real-pictures");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+const STATES = ["before", "draft", "mid", "final", "end", "archived"];
+const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
+/** The witnesses by their slug on the zt_nd couch. */
+const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast" };
+
+async function setState(pool, id, edit) {
+  const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
+  const state = rows[0].state;
+  edit(state);
+  await pool.query("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
+}
+
+async function up(pool, { state = "mid", held = false, art = false } = {}) {
+  if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
+  await down(pool);
+  const through = THROUGH[state];
+  const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
+  const made = await nf.up(pool, { art, episodes: 13, through, seen });
+  const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
+  // casey: on the couch, in none of its games (a watcher), watched as far as the others.
+  await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
+  await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [made.users.casey, made.seasonId, through]);
+  if (state === "before")
+    for (const id of Object.values(leagues))
+      await setState(pool, id, (s) => {
+        // Its start (game-spec/settings.js spanOf), and the stored spec's span where the league carries one.
+        s.settings.startEpisode = through + 1;
+        if (s.settings.game?.span) s.settings.game.span = { ...s.settings.game.span, from: through + 1 };
+      });
+  // Archived (step 10 part 2b): settings.archivedAt in the league's state (leagues.settings is generated from it).
+  if (state === "archived") for (const id of Object.values(leagues)) await setState(pool, id, (s) => (s.settings.archivedAt = new Date().toISOString()));
+  await rp.load(pool, made.couchId);
+  // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
+  await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);
+  let draft = null;
+  if (state === "draft") {
+    // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.
+    const df = require("./draft-fixture");
+    draft = await df.up(pool, { live: 6 });
+    const sharp = require("sharp");
+    for (const who of df.PEOPLE) {
+      const file = path.join(__dirname, "..", "..", ".ui-atlas", "real-pictures", "faces", `${who}.png`);
+      if (fs.existsSync(file)) {
+        const webp = await sharp(fs.readFileSync(file)).resize(256, 256).webp({ quality: 85 }).toBuffer();
+        await pool.query(
+          `INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/webp', now())
+           ON CONFLICT (user_id) DO UPDATE SET picture = EXCLUDED.picture, type = EXCLUDED.type, updated_at = now()`,
+          [draft.users[who], webp]
+        );
+      }
+      await pool.query(`UPDATE "user" SET name = $2 WHERE id = $1`, [draft.users[who], who[0].toUpperCase() + who.slice(1)]);
+    }
+  }
+  const { rows: season } = await pool.query("SELECT ss.id, sh.slug, ss.season_number FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [made.seasonId]);
+  const show = `/show/${made.seasonId}`;
+  return {
+    state,
+    held,
+    through,
+    couchId: made.couchId,
+    seasonId: made.seasonId,
+    show: season[0],
+    leagues,
+    users: made.users,
+    people: { you: "alex", watcher: "casey", behind: "sam" },
+    login: (who) => `zt_nd_${who}`,
+    draft: draft ? { couchId: draft.couchId, seasonId: draft.seasonId, leagues: draft.leagues, login: "zt_dr_" } : null,
+    urls: {
+      home: "/",
+      tonight: show,
+      watch: `${show}/watch`,
+      game: Object.fromEntries(Object.entries(leagues).map(([w, id]) => [w, `${show}/game/${id}`])),
+    },
+  };
+}
+
+async function down(pool) {
+  await rp.down(pool).catch(() => {});
+  await require("./draft-fixture").down(pool).catch(() => {});
+  await nf.down(pool);
+}
+
+module.exports = { up, down, STATES, WITNESS };
+
+if (require.main === module) {
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("game-types-world runs against a local database only");
+  const args = process.argv.slice(2);
+  const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+  const pool = new Pool({ connectionString: DB });
+  const cmd = args[0];
+  (async () => {
+    if (cmd === "up") {
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art") });
+      const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      const save = { ...w, login: undefined };
+      fs.writeFileSync(out, JSON.stringify(save, null, 2));
+      console.log(`[game-types] ${w.state}${w.held ? " (held)" : ""} up: results through Ep ${w.through}; sign in as zt_nd_alex (in all three), zt_nd_casey (a watcher), zt_nd_sam (behind); ${out}`);
+    } else if (cmd === "down") {
+      await down(pool);
+      console.log("[game-types] down");
+    } else throw new Error("usage: up --state=<before|draft|mid|final|end|archived> [--held] | down");
+    await pool.end();
+  })().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

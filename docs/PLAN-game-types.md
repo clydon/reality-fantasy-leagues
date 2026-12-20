@@ -1,6 +1,6 @@
 # Every game type, on every view (the game-type plan)
 
-> **Status (2026-12-19): planned, nothing built.** The game-type planning session (the redesign lane, session 18) wrote it. The
+> **Status (2026-12-19): lane 1 part 1 built (session 19: the composer, the tools, the watch along; BACKLOG 576 has part 2).** The game-type planning session (the redesign lane, session 18) wrote it. The
 > catalog is [design-round/game-types-catalog.md](design-round/game-types-catalog.md), generated from `tools/game-types/catalog.cjs` by
 > `node scripts/game-types-grid.js md`; the grid the user scans is the private Artifact
 > https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (`node scripts/game-types-grid.js html`). Six lanes carry it, in the order below; they start after the user's upgrade.
@@ -313,10 +313,10 @@ Tonight's built cells became "partly" in the grid: its board still says ties as 
   the archive.
 - **Sports run last** among the lanes (production has no sports games yet; the shows' three real games come first), but may run beside.
 
-## Open for the user
+## The user's answers (2026-12-19 ~11:20 PM: "go with your picks on all five, keep going")
 
-- Run lane 6 (sports) beside the show lanes for speed, or in order?
-- A champion plate on Home for a finished season: once, or until the next game starts?
-- "Ep 6" or "Episode 6" at the glance size (no abbreviations, against about five characters a line at 390)?
-- Head to head's first read: this week's matchup while it plays and your place between episodes (built that way), or always one?
-- The watch along's top: today's chips and row, or the chips as a pager over a card that swipes (lane 1 builds both on real renders).
+- Sports (L6) run after the show lanes for now, and beside them once the user upgrades the plan.
+- A champion plate on Home for a finished season stays until the next game on that show starts; the person can dismiss it.
+- "Ep 6" at the glance size, "Episode 6" everywhere else (TV guides use "Ep").
+- Head to head's first read, as built: this week's matchup while it plays, your place between episodes.
+- The watch along's top: the user picks on lane 1's real renders of both (today's chips and row, decluttered, and the swipe pager).

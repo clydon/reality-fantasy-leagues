@@ -113,6 +113,7 @@ function md() {
       out.push(`- **Grandma:** ${m.grandma} **Data lover:** ${m.lover}`);
       if (m.on.length) out.push(`- **Turned on by:** ${m.on.map((x) => `\`${x}\``).join(", ")}`);
       out.push(`- **Status** (${C.STATES.map((s) => s.id).join(", ")}): ${C.VIEWS.map((v) => `${v.name} \`${m.s[v.id]}\``).join("; ")}`);
+      if (m.test) out.push(`- **Its cold-read test:** ${m.test.join(' ')}`);
       for (const n of m.notes || []) out.push(`- ${n}`);
       out.push("");
     }
@@ -152,7 +153,7 @@ function html() {
   if (r.status) throw new Error(r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
-    modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, chip: m.chip || null, watcher: m.watcher || null, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: m.notes || [] })),
+    modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, chip: m.chip || null, watcher: m.watcher || null, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: [...(m.test ? [`Its cold-read test: ${m.test.join(' ')}`] : []), ...(m.notes || [])] })),
     witnesses: C.WITNESSES,
     swipe: C.SWIPE,
     frames: frames.map(({ img, view, state, module, game, say }) => ({ img, view, state, module, game, say })),
