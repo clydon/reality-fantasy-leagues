@@ -438,7 +438,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
         {(!shielded || sportsOpen) && (
         <>
         {/* What a row is for, said once over them (the cold read: a matchup alone read as a TV listing, or a bet between two people). */}
-        {matchups.length > 0 && <h4 className="type-caption -mb-1.5 text-[15px] tracking-[0.04em] text-muted-foreground">Pick who wins</h4>}
+        {matchups.length > 0 && <h4 className="type-label -mb-1.5 text-muted-foreground">Pick who wins</h4>}
         {matchups.length > 0 && (
           <MatchupRows
             items={matchups}
@@ -561,12 +561,15 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     close();
     if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
   };
+  // A move at the row's size (the main session's read: "Make your episode 6 pick · locks Wed 8…" ran past 390): the episode is the
+  // lock's to say; the verb and the thing, then when it locks, on one line.
+  const MOVE_SHORT: Record<string, string> = { pick: "Your pick", lineup: "Set your lineup", draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
   // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
   const dot = <i data-your-due className="size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
   const moveLine = (m: Move) => (
     <>
       {dot}
-      <span className="truncate font-semibold text-foreground">{[moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="truncate font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // Before the hub's read, a quiet block at the fact's size: never a guess.
@@ -702,7 +705,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
 /** Play's two parts, a step above their sections' labels (the check: "Start a new game" over "Your shows" read as one stack). */
 const PartHead = ({ children }: { children: string }) => <h3 className="type-caption mb-1 mt-6 text-[21px] leading-none first:mt-1">{children}</h3>;
 
-const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground first:mt-1">{children}</h3>;
+const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 type-label text-muted-foreground first:mt-1">{children}</h3>;
 
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
  *  the tour's practice, the show it practice-added comes first. Round e3y: "What's it on?", the teams you follow first (their next

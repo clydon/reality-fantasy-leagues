@@ -59,7 +59,8 @@ test("a week's Pick'em: picked, then right of settled, then a place in words, th
   const shown = sportGlance(week(games, picks, { seats, you: { points: 1, place: 2 } }));
   assert.equal(shown.line, "Tied 2nd · 1 point behind Jordan");
   assert.equal(shown.chip, "2nd");
-  assert.equal(shown.fact, "Tied with Riley · 1 point behind Jordan", "beside the chip, the tie and the gap");
+  // Lane 1 part 5 (decisions.md): a glance row's fact fits one line at 390, the gap first, then the tie.
+  assert.equal(shown.fact, "1 point behind Jordan · tied with Riley", "beside the chip, the gap and the tie");
   assert.doesNotMatch(shown.line, /\bT\d|pts/);
 });
 

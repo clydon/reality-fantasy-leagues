@@ -387,7 +387,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       </div>
     ) : null;
   // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.
-  const manage = show.couch && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
+  // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet, no gear.
+  const manage = show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
   // The league page (docs/design-round/show-games-build.md, slice 1): a show's game, once the header says so. A sport's game, and a
   // one-episode show game (Lane B designs it), keep today's page whole.
   // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
@@ -649,14 +650,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       <Sheet open={menu} onOpenChange={setMenu} title={g.name} subtitle={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")}>
         <div className="pb-2" data-game-menu>
           {/* Manage this game (settings Round 3a; Round 4's settings page, grown), for whoever runs it: also the bar's gear. */}
-          {show.couch && (g.yourRole === "commissioner" || g.yourRole === "admin") && (
+          {show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") && (
             <Row title="Manage this game" detail={g.yourRole === "commissioner" ? "How it plays, who's playing, its name" : "This episode's lock, waivers and join requests"} onClick={() => (setMenu(false), settingsPage.showWith({ game: g.leagueId, from: "game" }))} />
           )}
           <Row title="How it plays" detail={`${m.rules.length} rules${m.chips.length ? ` · ${m.chips.join(", ").toLowerCase()}` : ""}`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
           {wg.you && <Row title="Your sheet" detail="Week by week" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           {/* Where you are left this menu in settings Round 2 (C19): it's the show's, under the show's gear. */}
           {/* Leave just this game (settings Round 2, A11): last, quiet, held: the hold carries the red (the user's pick, 2026-11-21). */}
-          {show.couch && g.yourRole && !g.solo && (
+          {show.couch && g.yourRole && !g.solo && !g.archived && (
             <button
               type="button"
               data-leave-game

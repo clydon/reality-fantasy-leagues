@@ -5,6 +5,8 @@ import { castawayEpisodeStats } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
+import { rec, recordWords } from "./glance";
+import { matchLastWords, matchOf } from "./modules";
 import { signed } from "./lineup-view";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -134,8 +136,11 @@ function telling(view: LeagueState): (c: Castaway, type: string) => boolean {
   return (c, type) => secret.has(type) && c.status !== "eliminated";
 }
 
+// Best ball scores by moments as a lineup does, its best counted (lane 3 part 2: its reveal told Outlast's "2 of 4 still in").
+const byMoments = (p: { hasActiveRoster?: boolean; hasBestBall?: boolean }) => !!(p.hasActiveRoster || p.hasBestBall);
+
 function scorersIn(view: LeagueState, ep: Episode): Scorer[] {
-  if (!StateLogic.piecesOf(view).hasActiveRoster) return [];
+  if (!byMoments(StateLogic.piecesOf(view))) return [];
   const tells = telling(view);
   return view.castaways
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), points: castawayEpisodeStats(view, ep.id, c.id, (type) => !tells(c, type)).total }))
@@ -188,7 +193,7 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     const off = n.off ? `${n.off} didn't count` : "";
     return { ...base, big: `${signed(n.earned)} ${Math.abs(n.earned) === 1 ? "pt" : "pts"}`, line: counted ? `${n.right} of ${counted} right${off ? ` · ${off}` : ""}` : `It didn't count${n.off > 1 ? ` (${n.off})` : ""}` };
   }
-  if (pieces.hasActiveRoster) {
+  if (byMoments(pieces)) {
     const b = teamEpisodeBreakdown(view, ep.id, me);
     const soFar = StateLogic.resultsStage(ep) === "early";
     const who = b.started.map((s) => `${first(s.c.name)} ${signed(s.points)}`).join(" · ");
@@ -319,7 +324,9 @@ export interface RevealGame {
 export interface RevealTable {
   leagueId: string;
   gameName: string;
-  rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number } }[];
+  rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number };
+    /** Head to head ranks by record: its number after the episode ("2–0–2"), said in place of the points. */
+    record?: string | null }[];
 }
 
 export interface RevealPart {
@@ -337,6 +344,8 @@ export interface RevealPart {
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
+  /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
+  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string } | null;
 }
 
 /**
@@ -361,7 +370,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const stage = StateLogic.resultsStage(ep) ?? "final";
 
   let lineup: RevealPart["lineup"] = null;
-  if (pieces.hasActiveRoster && StateLogic.inPlay(after, n)) {
+  if (byMoments(pieces) && StateLogic.inPlay(after, n)) {
     const b = teamEpisodeBreakdown(after, ep.id, me);
     // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
     const tells = telling(after);
@@ -442,7 +451,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         ...(row.leftAnyway ? { safe: row.leftAnyway } : {}),
       };
     }
-  } else if (pieces.hasRoster && !pieces.hasActiveRoster) {
+  } else if (pieces.hasRoster && !byMoments(pieces)) {
     const team = teamOf(after, me);
     // The finale (BACKLOG 464): the night the show's winner is crowned, everyone left goes out with a place, the winner first. A
     // team's people there finished; the winner won it all. Never "0 of 3 still in" with the winner tagged Out.
@@ -500,7 +509,16 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const predictions: RevealGame | null = calls ? { ...base, gameName: "Predictions", gameType: "predictions", title: calls.big.replace(/^(\d+) of (\d+)/, "$1 of $2 right"), line: calls.line } : null;
 
   const was = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined).table;
-  const now = gameView(game, full, me, n, userOf, sheet?.now ?? undefined).table;
+  const nowView = gameView(game, full, me, n, userOf, sheet?.now ?? undefined);
+  const now = nowView.table;
+  // Head to head: this episode's game for you, said as its result (a week you sat out says so).
+  let match: RevealPart["match"] = null;
+  const mv = nowView.matchups;
+  if (mv?.last && mv.last.episode === n) {
+    const m = matchOf(mv, me, (id) => now.find((r) => r.playerId === id)?.name ?? null);
+    const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? `You sat out Episode ${n}` : null);
+    if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null) };
+  }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {
     leagueId: game.leagueId,
@@ -508,13 +526,13 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     gameName: StateLogic.StageLogic.on(full) ? "Overall" : game.name || game.gameName,
     rows: now.map((r) => {
       const b = at(was, r.playerId) ?? r;
-      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total } };
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}) };
     }),
   };
 
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table };
+  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -550,8 +568,9 @@ export interface RevealSlide {
   lineup: RevealPart["lineup"];
   game: RevealPart["game"];
   table: RevealTable | null;
+  match?: RevealPart["match"];
 }
 export function slidesOf(parts: RevealPart[]): RevealSlide[] {
   const ids = new Set(parts.map((p) => p.leagueId));
-  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table }));
+  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null }));
 }

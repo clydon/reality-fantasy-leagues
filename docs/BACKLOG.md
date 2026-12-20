@@ -915,6 +915,27 @@ everyone starts with the points of those already out. Done when each DN entry is
   episode doesn't have, so it could never pay out. Categories and slates are refused there; squares likely should be too. For the
   engine session (Noticed, not fixed: branch tonight-night).
 
+### Faces
+
+**600. Everyone gets a face by default, unique on their couch** (the user, 2026-12-20, M: "start assigning users random avatars
+(and allow them to upload their own or pick from the bunch as long as no one else on the couch has the same) it makes user's
+squares more identifiable"). Today someone without an uploaded picture is a coloured square with an initial (src/new/show/people-look.tsx
+PersonTile; src/lib/people.ts colourOf and the couch's colour rule: whoever didn't choose a colour takes the next one nobody there has).
+- **The source: DiceBear** (MIT library), generated in the app from a seed (npm `@dicebear/core` and the style packages): no outside
+  calls, no limits, nothing about anyone leaves the app. Each style's art has its own licence, checked against dicebear.com/licenses
+  and the package's own metadata (9.4.3, 2026-12-20). The people styles with no credit needed (CC0): Notionists, Lorelei, Open Peeps.
+  With a credit line (CC BY 4.0): Adventurer, Micah, Personas, Big Smile. The sample sheet, each style on the couch colours at 30, 46
+  and 80 px with a Squares corner: https://claude.ai/artifact/79ZZj2h5baqEQk9BNhH5nn. **The user picks the style there first.**
+- **By default:** a face seeded by the person's id, drawn on their couch colour, so at Squares' 30 px the colour still says who it is.
+- **To change it:** the profile offers a grid of faces in the chosen style, Upload (it exists: pictureUrl) and "Use my initial". A face
+  someone else on one of your couches already wears shows as taken, with whose it is (the waiver claim sheet's pattern).
+- **Unique on a couch:** random seeds don't repeat in practice. A face you pick that another member of a couch wears is refused there,
+  as colours are.
+- **Kept small:** store the style and the seed, never an image. Draw the SVG wherever PersonTile does, cached.
+- **Never** a real-photo bank (randomuser.me) or AI-made faces: real or realistic people with unclear rights, and odd beside the cast.
+- Designed the usual way (Intent, then PFD, then Impeccable, at 390). Check it on the Squares board, standings rows, Tonight's faces,
+  the watch along's people and the reveal's plates.
+
 ### Engine and rules
 
 **325. Co-op counts a behind player's answer once they catch up** (the user, 2026-12-01, Lane B round 1's call 3). Today a co-op
@@ -2559,7 +2580,109 @@ in BACKLOG 569's long checks and left alone: nothing in that step touches answer
 (blind.js's E1d check: a kind it answers, Spec.botAnswers). Whether trivia is a kind bots answer (bots.ts runBots), or the check
 expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 
-**576. The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
+**579. Lane 3 (drafts and seasons): what part 1 left** (the redesign lane, session 29, 2026-12-20; docs/PLAN-game-types.md "L3";
+the round docs/design-round/l3-intent.md, -pfd.md, -shape.md; decisions.md "Lane 3, part 1"; before frames
+.ui-atlas/stories/game-types/l3-before/mid-alex/ and lane 1's after/<state>-alex/page-W3*, part 1's l3-wip/<state>-alex/). Part 1
+built W3 Outlast's draft board kept, the race, one rule sentence, the grid's points, Scores' split, the watch along's team, the finale
+call on its eve and the merge tag. **Part 2 built** (session 30; decisions.md "Lane 3, part 2"; l3-shape.md "A part 2"): W5 Best Ball
+Bash in the world (on by default, every state but the draft; `bestBall: false` for check-moves-run), the board's auction form, best
+ball as a moments game (cast points, reveal, no bench left, kind and tag), the waivers page's own points, the made call on the finale
+card, the world's `moves` command and the end's answers, TwoWay's lift, "2.9 an episode", no race swatch, the strip's long titles.
+**Part 3 built** (session 31; decisions.md "Lane 3, part 3"; l3-shape.md "A part 3"): best ball's counted module (the glance's "Ep 5:
+your best 2 scored 4 points", the watch along's "+3 counts", My team's head and "counted 2 of 5"); W14 Race to 50 (a bounty), W14b
+Secret Roles (roles and the top twist: the engine refuses them beside a race), W17 Guillotine and W18 The Market behind `--pairwise`;
+the cut as "At risk · 1 point from safe" and knocked-out seats out on every view (TableRow.outAt); the race's own distance first; a
+market's worth in dollars with no points race, deltas or bench beside it; the made call on the watch along's chip row.
+**Part 4 built** (session 32; decisions.md "Lane 3, part 4"; l3-shape.md "A part 4"): W17r Cut & Redraft in the world (`--pairwise`:
+a guillotine over Ep 1 to 4, then a New draft from Ep 5, each stage its own snake draft and board), a finished stage never a final, a
+next cut, "in the finale" or Again; stages off the Games sheet; the overall on Tonight's card and the stage's page; the cut's "At risk"
+on the Games row, Tonight and the watch along; best ball's line and tag; 578.4 and 578.5; an Outlast's winner call by big wins; the
+check (critique 21/36, PFD 51 to 74, the cold read sure on all three waiver questions) and the first half of its batch.
+Left, in order:
+1. **The rest of the check's batch:** (a) a best-ball castaway's points: My team and Castaways say 6 (game-view.ts castOf,
+   castawayEventStats) where the waivers page says 7.5 (PriceLogic.points) for Jelly in W5: one number, the game's table (find which
+   is right; W20's castawayEventStats says 7.5 for the same table); (b) the overall's bars by stage (StagedStandings: a stage's loss
+   drawn as hatched length makes alex's 2 as long as Riley's 4.5: a zero line, or "Guillotine −4 · New draft +6" with the total, and
+   no footnote); (c) the Market's rows in dollars ("$38 · ▲$4 Ep 5", not points and "+0 Ep 5"), "Mike (no one's)" not "the free
+   castaway" in a money game; (d) the claim sheet with four or fewer free: two cards and "Claim Mike", no slider or dropdowns (its
+   slider label clips under the title), Taken folded to "9 taken"; (e) waivers' Back says "ZT Survivor" and the game chip clips ("Best
+   Ball Ba"); (f) a key under the season grids (boxed cells: top that episode; red dots: lost a castaway) and a label on My team's
+   sparklines; (g) the stage page's own track (the stage lit) and the overall plate's units ("Guillotine · −4 points · 4th"); (h)
+   Home's "TUE" and Tonight's "EP 5" tags for one waiver deadline, Tonight's strip at three lines; (i) the race's sub-line ("29 to
+   go" over "29 points to the finish" on the Games row), "Bounties" unexplained, "a cut every 2" with no noun; (j) the detector's
+   findings (reviewer B ran on the live pages; it may have been cut short when the world came down for the quick checks: run it again).
+2. **The after frames** on every state as alex, casey and sam (`--label=l3-after`; page views before the watch along's; the pairwise
+   witnesses W14, W14b, W17, W18 and W17r with its stages at mid-season; in the final `game-types-world.js moves` and again
+   `--call=Linnea`), the catalog's letters and FRAMES (tools/game-types/catalog.cjs; add W14b and W17r), `node
+   scripts/game-types-grid.js check`, md and html, the grid republished, lane 3's story at 390 naming the decisions to overturn
+   (parts 1 to 4) and the witness gaps (the bounty's votes, worth over time, the race's graph, "$34 left", Home's and the bell's cut
+   words from old cards).
+3. **Witness gaps to say in the story, not build:** "Bounty on Jenna" (no who-voted-for-whom in the fixture); worth over time; the
+   race's line graph with the finish; "$34 left" while an auction is on (W5 isn't on the draft state's couch).
+[L3 · redesign]
+
+**578. Lane 2's leftovers** (the redesign lane, session 28, 2026-12-20; decisions.md "Lane 2, part 3"; lane 2's story). Each with who
+takes it:
+1. **The finale's scenarios, an engine step** (l2-shape.md §F): "Finale · you win if Jenna wins", "nobody can catch you", "you can't
+   catch Jordan" need what one episode can still score for each seat (its people still in, the rulebook's most a moment can give, a
+   captain's and the finale's multipliers, a pool's one more pick). Nothing bounds it today, so no view says it (first views never
+   guess). The words are ready (modules.ts lifeWords `winIf`, finaleNotice). [engine · after the lanes]
+2. **Objectives' witness:** the fixture's picks score nothing on a card of moments, so W15 is a lineup won by episodes won; objectives'
+   ticks wait for lane 5's witnesses (W8 to W13). [L5]
+3. **A bye on Rivals' My team** still shows "Ep 6 · your lineup · Locked" with three starters and the watch along's chip "Cristian 0 ·
+   Eric 0 · Jelly 0" for an episode that doesn't count for you (the critique's first issue; the plate now says the bye): "You sit out
+   Ep 6 · Next: Ada, Ep 7" in the lineup card's place. [L2 follow-up, or L6 with the Season league's bye]
+4. ✅ Done (lane 3 part 4: after the merge there was no tribe to pick; it says so, and an open slot is "1 to do"). **A group slot left empty says "All set"** over "No group yet · Choose one above · no group, it scores nothing" (W20): "1 to do",
+   the slot named in the game's word ("Tribe") with its own Pick button. [L3 with the draft board's slots]
+5. ✅ Done (lane 3 part 4: "Nothing scored" rows). **The castaway's sheet lists only the episodes they scored in** (the cold read: Ep 3 and Ep 5 missing, so "+0 Ep 5" can't be
+   checked there): a "nothing" row for each episode they played. [L3 or L4, the person sheet]
+6. **Standings by the game's rule** (the critique's question): head to head and weeks won still show "Left on the bench" in points;
+   head to head's record column ("Won · lost · tied" over "2–0–2", A4) and "points for". Whether Standings is composed from the win
+   rule is the user's (lane 2's story names it). [the user]
+7. **Cards kept before `weeks` and `sidePoints`** read a weeks-won or teams game as before until they're made again (no real game is
+   either; no CARDS_FORMAT bump). [the cards lane, if a real game ever is]
+8. The race swatch beside the total may read as a minus sign ("— 21") for some; kept as the sports lane's canonical part (named in the
+   story for the user). [the user]
+
+**577. ✅ Done 2026-12-20 (lane 2, parts 1 to 3; what was left moved to 578). The game-type plan's lane 2 (lineups and head to head): what part 1 left** (the redesign lane, session 26, 2026-12-20;
+docs/PLAN-game-types.md; the round docs/design-round/l2-intent.md, -pfd.md, -shape.md; decisions.md "Lane 2, part 1"; the before
+frames .ui-atlas/stories/game-types/l2-before/mid-alex/, the part's frames l2-wip/mid-alex/). **Built in part 1** (db54d43f,
+b8635515): the race over Standings' rows (RaceChart with a `floor` for a bank; a row's swatch; a row lighting its line, its face opening
+you and them, "You and Riley" under a lit row; no bar from 0; head to head's race in wins), everyone's bench on Scores and "Left on the
+bench" on Standings (each episode the best lineup differed), a player's scoring split by its sign in the game (src/lib/game/
+player-scoring.ts: the lineup row's "7.5 points · Ep 5 +4 −1" and its signed chart, `ScoreSpark`, for every spark; the person's sheet's
+For, No points and Against with the season's sums; against in Ember, never red), the plate in the lead's grammar ("Tied 2nd · 1 point
+behind Jordan"; "5th · you sit out Ep 6 · 0 wins, 2 losses, 2 ties"), "points" for "pts" in the goal words, the captain's "×2" tag
+and "Captain" in its line (no white block), head to head's schedule (MatchupLogic.view `schedule`, read only) and Matchup ("Riley won by
+2" in the ink, both benches, "You and Riley", the other games' "and" and records in words, Your schedule with the playoffs and the
+bracket), W4 Rivals in game-types-world.js (every state but the draft), shots' `tabs-W*` and `cast-W*`. Left, in this order:
+(a) **head to head on the glance views:** the chip ("Up 3", "Won", "Lost"), the watch along's row naming the opponent while it plays
+("Riley · up 3": BACKLOG 572.2; the games read carries no matchup), Tonight's card and the Games row in the one grammar ("3rd · Riley
+next"), W or L and "You lost to Riley by 2" on the reveal's game slide; the playoffs' plate ("Semifinal · Jordan next", "Out of the
+playoffs"); (b) **the reveal's Your season slide** with the race (576 (m): the first points game's RaceChart at the slide's width)
+and the reveal's line stepping; (c) **waivers' three questions** (l2-shape.md §E: the window on the episode timeline with "Open until
+Tue 8:00 PM", "Carter went home: pick a replacement · 1 to replace · 2 claims left", taken players greyed with the owner's face or
+shared faces stacked; the words: "You may swap 1 player for anyone free", "You're 1st in line of 4", "2 points each time one of yours
+outlasts a vote", "close" for the deadline and "run" for the process); (d) **the finale** (576 (i), (k)): "Finale · you win if Jenna
+wins" at a glance and the finale push, and the witness world writing real notices so the bell's lines get frames; (e) **the marks:**
+double points said once on the episode and "+9 (×2)" in the why, a slot's tribe colour, "Only you have Jenna"; (f) **W15 and W20
+pairwise** (weeks won's crowns, couch teams' totals with faces, objectives' ticks, a race's finish on the graph; tribe slots and a
+captain); (g) the after frames on every state as alex, casey and sam for W1 and W4 (`game-types-shots.js --label=after ...
+--views=...,tabs-W1,tabs-W4,cast-W1`), the catalog's letters and FRAMES from them, `node scripts/game-types-grid.js check`, `md`,
+`html`, the grid republished at its URL; (h) the check (Impeccable critique, PFD evaluate, a cold read) and one batch; lane 2's story
+at 390 with real pictures (story-build.py; .ui-atlas/stories/lane1-story.json is a model): before l2-before/, after the frames of (g).
+Noticed in part 1 and left: the race swatch reads as a dash before a name at 14 px (the sports lane's canonical part: judge it in the
+check, change it in race-chart.tsx only); `rec()` drops a zero tie ("2–0") where Standings' column head says "Won · lost · tied"; the
+season grid's "PLAYOFFS" rule is dashed (no-dashed-styling: kept unless the user asks); a bank's race on Standings is untested on a
+real bank game. **Part 2 (session 27, 2026-12-20, 4e2b8471, 7188d3fe): (a), (b) and (c) done** (decisions.md "Lane 2, part 2": head
+to head on every view from match-words.ts `matchOf`, the chip kept as the place by Impeccable clarify; the reveal's slide, ladder and
+winner slide in records; Your season's race; waivers' head, plate and Who's free). **Left for part 3, in order:** (d) to (h) above,
+plus: (i) the claim sheet shows the holders' faces too (the page does); (j) the main session's two notes for the check: the race
+swatch moved beside the total as a 20 px run of the line (as the sports lane did, e7806f52 on redesign-sports), and the lineup row's
+"Ep 5 0" checked (part 1 says "nothing in Ep 5") with the person's sheet found from the row in the cold read; (k) a playoffs world
+for W4 frames (alex is out of them in the final state; riley in the final shows "Final · Jordan next"). **Part 3 (session 28, 2026-12-20, 4def03dc, 5844f643): (d) to (k) done** (decisions.md "Lane 2, part 3"); the check and its batch; lane 2's story; what's left is 578. [L · redesign]
+
+**576. ✅ Done 2026-12-20 (lane 1, parts 1 to 7; what was left moved to L2, L3, Home's 573 and the sports lane: see part 7). The game-type plan's lane 1: what part 1 left** (the redesign lane, session 19, 2026-12-19; docs/PLAN-game-types.md; the round
 docs/design-round/l1-views-intent.md, -pfd.md, -shape.md; the before frames .ui-atlas/stories/game-types/before/<state>-<who>/, all six
 states and the held end, as alex, casey and sam). Built in part 1: the composer (src/lib/game/modules.ts: 48 modules at four sizes,
 `leadOf`, `modulesOf`, `lifeOf`, the words `leadWords` with the fact, `lifeWords`, `heldWords`, `glanceLead`, `glanceLife`), the tools
@@ -2621,6 +2744,62 @@ Stats) not taken on 12-20's world ("alex's answer: 400"), outside this part's di
 drifted with the date; (o) the slides' game squares can share a colour (gameMark: Lineup League and Pool Party both teal on one
 world); (p) the champion plate's tag on its art and the reveal's slides want the critique's eye (no check ran yet on part 4's
 screens). Then close or move BACKLOG 572, 573 and 575's glance leftovers and this item.
+**Part 5 (session 23, 2026-12-20, b84e9a01 and 7f3f8311, then its hand-off): the lifecycle cards and (e), (o) done** (decisions.md "Lane 1,
+part 5"; l1-lifecycle-shape.md): before the start's card and Who's in for every kind; the finale card (what it hangs on, no guess);
+the end card's three-card track and Final taking Standings in; archived read-only; a watcher's look-in on an ended or archived game
+(the archived page read for a watcher too); no live start at the finale where it can't matter, on the page; a glance row's fact on one
+line (the gap first); each game its own colour; Tonight's opened ended card with the season's line and bests; Outlast's last episode
+as faces; "points" in the end lines. game-types-shots.js gains life-W1..3. Frames so far: .ui-atlas/stories/game-types/wip5/ (before,
+final, end and archived, alex and casey). check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files, the walker's
+g and h pass; route l's steps 13 and 14 still not taken (as in part 4: (n), outside the diff; not yet compared against master's
+world). **Left for part 6, in order:** (q) **the type system across every screen the redesign touched** (the user, 2026-12-20 2:13
+and 2:25 AM, relayed: "'Starts Episode 6' has a different font and feels a bit incohesive ... double back in everything then send me
+the before and after and keep going"): Intent, then PFD, then Impeccable (typeset, then critique) over Tonight, Home and its Games
+sheet, the game pages (every tab, the lifecycle cards), the reveal, the watch along (overview, chips, chat, stats panel), Settings,
+Score it and Start a game's gallery as one set; the roles in DESIGN.md (page title, section head, card title, row, control, label);
+one batch; the lane-1-scoped analysis to start from: l1-type-intent.md, -pfd.md, -shape.md (24 changes in 9 files; its open
+choices: Tonight's game name leaving caps, the move buttons at Btn's 15 px); the sports lane's cards need the same rule (31 caps card
+titles at six sizes: the main session passes it on); (r) **the before-start card's purpose** (the user: "What are we calling this
+circled section, what is its purpose?"): justify each part or cut it (the pictures repeat the plate's line, the faces the Who's in
+tab, about 227 px above the move, "Starts Episode 6" read as the airing); the main session recommends folding it into the plate;
+(s) **the before and after story** of the type pass, frame by frame at 390 with real pictures, its link to the main session; (t)
+**the season graph's faded lines** (the user's suggestion: "faded lines of other players ... could help the user track there
+strength and compare"): each other line ending in its owner's face and total, labels nudged apart, the leader a step stronger, a
+row or label lighting its line, yours the one solid line; through the dataviz skill, on every running-total graph, a choice
+recorded for kinds without one; (u) Final's ladder: "0 Ep 13" under each name says nothing, and bars from 0 make 62 and 60 look the
+same; (v) the other join doors (Tonight's Join row, the Games sheet, the invite page) still offer a live start at the finale: JoinGame
+needs the season's last episode (couch-joins.ts) for JoinStart's `lateFrom`; then the check (Impeccable critique, PFD evaluate, a
+cold read) over every view lane 1 touched, one batch, the after frames on every state as alex, casey and sam (board, beats and life
+among the views), the catalog's letters and FRAMES, the grid republished, the story; plus (f), (h), (j), (k), (l), (n) above and (m)'s
+reveal picture, which goes to L2 (its seed has the reveal's line stepping). Then close or move BACKLOG 572, 573 and 575's glance
+leftovers and this item.
+**Part 6 (session 24, 2026-12-20, b1b72857 and 36fe218e, then its hand-off): (q) to (v) and the check done** (decisions.md "Lane 1,
+part 6"; design-round/type-intent.md, -pfd.md, -shape.md, -check.md; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR):
+one type system, two layers (broadcast caps on pictures and the ground; normal width inside a card, a sentence never caps), the roles in
+DESIGN.md, `type-head`, `type-label`, `type-kicker`; the before-the-start card folded into the plate (BeforeLine, the pictures to Rules);
+the season graph is the sports lane's race graph (canonical: src/new/sports/race-chart.tsx, src/lib/sports/race.ts); Final's ladder;
+`JoinGame.lateFrom` at every join door. check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and sports-race pass.
+**Left for part 7, in order:** (w) the after frames on every state (before, draft, mid, final, end, archived, and held mid and end) as
+alex, casey and sam with every view (board, beats and life among them), the catalog's letters and FRAMES only with frames (the
+lifecycle modules' letters and notes are stale: before-start, finale-card, end-card, archived), `node scripts/game-types-grid.js check`,
+`md`, `html`, the grid republished; (x) lane 1's story (before and after on the same frames; Tonight's cards closed and opened; the watch
+along's A and B for the user's pick; the reveal's game slide for each witness and the season's end slides; the champion plate; the
+page's lifecycle cards; the moves run's sheets and the reveal wait's filmstrips; the open items); plus (f), (h), (j), (k), (l), (n) above
+and BACKLOG 573 (1) and (8) (the glance views' ticked faces and the strip's move grammar). Then close this item. To L2: a standings row
+lighting its line and the row's line swatch (where the graph sits over its rows: `points-race` on Standings), the reveal's Your season
+picture ((m)), RaceChart for a bank (a floor on the sports file). To the sports lane: the type rule on its cards (31 caps card titles at
+six sizes) and RaceChart's caption and step labels to `type-label`.
+**Part 7 (session 25, 2026-12-20, 0296f8b0 to its hand-off): done, and this item closes** (decisions.md "Lane 1, part 7"; lane 1's
+story https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF; the grid republished): (f), (h), (j), 573 (1) and (8) built; the after frames
+on every state as alex, casey and sam (.ui-atlas/stories/game-types/after/); the catalog's letters and FRAMES; the frames' batch (the
+door's "22.0", the finale's "Join from Ep 13", the pool grid's header). check-moves-run (now with `--frames`), check-reveal-wait (pace,
+airing, steps), the unit files and the walker's g and h pass. **Moved:** to L2 (its seed): (i) and (k), the finale's "you win if ..."
+at a glance and the finale push, both waiting on finale scenarios a glance can read; (m) Your season's picture on the reveal; the
+witness world sending real notices so the bell's lines get frames. To L3: the before world's Couch Cup (an Outlast whose start is set
+to Ep 6 after Ep 5 was played) counting the earlier episodes on the watch along's chip ("2nd", "Carter Out Ep 5"): check whether an
+Outlast started late does. To Home's leftovers (573): (l), a watcher's end lines and the champion plate's watcher form (the hub reads
+only your games); the strip's tag naming the first move's episode ("EP 5" over a replacement and an Ep 6 pick). To the sports lane:
+(n), the walker's route l steps 13 and 14 (the live view opens on Watch from; the walker picks no start).
 
 **575. A game's page by type: what piece 6 left** (the redesign lane, sessions 16 and 17, 2026-12-19; docs/design-round/games-intent.md,
 -pfd.md, -shape.md; decisions.md "Piece 6"; built in ba3a016f; the check and its batch in f1d292e3: games-critique.md 20 to 28/40,
@@ -2641,6 +2820,7 @@ large text; Pool Standings' first view is 87 words against 70 (the grid's names)
 5a). (6) **Planned** (session 18): the game-type plan (docs/PLAN-game-types.md) carries (1), (2), (4) and (5) into its lanes: the line
 graph and everyone's bench in L2, Outlast and the draft board in L3, the pool's leftovers in L4, the peeks and lifecycle in L1; (3)
 goes with the lane that builds each part. [M · redesign]
+Lane 1 (parts 1 to 6, BACKLOG 576) built (6)'s share for L1: the peeks and the lifecycle cards; the rest is in L2 to L4's seeds.
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
@@ -2667,6 +2847,12 @@ strip's fields at rest under On TV (R2); (11) the Faces count tile at six player
 re-cases a name; (13) check-new-episode-games.js's two "Commercial break" steps (This week only's cards) need moving to the show's tabs;
 walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game]; (14) the strip's tomorrow rule has a unit test but no
 frame (the world's "tomorrow" game drifts with the run's date).
+Lane 1 part 6: (1) and (8) (the glance views' ticked faces and the strip's move grammar) moved to BACKLOG 576's part 7; the rest stay
+with Home.
+Lane 1 part 7: (8) built (the strip names each move's game in one grammar); (1) built where the read carries it (Tonight's opened card:
+who's set, ticked); Home's plate and All set still wait on the home read's per-seat moves. Added from lane 1: (15) a watcher's end
+lines in the bell and the champion plate's watcher form (576 (l): the hub reads only your games); (16) the strip's tag names the first
+move's episode ("EP 5" over Couch Cup's replacement and Pool Party's Ep 6 pick).
 
 **572. The watch along's overview: what's left** (the redesign lane, session 17, 2026-12-19; the user's answer ~8:35 PM: "with sports
 it's very important that the field components are always shown ... a quick reference up (show what our picks were, our lineup,
@@ -2683,7 +2869,8 @@ a lineup or draft's players on the row, your player underlined in the field's re
 "Your games didn't load"; (6) a door settling on a row's edge (it opens to 80% now); (7) the header's clock ("15:21 · Your clock" read as
 3:21 PM), the bar's dot read as a playhead, Score it's and the game button's places differing between shows and sports (the cold read,
 outside this round); (8) a tribe call still open after its stage is scored (scoring Reward doesn't close "Who wins Reward?").
-[M · redesign]
+Lane 1 part 6 moved its glance leftovers: (2) to L2 (head to head's opponent on the row), (5) to L6; the check's cold read adds the
+"COUCH" chip beside the "Couch" filter and "2 of 4 still in" against the page's "2 of 3". The rest stay here (the watch along's own round). [M · redesign]
 
 **545. A team's own total on the matchup screen ("Giants score more than 23?")** (the redesign lane, 2026-12-19, session 4: More
 ways to play left it out). The engine settles a game's total and its margin, never one side's score (answers.js standingIn's `final`

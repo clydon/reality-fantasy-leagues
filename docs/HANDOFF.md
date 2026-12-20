@@ -604,8 +604,118 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   "Lane 1, part 4". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the walker's g and h pass; route
   l's two sports live steps aren't taken on today's world (outside the diff, BACKLOG 576 (n)). No long checks: nothing scores
   differently. **The release needs migration 0484** (a column on user_settings).
-  **First, next session: lane 1, part 5** (BACKLOG 576's left for part 5: the page's lifecycle cards, then the check, the after
-  frames, the grid and the story), then L2.
+  **Session 23, 2026-12-20: lane 1, part 5** (b84e9a01, 7f3f8311 and the hand-off; BACKLOG 576 says what's left). The game page's
+  lifecycle cards (src/new/show/life-cards.tsx: before the start with Who's in for every kind, the finale's card, the end card's
+  three-card track with Final taking Standings in, archived read-only, a watcher's look-in, never Join; design-round/
+  l1-lifecycle-shape.md), no live start at the finale where it can't matter (the page), a glance row's fact on one line, each game its
+  own colour, Tonight's opened ended card with the season's line, Outlast's last episode as faces. The read carries `how` (Start a
+  game's beats). decisions.md "Lane 1, part 5". check-moves-run, check-reveal-wait (pace, airing, steps), the six unit files and the
+  walker's g and h pass; route l's 13 and 14 still not taken (BACKLOG 576 (n)). No long checks: nothing scores differently (screens,
+  words and a read's extra field).
+  **Session 24, 2026-12-20: lane 1, part 6** (b1b72857, 36fe218e and the hand-off; BACKLOG 576 says what's left). One type system
+  across every screen the branch touched (two layers: the broadcast caps on pictures and the ground, normal width inside a card, a
+  sentence never caps; DESIGN.md's Typography roles; `type-head`, `type-label`, `type-kicker`; design-round/type-intent.md, -pfd.md,
+  -shape.md, -check.md; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR), the before-the-start card folded into the
+  plate (BeforeLine; How it plays leads Rules), the season graph is the sports lane's race graph (src/new/sports/race-chart.tsx and
+  src/lib/sports/race.ts, copied unchanged from redesign-sports d2c9e776: canonical for both sides; the winner's line lit at the end),
+  Final's ladder (the gap in words, "+0 in the finale"), every join door's finale start (`JoinGame.lateFrom`), the check (Impeccable
+  24 to 31/40, PFD 55 to 71, a cold read) and its batch. decisions.md "Lane 1, part 6". check-moves-run, check-reveal-wait (pace,
+  airing, steps), the six unit files and sports-race pass; the walker's g, h and l as reported in the hand-off. No long checks:
+  nothing scores differently (screens and words).
+  **Session 25, 2026-12-20: lane 1, part 7, its last** (0296f8b0, da6e73bf, 63b87e20 and the hand-off; BACKLOG 576 closed, its
+  leftovers moved). The leftovers in reach (Tonight's dot for a replacement owed; the strip's one grammar, "Couch Cup: replace Carter ·
+  Pool Party: pick who stays"; who's set, ticked, in Tonight's opened card; a watcher's Join on the card and no finale "Join from
+  Ep 13"; a watcher keeps an ended game until it's archived), the after frames on every state as alex, casey and sam
+  (.ui-atlas/stories/game-types/after/) and their batch (the door's "22.0", the pool grid's header), the catalog's letters and FRAMES,
+  the grid republished (https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd), lane 1's story
+  (https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF: the watch along's A or B for the user's pick, we lean A; the two open type items).
+  decisions.md "Lane 1, part 7". check-moves-run (now `--frames=<dir>` for a story) and check-reveal-wait (pace, airing, steps) pass,
+  the unit files pass, the walker's g and h pass; route l's 13 and 14 aren't a regression (the sports live view opens on Watch from;
+  to the sports lane). No long checks: nothing scores differently (screens, words and a read's `over`).
+  **Session 26, 2026-12-20: lane 2, part 1** (db54d43f, b8635515 and the hand-off; BACKLOG 577 says what's left). The round
+  (design-round/l2-intent.md, -pfd.md, -shape.md); the race over Standings' rows (RaceChart, canonical, gains `floor` for a bank; a
+  row's swatch lights its line; no bar from 0; head to head's race in wins); everyone's bench on Scores and Left on the bench on
+  Standings; a player's scoring split by its sign in the game (src/lib/game/player-scoring.ts, tests/player-scoring.test.js; the lineup
+  row's "+4 −1" and its signed chart, `ScoreSpark`, now every spark; the person's sheet's For, No points and Against; Ember, never red);
+  the plate in the lead's grammar ("points", "behind"); the captain's "×2" tag; head to head's schedule (MatchupLogic.view `schedule`)
+  and Matchup in words. W4 Rivals in game-types-world.js; game-types-shots.js gains `tabs-W*` and `cast-W*`. decisions.md "Lane 2, part
+  1". tsc, the unit files (93), check-h2h.js and the walker's g and h (see the hand-off) pass. No long checks: nothing scores
+  differently (screens, words and a read-only schedule on the engine's view).
+  **Session 27, 2026-12-20: lane 2, part 2** (4e2b8471, 7188d3fe and the hand-off; BACKLOG 577 says what's left). Head to head
+  on every view (src/lib/game/match-words.ts `matchOf`: Tonight's card, the Games row through the hub standing's `match`, the plate,
+  the watch along's live read, BACKLOG 572.2; the chip stays the place, the fact "Riley won by 2 · you sit out Ep 6"), the reveal's
+  head-to-head slide, ladder and winner slide in records, Your season's race (RaceChart), and waivers' three questions (the head's
+  window on the way to the next episode, "Carter went home", Who's free with the holders' faces: waiver-view.ts `holders`, `taken`).
+  game-types-shots.js gains `chip-W*` and `waivers-W*`. decisions.md "Lane 2, part 2". tsc, eslint on the touched files, the unit
+  files (94), check-h2h.js, check-reveal-wait.js (pace, airing, steps), check-moves-run.js and the walker's g and h pass. No long
+  checks: nothing scores differently (words, screens and read-only views of the engine).
+  **Session 28, 2026-12-20: lane 2, part 3, its last** (4def03dc, 5844f643, ff634f6d, 664e5480 and the hand-off; BACKLOG 577
+  closed, 578 left). The finale push ("Finale next in Lineup League" / "2nd · 2 points behind Jordan", after your reveal of the episode
+  before; push-events.ts notifyFinaleNext) and the bell's real lines (game-types-world.js `notices`); no finale scenarios (an engine
+  step, 578.1); head to head's plate in the playoffs; double points said once in words, "+9 (×2)" and "only you" in the why, "+1 Ep 5"
+  on lineup rows; W15 and W20 (`--pairwise`): couch teams and weeks won in words on every view, a row a team on Standings; the claim
+  sheet's holders and taken; the race swatch by the total (as the sports lane's). The check (Impeccable critique and detector, PFD
+  evaluate, a cold read) and its batch: one waiver deadline (season-waivers.ts stamps the air times; the world stamps its stored week),
+  the bye on Rivals' plate, own ranks under couch teams, "one team each" in the waivers head, "No claim? Ori comes in", a backspace
+  byte in modules.ts cardWords (riley's "Finale next · Final"). After frames .ui-atlas/stories/game-types/l2-after/ (every state as
+  alex, casey and sam; riley in the final; held mid and end), the catalog's letters and FRAMES, the grid republished
+  (https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd), lane 2's story (https://claude.ai/artifact/7tvBZ5YaA77sjKritG8Xtd: eight
+  calls to overturn). tsc, eslint on the touched files, the unit files (96), check-h2h.js, check-reveal-wait.js (pace, airing, steps),
+  check-moves-run.js and the walker's g and h pass. No long checks: nothing scores differently (words, screens, a push, read-only
+  views of the engine). Noticed and left: scripts/dev-test/e2e-play.js holds a backspace byte too (not this lane's).
+  **Session 29, 2026-12-20: lane 3, part 1** (0faf1b23, the finale call's commit and the hand-off; BACKLOG 579 says what's left).
+  The round (design-round/l3-intent.md, -pfd.md, -shape.md) and W3 Outlast: the draft board kept on Standings and under Final
+  (GameView.board from the draft's log; league-moments.tsx KeptBoard: who drafted best, each pick's points since, "Out Ep 5",
+  "Dropped Ep 4", the best pick), the race on an Outlast's Standings, one rule sentence ("+2 each time someone goes home"), the
+  season grid's Outlast square as the episode's points (rows sum), Scores' "+2 still in · +4 side bets", the watch along's row your
+  held team (live-games.ts drops trades: "2 of 3 still in", "Still in"), the finale's "Who wins?" on its eve without a ×2 and quiet
+  behind a sooner move (finaleAhead), the merge tag (GameView.merge), "points" for "pts" on Your team and the recap. W3 in
+  game-types-world.js carries its draft log and the real game's "Who wins?". decisions.md "Lane 3, part 1". tsc, eslint on the
+  touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
+  h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
+  nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 32, 2026-12-20: lane 3, part 4** (940087c9 to the hand-off; BACKLOG 579 says what's left). W17r Cut & Redraft in
+  game-types-world.js `--pairwise` (redraftStages: a game in stages as the engine lab makes one, a guillotine over Ep 1 to 4 then a
+  New draft from Ep 5, each stage its own snake draft and board). A finished stage never shows a next cut (game-twists.ts nextCut),
+  "in the finale", Again or a Final card; stages are off the Games sheet (couch-joins.ts); Tonight's card for a game in stages and
+  the stage's own page say the overall. The cut's "At risk · 1 point from safe · cut after Ep 6" on the Games row, Tonight and the
+  watch along (modules.ts cutSide, the hub's lead keeps the cut rule). Best ball's line "Your best 2 count each episode". 578.4 (no
+  tribe after the merge: said so; an open slot "1 to do") and 578.5 ("Nothing scored" rows). An Outlast's winner call by big wins
+  (lead.ts byPlace). The check (critique 21/36, PFD 51 to 74, the cold read sure on the three waiver questions) and the first half of
+  its batch (one ask on My team, "Claims close", the board's verdict a fact and its feet "from picks", an Outlast's rows their count).
+  decisions.md "Lane 3, part 4"; l3-shape.md "A part 4". tsc, eslint on the touched files, the unit files (141 of 142: the local
+  database's round trip, as before) pass; the quick checks' results are in the session's final message. No long checks: nothing scores
+  differently (the engine's scoring untouched; reads, words and the world).
+  **Session 31, 2026-12-20: lane 3, part 3** (24721fe7, 707f9a4d, the hand-off; BACKLOG 579 says what's left). Best ball's counted
+  module (glance.ts bestWords: "Ep 5: your best 2 scored 4 points" on My team and the glance's move line; the watch along's faces with
+  tonight's points, "+3 counts"; each castaway's "counted 2 of 5"). W14 Race to 50 (a bounty), W14b Secret Roles (roles and the top
+  twist, which the engine refuses beside a race), W17 Guillotine and W18 The Market behind `--pairwise` (game-types-world.js
+  settleAuction shared with W5). The cut in words ("At risk · 1 point from safe", "Already cut") and a knocked-out seat out on every view
+  (game-view.ts TableRow.outAt: the Games sheet counted the cut as still in). The race's own distance first. A market's worth in dollars
+  with no points race, "+1 Ep 5" or bench beside it. The made call on the watch along's chip row while the finale plays (live-games.ts
+  `call`). decisions.md "Lane 3, part 3"; l3-shape.md "A part 3". tsc, eslint on the touched files, the unit files (the local
+  database's round trip fails, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
+  airing, steps) pass. No long checks: nothing scores differently (the engine untouched; reads and words).
+  **Session 30, 2026-12-20: lane 3, part 2** (84a210ae to the hand-off; BACKLOG 579 says what's left). W5 Best Ball Bash in
+  game-types-world.js (an auction of $100 the engine settles, pick 3, the best 2 count, waivers one team each run every week; on by
+  default, `bestBall: false` for check-moves-run's three moves) and the world's `moves` command (alex's claims and "Who wins?" through
+  the app's routes; the end and archived states carry alex's and riley's calls). The board's auction form ("The auction", "Jordan
+  bought best · 10 points for $45", prices, "for $45" at each column's foot, Best buy). Fixed for every best ball: its cast's points
+  were Outlast's still-in points (game-view.ts castOf) and its reveal told Outlast's story (episode-view.ts); no "Left on the bench";
+  kind "Auction · points", tag "Best 2 count" (PageFacts best, auction). The waivers page's points the game's own in a moments game.
+  The made call on the finale card ("Your winner: Linnea · still in"). TwoWay's chosen side the lift (all five switches). "2.9 an
+  episode" for "2.9 pts/ep". No race swatch on Standings (the sports lane's settled fix: a lit row's face ringed). The strip's long
+  titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
+  the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
+  airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
+  **First, next session: L3, part 5** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Before that (done): L3, part 4.**
+  **Before that (done): L3, part 3.**
+  **Before that (done): L3, part 2.**
+  **Before that (done): L3, part 1.**
+  **Before that (done): L2, part 3** (BACKLOG 577 (d) to (k)).
+  **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
+  waiver pages' three questions: the session loop's hand-off carries the whole prompt).
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
   homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
@@ -294,7 +293,7 @@ export function gapWords(g: Game): string | null {
  * tonight's calls with how each came out. The kicker is the game's name and one fact (never the place: the chip has it). The door at
  * the end opens the game's card in the top.
  */
-export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, card = false }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void; cap?: number; card?: boolean }) {
+export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
@@ -369,7 +368,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
       ));
       if (mine?.bench.length)
         people.push(
-          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 type-label text-muted-foreground">
             Bench
           </span>,
           ...[...mine.bench].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
@@ -387,17 +386,42 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
         );
     } else if (sc && me && pic?.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
-      kicker = game.life ? game.life.line : [mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null, game.lead.fact].filter(Boolean).join(" · ");
+      const best = mine?.best ?? null;
+      // Best ball (l3-shape.md A13): tonight's best n, never Outlast's "2 of 3 still in".
+      const yours = best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
+      kicker = game.life ? game.life.line : [yours, game.lead.fact].filter(Boolean).join(" · ");
       people = (mine?.team ?? []).map((f) => {
         const tonight = f.outEp === n;
         const gone = f.outEp != null && !tonight;
+        if (best && !gone)
+          return (
+            <span key={f.name} className={f.counts || tonight ? "" : "opacity-60"}>
+              <Person
+                name={f.name}
+                sc={sc}
+                tone={tonight ? "out" : "rest"}
+                second={
+                  f.counts ? (
+                    <b className="text-[12px] font-bold text-good">{`${f.points > 0 ? "+" : ""}${num(f.points)} counts`}</b>
+                  ) : tonight ? (
+                    <b className="text-[12px] font-bold text-live">Out</b>
+                  ) : (
+                    <span className="text-[12px] text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</span>
+                  )
+                }
+                onOpen={() => onFace(f.name)}
+                label={`${f.name}, on your team, ${num(f.points)} points tonight${f.counts ? ", counting" : ""}${tonight ? ", out tonight" : ""}. Opens their page.`}
+              />
+            </span>
+          );
         return (
           <Person
             key={f.name}
             name={f.name}
             sc={sc}
             tone={tonight ? "out" : gone ? "gone" : "rest"}
-            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out Ep {f.outEp}</span> : <b className={`type-num text-[13px] font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
+            // Still in or out, never the season's total dressed as tonight's "+6" (lane 3, l3-shape.md §D: the door carries totals).
+            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out Ep {f.outEp}</span> : <span className="text-[12px] text-muted-foreground">Still in</span>}
             onOpen={() => onFace(f.name)}
             label={`${f.name}, on your team${tonight ? ", out tonight" : gone ? `, out in episode ${f.outEp}` : `, ${num(f.points)} points`}. Opens their page.`}
           />
@@ -429,18 +453,17 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
       kicker = factOf(game);
     }
   }
-  // A swipe card (layout B) holds what fits with no sideways scroll of its own: three people, then "+2" opening the door.
-  const over = cap != null && people.length > cap ? people.length - cap : 0;
-  if (over) people = [...people.slice(0, cap), <button key="more" type="button" onClick={onDoor} className="nd-press flex h-11 flex-none items-center"><span className="rounded-[2px] bg-background/60 px-1.5 py-[3px] text-[10.5px] font-extrabold uppercase text-muted-foreground">+{over}</span></button>];
+  // The finale's made call (lane 3 part 3, season-calls): the row says it while the finale plays ("Your winner: Linnea · still in").
+  // (Made only on the finale's eve, so it's said until the game ends; the live read's life is null while an episode airs.)
+  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, game.life ? null : game.lead.fact].filter(Boolean).join(" · ");
   return (
-    <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role={card ? undefined : "tabpanel"} aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         <small className="flex min-w-0 items-center gap-1.5 truncate text-[12.5px] font-medium leading-none text-muted-foreground">
-          {card && game && <Tag id={game.leagueId} name={game.name} square />}
           <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
         </small>
         {people.length > 0 && (
-          <div className={`-mb-1.5 -mt-0.5 flex min-w-0 gap-2 pr-2 ${card ? "overflow-hidden" : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}`} style={card ? undefined : { maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {people}
           </div>
         )}
@@ -448,65 +471,6 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
       <button type="button" data-wa-door={calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
-    </div>
-  );
-}
-
-/** The swipe try's switch (`?wa=swipe`), in development only until the user picks a layout. */
-export function useSwipeTry(): boolean {
-  const on = useSearchParams().get("wa") === "swipe";
-  return process.env.NODE_ENV !== "production" && on;
-}
-
-// A swipe card's place on its track, from the first card's (the track is positioned, so offsets are its own: measured against an outer
-// ancestor, every card read as nearer the last one and a swipe settled there, lane 1 part 1's finding).
-const cards = (el: HTMLDivElement) => [...el.querySelectorAll<HTMLElement>("[data-wa-swipe-card]")];
-const posOf = (el: HTMLDivElement, k: number) => {
-  const cs = cards(el);
-  return cs[k] ? cs[k].offsetLeft - cs[0].offsetLeft : null;
-};
-
-/**
- * Layout B, the swipe pager (the game-type plan's swipe "try", docs/design-round/l1-views-shape.md; dev-only behind `?wa=swipe` until the
- * user picks): under the chips (its pager), one card a game in the chips' order, Calls last, the next card's first 20 px peeking. A
- * swipe settles on a card and chooses its chip; a chip tapped scrolls the track to its card. Cards not shown are inert.
- */
-export function SwipeTrack({ ids, chosen, onChoose, card }: { ids: string[]; chosen: string | null; onChoose: (id: string) => void; card: (id: string) => React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const settling = useRef(false);
-  const at = Math.max(0, ids.indexOf(chosen ?? ""));
-  // A chip tapped: the track goes to its card (instant under reduced motion).
-  useEffect(() => {
-    const el = box.current;
-    const left = el ? posOf(el, at) : null;
-    if (!el || left == null || Math.abs(el.scrollLeft - left) < 4) return;
-    settling.current = true;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left, behavior: calm ? "auto" : "smooth" });
-    const t = window.setTimeout(() => (settling.current = false), calm ? 50 : 400);
-    return () => window.clearTimeout(t);
-  }, [at]);
-  // A swipe settled: its card's chip is chosen.
-  const onScroll = () => {
-    const el = box.current;
-    if (!el || settling.current) return;
-    window.clearTimeout(Number(el.dataset.t));
-    el.dataset.t = String(
-      window.setTimeout(() => {
-        const cs = cards(el);
-        const near = cs.reduce((b, _, i) => (Math.abs(posOf(el, i)! - el.scrollLeft) < Math.abs(posOf(el, b)! - el.scrollLeft) ? i : b), 0);
-        if (ids[near] && ids[near] !== chosen) onChoose(ids[near]);
-      }, 120)
-    );
-  };
-  return (
-    <div ref={box} data-wa-swipe={ids.length} role="tabpanel" onScroll={onScroll} className="relative flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {ids.map((id, i) => (
-        <div key={id} data-wa-swipe-card={id} inert={i !== at} className="w-[calc(100%-28px)] flex-none snap-start rounded-[3px] bg-secondary">
-          {card(id)}
-        </div>
-      ))}
-      <i aria-hidden className="w-5 flex-none" />
     </div>
   );
 }
@@ -565,7 +529,7 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
           <span aria-hidden className="w-0" />
         )}
         <span className="min-w-0">
-          <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+          <span className="flex items-center gap-1.5 type-label text-muted-foreground">
             <span className="type-num text-[12px] font-normal normal-case tracking-normal">{when}</span>
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>

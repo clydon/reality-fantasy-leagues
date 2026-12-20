@@ -156,7 +156,7 @@ export function ScoreTyped({
               onText("");
               onClose();
             }}
-            className="nd-press relative h-8 flex-none rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
+            className="nd-press relative h-8 flex-none rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5"
           >
             Say it in the chat
           </button>
@@ -277,7 +277,7 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
           </span>
         ) : null}
         <span className="min-w-0 flex-1">
-          <b data-read-what className="type-caption block truncate text-[19px] leading-[1.05]">
+          <b data-read-what className="type-head block truncate">
             {what}
           </b>
           <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">

@@ -23,6 +23,7 @@ import { signed } from "./lineup-sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { Face } from "./parts";
 import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide } from "./this-week";
+import { recordWords as recordSaid } from "@/lib/game/glance";
 
 // The parts a game's own page leads with (the design round's step 2: docs/design-round/step2-game-page-spec.md): This week (the
 // matchup: you and who you play, each with a record, the starters, the one state line and the move), the side bets row and its
@@ -1065,7 +1066,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
         {head(m.a, m.sq?.result?.us ?? A.total, projSide(A))}
-        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">vs</span>}</span>
+        <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[15px] tracking-[0.06em] text-muted-foreground">and</span>}</span>
         {head(m.b, m.sq?.result?.them ?? B.total, projSide(B))}
       </div>
       {(!begun || !(pairs && jumpIds.length > 0)) && change}
@@ -1251,7 +1252,11 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} />
         <span className="min-w-0">
           <b className="block truncate text-[15px] font-semibold leading-tight">{first(r.name)}</b>
-          <span className="type-num block text-[13px] text-muted-foreground">{recordWords(r.record, g.categories?.by === "categories") ?? ""}</span>
+          {g.categories?.by === "categories" ? (
+            <span className="type-num block text-[13px] text-muted-foreground">{recordWords(r.record, true) ?? ""}</span>
+          ) : (
+            <span className="block text-[12.5px] leading-tight text-muted-foreground">{r.record ? recordSaid(r.record) : ""}</span>
+          )}
         </span>
       </span>
     ) : (
@@ -1277,7 +1282,7 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
       {others.map((x) => (
         <button key={x.a} type="button" data-week-game={x.a} onClick={() => onOpen(x.a, wk.episode)} className="nd-press grid min-h-[56px] w-full grid-cols-[1fr_auto_1fr_auto] items-center gap-2 border-t border-border py-1.5 text-left">
           {side(row(x.a))}
-          <span className="type-caption text-[13px] tracking-[0.06em] text-muted-foreground">vs</span>
+          <span className="text-[13px] text-muted-foreground">and</span>
           {side(row(x.b), true)}
           <span className="flex items-center gap-0.5 pl-1 text-[13px] text-muted-foreground">
             <span className="max-w-[86px] text-right leading-tight">{status(x)}</span>
@@ -1846,7 +1851,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
     <div className="pb-3" data-compare={`${a}:${b}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">
         {head(ca, ta, at >= 0 ? sa[at] : null, YOURS)}
-        <span className="type-caption mt-5 text-[15px] tracking-[0.06em] text-muted-foreground">vs</span>
+        <span className="type-caption mt-5 text-[15px] tracking-[0.06em] text-muted-foreground">and</span>
         {head(cb, tb, at >= 0 ? sb[at] : null, THEIRS)}
       </div>
       <p className="type-caption mb-1 mt-4 text-[14px] tracking-[0.04em] text-muted-foreground">Week by week</p>

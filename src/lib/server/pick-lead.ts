@@ -20,7 +20,8 @@ export async function leadContext(leagueId: string, state: LeagueState, name: st
   const book = row?.blocks ? { blocks: row.blocks, aliases: row.aliases } : rulebookFor(format.id, format.data);
   if (!book?.blocks) return null;
   const aliases = (book.aliases as { events?: Record<string, string> } | null)?.events ?? {};
-  return { moments: momentsFor(book.blocks) as Moment[], keyOf: (id) => aliases[id] ?? id, part: partWord(book.blocks), game: name };
+  const byPlace = (StateLogic.gameOf(state).score as { by?: string }).by === "place";
+  return { moments: momentsFor(book.blocks) as Moment[], keyOf: (id) => aliases[id] ?? id, part: partWord(book.blocks), game: name, ...(byPlace ? { byPlace } : {}) };
 }
 
 /** A pick's or a lineup's lead column, or null. */

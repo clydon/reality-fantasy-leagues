@@ -10,6 +10,9 @@ import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
 import { signed } from "@/lib/game/lineup-view";
+import { seasonRaceOf } from "@/lib/sports/race";
+import { recordWords } from "@/lib/game/glance";
+import { RaceChart } from "../sports/race-chart";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -21,7 +24,7 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
   return (
-    <span className="mb-3 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+    <span className="type-kicker mb-3 flex items-center gap-2 text-muted-foreground">
       <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: color }} />
       <span className="truncate">
         {name} · {tail}
@@ -61,12 +64,14 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   // A lineup with no table to say a place from (an own-pace reveal): its episode's points.
   const l = s.lineup;
   const scored = l ? `${signed(l.total)} ${Math.abs(l.total) === 1 ? "point" : "points"}` : "";
-  const big = own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // Head to head leads with the week's game ("You lost to Riley by 2"), then where it left you and your record in words.
+  const m = s.match ?? null;
+  const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
+  const fact = m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
-      <b data-reveal-change className={`type-caption block text-[40px] leading-[0.95] ${lost ? "text-live" : ""}`}>
+      <b data-reveal-change className={`type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
         {big}
       </b>
       {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
@@ -75,7 +80,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {s.lineup.starters.map((x) => (
             <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
               <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
-              <span className="w-full truncate text-center text-[12.5px] font-semibold">{first(x.name)}</span>
+              <span className="w-full truncate text-center text-[13px] font-semibold">{first(x.name)}</span>
               <b className={`type-num text-[17px] leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
             </span>
           ))}
@@ -86,7 +91,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           {own.faces.slice(0, 6).map((f) => (
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
-              <span className="w-full truncate text-center text-[12.5px] font-semibold">{first(f.name)}</span>
+              <span className="w-full truncate text-center text-[13px] font-semibold">{first(f.name)}</span>
               <small className={`text-[11px] font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
             </span>
           ))}
@@ -125,8 +130,9 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
             <span className="type-num w-9 text-[17px]">{placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
             <b className="min-w-0 flex-1 truncate text-[15px] font-semibold">{x.you ? "You" : first(x.name)}</b>
-            {d !== 0 && <small className="type-num text-[13px] text-muted-foreground">{signed(d)}</small>}
-            <span className="type-num w-10 text-right text-[19px]">{at.total}</span>
+            {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
+            {d !== 0 && !x.record && <small className="type-num text-[13px] text-muted-foreground">{signed(d)}</small>}
+            <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
           </div>
         );
       })}
@@ -146,6 +152,10 @@ export interface Podium {
   ahead: { by: number; of: string } | null;
   /** How its totals count: a pool's are runs ("5 in a row"), every other game's points. */
   unit: "points" | "run";
+  /** Head to head (lane 2): won by its record and playoffs, never its points: your record in words, and whether a playoffs decided it. */
+  h2h: { you: string | null; playoffs: boolean } | null;
+  /** Its season as a race (lib/sports/race.ts seasonRaceOf, as its Standings draws it), for Your season; null for a pool. */
+  race: (NonNullable<ReturnType<typeof seasonRaceOf>> & { from: number }) | null;
 }
 
 export function podiumsOf(play: GameView[] | null | undefined, n: number): Podium[] {
@@ -156,14 +166,26 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
     const me = rows.find((x) => x.you) ?? null;
     const winners = rows.filter((x) => x.place === 1);
     const second = rows.find((x) => x.place > 1);
+    const from = Math.max(1, g.from ?? 1);
+    const race =
+      leadOf(g.page) === "streak"
+        ? null
+        : seasonRaceOf({
+            episodes: Array.from({ length: Math.max(0, g.through - from + 1) }, (_, i) => from + i),
+            rows: g.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
+            table: g.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
+            you: me?.playerId ?? null,
+          });
     out.push({
       leagueId: g.leagueId,
       name: g.name,
       top: rows.filter((x) => x.place <= 3).slice(0, 5).map((x) => ({ id: x.userId ?? x.playerId, name: x.name, place: x.place, total: x.total, you: x.you })),
       you: me ? { place: me.place, tied: rows.some((x) => x !== me && x.place === me.place), total: me.total } : null,
       winners: winners.map((x) => (x.you ? "You" : first(x.name))),
-      ahead: me && me.place === 1 && winners.length === 1 && second ? { by: Math.round((me.total - second.total) * 10) / 10, of: first(second.name) } : null,
+      h2h: leadOf(g.page) === "head-to-head" ? { you: me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs } : null,
+      ahead: leadOf(g.page) !== "head-to-head" && me && me.place === 1 && winners.length === 1 && second ? { by: Math.round((me.total - second.total) * 10) / 10, of: first(second.name) } : null,
       unit: leadOf(g.page) === "streak" ? "run" : "points",
+      race: race ? { ...race, from } : null,
     });
   }
   // A game you won first: the night's news for you, never under a loss (BACKLOG 464).
@@ -171,12 +193,18 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
 }
 
 const titleOf = (p: Podium) => (p.you?.place === 1 ? (p.winners.length > 1 ? `You and ${p.winners.filter((w) => w !== "You").join(" and ")} tied` : "You won") : `${p.winners.join(" and ")} ${p.winners.length > 1 ? "tied" : "won"}`);
-const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : `${n} ${Math.abs(n) === 1 ? "point" : "points"}`);
+const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
 
 /** A game's decisive numbers in one line (the data lover's: the final total and the margin): "40 points, by 7 over Jordan", "Jordan
  *  won with 41 points · you 38". */
 function decisive(p: Podium): string {
   const u = (n: number) => pts(n, p.unit);
+  // Head to head is won by its record and playoffs: "Jordan won the playoffs · you were 5th".
+  if (p.h2h) {
+    const how = p.h2h.playoffs ? "won the playoffs" : "won";
+    if (p.you?.place === 1) return `You ${how}${p.h2h.you ? ` · ${p.h2h.you}` : ""}`;
+    return `${p.winners.join(" and ")} ${how}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
+  }
   const win = p.top.find((x) => x.place === 1);
   if (!p.you) return win ? `${p.winners.join(" and ")} won with ${u(win.total)}` : "";
   if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.ahead.by} over ${p.ahead.of}` : `A tie for 1st · ${u(p.you.total)}`;
@@ -184,11 +212,15 @@ function decisive(p: Podium): string {
 }
 
 /** At a season's end, a game's winner's slide (every kind): "YOU WON", your season in one line, the podium rising 3rd, 2nd, 1st. */
-export function WinnerSlide({ p }: { p: Podium }) {
+export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /** The game page's end card (lane 1 part 5): no kicker, 30 px caps, still (nothing plays on a page's first paint). */ inCard?: boolean; /** Said first on the line ("Ended Episode 13"). */ before?: string | null }) {
   const title = titleOf(p);
-  const size = title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
+  const size = inCard ? (title.length > 18 ? "text-[26px]" : "text-[30px]") : title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
   const u = (n: number) => pts(n, p.unit);
-  const line = p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
+  const own = p.h2h && p.you ? (p.you.place === 1 ? p.h2h.you : [`You were ${placeWords(p.you.place, p.you.tied).toLowerCase()}`, p.h2h.you].filter(Boolean).join(" · ")) : p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
+  // A watcher's (nobody's "you"): the winner's number.
+  const theirs = !p.you && inCard && !p.h2h ? (((w) => (w ? u(w.total) : null))(p.top.find((x) => x.place === 1))) : null;
+  const said = own ?? theirs;
+  const line = before ? [before, said ? said.charAt(0).toLowerCase() + said.slice(1) : null].filter(Boolean).join(" · ") : said;
   const look = usePeopleLook(p.top.map((x) => ({ id: x.id, name: x.name })));
   // 2nd left, 1st in the middle and 16 px higher, 3rd right; ties side by side on their step.
   const step = (k: number) => p.top.filter((x) => x.place === k || (k === 3 && x.place > 3));
@@ -198,15 +230,15 @@ export function WinnerSlide({ p }: { p: Podium }) {
     { k: 3, rise: 0, lift: 0 },
   ];
   return (
-    <div data-reveal-winner={p.leagueId}>
-      <Kicker id={p.leagueId} name={p.name} tail="Final" />
-      <b className={`type-caption block leading-[0.95] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
-      {line && <p className="mt-2 text-[17px] text-muted-foreground">{line}</p>}
-      <div aria-hidden className="mt-8 flex items-end justify-center gap-4">
+    <div data-reveal-winner={inCard ? undefined : p.leagueId} data-end-podium={inCard ? p.leagueId : undefined}>
+      {!inCard && <Kicker id={p.leagueId} name={p.name} tail="Final" />}
+      <b className={`type-caption block italic leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
+      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-[15px] leading-snug" : "text-[17px]"}`}>{line}</p>}
+      <div aria-hidden className={`${inCard ? "mt-5" : "mt-8"} flex items-end justify-center gap-4`}>
         {steps.map(({ k, rise, lift }) => (
           <div key={k} className="flex gap-1.5" style={{ marginBottom: lift }}>
             {step(k).map((x) => (
-              <span key={x.id} className="nd-rise flex w-[64px] flex-col items-center gap-1" style={{ animationDelay: `${rise * 120}ms` }}>
+              <span key={x.id} className={`${inCard ? "" : "nd-rise "}flex w-[64px] flex-col items-center gap-1`} style={inCard ? undefined : { animationDelay: `${rise * 120}ms` }}>
                 <span className={`rounded-[9px] ${x.you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}>
                   <Avatar id={x.id} name={x.name} size={56} colour={look.colour(x.id)} />
                 </span>
@@ -224,10 +256,27 @@ export function WinnerSlide({ p }: { p: Podium }) {
 
 /** After the winners' slides, one "Your season": a row a game, your finish big and who won. */
 export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season: string }) {
+  // Lane 2 (576 (m)): the first points game's season as its race, yours the white line, drawn an episode at a time.
+  const raced = podiums.find((p) => p.race && p.you) ?? null;
+  const [lit, setLit] = useState<string | null>(null);
+  const steps = raced?.race ? raced.race.race.steps.length : 0;
   return (
     <div data-reveal-season>
-      <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-muted-foreground">{season}</span>
-      <b className="type-caption block text-[40px] leading-[0.95]">Your season</b>
+      <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
+      <b className="type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance]">Your season</b>
+      {raced?.race && (
+        <div data-reveal-race className="mt-4 motion-reduce:![animation:none]" style={{ animation: `out-wipe ${Math.min(2400, 160 * steps)}ms steps(${Math.max(1, steps)}, jump-end) 350ms both` }}>
+          <RaceChart
+            race={raced.race.race}
+            caption={`${raced.name} · ${raced.race.h2h ? "wins" : "points"} after each episode`}
+            unit={raced.race.h2h ? "Wins" : "Points"}
+            top={raced.race.top}
+            xLabels={raced.race.labels.map((l, i) => (l ? `Ep ${raced.race!.from + i}` : null))}
+            lit={lit}
+            onLit={setLit}
+          />
+        </div>
+      )}
       <div className="mt-5 flex flex-col">
         {podiums.map((p, i) => {
           const won = p.you?.place === 1;

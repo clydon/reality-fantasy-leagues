@@ -6,7 +6,7 @@ import { stateMoves } from "@/lib/game/couch-moves";
 import type { GameStanding, StandingRow } from "@/lib/game/couch-standings";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
-import { leadOf } from "@/lib/game/modules";
+import { leadOf, matchOf } from "@/lib/game/modules";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import type { LeagueState } from "@/lib/game/types";
@@ -34,7 +34,7 @@ function standingOf(
   calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
   usersOf: (p: string) => string[] = () => [],
   lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean } {
+): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"] } {
   // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
   const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
   const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
@@ -45,6 +45,8 @@ function standingOf(
   // Step A11 part 5: teams of players: each member's place is their team's (every one of them shares it), and a team is one in the
   // field (couch-standings.ts fieldOf: the rows' `side`); someone on no team after every team, in the table's order.
   const table = tableOf(view, playerId ?? "", userOf, calls?.right);
+  // A game won by episodes won: each seat's count (its glance's number; the table's total is its points).
+  const weeksWon = StateLogic.gameOf(view).rank.by === "weeks" ? new Map(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
   const teamsGame = StateLogic.TeamLogic.on(view);
   const teamPlaces = teamsGame ? Math.max(0, ...table.map((r) => r.side?.place ?? 0)) : 0;
   let lone = 0;
@@ -57,7 +59,8 @@ function standingOf(
     ...(pool ? { best: r.total, streak: r.week ?? 0 } : {}),
     called: called.get(r.playerId) ?? 0,
     seat: r.playerId,
-    ...(r.side ? { side: r.side.id } : {}),
+    ...(r.side ? { side: r.side.id, sidePoints: r.side.points } : {}),
+    ...(weeksWon ? { weeks: weeksWon.get(r.playerId) ?? 0 } : {}),
     // A game's words at a glance (the Games sheet's row: modules.ts leadWords).
     ...(r.outAt != null || r.lives === 0 ? { out: true } : {}),
     ...(r.lives !== undefined ? { lives: r.lives ?? null } : {}),
@@ -76,7 +79,9 @@ function standingOf(
   const matchups = StateLogic.MatchupLogic.on(view);
   // Step A11 part 5: teams of players rank by their teams (its points, or its record), so no margin in anyone's own points.
   const teams = StateLogic.TeamLogic.on(view);
-  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool };
+  // Lane 2: head to head as the seat stands on its copy (who's next or a bye, the playoffs' round, the last game), for its words.
+  const match = matchups && playerId ? matchOf(StateLogic.MatchupLogic.view(view, playerId), playerId, (id) => table.find((r) => r.playerId === id)?.name ?? null) : null;
+  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool, match };
 }
 
 /** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
@@ -111,6 +116,7 @@ export interface HubStanding {
   pool: boolean;
   matchups: boolean;
   teams: boolean;
+  match?: GameStanding["match"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
 }
@@ -118,7 +124,8 @@ export interface HubStanding {
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
 export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"]> {
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points" };
+  const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points", ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -161,6 +168,7 @@ export async function standingAt(
     pool: now.pool,
     matchups: now.matchups,
     teams: now.teams,
+    ...(now.match ? { match: now.match } : {}),
     lead: leadOfState(state),
   };
 }
@@ -194,6 +202,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
+    ...(s.match ? { match: s.match } : {}),
   };
 }
 

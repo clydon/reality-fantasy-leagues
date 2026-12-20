@@ -41,13 +41,15 @@ export interface TeamEpisodeBreakdown {
   /** Round 5 (B2): the captain that episode (score.captain), whose line is already multiplied, and by how much; null without one. */
   captain: string | null;
   captainTimes: number;
+  /** The episode's own multiplier (score.times, a twist's): every line is already multiplied by it; 1 without one. */
+  times: number;
   lineup: number;
   predictions: number;
   total: number;
 }
 export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId: string): TeamEpisodeBreakdown {
   const ep = state.episodes.find((e) => e.id === epId);
-  const empty: TeamEpisodeBreakdown = { started: [], benched: [], slots: [], bets: [], captain: null, captainTimes: 1, lineup: 0, predictions: 0, total: 0 };
+  const empty: TeamEpisodeBreakdown = { started: [], benched: [], slots: [], bets: [], captain: null, captainTimes: 1, times: 1, lineup: 0, predictions: 0, total: 0 };
   if (!ep || !StateLogic.inPlay(state, ep.number)) return empty;
   // Each moment in the show's words (BACKLOG 251: one name everywhere), as the castaway's sheet names it.
   const nameOf = momentNamer(state);
@@ -88,5 +90,5 @@ export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId:
     why: l.why,
   }));
   const captain = combined?.captain ?? null;
-  return { started, benched, slots, bets, captain, captainTimes: captain ? StateLogic.ActiveRosterLogic.captainTimes(state) : 1, lineup, predictions, total: StateLogic.roundPoints(lineup + predictions) };
+  return { started, benched, slots, bets, captain, captainTimes: captain ? StateLogic.ActiveRosterLogic.captainTimes(state) : 1, times: typeof combined?.times === "number" ? combined.times : 1, lineup, predictions, total: StateLogic.roundPoints(lineup + predictions) };
 }

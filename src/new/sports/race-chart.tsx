@@ -72,7 +72,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside = null }: {
+export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -80,6 +80,9 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
   unit: string;
   /** The y top (a Pick'em's finals seen: the top line is every pick right); else the highest total. */
   top?: number;
+  /** The y bottom (lane 2: a bank's race starts at its bank, so 500 to 660 doesn't sit in the top of an empty plot); else 0. Its
+   *  number is written on the floor's line. */
+  floor?: number;
   /** A label under some steps (index 1..n; the start is 0), null elsewhere: words (11 px caps), or any node (a game's logos). */
   xLabels: (ReactNode | null)[];
   lit: string | null;
@@ -105,11 +108,11 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
   // The labels sit LEAD px past the plot, room for a leader's run (a steep one read as the line dropping at its end).
   const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0) + LEAD;
   const pw = Math.max(120, w - gutter);
-  const yTop = Math.max(1, top ?? big);
+  const yTop = Math.max(lo + 1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
-  const y = (v: number) => PAD + (1 - v / yTop) * (PLOT_H - PAD * 2);
+  const y = (v: number) => PAD + (1 - (v - lo) / (yTop - lo)) * (PLOT_H - PAD * 2);
   // The floor, 6 px under 0 (the check: a line along 0 read as the axis); the top's gridline carries the scale's one number.
-  const floor = y(0) + 6;
+  const floor = y(lo) + 6;
   const nodes = xLabels.some((s) => s !== null && typeof s !== "string");
   const xH = nodes ? 30 : 16;
 
@@ -137,7 +140,7 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
     if (level.length < 2) return 0;
     const k = level.findIndex((l) => l.id === id);
     // At 0 the others go up (y down in px), at the top down: a tie never leaves the plot (the check: Jordan dipped below 0).
-    return v === 0 ? -INWARD[k % INWARD.length] : v === yTop ? INWARD[k % INWARD.length] : SPREAD[k % SPREAD.length];
+    return v === lo ? -INWARD[k % INWARD.length] : v === yTop ? INWARD[k % INWARD.length] : SPREAD[k % SPREAD.length];
   };
   const path = (l: { id: string; totals: number[] }) => l.totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${(y(v) + nudge(l.id, i)).toFixed(1)}`).join("");
 
@@ -154,10 +157,11 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
   // The band: each step's lowest to highest of everyone but you.
   const bandPath = band && n > 0
     ? (() => {
-        const lo = race.steps.map((_, i) => Math.min(...others.map((l) => l.totals[i + 1])));
+        const low = race.steps.map((_, i) => Math.min(...others.map((l) => l.totals[i + 1])));
         const hi = race.steps.map((_, i) => Math.max(...others.map((l) => l.totals[i + 1])));
-        const pts = [[0, 0] as [number, number], ...hi.map((v, i) => [i + 1, v] as [number, number])];
-        const back = [...lo.map((v, i) => [i + 1, v] as [number, number])].reverse().concat([[0, 0]]);
+        const start = others[0]?.totals[0] ?? 0;
+        const pts = [[0, start] as [number, number], ...hi.map((v, i) => [i + 1, v] as [number, number])];
+        const back = [...low.map((v, i) => [i + 1, v] as [number, number])].reverse().concat([[0, start]]);
         return [...pts, ...back].map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("") + "Z";
       })()
     : null;
@@ -182,6 +186,11 @@ export function RaceChart({ race, caption, unit, top, xLabels, lit, onLit, aside
           {!(top == null && kept.some(([t]) => t === yTop)) && (
             <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
               {num(yTop)}
+            </text>
+          )}
+          {lo !== 0 && (
+            <text x={0} y={floor + 12} className="type-num fill-muted-foreground" fontSize={11}>
+              {num(lo)}
             </text>
           )}
           {bandPath && <path d={bandPath} fill="var(--muted-foreground)" fillOpacity={0.1} />}

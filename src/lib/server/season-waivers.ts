@@ -5,6 +5,7 @@ import { HttpError, pool } from "./db";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
 import { readOwnClaim } from "./waivers";
+import { stampAirTimes } from "./air-times";
 
 // Your waivers on a season (docs/PLAN-new-design.md step 6a; GET /api/seasons/[id]/waivers?couch=): the week running in
 // each of your games that has waivers, as waiver-view.ts words it, from your copy at your mark. Your own claim comes from
@@ -30,6 +31,12 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
   for (const h of here) {
     try {
       const W = StateLogic.WaiverLogic;
+      // The week's clock by the next episode's air time, as Tonight, the strip and the Games sheet read it (lane 2 part 3's cold read:
+      // this page said "Open until Mon 6:46 AM", its opening plus a day, where every other view said "Tue 8:00 PM").
+      if (W.supported(h.state) && !h.state.episodes.some((e) => e.airsAt)) {
+        await stampAirTimes(pool, h.state, h.game.leagueId);
+        W.refresh(h.state);
+      }
       const current = W.supported(h.state) ? W.current(h.state) : null;
       const seen = h.mark === null || (current && h.mark >= current.episode);
       const claim = current && current.phase === "open" && seen ? await readOwnClaim(pool, h.game.leagueId, current.id, h.playerId, h.state) : null;

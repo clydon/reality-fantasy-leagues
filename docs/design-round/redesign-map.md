@@ -197,8 +197,43 @@ need a small pass on that to make sure the look is homogeneous."):
    survival, L5 predictions, bets and party, L6 sports. **Lane 1 so far:** part 1 (6e5f271b: the composer, the tools, the watch along's
    top), part 2 (a3d26108: the two release checks), part 3 (2026-12-20: the step-through guard's wait, Tonight's card, the Games tab
    card's words; decisions.md "Lane 1, part 3"), part 4 (ecb53ad4: the Games sheet row, Home's plates and the champion plate, the
-   draft and end pushes, a reveal slide a game with the winners' slides and Your season; decisions.md "Lane 1, part 4"); part 5 takes
-   the page's lifecycle cards, the finale push and a watcher's end lines, the check and the story (BACKLOG 576).
+   draft and end pushes, a reveal slide a game with the winners' slides and Your season; decisions.md "Lane 1, part 4"), part 5
+   (b84e9a01 to its hand-off: the page's lifecycle cards, part 4's leftovers in reach; decisions.md "Lane 1, part 5"), part 6
+   (b1b72857 to its hand-off: one type system across every redesigned screen, two layers, DESIGN.md's roles; the before-the-start card
+   folded into the plate; the season graph is the sports lane's race graph; Final's ladder; every join door's finale start; the check
+   and its batch; decisions.md "Lane 1, part 6"; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR); part 7 (0296f8b0
+   to its hand-off: the leftovers in reach, the after frames on every state, the catalog's letters, the grid republished, lane 1's
+   story https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF; decisions.md "Lane 1, part 7"). **Lane 1 is done**; L2 is next.
+   **Lane 2, part 3, its last** (4def03dc to the hand-off; decisions.md "Lane 2, part 3"; BACKLOG 577 closed, 578 left): the
+   finale's push and the bell's real lines, the marks, W15 and W20 pairwise (couch teams and weeks won in words), the claim sheet's
+   holders, the race swatch by the total, the check and its batch (one waiver deadline, the bye on its page), the after frames on every
+   state, the catalog's letters, the grid republished, lane 2's story https://claude.ai/artifact/7tvBZ5YaA77sjKritG8Xtd.
+   **Lane 2 is done**; L3 (drafts and seasons) is next.
+   **Lane 3, part 1** (0faf1b23 and on; decisions.md "Lane 3, part 1"; BACKLOG 579; the round l3-intent.md, -pfd.md, -shape.md): W3
+   Outlast. The draft board kept on Standings and under Final (who drafted best, each pick's points since, the best pick); the race on
+   an Outlast's Standings; one rule sentence ("+2 each time someone goes home"); the season grid's square is the episode's points so a
+   row sums; Scores' "+2 still in · +4 side bets"; the watch along's row your held team ("2 of 3 still in", "Still in", no "+6"); the
+   finale's "Who wins?" on the finale's eve, quiet behind a sooner move; the merge tag; W3 in game-types-world.js carries its draft
+   log and the real game's "Who wins?".
+   **Lane 3, part 2** (84a210ae to the hand-off; decisions.md "Lane 3, part 2"; l3-shape.md "A part 2"): W5 Best Ball Bash in the
+   world (an auction the engine settles, pick 3, best 2, waivers run each week); the board's auction form ("The auction", bought best,
+   "for $45", Best buy); best ball read as a moments game (its cast's points, its reveal, no bench left, "Auction · points", "Best 2
+   count"); the waivers page's points the game's own; the made call on the finale card ("Your winner: Linnea · still in"); TwoWay's
+   chosen lift; "2.9 an episode"; no race swatch; the strip's long titles wrap; the world's `moves`.
+   **Lane 3, part 3** (24721fe7, 707f9a4d; decisions.md "Lane 3, part 3"; l3-shape.md "A part 3"): best ball's counted module on the
+   glance, the watch along and My team; W14 Race to 50, W14b Secret Roles, W17 Guillotine, W18 The Market behind `--pairwise`; the
+   cut as "At risk" / "safe" and knocked-out seats out on every view; the race's own distance; the market's worth in dollars and no
+   points beside it; the made call on the chip row. Part 4: the redraft stage, 578.4 and 578.5, the check, the after frames, the
+   grid, lane 3's story (BACKLOG 579).
+   **Lane 3, part 4** (940087c9 to 859c7bf0; decisions.md "Lane 3, part 4"; l3-shape.md "A part 4"): W17r Cut & Redraft, a game in
+   stages in the world (a guillotine, then a New draft, each its own board); a finished stage never a final, a next cut or Again; stages
+   off the Games sheet, the overall on Tonight's card and the stage's page; the cut's "At risk" on every view; 578.4 and 578.5; an
+   Outlast's winner call by big wins; the check and its batch. Part 5: the batch's rest, the after frames, the grid, the story.
+   **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
+   season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
+   **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round
+   (l2-intent, -pfd, -shape), the race over Standings' rows, everyone's bench and Left on the bench, a player's scoring split by sign,
+   the plate in the lead's grammar, head to head's schedule and Matchup. Part 2 takes 577 (a) to (h).
 7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
    of it), getting a show ready; then the repaints batch (white chosen toggles, kind names, legends).
 8. **Start a game: a small homogeneity pass**, so its look matches Prime Time; the create-a-game process was just refactored, so its

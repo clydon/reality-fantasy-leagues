@@ -526,10 +526,11 @@ export function useSeasonGameAhead(seasonId: string, couchId: string | null, lea
 
 /** The couch's games on a show that you don't play and that are still on, each at your own mark (GET .../games?others=1): the
  *  castaway sheet's In the couch's games, read only when a sheet asks. */
-export function useCouchOthers(seasonId: string, couchId: string | null) {
+export function useCouchOthers(seasonId: string, couchId: string | null, over = false) {
   return useQuery({
-    queryKey: ["new-design", "games-others", seasonId, couchId],
-    queryFn: () => get<{ games: GameView[] }>(`/api/seasons/${seasonId}/games?couch=${encodeURIComponent(couchId ?? "")}&others=1`),
+    queryKey: ["new-design", "games-others", seasonId, couchId, over],
+    // `over`: ended games too, until they're archived (Tonight's board for a watcher).
+    queryFn: () => get<{ games: GameView[] }>(`/api/seasons/${seasonId}/games?couch=${encodeURIComponent(couchId ?? "")}&others=1${over ? "&over=1" : ""}`),
     staleTime: 60_000,
     enabled: !!couchId,
   });

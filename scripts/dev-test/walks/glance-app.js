@@ -83,9 +83,9 @@ module.exports = (ctx) => {
       title: "Whose castaways are still standing?",
       why: "Couch Cup, an Outlast (docs/design-round/outlast-page.md): Conor wants everyone's teams, in or out, and what the last boot did.",
       steps: [
-        { you: "Look at Standings", expect: "Ep 8's boot first and whose team it hit; then six rows, each a team of faces with names, the gone ones marked with their episode, and how many are still in", do: async () => {}, wait: 1500, check: async (p) => /Ep 8: \w+ went home, off your team/.test(await p.locator("[data-outlast-night]").innerText()) && (await p.locator("[data-outlast-row]").count()) === 6 && (await p.locator('[data-outlast-row="you"] [data-outlast-face="out"]').count()) === 2 && /1 still in · \+1 a boot/.test(await p.locator('[data-outlast-row="you"]').innerText()) && (await p.locator('[data-outlast-face]').count()) === 18 },
+        { you: "Look at Standings", expect: "Ep 8's boot first and whose team it hit; then six rows, each a team of faces with names, the gone ones marked with their episode, and how many are still in", do: async () => {}, wait: 1500, check: async (p) => /Ep 8: \w+ went home, off your team/.test(await p.locator("[data-outlast-night]").innerText()) && (await p.locator("[data-outlast-row]").count()) === 6 && (await p.locator('[data-outlast-row="you"] [data-outlast-face="out"]').count()) === 2 && /1 still in · \+1 each time someone goes home/.test(await p.locator('[data-outlast-row="you"]').innerText()) && (await p.locator('[data-outlast-face]').count()) === 18 },
         { you: "Tap Scores", expect: "Ep 8: who went home and whose team; everyone's night as +N with who's still in, never No lineup", do: (p) => tab(p, "scores"), wait: 1200, check: async (p) => (await p.locator("[data-outlast-boot]").count()) === 1 && (await p.locator("[data-outlast-night-row]").count()) === 6 && !/No lineup/.test(await says(p)) },
-        { you: "Tap My team", expect: "My castaways, and the race in a line: 1 still in, +1 a boot, against Alex's 3; Ep 8 in a line with +1 pt", do: (p) => tab(p, "mine"), wait: 800, check: async (p) => /1 still in: \+1 a boot · Alex: 3 still in/.test(await p.locator("[data-outlast-rate]").innerText()) && /Ep 8: \+1 pt/.test(await says(p)) },
+        { you: "Tap My team", expect: "My castaways, and the race in a line: 1 still in, +1 a boot, against Alex's 3; Ep 8 in a line with +1 pt", do: (p) => tab(p, "mine"), wait: 800, check: async (p) => /1 still in · \+1 each time someone goes home · Alex: 3 still in/.test(await p.locator("[data-outlast-rate]").innerText()) && /Ep 8: \+1 pt/.test(await says(p)) },
       ],
     },
     {
@@ -198,7 +198,7 @@ module.exports = (ctx) => {
       title: "Am I safe from the cut?",
       why: "The Chopping Block: the lowest still in goes after Ep 10.",
       steps: [
-        { you: "Look at the header", expect: "0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) },
+        { you: "Look at the header", expect: "0.5 points above the cut", do: async () => {}, check: async (p) => /0.5 points above the cut/.test(await says(p)) },
         {
           you: "Tap Standings",
           expect: "The cut line drawn in the ladder, me just above it; those already cut below",

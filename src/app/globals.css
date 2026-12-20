@@ -314,6 +314,31 @@
   letter-spacing: 0.01em;
   line-height: 1;
 }
+/* Type roles (DESIGN.md, Typography; docs/design-round/type-shape.md): the broadcast layer (on a picture or the ground) is condensed
+   caps; the reading layer (inside a card, a sheet or a row) is normal width, and a sentence is never caps. A card's title: */
+@utility type-head {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* A group's name inside a card ("Starting", "Bench", "Standings after Episode 5"): the reading layer's small caps; the caller sets the
+   colour (muted). */
+@utility type-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+/* A kicker over a display line (the title card's, a reveal slide's): the broadcast layer's small caps. */
+@utility type-kicker {
+  font-stretch: 62%;
+  font-weight: 800;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
 /* The caption tag's angled end, and the piece that tucks under it (caption-plate.tsx, the alert
    strip, the sidebar's league plate, the tour host, the front door's show roll). The slant is a
    fixed length, not a share of the tag's width, and the next piece tucks under by exactly that

@@ -1,6 +1,7 @@
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { recordWords as recordInWords } from "@/lib/game/glance";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
 // situation"; the first view's requirements, step2-game-page-first-view.md): the one block that changes with the situation.
@@ -264,7 +265,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
         them: null,
         stand: null,
         ...(c.sport ? { big: `${place[0].toUpperCase()}${place.slice(1)} · ${you.record}` } : {}),
-        state: c.sport ? (won && won[0] ? `${first(won[0].name)} won the title` : bracket ? `The top two play for the title in ${epName(W, bracket.episode, "tag")}` : "The top two play for the title") : `You missed the playoffs · ${place} · ${you.record}`,
+        state: c.sport ? (won && won[0] ? `${first(won[0].name)} won the title` : bracket ? `The top two play for the title in ${epName(W, bracket.episode, "tag")}` : "The top two play for the title") : `Out of the playoffs · ${place} · ${recordInWords(me.record)}`,
         tone: "out",
         score: null,
         mine: null,

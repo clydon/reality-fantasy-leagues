@@ -9,7 +9,13 @@
 // played (placePoints), so a Survival Pool and an Outlast weigh the same. A game counts once an episode of it has scored as far
 // as you've seen; a running game counts where it stands, a finished one where it ended.
 
-import type { ModuleId } from "./modules";
+import type { MatchIn, ModuleId } from "./modules";
+
+/** A game's first cut rule (rank.cut), as its lead keeps it. */
+export interface CutRule {
+  at: { every: number | null; episode: number | null; phase: string | null };
+  out: number | "half";
+}
 
 export interface StandingRow {
   /** Null for a computer player or anyone without an account: they take up places but aren't ranked. */
@@ -30,6 +36,10 @@ export interface StandingRow {
   /** A11 part 5: the team of players the row's seat plays for. Its members are one team in the field (fieldOf), each credited with
    *  the team's place, and never in each other's head to head (they played on the same side). */
   side?: string;
+  /** Its team's points (lane 2 part 3: the glance's "1 point ahead of Riley and Sam"); absent on a card made before it was kept. */
+  sidePoints?: number;
+  /** A game won by episodes won: how many the seat has won (lane 2 part 3: the glance said its points as weeks); absent otherwise. */
+  weeks?: number;
   /** For a game's words at a glance (modules.ts leadWords: the Games sheet's row): out of a pool or a race, a pool's lives left, head
    *  to head's record. Absent on a card made before they were kept. */
   out?: boolean;
@@ -80,10 +90,13 @@ export interface GameStanding {
   matchups?: boolean;
   /** How it's won, for its words at a glance (modules.ts leadOf, from its compiled page: the game-type plan's lead), its race's finish
    *  and the unit its values count in. Absent on a card made before it was kept: the read falls back to its flags. */
-  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" } | null;
+  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth"; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
+  /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
+   *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
+  match?: MatchIn | null;
 }
 
 export interface Person {

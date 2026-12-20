@@ -32,16 +32,19 @@ test("due: who you play this week and their record, your lineup not set, last we
   assert.match(w.them.record, /^\d+–\d+(–\d+)?$/);
   assert.equal(w.tone, "due");
   assert.match(w.state, /isn't set/);
-  assert.equal(w.theirs, "hidden", "their lineup is secret until it locks");
+  // Lane 6 part 3 (decisions.md): their starters show as they stand all week, unless the game keeps them secret till the lock
+  // (settings.hideStartersUntilLock, off by default).
+  assert.ok(g.locked?.open, "before the lock");
+  assert.deepEqual(w.theirs, g.locked.theirs, "their starters as they stand, before the lock");
   assert.equal(w.last.episode, 3);
   assert.match(w.last.line, /^Ep 3 · (Beat|Lost to|Tied) /);
 });
 
-test("set: you're set, theirs still hidden, nothing yellow to do", () => {
-  const { w } = card("show-set");
+test("set: you're set, theirs as they stand, nothing yellow to do", () => {
+  const { g, w } = card("show-set");
   assert.equal(w.tone, "set");
   assert.match(w.state, /^You're set/);
-  assert.equal(w.theirs, "hidden");
+  assert.deepEqual(w.theirs, g.locked.theirs);
 });
 
 test("locked (live only): both lineups shown, results to come", () => {
@@ -62,7 +65,8 @@ test("the playoffs: out of them is said as such, never OUT; you lead, the final 
   const { w } = card("show-playoffs");
   assert.equal(w.tone, "out");
   assert.equal(w.you.name, "You");
-  assert.match(w.state, /missed the playoffs/);
+  // Lane 2 (l2-shape.md §D): "Out of the playoffs", the record in words.
+  assert.match(w.state, /^Out of the playoffs · .* · \d+ wins?, /);
   assert.doesNotMatch(w.state, /\bOUT\b/);
   assert.match(w.label, /The final/);
   assert.match(w.last.line, /The final · \w+ \(1\) vs \w+ \(2\)/);

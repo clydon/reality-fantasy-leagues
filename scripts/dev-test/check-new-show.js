@@ -213,7 +213,7 @@ function check(ok, what, detail = "") {
     check((await ask.getAttribute("data-remind-sheet").catch(() => null)) === "off", "the first save asks about notifications: Want a nudge?");
     const picture = (await page.locator("[data-remind-picture]").innerText().catch(() => "")) || "";
     check(
-      new RegExp(`episode ${up.number + 1} airs in about 2 hours`).test(picture) && new RegExp(`Make your episode ${up.number + 1} pick`).test(picture),
+      new RegExp(`episode ${up.number + 1} airs in about 2 hours`).test(picture) && new RegExp(`Pick who stays in Ep ${up.number + 1}`).test(picture),
       "its picture is the reminder he'd get next week, worded as db/reminders.js words it",
       picture.replace(/\s+/g, " ")
     );

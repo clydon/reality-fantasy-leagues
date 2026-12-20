@@ -39,6 +39,15 @@ export interface GameTwists {
 /** The game's twists for `me` (no seat: "") at the viewer's mark; `next` the episode moves are for now; `last` the season's (or
  *  span's) last episode, so a multiplied finale is found though your copy stops at your mark (which episode multiplies is the
  *  spec's, not a result). */
+/** The next cut of a game's first cut rule (rank.cut) after `through` (the latest results): the episode it falls after (null: at a
+ *  phase), how many go. None past the game's own last episode (a stage, or a game that ends before the season does: no "Next cut ·
+ *  after Ep 6" on a guillotine over Ep 1 to 4). The page's, the Games row's and the watch along's (couch-hub.ts, live-games.ts). */
+export function nextCut(rule: { at: { every?: number | null; episode?: number | null; phase?: string | null }; out: number | "half" }, from: number, through: number, last: number | null): GameTwists["cut"] {
+  const every = rule.at.every;
+  const after = every ? from - 1 + every * Math.max(1, Math.ceil((through - (from - 1) + 1) / every)) : rule.at.episode && rule.at.episode > through ? rule.at.episode : null;
+  return after != null && last != null && after > last ? null : { after: after ?? null, phase: rule.at.phase ?? null, out: rule.out };
+}
+
 export function twistsOf(view: LeagueState, me: string, next: number, teams: Map<string, string[]>, last: number | null = null): GameTwists {
   const S = StateLogic;
   const seat = me !== "";
@@ -100,14 +109,8 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
   }
 
   const ko = S.KnockoutLogic.parts(view);
-  let cut: GameTwists["cut"] = null;
   const first = ko?.cuts?.[0];
-  if (first) {
-    const from = S.GhostLogic.startFor(view, me) ?? 1;
-    const every = first.at.every;
-    const after = every ? from - 1 + every * Math.max(1, Math.ceil((through - (from - 1) + 1) / every)) : first.at.episode && first.at.episode > through ? first.at.episode : null;
-    cut = { after: after ?? null, phase: first.at.phase ?? null, out: first.out };
-  }
+  const cut: GameTwists["cut"] = first ? nextCut(first, S.GhostLogic.startFor(view, me) ?? 1, through, last) : null;
   const out = ko ? (view.players ?? []).map((p) => p.id).filter((id) => S.KnockoutLogic.isOut(view, id)) : [];
   const outAfter = ko && seat ? S.KnockoutLogic.outOf(view, me) : null;
 

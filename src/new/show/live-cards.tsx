@@ -19,7 +19,8 @@ type Picture = NonNullable<Game["picture"]>;
 
 const ROW = 44;
 const WINDOW = 5;
-const fmt = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${Math.round(n * 10) / 10}`);
+// One number a value, as every other view says it ("22", "5.5"): never "22.0" (the game-type plan's numbers rule, lane 1 part 7).
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.round(n * 10) / 10}`);
 /** A change's number on a line: whole points plain ("+1"), halves as they are ("+2.5"). */
 const num = (n: number) => String(Math.round(n * 10) / 10);
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
@@ -152,7 +153,7 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
           person just above you (1st: the one below). */}
       {near && me && vs && (
         <div data-compare-with className="mt-3">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Compare with</p>
+          <p className="type-label text-muted-foreground">Compare with</p>
           <div role="radiogroup" aria-label="Compare with" className="mt-1.5 flex overflow-x-auto rounded-[3px] bg-secondary [scrollbar-width:none] [&>*+*]:border-l [&>*+*]:border-border">
             {shown
               .filter((r) => !r.you)

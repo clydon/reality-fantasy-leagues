@@ -32,8 +32,13 @@ const firstName = (n: string) => n.split(" ")[0];
 
 /** A face's caption at a pick (Lane B round 3's pass): points with their unit; a count of times in words ("never", "once", "2 times"),
  *  the column being named in the line above. */
-function capOf<C extends { short: string }>(lead: C, v: number | null, shown: (c: C, v: number | null) => string): string {
-  if (/^pts/i.test(lead.short)) return `${shown(lead, v)} ${lead.short.toLowerCase()}`;
+function capOf<C extends { short: string; label?: string }>(lead: C, v: number | null, shown: (c: C, v: number | null) => string): string {
+  // Points a part in words, from the lead's own label ("Points an episode · Couch Cup": "2.9 an episode"), never "2.9 pts/ep" (lane 3
+  // part 2, the finale call's sheet).
+  if (/^pts/i.test(lead.short)) {
+    const per = /^points (an? [a-z]+)/i.exec(lead.label ?? "")?.[1];
+    return per ? `${shown(lead, v)} ${per}` : `${shown(lead, v)} points`;
+  }
   if (v == null) return "–";
   // A count with its own mark (round e3p: "never" under every face read as how often you'd used them): "0×", "2×".
   return `${shown(lead, v)}×`;
@@ -234,7 +239,7 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
             </div>
           </div>
           <section className="pt-6">
-            <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+            <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
               <span>Each episode</span>
               <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
             </h3>
@@ -254,7 +259,7 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
           </section>
           {row && (
             <section className="pt-6">
-              <h3 className="flex items-baseline justify-between text-[12.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>Their number</span>
                 <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">of {ranked.length} still in</em>
               </h3>

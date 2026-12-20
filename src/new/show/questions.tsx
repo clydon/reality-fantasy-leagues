@@ -509,7 +509,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
         return (
           <section key={g.key} data-sheet-group={g.key} className="mt-4 first:mt-1">
             <div className={`flex items-baseline justify-between gap-3 border-b border-border pb-1.5 ${place === "page" && groups.length === 1 ? "sr-only" : ""}`}>
-              <b className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{g.label}</b>
+              <b className="type-label text-muted-foreground">{g.label}</b>
               <LockLine at={lock} closed={!gOpen.length} untilWatching={!!d.untilWatching} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
             </div>
             {g.list.map((q) => (

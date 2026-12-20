@@ -19,7 +19,8 @@ import { sportsGameNames } from "./sports/game-names";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
-import { endNotice } from "@/lib/game/modules";
+import { endNotice, finaleNotice, leadWords, matchOf } from "@/lib/game/modules";
+import { leadOfState } from "./hub-standing";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -266,6 +267,12 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL", [leagueId]);
       for (const r of rows) if ((await markOf(r.user_id, (await leagueSeason(leagueId)).seasonId, leagueId)) >= n) await notifyGameEnded(r.user_id, leagueId, n, true);
     });
+  // The finale next: whoever sees results straight away hears where they stand going in now (everyone else at their reveal).
+  else
+    after(async () => {
+      const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL", [leagueId]);
+      for (const r of rows) if ((await markOf(r.user_id, (await leagueSeason(leagueId)).seasonId, leagueId)) >= n) await notifyFinaleNext(r.user_id, leagueId, n, true);
+    });
 }
 
 /** How many of a person's games are on a season (the held results line's "3 games"), archived ones aside. */
@@ -306,6 +313,51 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
     [userId],
     "finalScores",
     { title: words.title, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
+    { seasonId: ls.seasonId, push }
+  );
+}
+
+/**
+ * The finale next, said once to one person after they've seen the episode before it (lane 2, l2-shape.md §F: "Finale next in Lineup
+ * League" / "2nd · 2 points behind Jordan", "Final · Jordan next"): at their reveal of it (the bell only), or at its results for someone
+ * who sees them straight away (`push`). Nobody is told they're out of it (out of the playoffs, out of a pool): no news to act on.
+ */
+export async function notifyFinaleNext(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+  const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null; episodes: number | null }>(
+    `SELECT l.state, l.name, m.player_id, ss.episode_count AS episodes
+       FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 ${LEAGUE_SEASON_JOIN}
+      WHERE l.id = $1`,
+    [leagueId, userId]
+  );
+  const r = rows[0];
+  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
+  const state = StateLogic.migrateLeagueState(structuredClone(r.state));
+  const last = StateLogic.endEpisode(state) ?? (Number.isInteger(r.episodes) ? r.episodes : null);
+  if (last == null || seen !== last - 1 || StateLogic.gameOver(state)) return;
+  const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
+  if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+  const table = tableOf(view, r.player_id, () => null);
+  const me = table.find((x) => x.you);
+  if (!me || me.outAt != null || me.lives === 0) return;
+  const lead = leadOfState(state);
+  const match = StateLogic.MatchupLogic.on(view)
+    ? matchOf(StateLogic.MatchupLogic.view(view, r.player_id), r.player_id, (id) => table.find((x) => x.playerId === id)?.name ?? null)
+    : null;
+  if (match?.out) return;
+  const words = leadWords({
+    lead: lead.module,
+    seats: table.map((x) => ({ name: x.name, place: x.place, value: x.record ? x.record.wins + x.record.ties / 2 : x.total, you: x.you, out: x.outAt != null || x.lives === 0, lives: x.lives ?? null, record: x.record ?? null })),
+    raceTo: lead.raceTo,
+    match,
+    unit: lead.unit,
+  });
+  const ls = await leagueSeason(leagueId);
+  const n = finaleNotice(r.name, words.line);
+  await sendPush(
+    pool,
+    [userId],
+    "finalScores",
+    { title: n.title, body: n.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `finale-${leagueId}`, key: `finale:${leagueId}`, seasonId: ls.seasonId },
     { seasonId: ls.seasonId, push }
   );
 }

@@ -20,7 +20,7 @@ import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
 import { catchingUpIn, hasPacePlate, movedIn, moveWordOf } from "./pace-plate";
 import { showLabel } from "./react";
-import { pickWords } from "./pick-words";
+import { moveWords } from "./pick-words";
 import { dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
 import { RunnerLine } from "../manage/jobs";
 import { MomentVoteLine } from "../manage/moments";
@@ -70,7 +70,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   const sid = show.header?.seasonId ?? "";
   // A move's own words, never split inside ("Pick who survives"); moves joined so a line breaks between them, the dot leading. A
   // pick names its game when another pick game is on for the episode (pickWords).
-  const words = (ms: Move[]) => [...new Set(ms.map((m) => pickWords(show, m) ?? moveCard(m, sid, false, false, show.words.episode, show.words.names).title))].map((t) => t.replace(/ /g, "\u00a0"));
+  const words = (ms: Move[]) => [...new Set(ms.map((m) => moveWords(show, m, moveCard(m, sid, false, false, show.words.episode, show.words.names).title)))].map((t) => t.replace(/ /g, "\u00a0"));
   const join = (xs: string[]) => xs.join(" ·\u00a0");
   // You said you're watching it (Lock in, Your moves' question, or Watch along): locked in, in every game, by the server's lock.
   const watching = lockedInEpisode(show);
@@ -236,13 +236,21 @@ export function stripState(show: ShowData): StripState | null {
   if (open.length) {
     // A draft turn is due now, not at a lock: it leads, and the line says so (step 6's check).
     const turn = open.some((m) => m.kind === "draftTurn");
-    const titles = [...new Set([...open].sort((x, y) => Number(y.kind === "draftTurn") - Number(x.kind === "draftTurn")).map((m) => pickWords(show, m) ?? moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title))];
-    const title = titles.slice(0, 2).join(" · ") + (titles.length > 2 ? ` · ${titles.length - 2} more` : "");
+    // Each title kept whole across a line break, unless it is too long to fit one (lane 3 part 2: "Best Ball Bash: replace Aaliyah and
+    // Alexis" ran under the chevron, clipped).
+    const titles = [...new Set([...open].sort((x, y) => Number(y.kind === "draftTurn") - Number(x.kind === "draftTurn")).map((m) => moveWords(show, m, moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title)))].map((t) => (t.length > 24 ? t : t.replace(/ /g, " ")));
+    // Two titles only while they fit two lines at 390 (lane 3 part 5: "Best Ball Bash: replace Carter · Couch Cup: replace Carter · 2
+    // more" ran to three); else the first and how many more.
+    const two = titles.length > 1 && titles.slice(0, 2).join(" · ").length <= 44 ? 2 : 1;
+    const title = titles.slice(0, two).join(" · ") + (titles.length > two ? ` · ${titles.length - two} more` : "");
     const dues = open.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).filter((d): d is number => d != null);
     const first = dues.length ? Math.min(...dues) : up?.airAt ? Date.parse(up.airAt) : null;
+    // A move for an episode already out (a claim after Ep 5) is tagged by its deadline's day, as Home's plate tags it (lane 3 part 5:
+    // Home's "TUE" and Tonight's "EP 5" for one deadline).
+    const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues)).toLocaleDateString("en-US", { weekday: "short" }) : null;
     // A due move whose game waits on results you haven't revealed comes after the reveal (the control holds it, and the yellow).
     const waitsOn = open.map((m) => (m.late ? null : (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null))).find((x) => x != null) ?? null;
-    if (waitsOn != null) return { tone: "waits", tag, title, line: `After you reveal ${epName(show.words, waitsOn, "short")}` };
+    if (waitsOn != null) return { tone: "waits", tag: dayTag ?? tag, title, line: `After you reveal ${epName(show.words, waitsOn, "short")}` };
     const lockWord = open.some((m) => m.kind === "pickup") ? "due" : open.length > 1 ? "first locks" : "locks";
     // One lock, one form (round e3r §8; e3p's "words agree" check): the time, even at airtime ("Locks when it airs" beside the sheet's
     // "Locks Wed 8:19 AM" was two forms of one instant).
@@ -252,7 +260,7 @@ export function stripState(show: ShowData): StripState | null {
     // Not until the games have loaded: before that a game's pace isn't known (E3: own pace's strip said "Locks when it airs" on its
     // first paint).
     const line = first == null || show.play == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
-    return { tone: "due", tag, title, line: turn ? "Your pick now" : line };
+    return { tone: "due", tag: dayTag ?? tag, title, line: turn ? "Your pick now" : line };
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you
   // have no team yet). Not one that can't open yet (a later stage's, waiting on the results before it: its game's page says when).
@@ -547,7 +555,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
         <div className="flex min-h-[60px] items-stretch">
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
-            <b className="type-caption text-[19px] leading-none tracking-[0.01em]">Before you watch</b>
+            <b className="type-head">Before you watch</b>
             <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}

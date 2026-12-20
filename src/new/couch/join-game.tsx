@@ -123,7 +123,7 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
     <div data-join-game={g.gameName} data-league={g.leagueId} className="border-t border-border py-3.5 first:border-t-0">
       <div className="flex items-center gap-2.5">
         <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-        <b className="type-caption flex-1 text-[20px]">{ownName(g)}</b>
+        <b className="type-head flex-1">{ownName(g)}</b>
         <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
       </div>
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{joinLine(g)}</p>
@@ -299,7 +299,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
       className={`nd-press flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
     >
       <span className="min-w-0 flex-1">
-        <b className="type-caption block truncate text-[20px] leading-none">{label}</b>
+        <b className="block truncate text-[17px] font-bold leading-tight">{label}</b>
         {under && <small className={`mt-1 block text-[13px] leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
       </span>
       {tag && (
@@ -320,7 +320,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
  * Ask first: Ask whoever runs it; asked, take it back. `onJoined`: after a join (the sheet closes); `inPlace`: on the game's page,
  * which a live join leaves you on.
  */
-export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void }) {
+export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
   const me = useMe();
   const [start, setStart] = useState<number | null>(null);
   const [team, setTeam] = useState<string[]>([]);
@@ -382,7 +382,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
   if (!canJoin)
     return (
       <div data-join-ask className="flex flex-col gap-4">
-        <PlayingRow people={people} />
+        {!noPlaying && <PlayingRow people={people} />}
         {game.you?.asked ? (
           <div className="flex items-center gap-3">
             <span data-asked className="flex h-[52px] flex-1 items-center gap-2 rounded-[3px] bg-secondary px-4 text-[15px] font-bold text-muted-foreground">
@@ -393,7 +393,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
               type="button"
               data-ask-takeback
               disabled={busy}
-              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[12.5px] font-bold uppercase italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
+              className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
               onClick={() =>
                 run(async () => {
                   await couches.withdraw(couchId, game.leagueId);
@@ -441,7 +441,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
             <ChevronLeft className="size-5" aria-hidden />
             Back
           </button>
-          <b className="type-caption flex-1 text-right text-[22px] leading-none">
+          <b className="type-head flex-1 text-right">
             Pick {o.team} <span className="text-muted-foreground">· from {epShort(game, start)}</span>
           </b>
         </div>
@@ -472,7 +472,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
                     </span>
                   )}
                   <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="type-caption block truncate text-[14px]">{first(c.name)}</b>
+                    <b className="block truncate text-[13px] font-semibold">{first(c.name)}</b>
                     {c.tribe && <small className="block truncate text-[11px] text-plate-muted">{c.tribe.name}</small>}
                   </span>
                 </button>
@@ -502,7 +502,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
     }
   return (
     <div data-join-start className="flex flex-col gap-4">
-      <PlayingRow people={people} />
+      {!noPlaying && <PlayingRow people={people} />}
       {game.underway && !game.sport && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
       <div className="flex flex-col gap-2">
         {!o.starts ? (
@@ -513,8 +513,11 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
             disabled={busy}
             onClick={() => join(null, [])}
           />
+        ) : lateFrom !== null && o.starts.live >= lateFrom && o.starts.catchUp === null ? (
+          <p data-join-late className="text-[15px] font-semibold text-muted-foreground">It&apos;s down to the finale: too late to join this one</p>
         ) : (
           <>
+            {!(lateFrom !== null && o.starts.live >= lateFrom) && (
             <StartButton
               data="live"
               label={game.sport ? "Start with the next game" : `Start at ${epShort(game, o.starts.live)}`}
@@ -524,12 +527,13 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
               disabled={busy}
               onClick={() => choose(o.starts!.live)}
             />
+            )}
             {o.starts.catchUp !== null && (
               <StartButton
                 data="catchup"
                 label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(game, o.starts.catchUp)}`}
                 under={game.sport ? "one at a time" : `${epRun(game, o.starts.catchUp, latest)}, one at a time`}
-                must={behind}
+                must={behind || (lateFrom !== null && o.starts.live >= lateFrom)}
                 disabled={busy}
                 onClick={() => choose(o.starts!.catchUp!)}
               />
@@ -545,7 +549,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined }: { couchId: strin
 export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
   return (
     <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${game.sport ? joinName(game) : game.name}` : "Join"}>
-      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} />}
+      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
     </Sheet>
   );
 }
@@ -595,7 +599,7 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
           {done.out.map((o) => (
             <div key={o.id} className="w-24 overflow-hidden rounded-[3px] bg-plate text-plate-foreground">
               <Face src={o.photo} name={o.name} out className="aspect-[4/4.2] w-full text-[28px]" />
-              <b className="type-caption block truncate px-1.5 py-1 text-[14px]">{first(o.name)} out</b>
+              <b className="block truncate px-1.5 py-1 text-[13px] font-semibold">{first(o.name)} out</b>
             </div>
           ))}
         </div>

@@ -155,7 +155,8 @@ export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
   const seasonId = show.header?.seasonId ?? "";
   const kind = kindOf(g.name);
   const n = g.to !== null ? nextAfter(show, g.to) : null;
-  if (n === null || g.to === null || onAgain(show, kind, g.to) || g.solo) return null;
+  // A stage of a game in stages is never run again on its own: the game goes on to its next stage.
+  if (n === null || g.to === null || onAgain(show, kind, g.to) || g.solo || g.stageOf) return null;
   return (
     <div className="mx-4 mt-4" data-again={g.leagueId}>
       <button

@@ -325,6 +325,9 @@ export interface JoinGame {
   /** The episode it starts with: a game started after a span ended is its run back. Null while it waits for its phase (step A3
    *  of docs/PLAN-start-a-game-gpt.md). */
   start: number | null;
+  /** The episode a live start can't matter from (lane 1 part 6): the game's last, in a game ranked over the season (a co-op's couch
+   *  wins together) that runs more than one episode. JoinStart offers no live start from it, at every join door. */
+  lateFrom: number | null;
   /** Locked down for the season (step 15 part 4: competitive mode): nobody new, whatever Who can join said. */
   lockedDown: boolean;
   /** A game at your own pace (docs/PLAN-own-pace-games.md): everyone in it plays one episode at a time, whenever they watch; a
@@ -358,9 +361,20 @@ export function gameOver(s: LeagueState, schedule: SeasonSchedule | undefined): 
   return StateLogic.gameOver(s) && !StateLogic.GhostLogic.anyCatchingUp(s);
 }
 
+/** The game's last episode, when starting live there can't matter: ranked over the season (not a co-op) and longer than one episode. */
+function lateFromOf(s: LeagueState, schedule: SeasonSchedule | undefined): number | null {
+  const from = StateLogic.startEpisode(s);
+  const to = StateLogic.endEpisode(s) ?? schedule?.episodeCount ?? null;
+  if (to === null || (from !== null && from === to)) return null;
+  const rank = (StateLogic.gameOf(s) as { rank?: { by?: unknown } } | null)?.rank;
+  return rank?.by === "coop" ? null : to;
+}
+
 /** Every game on a couch with who may join it, in the couch's order. */
 async function couchGameList(viewer: SessionUser | null, couchId: string): Promise<JoinGame[]> {
-  const list = await games(viewer?.id ?? "", { couchIds: [couchId] });
+  // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
+  // couch: lane 3 part 4's redraft listed "Cut & Redraft · Guillotine" and "· New draft" as blank rows of Home's Games sheet.
+  const list = (await games(viewer?.id ?? "", { couchIds: [couchId] })).filter((g) => !g.stageOf);
   if (!list.length) return [];
   const ids = list.map((g) => g.leagueId);
   const seasonIds = [...new Set(list.map((g) => g.seasonId).filter((id): id is string => !!id))];
@@ -433,6 +447,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       ...(g.archived ? { archived: true } : {}),
       span: StateLogic.endEpisode(s) === null || StateLogic.startEpisode(s) === null ? null : { from: StateLogic.startEpisode(s) as number, to: StateLogic.endEpisode(s) as number },
       start: StateLogic.startEpisode(s),
+      lateFrom: lateFromOf(s, g.seasonId ? schedules.get(g.seasonId) : undefined),
       lockedDown: G.lockedDown(s),
       ownPace: G.ownPace(s),
       you: viewer ? { playing: !!g.yourRole, asked: !!ask && !ask.decided_at, letIn: ask?.outcome === "let-in" } : null,

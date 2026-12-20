@@ -139,7 +139,8 @@ const TONE: Record<Tone, string> = {
   you: "bg-foreground text-background",
 };
 
-/** A caption plate: an angled tag in its tone, the title in condensed caps, a line under it; a face or a number on its end. */
+/** A caption plate: an angled tag in its tone, the title (a card title: a move is a sentence, never caps), a line under it; a face or
+ *  a number on its end. */
 export function Plate({
   tag,
   tone,
@@ -169,14 +170,13 @@ export function Plate({
   className?: string;
 }) {
   const h = size === "md" ? "min-h-[60px]" : size === "sm" ? "min-h-[52px]" : "min-h-11";
-  const t = size === "md" ? "text-[22px]" : size === "sm" ? "text-[19px]" : "text-[17px]";
   return (
     <div className={`flex ${h} overflow-hidden rounded-[3px] ${dim ? "bg-card text-muted-foreground" : "bg-plate text-plate-foreground shadow-plate"} ${className}`}>
       <span className={`tag-cut ${enter ? "gp-tag-in" : ""} type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-[14px] tracking-[0.04em] ${TONE[tone]}`} style={tagStyle}>
         {tag}
       </span>
       <span className={`tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3 ${enter ? "gp-plate-in" : ""}`}>
-        <b className={`type-caption ${t} [overflow-wrap:anywhere]`}>{title}</b>
+        <b className="type-head [overflow-wrap:anywhere]">{title}</b>
         {line && <span className={`mt-[3px] text-[13px] leading-[1.3] ${dim ? "text-muted-foreground" : "text-plate-muted"}`}>{line}</span>}
       </span>
       {photo !== undefined && (photo ? <Face src={photo} className="w-11 flex-none self-stretch" /> : null)}
@@ -530,7 +530,9 @@ const BIG = 8;
 const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 
 /** What a square holds, in a line under the grid. */
-/** Round e3f: whose squares are dashed and why: "Dashed: Fan still plays Ep 12 and 13, and can change those lineups until then." */
+/** Round e3f: whose squares are outlined (not settled) and why: "Outlined: Fan still plays Ep 12 and 13, and can change those lineups
+ *  until then." (Lane 1 part 6, the main session's catch: the key said "Dashed" where a head to head grid drew nothing dashed, and the
+ *  user dislikes dashes: a hollow outline, every kind.) */
 /** A projected total as the column says it: to one place, a dash for nobody projected. */
 const fmtProj = (n: number | null | undefined) => (n == null ? "–" : String(Math.round(n * 10) / 10));
 
@@ -546,7 +548,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
   // Outlast review: "can change those lineups" on a game without lineups).
   if (!g.lineup && !g.pick) return `Not settled yet: ${parts.join("; ")}.`;
   const move = g.plays.kind === "pick" ? "picks" : "lineups";
-  return `Dashed: ${parts.join("; ")}, and can change those ${move} until then.`;
+  return `Outlined: ${parts.join("; ")}, and can change those ${move} until then.`;
 }
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
@@ -689,8 +691,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           </div>
         </div>
         {/* The totals, pinned. */}
-        <div className={`${p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
-          <div className="type-caption flex h-[26px] items-center justify-end text-[13px] text-muted-foreground">{unit}</div>
+        <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
+          <div className="type-label flex h-[26px] items-center justify-end text-muted-foreground">{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
@@ -741,6 +743,24 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
             {nightKey(g)}
           </span>
         )}
+        {/* The tiles' marks said once, under them, only those the grid shows (lane 3 part 5: a boxed square and a red dot went
+            unexplained in the cold read). */}
+        {tiles && (lone.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
+          <span data-grid-key className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            {lone.size > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="inline-block size-3.5 rounded-[2px] bg-foreground/15 shadow-[inset_0_0_0_1.5px_var(--foreground)]" />
+                Top that {words.episode.toLowerCase()}
+              </span>
+            )}
+            {rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length)) && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="inline-block size-1.5 rounded-full bg-live" />
+                One of theirs went home
+              </span>
+            )}
+          </span>
+        )}
         {rows.some((s) => p.rows[s.playerId]?.some((x) => x.late)) && (
           <span data-late-key className="mt-1 flex items-center gap-1.5">
             <Clock className="size-3 flex-none" aria-hidden />
@@ -781,14 +801,18 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
   }
   if (k === "result") {
     if (!x.result) return quiet;
+    // A week its seat hasn't played yet (behind): unplayed, a hollow square, never a settled W or L (the main session's catch).
+    if (x.provisional) return <b data-provisional aria-label="not played yet" className={`${base} shadow-[inset_0_0_0_1.5px_var(--edge)]`} />;
     if (x.waiting) return <b data-waiting className={`${base} border border-dashed border-edge text-muted-foreground`}>…</b>;
     return <b className={`${base} ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"}`}>{x.result.r}</b>;
   }
-  if (g.plays.blocks.includes("boots") && x.held) {
-    const left = x.held.length - (x.left?.length ?? 0);
+  // An Outlast's square is the episode's points (lane 3, l3-shape.md §B: the number Scores and the race show, so a row sums to its
+  // total; the count still in is the row's), the red dot for one of theirs gone home.
+  if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
+    const v = x.points;
     return (
-      <b className={`${base} bg-secondary text-foreground`}>
-        {left}
+      <b className={`${base} ${x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>
+        {v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}
         {!!x.left?.length && <i aria-label="one went home" className="absolute right-1 top-1 size-1.5 rounded-full bg-live" />}
       </b>
     );
@@ -796,8 +820,8 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
-  // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a dashed outline, muted: not settled.
-  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} border border-dashed border-edge text-muted-foreground`}>{words}</b>;
+  // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
+  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
   return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
@@ -812,18 +836,17 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
     if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-[14px] text-muted-foreground">…</b>;
     return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-[14px] ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
   }
-  if (g.plays.blocks.includes("boots") && x.held) {
-    const left = x.held.length - (x.left?.length ?? 0);
+  if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (
       <span className="relative">
-        <b className="type-num text-[16px] text-foreground/80">{left}</b>
+        <b className={`type-num text-[16px] ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
         {!!x.left?.length && <i aria-label="one went home" className="absolute -right-1.5 top-0 size-1.5 rounded-full bg-live" />}
       </span>
     );
   }
   if (x.points === null) return <span className="text-[13px] text-muted-foreground">–</span>;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] border border-dashed border-edge px-1 text-[16px] text-muted-foreground">{num(v)}</b>;
+  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] px-1 text-[16px] text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]">{num(v)}</b>;
   return <b className={`type-num text-[16px] ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
 }
 

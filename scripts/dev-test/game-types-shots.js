@@ -5,9 +5,15 @@
 //   open-W1   Tonight's Lineup League card opened (the expander)  page-W1.. each witness's game page (W1 lineup, W2 pool, W3 Outlast)
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
-//   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
+//   waivers-W1.. the witness's waivers page (first view and -whole)
+//   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
+//   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
+//   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
+//   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
 //   reveal    the reveal (when one is waiting: --held), its first game slides
 //   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
+//   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
+//             end each of its cards swiped in (life-W1-1.png, -2, -3), and the page's Standings ("Who's in" before the start)
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
@@ -30,9 +36,11 @@ const WHO = arg("who", "alex,casey,sam").split(",");
 const W = Number(arg("width", "390"));
 const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
-const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
+const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft" };
+/** Every witness a world can hold (a view of one the world hasn't made says "none"). */
+const WS = Object.keys(NAMES);
 
 const settle = (p, ms = 1200) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 const draft = WORLD.state === "draft" && WORLD.draft;
@@ -135,11 +143,130 @@ const STEPS = {
       }
     },
   },
-  ...Object.fromEntries(["W1", "W2", "W3"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
-  wa: { go: (p) => watchIn(p) },
-  swipe: { go: (p) => watchIn(p, "&wa=swipe") },
+  // Every tab of a witness's game page, a whole-page frame each (tabs-W1-standings.png, tabs-W1-scores.png, ...): lane 2's Standings,
+  // Scores and Matchup.
   ...Object.fromEntries(
-    ["W1", "W2", "W3"].map((w) => [
+    WS.map((w) => [
+      `tabs-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          const ids = await p.locator("[data-league-tab-button]").evaluateAll((els) => els.map((el) => el.getAttribute("data-league-tab-button")));
+          for (const id of ids) {
+            await tap(p.locator(`[data-league-tab-button="${id}"]`).first());
+            await settle(p, 900);
+            await p.screenshot({ path: path.join(dir, `tabs-${w}-${id}.png`), fullPage: true });
+          }
+          await p.evaluate(() => scrollTo(0, 0));
+        },
+      },
+    ])
+  ),
+  // The person's sheet from a lineup row (lane 2's player-scoring: the game's split, For, No points and Against), scrolled to it.
+  ...Object.fromEntries(
+    ["W1", "W4", "W5"].map((w) => [
+      `cast-${w}`,
+      {
+        go: async (p) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          if (!(await tap(p.locator("[data-cast-name]").first()))) return "none";
+          await settle(p, 1500);
+          const split = p.locator("[data-game-split]").first();
+          if (await split.count()) await split.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          await p.waitForTimeout(400);
+        },
+      },
+    ])
+  ),
+  ...Object.fromEntries(WS.map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  ...Object.fromEntries(
+    WS.map((w) => [
+      `life-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          const card = p.locator("[data-life-card]").first();
+          if (!(await card.count())) return "none";
+          const track = p.locator("[data-end-track]").first();
+          if (await track.count()) {
+            await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            const n = await p.locator("[data-end-card]").count();
+            for (let k = 0; k < n; k++) {
+              await track.evaluate((el, i) => el.scrollTo({ left: i * 338, behavior: "instant" }), k);
+              await p.waitForTimeout(500);
+              await p.screenshot({ path: path.join(dir, `life-${w}-${k + 1}.png`) });
+            }
+            await track.evaluate((el) => el.scrollTo({ left: 0, behavior: "instant" }));
+          }
+          // Standings (Who's in before the start), the tab under the card.
+          const tab = p.locator('[data-league-tab-button="standings"]').first();
+          if (await tab.count()) {
+            await tap(tab);
+            await settle(p, 900);
+            await p.screenshot({ path: path.join(dir, `life-${w}-standings.png`), fullPage: true });
+            await goto(p, `${show}/game/${league(w)}`);
+          }
+          await p.evaluate(() => scrollTo(0, 0));
+        },
+      },
+    ])
+  ),
+  wa: { go: (p) => watchIn(p) },
+  // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
+  ...Object.fromEntries(
+    WS.map((w) => [
+      `waivers-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/waivers?game=${league(w)}`);
+          await p.screenshot({ path: path.join(dir, `waivers-${w}-whole.png`), fullPage: true });
+        },
+      },
+    ])
+  ),
+  // The waivers page's first claim sheet opened (lane 2 part 3: the holders' faces and, in an exclusive game, the taken at its foot).
+  ...Object.fromEntries(
+    WS.map((w) => [
+      `claim-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/waivers?game=${league(w)}`);
+          if (!(await tap(p.locator("[data-swap], [data-wv-slot], [data-wv-in]").first()))) return "none";
+          await settle(p, 1500);
+          await p.screenshot({ path: path.join(dir, `claim-${w}-whole.png`), fullPage: true });
+          const foot = p.locator("[data-wv-sheet-taken]").first();
+          if (await foot.count()) {
+            await foot.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            await settle(p, 400);
+            await p.screenshot({ path: path.join(dir, `claim-${w}-taken.png`) });
+          }
+          await p.evaluate(() => scrollTo(0, 0));
+        },
+      },
+    ])
+  ),
+  // The overview with one game's chip opened (its row: the fact and your people), before its door.
+  ...Object.fromEntries(
+    WS.map((w) => [
+      `chip-${w}`,
+      {
+        go: async (p) => {
+          await watchIn(p);
+          const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
+          if (!(await chip.count())) return "none";
+          await tap(chip);
+          await p.waitForTimeout(700);
+        },
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    WS.map((w) => [
       `door-${w}`,
       {
         go: async (p) => {
@@ -170,6 +297,8 @@ const STEPS = {
       let last = "";
       for (let k = 1; k <= 14; k++) {
         await p.waitForTimeout(1400);
+        // Your season's race draws an episode at a time (up to 2.4 s): its frame once it's whole.
+        if (await p.locator("[data-reveal-race]").count()) await p.waitForTimeout(1400);
         const words = await p.evaluate(() => document.body.innerText).catch(() => "");
         if (words === last) break;
         last = words;
@@ -224,7 +353,9 @@ const STEPS = {
     console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
   }
   const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
-  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+  // Merged into what's there, so a run per person (or per view) keeps the others' words.
+  const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  fs.writeFileSync(file, JSON.stringify({ ...kept, ...record }, null, 2));
 })().catch((e) => {
   console.error(e);
   process.exit(1);

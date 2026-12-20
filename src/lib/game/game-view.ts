@@ -11,6 +11,7 @@ import { castawayPoints, teamOrder } from "./classic-view";
 import { latestScoredEpisode } from "./episode-team-summary";
 import { gameRules, gameWords } from "./game-rules";
 import { compileGame, type GamePage } from "./game-page/compile";
+import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
@@ -133,6 +134,8 @@ export interface LineupWeek {
   bench: { id: string; points: number }[];
   /** Round 5 (B2): the captain that episode (one of `started`, their points already multiplied) and by how much; absent without one. */
   captain?: { id: string; times: number } | null;
+  /** Lane 2 (l2-shape.md §G): the episode's own multiplier (double points), every line already multiplied by it; absent at 1. */
+  times?: number;
   /** Round 5 (B2): each group slot that episode (get.groups): its group's name, its people, how it stood and what it scored (why
    *  nothing, when it didn't). Absent in a game without slots. */
   slots?: { slot: number; status: "held" | "void" | "dropped" | "waiting" | "empty"; group: string | null; members: string[]; points: number; why: string[] }[];
@@ -415,6 +418,9 @@ export interface GameView extends GameRefIn {
   rules: string[];
   /** U1: the game's own page, compiled from its spec (game-page/compile.ts: what goes where), and its short line (describe.js). */
   page: GamePage;
+  /** How it plays in Start a game's pictures (explain.js beatsOf on the game's spec: how you get them, the move, what scores, how
+   *  you win), for the page's before-start card (lane 1 part 5). Absent on a read kept from before it. */
+  how?: Explain.Beat[];
   short: string;
   /** The game in one plain sentence, the engine's (B1: the game page's title card says it until you've made a move). */
   sentence: string;
@@ -507,6 +513,17 @@ export interface GameView extends GameRefIn {
    * each castaway went for (`filled`: a place nobody's bids filled, at the lowest price) and what each seat spent. Null otherwise.
    */
   prices?: { budget: number; paid: Record<string, { price: number; filled: boolean }>; spent: Record<string, number> } | null;
+  /** A game ranked by worth (a stock market, part 3c): each castaway's price now and after the episode before, by id, so a row says
+   *  its money ("$38 · ▲$4 Ep 5") where a points game says points (lane 3 part 5). Null for any other game. */
+  market?: { through: number; price: Record<string, { now: number; was: number | null }> } | null;
+  /** Lane 3 (docs/design-round/l3-shape.md §A): the draft as it was made, kept once it's done: the seats in draft order and each
+   *  pick (the draft's log: its number, a price, a draw; a keeper first in its seat's column; `dropped`, the episode its drafter let
+   *  it go). `logged` false: a draft from before the log, each seat's picks in no known order. Null for a game with no draft of its
+   *  own (a blind or shared draft, a pool) or one under way. */
+  board?: DraftBoard | null;
+  /** Lane 3 (l3-shape.md §F): the first episode played after the merge, as far as you've seen (the season's turn: a quiet tag on its
+   *  episode); null before it, or on a show without one. */
+  merge?: number | null;
   /** The design round's step 2 (week-view.ts): the side bets the game's page shows (null: side bets are off), and both sides of
    *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
   bets?: SideBets | null;
@@ -664,6 +681,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
+    how: Explain.beatsOf(StateLogic.gameOf(view) as unknown as Parameters<typeof Explain.beatsOf>[0]),
     refill: refillOf(view),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,
@@ -706,6 +724,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     handicap: StateLogic.HandicapLogic.view(view, seat ? me : null),
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
+    market: marketOf(view),
+    board: drafting ? null : boardOf(full),
+    merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
     weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
@@ -778,6 +799,7 @@ export function poolTop(rows: TableRow[]): TableRow[] {
  *  table); none read, none counted. */
 export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (playerId: string) => number = () => 0): TableRow[] {
   const pieces = StateLogic.piecesOf(view);
+  const knocks = StateLogic.KnockoutLogic.on(view);
   // C5: a pick scored by what they do has a week as a lineup does (its picks' points that episode), not a pool's.
   const byMoments = !!pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(view);
   // An Outlast (score.by place): a seat's week is what the last boot added for its castaways (a point for each still in after it).
@@ -871,6 +893,9 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
             .map(rowPick)
         : [],
       ...(pool && r.lives !== undefined ? { lives: r.lives ?? null, outAt: r.out ?? null } : {}),
+      // Lane 3 part 3 (W17): a seat a cut (or a race, or one left) knocked out is out on every view, as a pool's is: the Games sheet,
+      // the watch along and the pushes read `outAt` ("Still in · 4 left" counted the cut).
+      ...(!pool && knocks && StateLogic.KnockoutLogic.isOut(view, r.playerId) ? { outAt: StateLogic.KnockoutLogic.outOf(view, r.playerId) as number } : {}),
       bot: bots.has(r.playerId),
       calls: calls ? right(r.playerId) : 0,
       record: r.matchups ? { wins: r.matchups.wins, losses: r.matchups.losses, ties: r.matchups.ties, for: r.matchups.for, against: r.matchups.against, seed: r.matchups.seed, alive: r.matchups.alive, champion: r.matchups.champion } : null,
@@ -891,6 +916,55 @@ function rowPick(p: { episode: number; castawayId: string | null; correct: boole
   if (p.skipped) out.skipped = true;
   if (p.leftAnyway) out.leftAnyway = p.leftAnyway;
   return out;
+}
+
+export interface DraftBoard {
+  order: string[];
+  picks: { n: number; playerId: string; castawayId: string; price?: number; kept?: boolean; drawn?: boolean; dropped?: number }[];
+  logged: boolean;
+  dealt: boolean;
+}
+
+/** The draft kept (GameView.board): from its log, else each seat's first picks (originalDraftPicks) in no known order. */
+function boardOf(state: LeagueState): DraftBoard | null {
+  const get = StateLogic.gameOf(state).get as { by?: string; own?: string; order?: string };
+  if (get.by !== "draft" || get.own === "shared") return null;
+  const s = state as LeagueState & { draftOrder?: string[]; draftLog?: { n: number; playerId: string; castawayId: string; price?: number; drawn?: boolean }[] };
+  const order = (s.draftOrder ?? []).filter((id) => state.players.some((p) => p.id === id));
+  if (!order.length) return null;
+  const kept = (state.castaways ?? []).filter((c) => (c as { acquiredVia?: string }).acquiredVia === "keeper");
+  const keeps = order.flatMap((id) => kept.filter((c) => (c.ownerIds ?? []).includes(id)).map((c) => ({ n: 0, playerId: id, castawayId: c.id, kept: true })));
+  // A pick its drafter let go (a trade, a swap, an add/drop; not a replacement for one who went home): the episode it went.
+  const moves = ((state as LeagueState & { midSeason?: { log?: { type?: string; episode?: number; playerId?: string; droppedCastawayId?: string }[] } }).midSeason?.log ?? []).filter((t) => t.type !== "replenish" && t.droppedCastawayId);
+  const dropped = (playerId: string, castawayId: string) => {
+    const t = moves.find((x) => x.playerId === playerId && x.droppedCastawayId === castawayId);
+    return t && typeof t.episode === "number" ? { dropped: t.episode } : {};
+  };
+  const log = (s.draftLog ?? []).filter((e) => order.includes(e.playerId));
+  if (log.length)
+    return {
+      order,
+      picks: [
+        ...keeps,
+        ...[...log].sort((a, b) => a.n - b.n).map((e) => ({ n: e.n, playerId: e.playerId, castawayId: e.castawayId, ...(typeof e.price === "number" ? { price: e.price } : {}), ...(e.drawn ? { drawn: true } : {}), ...dropped(e.playerId, e.castawayId) })),
+      ],
+      logged: true,
+      dealt: log.every((e) => e.drawn),
+    };
+  const picks = order.flatMap((id) => StateLogic.originalDraftPicks(state, id).filter((c) => !kept.includes(c)).map((c) => ({ n: 0, playerId: id, castawayId: c.id, ...dropped(id, c.id) })));
+  return picks.length ? { order, picks: [...keeps, ...picks], logged: false, dealt: get.order === "draw" } : null;
+}
+
+/** A market's prices (GameView.market): each castaway's at the latest results and the episode before; null unless ranked by worth. */
+function marketOf(view: LeagueState): GameView["market"] {
+  if (StateLogic.gameOf(view).rank.by !== "worth") return null;
+  const through = StateLogic.PriceLogic.latest(view);
+  if (!through) return null;
+  const now = StateLogic.PriceLogic.prices(view, through) as Map<string, number>;
+  const was = through > 1 ? (StateLogic.PriceLogic.prices(view, through - 1) as Map<string, number>) : null;
+  const price: Record<string, { now: number; was: number | null }> = {};
+  now.forEach((v, id) => (price[id] = { now: v, was: was?.get(id) ?? null }));
+  return { through, price };
 }
 
 /** An auction's prices (GameView.prices): from the draft's log, once its bids are settled; null for any other game. */
@@ -932,6 +1006,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };
+      if (b.times !== 1) week.times = b.times;
       if (b.slots.length) week.slots = b.slots.map((x) => ({ slot: x.slot, status: x.status, group: x.group, members: x.members.map((c) => c.id), points: x.points, why: x.why }));
       return week;
     });
@@ -1086,7 +1161,10 @@ export function castOf(view: LeagueState): CastFace[] {
   };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
-  const outlast = pieces.hasRoster && !pieces.hasActiveRoster;
+  // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
+  // points, "6 points" each on W5's board).
+  const moments = pieces.hasActiveRoster || pieces.hasBestBall;
+  const outlast = pieces.hasRoster && !moments;
   // A crew's job (the season's main cast property, stamped per read: server/cast-props.ts), as a sport's position is.
   const props = (view as { castProps?: Record<string, Record<string, string>>; castPropDefs?: { key: string; main: boolean }[] }).castProps;
   const defs = (view as { castPropDefs?: { key: string; main: boolean }[] }).castPropDefs ?? [];
@@ -1111,7 +1189,7 @@ export function castOf(view: LeagueState): CastFace[] {
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
-      points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? castawayEventStats(view, c.id).total : null,
+      points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id) } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };

@@ -31,6 +31,9 @@ export interface LeadContext {
   sport?: { stats: { key: string; label: string; short: string; better: "higher" | "lower" }[]; chips: TableChip[] } | null;
   /** The game's name, for its own points ("Points a game · Survivor Draft"). */
   game?: string | null;
+  /** The game scores by who lasts (an Outlast: score.by "place"): its own points are the same for everyone still in, so they can't
+   *  say who wins. */
+  byPlace?: boolean;
 }
 
 const NONE = (why: string): Lead => ({ kind: "none", why });
@@ -98,6 +101,13 @@ function dangerLead(ctx: LeadContext, toGo: boolean): Lead {
 /** The show's own points a part (its rulebook's), with `threat` moments beside: who's likelier to win. */
 function winLead(ctx: LeadContext): Lead {
   const threat = momentsCol(ctx, tagged(ctx, "threat"), "higher", { id: "threat", short: "Big wins", label: "Wins that make them a target" });
+  // A show's game scored by who lasts (lane 3 part 4, an Outlast's "Who wins?"): its points a part ("2.9 an episode") are everyone's
+  // still in alike, so the show's big wins lead, the danger beside them; else who's been in danger least.
+  if (ctx.byPlace && ctx.moments) {
+    const safe = dangerLead(ctx, false);
+    if (threat) return { kind: "table", col: threat, beside: safe.kind === "table" ? [safe.col] : [], why: "Most big wins first" };
+    return safe;
+  }
   return { kind: "table", col: gamePoints(ctx), beside: threat ? [threat] : [], why: "Most points first" };
 }
 

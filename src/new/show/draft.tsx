@@ -264,7 +264,7 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
   return (
     <section data-your-slots className="mx-4 mt-3">
       <div className="flex items-baseline justify-between">
-        <b className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">Your team</b>
+        <b className="type-label text-muted-foreground">Your team</b>
         <small className="type-num text-[14px] text-muted-foreground">
           {ids.length} of {game.size}
         </small>
@@ -1403,7 +1403,7 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
   const cols = teams.length === 1 ? "grid-cols-3" : game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
   return (
     <div data-blind-reveal className={`dark -mb-28 flex-1 bg-[#0b0a10] px-4 pb-36 pt-6 text-foreground ${still ? "nd-still" : ""}`}>
-      <span className="type-caption text-xs tracking-[0.06em] text-muted-foreground">
+      <span className="type-label text-muted-foreground">
         {game.name} · {name}
       </span>
       <h1 className="type-caption mb-4 mt-1.5 text-[52px] leading-none">{teams.length > 1 ? "The teams" : "Your team"}</h1>
@@ -1499,7 +1499,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
   };
   const snake = game.kind === "snake";
   const waiting = game.phase === "waiting";
-  const label = (t: string) => <p className="type-caption mb-2 mt-5 text-[13px] tracking-[0.06em] text-muted-foreground first:mt-1">{t}</p>;
+  const label = (t: string) => <p className="type-label mb-2 mt-5 text-muted-foreground first:mt-1">{t}</p>;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Draft settings" subtitle={`${game.name || game.gameName} · you run this game`}>
       <div data-draft-sheet>

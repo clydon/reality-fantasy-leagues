@@ -19,6 +19,7 @@ import { castName, first } from "./moves";
 import { Face } from "./parts";
 import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
+import { scoringSeason, scoringWeeks } from "@/lib/game/player-scoring";
 
 // The castaway sheet, one part (docs/design-round/drill-person-sheet-spec.md; scored by the show since 2026-11-17:
 // drill-person-sheet-scoring-spec.md, -first-view.md, -shape.md): the same sheet from every way in. Who they are; their figures (a
@@ -60,7 +61,7 @@ export const placeWord = (p: { place: number; tied: boolean }) => ordinal(p.plac
 export function SheetCaption({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-2 mt-5 flex items-baseline justify-between gap-2">
-      <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{children}</p>
+      <p className="type-label text-muted-foreground">{children}</p>
       {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
     </div>
   );
@@ -212,7 +213,7 @@ function gameHeadline(g: GameView, name: string): string {
 function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
   return (
     <p className="mb-1 mt-4 flex items-baseline justify-between gap-2">
-      <span className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{left}</span>
+      <span className="type-label text-muted-foreground">{left}</span>
       <span className="text-right text-[13px] text-muted-foreground" data-chart-head>
         {right}
       </span>
@@ -439,6 +440,75 @@ function GameWeeks({ g, id, n, out, words, name, span, onEpisode, at = null }: {
     <div className="pb-1" data-game-weeks={g.leagueId}>
       <Columns cols={cols} colour={() => gameColour(g.gameName)} out={out} counted={counted} words={words} aria={`${first(name)}'s points in ${gameName(g)} each ${words.episode.toLowerCase()}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap h={72} scale={{ top: Math.max(1, ...all), bot: Math.min(0, ...all) }} at={at} />
       <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={words} />
+    </div>
+  );
+}
+
+/** A player's scoring in one game, split by its sign there (lane 2, l2-shape.md §C; the catalog's `player-scoring` E and F; the user,
+ *  2026-12-19: "separate there positive moments, neutrals, and negative"): the season's for and against first, then each episode,
+ *  newest first, its points and its moments in three groups (For, No points, Against). The sign is this game's points for the moment,
+ *  never its name; against in Ember, never red (losing points isn't leaving). Only what this copy has (the viewer's mark). */
+function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) {
+  const weeks = scoringWeeks(g.castWeeks, id);
+  if (!weeks || !g.castWeeks?.moments || !weeks.some((x) => x.for.length || x.against.length || x.none.length)) return null;
+  const season = scoringSeason(weeks);
+  const moment = (m: { label: string; n: number }) => `${m.label}${m.n > 1 ? ` ×${m.n}` : ""}`;
+  // Every episode they played in this game, a quiet one too (BACKLOG 578.5: Ep 3 and Ep 5 were missing, so "+0 Ep 5" couldn't be
+  // checked here): from the game's start to the episode they went home in.
+  const out = g.cast.find((c) => c.id === id)?.out ?? null;
+  const played = (n: number) => n >= (g.from ?? 1) && (out == null || n <= out);
+  return (
+    <div data-game-split={g.leagueId} className="px-3 pb-2 pt-1">
+      <p className="text-[14px] text-muted-foreground">
+        <b className="font-semibold text-good">+{fmt(season.plus)} for</b>
+        {season.minus < 0 && (
+          <>
+            {" · "}
+            <b className="font-semibold text-chart-1">−{fmt(-season.minus)} against</b>
+          </>
+        )}
+        {" · "}
+        <b className="font-semibold text-foreground">{fmt(season.total)} points</b>
+      </p>
+      <ol className="mt-2 grid gap-2.5">
+        {[...weeks].reverse().filter((x) => x.for.length || x.against.length || x.none.length || played(x.episode)).map((x) => (
+          <li key={x.episode} data-split-week={x.episode} className="border-t border-border pt-2">
+            <span className="flex items-baseline justify-between">
+              <b className="text-[14px] font-semibold">{epName(words, x.episode, "long")}</b>
+              <b className={`type-num text-[18px] ${x.total ? "" : "text-muted-foreground"}`}>{x.total ? signed(x.total) : "0"}</b>
+            </span>
+            {!x.for.length && !x.against.length && !x.none.length && <p className="text-[13.5px] text-muted-foreground">Nothing scored</p>}
+            {x.for.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">For</span>
+                {x.for.map((m) => (
+                  <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
+                    <span className="min-w-0">{moment(m)}</span>
+                    <b className="type-num flex-none text-[15px] text-good">+{fmt(m.points)}</b>
+                  </p>
+                ))}
+              </div>
+            )}
+            {x.none.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">No points</span>
+                <p className="text-[13.5px] text-muted-foreground">{x.none.map(moment).join(" · ")}</p>
+              </div>
+            )}
+            {x.against.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">Against</span>
+                {x.against.map((m) => (
+                  <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
+                    <span className="min-w-0">{moment(m)}</span>
+                    <b className="type-num flex-none text-[15px] text-chart-1">−{fmt(-m.points)}</b>
+                  </p>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -702,6 +772,7 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
             {on && (
               <div className={`pb-1.5 ${scored ? "" : "pl-3"}`} data-game-holders={g.leagueId}>
                 {scored && <GameWeeks g={g} id={id} n={n} out={out} words={w} name={name} span={span} onEpisode={onEpisode} at={g.leagueId === from ? at : null} />}
+                {scored && <GameSplit g={g} id={id} words={w} />}
                 {rows.length === 0 && <p className={`py-2 text-[13px] text-muted-foreground ${scored ? "pl-3" : ""}`}>Nobody here holds or has picked {first(name)} so far.</p>}
                 {rows.map((r) => (
                   <button key={r.playerId} type="button" data-door-person={r.playerId} onClick={() => go.open({ kind: "person", playerId: r.playerId, episode: null, game: g.leagueId })} className={`nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 text-left ${scored ? "pl-3" : ""}`}>
@@ -1058,12 +1129,14 @@ export function CastSheet({ d, c, show, seasonId, lens, go, onFlag, from = null,
 }
 
 /** The sheet's body by name, its stats read here (the draft room's and waivers' sheets, whose foot carries Draft or Swap). */
-export function CastSheetBody({ seasonId, show, name, go }: { seasonId: string; show: ShowData; name: string; go: Go }) {
+export function CastSheetBody({ seasonId, show, name, go, leagueId = null }: { seasonId: string; show: ShowData; name: string; go: Go; leagueId?: string | null }) {
   const d = useSeasonStats(seasonId, show.couch?.id ?? null).data;
   const c = d?.cast.find((x) => same(x.name, name));
+  // Opened from a game (its waivers): read through that game's scoring, as its own page's sheet does (lane 3 part 5).
+  const lens = leagueId ? (lensGamesFor(show, name).find((g) => g.leagueId === leagueId) ?? null) : null;
   if (!d) return <div aria-busy className="mt-3 h-40 animate-pulse rounded-[3px] bg-background" />;
   if (!c) return <p className="mt-3 text-[14px] text-muted-foreground">Nothing recorded for them yet.</p>;
-  return <CastSheet d={d} c={c} show={show} seasonId={seasonId} lens={null} go={go} />;
+  return <CastSheet d={d} c={c} show={show} seasonId={seasonId} lens={lens} go={go} from={leagueId} />;
 }
 
 // ---------- an athlete ----------

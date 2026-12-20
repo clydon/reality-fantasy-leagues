@@ -6,7 +6,6 @@ import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
-import { runClosed } from "./moves-run-store";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -259,11 +258,18 @@ export function openMove(tab: MovesTab, leagueId: string) {
   openMoves(tab, leagueId, true);
 }
 
+// The moves run hears a moves sheet close through this (moves-run-store.tsx sets it when it loads), so this file imports no React
+// component: the tests load it with jiti, which can't read the store's JSX (game-week.test.js).
+let closedHook: ((which: "moves") => void) | null = null;
+export function onMovesClosed(f: (which: "moves") => void) {
+  closedHook = f;
+}
+
 export function closeMoves() {
   sheet = { ...sheet, open: false };
   emit();
   // A run's step closed (moves-run.tsx): saved, the next one; else the run ends.
-  runClosed("moves");
+  closedHook?.("moves");
 }
 
 const CLOSED = { open: false, tab: "lineup" as MovesTab, leagueId: null, only: false };

@@ -438,7 +438,7 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
   const notes: string[] = [];
   const cut = page.facts.cut;
   const next = g.twists?.cut;
-  if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out ? `the bottom ${cut.out} go` : "the bottom goes"}`);
+  if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out && cut.out > 1 ? `the bottom ${cut.out} go` : "the bottom one goes"}`);
   // The next cut's line: above it stays in, below it goes when it comes (the knocked out are below already).
   const still = all.filter((s) => !s.out).length;
   const going = next ? (next.out === "half" ? Math.floor(still / 2) : next.out) : 0;
@@ -489,7 +489,7 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
 
 /** What's different about this game, a tag each: its twists from the spec (the state of each, a captain's or a bounty's, isn't in
  *  the view yet; How it plays says the rest), less any its short line already says. */
-function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], words?: string): string[] {
+export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], words?: string): string[] {
   const f = page.facts;
   const out: string[] = [];
   const add = (cond: boolean, w: string) => cond && !out.includes(w) && out.push(w);
@@ -499,7 +499,8 @@ function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], word
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   add(has(page, "event", "times") && !twists?.times, t ? `×${t.times} ${t.finale ? "the finale" : t.episode ? `${(words ?? "Episode").slice(0, 2)} ${t.episode}` : t.phase ? `from ${cap(t.phase)}` : "some episodes"}` : "Points multiply");
   add(!!twists?.times, `×${twists?.times?.times} ${(words ?? "Episode").slice(0, 2)} ${twists?.times?.episode}`);
-  add(has(page, "badge", "bounty"), "Bounties");
+  // What a bounty does, not its name (lane 3 part 5: "Bounties" went unexplained in the cold read).
+  add(has(page, "badge", "bounty"), f.bounty?.points ? `Vote-outs take ${Math.round(f.bounty.points * 10) / 10}` : "Bounties");
   add(has(page, "badge", "role"), "Secret roles");
   add(has(page, "event", "cut"), "The cut");
   add(has(page, "event", "twist"), "Top scorer picks a twist");
@@ -515,7 +516,7 @@ function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], word
   add(has(page, "badge", "group"), "Group slots");
   add(has(page, "move", "spread"), "One from each group");
   add(has(page, "badge", "times"), "Late joiners ×");
-  add(has(page, "badge", "counted"), "Best ones count");
+  add(has(page, "badge", "counted"), f.best ? `Best ${f.best} count` : "Best ones count");
   add(has(page, "table", "teams") || has(page, "event", "teams"), f.teams ? `${f.teams} teams` : "Teams");
   add(has(page, "table", "handicap"), "Head starts");
   add(has(page, "rider", "rollover") || has(page, "event", "rollover"), "Rollovers");

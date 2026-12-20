@@ -158,7 +158,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </button>
           </div>
         )}
-        {list.length > 1 && <p className="type-caption mb-0.5 mt-4 text-xs tracking-[0.06em] text-muted-foreground">Switch the hub to</p>}
+        {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch the hub to</p>}
         {list
           .filter((c) => c.id !== couch?.id)
           .map((c) => (
@@ -322,7 +322,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
               <span className="text-[13px]">Invite</span>
             </button>
           </div>
-          <p className="type-caption mb-2 mt-5 text-xs tracking-[0.06em] text-muted-foreground">Your invite code</p>
+          <p className="type-label mb-2 mt-5 text-muted-foreground">Your invite code</p>
           <InviteCode code={code} couchName={couch.name} />
           {renewing === "ask" ? (
             <div data-new-code="ask" className="mt-2 rounded-[3px] bg-background p-3 text-[13px] leading-snug">
@@ -354,7 +354,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
           </div>
           {couch.seasons.length > 0 && (
             <>
-              <p className="type-caption mb-2 mt-5 text-xs tracking-[0.06em] text-muted-foreground">Seasons together</p>
+              <p className="type-label mb-2 mt-5 text-muted-foreground">Seasons together</p>
               <ol className="relative ml-2 border-l-2 border-border pl-5">
                 {couch.seasons.map((s) => {
                   const games = couch.games.filter((g) => g.seasonId === s.seasonId);
@@ -362,7 +362,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
                   return (
                     <li key={s.seasonId} className="relative pb-3.5 last:pb-1">
                       <i className={`absolute -left-[29px] top-1 size-4 rounded-full border-2 ${now ? "border-foreground bg-foreground" : "border-input bg-card"}`} aria-hidden />
-                      <b className="type-caption block text-[19px]">{s.label}</b>
+                      <b className="type-head block">{s.label}</b>
                       <small className="block text-[13px] text-muted-foreground">
                         {now ? (s.status === "upcoming" ? "Coming up" : "Now") : "Finished"} · {games.map((g) => ownName(g)).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
                       </small>

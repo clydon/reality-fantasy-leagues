@@ -314,5 +314,5 @@ test("How it works says each one", () => {
   assert.ok(t.rules.includes("An episode in two of them counts both."));
   // Today's lineup and Outlast say what they always said.
   assert.equal(d(LINEUP).rules.some((r) => /captain|best|Points in/.test(r)), false);
-  assert.ok(d(P.outlast).rules.includes("Each castaway earns 1 point, plus 1 for every boot they outlast."));
+  assert.ok(d(P.outlast).rules.includes("Each castaway earns 1 point, plus 1 every time someone goes home before them."));
 });

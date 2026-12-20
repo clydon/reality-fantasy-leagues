@@ -92,7 +92,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
           </button>
         </div>
         <NavLink href={to} data-champion-open className="flex flex-col gap-3 pr-1.5">
-          <h2 data-champion-title className={`type-caption leading-[0.95] [text-shadow:0_2px_20px_rgba(0,0,0,.5)] motion-safe:animate-[champ-rise_300ms_cubic-bezier(0.16,1,0.3,1)_both] ${long ? "text-[26px]" : "text-[30px]"}`}>
+          <h2 data-champion-title className={`type-caption italic leading-[0.95] [text-shadow:0_2px_20px_rgba(0,0,0,.5)] motion-safe:animate-[champ-rise_300ms_cubic-bezier(0.16,1,0.3,1)_both] ${long ? "text-[26px]" : "text-[30px]"}`}>
             {text}
           </h2>
           <span aria-hidden className="flex flex-wrap gap-x-3.5 gap-y-2">

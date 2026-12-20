@@ -22,6 +22,10 @@ export interface WaiverFace {
   out: number | null;
   /** One quiet positive thing they've done, by the rulebook's words ("Individual immunity win ×2"). */
   tag: string | null;
+  /** A game scored by moments: its own points by episode, its last eight through the latest with results (null once out), so the
+   *  page's bars add up to `points` (lane 3 part 5: the season's stats read the couch's first moments game's table, Jelly 7.5 on
+   *  Best Ball's waivers where its own table and My team said 6). */
+  weeks?: (number | null)[];
 }
 
 export interface WaiverMove {
@@ -90,8 +94,15 @@ export interface WaiverWeek extends GameRefIn {
   swapsLeft: number;
   /** Your team: still in first, then who's out. */
   team: WaiverFace[];
+  /** The episode the faces' `weeks` end at (the latest with results), when they carry the game's own. */
+  weeksThrough: number | null;
   /** Who you may pick: free agents (shared: anyone still in who isn't yours), most points first. */
   free: WaiverFace[];
+  /** Lane 2 (the user's third waiver question, "is the player pool shared or exclusive"): who holds each castaway still in that isn't
+   *  yours, by castaway id (shared: every holder of someone free; exclusive: the one team of someone taken), and the taken ones
+   *  (exclusive only), most points first. As far as your mark shows (only while `free` is). */
+  holders: Record<string, { playerId: string; userId: string | null; name: string }[]>;
+  taken: WaiverFace[];
   /** Cast properties (chunk 4): what your team needs now its leavers are gone ("Needs: 1 Deck"): a replacement keeps it while
    *  someone free can (decided item 2). Null with no needs, or nothing short. */
   needs: string | null;
@@ -147,7 +158,40 @@ function tagOf(view: LeagueState, castawayId: string): string | null {
 function faceOf(view: LeagueState, c: CastFace | undefined, scored: FactsOf | null): WaiverFace | null {
   if (!c) return null;
   const f = scored?.(c.name);
-  return { id: c.id, name: c.name, photo: c.photo, group: c.tribe, points: f?.points ?? c.points ?? 0, out: c.out, tag: c.left ? null : f ? f.tag : tagOf(view, c.id) };
+  // A game scored by moments: its own points (lane 3 part 2: one number a fact; the season's facts at the show's default table read
+  // Danny "2 points" here where the game's board said 1.5). Else the season's (an Outlast's free castaways all earn alike).
+  const pieces = StateLogic.piecesOf(view);
+  const own = pieces.hasActiveRoster || pieces.hasBestBall ? c.points : null;
+  return {
+    id: c.id,
+    name: c.name,
+    photo: c.photo,
+    group: c.tribe,
+    points: own ?? f?.points ?? c.points ?? 0,
+    out: c.out,
+    tag: c.left ? null : f ? f.tag : tagOf(view, c.id),
+    ...(own != null ? { weeks: ownWeeks(view, c.id, c.out) } : {}),
+  };
+}
+
+/** A castaway's points by episode at the game's own scoring (castawayEventStats' count, one episode at a time): the last eight
+ *  through the latest with results, null after the episode they left in. */
+function ownWeeks(view: LeagueState, castawayId: string, out: number | null): (number | null)[] {
+  const latest = StateLogic.SpoilerLogic.latestWithResults(view);
+  const byNumber = new Map(view.episodes.map((e) => [e.number, e]));
+  const weeks: (number | null)[] = [];
+  for (let n = Math.max(1, latest - 7); n <= latest; n++) {
+    const ep = byNumber.get(n);
+    if (out != null && n > out) weeks.push(null);
+    else if (!ep || !StateLogic.inPlay(view, n)) weeks.push(0);
+    else
+      weeks.push(
+        StateLogic.ActiveRosterLogic.episodeEvents(view, ep)
+          .filter((sev) => sev.castawayId === castawayId)
+          .reduce((t: number, sev) => StateLogic.roundPoints(t + StateLogic.ActiveRosterLogic.eventPoints(view, sev, n)), 0)
+      );
+  }
+  return weeks;
 }
 
 /** A run's results as moves, in picking order. */
@@ -266,6 +310,21 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
         .filter((f): f is WaiverFace => !!f)
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
     : [];
+  // Who holds whom (still in, not yours): the pool's sharing shown, never told.
+  const holders: WaiverWeek["holders"] = {};
+  const taken: WaiverFace[] = [];
+  if (live) {
+    const freeIds = new Set(free.map((f) => f.id));
+    for (const c of view.castaways) {
+      if (c.status === "eliminated" || c.ownerIds.includes(playerId) || !c.ownerIds.length) continue;
+      holders[c.id] = c.ownerIds.map((id) => ({ playerId: id, userId: userOf(id), name: view.players.find((p) => p.id === id)?.name ?? "Someone" }));
+      if (!shared && !freeIds.has(c.id)) {
+        const f = faceOf(view, faces.get(c.id), scored);
+        if (f) taken.push(f);
+      }
+    }
+    taken.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  }
   const grouped = live && stage === "open" && pairs?.length ? W.groupPairs(view, current, playerId, pairs) : [];
   const spots: WaiverWeek["spots"] = [];
   for (const p of grouped) {
@@ -354,7 +413,10 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
     swapsAllowed: live ? W.swapsAllowed(current) : 0,
     swapsLeft: live ? W.swapsLeft(view, current, playerId) : 0,
     team,
+    weeksThrough: team.some((f) => f.weeks) ? StateLogic.SpoilerLogic.latestWithResults(view) : null,
     free,
+    holders,
+    taken,
     needs: live ? StateLogic.CompositionLogic.needsLine(view, mine.filter((c) => c.status !== "eliminated").map((c) => c.id)) : null,
     spots,
     order,

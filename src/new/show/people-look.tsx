@@ -188,10 +188,24 @@ export function Plates({ owners, room = 999, max = 2, of }: { owners: { id: stri
 
 /** A castaway's last episodes as bars (good up, a loss in muted: red is for leaving), heights by size. */
 export function Spark({ points }: { points: (number | null)[] }) {
+  return <ScoreSpark weeks={points.map((p) => (p == null ? null : { plus: Math.max(0, p), minus: Math.min(0, p) }))} />;
+}
+
+/** A player's last few episodes as a signed chart (lane 2, l2-shape.md §C; the catalog's `player-scoring` C): a bar an episode, what
+ *  scored for above a hairline baseline (Win Green), what scored against below it (Ember: losing points isn't leaving, so never red),
+ *  0 a dot on the line, an episode before he could score blank. One scale for every row (a point is 1.6px), so rows compare. */
+export function ScoreSpark({ weeks, label }: { weeks: ({ plus: number; minus: number } | null)[]; label?: string }) {
+  const up = (v: number) => Math.min(15, 2 + v * 1.6);
+  const down = (v: number) => Math.min(9, 2 + -v * 1.6);
   return (
-    <span aria-hidden data-spark className="flex h-[22px] items-end gap-0.5">
-      {points.map((p, i) => (
-        <i key={i} className={`w-[6px] -skew-x-[14deg] ${p != null && p > 0 ? "bg-good" : p != null && p < 0 ? "bg-muted-foreground" : "bg-edge"}`} style={{ height: Math.max(3, Math.min(22, Math.abs(p ?? 0) * 4 + 3)) }} />
+    <span role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} data-spark className="relative grid h-[26px] grid-flow-col items-stretch gap-0.5" style={{ gridAutoColumns: "6px" }}>
+      <i aria-hidden className="absolute inset-x-0 top-[16px] h-px bg-border" />
+      {weeks.map((w, i) => (
+        <span key={i} className="relative">
+          {w && w.plus > 0 && <i className="absolute bottom-[10px] left-0 w-[6px] -skew-x-[14deg] bg-good" style={{ height: up(w.plus) }} />}
+          {w && w.minus < 0 && <i data-spark-minus className="absolute left-0 top-[17px] w-[6px] -skew-x-[14deg] bg-chart-1" style={{ height: down(w.minus) }} />}
+          {w && w.plus <= 0 && w.minus >= 0 && <i className="absolute left-[1.5px] top-[15px] size-[3px] rounded-full bg-muted-foreground" />}
+        </span>
       ))}
     </span>
   );

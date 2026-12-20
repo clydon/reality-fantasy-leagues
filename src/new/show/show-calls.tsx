@@ -416,7 +416,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                   <Group data="call-choices" className="mt-2.5">
                     {k.choices.map((c, i) => (
                       <div key={i} className="flex min-h-[50px] items-center gap-2 px-3.5">
-                        <span className="type-caption w-5 flex-none text-[15px] text-muted-foreground">{String.fromCharCode(65 + i)}</span>
+                        <span className="type-label w-5 flex-none text-muted-foreground">{String.fromCharCode(65 + i)}</span>
                         <input data-call-choice={i} value={c} maxLength={40} onChange={(e) => set({ choices: k.choices.map((x, j) => (j === i ? e.target.value : x)), answer: null })} placeholder={i === 0 ? "An answer" : i === 1 ? "Another" : "One more"} aria-label={`Answer ${i + 1}`} className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted-foreground" />
                         {i >= 2 && (
                           <button type="button" aria-label={`Take off answer ${i + 1}`} onClick={() => set({ choices: k.choices.filter((_, j) => j !== i), answer: null })} className={`grid size-9 flex-none place-items-center text-muted-foreground ${FOCUS}`}>
@@ -745,7 +745,7 @@ export function CallsWaiting({ calls, sc, onScore }: { calls: CallView[]; sc: Sc
   if (!calls.length) return null;
   return (
     <div data-calls-waiting className="mb-4">
-      <p className="mb-2 text-[13px] font-extrabold uppercase tracking-[.1em] text-muted-foreground">
+      <p className="mb-2 type-label text-muted-foreground">
         Calls waiting <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal">tap what happened</small>
       </p>
       <div className="flex flex-col gap-2">
@@ -901,7 +901,7 @@ export function CallsAfter({ seasonId, couchId, n, title }: { seasonId: string; 
   };
   return (
     <section data-calls-after={n} className="mx-4 mt-[26px]">
-      <p className="type-caption pb-1.5 text-[13px] tracking-[0.06em] text-muted-foreground">Calls on {title}</p>
+      <p className="type-label pb-1.5 text-muted-foreground">Calls on {title}</p>
       {list.some((v) => v.decision?.answer) && <CallTally rows={calls.read!.tally} />}
       <div className="flex flex-col gap-2">
         {list.map((v) => (

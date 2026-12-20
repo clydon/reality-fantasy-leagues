@@ -299,7 +299,7 @@ export function EpisodeSlider({ max, range, onChange }: { max: number; range: [n
   return (
     <div className="mb-2.5" data-slider>
       <div className="flex items-baseline justify-between">
-        <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">Episodes</span>
+        <span className="type-label text-muted-foreground">Episodes</span>
         <b className="type-num text-[22px]" data-range>
           {a === b ? a : `${a} – ${b}`}
         </b>
@@ -502,11 +502,11 @@ export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo 
                 {onEpisode ? (
                   // The night itself: who else left, what happened, how it went (the drill pass, 2026-11-17).
                   <button type="button" data-story-door={e} onClick={() => onEpisode(e)} className="nd-press -my-1 inline-flex min-h-11 items-center gap-0.5 py-1">
-                    <b className="type-caption text-[14px] tracking-[0.04em] text-muted-foreground">Episode {e}</b>
+                    <b className="type-label text-muted-foreground">Episode {e}</b>
                     <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
                   </button>
                 ) : (
-                  <b className="type-caption text-[14px] tracking-[0.04em] text-muted-foreground">Episode {e}</b>
+                  <b className="type-label text-muted-foreground">Episode {e}</b>
                 )}
                 {unsure && (
                   <i data-unsure={unsure} className="whitespace-nowrap rounded-[2px] bg-secondary px-1.5 py-px text-[11px] font-bold not-italic text-muted-foreground">
@@ -580,7 +580,7 @@ export function CompareCounts({ d, a, b, words }: { d: SeasonStats; a: CastStat;
           </span>
         ))}
       </div>
-      <p className="type-caption mt-3 text-[14px] tracking-[0.02em] text-muted-foreground">Each {words.episode.toLowerCase()}</p>
+      <p className="type-label mt-3 text-muted-foreground">Each {words.episode.toLowerCase()}</p>
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" data-compare-chart>
         <svg width={W} height={H + 18} role="img" aria-label={`Moments each ${words.episode.toLowerCase()}: ${a.first} ${pa.join(", ")}; ${b.first} ${pb.join(", ")}`} className="block">
           <line x1={0} x2={W} y1={H} y2={H} stroke="var(--edge)" strokeWidth={1} />
@@ -726,7 +726,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                     <ChevronRight className="size-4 flex-none" aria-hidden />
                   </button>
                 ) : (
-                  <p className="type-caption mt-3 border-b border-border pb-1.5 text-[15px] tracking-[0.02em] text-muted-foreground">{team}</p>
+                  <p className="type-label mt-3 border-b border-border pb-1.5 text-muted-foreground">{team}</p>
                 )}
                 <ul className="-mx-4">
                   {list.map((p) => {

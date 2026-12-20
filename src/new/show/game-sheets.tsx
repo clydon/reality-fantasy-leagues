@@ -586,7 +586,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
   return (
     <>
       <div className="mt-1 flex items-baseline justify-between gap-2">
-        <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{k === "pick" ? "Picks, oldest first" : `${words.episode} by ${words.episode.toLowerCase()}`}</p>
+        <p className="type-label text-muted-foreground">{k === "pick" ? "Picks, oldest first" : `${words.episode} by ${words.episode.toLowerCase()}`}</p>
         {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
       </div>
       <div ref={ref} className={`-mx-4 px-4 ${many ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
@@ -780,7 +780,7 @@ function Block(p: BlockProps) {
 
 const Caption = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
   <div className="mb-2 mt-[18px] flex items-baseline justify-between gap-2">
-    <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">{children}</p>
+    <p className="type-label text-muted-foreground">{children}</p>
     {right && <small className="text-right text-[13px] text-muted-foreground">{right}</small>}
   </div>
 );

@@ -937,7 +937,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
           <>
             {now.length > 0 && (
               <div data-watching-now={now.length} className="flex flex-col">
-                <p className="type-caption pt-1 text-[13px] tracking-[0.04em] text-muted-foreground">Watching now</p>
+                <p className="type-label pt-1 text-muted-foreground">Watching now</p>
                 {nowShown.map((w) => (
                   <WatchingRow key={w.userId} w={w} sports={sports} />
                 ))}

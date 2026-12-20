@@ -52,6 +52,7 @@ import { ShowSettingsPage, useShowSettings } from "../settings/show-page";
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
+import { markGames } from "../ui/fold";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
 // five tabs (Tonight · Episodes · Games · Cast · Chat; solo drops Chat; each in src/new/show/), the moves dock above
@@ -74,6 +75,8 @@ export function useShow(seasonId: string) {
   const canRead = !!home.data || !!readOnly;
   const space = useSpace(seasonId, couchId, canRead);
   const play = useSeasonGames(seasonId, couchId, canRead);
+  // Each of the show's games on a colour of its own (their squares side by side: BACKLOG 576 (o)).
+  if (play.data?.games?.length) markGames(play.data.games.map((g) => g.leagueId));
   // A game's read does what's come due in it (league-read.ts readyLeague: a waiver week opening, say), and the home's moves, read
   // beside it, can miss that: the strip said nothing of a replacement until the home's next read (step 3's Alex, 2026-11-15). So
   // once a visit, a games read that lands after the home's reads the home again.

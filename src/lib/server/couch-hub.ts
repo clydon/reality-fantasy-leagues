@@ -15,7 +15,8 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { cardWords, leadOfFlags, leadWords, lifeOf, lifeWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, type LifeState } from "@/lib/game/modules";
+import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
@@ -157,11 +158,15 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     return true;
   });
   const me = rows.find((r) => r.userId === userId) ?? null;
+  // A cut to come (a guillotine): your side of it, as the page's plate says it ("At risk · 1 point from safe").
+  const cut = lead.cut && me && !me.out && nextCut(lead.cut, g.from ?? 1, g.through, g.span?.to ?? seasonLast ?? null) ? cutSide(rows.map((r) => ({ value: r.total, you: r === me, out: !!r.out })), lead.cut.out) : null;
   const words = leadWords({
     lead: lead.module,
-    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null })),
+    cut,
+    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
+    match: g.match ?? null,
     unit: lead.unit,
   });
   const life = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);

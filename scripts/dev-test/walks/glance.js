@@ -114,7 +114,7 @@ module.exports = [
   {
     id: "cut", frame: "page-cut", title: "Am I safe from the cut?", why: "The Chopping Block: the lowest still in goes after Ep 10.",
     steps: [
-      { you: "Look at the page", expect: "The cut line drawn in the list, me just above it: 0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) && (await p.locator(".cutline").count()) >= 1 },
+      { you: "Look at the page", expect: "The cut line drawn in the list, me just above it: 0.5 points above the cut", do: async () => {}, check: async (p) => /0.5 points above the cut/.test(await says(p)) && (await p.locator(".cutline").count()) >= 1 },
     ],
   },
   {

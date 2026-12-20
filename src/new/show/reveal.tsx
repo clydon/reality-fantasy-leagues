@@ -733,7 +733,7 @@ export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; on
 // ---------- the beats ----------
 
 function Kicker({ children }: { children: ReactNode }) {
-  return <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-muted-foreground">{children}</span>;
+  return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
 
 /** Every game an episode's reveal covers, once each, in the order its beats play. */
@@ -755,13 +755,13 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
         {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
       </span>
       {r.again && r.stage === "final" && !replay ? (
-        <h2 className="type-caption text-[56px] leading-[.92]">
+        <h2 className="type-caption text-[56px] italic leading-[.92]">
           Final scores
           <br />
           are in
         </h2>
       ) : (
-        <h2 className="type-caption leading-[.92]">
+        <h2 className="type-caption italic leading-[.92]">
           <span className="mb-1.5 block text-[30px] leading-none text-white/85">Last time on</span>
           <span className="block text-[60px] [overflow-wrap:anywhere]">{name}</span>
         </h2>
@@ -965,7 +965,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     return (
       <div>
         <Kicker>Episode {r.episode}</Kicker>
-        <h2 className="type-caption text-[48px] leading-[.95]">Nobody went home</h2>
+        <h2 className="type-caption text-[48px] italic leading-[.95]">Nobody went home</h2>
       </div>
     );
   }
@@ -1145,7 +1145,7 @@ function NightBeat({ r }: { r: SeasonReveal }) {
                 <WinnerFaces a={a} size={40} />
               </span>
               <span className="min-w-0 flex-1">
-                <small className="type-caption block truncate text-[13px] tracking-[0.05em] text-muted-foreground">{a.kind}</small>
+                <small className="type-label block truncate text-muted-foreground">{a.kind}</small>
                 <b className="type-caption block truncate text-[24px] leading-none">{resultWords(a)}</b>
               </span>
               {a.you && !a.nobody && <b className={`type-num flex-none text-[30px] leading-none ${won ? "text-good" : ""}`}>{a.you.rank.startsWith("T") ? a.you.rank : ordinal(a.you.place)}</b>}
@@ -1417,7 +1417,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
         <ul data-finale-endings className={`mt-4 flex flex-col gap-2.5 transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>
           {endings.map((e) => (
             <li key={e.leagueId} data-ending={e.won ? "won" : "lost"} className="flex flex-col">
-              <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">{e.name}</span>
+              <span className="type-label text-muted-foreground">{e.name}</span>
               <b className={`text-[18px] leading-tight ${e.won ? "text-foreground" : "font-semibold text-muted-foreground"}`}>{e.words}</b>
             </li>
           ))}
@@ -1668,7 +1668,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
             )}
             {lineup && soFar && (
               <div className="mt-3">
-                <p className="type-caption mb-1.5 text-xs tracking-[0.06em] text-muted-foreground">{added.length ? "Added this morning" : "Nothing changed overnight"}</p>
+                <p className="type-label mb-1.5 text-muted-foreground">{added.length ? "Added this morning" : "Nothing changed overnight"}</p>
                 {added.map((s) => {
                   const gain = s.points - (before.get(s.name) ?? 0);
                   return (
@@ -1686,7 +1686,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
             )}
             {rows.length > 0 && (
               <div className="mt-4">
-                <p className="type-caption mb-1.5 text-xs tracking-[0.06em] text-muted-foreground">{r.table!.gameName} standings</p>
+                <p className="type-label mb-1.5 text-muted-foreground">{r.table!.gameName} standings</p>
                 {rows.map((x) => {
                   const moved = x.after.place < x.before.place ? "up" : x.after.place > x.before.place ? "down" : null;
                   return (

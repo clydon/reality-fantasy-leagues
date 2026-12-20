@@ -630,7 +630,7 @@ function EpisodeBody({
           {e.summary ? <p className="mb-3 text-[15px] leading-relaxed text-foreground/90">{e.summary}</p> : canAsk && <NoRecap n={e.number} />}
           {(e.happened ?? []).map((h) => (
             <div key={h.label} className="flex min-h-12 flex-wrap items-center gap-2 border-t border-border py-2">
-              <span className="type-caption w-[90px] text-sm text-muted-foreground">{h.label}</span>
+              <span className="type-label w-[90px] text-muted-foreground">{h.label}</span>
               {h.winners.map((w) =>
                 w.colour ? (
                   <span key={w.name} className="rounded-[2px] px-2.5 py-1 text-sm font-bold" style={{ background: w.colour, color: "#121018" }}>
