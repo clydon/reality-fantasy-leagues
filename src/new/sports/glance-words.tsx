@@ -15,21 +15,24 @@ import { leagueName } from "@/lib/sports/matchup";
 // says a place or a result ("2nd", "Right", "Won"), the way a show's row carries its fact and PlaceChip. Each asks its league's results
 // (one read a league, shared by every row on it); until that's in, the row's own words stand.
 
+/** `quiet`: under a head that says the scores are hidden, a row doesn't say it again (the check: "game score hidden" each). */
+const hush = (line: string, quiet: boolean) => (quiet ? line.replace(/ · game score hidden$/, "") : line);
+
 const sayChip = (chip: string) => /^(\d+(st|nd|rd|th)$|Tied|Won|Right|Wrong|Winning|Losing)/.test(chip);
 
-export function SportGlanceLine({ league, leagueId, fallback }: { league: string; leagueId: string; fallback: ReactNode }) {
+export function SportGlanceLine({ league, leagueId, fallback, quiet = false }: { league: string; leagueId: string; fallback: ReactNode; quiet?: boolean }) {
   const now = useNow();
   const g = useGlances(league, useResults(league, null), now).get(leagueId);
   if (!g) return <>{fallback}</>;
-  return <span className={`truncate ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{g.chip && sayChip(g.chip) ? g.fact : g.line}</span>;
+  return <span className={`truncate ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{hush(g.chip && sayChip(g.chip) ? g.fact : g.line, quiet)}</span>;
 }
 
 /** Several of your picks on one matchup, as one line ("5 picks · game score hidden", "3 of 5 right"). */
-export function SportMatchupLine({ league, leagueIds, fallback }: { league: string; leagueIds: string[]; fallback: ReactNode }) {
+export function SportMatchupLine({ league, leagueIds, fallback, quiet = false }: { league: string; leagueIds: string[]; fallback: ReactNode; quiet?: boolean }) {
   const now = useNow();
   const all = useGlances(league, useResults(league, null), now);
   const words = leagueIds.map((id) => all.get(id)).filter((g): g is SportGlance => !!g);
-  return words.length ? <span className="truncate">{matchupWords(words)}</span> : <>{fallback}</>;
+  return words.length ? <span className="truncate">{hush(matchupWords(words), quiet)}</span> : <>{fallback}</>;
 }
 
 /**
@@ -99,7 +102,7 @@ export function HeldHead({ league, leagueIds, className = "" }: { league: string
   return (
     <div data-held-head={league} className={`flex min-h-12 items-center gap-2 ${className}`}>
       <small className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">
-        <b className="font-semibold text-foreground">{label}</b> · {held.ids.length === 1 ? "score hidden" : "scores hidden"}
+        <b className="font-semibold text-foreground">{label}</b> · {held.ids.length === 1 ? "1 score hidden" : `${held.ids.length} scores hidden`}
       </small>
       <ShowButton ids={held.ids} league={league} name={held.name} />
     </div>

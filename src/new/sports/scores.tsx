@@ -301,7 +301,8 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, rec
 
 /**
  * Show (lane 6 part 5: one form everywhere a score is held, l6-p4-critique.md's "one act, four forms"): the eye and its outcome in
- * words, "Show score" for one game and "Show all 3" for several, a 36 px outline in a 44 px target. Asked first where it would lock
+ * words, "Show score" for one game and "Show all" for several (how many is the row's or the head's to say: the check read a
+ * number on the button as rows), a 36 px outline in a 44 px target. Asked first where it would lock
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
  * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
  */
@@ -330,7 +331,7 @@ export function ShowButton({ ids, league, name, className = "", data }: { ids: s
     >
       <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
         <Eye className="size-4" aria-hidden />
-        {many ? `Show all ${ids.length}` : "Show score"}
+        {many ? "Show all" : "Show score"}
       </span>
     </button>
   );

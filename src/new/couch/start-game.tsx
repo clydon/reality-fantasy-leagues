@@ -662,9 +662,9 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     // The move when it's due (the plan's precedence: the move first), as a show's row says it.
                     moveLine(moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId))!)
                   ) : r.one && !r.due && leagueOf(r.first) ? (
-                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} fallback={<span className="truncate">{r.line}</span>} />
+                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
                   ) : !r.due && r.all && r.all.length > 1 && leagueOf(r.first) ? (
-                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} fallback={<span className="truncate">{r.line}</span>} />
+                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
                   ) : (
                     <span className="truncate">{r.line}</span>
                   )}
