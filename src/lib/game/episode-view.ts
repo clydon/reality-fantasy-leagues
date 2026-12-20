@@ -450,7 +450,10 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           : row.lifeLost
             ? `You lost a life · ${l.to} left`
             : `${l.to} ${l.to === 1 ? "life" : "lives"} left`;
-  if (pieces.hasWeeklyPicks && StateLogic.inPlay(after, n)) {
+  // A pool's night (a pick that scores by staying in); fresh picks scored by moments (W6 Pick Two) aren't one: their slide is the
+  // table's change ("Still 2nd · 1 point behind Riley"), never "Maggie stayed · 5 in a row" (lane 4 part 5's frames).
+  const freshPicks = (StateLogic.gameOf(after) as { score?: { by?: string } }).score?.by === "moments";
+  if (pieces.hasWeeklyPicks && !freshPicks && StateLogic.inPlay(after, n)) {
     const rows = StateLogic.pickEmHistory(after, me).rows;
     const row = rows.find((r) => r.episode === n);
     const before = rows.filter((r) => r.episode < n && r.correct !== null).slice(-1)[0]?.streak ?? 0;

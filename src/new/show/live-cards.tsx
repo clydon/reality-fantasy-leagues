@@ -371,9 +371,10 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                 <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : what}</small>
               </span>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} aria-label={p.castaway ? `${p.castaway}, ${r.you ? "your" : `${r.name}'s`} pick` : undefined} className={`nd-press relative grid ${p.out ? "grayscale" : ""}`}>
-                {/* Sealed (A4) or none: a quiet square, never a "?". */}
+                {/* Two picks, two faces (lane 4 part 5's check: "Eric and Devin" beside Eric alone). Sealed (A4) or none: the words say
+                    it, no empty square (it read as a picture that failed to load), never a "?". */}
                 {p.castaway ? (
-                  scored && p.second ? (
+                  p.second ? (
                     <span className="flex -space-x-2">
                       <CastFace name={p.castaway} sc={sc} size={28} />
                       <CastFace name={p.second} sc={sc} size={28} />
@@ -382,7 +383,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                     <CastFace name={p.castaway} sc={sc} size={32} />
                   )
                 ) : (
-                  <span aria-hidden className="size-8 rounded-[4px] bg-background/40" />
+                  <span aria-hidden className="size-8" />
                 )}
               </button>
               <span className="flex w-[64px] justify-end">

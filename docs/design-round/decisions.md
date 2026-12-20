@@ -4234,6 +4234,50 @@ the session loop, the user's to overturn on lane 4's story:
 Checks: tsc, eslint on the touched files (lineup-sheet.tsx's Date.now error predates), the unit files with coop.test.js (the local
 round trip in game-spec fails, as before), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the
 walker's g and h. Left for part 5 (BACKLOG 608 (d)): the check, the after frames, the grid, the story, the long checks.
+
+## 2026-12-20 · Lane 4, part 5: the after frames, the check and its batch, the catalog, the story
+
+The after frames on every state as alex, casey and sam (.ui-atlas/stories/game-types/l4-after/; W16 and the tier-3 witnesses at mid
+under l4-after-pairwise/; the pre-batch set kept as l4-check/). The check ran on them: Impeccable critique (A 23/40, the detector B as
+its own sub-agent: clean for the lane, two older false positives), PFD evaluate (66/100), a cold read. Its batch, decided in the
+session loop, the user's to overturn on lane 4's story:
+
+1. **A lives pool's place is the engine's everywhere** (glance.ts, and modules.ts for the Games row): both ranked by lives alone, so sam's Games row said "Tied
+   1st with Alex and Riley" where Standings said "Tied 2nd with Riley" (points break a tie on lives). The gap stays in lives.
+2. **Two picks, two faces.** The watch along's door draws both of a two-pick night's faces ("Eric and Devin" sat beside Eric alone);
+   Every pick draws a counted second pick as a second face and name (its pip was a white bar laid over the first name), its rows
+   taller only where a second pick counted.
+3. **No empty square in the door** for a sealed or missing pick: the words say it ("Picked · shows at the lock", "No pick"); the
+   square read as a picture that failed to load. Tonight's card keeps its due square (A2: it is the move's place).
+4. **A watcher's card for a pool on lives shows each player's hearts** in place order (it showed their runs, "5 5 5 3", under "3 lives").
+5. **Keys in words under the season's cells:** the run chart ("Pick stayed", "Went home or no pick", "Best run" where a run is
+   drawn), the lives rows ("Lives left after each episode", "Mulligan used" where one was), and the grid's next column ("In", "Your
+   move", "Not in yet": the cold read took the ring and the dash for one thing). The top square's sample is a small "+4" tile, not a
+   box that looked like a checkbox.
+6. **A lives plate:** the place on the first line, its hearts and the gap on the second ("Tied 1st with Sam" / hearts "1 life ahead
+   of Riley"); the points left the plate (a fourth fact; they stay on Standings' rows, where a buyback's cost is read).
+7. **The head says the move while it's due** in every pick game: "Pick 2 for Ep 6" with the due dot on Pick Two (it said "Ep 6 · your
+   picks" with no dot, so it read as done), its rule line then only "They score what they do in Ep 6"; a pool with a second pick says
+   "Pick 2 who stay in Ep 6", as its Games row does.
+8. **One word for a missed pick:** the watch along's row says "counts as a miss", as the dock and the page do (it said "a wrong pick").
+9. **Fresh picks' reveal slide is the table's change** ("Still 2nd · 1 point behind Riley"), not a pool's night: episode-view.ts drew
+   Pick Two (scored by moments) as "Maggie stayed · 5 in a row". A slide with the night's two faces and their points (as a lineup's
+   starters) is BACKLOG 609.
+10. **Kept, against the check** (decided before, named on the story): the door's "No pick" for yours beside others' "Not yet" (part
+    4: watching locks yours, others may still pick at their own pace); the "Early" tag on fresh picks' door (part 4: points are early,
+    then final); the chips' one word of a game's name ("PICK", "NINE": the catalog's chip form); the bell carrying results, not due
+    moves (the strip carries those); Tonight's due square.
+11. **The shots' board frame** scrolls 150 px above the board (130 left its label under the sticky bar).
+
+Left (BACKLOG 609): an extra on a glance view has no witness (nobody holds a mulligan at mid-season); "0.0 an episode" under every
+fresh pick; the Games sheet's five due dots; the lives place slot as a number beside hearts elsewhere; a watcher's points cards in the
+night's order beside "Alex leads"; Home's and Tonight's counts of what's due (6 against 5); the lane's hand-typed sizes the detector's
+cross-check found (league-page.tsx's lock chip 12px, reveal-slides.tsx's totals 17/19px).
+
+Checks: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), check-moves-run,
+check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the walker's g and h; then the long checks once (golden, blind,
+the rehearsal), the lane's last work.
+
 ## 2026-12-20 · Release 1's unit tests: the 21 failures, each intended (release prep, step 1)
 
 On `release-prep` (from `redesign` at f651d90e); the table is docs/design-round/release1-tests.md. Decided in the session loop, the

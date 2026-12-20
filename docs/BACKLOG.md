@@ -917,7 +917,24 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**608. Lane 4 (pools and survival): what's left after part 4** (the redesign lane, sessions 34 to 37, 2026-12-20; docs/PLAN-game-types.md
+**609. Lane 4's leftovers** (the redesign lane, session 38, 2026-12-20; decisions.md "Lane 4, part 5"; lane 4's story
+https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui). Each with who takes it:
+1. **Fresh picks' own reveal slide:** Pick Two's slide is the table's change ("Still 2nd · 1 point behind Riley"); the night's two
+   faces with their points, as a lineup's starters (episode-view.ts's fresh-picks part, reveal-slides.tsx). [L5 with its picks games,
+   or the gallery pass]
+2. **An extra on a glance view has no witness:** nobody holds a mulligan at mid-season in W7, so "mulligan ready" and "buyback ready ·
+   2 points" were never shot (game-types-world.js handPicks: keep one seat's mulligan). [whoever next touches the world]
+3. **The check's smaller findings:** "0.0 an episode" under every fresh pick (show-pick.tsx's lead; "No points yet"); the Games sheet's
+   five due dots (PFD: no single "now"); Nine Lives' place slot a number ("3 lives") where the chip and plate have hearts; a watcher's
+   points cards in the night's order beside "Alex leads" (the cold read read them as totals); Home's and Tonight's counts of what's due
+   (6 against 5); sam's "Picks are closed for Episode 4: you picked Carter" repeating the head. [the gallery pass or a polish step]
+4. **The lane's hand-typed sizes** (the detector's cross-check): league-page.tsx's lock chip `text-[12px]`, reveal-slides.tsx's
+   totals `text-[17px]`/`text-[19px]`, live-cards.tsx's chip `text-[10.5px]` (copied), the reveal's 40px line (copied): named steps.
+   [the type scale's follow-up]
+[L5 · redesign]
+
+**608. ✅ Lane 4 (pools and survival) done 2026-12-20 (session 38: the after frames, the check and its batch, the catalog, the grid
+version 6, lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks; leftovers in 609).** The original entry: what's left after part 4 (the redesign lane, sessions 34 to 37, 2026-12-20; docs/PLAN-game-types.md
 "L4"; the round docs/design-round/l4-intent.md, -pfd.md, -shape.md; decisions.md "Lane 4, part 1" to "part 4"; before frames
 .ui-atlas/stories/game-types/l4-before/mid-alex/ (id-seeded faces: re-shoot the pairs or caption the difference), part 2's l4p2-wip/ and
 l4p2-wip2/, part 3's l4p3-wip/, l4p3-wip2/ (mid-held-alex: the reveal), l4p3-wip3/ (casey, sam), l4p3-life/, l4p3-w6/, l4p3-w6b/, part

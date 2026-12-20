@@ -476,6 +476,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const bye = /you sit out/.test(rest);
   const stateLine = state && !bye ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : null;
   const lineKey = `${String(bold)}|${rest}|${stateLine ?? ""}`;
+  // A pool on lives (lane 4 part 5's check: "9 points" a fourth fact, the line broke inside "1 life / ahead"): its hearts (and a used
+  // buyback) lead their own line under the place; the points are Standings' rows'.
+  const livesLine = tally && tally.some((t) => t.kind === "lives") ? tally.filter((t) => t.kind !== "number") : null;
   useLayoutEffect(() => {
     const el = lineRef.current;
     if (!tiedMany || short || !el) return;
@@ -488,9 +491,21 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span ref={lineRef} className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-        <b className="text-row text-foreground">{bold}</b>
-        {tally && tally.length > 0 && <Tally items={tally} size="sm" className="ml-1.5" />}
-        {stateLine ? <span data-your-line-state> · {stateLine}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
+        {livesLine ? (
+          <>
+            <b className="block text-row text-foreground">{bold}</b>
+            <span data-your-line-lives className="mt-0.5 flex flex-wrap items-center gap-x-1.5">
+              <Tally items={livesLine} size="sm" />
+              {stateLine ? <span data-your-line-state>{stateLine}</span> : rest ? <span>{rest}</span> : null}
+            </span>
+          </>
+        ) : (
+          <>
+            <b className="text-row text-foreground">{bold}</b>
+            {tally && tally.length > 0 && <Tally items={tally} size="sm" className="ml-1.5" />}
+            {stateLine ? <span data-your-line-state> · {stateLine}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
+          </>
+        )}
       </span>
     </div>
   );
@@ -1212,7 +1227,7 @@ function PickEntry(p: LeagueProps) {
   const usedLine = !P.blocked.length || P.finale ? null : P.blocked.some((b) => b.reason === "used") ? "Used ones can't be picked again" : P.blocked.some((b) => b.reason === "cycle") ? `${P.available.length} you haven't used · then everyone's back` : null;
   // A game played on a card (objectives, weeks won): the card says what scores (docs/design-round/objectives-page.md).
   const card = wg.card?.next && wg.card.next.episode === P.episode ? wg.card.next : null;
-  const rule = gl.main === "ladder" ? `Pick someone who ${wg.page.facts.waysOut ? `won't be ${wg.page.facts.waysOut}` : "stays"}. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
+  const rule = gl.main === "ladder" ? `Pick someone who ${wg.page.facts.waysOut ? `won't be ${wg.page.facts.waysOut}` : "stays"}. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : P.each > 1 && !P.picks.length && n.state === "due" && !P.finale ? `They score what they do in ${epName(show.words, P.episode, "short")}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
   const you = gl.you;
   // A pool says the move as its head until it's made ("Pick who stays in Ep 6"); its faces are the rest (piece 6, games-intent.md §5).
   const pool = gl.main === "ladder";
@@ -1220,10 +1235,17 @@ function PickEntry(p: LeagueProps) {
   const ep = epName(show.words, P.episode, "short");
   // Once made, the head names it (PFD: with everyone still in, the face can sit below the phone's first view).
   const mine = (P.picks.length ? P.picks : P.pick ? [P.pick] : []).map((id) => firstName(wg.cast.find((c) => c.id === id)?.name)).filter(Boolean);
-  const head = pool && !made && !P.finale ? `${wg.page.facts.waysOut ? `Pick who won't be ${wg.page.facts.waysOut}` : "Pick who stays"} in ${ep}` : pool && mine.length === 1 ? `${ep} · your pick · ${mine[0]}` : `${ep} · your pick${P.each > 1 ? "s" : ""}`;
+  const ask = !made && !P.finale && (pool || (n.state === "due" && P.each > 1));
+  const head = ask
+    ? pool
+      ? `${P.second ? "Pick 2 who stay" : wg.page.facts.waysOut ? `Pick who won't be ${wg.page.facts.waysOut}` : "Pick who stays"} in ${ep}`
+      : `Pick ${P.each} for ${ep}`
+    : pool && mine.length === 1
+      ? `${ep} · your pick · ${mine[0]}`
+      : `${ep} · your pick${P.each > 1 ? "s" : ""}`;
   return (
     <Panel due={n.state === "due"} data="pick">
-      <MineHead title={head} lock={lockWords(p)} due={n.state === "due"} dot={pool && !made && !P.finale && n.state === "due"} />
+      <MineHead title={head} lock={lockWords(p)} due={n.state === "due"} dot={ask && n.state === "due"} />
       {/* A seat behind, playing together: the pick open ahead of its locked week, picked without spoilers (E3's pool, 2026-12-09). */}
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}
@@ -2377,6 +2399,18 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
   if (!eps.length) return null;
   const rows = [...gl.field].sort((a, b) => a.place - b.place);
   const cell = 18;
+  // What the key names: a mulligan's ring and the best run's underline only where a row draws them.
+  const picksOf = (playerId: string) => wg.table.find((x) => x.playerId === playerId)?.picks ?? [];
+  const forgiven = rows.some((q) => picksOf(q.playerId).some((k) => k.forgiven && eps.includes(k.episode)));
+  const longest = !of && rows.some((q) => {
+    let run = 0;
+    for (const n of eps) {
+      const k = picksOf(q.playerId).find((x) => x.episode === n);
+      run = k && (k.correct === true || !!k.forgiven || !!k.skipped) && !k.lifeLost ? run + 1 : 0;
+      if (run > 1) return true;
+    }
+    return false;
+  });
   // Each cell's tap fills its pitch (20 by 24, no dead gaps between cells): a 44 px target can't fit 13 columns at 390 (A7).
   return (
     <section data-pool-runs={of ? "lives" : "run"} className="rounded-[4px] bg-card p-3.5">
@@ -2448,6 +2482,41 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
           })}
         </div>
       </div>
+      {/* The cells said once in words (lane 4 part 5's check: shades and boxes with no key). */}
+      <p data-runs-key className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-detail text-muted-foreground">
+        {of ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden className="flex h-3.5 w-3 items-end rounded-[1px] shadow-[inset_0_0_0_1px_var(--edge)]"><i className="block h-full w-full rounded-[1px] bg-foreground" /></i>
+              <i aria-hidden className="-ml-1 flex h-3.5 w-3 items-end rounded-[1px] shadow-[inset_0_0_0_1px_var(--edge)]"><i className="block h-1/3 w-full rounded-b-[1px] bg-foreground" /></i>
+              Lives left after each {show.words.episode.toLowerCase()}
+            </span>
+            {forgiven && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="block h-3.5 w-3 rounded-[1px] bg-foreground [outline:1.5px_solid_var(--card)] [outline-offset:-3px]" />
+                Mulligan used
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden className="block h-3.5 w-3 rounded-[1px] bg-foreground" />
+              Pick stayed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden className="block h-3.5 w-3 rounded-[1px] shadow-[inset_0_0_0_1px_var(--edge)]" />
+              Went home or no pick
+            </span>
+            {longest && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="block h-0.5 w-3 bg-foreground" />
+                Best run
+              </span>
+            )}
+          </>
+        )}
+      </p>
     </section>
   );
 }

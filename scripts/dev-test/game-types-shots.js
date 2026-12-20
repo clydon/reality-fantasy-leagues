@@ -17,7 +17,7 @@
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
-//   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...]
+//   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
 //        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390]
 //
 // Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
@@ -126,7 +126,7 @@ const STEPS = {
       if (!(await board.count())) return "none";
       // Under the sticky "You last watched" bar (about 84px), with the group's label above the first card.
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await p.evaluate(() => scrollBy(0, -130));
+      await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
     },
   },
@@ -295,7 +295,7 @@ const STEPS = {
       await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
       await settle(p, 2500);
       let last = "";
-      for (let k = 1; k <= 14; k++) {
+      for (let k = 1; k <= Number(arg("beats", "14")); k++) {
         await p.waitForTimeout(1400);
         // Your season's race draws an episode at a time (up to 2.4 s): its frame once it's whole.
         if (await p.locator("[data-reveal-race]").count()) await p.waitForTimeout(1400);

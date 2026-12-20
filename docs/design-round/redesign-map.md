@@ -253,6 +253,11 @@ need a small pass on that to make sure the look is homogeneous."):
    exists (asksOf), W6's world scoring, A19's and A20's rests, A21 (fresh picks on every glance view), A22, W16 Together (A24 to A27:
    the co-op walk's nights, The couch tab, the chip, row, door, card, bell and reveal); (c) settled as words. Part 5: the check, the
    after frames, the grid, the story, the long checks (BACKLOG 608 (d)).
+   **Lane 4, part 5, its last** (session 38; decisions.md "Lane 4, part 5"; BACKLOG 608 closed, 609 its leftovers): the after frames on
+   every state (.ui-atlas/stories/game-types/l4-after/, l4-after-pairwise/, the pre-batch l4-check/), the check (critique 23/40 with
+   the detector, PFD 66/100, a cold read) and its batch (a lives pool's place the engine's, two picks two faces, keys in words, the lives
+   plate, the move said while due, "a miss", fresh picks' reveal slide the table's change), the catalog's letters and FRAMES, the grid
+   (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks. Lane 4 done; lane 5 next.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

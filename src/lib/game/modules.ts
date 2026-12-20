@@ -383,11 +383,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
       // card say it ("Tied 1st with Sam · 1 life ahead of Riley"); the chip keeps the lives (hearts on the watch along).
       if (you.lives != null && live.length > 1) {
+        // The place is the engine's (lives, then points), as the page's plate says it (lane 4 part 5's check: sam's Games row said
+        // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
         const lv = (s: Seat) => s.lives ?? 0;
-        const ties = live.filter((s) => s !== you && lv(s) === lv(you));
+        const ties = live.filter((s) => s !== you && s.place === you.place);
         const ahead = live.filter((s) => lv(s) > lv(you)).sort((a, b) => lv(a) - lv(b));
         const behind = live.filter((s) => lv(s) < lv(you)).sort((a, b) => lv(b) - lv(a));
-        const place = `${ties.length ? "Tied " : ""}${ordinal(ahead.length + 1)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
+        const place = `${ties.length ? "Tied " : ""}${ordinal(you.place)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
         const gap = ahead[0] ? `${lives(lv(ahead[0]) - lv(you))} behind ${first(ahead[0].name)}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
         return { line: `${place} · ${gap}`, chip: lives(you.lives), watcher, fact: `${place} · ${gap}` };
       }

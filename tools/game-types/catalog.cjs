@@ -72,7 +72,7 @@ const MODULES = [
     F: 'Standings: the ladder (Best streak over its column) and the run chart for the season; the pick grid in Picks',
     grandma: '"5 in a row" and who\'s closest.',
     lover: 'Every run and where it broke, best streak against current, the picks that broke each.',
-    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-PMM-', '--BBB-'),
+    s: V('B-BBBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBM-', '--BBB-'),
     notes: ["No run chart anywhere yet (L4); the ladder and the pick grid are built (piece 6); every glance view says the run in words ('5 in a row · tied with Riley and Sam') since lane 1."],
   },
   {
@@ -85,7 +85,7 @@ const MODULES = [
     F: 'Standings: the ladder with hearts; the timeline for the season; last one standing marked at the end',
     grandma: 'Hearts, not numbers; who\'s out, dimmed.',
     lover: 'Every life lost and the pick or moment behind it; who\'s safest by lives and streak.',
-    s: V('P-PPBP', 'M-PPP-', 'M-BPM-', 'M-PPM-', 'P-PPPP', 'M-PPM-', 'M-PMM-', '--BBP-'),
+    s: V('P-BBBP', 'M-BBP-', 'M-BBM-', 'M-BBM-', 'P-BBBP', 'M-PPM-', 'M-BBM-', '--BBP-'),
     notes: ['Hearts are built (league-page.tsx:434); no lives timeline.'],
   },
   {
@@ -148,7 +148,7 @@ const MODULES = [
     F: 'The couch tab: each night, everyone\'s answers, the lives over the season; the couch won or lost at the end',
     grandma: '"We\'ve got 2 lives left."',
     lover: 'Each person\'s hit rate and saves.',
-    s: V('M-PPPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-PPMP', 'M-MMM-', 'M-MMM-', '--MMM-'),
+    s: V('M-BPPP', 'M-BPP-', 'M-BMM-', 'M-BMM-', 'M-BPMP', 'M-MMM-', 'M-BMM-', '--BMM-'),
     notes: ["The couch tab shows hearts and nights, nobody's answers; \"The couch won/lost\" (glance.ts:310) is never shown."],
   },
   {
@@ -226,7 +226,7 @@ const MODULES = [
     on: ['base:picks', 'main:picks', 'dial:get.by=pick', 'dial:count=pick', 'dial:get.repeat=any', 'dial:get.repeat=cycle'],
     G: '"Jenna and Ori · 4 points"', C: 'Your picks\' faces with their points', E: 'Everyone\'s picks this episode (sealed until the lock where the game hides them)', F: 'My picks and the season\'s picks grid',
     grandma: 'The faces you picked and what they got.', lover: 'Each pick\'s points, the couch\'s most-picked, the best pick each week.',
-    s: V('B-BBPP', 'M-PPP-', 'M-MMM-', 'M-PPM-', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--MMM-'),
+    s: V('B-BBPP', 'M-BBP-', 'M-BBM-', 'M-BBM-', 'P-BBBP', 'B-BBP-', 'P-PBM-', '--PMM-'),
     notes: ['The watch along\'s row says "N playing" for picks scored by moments (watch-overview.tsx:403).'],
   },
   {
@@ -234,7 +234,7 @@ const MODULES = [
     on: ['base:pool', 'main:ladder', 'family:pickem', 'dial:score.means=staysIn'],
     G: 'Due: "Pick who stays · locks Wed 8:00 PM"; set: "Your pick: Danny"', C: 'Your pick\'s face and whether they stayed', E: 'Everyone\'s picks this episode (shown as made, or sealed)', F: 'My pick: the faces by tribe, used ones dimmed in place; Picks\' grid',
     grandma: 'Tap a face; it\'s saved.', lover: 'Who\'s safest, picks used and left, the couch\'s split.',
-    s: V('B-BBBP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBB', 'B-BBB-', 'P-BBP-', '--BBB-'),
   },
   {
     id: 'draft-board', group: 'yours', name: 'The draft board',
@@ -412,7 +412,7 @@ const MODULES = [
       'dial:score.multiply.per=team', 'dial:score.multiply.per=slot', 'dial:score.multiply.then=repeat', 'dial:score.multiply.then=ratio'],
     G: '"Double points tonight"', C: 'A quiet "×2" tag on the episode', E: 'Points shown with their ×2', F: 'The header chip; the episode',
     grandma: 'Double points, said once.', lover: 'What the multiplier added.',
-    s: V('--BBBM', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
+    s: V('--BBBM', '--MB--', '--MM--', '--MM--', '--MP--', '--MM--', '--MM--', '--MM--'),
   },
   {
     id: 'cut-line', group: 'marks', name: 'The cut and the playoffs',
@@ -447,7 +447,7 @@ const MODULES = [
     on: ['twist:never-twice', 'dial:get.repeat=never'],
     G: '—', C: 'Used faces dimmed in place, "Used Ep 3"', E: 'Who you have left', F: 'My pick\'s faces',
     grandma: 'Greyed out, can\'t pick again.', lover: 'Who\'s left by projected safety.',
-    s: V('B-BBMM', '--MM--', '--MM--', '--MM--', '------', '--BB--', '------', '------'),
+    s: V('B-BBMM', '------', '------', '------', '------', '--BB--', '------', '------'),
   },
 
   // ── Lifecycle cards ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -605,6 +605,33 @@ const FRAMES = [
   { file: 'game-types-sports/p14-batch/alex/page-S5-final-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, held)', say: `"Your 22 squares · The points show with the score", the board and digits.` },
   { file: 'game-types-sports/p14-batch-shown/alex/page-S5-final-whole.png', view: 'page', state: 'end', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, shown)', say: `"You won the half · 1 point", the Half tile under the white rule.` },
   { file: 'game-types-sports/p14-batch/alex/games.png', view: 'games', state: 'before', module: 'squares', game: 'S5 NFL squares (alex, none yet)', say: `"Take your squares · locks Wed 1:00 PM" with the needs-you dot.` },
+  // Lane 4 (pools and survival), part 5: game-types-world.js --pools (--pairwise for W16), game-types-shots.js --label=l4-after.
+  { file: 'game-types/l4-after/mid-alex/page-W2.png', view: 'page', state: 'mid', module: 'pool-pick', game: `Pool Party (Survival Pool)`, say: `My pick: "Pick who stays in Ep 6 · Locks Wed 8:00 PM", the faces by tribe, used ones in place "Used Ep 4".` },
+  { file: 'game-types/l4-after/mid-alex/tabs-W2-standings.png', view: 'page', state: 'mid', module: 'streak', game: `Pool Party`, say: `The ladder ("Best 4 · Ep 1 to 4 · ended Ep 5"), then Every episode: a row a person, the run as cells, its key in words.` },
+  { file: 'game-types/l4-after/mid-alex/tabs-W2-picks.png', view: 'page', state: 'mid', module: 'pool-pick', game: `Pool Party`, say: `Picks opens on Ep 6: "Picks show when it locks", Picked / Not yet, Nudge; Every pick under it, faces and names whole.` },
+  { file: 'game-types/l4-after/mid-alex/page-W7.png', view: 'page', state: 'mid', module: 'still-in', game: `Nine Lives (3 lives, a mulligan, a buyback, a second pick)`, say: `The plate "Tied 1st with Sam" over its hearts and "1 life ahead of Riley"; "Pick 2 who stay in Ep 6", Your pick and Also stays.` },
+  { file: 'game-types/l4-after/mid-alex/tabs-W7-standings.png', view: 'page', state: 'mid', module: 'still-in', game: `Nine Lives`, say: `The ladder in hearts ("Mulligan used Ep 4 · 9 points"), the lives rows with their key ("Lives left after each episode", "Mulligan used").` },
+  { file: 'game-types/l4-after/mid-alex/tabs-W7-picks.png', view: 'page', state: 'mid', module: 'extras', game: `Nine Lives`, say: `Every pick with the second pick as a second face and name (it was a bar over the name).` },
+  { file: 'game-types/l4-after/mid-alex/page-W6.png', view: 'page', state: 'mid', module: 'fresh-picks', game: `Pick Two (Weekly Picks, two a night)`, say: `"Pick 2 for Ep 6" with the due dot, "They score what they do in Ep 6", the header's "Ep 1 and the finale count double".` },
+  { file: 'game-types/l4-after/mid-alex/tabs-W6-standings.png', view: 'page', state: 'mid', module: 'multipliers', game: `Pick Two`, say: `The race of totals, "+0 Ep 5", the grid's next column (tick, ring, dash) named in the key: In, Your move, Not in yet.` },
+  { file: 'game-types/l4-after/mid-alex/board.png', view: 'tonight', state: 'mid', module: 'pool-pick', game: `Tonight's cards as alex`, say: `Pool Party "Ori Stayed" beside "Pick who stays · locks Wed 8:00 PM"; Nine Lives "3 lives", "Pick 2 who stay"; Pick Two "Ep 5" beside "Pick 2".` },
+  { file: 'game-types/l4-after/mid-casey/board.png', view: 'tonight', state: 'mid', module: 'still-in', game: `Tonight's cards as casey (a watcher)`, say: `Nine Lives: each player's hearts under "Alex and Sam lead" (it showed their runs, 5 5 5 3).` },
+  { file: 'game-types/l4-after/mid-alex/games.png', view: 'games', state: 'mid', module: 'still-in', game: `The Games sheet`, say: `Each pool's move in its words ("Pick who stays", "Pick 2 who stay", "Pick 2"), Nine Lives' place in lives.` },
+  { file: 'game-types/l4-after/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'streak', game: `The bell at alex's reveal`, say: `"Pool Party: Ori stayed · 5 in a row", "Nine Lives: Jenna stayed · 3 lives left".` },
+  { file: 'game-types/l4-after/final-alex/bell.png', view: 'bell', state: 'final', module: 'fresh-picks', game: `The bell, the finale next`, say: `"Pick Two · 1st · 13 points ahead of Sam", "Finale next in Pool Party · 12 in a row".` },
+  { file: 'game-types/l4-after/mid-alex/chip-W7.png', view: 'wa', state: 'mid', module: 'still-in', game: `Nine Lives' chip`, say: `The chip is the hearts; the row "Tied 1st with Sam · 1 life ahead of Riley", "No pick for Ep 6 · counts as a miss".` },
+  { file: 'game-types/l4-after/mid-alex/chip-W6.png', view: 'wa', state: 'mid', module: 'fresh-picks', game: `Pick Two's chip`, say: `Your two picks' faces with tonight's points at your mark.` },
+  { file: 'game-types/l4-after/mid-alex/door-W7.png', view: 'door', state: 'mid', module: 'still-in', game: `Nine Lives' door`, say: `A row a person: both picks' faces, "Eric and Devin", the hearts.` },
+  { file: 'game-types/l4-after/mid-alex/door-W6.png', view: 'door', state: 'mid', module: 'fresh-picks', game: `Pick Two's door`, say: `"Jelly +3 · Eric 0", the night's sum; others sealed until the lock.` },
+  { file: 'game-types/l4-after/mid-held-alex/beats-5.png', view: 'reveal', state: 'mid', module: 'pool-pick', game: `The reveal, Pool Party`, say: `"Ori stayed", the run's cells, "5 in a row", the ladder.` },
+  { file: 'game-types/l4-after/mid-held-alex/beats-7.png', view: 'reveal', state: 'mid', module: 'still-in', game: `The reveal, Nine Lives`, say: `"Jenna stayed", the hearts, "3 lives left", the ladder in hearts.` },
+  { file: 'game-types/l4-after/final-alex/life-W2.png', view: 'page', state: 'final', module: 'finale-card', game: `Pool Party's finale`, say: `"Pick who wins · your 12 in a row rides on it".` },
+  { file: 'game-types/l4-after/end-alex/life-W7.png', view: 'page', state: 'end', module: 'end-card', game: `Nine Lives' end`, say: `"Last one standing", never its points.` },
+  { file: 'game-types/l4-after-pairwise/mid-alex/tabs-W16-couch.png', view: 'page', state: 'mid', module: 'co-op', game: `W16 Together (co-op)`, say: `The rule once, the hearts, a night a row: everyone's answer as their face, "Saved by Riley and Sam" / "Lost a life".` },
+  { file: 'game-types/l4-after-pairwise/mid-alex/chip-W16.png', view: 'wa', state: 'mid', module: 'co-op', game: `Together's chip`, say: `The couch's hearts; the row "The couch has 2 lives left" over your answer.` },
+  { file: 'game-types/l4-after-pairwise/mid-alex/door-W16.png', view: 'door', state: 'mid', module: 'co-op', game: `Together's door`, say: `The question with the hearts, everyone's answer sealed until the lock.` },
+  { file: 'game-types/l4-after-pairwise/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'co-op', game: `The bell`, say: `"Together: the couch kept its lives · Saved by Riley and Sam".` },
+  { file: 'game-types/l4-after-pairwise/mid-held-alex/beats-15.png', view: 'reveal', state: 'mid', module: 'co-op', game: `The reveal, Together`, say: `The hearts, "Saved by Riley and Sam", "2 lives left".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

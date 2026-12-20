@@ -351,10 +351,12 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     const alive = field.filter((p) => !p.out);
     if (!you.out && you.lives != null && alive.length > 1) {
       const lv = (p: GPerson) => p.lives ?? 0;
-      const ties = alive.filter((p) => p !== you && lv(p) === lv(you));
+      // The place is the engine's (lives, then points), as the page's plate says it (lane 4 part 5's check: sam's Games row said
+      // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
+      const ties = alive.filter((p) => p !== you && p.place === you.place);
       const ahead = alive.filter((p) => lv(p) > lv(you)).sort((a, b) => lv(a) - lv(b));
       const behind = alive.filter((p) => lv(p) < lv(you)).sort((a, b) => lv(b) - lv(a));
-      const place = ord(ahead.length + 1);
+      const place = ord(you.place);
       standing = ties.length ? `Tied ${place} with ${ties.length > 2 ? plural(ties.length, "other") : ties.map(nameOf).join(" and ")}` : place;
       goal = ahead[0] ? `${plural(lv(ahead[0]) - lv(you), "life", "lives")} behind ${ahead[0].first}` : behind[0] ? `${plural(lv(you) - lv(behind[0]), "life", "lives")} ahead of ${behind[0].first}` : `${plural(lv(you), "life", "lives")} left`;
     }

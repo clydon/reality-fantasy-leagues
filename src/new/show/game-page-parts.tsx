@@ -584,7 +584,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
   const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
   // A pool's tiles carry the pick's first name under its face (faces always with names: piece 6's check), so their rows are taller.
-  const RH = tiles ? (p.kind === "pick" ? "h-[50px]" : "h-[38px]") : ROW;
+  // Every pick with a counted second pick in it draws two names a tile, so its rows grow (lane 4 part 5).
+  const twoPicks = every && all.some((s) => p.rows[s.playerId]?.some((x) => !!x.pick?.second && !x.pick.second.void));
+  const RH = tiles ? (p.kind === "pick" ? (twoPicks ? "h-[64px]" : "h-[50px]") : "h-[38px]") : ROW;
   const line = tiles ? "" : "border-t border-border";
   const box = useRestack(rows.map((s) => s.playerId));
   // On the league page, everyone in the colour the rest of the page gives them.
@@ -622,6 +624,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
   const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
+  // The marks the next column draws (NextCell), named in the key under the tiles.
+  const marks = new Set(tiles && p.next ? rows.filter((s) => rowOf.has(s.playerId)).map((s) => (s.you && due && !p.next!.set[s.playerId] ? "due" : p.next!.set[s.playerId] == null ? "" : p.next!.set[s.playerId] ? "set" : "not")).filter(Boolean) : []);
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
   const lone = new Set(eps.filter((n) => {
     const best = all.filter((s) => p.rows[s.playerId]?.some((x) => x.episode === n && x.best)).length;
@@ -681,7 +685,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
                       <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} /> : <Cell g={g} x={x} />}
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} /> : <Cell g={g} x={x} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -756,14 +760,28 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         )}
         {/* The tiles' marks said once, under them, only those the grid shows (lane 3 part 5: a boxed square and a red dot went
             unexplained in the cold read). */}
-        {tiles && (lone.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
+        {tiles && (lone.size > 0 || marks.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
           <span data-grid-key className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
             {lone.size > 0 && (
               <span className="inline-flex items-center gap-1.5">
-                <i aria-hidden className="inline-block size-3.5 rounded-[2px] bg-foreground/15 shadow-[inset_0_0_0_1.5px_var(--foreground)]" />
+                <i aria-hidden className="type-num inline-grid h-4 place-items-center rounded-[2px] bg-foreground/15 px-1 text-badge font-black not-italic text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]">+4</i>
                 Top that {words.episode.toLowerCase()}
               </span>
             )}
+            {/* The next column's marks (lane 4 part 5's cold read: the ring and the dash read as one thing). */}
+            {marks.has("set") && (
+              <span className="inline-flex items-center gap-1">
+                <Check aria-hidden className="size-3.5 text-foreground" strokeWidth={3} />
+                In
+              </span>
+            )}
+            {marks.has("due") && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="block size-3 rounded-full shadow-[inset_0_0_0_2px_var(--foreground)]" />
+                Your move
+              </span>
+            )}
+            {marks.has("not") && <span>– Not in yet</span>}
             {rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length)) && (
               <span className="inline-flex items-center gap-1.5">
                 <i aria-hidden className="inline-block size-1.5 rounded-full bg-live" />
@@ -795,9 +813,9 @@ export function CutRow({ label }: { label?: string }) {
 
 /** One square as a tile (the league page's grid, the mock's sgrid .sc): the night's best in bone, a won week in teal, a loss in muted
  *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
-function Tile({ g, x, lone = true, bare = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean }) {
+function Tile({ g, x, lone = true, bare = false, tall = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean; tall?: boolean }) {
   const k = g.plays.kind;
-  const frame = `type-num relative grid ${k === "pick" ? "h-[44px]" : "h-[30px]"} w-full place-items-center rounded-[2px]`;
+  const frame = `type-num relative grid ${k === "pick" ? (tall ? "h-[58px]" : "h-[44px]") : "h-[30px]"} w-full place-items-center rounded-[2px]`;
   const base = `${frame} text-[12.5px]`;
   // A long number a step smaller to fit (BACKLOG 601: the 12.5px beside the 11px always won, so it never shrank).
   const fit = (w: string) => (w.length > 4 ? `${frame} text-[11px]` : base);
@@ -806,10 +824,29 @@ function Tile({ g, x, lone = true, bare = false }: { g: GameView; x: Square; lon
     if (!x.pick) return quiet;
     // The face, then its first name cut to the square (a 33px column can't hold "Sharonda": games-pfd's named gap).
     const c = x.pick.id ? g.cast.find((f) => f.id === x.pick!.id) : null;
+    // A second pick that counted, on Every pick (W7; lane 4 part 5's check: its pip lay over the name, and "two picks" showed one
+    // face): both faces, the second tucked under the first's edge, and both names.
+    const two = bare && x.pick.second && !x.pick.second.void ? x.pick.second : null;
+    const c2 = two ? (g.cast.find((f) => f.id === two.id) ?? null) : null;
+    const nm = `type-caption block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${bare ? "whitespace-nowrap" : "truncate"}`;
+    if (two && c2) {
+      return (
+        <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
+          <span className="flex">
+            <NightCell g={g} pk={{ ...x.pick, second: undefined }} tile bare />
+            <Face src={c2.photo} name={c2.name} className={`-ml-2.5 size-6 rounded-[2px] text-badge shadow-[0_0_0_1.5px_var(--secondary)] ${two.correct === false ? "opacity-50 grayscale" : ""}`} />
+          </span>
+          <span className="leading-[1.15]">
+            {c && <small className={nm}>{c.name.split(" ")[0]}</small>}
+            <small className={nm}>{c2.name.split(" ")[0]}</small>
+          </span>
+        </span>
+      );
+    }
     return (
       <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
         <NightCell g={g} pk={x.pick} tile bare={bare} />
-        {c && <small className={`type-caption block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${bare ? "whitespace-nowrap" : "truncate"}`}>{c.name.split(" ")[0]}</small>}
+        {c && <small className={nm}>{c.name.split(" ")[0]}</small>}
       </span>
     );
   }

@@ -157,6 +157,14 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
   }
   // Watching: everyone's night, best first, nobody ringed.
   if (watcher) {
+    // A pool on lives: each one's hearts in place order, never the run (lane 4 part 5's check: "5 5 5 3" under "3 lives" read as
+    // neither lives nor points).
+    const livesOf = g.page.facts.lives ?? null;
+    if (gl.design.goal === "alive" && livesOf) {
+      const by = [...gl.field].sort((a, b) => a.place - b.place);
+      const lifeWord = (k: number) => `${k} ${k === 1 ? "life" : "lives"}`;
+      return { chips: by.map((p) => person(p, p.out ? <b className="type-num text-detail text-muted-foreground">Out</b> : <Hearts left={Math.max(0, p.lives ?? 0)} of={livesOf} size={10} />)), bench: [], label: by.map((p) => `${p.first} ${p.out ? "out" : lifeWord(p.lives ?? 0)}`).join(", ") };
+    }
     // A pool's run is a count, never "+5": each one's run, the longest first.
     if (gl.design.value === "streak") {
       const runs = [...gl.field].sort((a, b) => b.value - a.value);
