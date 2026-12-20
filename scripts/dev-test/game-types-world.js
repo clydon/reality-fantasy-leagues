@@ -13,7 +13,9 @@
 //   archived  the end, every game archived (settings.archivedAt)
 // --pairwise (lane 2, its tier-3 witnesses, shot on the page and Tonight at mid-season): W15 Weeks Won (a lineup won by episodes won;
 // objectives' card needs moments the fixture's picks don't score: a gap, BACKLOG) and W20 Tribe Lineup (Lineup League's lineup with a slot a tribe, a captain counted ×2, double
-// points on Ep 6 and two couch teams). Off by default, so the other frames keep the four witnesses they were taken with.
+// points on Ep 6 and two couch teams); lane 3 adds W14 Race to 50 (a race with a bounty), W14b Secret Roles (one Traitor, the top
+// scorer's twist), W17 Guillotine (the bottom seat cut every two episodes) and W18 The Market (an auction that trades, ranked by
+// worth). Off by default, so the other frames keep the witnesses they were taken with.
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -49,7 +51,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W15: "zt-nd-weeks", W20: "zt-nd-tribes" };
+const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -93,6 +95,34 @@ async function stampWaiverClocks(pool, ids) {
   }
 }
 
+/** An auction settled by the engine before the season (W5 and W18): everyone in, nobody on a team, the spec set, then sealed sheets
+ *  (AuctionLogic.settle: ownership, the draft's log with each price, state.auction) from a pre-season favourite order (how many of
+ *  W1's blind drafts took them) dealt so each seat chases its own, each seat spreading its $100 its own way (a big spender, an even
+ *  one, a saver and one in between), so prices differ and value for money tells. Dealt from the last seat, so alex's three hold
+ *  the one who goes home latest by mid-season (Carter, Ep 5). Settled the day before the premiere. */
+function settleAuction(s, spec, tag) {
+  const each = spec.get.each;
+  const fav = new Map(s.castaways.map((c) => [c.id, s.players.filter((p) => S.originalDraftPicks(s, p.id).some((x) => x.id === c.id)).length]));
+  const statuses = new Map(s.castaways.map((c) => [c.id, { status: c.status, placementOrder: c.placementOrder }]));
+  for (const c of s.castaways) Object.assign(c, { ownerIds: [], status: "active" });
+  s.draftPicksMade = 0;
+  s.draftLog = [];
+  if (s.midSeason) s.midSeason.log = [];
+  const problems = S.setGame(s, spec, {});
+  if (problems.length) throw new Error(`${tag}: ${JSON.stringify(problems)}`);
+  const order = [...s.castaways].sort((a, b) => fav.get(b.id) - fav.get(a.id) || a.name.localeCompare(b.name)).map((c) => c.id);
+  const seats = s.players.map((p) => p.id).reverse();
+  const mine = Object.fromEntries(seats.map((id) => [id, []]));
+  order.slice(0, seats.length * each).forEach((cid, i) => mine[seats[Math.floor(i / seats.length) % 2 ? seats.length - 1 - (i % seats.length) : i % seats.length]].push(cid));
+  const SPLITS = [[58, 26, 12], [38, 34, 24], [27, 13, 4], [46, 30, 16]];
+  const bids = Object.fromEntries(seats.map((id, j) => [id, mine[id].map((cid, k) => ({ castawayId: cid, bid: SPLITS[j % SPLITS.length][k] ?? 1 }))]));
+  if (!S.AuctionLogic.settle(s, bids, `zt-${tag.toLowerCase()}-auction`)) throw new Error(`${tag}'s auction didn't settle`);
+  for (const c of s.castaways) Object.assign(c, statuses.get(c.id));
+  const at = new Date(Date.parse(s.episodes.find((e) => e.number === 1)?.airsAt ?? new Date().toISOString()) - 864e5).toISOString();
+  s.draftLog.forEach((e) => (e.at = at));
+  s.auction.at = at;
+}
+
 async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
@@ -118,29 +148,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     [leagues.W5] = await nf.moreGames(pool, [{ slug: "zt-nd-bestball", name: "Best Ball Bash", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
     await setState(pool, leagues.W5, (s) => {
       const g = S.gameOf(s);
-      const fav = new Map(s.castaways.map((c) => [c.id, s.players.filter((p) => S.originalDraftPicks(s, p.id).some((x) => x.id === c.id)).length]));
-      const statuses = new Map(s.castaways.map((c) => [c.id, { status: c.status, placementOrder: c.placementOrder }]));
-      // Bidding happens before Ep 1: everyone in, nobody on a team, no moves made.
-      for (const c of s.castaways) Object.assign(c, { ownerIds: [], status: "active" });
-      s.draftPicksMade = 0;
-      s.draftLog = [];
-      if (s.midSeason) s.midSeason.log = [];
-      const problems = S.setGame(s, { ...g, get: { by: "draft", each: 3, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { best: 2 }, extras: { ...g.extras, waivers: { ...g.extras.waivers, replace: "always", short: null, order: "mostPoints" } } }, {});
-      if (problems.length) throw new Error(`W5: ${JSON.stringify(problems)}`);
-      const order = [...s.castaways].sort((a, b) => fav.get(b.id) - fav.get(a.id) || a.name.localeCompare(b.name)).map((c) => c.id);
-      // Dealt from the last seat, so alex's three hold the one who goes home latest by mid-season (Carter, Ep 5): owed at mid.
-      const seats = s.players.map((p) => p.id).reverse();
-      const mine = Object.fromEntries(seats.map((id) => [id, []]));
-      order.slice(0, seats.length * 3).forEach((cid, i) => mine[seats[Math.floor(i / seats.length) % 2 ? seats.length - 1 - (i % seats.length) : i % seats.length]].push(cid));
-      // Each seat's split of its $100 over its four, most on its first: a big spender, an even one, a saver and one in between.
-      const SPLITS = [[58, 26, 12], [38, 34, 24], [27, 13, 4], [46, 30, 16]];
-      const bids = Object.fromEntries(seats.map((id, j) => [id, mine[id].map((cid, k) => ({ castawayId: cid, bid: SPLITS[j % SPLITS.length][k] }))]));
-      if (!S.AuctionLogic.settle(s, bids, "zt-w5-auction")) throw new Error("W5's auction didn't settle");
-      for (const c of s.castaways) Object.assign(c, statuses.get(c.id));
-      // Settled the day before the premiere, as its bids close before the game's first episode.
-      const at = new Date(Date.parse(s.episodes.find((e) => e.number === 1)?.airsAt ?? new Date().toISOString()) - 864e5).toISOString();
-      s.draftLog.forEach((e) => (e.at = at));
-      s.auction.at = at;
+      settleAuction(s, { ...g, get: { by: "draft", each: 3, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { best: 2 }, extras: { ...g.extras, waivers: { ...g.extras.waivers, replace: "always", short: null, order: "mostPoints" } } }, "W5");
       // Each week's waivers ran: whoever went home before the latest episode is replaced for their holder by the free castaway with
       // the most points then (as a run with no claim fills it: autoFill), logged as the app logs it (midSeason.log's replenish).
       const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
@@ -169,6 +177,38 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       { slug: "zt-nd-weeks", name: "Weeks Won", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
       { slug: "zt-nd-tribes", name: "Tribe Lineup", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
     ]);
+    // Lane 3's tier-3 witnesses. The engine refuses a race beside secret roles or the top twist (a seat past the line, or knocked out,
+    // would still score or choose: schema.js), so the catalog's W14 is two games: W14 the race (to 50, about where a good lineup
+    // ends the season) with a bounty, and W14b secret roles (one Traitor, 2 points each time someone a Faithful holds goes home,
+    // revealed at the end) with the top scorer's twist.
+    [leagues.W14, leagues.W14b, leagues.W17, leagues.W18] = await nf.moreGames(pool, [
+      { slug: "zt-nd-race", name: "Race to 50", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+      { slug: "zt-nd-roles", name: "Secret Roles", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+      { slug: "zt-nd-guillotine", name: "Guillotine", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+      { slug: "zt-nd-market", name: "The Market", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+    ]);
+    const TWISTS = { of: [{ id: "double", name: "Double points", times: 2 }, { id: "half", name: "Half points", times: 0.5 }] };
+    await setState(pool, leagues.W14, (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, rank: { by: "total", race: { to: 50 } }, score: { ...g.score, bounty: { points: 2 } } }, {});
+      if (problems.length) throw new Error(`W14: ${JSON.stringify(problems)}`);
+    });
+    await setState(pool, leagues.W14b, (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, score: { ...g.score, roles: { count: 1, points: 2, on: "out" }, twist: TWISTS } }, {});
+      if (problems.length) throw new Error(`W14b: ${JSON.stringify(problems)}`);
+    });
+    // W17: the guillotine, the bottom seat by points cut every two episodes (after Ep 2 and Ep 4: two left at mid-season).
+    await setState(pool, leagues.W17, (s) => {
+      const problems = S.setGame(s, { ...S.gameOf(s), rank: { by: "standing", cut: [{ at: { every: 2 } }] } }, {});
+      if (problems.length) throw new Error(`W17: ${JSON.stringify(problems)}`);
+    });
+    // W18: a stock market, an auction of $100 for three each, then buying and selling at the data's prices; ranked by worth (cash
+    // plus the team at today's prices).
+    await setState(pool, leagues.W18, (s) => {
+      const g = S.gameOf(s);
+      settleAuction(s, { ...g, get: { by: "draft", each: 3, order: "auction", own: "exclusive", budget: { total: 100, trade: {} } }, rank: { by: "worth" } }, "W18");
+    });
     // W15: a lineup won by the most episodes won.
     await setState(pool, leagues.W15, (s) => {
       const problems = S.setGame(s, { ...S.gameOf(s), score: { by: "moments", points }, rank: { by: "weeks" } }, {});

@@ -257,7 +257,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   if (lives) design.goal = "alive";
   const unitPair: [string, string] =
     design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
-  const amount = (n: number) => (design.value === "worth" || design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  // A market's worth is in its money (lane 3 part 3, W18: "$74 behind Riley", never a bare "74").
+  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
   // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
   const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
   const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
@@ -334,8 +335,10 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const l = lines.find((x) => x.kind === "cut");
       const danger = !!l?.going?.includes(you.playerId);
       const margin = l?.between ? Math.abs(you.value - (danger ? l.between[1] : l.between[0])) : null;
-      standing = danger ? "Below the line" : `${ord(you.place)} · safe`;
-      goal = margin != null ? (danger ? `${amount(margin)} to climb` : `${amount(margin)} above the line`) : "";
+      // Lane 3 part 3 (W17, the catalog's cut-line: "Safe or not"): at risk or safe in words, never a place that hides it ("2nd" of
+      // two left was the one the next cut takes).
+      standing = danger ? "At risk" : `${ord(you.place)} · safe`;
+      goal = margin != null ? (danger ? `${amount(margin)} from safe` : `${amount(margin)} above the cut`) : "";
     }
   } else if (design.goal === "alive") {
     standing = you.out ? "Out" : "Still in";
@@ -343,7 +346,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   } else if (design.goal === "target") {
     const to = facts.raceTo ?? 0;
     standing = `${ord(you.place)} · ${num(Math.max(0, to - you.value))} to go`;
-    goal = leader && leader !== you ? `${leader.first} needs ${num(Math.max(0, to - leader.value))}` : "nearest to the finish";
+    // Lane 3 part 3 (W14): yours to go first, then the leader's ("29 to go · Jordan needs 28"), never only theirs.
+    goal = leader && leader !== you && leader.value > you.value ? `${num(Math.max(0, to - you.value))} to go · ${leader.first} needs ${num(Math.max(0, to - leader.value))}` : `${num(Math.max(0, to - you.value))} to go · nearest to the finish`;
   } else if (design.goal === "opponent") {
     // Lane 2 (l2-shape.md §D): the place (or the playoffs' round) and who's next in words; the record in words is the plate's second
     // part, never "0–2–2". Out of the playoffs says so alone.
@@ -420,6 +424,17 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   }
 
   return { main, design, kind: kindOf(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
+}
+
+/** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
+ *  2 scored 4 points", and who counted under it ("Danny and Maggie counted"); before any, the rule. Side bets aren't the team's. */
+export function bestWords(best: number | null | undefined, week: { episode: number; total: number; predictions: number; started: { id: string; points: number }[] } | null | undefined, nameOf: (id: string) => string): { line: string; sub: string } {
+  const n = best ? `best ${best}` : "best";
+  if (!week) return { line: `Your ${n} count each episode`, sub: "Nothing to set" };
+  const who = week.started.filter((s) => s.points !== 0).map((s) => firstName(nameOf(s.id)));
+  const pts = Math.round((week.total - week.predictions) * 100) / 100;
+  if (!who.length) return { line: `Ep ${week.episode}: none of yours scored`, sub: "" };
+  return { line: `Ep ${week.episode}: your ${n} scored ${num(pts)} ${Math.abs(pts) === 1 ? "point" : "points"}`, sub: `${who.length <= 2 ? who.join(" and ") : `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`} counted` };
 }
 
 /** This episode: your state and your move (the editor it opens). */
@@ -530,7 +545,13 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     now.sub = g.bingo.open ? "Tick a square when it happens" : "";
     return now;
   }
-  if (design.moves.includes("lineup") && g.page.main === "team") {
+  if (g.page.facts.best) {
+    // Best ball (the catalog's `best-ball`): who counted last time, never Outlast's "2 of 3 still in".
+    const w = you.row.weeks.length ? you.row.weeks[you.row.weeks.length - 1] : null;
+    const b = bestWords(g.page.facts.best, w, (id) => g.cast.find((c) => c.id === id)?.name ?? "");
+    now.title = b.line;
+    now.sub = b.sub;
+  } else if (design.moves.includes("lineup") && g.page.main === "team") {
     const still = you.team.filter((id) => !g.cast.find((c) => c.id === id)?.left);
     now.title = `${still.length} of ${you.team.length} still in`;
     now.sub = "Nothing to set";

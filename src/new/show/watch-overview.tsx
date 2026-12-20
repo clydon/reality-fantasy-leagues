@@ -387,10 +387,34 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
         );
     } else if (sc && me && pic?.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
-      kicker = game.life ? game.life.line : [mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null, game.lead.fact].filter(Boolean).join(" · ");
+      const best = mine?.best ?? null;
+      // Best ball (l3-shape.md A13): tonight's best n, never Outlast's "2 of 3 still in".
+      const yours = best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
+      kicker = game.life ? game.life.line : [yours, game.lead.fact].filter(Boolean).join(" · ");
       people = (mine?.team ?? []).map((f) => {
         const tonight = f.outEp === n;
         const gone = f.outEp != null && !tonight;
+        if (best && !gone)
+          return (
+            <span key={f.name} className={f.counts || tonight ? "" : "opacity-60"}>
+              <Person
+                name={f.name}
+                sc={sc}
+                tone={tonight ? "out" : "rest"}
+                second={
+                  f.counts ? (
+                    <b className="text-[12px] font-bold text-good">{`${f.points > 0 ? "+" : ""}${num(f.points)} counts`}</b>
+                  ) : tonight ? (
+                    <b className="text-[12px] font-bold text-live">Out</b>
+                  ) : (
+                    <span className="text-[12px] text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</span>
+                  )
+                }
+                onOpen={() => onFace(f.name)}
+                label={`${f.name}, on your team, ${num(f.points)} points tonight${f.counts ? ", counting" : ""}${tonight ? ", out tonight" : ""}. Opens their page.`}
+              />
+            </span>
+          );
         return (
           <Person
             key={f.name}

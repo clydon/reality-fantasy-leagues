@@ -3,6 +3,7 @@ import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
 import { GLANCE, type GlanceDesign, type GlanceM } from "./glance";
+export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
 
@@ -66,7 +67,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   teams: { group: "lead", sizes: at(null, null, null, "league-page.tsx Standings (teams)") },
   lineup: { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", "night.tsx the open card", "league-page.tsx My team") },
   "bench-left": { group: "yours", sizes: at(null, null, "league-page.tsx Scores (everyone's bench line)", "league-page.tsx Standings BenchSeason") },
-  "best-ball": { group: "yours", sizes: at(null, "board.tsx Faces", null, "league-page.tsx My team") },
+  "best-ball": { group: "yours", sizes: at("modules.ts bestWords", "watch-overview.tsx YoursRow (counted)", null, "league-page.tsx My team (counted)") },
   "team-roster": { group: "yours", sizes: at("watch-overview.tsx YoursRow", "board.tsx Faces", null, "league-page.tsx My team") },
   "fresh-picks": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My picks") },
   "pool-pick": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My pick") },
@@ -255,7 +256,7 @@ const n1 = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? Stri
 const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
-  if (unit === "worth") return n1(n);
+  if (unit === "worth") return `$${n1(n)}`;
   const one = unit === "lines" ? "line" : "point";
   return `${n1(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
 }
@@ -425,7 +426,7 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       return { line, chip: chipPlace(you), watcher, fact: cap1(both.length <= FACT_ROOM ? both : wk(you.value)) };
     }
     case "worth": {
-      const w = (n: number) => `worth ${n1(n)}`;
+      const w = (n: number) => `worth $${n1(n)}`;
       const watcher = leader ? `${leads(leader)} · ${w(leader.value)}` : leads(null);
       if (!you) return { line: watcher, chip: "", watcher };
       return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${w(you.value)}`, chip: chipPlace(you), watcher };

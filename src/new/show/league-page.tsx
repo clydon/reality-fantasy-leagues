@@ -7,7 +7,7 @@ import { epName } from "@/lib/game/show-words";
 import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
 import type { GameView } from "@/lib/game/game-view";
-import { awardsOf, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
+import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { headerWords, howWonWords, lastedWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
@@ -405,9 +405,11 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       // In the playoffs the round says it ("Final · Jordan next"), out of them "Out of the playoffs" (glance.ts's standing).
       v === "record" && /^(Out of|Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)
         ? gl.standing
+        : gl.design.goal === "line" && !you.out
+          ? gl.standing
         : v === "record" || v === "total"
           ? place(you)
-        : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : plural(you.value, "point")}`;
+        : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `worth $${num(you.value)}` : plural(you.value, "point")}`;
     rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ") : gl.goal;
     // Couch teams (lane 2 part 3, W20): your place is your team's, so the plate names your teammates and the team to catch, never a
     // teammate as the one to beat ("1st with Jordan · 1 point ahead of Riley and Sam").
@@ -1079,6 +1081,11 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const inn = [...champ, ...team.filter((c) => !c.left)];
   const gone = team.filter((c) => c.left && !c.won);
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
+  // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
+  const bestN = wg.page.facts.best ?? null;
+  const weeks = bestN ? (wg.you?.weeks ?? []) : [];
+  const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "") : null;
+  const countedIn = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id && x.points !== 0)).length;
   // The finale call, while it isn't yours to make yet (it opens once you've seen the episode before the finale): not open, not made.
   const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
   const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
@@ -1093,7 +1100,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         </button>
         <small className="text-[12.5px] text-muted-foreground">
           {/* "points", never "pts" (the plan's batch, rule 7; lane 3 on Your team). */}
-          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : `${plural(c.points ?? 0, "point")} this season`}
+          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${weeks.length}` : `${plural(c.points ?? 0, "point")} this season`}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
@@ -1109,7 +1116,14 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
           {rival ? ` · ${rival.first}: ${rivalIn} still in` : ""}
         </p>
       ) : (
-        <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
+        bw ? (
+          <p data-best-ball className="mb-1 mt-1 text-[14px] leading-snug text-muted-foreground">
+            <b className="text-[15px] text-foreground">{bw.line}</b>
+            {weeks.length ? (bw.sub ? ` · ${bw.sub}` : "") : " · nothing to set"}
+          </p>
+        ) : (
+          <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
+        )
       )}
       {inn.map(row)}
       {gone.length > 0 && <GoneList>{gone.map(row)}</GoneList>}
@@ -2184,7 +2198,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
       {wg.bot && <BotSeason wg={wg} />}
       {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). */}
-      {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && <BenchSeason show={show} wg={wg} gl={gl} />}
+      {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
       {!(gl.design.measure === "hearts") && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
@@ -2302,7 +2316,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const banked = typeof wg.page.facts.bank === "number";
   const firstEp = Math.max(1, wg.from ?? 1);
   const race =
-    !wg.over && !pool && !fin && gl.field.length > 1 && (v === "record" || (bars && (lo >= 0 || banked)))
+    // A market ranks by worth (lane 3 part 3, W18): its plays are points, so no points race over it (one number a fact; worth by
+    // episode isn't in the read yet: BACKLOG 579).
+    !wg.over && !pool && !fin && v !== "worth" && gl.field.length > 1 && (v === "record" || (bars && (lo >= 0 || banked)))
       ? seasonRaceOf({
           episodes: Array.from({ length: Math.max(0, wg.through - firstEp + 1) }, (_, i) => firstEp + i),
           rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
@@ -2384,7 +2400,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     // nothing; "No points" read as nobody scoring when the night netted 0): "2 behind · +0 in the finale · ▲1" (the unit is the row's
     // total beside it; "points behind" cut the move off at 390).
     if (gapOn && x.value < hiV) bits.push(`${num(hiV - x.value)} behind`);
-    if (x.week != null && v !== "record") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} in the finale` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
+    if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} in the finale` : `${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
     if (v === "record") bits.push(`${plural(x.total, "point")} for`);
     const mv = x.was != null ? x.was - x.place : 0;
     if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `▲${mv}` : `▼${-mv}`}</span>);
@@ -2512,7 +2528,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     if (cut?.going && stillIn.length - 1 - i === cut.going.length) out.push(<Line key="cut" label={`${cut.label} · the lowest goes`} />);
   });
   if (outs.length) {
-    out.push(<Line key="outs" label={pool ? "Out" : gl.design.goal === "alive" ? "Out of lives" : "Cut"} quiet />);
+    out.push(<Line key="outs" label={pool ? "Out" : gl.design.goal === "alive" ? "Out of lives" : "Already cut"} quiet />);
     outs.forEach((x) => out.push(rung(x)));
   }
   return (

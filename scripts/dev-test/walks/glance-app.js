@@ -198,7 +198,7 @@ module.exports = (ctx) => {
       title: "Am I safe from the cut?",
       why: "The Chopping Block: the lowest still in goes after Ep 10.",
       steps: [
-        { you: "Look at the header", expect: "0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) },
+        { you: "Look at the header", expect: "0.5 points above the cut", do: async () => {}, check: async (p) => /0.5 points above the cut/.test(await says(p)) },
         {
           you: "Tap Standings",
           expect: "The cut line drawn in the ladder, me just above it; those already cut below",

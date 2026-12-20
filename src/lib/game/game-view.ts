@@ -760,6 +760,7 @@ export function poolTop(rows: TableRow[]): TableRow[] {
  *  table); none read, none counted. */
 export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (playerId: string) => number = () => 0): TableRow[] {
   const pieces = StateLogic.piecesOf(view);
+  const knocks = StateLogic.KnockoutLogic.on(view);
   // C5: a pick scored by what they do has a week as a lineup does (its picks' points that episode), not a pool's.
   const byMoments = !!pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(view);
   // An Outlast (score.by place): a seat's week is what the last boot added for its castaways (a point for each still in after it).
@@ -847,6 +848,9 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
             .map(rowPick)
         : [],
       ...(pool && r.lives !== undefined ? { lives: r.lives ?? null, outAt: r.out ?? null } : {}),
+      // Lane 3 part 3 (W17): a seat a cut (or a race, or one left) knocked out is out on every view, as a pool's is: the Games sheet,
+      // the watch along and the pushes read `outAt` ("Still in · 4 left" counted the cut).
+      ...(!pool && knocks && StateLogic.KnockoutLogic.isOut(view, r.playerId) ? { outAt: StateLogic.KnockoutLogic.outOf(view, r.playerId) as number } : {}),
       bot: bots.has(r.playerId),
       calls: calls ? right(r.playerId) : 0,
       record: r.matchups ? { wins: r.matchups.wins, losses: r.matchups.losses, ties: r.matchups.ties, for: r.matchups.for, against: r.matchups.against, seed: r.matchups.seed, alive: r.matchups.alive, champion: r.matchups.champion } : null,

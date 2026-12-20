@@ -51,7 +51,7 @@ export interface LiveGameFace {
  */
 export type LiveGamePicture =
   | { kind: "lineup"; players: { playerId: string; total: number; faces: LiveGameFace[]; bench: LiveGameFace[] }[] }
-  | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null })[] }[] }
+  | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number } }[] }
   | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean }[] };
 
 export interface LiveGame {
@@ -162,6 +162,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   }
   if (pieces.hasRoster) {
     const scores = StateLogic.computeScores(draft);
+    const best = pieces.hasBestBall ? ((StateLogic.gameOf(draft).count as { best?: number } | undefined)?.best ?? null) : null;
     return {
       kind: "team",
       players: rows.map((r) => {
@@ -172,6 +173,19 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
         const team = [...(row?.roster ?? []), ...(row?.formerRoster ?? []).filter((c) => (c as { departedVia?: string | null }).departedVia !== "trade")];
         const epOf = (id: string | undefined) => (id ? ((draft.episodes ?? []).find((e) => e.id === id)?.number ?? null) : null);
         const face = (c: (typeof team)[number]) => ({ name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id), outEp: c.status === "active" ? null : (epOf(c.exitEpisodeId) ?? 0) });
+        // Best ball (the catalog's `best-ball`, l3-shape.md A13): tonight's points a face, and who counts so far (your best n that
+        // scored), never the season's total; the team's tonight is the engine's.
+        const of = best && ep ? teamEpisodeBreakdown(draft, ep.id, r.playerId) : null;
+        if (of) {
+          const tonight = new Map([...of.started, ...of.benched].map((l) => [l.c.id, l.points]));
+          const counts = new Set(of.started.filter((l) => l.points !== 0).map((l) => l.c.id));
+          return {
+            playerId: r.playerId,
+            in: team.filter((c) => c.status === "active").length,
+            team: team.map((c) => ({ ...face(c), points: tonight.get(c.id) ?? 0, counts: counts.has(c.id) })),
+            best: { of: best!, tonight: of.lineup },
+          };
+        }
         return { playerId: r.playerId, in: team.filter((c) => c.status === "active").length, team: team.map(face) };
       }),
     };
