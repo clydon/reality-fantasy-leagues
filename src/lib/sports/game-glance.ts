@@ -273,7 +273,8 @@ export function matchupWords(all: SportGlance[]): string {
   // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
   const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
   if (rest.length) {
-    if (!xs.length) return rest.join(" · ");
+    // A missed pick beside your squares leads ("No pick · 22 squares").
+    if (!xs.length) return [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest].join(" · ");
     // Held, "game score hidden" stays last (Home drops it beside its Show).
     const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
     const hidden = / · game score hidden$/.test(picks);

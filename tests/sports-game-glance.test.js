@@ -224,4 +224,5 @@ test("a one-game pick missed at kickoff is no pick (rule 2, lane 6 part 19): sai
   const call = { shape: "call", line: "You're winning · Eagles up 7", chip: "Winning", watcher: "", fact: "", outcome: null };
   assert.equal(matchupWords([call, call, live]), "2 picks · Eagles lead by 7");
   assert.equal(matchupWords([live]), "No pick");
+  assert.equal(matchupWords([live, { shape: "place", line: "22 squares · digits drawn", chip: "", watcher: "", fact: "" }]), "No pick · 22 squares");
 });
