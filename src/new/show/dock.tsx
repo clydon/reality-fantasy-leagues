@@ -1558,7 +1558,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   const parts = poolParts(g);
   return (
     <>
-      {parts && (
+      {parts && where !== "page" && (
         <p data-pool-parts className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-detail text-muted-foreground">
           {parts}
         </p>
@@ -1572,6 +1572,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           onPlace={(x) => (x === "second" && !firstId ? toast.quiet("Make your pick first: a second pick stands beside it") : setPlace(x))}
           onClear={() => pieces!.onSecond(null)}
           always={p.second!.always}
+          lives={!!g.twists?.pool?.livesOf}
         />
       )}
       {/* On the league page its panel says the rule in a line (league-page.tsx PickEntry); the finale's Who wins? is said here either way. */}
@@ -1606,8 +1607,8 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           onToggle={tap}
           poolName={`${g.name} · Ep ${p.episode}`}
         />
-      ) : where === "page" && tapSaves(g) ? (
-        <PageFaces g={g} choices={choices} blocked={blocked} chosen={chosen} onTap={tap} />
+      ) : where === "page" && (tapSaves(g) || two) ? (
+        <PageFaces g={g} choices={choices} blocked={blocked} chosen={chosen} second={two ? pieces!.second : null} onTap={tap} />
       ) : (
       <ShowPick
         seasonId={seasonId}
@@ -1656,7 +1657,32 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         }
       />
       )}
+      {where === "page" && <PoolExtras g={g} />}
     </>
+  );
+}
+
+/** A pool's extras at My pick's foot (lane 4, l4-shape.md A10: "Your extras"): each one's state in a row, never the rule. */
+function PoolExtras({ g }: { g: GameView }) {
+  const t = g.twists?.pool;
+  if (!t) return null;
+  const pt = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+  const last = (g.you?.picks ?? []).filter((k) => k.forgiven).at(-1) ?? null;
+  const on = last?.castawayId ? faceIn(g, last.castawayId) : null;
+  const rows: [string, string][] = [];
+  if (t.mulligansOf) rows.push(["Mulligan", t.mulligans ? "ready" : last ? `used Ep ${last.episode}${on ? ` on ${first(on.name)}` : ""}` : "used"]);
+  if (t.buybacks) rows.push(["Buyback", t.buybacks.left && t.buybacks.open !== false ? `ready · costs ${pt(t.buybacks.cost)}` : t.buybacks.left ? "closed" : `used · −${pt(t.buybacks.cost)}`]);
+  if (!rows.length) return null;
+  return (
+    <section data-pool-extras className="mt-4">
+      <h3 className="type-label mb-1 text-muted-foreground">Your extras</h3>
+      {rows.map(([name, state]) => (
+        <p key={name} className="flex min-h-11 items-center justify-between gap-3 border-t border-border text-body-small">
+          <b className="font-semibold">{name}</b>
+          <span className="text-muted-foreground">{state}</span>
+        </p>
+      ))}
+    </section>
   );
 }
 
@@ -1667,7 +1693,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
  * used stays in place, dimmed, "Used Ep 3" on it; yours is the grey lift with "Your pick". No rule, sort or toggle: the numbers live on
  * Castaways, the rule behind Rules.
  */
-function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; onTap: (id: string) => void }) {
+function PageFaces({ g, choices, blocked, chosen, second = null, onTap }: { g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; second?: string | null; onTap: (id: string) => void }) {
   const groups: { name: string | null; colour: string | null; cast: GameView["cast"] }[] = [];
   for (const c of choices) {
     const name = c.tribe?.name ?? null;
@@ -1689,7 +1715,8 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
           <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
             {grp.cast.map((c) => {
               const no = blocked.get(c.id);
-              const on = chosen.includes(c.id);
+              const isSecond = second === c.id;
+              const on = chosen.includes(c.id) || isSecond;
               const used = no ? `Used Ep ${no.episode}` : null;
               return (
                 <button
@@ -1701,7 +1728,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
                   disabled={!!no}
                   onClick={() => onTap(c.id)}
                   aria-pressed={on}
-                  aria-label={`${c.name}${on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
+                  aria-label={`${c.name}${isSecond ? ", also stays" : on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
                   className={`nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center focus-visible:outline-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
                 >
                   <span className={`relative block w-full overflow-hidden rounded-[2px] ${used ? "opacity-35 grayscale" : ""}`}>
@@ -1710,7 +1737,7 @@ function PageFaces({ g, choices, blocked, chosen, onTap }: { g: GameView; choice
                   </span>
                   <b className={`max-w-full truncate text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
                   {(on || used) && (
-                    <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{on ? "Your pick" : used}</small>
+                    <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{isSecond ? "Also stays" : on ? "Your pick" : used}</small>
                   )}
                 </button>
               );
@@ -1743,17 +1770,18 @@ function poolParts(g: GameView): ReactNode {
 }
 
 /** Round 5 (B2): a pool's two places, your pick and the second, side by side; the outlined one is what a face tap fills. */
-function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: { g: GameView; first: string | null; second: string | null; place: "first" | "second"; onPlace: (p: "first" | "second") => void; onClear: () => void; always: boolean }) {
+function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, lives }: { g: GameView; first: string | null; second: string | null; place: "first" | "second"; onPlace: (p: "first" | "second") => void; onClear: () => void; always: boolean; lives: boolean }) {
   const box = (key: "first" | "second", id: string | null, label: string, empty: string) => {
     const c = id ? faceIn(g, id) : null;
     const on = place === key;
     return (
-      <div className={`relative flex min-h-16 min-w-0 flex-1 items-center gap-2.5 rounded-[3px] bg-background p-2 ${on ? "outline-2 -outline-offset-2 outline-good" : "outline-1 -outline-offset-1 outline-border"}`}>
+      // The slot a tap fills is the chosen lift (A10: no green ring, no dashes); the other sits on Raised.
+      <div className={`relative flex min-h-16 min-w-0 flex-1 items-center gap-2.5 rounded-[3px] p-2 ${on ? "chosen" : "bg-secondary"}`}>
         <button type="button" data-pick-place={key} aria-pressed={on} onClick={() => onPlace(key)} className="absolute inset-0 rounded-[3px]" aria-label={`${label}${c ? `: ${c.name}` : ""}`} />
         {c ? (
           <Face src={c.photo} name={c.name} className="pointer-events-none size-11 flex-none rounded-[3px] text-[18px]" />
         ) : (
-          <span aria-hidden className="pointer-events-none size-11 flex-none rounded-[3px] outline-2 -outline-offset-2 outline-dashed outline-input" />
+          <span aria-hidden className="pointer-events-none size-11 flex-none rounded-[3px] bg-background/40" />
         )}
         <span className="pointer-events-none min-w-0 flex-1">
           <small className="type-kicker block text-muted-foreground">{label}</small>
@@ -1771,12 +1799,14 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: 
     <div data-pick-places className="mb-2.5">
       <div className="flex gap-2">
         {box("first", one, "Your pick", "Tap someone")}
-        {box("second", second, "Second pick", "Tap here to add")}
+        {box("second", second, "Also stays", "Tap someone")}
       </div>
-      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">
-        {place === "second" ? "Tap someone for your second pick. " : "Tap Second pick to add one. "}
-        {always ? "It counts every night" : "It counts only on a night two or more go home"}: if they go home then, your streak ends as with a wrong pick, and either way they&rsquo;re used.
-      </p>
+      {/* The outcome before saving (A10), once both are set; the rule otherwise lives in Rules. */}
+      {one && second && (
+        <p data-pick-both className="type-small mt-1.5 text-muted-foreground">
+          {castName(faceIn(g, one), g)} and {castName(faceIn(g, second), g)} · {always ? "both must stay" : "both must stay on a night two go home"}, or {lives ? "you lose a life" : "your run ends"}
+        </p>
+      )}
     </div>
   );
 }

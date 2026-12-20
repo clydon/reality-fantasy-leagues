@@ -758,7 +758,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
         {/* (The secret role's note is the role line under the lineup's head now: slice 6.) */}
-        {((m.hero.lives && gl.design.measure !== "hearts") || m.hero.notes.some((x) => x.tag !== "Secret")) && <Notes hero={{ ...m.hero, lives: gl.design.measure === "hearts" ? null : m.hero.lives, notes: m.hero.notes.filter((x) => x.tag !== "Secret") }} />}
+        {/* Hearts once a page (A8): a pool's plate carries them, so not again here. */}
+        {((m.hero.lives && gl.design.measure !== "hearts" && gl.main !== "ladder") || m.hero.notes.some((x) => x.tag !== "Secret")) && <Notes hero={{ ...m.hero, lives: gl.design.measure === "hearts" || gl.main === "ladder" ? null : m.hero.lives, notes: m.hero.notes.filter((x) => x.tag !== "Secret") }} />}
       </div>
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* (A one-episode game before its episode has no last episode of its own.) */}
