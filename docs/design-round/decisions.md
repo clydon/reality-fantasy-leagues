@@ -3238,3 +3238,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   at each row's end); a projection muted everywhere (PFD R1 over the shape's "full ink"); the switch drawn only once the week's played.
 - Left: BACKLOG 590's part 6 note. Rests on: l6-p6-s3-shape.md and the three check docs; the story
   https://claude.ai/artifact/6NLbaSgUZeVDajHqvmhsvn.
+
+## 2026-12-20 · Lane 6 (sports), part 7: the part 6 check's leftovers on S3's sheet and page
+- Decided by: BACKLOG 590's part 6 note and the main session's four notes on part 6's frames (the white Show plate, the two
+  explaining lines, "Tap a pair", the cut stat line); one check (Impeccable 31/40, PFD 78/100, a cold read with 29 misses:
+  l6-p7-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: a player's line in a box score's words in the sport's order ("246 pass yds · 2 pass TD · 0.7 INT", "1 FG 40-49";
+  lib/sports/box-words.ts, tests/sports-box-words.test.js), both sides of a pair on the three stats that score most between them;
+  a played week's Actual rows carry that week's line (CastFace.statsOf), "No stats" for a starter without one; names in condensed
+  caps on the sheet; a chevron under each slot for the "Tap a pair" sentence; the Projected label sticky; the bench by lens
+  (projected, or no number: never a season figure in a week); the held week's sheet has the page's own Show
+  (sports/week-show.ts); the page's held Show is the reveal's yellow (plain while the move's due), its explaining line gone, "Set Wk
+  9's lineup" for "Not seen the scores yet? Change your lineup"; a week an opponent still plays at their own pace is a lead, not a
+  result ("Ahead of Fan · Not final: Fan can still change theirs" on the plate and the sheet; no W chip); a sport's sheet in one
+  decimal without a plus; the played bench muted; Change your lineup in the sheet while any starter is still to play.
+  sports-types-shots.js frames a sheet whole by its own scroll (matchup-S3-last: a played week's sheet).
+- Why: the part 6 check's P1s and P2s, the cold read's first miss ("Beat Fan" beside Fan's held week), the main session's notes.
+- Made one way, the user's to overturn: "Set Wk 9's lineup" as a link rather than the lineup's swaps in place (the table above is
+  the held week's; swaps there would read as last week's); records still count a week an opponent can change (the engine's table:
+  BACKLOG 590's part 7 note); "No stats" without the reason (a bye or out isn't in the view for a past week).
+- Left: BACKLOG 590's part 7 note. Rests on: the three check docs; the story https://claude.ai/artifact/YNzyjc71WcpF2xXsifJPxy.

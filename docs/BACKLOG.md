@@ -2297,6 +2297,22 @@ the sheet (LineupMove.games is yours only); (d) the world's other states with ki
 league-story-world.js `at`/`today`; a slot clock means a whole-day shift); a week's final push and a pick-left push on a render; a live
 call's half and stat-leader standing (not in the glance's score); (f); then S4 to S9. tests/game-spec.test.js's "every league in the
 local database" fails on the tape run's league (a settings field the spec doesn't know): before this part, not this lane's code.
+**Part 7 (2026-12-20, 35afaf0d to the hand-off):** the part 6 check's leftovers (box-score stat words, a pair on the same
+stats, a played week's real lines, caps names, the chevron, the sticky label, the bench by lens, the held sheet's Show, the yellow
+Show, "Set Wk 9's lineup"); a week an opponent still plays at own pace as a lead ("Ahead of Fan · Not final"); the main session's four
+notes; one check (31/40, 78/100, 29 misses) and its batch. Left, in order: **the type pass** (still waiting on the merge of
+`redesign`: the user's call); **S3's live week** (the shape's l6-p6-s3-shape.md: points so far, "You lead by 13.2 · 5 of your 9 still
+to play", live dots, Actual per player with his kickoff / live / final): the view has no lines for a week being played (the tape at
+ep10-day: `early` null, castWeeks through Wk 9, `stats` last week's), so it starts with the data (each game's lines as it ends:
+StatsLogic's early lines for a slate's week); the tick at a projection on Actual needs projections kept per week (frozen at kickoff;
+today's read is the next week's only); the hidden-starters hatch on a render (turn it on in the tape's Settings); records that count
+a week an opponent can still change (Tinkerer 8-1 on the sheet, Fan's page 1-7: the engine's table; the check's P1, part 7 made the
+chip and the words a lead); the reason for a starter's 0 (bye, out); the Show's ask naming the lineup (it asks first; check its
+words); the check's other leftovers (l6-p7-critique.md, -pfd-eval.md, -cold-read.md: a projection's weight, the bars' key, Yours is
+white, a pair's chevron opening a compare that may draw a held week: verify); (d) the world's other states with kickoffs at real
+slots: the app has no clock to set, so real slots need either a whole-day shift with a browser and server clock, or the world's
+to-come games snapped to the next real slot and its finals to the last (the live one keeps its minutes); a week's final push and a
+pick-left push on a render; (f); then S4 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
