@@ -1451,7 +1451,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
     const strong = win === k;
     const v = k === "a" ? va : vb;
     const pr = projOf(l);
-    const line = lens === "proj" ? (league && c?.projStats?.length ? statWords(c.projStats, league) : null) : played && l.why.length ? l.why.join(" · ") : null;
+    const line = lens === "proj" ? (proj && league && c?.projStats?.length ? statWords(c.projStats, league) : null) : played && l.why.length ? l.why.join(" · ") : null;
     return (
       <span className={`flex min-w-0 flex-col ${end ? "items-start" : "items-end"}`}>
         <span className={`flex w-full min-w-0 items-center gap-1.5 ${end ? "" : "flex-row-reverse"}`}>
