@@ -67,6 +67,8 @@ export interface WeekLive {
   them: number | null;
   /** By cast id, both sides' starters: "pre" (to come at `at`), "live", "final", "bye" (no game this week); points null until his game starts. */
   players: Record<string, { state: "pre" | "live" | "final" | "bye" | "held"; at: string | null; points: number | null }>;
+  /** Theirs still to kick off and kept secret (settings.hideStartersUntilLock: lane 6 part 9), by count only. */
+  theirsHidden?: number;
 }
 
 export interface TableRow {
@@ -500,11 +502,11 @@ export interface GameView extends GameRefIn {
   /** The design round's step 2 (week-view.ts): the side bets the game's page shows (null: side bets are off), and both sides of
    *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
   bets?: SideBets | null;
-  locked?: { episode: number; mine: string[]; theirs: string[] | null } | null;
+  locked?: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
   /** Lane 6 part 8: your matchup's week while it's played and counted for you (weekLiveOf); null otherwise. */
   weekLive?: WeekLive | null;
   /** Lane 6 part 8: your matchup's week begun but held for you, its games begun (weekBegunOf); null otherwise. */
-  weekBegun?: { episode: number; events: string[] } | null;
+  weekBegun?: { episode: number; events: string[]; later?: string[] } | null;
   /** Step 2b: the league's games for the week about to be played (week-view.ts leagueWeek); null outside head to head. */
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
@@ -981,6 +983,9 @@ function weekLiveOf(view: LeagueState, me: string, next: { episode: number; oppo
   const holding = e.holdingGames ?? e.shownGames?.holdingGames ?? {};
   const states = e.statGameStates ?? {};
   const players: WeekLive["players"] = {};
+  // Lane 6 part 9: a game keeping starters secret till they lock names none of theirs before his kickoff, only how many.
+  const secret = !!view.settings?.hideStartersUntilLock;
+  let theirsHidden = 0;
   const side = (pid: string) => {
     let total = 0;
     for (const id of StateLogic.activeRosterLineupFor(view, ep.id, pid) as string[]) {
@@ -989,6 +994,10 @@ function weekLiveOf(view: LeagueState, me: string, next: { episode: number; oppo
       const at = event ? (starts[event]?.at ?? null) : null;
       // Kicked off but not counted for you (a game begun after you showed the week, its score still hidden): "held", no points.
       const begun = !!at && Date.parse(at) <= (now ?? Date.now());
+      if (secret && pid !== me && !begun) {
+        theirsHidden++;
+        continue;
+      }
       const state: WeekLive["players"][string]["state"] = !event ? "bye" : st === "final" || st === "off" ? "final" : st === "in" ? "live" : begun ? "held" : "pre";
       const none = state === "pre" || state === "bye" || state === "held";
       const line = none ? null : (StateLogic.StatsLogic.lineOf(view, ep, id) as { points: number } | null);
@@ -998,12 +1007,14 @@ function weekLiveOf(view: LeagueState, me: string, next: { episode: number; oppo
     }
     return StateLogic.roundPoints(total);
   };
-  return { episode: ep.number, you: side(me), them: next.opponent ? side(next.opponent) : null, players };
+  const you = side(me);
+  const them = next.opponent ? side(next.opponent) : null;
+  return { episode: ep.number, you, them, players, ...(theirsHidden ? { theirsHidden } : {}) };
 }
 
 /** Lane 6 part 8: your matchup's week once its first game has kicked off while it isn't counted for you (held: the spoiler shield,
  *  or your own pace), its games begun by id (a kickoff passed is no spoiler), for one Show of the week. Null otherwise. */
-function weekBegunOf(view: LeagueState, next: { episode: number } | null, now?: number): { episode: number; events: string[] } | null {
+function weekBegunOf(view: LeagueState, next: { episode: number } | null, now?: number): { episode: number; events: string[]; later: string[] } | null {
   if (!next || !StateLogic.StatsLogic.on(view)) return null;
   const ep = view.episodes.find((e) => e.number === next.episode);
   if (!ep || (ep.statEarly !== true && StateLogic.episodeHasResults(ep))) return null;
@@ -1013,7 +1024,9 @@ function weekBegunOf(view: LeagueState, next: { episode: number } | null, now?: 
   // Counted for you (the week shown), only its games begun since and not counted: each still held.
   const counted = ep.statEarly === true ? (ep.statGameStates ?? {}) : {};
   const events = Object.entries(starts).filter(([id, g]) => !!g?.at && Date.parse(g.at) <= t && !["in", "final", "off"].includes(counted[id] ?? "")).map(([id]) => id);
-  return events.length ? { episode: ep.number, events } : null;
+  // Lane 6 part 9 (the main session's call): a week's Show is "show me this week": it covers the games still to kick off too.
+  const later = Object.entries(starts).filter(([, g]) => !!g?.at && Date.parse(g.at) > t).map(([id]) => id);
+  return events.length ? { episode: ep.number, events, later } : null;
 }
 
 /** The episode a sport's game counts so far (its lines early, a game being played), as this copy has it, else null. */

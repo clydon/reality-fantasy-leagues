@@ -36,6 +36,8 @@ export interface WeekCard {
   /** Your starters (cast ids) to show as faces; theirs once the lineups lock ("hidden" before; null when there's no opponent). */
   mine: string[] | null;
   theirs: string[] | "hidden" | null;
+  /** Theirs kept secret till each kicks off (lane 6 part 9: hideStartersUntilLock), by count: drawn hatched. */
+  theirsHidden?: number;
   /** Last week in a line, once it's in and you've seen it: "Ep 3 · Lost to Bo · 0–3". */
   last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
@@ -57,7 +59,7 @@ export interface WeekContext {
   /** Your viewing mark on this show. */
   seen: number | null;
   /** Both sides' starters once the week's lineups have locked (week-view.ts lockedMatchup). */
-  locked: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean } | null;
+  locked: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
   /** The show's next episode to reveal (early or final results in, past your mark), and the latest that's aired: own pace keeps a
    *  game's copy at your mark, so what's waiting is the show's to say (season-episodes.ts). */
   reveal: { episode: number; stage: "early" | "final" } | null;
@@ -75,6 +77,33 @@ export interface WeekContext {
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "\u2212");
 
 /** A score: "6–2"; "−3 to 0" when either side is below zero (a dash between a minus and a number reads as one). */
+/** A week being played, in words (lane 6 part 8's live state lines, part 9's): who leads and by how much, who's on now (one by
+ *  surname) apart from who's still to come, an opponent all played; and once it's settled in all but the box scores, said: "You've
+ *  clinched it" (they've all played and no one of yours left could lose the lead: 10 points a man, more than a bad game takes),
+ *  "You need 12.5 more" (they've all played, you trail). The page's state line and the sheet's subline say the same. */
+export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, themName: string | null): string {
+  const lead = live.you - (live.them ?? 0);
+  const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
+  const stateOf = (id: string) => live.players[id]?.state ?? "";
+  const on = mine.filter((id) => stateOf(id) === "live" || stateOf(id) === "held");
+  const toCome = mine.filter((id) => stateOf(id) === "pre").length;
+  const left = on.length + toCome;
+  const theirs = Object.entries(live.players).filter(([id]) => !mine.includes(id));
+  const theirsLeft = theirs.filter(([, p]) => ["pre", "live", "held"].includes(p.state)).length + (live.theirsHidden ?? 0);
+  const d1 = (x: number) => x.toFixed(1).replace("-", "−");
+  const who = themName ?? "They";
+  const lead1 = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
+  const surname = (id: string) => (g.cast.find((x) => x.id === id)?.name ?? "").split(" ").slice(1).join(" ") || "1 of yours";
+  const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now` : null;
+  const comeWords = toCome ? `${toCome} of yours to come` : null;
+  if (!left && !theirsLeft) return `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
+  if (themName && !theirsLeft && lead > 10 * left) return ["You've clinched it", `up ${d1(lead)}`, onWords, comeWords].filter(Boolean).join(" · ");
+  if (themName && !theirsLeft && lead <= 0) return [lead1, `you need ${d1(-lead + 0.1)} more`, onWords, comeWords].filter(Boolean).join(" · ");
+  if (themName && !left && theirsLeft && lead < 0 && -lead > 10 * theirsLeft) return `${who} ${who === "You" ? "have" : "has"} clinched it · down ${d1(-lead)} · you're all played`;
+  if (themName && !left && theirsLeft) return [lead1, "you're all played", lead > 0 ? `${who} ${who === "You" ? "need" : "needs"} ${d1(lead + 0.1)} more` : null].filter(Boolean).join(" · ");
+  return [lead1, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : null].filter(Boolean).join(" · ");
+}
+
 export function scoreWords(a: number, b: number | null): string {
   if (b === null) return fmt(a);
   return a < 0 || b < 0 ? `${fmt(a)} to ${fmt(b)}` : `${fmt(a)}–${fmt(b)}`;
@@ -244,20 +273,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.`;
       tone = early ? "early" : "behind";
     } else if (live) {
-      // Lane 6 part 8 (l6-p6-s3-shape.md's live state lines): who leads and by how much, and how many of yours are still to play.
-      const lead = live.you - (live.them ?? 0);
-      // The part 8 check: one decimal as the score shows it ("39.0"); who's on now apart from who's still to come (a game kicked off
-      // isn't "still to play"), one by surname; and an opponent with nobody left, said (the cold read's first miss: no word for it).
-      const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
-      const stateOf = (id: string) => live.players[id]?.state ?? "";
-      const on = mine.filter((id) => stateOf(id) === "live" || stateOf(id) === "held");
-      const toCome = mine.filter((id) => stateOf(id) === "pre").length;
-      const theirsLeft = Object.entries(live.players).some(([id, p]) => !mine.includes(id) && ["pre", "live", "held"].includes(p.state));
-      const d1 = (x: number) => x.toFixed(1).replace("-", "\u2212");
-      const head = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${them?.name ?? "They"} ${them?.name === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
-      const surname = (id: string) => (g.cast.find((x) => x.id === id)?.name ?? "").split(" ").slice(1).join(" ") || "1 of yours";
-      const parts = [on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now` : null, toCome ? `${toCome} of yours to come` : null, them && !theirsLeft && (on.length || toCome) ? `${them.name}'s all played` : null].filter(Boolean);
-      state = parts.length ? [head, ...parts].join(" · ") : `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : head} · final once the box scores are in`;
+      state = liveWords(g, live, them?.name ?? null);
       tone = "live";
     } else if (c.move && c.move.kind !== "lineup" && c.move.kind !== "pick") {
       state = "";
@@ -289,7 +305,9 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const begun = !behind && !live && c.sport && g.weekBegun && next && g.weekBegun.episode === next.episode && g.lineup?.episode === next.episode && g.lineup.games ? g.lineup : null;
     if (begun && tone === "set") {
       const toPlay = begun.starters.filter((id) => !begun.games![id]?.locked).length;
-      state = toPlay ? `Under way · ${toPlay} of your ${begun.starters.length} still to play · scores hidden` : "Under way · scores hidden";
+      // Lane 6 part 9 (the part 8 cold read: "scores hidden" beside last week's shown score): which week's.
+      const held = `${epName(W, next!.episode, "short")}'s scores hidden`;
+      state = toPlay ? `Under way · ${toPlay} of your ${begun.starters.length} still to play · ${held}` : `Under way · ${held}`;
     }
     // The championship: what decides it, said once (Round e3n).
     if (roundName === FINAL && c.sport && !behind) state = state ? `Most points wins the title · ${state}` : "Most points wins the title";
@@ -309,6 +327,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       score: live ? { you: fmt(live.you), them: live.them === null ? "–" : fmt(live.them), early: true } : null,
       mine,
       theirs: lock ? (lock.theirs ?? null) : theirsBefore,
+      ...(both?.open && both.hidden ? { theirsHidden: both.hidden } : {}),
       last: behind ? null : last,
       champion: null,
       episode: next?.episode ?? null,

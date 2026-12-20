@@ -39,15 +39,16 @@ const players = (z) => ({ x: { state: "final", at: null, points: 20 }, y: { stat
 
 test("a week counted as it's played: who leads, by how much, and how many of yours are still to play", () => {
   const w = thisWeek(game({ weekLive: { episode: 10, you: 30, them: 12, players: players({ state: "pre", at: "2026-12-22T01:15:00Z", points: null }) } }), ctx);
-  assert.equal(w.state, "You lead by 18.0 · 1 of yours to come · Forgetter's all played");
+  // Lane 6 part 9: they've all played and 18 is more than one man of yours could lose: clinched.
+  assert.equal(w.state, "You've clinched it · up 18.0 · 1 of yours to come");
   assert.equal(w.tone, "live");
   assert.deepEqual(w.score, { you: "30", them: "12", early: true });
 });
 
 test("behind, level, and a starter whose game is on is on now, not to come", () => {
   const live = { state: "live", at: "2026-12-22T01:15:00Z", points: 4 };
-  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 34, them: 40, players: players(live) } }), ctx).state, "Forgetter leads by 6.0 · 1 of yours on now · Forgetter's all played");
-  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 34, them: 34, players: players(live) } }), ctx).state, "Level · 1 of yours on now · Forgetter's all played");
+  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 34, them: 40, players: players(live) } }), ctx).state, "Forgetter leads by 6.0 · you need 6.1 more · 1 of yours on now");
+  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 34, them: 34, players: players(live) } }), ctx).state, "Level · you need 0.1 more · 1 of yours on now");
 });
 
 test("every starter's game over before the week's final: the score so far, final once the box scores are in", () => {
@@ -57,11 +58,11 @@ test("every starter's game over before the week's final: the score so far, final
 
 test("held for you: under way, how many still to kick off, never a score", () => {
   const w = thisWeek(game({ weekBegun: { episode: 10, events: ["e1"] } }), ctx);
-  assert.equal(w.state, "Under way · 1 of your 3 still to play · scores hidden");
+  assert.equal(w.state, "Under way · 1 of your 3 still to play · Wk 10's scores hidden");
   assert.equal(w.score, null);
   const all = game({ weekBegun: { episode: 10, events: ["e1", "e2"] } });
   all.lineup.games.z.locked = true;
-  assert.equal(thisWeek(all, ctx).state, "Under way · scores hidden");
+  assert.equal(thisWeek(all, ctx).state, "Under way · Wk 10's scores hidden");
 });
 
 test("the stamp carries a week in progress's game states, and takes them off with the rest", () => {
@@ -77,5 +78,34 @@ test("the stamp carries a week in progress's game states, and takes them off wit
 
 test("their side all played while yours plays on: said", () => {
   const w = thisWeek(game({ cast: [{ id: "z", name: "Josh Jacobs" }], weekLive: { episode: 10, you: 34, them: 12, players: players({ state: "live", at: null, points: 4 }) } }), ctx);
-  assert.equal(w.state, "You lead by 22.0 · Jacobs on now · Forgetter's all played");
+  assert.equal(w.state, "You've clinched it · up 22.0 · Jacobs on now");
+});
+
+test("a lead a bad game could still take, and a side all played with the other still on", () => {
+  const close = thisWeek(game({ weekLive: { episode: 10, you: 30, them: 22, players: players({ state: "live", at: null, points: 0 }) } }), ctx);
+  assert.equal(close.state, "You lead by 8.0 · 1 of yours on now · Forgetter's all played");
+  const theirsOn = { x: { state: "final", at: null, points: 20 }, y: { state: "final", at: null, points: 10 }, z: { state: "final", at: null, points: 0 }, p: { state: "live", at: null, points: 22 } };
+  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 30, them: 22, players: theirsOn } }), ctx).state, "You lead by 8.0 · you're all played · Forgetter needs 8.1 more");
+  assert.equal(thisWeek(game({ weekLive: { episode: 10, you: 30, them: 52, players: { ...theirsOn, p: { state: "live", at: null, points: 52 } } } }), ctx).state, "Forgetter has clinched it · down 22.0 · you're all played");
+});
+
+test("starters kept secret till the lock: each of theirs shows at his own kickoff, the rest by count (lane 6 part 9)", () => {
+  const { lockedMatchup } = jiti("../src/lib/game/week-view.ts");
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  const view = {
+    settings: { hideStartersUntilLock: true },
+    castaways: [{ id: "c1" }, { id: "c2" }, { id: "c3" }],
+    episodes: [{
+      id: "e10", number: 10, airsAt: "2026-12-22T01:15:00Z",
+      gameStarts: { g1: { at: "2026-12-20T18:00:00Z", until: "2026-12-21T05:00:00Z" }, g2: { at: "2026-12-22T01:15:00Z", until: "2026-12-22T05:00:00Z" } },
+      holdingGames: { c1: ["g1"], c2: ["g2"], c3: ["g1"] },
+      lineups: { a: ["c3"], b: ["c1", "c2"] },
+    }],
+  };
+  const lm = lockedMatchup(view, "a", { episode: 10, opponent: "b" }, now);
+  assert.deepEqual(lm.theirs, ["c1"]);
+  assert.equal(lm.hidden, 1);
+  assert.equal(lm.open, true);
+  // Before any of theirs has kicked off: nothing of theirs.
+  assert.equal(lockedMatchup(view, "a", { episode: 10, opponent: "b" }, Date.parse("2026-12-20T12:00:00Z")), null);
 });

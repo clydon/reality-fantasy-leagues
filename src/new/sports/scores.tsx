@@ -30,7 +30,7 @@ function read(): Set<string> {
 
 /** BACKLOG 471: who asks before a score is shown (sports/show-ask.tsx, mounted with the shell): your games at your own pace that
  *  showing it would lock in. Null until it's mounted (a page without it shows at once). */
-let asker: ((id: string, league: string, n?: number) => Promise<"show" | "lock" | "no">) | null = null;
+let asker: ((id: string, league: string, n?: number, week?: string | null) => Promise<"show" | "lock" | "no">) | null = null;
 export function setShowAsker(f: typeof asker) {
   asker = f;
 }
@@ -64,12 +64,15 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
 
 /** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
  *  "no" shows none; "lock" shows them all and counts them watched. */
-export async function showScores(ids: string[], league?: string): Promise<boolean> {
+export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null } = {}): Promise<boolean> {
   if (!ids.length) return false;
-  // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games).
-  const said = asker && league ? await asker(ids[0], league, ids.length).catch(() => "show" as const) : "show";
+  // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games); a week's, by its name.
+  const said = asker && league ? await asker(ids[0], league, ids.length, o.week ?? null).catch(() => "show" as const) : "show";
   if (said === "no") return false;
   for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
+  // Lane 6 part 9 (the main session's call): a week's Show covers its games still to kick off, shown as they play (never locked in
+  // ahead: the lock-in goes with a game begun).
+  for (const id of o.later ?? []) await showScore(id, league, { asked: true });
   return true;
 }
 
@@ -307,7 +310,7 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, rec
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
  * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
  */
-export function ShowButton({ ids, league, name, className = "", data }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string> }) {
+export function ShowButton({ ids, league, name, className = "", data, week = null, later = [] }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[] }) {
   const [busy, setBusy] = useState(false);
   if (!ids.length) return null;
   const many = ids.length > 1;
@@ -321,10 +324,10 @@ export function ShowButton({ ids, league, name, className = "", data }: { ids: s
         e.stopPropagation();
         e.preventDefault();
         setBusy(true);
-        void showScores(ids, league)
+        void showScores(ids, league, { later, week })
           .then((shown) => {
             if (!shown) return;
-            toast(many ? `${ids.length} scores shown` : `${name ?? "Score"} shown`, { undo: () => ids.forEach((id) => unshowScore(id, league)), label: "Hide again" });
+            toast(week ? `${week} shown, games to come too` : many ? `${ids.length} scores shown` : `${name ?? "Score"} shown`, { undo: () => [...ids, ...later].forEach((id) => unshowScore(id, league)), label: "Hide again" });
           })
           .finally(() => setBusy(false));
       }}
@@ -332,7 +335,8 @@ export function ShowButton({ ids, league, name, className = "", data }: { ids: s
     >
       <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
         <Eye className="size-4" aria-hidden />
-        {many ? "Show all" : "Show score"}
+        {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
+        {week ? `Show ${week}` : many ? "Show all" : "Show score"}
       </span>
     </button>
   );

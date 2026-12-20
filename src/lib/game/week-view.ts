@@ -130,18 +130,37 @@ function closed(ep: LeagueState["episodes"][number], now: number): boolean {
  *  keeps starters secret till then (settings.hideStartersUntilLock, off by default: "starters show the moment they're set"; the user,
  *  piece 1: "Don't hide picks until kickoff"; every fantasy app shows your opponent's lineup all week). Null after results (the week's
  *  own lines say it) and while secret. */
-export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean } | null {
+export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null {
   if (!next) return null;
   const ep = view.episodes.find((e) => e.number === next.episode);
   if (!ep || StateLogic.episodeHasResults(ep)) return null;
   const open = !StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now);
-  if (open && view.settings?.hideStartersUntilLock) return null;
+  if (open && view.settings?.hideStartersUntilLock) {
+    // Lane 6 part 9: a lineup locking game by game shows each of theirs at his own kickoff (a kickoff is no secret), the rest a count.
+    const begun = next.opponent ? begunHoldings(ep, now) : null;
+    if (!begun) return null;
+    const all = StateLogic.activeRosterLineupFor(view, ep.id, next.opponent!) as string[];
+    const theirs = all.filter((id) => begun(id));
+    if (!theirs.length) return null;
+    return { open: true, episode: ep.number, mine: StateLogic.activeRosterLineupFor(view, ep.id, me), theirs, hidden: all.length - theirs.length };
+  }
   return {
     ...(open ? { open: true } : {}),
     episode: ep.number,
     mine: StateLogic.activeRosterLineupFor(view, ep.id, me),
     theirs: next.opponent ? StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) : null,
   };
+}
+
+/** A week of a sport's games (its starts stamped: air-times.ts, a held copy's under shownGames): whether a holding's game has
+ *  begun; null for a week with none stamped. */
+export function begunHoldings(ep: LeagueState["episodes"][number], now?: number): ((id: string) => boolean) | null {
+  const e = ep as typeof ep & { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]>; shownGames?: { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]> } };
+  const starts = e.gameStarts ?? e.shownGames?.gameStarts ?? {};
+  const holding = e.holdingGames ?? e.shownGames?.holdingGames ?? {};
+  if (!Object.keys(starts).length) return null;
+  const t = now ?? Date.now();
+  return (id) => (holding[id] ?? []).some((x) => !!starts[x]?.at && Date.parse(starts[x].at) <= t);
 }
 
 /** One game of a head-to-head week: its two seats (b null: the odd one out plays the median, or has a bye), whether each has a

@@ -15,7 +15,7 @@ import { setShowAsker } from "./scores";
 // once. Some: this sheet, the open move first ("Set my lineup first"), then Show the score (counted as watched there), or Not yet.
 
 type Lock = { leagueId: string; seasonId: string; name: string; episode: number; open: string | null };
-type Ask = { id: string; league: string; title: string | null; games: Lock[]; n: number; done: (v: "show" | "lock" | "no") => void };
+type Ask = { id: string; league: string; title: string | null; games: Lock[]; n: number; week: string | null; done: (v: "show" | "lock" | "no") => void };
 
 const MOVE: Record<string, { noun: string; set: string }> = {
   lineup: { noun: "lineup", set: "Set my lineup first" },
@@ -31,13 +31,13 @@ export function ShowAsk() {
   const client = useQueryClient();
   const open = useRef<Ask | null>(null);
   useEffect(() => {
-    setShowAsker(async (id, league, n = 1) => {
+    setShowAsker(async (id, league, n = 1, week = null) => {
       const res = await fetch(`/api/sports/shown?event=${encodeURIComponent(id)}`);
       if (!res.ok) return "show";
       const body = (await res.json()) as { title: string | null; games: Lock[] };
       if (!body.games?.length) return "show";
       return new Promise((done) => {
-        const a: Ask = { id, league, title: body.title, games: body.games, n, done: (v) => {
+        const a: Ask = { id, league, title: body.title, games: body.games, n, week, done: (v) => {
           done(v);
           open.current = null;
           setAsk(null);
@@ -56,10 +56,11 @@ export function ShowAsk() {
   const first = ask.games.find((g) => g.open && MOVE[g.open]) ?? null;
   const names = ask.games.map((g) => g.name);
   return (
-    <Sheet open onOpenChange={(o) => !o && ask.done("no")} title="Watching it live?">
+    <Sheet open onOpenChange={(o) => !o && ask.done("no")} title={ask.week ? `Show all of ${ask.week}?` : "Watching it live?"}>
       <div data-show-ask={ask.id} className="flex flex-col gap-2">
         <p className="text-[15px] leading-normal text-muted-foreground">
-          Showing {what} counts {ask.n > 1 ? "them" : "it"} as watched in {listOf(names)}: your points count as {ask.n > 1 ? "they play" : "it plays"}.
+          {/* Lane 6 part 9 (the main session's call): a week's Show covers its games still to come, each as it plays. */}
+          {ask.week ? `Games still to come included, each as it plays. It counts ${ask.week} as watched in ${listOf(names)}: your points count as they play.` : <>Showing {what} counts {ask.n > 1 ? "them" : "it"} as watched in {listOf(names)}: your points count as {ask.n > 1 ? "they play" : "it plays"}.</>}
           {first ? ` Your ${first.name} ${MOVE[first.open!].noun} locks when you do.` : ""}
         </p>
         {first && (
@@ -77,7 +78,7 @@ export function ShowAsk() {
           </Btn>
         )}
         <Btn tone={first ? "optional" : "ink"} wide className={first ? "" : "mt-2"} data-show-ask-show onClick={() => ask.done("lock")}>
-          {ask.n > 1 ? "Show the scores" : "Show the score"}
+          {ask.week ? `Show ${ask.week}` : ask.n > 1 ? "Show the scores" : "Show the score"}
         </Btn>
         <Btn wide data-show-ask-not onClick={() => ask.done("no")}>
           Not yet
