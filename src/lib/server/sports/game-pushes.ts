@@ -220,7 +220,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     const res = got.result;
     const cw = res.cats && res.cats.by !== "roto" ? (res.cats.week ?? null) : null;
     // This week scored in their read: head to head's latest week is this one (roto's table has no week: its standing is as of now).
-    const scored = res.cats?.by === "roto" || (cw ? cw.episode === ep : res.h2h ? res.h2h.episode === ep : false);
+    const scored = res.cats?.by === "roto" || (cw ? cw.episode === ep : res.h2h ? res.h2h.episode === ep : res.week ? res.week.episode === ep : false);
     if (!scored && !res.over) continue;
     const seatsNow = res.seats ?? [];
     const me = seatsNow.find((s) => s.you);
@@ -234,6 +234,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
       place: me?.place ?? res.you.place,
       tied: !!me && seatsNow.filter((s) => s.place === me.place).length > 1,
       standing: glance?.line ?? null,
+      points: res.week && res.week.episode === ep ? res.week : null,
     });
     if (!said) continue;
     const base = { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsweek-${r.league_id}-${ep}`, key, seasonId: r.season_id as string };

@@ -87,6 +87,9 @@ export interface SportResult {
   /** Head to head by points (lane 6 S3): your latest week played (whom, each side's points, how it went; `against` null for the others'
    *  middle or a bye), as far as you've seen; absent for any other game. The week's result push reads it (game-pushes.ts). */
   h2h?: WeekGame | null;
+  /** A season game by points with no matchup (lane 6 S6: best ball, a whole team): your latest week scored as far as you've seen, its
+   *  points and best ball's n (null: every line counts); absent for any other game. The week's result push reads it. */
+  week?: { episode: number; points: number; best: number | null } | null;
 }
 
 /** One seat's latest head-to-head week by points (MatchupView.last), turned to them. */
@@ -191,6 +194,7 @@ export interface SportPart {
   cats?: GlanceCats;
   squares?: GlanceSquares;
   h2h?: WeekGame | null;
+  week?: SportResult["week"];
 }
 
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
@@ -310,7 +314,12 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
           points: last.points,
           theirs: last.against,
         };
+  // A points season with no matchup (best ball, a whole team over weeks): its latest week scored, as far as this seat has seen.
+  const weeks = you?.weeks ?? [];
+  const lastWeek = !cats && !g.matchups && !g.squares && weeks.length && StateLogic.endEpisode(h.state) !== StateLogic.startEpisode(h.state) ? weeks[weeks.length - 1] : null;
+  const week = lastWeek ? { episode: lastWeek.episode, points: lastWeek.total, best: g.best ?? null } : undefined;
   return {
+    ...(week ? { week } : {}),
     ...(cats ? { cats } : {}),
     ...(h2h !== undefined ? { h2h } : {}),
     ...(g.squares ? { squares: squaresOf(g, g.squares) } : {}),
@@ -351,6 +360,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
+    ...(p.week ? { week: p.week } : {}),
   };
 }
 
