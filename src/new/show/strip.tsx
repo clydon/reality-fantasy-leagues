@@ -236,7 +236,9 @@ export function stripState(show: ShowData): StripState | null {
   if (open.length) {
     // A draft turn is due now, not at a lock: it leads, and the line says so (step 6's check).
     const turn = open.some((m) => m.kind === "draftTurn");
-    const titles = [...new Set([...open].sort((x, y) => Number(y.kind === "draftTurn") - Number(x.kind === "draftTurn")).map((m) => moveWords(show, m, moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title)))].map((t) => t.replace(/ /g, " "));
+    // Each title kept whole across a line break, unless it is too long to fit one (lane 3 part 2: "Best Ball Bash: replace Aaliyah and
+    // Alexis" ran under the chevron, clipped).
+    const titles = [...new Set([...open].sort((x, y) => Number(y.kind === "draftTurn") - Number(x.kind === "draftTurn")).map((m) => moveWords(show, m, moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title)))].map((t) => (t.length > 24 ? t : t.replace(/ /g, " ")));
     const title = titles.slice(0, 2).join(" · ") + (titles.length > 2 ? ` · ${titles.length - 2} more` : "");
     const dues = open.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).filter((d): d is number => d != null);
     const first = dues.length ? Math.min(...dues) : up?.airAt ? Date.parse(up.airAt) : null;

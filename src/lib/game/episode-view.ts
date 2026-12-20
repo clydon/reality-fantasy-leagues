@@ -136,8 +136,11 @@ function telling(view: LeagueState): (c: Castaway, type: string) => boolean {
   return (c, type) => secret.has(type) && c.status !== "eliminated";
 }
 
+// Best ball scores by moments as a lineup does, its best counted (lane 3 part 2: its reveal told Outlast's "2 of 4 still in").
+const byMoments = (p: { hasActiveRoster?: boolean; hasBestBall?: boolean }) => !!(p.hasActiveRoster || p.hasBestBall);
+
 function scorersIn(view: LeagueState, ep: Episode): Scorer[] {
-  if (!StateLogic.piecesOf(view).hasActiveRoster) return [];
+  if (!byMoments(StateLogic.piecesOf(view))) return [];
   const tells = telling(view);
   return view.castaways
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), points: castawayEpisodeStats(view, ep.id, c.id, (type) => !tells(c, type)).total }))
@@ -190,7 +193,7 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     const off = n.off ? `${n.off} didn't count` : "";
     return { ...base, big: `${signed(n.earned)} ${Math.abs(n.earned) === 1 ? "pt" : "pts"}`, line: counted ? `${n.right} of ${counted} right${off ? ` · ${off}` : ""}` : `It didn't count${n.off > 1 ? ` (${n.off})` : ""}` };
   }
-  if (pieces.hasActiveRoster) {
+  if (byMoments(pieces)) {
     const b = teamEpisodeBreakdown(view, ep.id, me);
     const soFar = StateLogic.resultsStage(ep) === "early";
     const who = b.started.map((s) => `${first(s.c.name)} ${signed(s.points)}`).join(" · ");
@@ -367,7 +370,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const stage = StateLogic.resultsStage(ep) ?? "final";
 
   let lineup: RevealPart["lineup"] = null;
-  if (pieces.hasActiveRoster && StateLogic.inPlay(after, n)) {
+  if (byMoments(pieces) && StateLogic.inPlay(after, n)) {
     const b = teamEpisodeBreakdown(after, ep.id, me);
     // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
     const tells = telling(after);
@@ -448,7 +451,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         ...(row.leftAnyway ? { safe: row.leftAnyway } : {}),
       };
     }
-  } else if (pieces.hasRoster && !pieces.hasActiveRoster) {
+  } else if (pieces.hasRoster && !byMoments(pieces)) {
     const team = teamOf(after, me);
     // The finale (BACKLOG 464): the night the show's winner is crowned, everyone left goes out with a place, the winner first. A
     // team's people there finished; the winner won it all. Never "0 of 3 still in" with the winner tagged Out.
