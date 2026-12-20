@@ -19,6 +19,7 @@ import { castName, first } from "./moves";
 import { Face } from "./parts";
 import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
+import { scoringSeason, scoringWeeks } from "@/lib/game/player-scoring";
 
 // The castaway sheet, one part (docs/design-round/drill-person-sheet-spec.md; scored by the show since 2026-11-17:
 // drill-person-sheet-scoring-spec.md, -first-view.md, -shape.md): the same sheet from every way in. Who they are; their figures (a
@@ -443,6 +444,70 @@ function GameWeeks({ g, id, n, out, words, name, span, onEpisode, at = null }: {
   );
 }
 
+/** A player's scoring in one game, split by its sign there (lane 2, l2-shape.md §C; the catalog's `player-scoring` E and F; the user,
+ *  2026-12-19: "separate there positive moments, neutrals, and negative"): the season's for and against first, then each episode,
+ *  newest first, its points and its moments in three groups (For, No points, Against). The sign is this game's points for the moment,
+ *  never its name; against in Ember, never red (losing points isn't leaving). Only what this copy has (the viewer's mark). */
+function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) {
+  const weeks = scoringWeeks(g.castWeeks, id);
+  if (!weeks || !g.castWeeks?.moments || !weeks.some((x) => x.for.length || x.against.length || x.none.length)) return null;
+  const season = scoringSeason(weeks);
+  const moment = (m: { label: string; n: number }) => `${m.label}${m.n > 1 ? ` ×${m.n}` : ""}`;
+  return (
+    <div data-game-split={g.leagueId} className="px-3 pb-2 pt-1">
+      <p className="text-[14px] text-muted-foreground">
+        <b className="font-semibold text-good">+{fmt(season.plus)} for</b>
+        {season.minus < 0 && (
+          <>
+            {" · "}
+            <b className="font-semibold text-chart-1">−{fmt(-season.minus)} against</b>
+          </>
+        )}
+        {" · "}
+        <b className="font-semibold text-foreground">{fmt(season.total)} points</b>
+      </p>
+      <ol className="mt-2 grid gap-2.5">
+        {[...weeks].reverse().filter((x) => x.for.length || x.against.length || x.none.length).map((x) => (
+          <li key={x.episode} data-split-week={x.episode} className="border-t border-border pt-2">
+            <span className="flex items-baseline justify-between">
+              <b className="text-[14px] font-semibold">{epName(words, x.episode, "long")}</b>
+              <b className={`type-num text-[18px] ${x.total ? "" : "text-muted-foreground"}`}>{x.total ? signed(x.total) : "0"}</b>
+            </span>
+            {x.for.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">For</span>
+                {x.for.map((m) => (
+                  <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
+                    <span className="min-w-0">{moment(m)}</span>
+                    <b className="type-num flex-none text-[15px] text-good">+{fmt(m.points)}</b>
+                  </p>
+                ))}
+              </div>
+            )}
+            {x.none.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">No points</span>
+                <p className="text-[13.5px] text-muted-foreground">{x.none.map(moment).join(" · ")}</p>
+              </div>
+            )}
+            {x.against.length > 0 && (
+              <div className="mt-1">
+                <span className="type-label text-muted-foreground">Against</span>
+                {x.against.map((m) => (
+                  <p key={m.label} className="flex justify-between gap-3 text-[13.5px]">
+                    <span className="min-w-0">{moment(m)}</span>
+                    <b className="type-num flex-none text-[15px] text-chart-1">−{fmt(-m.points)}</b>
+                  </p>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** A numbers row, open: the season's episodes on the chart's own columns, a dot in each it happened (a count in it where more than
  *  one), a tick where it didn't, nothing after they left, the episode numbers under; then the stat's board. */
 function KindStrip({ c, k, n, band, name, of, span, onBoard, onEpisode, words }: { words: Words; c: CastStat; k: string; n: number; band: Band; name: string; of: number; span: number; onBoard: () => void; onEpisode?: (n: number) => void }) {
@@ -702,6 +767,7 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
             {on && (
               <div className={`pb-1.5 ${scored ? "" : "pl-3"}`} data-game-holders={g.leagueId}>
                 {scored && <GameWeeks g={g} id={id} n={n} out={out} words={w} name={name} span={span} onEpisode={onEpisode} at={g.leagueId === from ? at : null} />}
+                {scored && <GameSplit g={g} id={id} words={w} />}
                 {rows.length === 0 && <p className={`py-2 text-[13px] text-muted-foreground ${scored ? "pl-3" : ""}`}>Nobody here holds or has picked {first(name)} so far.</p>}
                 {rows.map((r) => (
                   <button key={r.playerId} type="button" data-door-person={r.playerId} onClick={() => go.open({ kind: "person", playerId: r.playerId, episode: null, game: g.leagueId })} className={`nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 text-left ${scored ? "pl-3" : ""}`}>

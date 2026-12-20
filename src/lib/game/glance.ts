@@ -82,6 +82,12 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 export const firstName = (n: string | null | undefined) => String(n ?? "").split(" ")[0];
 /** A record: "4–3–1" (ties only when there are any). */
 export const rec = (r: TableRow["record"]) => (r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "0–0");
+/** A record in words (lane 2, l2-shape.md §D: never "0–2–2" at a first view): the wins always, losses and ties when there are some
+ *  ("0 wins, 2 losses, 2 ties", "2 wins, 2 ties", "3 wins"). */
+export const recordWords = (r: TableRow["record"]) => {
+  const w = r?.wins ?? 0, l = r?.losses ?? 0, t = r?.ties ?? 0;
+  return [`${w} ${w === 1 ? "win" : "wins"}`, l ? `${l} ${l === 1 ? "loss" : "losses"}` : null, t ? `${t} ${t === 1 ? "tie" : "ties"}` : null].filter(Boolean).join(", ");
+};
 
 /** The game's kind in two words, from its compiled page (how you play · how you win): never the base game's name. */
 export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">): string {
@@ -249,7 +255,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   if (facts.cut || cut) design.goal = "line";
   if (lives) design.goal = "alive";
   const unitPair: [string, string] =
-    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["pt", "pts"];
+    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   const amount = (n: number) => (design.value === "worth" || design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
   const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
   const outIds = new Set(g.twists?.out ?? []);
@@ -337,8 +343,10 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     goal = leader && leader !== you ? `${leader.first} needs ${num(Math.max(0, to - leader.value))}` : "nearest to the finish";
   } else if (design.goal === "opponent") {
     const n = g.matchups?.next?.opponent ?? null;
-    standing = `${rec(you.record)} · ${ord(you.place)}`;
-    goal = n ? `${field.find((p) => p.playerId === n)?.first ?? "Someone"} next` : "";
+    // Lane 2 (l2-shape.md §D): the place and who's next in words; the record in words is the plate's second part, never "0–2–2".
+    const nx = g.matchups?.next ?? null;
+    standing = ord(you.place);
+    goal = n ? `${field.find((p) => p.playerId === n)?.first ?? "Someone"} next` : nx && nx.stand === "bye" ? `you sit out Ep ${nx.episode}` : "";
   } else if (design.goal === "streak") {
     const best = Math.max(...field.map((p) => p.value));
     standing = you.value === best ? `Best streak · ${num(you.value)} in a row` : `${num(you.value)} in a row`;
@@ -361,7 +369,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
           ? reach.stillIn === 0 && reach.call > 0
             ? `can't catch ${a.first} · the call is your last ${amount(reach.call)}`
             : `can't catch ${a.first}`
-          : `${amount(a.value - you.value)} to catch ${a.first}`;
+          : `${amount(a.value - you.value)} behind ${a.first}`;
     }
   }
 

@@ -50,7 +50,7 @@ export interface ModuleDef {
 const at = (G: string | null, C: string | null, E: string | null, F: string | null): Record<Size, string | null> => ({ G, C, E, F });
 
 export const MODULES: Record<ModuleId, ModuleDef> = {
-  "points-race": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail", "board.tsx Open (the rail and everyone)", "league-page.tsx Standings (bars, grid); league-moments.tsx the Final's line") },
+  "points-race": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail", "board.tsx Open (the rail and everyone)", "league-page.tsx Standings (the race over the rows, the grid); league-moments.tsx the Final's line") },
   streak: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (streak)", null, "league-page.tsx Standings (the ladder)") },
   "still-in": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (hearts)", null, "league-page.tsx Standings (hearts)") },
   "head-to-head": { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Pair", "board.tsx Open (matchups)", "league-page.tsx Matchup") },
@@ -63,7 +63,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   stages: { group: "lead", sizes: at("modules.ts leadWords", "board.tsx Rail (the overall)", null, "score-stages.tsx") },
   teams: { group: "lead", sizes: at(null, null, null, "league-page.tsx Standings (teams)") },
   lineup: { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", "night.tsx the open card", "league-page.tsx My team") },
-  "bench-left": { group: "yours", sizes: at(null, null, null, "league-page.tsx Scores (yours)") },
+  "bench-left": { group: "yours", sizes: at(null, null, "league-page.tsx Scores (everyone's bench line)", "league-page.tsx Standings BenchSeason") },
   "best-ball": { group: "yours", sizes: at(null, "board.tsx Faces", null, "league-page.tsx My team") },
   "team-roster": { group: "yours", sizes: at("watch-overview.tsx YoursRow", "board.tsx Faces", null, "league-page.tsx My team") },
   "fresh-picks": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My picks") },
@@ -73,7 +73,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   claims: { group: "yours", sizes: at(null, null, null, "waivers.tsx") },
   "point-why": { group: "yours", sizes: at(null, null, "game-sheets.tsx the person sheet", "league-page.tsx Castaways") },
   // The user's ask of 2026-12-19 ~11:30 PM: each player's points split into scored-for, neutral and against (lane 2 builds it).
-  "player-scoring": { group: "yours", sizes: at(null, null, null, "cast-sheet.tsx the person's sheet (moments as words, no points)") },
+  "player-scoring": { group: "yours", sizes: at("league-page.tsx LineupEntry SplitLine", "people-look.tsx ScoreSpark", "cast-sheet.tsx GameSplit", "cast-sheet.tsx GameSplit") },
   answers: { group: "answers", sizes: at("glance.ts nowOf", "board.tsx Rail", null, "league-page.tsx My answers") },
   "live-calls": { group: "answers", sizes: at("watch-overview.tsx GameChips (Calls)", "watch-overview.tsx YoursRow (calls)", "calls.tsx", "calls.tsx") },
   stakes: { group: "answers", sizes: at(null, null, null, "league-page.tsx My answers") },

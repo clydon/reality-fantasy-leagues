@@ -1,7 +1,8 @@
 // Dev-only world for the game-type plan (docs/PLAN-game-types.md, "The coverage plan"): a witness game at a lifecycle state, on the
 // real routes, with real pictures, so game-types-shots.js can shoot every view a game appears in. Lane 1's witnesses are the couch's
 // three real-shaped games on new-fixture.js's zt_nd couch (ZT Survivor 51, 13 episodes): W1 Lineup League (Weekly Lineup), W2 Pool
-// Party (Survival Pool), W3 Couch Cup (Outlast). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
+// Party (Survival Pool), W3 Couch Cup (Outlast); lane 2 adds W4 Rivals (head to head, five with a computer player: a bye, playoffs;
+// every state but the draft). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
 // behind; casey is on the couch and plays none of it (a watcher). Each state is the same couch at a different point in its life:
 //   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
 //   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
@@ -26,13 +27,14 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const nf = require("./new-fixture");
+const S = require("../../src/lib/game/state-logic.js");
 const rp = require("./real-pictures");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast" };
+const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -48,6 +50,15 @@ async function up(pool, { state = "mid", held = false, art = false } = {}) {
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
   const made = await nf.up(pool, { art, episodes: 13, through, seen });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
+  // W4 (lane 2): head to head, five of us (alex, riley, jordan, sam and a computer player, Ada): one sits out each week (a bye), the
+  // top four in the playoffs at the season's end (Episodes 12 and 13). A Weekly Lineup made head to head as the engine writes it.
+  if (state !== "draft") {
+    [leagues.W4] = await nf.moreGames(pool, [{ slug: "zt-nd-h2h", name: "Rivals", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex", bots: 1 }]);
+    await setState(pool, leagues.W4, (s) => {
+      const problems = S.setGame(s, { ...S.gameOf(s), rank: { by: "matchups", odd: "bye", playoffs: { teams: 4 } } }, {});
+      if (problems.length) throw new Error(`W4's head to head: ${JSON.stringify(problems)}`);
+    });
+  }
   // casey: on the couch, in none of its games (a watcher), watched as far as the others.
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
   await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [made.users.casey, made.seasonId, through]);

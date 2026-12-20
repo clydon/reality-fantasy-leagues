@@ -6,6 +6,8 @@
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
+//   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
+//   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
 //   reveal    the reveal (when one is waiting: --held), its first game slides
 //   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
 //   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
@@ -34,7 +36,7 @@ const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals" };
 
 const settle = (p, ms = 1200) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 const draft = WORLD.state === "draft" && WORLD.draft;
@@ -137,9 +139,46 @@ const STEPS = {
       }
     },
   },
-  ...Object.fromEntries(["W1", "W2", "W3"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  // Every tab of a witness's game page, a whole-page frame each (tabs-W1-standings.png, tabs-W1-scores.png, ...): lane 2's Standings,
+  // Scores and Matchup.
   ...Object.fromEntries(
-    ["W1", "W2", "W3"].map((w) => [
+    ["W1", "W2", "W3", "W4"].map((w) => [
+      `tabs-${w}`,
+      {
+        go: async (p, dir) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          const ids = await p.locator("[data-league-tab-button]").evaluateAll((els) => els.map((el) => el.getAttribute("data-league-tab-button")));
+          for (const id of ids) {
+            await tap(p.locator(`[data-league-tab-button="${id}"]`).first());
+            await settle(p, 900);
+            await p.screenshot({ path: path.join(dir, `tabs-${w}-${id}.png`), fullPage: true });
+          }
+          await p.evaluate(() => scrollTo(0, 0));
+        },
+      },
+    ])
+  ),
+  // The person's sheet from a lineup row (lane 2's player-scoring: the game's split, For, No points and Against), scrolled to it.
+  ...Object.fromEntries(
+    ["W1", "W4"].map((w) => [
+      `cast-${w}`,
+      {
+        go: async (p) => {
+          if (!league(w)) return "none";
+          await goto(p, `${show}/game/${league(w)}`);
+          if (!(await tap(p.locator("[data-cast-name]").first()))) return "none";
+          await settle(p, 1500);
+          const split = p.locator("[data-game-split]").first();
+          if (await split.count()) await split.evaluate((el) => el.scrollIntoView({ block: "start" }));
+          await p.waitForTimeout(400);
+        },
+      },
+    ])
+  ),
+  ...Object.fromEntries(["W1", "W2", "W3", "W4"].map((w) => [`page-${w}`, { whole: true, go: (p) => (league(w) ? goto(p, `${show}/game/${league(w)}`) : Promise.resolve("none")) }])),
+  ...Object.fromEntries(
+    ["W1", "W2", "W3", "W4"].map((w) => [
       `life-${w}`,
       {
         go: async (p, dir) => {
@@ -174,7 +213,7 @@ const STEPS = {
   wa: { go: (p) => watchIn(p) },
   swipe: { go: (p) => watchIn(p, "&wa=swipe") },
   ...Object.fromEntries(
-    ["W1", "W2", "W3"].map((w) => [
+    ["W1", "W2", "W3", "W4"].map((w) => [
       `door-${w}`,
       {
         go: async (p) => {
