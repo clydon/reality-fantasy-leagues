@@ -3408,3 +3408,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - The move is the engine's (action items, kind `squares`), so the Games row, the strip and the reminders carry it; a tap on a taken
   square says whose; Take, then Undo. The game's name is "Squares" everywhere.
 - Left: BACKLOG 590's part 14 note. Rests on: the four round docs; the story https://claude.ai/artifact/Ba7y8oifmWvwurJoWvNfiG.
+
+## 2026-12-20 · Lane 6 (sports), part 15: a season game's week in the bell, Squares live
+- Decided by: the S4 bell and S5's pushes, glance and plate shaped at 390 (l6-p15-week-push-shape.md: Intent, PFD, Impeccable shape) on
+  sports-cats-world.js and the redesign world's --squares; one check (Impeccable 28/40, PFD 80/100, a cold read with 34 misses:
+  l6-p15-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A season-long sports game by place (S3, S4) tells its latest week from the hourly job, once its last game is final, once a seat: the
+  verdict said as done with the week first ("Week 4 · You beat Cy"; the middle "Top half"/"Bottom half"; roto "Week 4 · You're 3rd"),
+  the body the game's name, the number pair and the place ("Couch Cup · you took 8 of 9 categories · you're 2nd"; by points "112.4 to
+  98.2"). Held: "Week 4's result is ready", turned into the result once the week's games are shown. A bye or a week not scored says nothing.
+- Squares' pushes: the final to everyone playing, held as every final ("Bills at Chiefs · You won 3 points" over "Squares · the 3rd quarter
+  and the final"; held "Bills at Chiefs is over"); a pay while the game's on only to its winner who sees the score ("Bills at Chiefs ·
+  Your square won the half"), since a push to the winner alone says they won. Within the hour (the job is hourly).
+- Sports results in the bell wear the flag, never a trophy (the week's and Squares' keys join sportsdone's).
+- A glance row says the live square in the page's words ("On your square · 7–3", away first; held, never); beside a matchup's picks only
+  your own square ("· on your square"); a Squares game is never counted as a pick. Once squares lock, a square nobody holds is
+  "nobody's square" ("open" is a square you can take).
+- Squares' plate: "Take squares · the score's last digits win", who's playing as one small row of faces (no YOU block: no opponent);
+  "Locks at kickoff, Wed 1:00 PM"; a finished game's board first with "Final · Bills 27, Chiefs 24" under its lead.
+- Results carry `h2h` (a season game's latest week by points) and a squares board (digits, holders, pays settled); cards format 10.
+- Left: BACKLOG 590's part 15 note. Rests on: the four round docs; the story https://claude.ai/artifact/WSVMHJdPNDjKg9nTfwv72s.

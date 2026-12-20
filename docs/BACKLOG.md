@@ -2420,6 +2420,20 @@ for a quarter (describe.js has no sport word), 30px cells under the 44px target 
 board a game) unwitnessed; pre-existing and seen again: a team season's game count said as the NFL's week ("NFL WEEK 3", "Game 12"),
 "Reveal" beside "Show the score" and two yellows on a held page, "you T3 of 4"; then the type pass (still waiting on the merge); then
 S6 to S9.
+**Part 15 (2026-12-20, fd6d62ec to the hand-off):** the bell's week result for a season-long sports game (S3 and S4: game-push.ts
+weekResultPush, game-pushes.ts tellWeek from the hourly job, results' `h2h`; witnessed on S4's world, S3 unit-tested only); Squares'
+pushes (the final to everyone, held as finals; a pay to its winner who sees the score: pushSquaresPays in the hourly job), the live
+square on a glance row, the matchup row never counting Squares as a pick; Squares' plate (the main session's two notes: the short rule,
+faces in one row), the lock's time, a finished board first with its final score, "nobody's square"; the flag on sports results in the
+bell; sports-push-check.js --world/--pays; cards format 10; one check (28/40, 80/100, 34 misses) and its batch. Left, in order: **S3's
+witness** (the redesign world's season league never drafts, so no week scores: the taped season, sports-types-shots.js
+--run=nfl-couch-own, or a drafted variant of the world); **a pay mid-game witnessed** (the world's live game is in its 1st quarter: a
+variant past a quarter's end) and sooner than the hour (a live job); the check's leftovers (l6-p15-*.md): the held Home row behind Ann's
+held bell names no week ("1st · lost to the middle": through her mark, Week 3; say the week, or "the middle" in words), the bench world's
+"Game 5" beside the bell's "Week 4", a Squares row beside picks says nothing of your squares unless the score is on one ("5 picks" while
+holding 22), the Half square's tag a word where the others are initials, the Final tile's white rule on rounded corners, the score card's
+team names and WATCH ALONG in caps inside a card (the type pass), Watch along's yellow over Show the score on a held page, How it plays'
+"period"; then the type pass (still waiting on the merge); then S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

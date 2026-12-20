@@ -110,8 +110,8 @@ const MODULES = [
     F: 'The categories table (units, which way is better, rates), roto\'s ranks a category and their sum',
     grandma: '"You\'re winning 5 of 9."',
     lover: 'Every category\'s value, unit and margin; roto points by category.',
-    s: V('B-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'B-BMMM', 'M-BMM-', 'M-DMM-', '--MMM-'),
-    notes: [`Lane 6 part 13 (S4): the glance views (game-glance.ts catsWords; results.ts catsOf): Home's Games sheet row and sports row, the league's Games tab card say "2nd · beat Cy · took 8 of 9" and roto "3rd · 4 roto points behind Cy"; the page before anything's played (no record, no empty rows). The bell's week-result line for a season game is designed (l6-p13-s4-glance-shape.md), not built (S3's too); the end and archived aren't reachable in the bench world (unit-tested).`, `Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
+    s: V('B-BMMM', 'M-DMM-', 'M-MMM-', 'M-MMM-', 'B-BMMM', 'M-BMM-', 'M-BBB-', '--MMM-'),
+    notes: [`Lane 6 part 15 (S3, S4): the bell's week result (game-push.ts weekResultPush, game-pushes.ts tellWeek from the hourly job): "Week 4 · You beat Cy" over "Couch Cup · you took 8 of 9 categories · you're 2nd", roto "Week 4 · You're 3rd", the last week "Couch Cup is over", held "Week 4's result is ready"; witnessed on S4's world, the end unit-tested; S3's by points unit-tested (the redesign world's season league never drafts).`, `Lane 6 part 13 (S4): the glance views (game-glance.ts catsWords; results.ts catsOf): Home's Games sheet row and sports row, the league's Games tab card say "2nd · beat Cy · took 8 of 9" and roto "3rd · 4 roto points behind Cy"; the page before anything's played (no record, no empty rows). The bell's week-result line for a season game is designed (l6-p13-s4-glance-shape.md), not built (S3's too); the end and archived aren't reachable in the bench world (unit-tested).`, `Lane 6 part 12 (S4): the page's categories card (sports/categories.tsx): head to head's "You took 8 of 9 against Cy" over the strip, Every category's two-sided bars; roto's place and roto points over your points by category, Every category's table. The glance views (G "Winning 5 of 9") are next.`],
   },
   {
     id: 'weeks-won', group: 'lead', name: 'Weeks won',
@@ -380,8 +380,8 @@ const MODULES = [
     on: ['main:board', 'family:squares', 'dial:get.by=squares', 'dial:score.by=squares'],
     G: '"Your square 7–3 · pays at halftime"', C: 'Your squares\' digits', E: 'The grid with the period\'s winner', F: 'The board: digits, owners, payouts a period',
     grandma: 'Your numbers, and when they pay.', lover: 'Every square\'s odds from the score.',
-    s: V('B-BMBM', '--DD--', '--MM--', '--MM--', 'B-MMMM', '--MM--', '--MM--', '--MM--'),
-    notes: [`Lane 6 part 14 (S5, sports): the page's board (sports/squares.tsx): taking squares before kickoff, the digits, the pays as tiles, the live square, who has what; held, the board and no points. The Games row's move "Take your squares" and "6 squares · digits at kickoff". The live glance ("Your square 7–3 · pays at halftime") and the bell are left (BACKLOG 590).`],
+    s: V('B-BMBM', '--DD--', '--MM--', '--MM--', 'B-BMMM', '--MM--', '--BB--', '--MM--'),
+    notes: [`Lane 6 part 15 (S5): the live glance "On your square · 7–3" (beside a matchup's picks "· on your square"; never counted as a pick); the bell: the final to everyone ("Bills at Chiefs · You won 3 points", held "Bills at Chiefs is over"), a pay to its winner who sees the score ("Bills at Chiefs · Your square won the half", within the hour: unwitnessed mid-game); the plate "Take squares · the score's last digits win" with faces in one row.`, `Lane 6 part 14 (S5, sports): the page's board (sports/squares.tsx): taking squares before kickoff, the digits, the pays as tiles, the live square, who has what; held, the board and no points. The Games row's move "Take your squares" and "6 squares · digits at kickoff". The live glance ("Your square 7–3 · pays at halftime") and the bell are left (BACKLOG 590).`],
   },
   {
     id: 'events', group: 'moments', name: 'What changed this season',
