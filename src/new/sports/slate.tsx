@@ -416,7 +416,9 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf }
     const inOrder = [...table].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
     return (
       <section data-slate-standings="held" className="mt-5">
-        <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
+        <h2 className="type-caption text-[24px]">Standings</h2>
+        {/* No new display-caps title until lane 1's type roles land: the section keeps its name, who's in said under it. */}
+        <p className="mt-0.5 text-body-small text-muted-foreground">Who&rsquo;s in · places show once you show the scores</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2 ${r.you ? "chosen" : ""}`}>
@@ -428,7 +430,6 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf }
             </li>
           ))}
         </ol>
-        <p className="mt-1.5 text-detail text-muted-foreground">Places show once you show the scores</p>
       </section>
     );
   }

@@ -40,13 +40,13 @@ export function YourSportGames({ home }: { home: Home }) {
   return (
     <>
       {leagues.map((l) => (
-        <LeagueRows key={l} league={l} />
+        <LeagueRows key={l} league={l} art={home.shows.find((s) => s.sportsLeague === l)?.show.artUrl ?? null} />
       ))}
     </>
   );
 }
 
-function LeagueRows({ league }: { league: string }) {
+function LeagueRows({ league, art }: { league: string; art: string | null }) {
   // Asked once the page is on screen (ui/loaded.tsx): the league's results are the hub's slowest read, and these rows sit under the
   // strip, so they come in after the page rather than hold it (BACKLOG 475).
   const res = useResults(league, null, useShown());
@@ -77,7 +77,7 @@ function LeagueRows({ league }: { league: string }) {
       {matchups.map((m) => (
         <NavLink key={m.event} href={paths.matchup(league, m.event)} data-your-sport-matchup={m.event} className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
           {/* The game's two logos, as the Games sheet's row draws the same game (one game, one look: the main session's critique). */}
-          <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={null} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
+          <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={art} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15px] font-semibold">{m.title}</b>
             <small className={`block truncate text-[13px] ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
@@ -107,7 +107,7 @@ function LeagueRows({ league }: { league: string }) {
             data-your-sport-game={x.r.leagueId}
             className="nd-press flex min-h-14 items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0"
           >
-            <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={null} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
+            <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={art} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
             <span className="min-w-0 flex-1">
               <b className="block truncate text-[15px] font-semibold">{x.name}</b>
               <small className={`block truncate text-[13px] ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>

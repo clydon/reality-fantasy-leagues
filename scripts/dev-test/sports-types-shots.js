@@ -67,6 +67,8 @@ const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
 
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
+  // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
+  "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1500) : "none") },
   league: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/games`) },
