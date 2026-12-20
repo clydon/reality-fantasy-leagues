@@ -64,10 +64,10 @@ export function FillState({ seasonId, couchId, data }: { seasonId: string; couch
               <Check className="size-4" strokeWidth={2.6} aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">
+              <b className="block text-row font-semibold">
                 Episode {e.episode} · {e.here && e.by ? `filled in by ${e.by}` : e.bot ? "filled in by our bot" : "filled in on another couch"}
               </b>
-              <small className="block text-[13px] text-muted-foreground">{e.sources >= 2 ? `Confirmed · ${e.sources} sources agree` : "Reported · 1 source so far"}</small>
+              <small className="block text-detail text-muted-foreground">{e.sources >= 2 ? `Confirmed · ${e.sources} sources agree` : "Reported · 1 source so far"}</small>
             </span>
           </div>
         ))}
@@ -85,11 +85,11 @@ export function FillState({ seasonId, couchId, data }: { seasonId: string; couch
               onClick={() => set(v as boolean)}
               className={`nd-press rounded-[3px] p-3.5 text-left ${data.fill.anyone === v ? "outline-2 -outline-offset-2 outline-foreground" : "bg-background"}`}
             >
-              <b className="block text-[16px]">
+              <b className="block text-body">
                 {t}
                 {v === true && <Recommended className="ml-2" />}
               </b>
-              <small className="text-[13px] text-muted-foreground">{d}</small>
+              <small className="text-detail text-muted-foreground">{d}</small>
             </button>
           ))}
         </div>
@@ -113,8 +113,8 @@ export function QuestionCard({ episode, count, tiebreakAt }: { episode: number; 
           <CircleQuestionMark className="size-5" aria-hidden />
         </span>
         <span className="flex-1">
-          <b className="block text-[16px]">{bot ? `Our bot is checking ${some} again` : `${some.charAt(0).toUpperCase()}${some.slice(1)} ${count === 1 ? "is" : "are"} being settled`}</b>
-          <small className="text-[13px] leading-snug text-muted-foreground">
+          <b className="block text-body">{bot ? `Our bot is checking ${some} again` : `${some.charAt(0).toUpperCase()}${some.slice(1)} ${count === 1 ? "is" : "are"} being settled`}</b>
+          <small className="text-detail leading-snug text-muted-foreground">
             {bot ? "The answers disagree, so it's taking another look." : "The answers disagree, and the site's admin decides."} Scores stay as they are until it&apos;s settled.
           </small>
         </span>
@@ -148,15 +148,15 @@ export function Corrections({ seasonId, couchId, corrections }: { seasonId: stri
       <div className="flex flex-col gap-2.5">
         {corrections.map((c) => (
           <div key={`${c.episode}-${c.decisionId}`} data-correction={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5">
-            <span className={`type-caption h-fit flex-none px-2 py-0.5 text-[11px] ${c.ruling ? "bg-chyron text-chyron-foreground" : "bg-good text-background"}`}>{c.ruling ? "Ruling" : "Applied"}</span>
+            <span className={`type-caption h-fit flex-none px-2 py-0.5 text-badge ${c.ruling ? "bg-chyron text-chyron-foreground" : "bg-good text-background"}`}>{c.ruling ? "Ruling" : "Applied"}</span>
             <div className="min-w-0 flex-1">
-              <b className="block text-[15px] leading-snug">
+              <b className="block text-row leading-snug">
                 Episode {c.episode} · {correctionTitle(c)}
               </b>
-              <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{deltaLine(c)}</small>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{deltaLine(c)}</small>
               {c.ruling ? (
                 <>
-                  <p data-ruling className="mt-2 flex gap-2 text-[13px] leading-snug">
+                  <p data-ruling className="mt-2 flex gap-2 text-detail leading-snug">
                     <KeyRound className="mt-0.5 size-4 flex-none" aria-hidden />
                     <span>
                       <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {c.change === "added" ? "It doesn't count in your games." : "The old result still counts in your games."} Your players see this ruling on Episode {c.episode}.
@@ -235,10 +235,10 @@ export function CouchFlags({ flags }: { flags: Backstage["flags"] }) {
             {f.status === "open" ? <CalendarClock className="size-5" aria-hidden /> : <Check className="size-5 text-good" aria-hidden />}
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold">
+            <b className="block text-row font-semibold">
               {f.who} flagged {f.what ? `“${f.what}”` : `something missing from Episode ${f.episode}`}
             </b>
-            <small className="block text-[13px] text-muted-foreground">
+            <small className="block text-detail text-muted-foreground">
               Episode {f.episode} · {FLAG_STATUS[f.status] ?? f.status}
             </small>
           </span>

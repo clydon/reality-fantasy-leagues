@@ -140,8 +140,8 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
         <div className="flex items-center gap-3 pb-3 pt-1.5">
           <span className="size-[26px] flex-none animate-spin rounded-full border-[3px] border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
           <span>
-            <b className="block text-[16px]">ChatGPT is searching the web</b>
-            <small className="block text-[13px] leading-snug text-muted-foreground">{who}Usually under 2 minutes · you can close this, it carries on</small>
+            <b className="block text-body">ChatGPT is searching the web</b>
+            <small className="block text-detail leading-snug text-muted-foreground">{who}Usually under 2 minutes · you can close this, it carries on</small>
           </span>
         </div>
         <div className="h-1 overflow-hidden rounded-[2px] bg-border">
@@ -153,9 +153,9 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
 
   return (
     <div data-one-tap={locked ? "locked" : "ready"}>
-      <p className="text-[15px] leading-snug">{props.what}</p>
+      <p className="text-row leading-snug">{props.what}</p>
       {props.spoiler && (
-        <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
           <EyeOff className="mt-px size-4 flex-none" aria-hidden />
           Its answer says who went home, so you never see it: what its sources agree on applies on its own.
         </p>
@@ -172,27 +172,27 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
         </span>
         <span className="min-w-0 flex-1">
           <b className="block text-[17px]">{asking ? "Asking…" : "Ask ChatGPT for me"}</b>
-          <small className="block text-[13px] leading-snug text-plate-muted">
+          <small className="block text-detail leading-snug text-plate-muted">
             {locked ? "One tap an episode, for the whole couch" : kind === "quick" ? "Free: our bot asks and sends the answer" : "One tap: our bot asks and sends the answer"}
           </small>
         </span>
         {locked ? (
           <span className="flex flex-none flex-col items-end">
             <b className="text-[20px] leading-none">{priceOf(ways.prices.tap)}</b>
-            <small className="text-[11px] text-plate-muted">this season</small>
+            <small className="text-badge text-plate-muted">this season</small>
           </span>
         ) : (
           <ChevronRight className="size-5 flex-none text-plate-muted" aria-hidden />
         )}
       </button>
       {locked && (
-        <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-2.5 flex flex-wrap items-center gap-2 text-detail leading-snug text-muted-foreground">
           <BetaChip />
           Unlock it once for {props.seasonName} and anyone on the couch can use it.
         </p>
       )}
       {shown && (
-        <p role="alert" data-one-tap-problem className="mt-3 rounded-[3px] bg-background p-3 text-[13px] leading-snug">
+        <p role="alert" data-one-tap-problem className="mt-3 rounded-[3px] bg-background p-3 text-detail leading-snug">
           {shown}
         </p>
       )}
@@ -201,8 +201,8 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
           <Copy className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">Copy and paste it yourself</b>
-          <small className="block text-[13px] text-muted-foreground">Free, always · about 2 minutes</small>
+          <b className="block text-row font-semibold">Copy and paste it yourself</b>
+          <small className="block text-detail text-muted-foreground">Free, always · about 2 minutes</small>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
       </button>
@@ -213,7 +213,7 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
 /** "Free during beta": every price says it, and nothing is charged. */
 export function BetaChip() {
   return (
-    <span className="type-caption inline-flex h-[22px] items-center whitespace-nowrap rounded-[2px] px-2 text-[11px] tracking-[0.06em] text-good outline-1 -outline-offset-1 outline-good/50">
+    <span className="type-caption inline-flex h-[22px] items-center whitespace-nowrap rounded-[2px] px-2 text-badge tracking-[0.06em] text-good outline-1 -outline-offset-1 outline-good/50">
       Free during beta
     </span>
   );
@@ -303,8 +303,8 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
           {A.name[0]}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px]">{href ? `Open in ${A.name}` : "Getting the question ready…"}</b>
-          <small className="block text-[13px] opacity-70">{A.line}</small>
+          <b className="block text-body">{href ? `Open in ${A.name}` : "Getting the question ready…"}</b>
+          <small className="block text-detail opacity-70">{A.line}</small>
         </span>
         <ChevronRight className="size-5" aria-hidden />
       </a>
@@ -362,9 +362,9 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
 
       {step === 0 ? (
         <>
-          <p className="text-[15px] leading-snug">{what}</p>
+          <p className="text-row leading-snug">{what}</p>
           {spoiler && (
-            <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-[13px] leading-snug text-muted-foreground">
+            <p className="mt-3 flex gap-2 rounded-[3px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
               <EyeOff className="mt-px size-4 flex-none" aria-hidden />
               {spoiler}
             </p>
@@ -379,7 +379,7 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
             <>
               <div className="flex flex-col">{openIn(app)}</div>
               <div className="mt-2 flex flex-col">
-                <button type="button" data-ai-copy onClick={copy} disabled={!question?.prompt} className="flex min-h-11 items-center gap-2.5 text-left text-[14px] font-semibold disabled:opacity-50">
+                <button type="button" data-ai-copy onClick={copy} disabled={!question?.prompt} className="flex min-h-11 items-center gap-2.5 text-left text-body-small font-semibold disabled:opacity-50">
                   <Copy className="size-5 text-muted-foreground" aria-hidden />
                   Another AI? Copy the question
                 </button>
@@ -396,7 +396,7 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
             <span className="grid size-8 flex-none place-items-center rounded-full bg-good/20 text-good">
               <Check className="size-4" strokeWidth={3} aria-hidden />
             </span>
-            <span className="text-[14px] leading-snug">
+            <span className="text-body-small leading-snug">
               <b className="block">{step === 1 ? `${P.name} is answering` : "Welcome back"}</b>
               <span className="text-muted-foreground">
                 {step === 1 ? "When it finishes, copy its whole answer (long-press, Copy) and come back here." : "Copied the answer? Paste it below."}
@@ -415,17 +415,17 @@ function AskAiBodyOf({ what, spoiler, check, onUse, tag, question: ask, empty }:
               onChange={(e) => setAnswer(e.target.value)}
               placeholder="Or paste it here yourself"
               rows={4}
-              className="block w-full resize-y rounded-[3px] bg-background p-3 font-mono text-[16px] leading-snug outline-1 -outline-offset-1 outline-input placeholder:font-sans placeholder:text-muted-foreground focus:outline-2 focus:outline-foreground"
+              className="block w-full resize-y rounded-[3px] bg-background p-3 font-mono text-body leading-snug outline-1 -outline-offset-1 outline-input placeholder:font-sans placeholder:text-muted-foreground focus:outline-2 focus:outline-foreground"
             />
           </label>
           {verdict && (
-            <p data-ai-check={verdict.ok ? "ok" : "bad"} className={`mt-2 flex items-center gap-1.5 text-[13px] font-semibold ${verdict.ok ? "text-good" : "text-chyron-line"}`}>
+            <p data-ai-check={verdict.ok ? "ok" : "bad"} className={`mt-2 flex items-center gap-1.5 text-detail font-semibold ${verdict.ok ? "text-good" : "text-chyron-line"}`}>
               {verdict.ok ? <Check className="size-4" aria-hidden /> : <CircleAlert className="size-4" aria-hidden />}
               {verdict.line}
             </p>
           )}
           {problem && (
-            <div role="alert" className="mt-3 rounded-[3px] bg-background p-3 text-[13px] leading-snug">
+            <div role="alert" className="mt-3 rounded-[3px] bg-background p-3 text-detail leading-snug">
               {problem.text}
               {problem.mismatch && (
                 <Btn className="mt-2" wide onClick={() => use(true)} disabled={sending}>

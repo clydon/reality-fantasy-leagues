@@ -109,9 +109,9 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
     <div data-settings="questions" className="mb-5">
       <div className="mb-1 flex items-baseline justify-between">
         <h3 className="type-label text-muted-foreground">The questions</h3>
-        <span className="text-[13px] text-muted-foreground">{on.length} on</span>
+        <span className="text-detail text-muted-foreground">{on.length} on</span>
       </div>
-      <small className="mb-1.5 block text-[13px] leading-snug text-muted-foreground">
+      <small className="mb-1.5 block text-detail leading-snug text-muted-foreground">
         {q.why ?? "The results settle every one. Switch them until the game starts: after that, answers are in."}
       </small>
       {q.list.map((x) => (
@@ -136,8 +136,8 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
             {x.on && <Check className="size-4" strokeWidth={3} />}
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] leading-snug">{x.ask}</b>
-            <small className="text-[13px] text-muted-foreground">{x.line}</small>
+            <b className="block text-row leading-snug">{x.ask}</b>
+            <small className="text-detail text-muted-foreground">{x.line}</small>
           </span>
         </button>
       ))}
@@ -155,12 +155,12 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
       <div className={`mb-2 flex items-baseline justify-between ${compact && !(lineupChanged && can) ? "hidden" : ""}`}>
         <h3 className={`type-label text-muted-foreground ${compact ? "invisible" : ""}`}>How Weekly Lineup works</h3>
         {lineupChanged && can && (
-          <button type="button" data-reset="lineup" onClick={() => write(g, { reset: "lineup" }, `Back to recommended: ${L.rec.starters} score each week`)} className="text-[14px] font-bold">
+          <button type="button" data-reset="lineup" onClick={() => write(g, { reset: "lineup" }, `Back to recommended: ${L.rec.starters} score each week`)} className="text-body-small font-bold">
             Reset to recommended
           </button>
         )}
       </div>
-      <p className={`mb-2 rounded-[3px] bg-card p-3 text-[15px] leading-snug ${compact ? "hidden" : ""}`}>
+      <p className={`mb-2 rounded-[3px] bg-card p-3 text-row leading-snug ${compact ? "hidden" : ""}`}>
         Each week, <b>{L.starters} of your {L.starters + L.bench}</b> score. You pick which before the episode.
       </p>
       <div className="flex flex-col gap-2">
@@ -181,8 +181,8 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
         {g.draftStarted ? (
           <div className="flex items-center justify-between rounded-[3px] bg-background p-2.5">
             <span>
-              <b className="block text-[15px]">On the bench</b>
-              <small className="text-[13px] text-muted-foreground">Set at the draft: more starters come off the bench</small>
+              <b className="block text-row">On the bench</b>
+              <small className="text-detail text-muted-foreground">Set at the draft: more starters come off the bench</small>
             </span>
             <b className="type-num w-11 text-center text-[22px]">{L.bench}</b>
           </div>
@@ -203,7 +203,7 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
           />
         )}
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground">
         <CalendarDays className="size-4" aria-hidden />
         {g.from ? `Changes start with ${word} ${g.from}.` : `Changes start with the next ${word.toLowerCase()}.`} Nobody loses points already scored.
       </p>
@@ -226,7 +226,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
           type="button"
           data-reset="joining"
           onClick={() => write(g, { reset: "joining" }, `Back to recommended: ${g.joining.rec === "open" ? "anyone on the couch can join" : "they ask first"}`)}
-          className="text-[14px] font-bold"
+          className="text-body-small font-bold"
         >
           Reset to recommended
         </button>
@@ -236,8 +236,8 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
       // Its own teams at its own pace (BACKLOG 68): the game decides who joins, so it's said, not offered as a choice that does
       // nothing (StateLogic.GhostLogic.joinMode: anyone until its draft starts, nobody after).
       <div data-join-fixed={g.joining.mode} className="rounded-[3px] bg-background p-2.5">
-        <b className="block text-[15px]">{g.joining.mode === "open" ? "Anyone on the couch, until the draft starts" : "Nobody new"}</b>
-        <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-row">{g.joining.mode === "open" ? "Anyone on the couch, until the draft starts" : "Nobody new"}</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {g.joining.mode === "open"
             ? "After that, nobody: players own their castaways and play at their own pace."
             : g.draftStarted
@@ -247,7 +247,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
       </div>
     ) : (
       <>
-    <small className="mb-2 block text-[13px] text-muted-foreground">
+    <small className="mb-2 block text-detail text-muted-foreground">
       {g.lockedDown
         ? "Frozen for the season: nobody new joins or catches up."
         : g.gameType === "pickem" || g.questions
@@ -278,11 +278,11 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
           {g.joining.mode === mode && <i className="size-2.5 rounded-full bg-foreground" />}
         </i>
         <span>
-          <b className="block text-[15px]">
+          <b className="block text-row">
             {t}
             {mode === g.joining.rec && <Recommended className="ml-2" />}
           </b>
-          <small className="text-[13px] text-muted-foreground">{d}</small>
+          <small className="text-detail text-muted-foreground">{d}</small>
         </span>
       </button>
     ))}
@@ -346,10 +346,10 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
             <span className="type-label text-muted-foreground">
               {ep}&rsquo;s {what}
             </span>
-            {unusual && <em data-lock-by-hand className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">By hand</em>}
+            {unusual && <em data-lock-by-hand className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">By hand</em>}
           </span>
-          <b className="block text-[16px] font-semibold leading-snug">{value}</b>
-          {!final && <small className="block text-[13px] leading-snug text-muted-foreground">{now.short}</small>}
+          <b className="block text-body font-semibold leading-snug">{value}</b>
+          {!final && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
         </span>
         {!final && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
       </button>
@@ -434,15 +434,15 @@ export function HowLong({
     <div data-settings="span" className={compact ? "mb-2" : "mb-5"}>
       {!compact && <h3 className="type-label mb-2 text-muted-foreground">How long</h3>}
       <div className="rounded-[3px] bg-background p-2.5">
-        <b data-span-now className="block text-[15px]">
+        <b data-span-now className="block text-row">
           {sp.over ? `Final · ${now}` : now}
         </b>
         {phaseLine && sp.from !== null && (
-          <small data-span-phase className="block text-[13px] leading-snug">
+          <small data-span-phase className="block text-detail leading-snug">
             {phaseLine}
           </small>
         )}
-        <small className="block text-[13px] leading-snug text-muted-foreground">
+        <small className="block text-detail leading-snug text-muted-foreground">
           {sp.over
             ? sp.from === null
               ? "The season ended before its phase started."
@@ -457,7 +457,7 @@ export function HowLong({
         </small>
         {moveStart && (
           <label className="mt-2 flex min-h-11 items-center gap-2.5 border-t border-border pt-2">
-            <span className="flex-none text-[14px] text-muted-foreground">Starts</span>
+            <span className="flex-none text-body-small text-muted-foreground">Starts</span>
             <select
               data-span-start
               value={startValue}
@@ -471,7 +471,7 @@ export function HowLong({
                 const from = Number(v);
                 void write(g, { set: { startEpisode: from }, text: `Changed where ${g.gameName} starts: ${words.episode} ${from}` }, `${g.gameName} starts with ${words.episode} ${from}`);
               }}
-              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-[15px] font-semibold"
+              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-row font-semibold"
             >
               {phases.map((p) => (
                 <option key={`phase:${p.id}`} value={`phase:${p.id}`}>
@@ -488,7 +488,7 @@ export function HowLong({
         )}
         {open && sp.from !== null && (
           <label className="mt-2 flex min-h-11 items-center gap-2.5 border-t border-border pt-2">
-            <span className="flex-none text-[14px] text-muted-foreground">Ends</span>
+            <span className="flex-none text-body-small text-muted-foreground">Ends</span>
             <select
               data-span-end
               value={sp.endPhase ? `phase:${sp.endPhase.id}` : sp.to === null ? "" : String(sp.to)}
@@ -502,7 +502,7 @@ export function HowLong({
                 const to = v ? Number(v) : null;
                 void write(g, { set: { endEpisode: to }, text: `Changed how long ${g.gameName} runs: ${say(to)}` }, `${g.gameName} runs ${say(to)}`);
               }}
-              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-[15px] font-semibold"
+              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-row font-semibold"
             >
               <option value="">{po ? `Through ${po.final}` : "At the season\u2019s end"}</option>
               {sp.endPhase && !sp.endPhases.some((p) => p.id === sp.endPhase?.id) && <option value={`phase:${sp.endPhase.id}`}>Until {sp.endPhase.name} starts</option>}
@@ -599,7 +599,7 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
           data-end-toggle
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left text-[15px] font-semibold"
+          className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left text-row font-semibold"
         >
           {only || restoreOnly ? <Archive className="size-5 flex-none" aria-hidden /> : <KeyRound className="size-5 flex-none" aria-hidden />}
           <span className="flex-1">{only && mine[0] ? "Stop this game" : restoreOnly ? `Archived · ${mine.length}` : "Archive or delete a game"}</span>
@@ -610,8 +610,8 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
             <button type="button" data-end="archive" onClick={() => choose("archive")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left">
               <Archive className="size-5 flex-none text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{only ? (live.length ? `Archive ${mine[0].name}` : `Bring ${mine[0].name} back`) : live.length ? "Archive a game" : "Bring a game back"}</b>
-                <small className="block text-[13px] text-muted-foreground">
+                <b className="block text-row font-semibold">{only ? (live.length ? `Archive ${mine[0].name}` : `Bring ${mine[0].name} back`) : live.length ? "Archive a game" : "Bring a game back"}</b>
+                <small className="block text-detail text-muted-foreground">
                   {live.length ? "Keeps it on the trophy shelf, stops scoring" : "It scores again, with what came in meanwhile"}
                 </small>
               </span>
@@ -619,8 +619,8 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
             {!restoreOnly && <button type="button" data-end="delete" onClick={() => choose("delete")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left">
               <Trash2 className="size-5 flex-none text-live" aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold text-live">{only ? `Delete ${mine[0].name}` : "Delete a game"}</b>
-                <small className="block text-[13px] text-muted-foreground">Removes it for everyone. Restorable for 30 days</small>
+                <b className="block text-row font-semibold text-live">{only ? `Delete ${mine[0].name}` : "Delete a game"}</b>
+                <small className="block text-detail text-muted-foreground">Removes it for everyone. Restorable for 30 days</small>
               </span>
             </button>}
           </div>
@@ -643,8 +643,8 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
             >
               <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">{g.name === g.gameName ? g.gameName : `${g.name} · ${g.gameName}`}</b>
-                {g.archived && <small className="block text-[13px] text-muted-foreground">{lastAsk === "delete" ? "Archived" : "Archived · tap to bring it back"}</small>}
+                <b className="block text-row font-semibold">{g.name === g.gameName ? g.gameName : `${g.name} · ${g.gameName}`}</b>
+                {g.archived && <small className="block text-detail text-muted-foreground">{lastAsk === "delete" ? "Archived" : "Archived · tap to bring it back"}</small>}
               </span>
               {g.archived && lastAsk !== "delete" && <RotateCcw className="size-5 flex-none text-muted-foreground" aria-hidden />}
             </button>

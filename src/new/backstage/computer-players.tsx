@@ -55,7 +55,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
         {mine.map((g) => (
           <div key={g.leagueId} data-bots-game={g.gameName}>
             {many && (
-              <b className="mb-1 flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+              <b className="mb-1 flex items-center gap-2 text-body-small font-semibold text-muted-foreground">
                 <i className="size-2.5 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
                 {g.gameName}
               </b>
@@ -67,8 +67,8 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
                     <Bot className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <b className="block truncate text-[16px]">{b.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">
+                    <b className="block truncate text-body">{b.name}</b>
+                    <small className="block text-detail text-muted-foreground">
                       Computer · {LEVEL_WORDS[b.level]}
                       {many ? "" : ` · ${g.gameName}`}
                     </small>
@@ -85,10 +85,10 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
                 </li>
               ))}
             </ul>
-            {!g.computer.bots.length && <p className="text-[14px] text-muted-foreground">None in {g.gameName}.</p>}
+            {!g.computer.bots.length && <p className="text-body-small text-muted-foreground">None in {g.gameName}.</p>}
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
               {g.computer.add ? (
-                <small className="text-[13px] leading-snug text-muted-foreground">{g.computer.add}.</small>
+                <small className="text-detail leading-snug text-muted-foreground">{g.computer.add}.</small>
               ) : (
                 <Btn data-bot-add={g.gameName} onClick={() => setAdding(g)} className="h-11">
                   <Plus className="size-4" aria-hidden />
@@ -96,7 +96,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
                 </Btn>
               )}
               {g.computer.bots.length > 1 && !g.computer.remove && (
-                <button type="button" data-bots-out={g.gameName} onClick={() => setOut({ game: g, bot: null })} className="h-11 text-[15px] font-bold text-live">
+                <button type="button" data-bots-out={g.gameName} onClick={() => setOut({ game: g, bot: null })} className="h-11 text-row font-bold text-live">
                   Take them all out
                 </button>
               )}
@@ -104,7 +104,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
           </div>
         ))}
       </div>
-      <p className="pt-3 text-[13px] leading-snug text-muted-foreground">
+      <p className="pt-3 text-detail leading-snug text-muted-foreground">
         They make their own moves: draft picks, lineups, pool picks and waiver claims. They take places in the tables, but only people are ranked on the couch.
       </p>
 
@@ -153,7 +153,7 @@ function LevelChoice({ value, onChange, data }: { value: BotLevel; onChange: (l:
           aria-checked={value === l}
           onClick={() => onChange(l)}
           {...{ [data]: l }}
-          className={`h-11 rounded-[2px] text-[15px] font-semibold ${value === l ? "bg-foreground text-background" : ""}`}
+          className={`h-11 rounded-[2px] text-row font-semibold ${value === l ? "bg-foreground text-background" : ""}`}
         >
           {LEVEL_WORDS[l]}
         </button>
@@ -219,8 +219,8 @@ function BotSheet({ seasonId, couchId, game, bot, onClose, onOut }: { seasonId: 
           onClick={onOut}
           className="mt-1 flex min-h-[56px] flex-col justify-center border-t border-border text-left disabled:opacity-60"
         >
-          <b className="text-[15px] text-live">Take {bot.name} out</b>
-          <small className="text-[13px] text-muted-foreground">
+          <b className="text-row text-live">Take {bot.name} out</b>
+          <small className="text-detail text-muted-foreground">
             {game.computer.remove ? `${game.computer.remove}.` : game.gameType === "pickem" ? "Its picks go with it" : game.computer.drafted ? "Its team goes with it" : "Its seat goes"}
           </small>
         </button>

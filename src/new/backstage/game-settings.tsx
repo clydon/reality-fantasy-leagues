@@ -66,9 +66,9 @@ function ListRow({ g, word, onOpen }: { g: GameSettings; word: string; onOpen: (
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <b className="type-caption min-w-0 truncate text-[17px] leading-none">{g.name}</b>
-          {changedIn(g) && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changedIn(g) && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
         </span>
-        <small className="mt-1 block truncate text-[13px] text-muted-foreground">{notable(g, word)}</small>
+        <small className="mt-1 block truncate text-detail text-muted-foreground">{notable(g, word)}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -116,18 +116,18 @@ export function SettingsList({ seasonId, couchId, games, show, onOpen }: { seaso
   const fold = (key: string, title: string, aside: string, line: string, list: GameSettings[]) => (
     <section key={key} className="mt-6 px-2" data-settings-fold={key}>
       <h2 className="flex items-baseline gap-2 px-2 pb-2">
-        <b className="type-caption text-[15px] tracking-[0.04em]">{title}</b>
-        <small className="text-[13px] text-muted-foreground">{aside}</small>
+        <b className="type-caption text-row tracking-[0.04em]">{title}</b>
+        <small className="text-detail text-muted-foreground">{aside}</small>
       </h2>
       <div className="rounded-[10px] bg-card px-3.5 py-1">
         <button type="button" aria-expanded={opened.has(key)} onClick={() => setOpened(new Set(opened.has(key) ? [...opened].filter((k) => k !== key) : [...opened, key]))} className={`flex min-h-12 w-full items-center gap-3 text-left ${FOCUS}`}>
-          <span className="min-w-0 flex-1 text-[15px] font-semibold text-muted-foreground">{line}</span>
+          <span className="min-w-0 flex-1 text-row font-semibold text-muted-foreground">{line}</span>
           <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${opened.has(key) ? "rotate-180" : ""}`} aria-hidden />
         </button>
         {opened.has(key) && (
           <div className="border-t border-border">
             {key === "done" && toArchive.length > 1 && (
-              <button type="button" data-archive-all disabled={busy} onClick={() => void archiveAll()} className={`nd-press my-2 grid min-h-11 w-full place-items-center rounded-[3px] text-[15px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input ${FOCUS}`}>
+              <button type="button" data-archive-all disabled={busy} onClick={() => void archiveAll()} className={`nd-press my-2 grid min-h-11 w-full place-items-center rounded-[3px] text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input ${FOCUS}`}>
                 {busy ? "Archiving…" : `Archive all ${toArchive.length}`}
               </button>
             )}
@@ -144,8 +144,8 @@ export function SettingsList({ seasonId, couchId, games, show, onOpen }: { seaso
       {running.length > 0 && (
         <section className="mt-4 px-2">
           <h2 className="flex items-baseline gap-2 px-2 pb-2">
-            <b className="type-caption text-[15px] tracking-[0.04em]">Running</b>
-            <small className="text-[13px] text-muted-foreground">{running.length === 1 ? "1 game" : `${running.length} games`}</small>
+            <b className="type-caption text-row tracking-[0.04em]">Running</b>
+            <small className="text-detail text-muted-foreground">{running.length === 1 ? "1 game" : `${running.length} games`}</small>
           </h2>
           <div className="rounded-[10px] bg-card px-3.5 py-1">
             {running.map((g) => (
@@ -200,10 +200,10 @@ function SettingLine({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="type-label text-muted-foreground">{label}</span>
-          {changed && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
+          {changed && <em className="type-caption rounded-[2px] bg-quiet-tag px-1.5 text-badge not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
         </span>
-        <b className="block text-[16px] font-semibold leading-snug">{head}</b>
-        {second && <small className="block text-[13px] leading-snug text-muted-foreground">{second}</small>}
+        <b className="block text-body font-semibold leading-snug">{head}</b>
+        {second && <small className="block text-detail leading-snug text-muted-foreground">{second}</small>}
       </span>
       {!fixed && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
     </>
@@ -249,7 +249,7 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
       setBusy(false);
     }
   };
-  if (g.pace.of) return <p className="pb-2 text-[15px] leading-snug">A stage follows its game: change it on {g.pace.of}.</p>;
+  if (g.pace.of) return <p className="pb-2 text-row leading-snug">A stage follows its game: change it on {g.pace.of}.</p>;
   return (
     <div data-settings="pace" data-pace={g.pace.mode} className="flex flex-col gap-2 pb-2">
       <Choice data="pace-together" title="Together" line={`One deadline for everyone: when the ${ep} airs. Late moves below.`} chosen={!own} why="Chosen when a game starts, so it can't change now." />
@@ -391,7 +391,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       <WhoIsPlaying seasonId={seasonId} couchId={couchId} leagueId={g.leagueId} gameName={g.name} commissioner={g.commissioner} waivers={waivers} missing={g.missing} ep={show.words.ep} names={show.words.names} />
 
       <Label>This season&apos;s rules on this couch</Label>
-      <p className="-mt-0.5 pb-2 text-[13px] leading-snug text-muted-foreground">
+      <p className="-mt-0.5 pb-2 text-detail leading-snug text-muted-foreground">
         Shared by {siblings.length > 1 ? listOf(siblings) : "every game"} on {kicker || "this season"} here.
       </p>
       <div className="rounded-[10px] bg-card px-3.5">
@@ -410,7 +410,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           </div>
         </>
       )}
-      {g.commissioner && !g.span.over && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">To end it after an {E.toLowerCase()} instead, change How long above.</p>}
+      {g.commissioner && !g.span.over && <p className="mt-2 text-detail leading-snug text-muted-foreground">To end it after an {E.toLowerCase()} instead, change How long above.</p>}
     </div>
   );
 }
@@ -515,9 +515,9 @@ function Rename({ g }: { g: GameSettings }) {
             value={name}
             maxLength={40}
             onChange={(e) => setName(e.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-[3px] bg-secondary px-3 text-[16px] outline-1 -outline-offset-1 outline-input focus-visible:outline-2 focus-visible:outline-ring"
+            className="h-11 min-w-0 flex-1 rounded-[3px] bg-secondary px-3 text-body outline-1 -outline-offset-1 outline-input focus-visible:outline-2 focus-visible:outline-ring"
           />
-          <button type="submit" disabled={busy || !clean || clean === g.name} className="h-11 rounded-[3px] bg-foreground px-4 text-[15px] font-bold text-background disabled:opacity-40">
+          <button type="submit" disabled={busy || !clean || clean === g.name} className="h-11 rounded-[3px] bg-foreground px-4 text-row font-bold text-background disabled:opacity-40">
             Save
           </button>
         </form>
@@ -553,7 +553,7 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
           siblings={(data.data?.games ?? []).filter((x) => !x.span.over && (g.commissioner ? x.commissioner : true)).map((x) => x.name)}
         />
       ) : (
-        <p className="px-4 pt-6 text-[15px] text-muted-foreground">Only whoever runs this game manages it.</p>
+        <p className="px-4 pt-6 text-row text-muted-foreground">Only whoever runs this game manages it.</p>
       )}
     </PushedPage>
   );

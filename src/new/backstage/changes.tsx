@@ -34,7 +34,7 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
 
   return (
     <div className="px-4 pb-12 pt-5">
-      <p className="rounded-[4px] bg-card p-3.5 text-[15px] leading-snug">
+      <p className="rounded-[4px] bg-card p-3.5 text-row leading-snug">
         Everyone on the couch can see this list.{changes.data.runs ? " Changes can be undone until the next episode airs." : ""}
       </p>
       {!lines.length ? (
@@ -51,7 +51,7 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
                 </span>
               )}
               <span className={`min-w-0 flex-1 ${l.undone ? "opacity-(--nd-dim)" : ""}`}>
-                <b className={`block text-[15px] font-semibold leading-snug ${l.undone ? "line-through decoration-1" : ""}`}>{l.text}</b>
+                <b className={`block text-row font-semibold leading-snug ${l.undone ? "line-through decoration-1" : ""}`}>{l.text}</b>
                 <small className={`mt-0.5 block text-[12px] leading-snug ${l.undone ? "text-foreground/85" : "text-muted-foreground"}`}>
                   {[l.who?.name ?? (l.kind === "results.correction" ? "From the shared check" : "On its own"), airTime(Date.parse(l.at)), l.tier === 2 ? "moved standings" : l.tier === 3 && l.undoUntil && !l.undone ? `restorable until ${new Date(l.undoUntil).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : null, show.games.length > 1 ? l.games.join(", ") : null]
                     .filter(Boolean)

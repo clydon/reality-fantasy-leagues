@@ -86,15 +86,15 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                   >
                     <Face src={f.photo} name={f.name} className="size-10 rounded-[3px]" />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[15px]">{f.name}</b>
-                      <small className="block truncate text-[13px] text-muted-foreground">{[f.group?.name, f.tag].filter(Boolean).join(" · ")}</small>
+                      <b className="block truncate text-row">{f.name}</b>
+                      <small className="block truncate text-detail text-muted-foreground">{[f.group?.name, f.tag].filter(Boolean).join(" · ")}</small>
                     </span>
                     {add === f.id && <Check className="size-5 text-chyron-line" strokeWidth={3} aria-hidden />}
                   </button>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[13px] leading-snug text-muted-foreground">It goes in as their pick for this spot, in place of anything they picked for it. Their other picks stay.</p>
+            <p className="mt-3 text-detail leading-snug text-muted-foreground">It goes in as their pick for this spot, in place of anything they picked for it. Their other picks stay.</p>
             <Btn
               tone="must"
               wide
@@ -191,13 +191,13 @@ export function WaiverJob({ seasonId, couchId, g }: { seasonId: string; couchId:
           <Pictogram id="swap" className="size-7" />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[16px] leading-tight">{p.window ? "A waiver window is open" : "Waivers are open"}</b>
-          <small className="block text-[13px] leading-snug text-muted-foreground">{[p.line, p.due ? `due ${lockTime(Date.parse(p.due))}` : null].filter(Boolean).join(" · ")}</small>
-          <small className="block text-[13px] leading-snug text-muted-foreground">
+          <b className="block text-body leading-tight">{p.window ? "A waiver window is open" : "Waivers are open"}</b>
+          <small className="block text-detail leading-snug text-muted-foreground">{[p.line, p.due ? `due ${lockTime(Date.parse(p.due))}` : null].filter(Boolean).join(" · ")}</small>
+          <small className="block text-detail leading-snug text-muted-foreground">
             {n} of {g.claims.length} have picks in
           </small>
         </span>
-        {!open && <span className="flex-none text-[15px] font-semibold">See picks</span>}
+        {!open && <span className="flex-none text-row font-semibold">See picks</span>}
         <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />
       </button>
       {open && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g} />}
@@ -239,18 +239,18 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
           <li key={c.playerId} data-claim={c.name} className="flex min-h-[56px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
             <Avatar id={c.userId ?? c.playerId} name={c.name} size={32} />
             <span className="min-w-0 flex-1">
-              <b className="flex items-center gap-2 text-[16px]">
+              <b className="flex items-center gap-2 text-body">
                 <span className="truncate">{c.name}</span>
                 {c.you && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 text-[12px] text-background">You</span>}
               </b>
-              <small className="block text-[13px] text-muted-foreground">{c.in ? "Picks in" : "No picks yet"}</small>
+              <small className="block text-detail text-muted-foreground">{c.in ? "Picks in" : "No picks yet"}</small>
             </span>
             {c.you ? (
-              <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+              <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
                 Your add/drops
               </NavLink>
             ) : c.in ? (
-              <span className="flex flex-none items-center gap-1 text-[14px] font-bold text-good">
+              <span className="flex flex-none items-center gap-1 text-body-small font-bold text-good">
                 <Check className="size-4" strokeWidth={3} aria-hidden />
                 In
               </span>
@@ -259,7 +259,7 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
                 type="button"
                 data-claim-for-open={c.name}
                 onClick={() => setHelping({ playerId: c.playerId, name: c.name })}
-                className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input"
+                className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input"
               >
                 Pick for them
               </button>
@@ -267,18 +267,18 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Picks stay private until they run, even from you.</p>
+      <p className="mt-1 text-detail leading-snug text-muted-foreground">Picks stay private until they run, even from you.</p>
       {/* Not yellow: the week runs on its own when it's due; this is only sooner. */}
       <Btn data-bs-run wide className="mt-3" onClick={preview}>
         Run now
       </Btn>
-      {p.due && <p className="mt-1.5 text-center text-[13px] text-muted-foreground">Or on its own, {airTime(Date.parse(p.due))}</p>}
+      {p.due && <p className="mt-1.5 text-center text-detail text-muted-foreground">Or on its own, {airTime(Date.parse(p.due))}</p>}
       <div className="mt-2 flex justify-center gap-2">
-        <button type="button" data-bs-change onClick={() => setOpening(true)} className={`nd-press h-11 rounded-[3px] px-3 text-[14px] font-bold ${FOCUS}`}>
+        <button type="button" data-bs-change onClick={() => setOpening(true)} className={`nd-press h-11 rounded-[3px] px-3 text-body-small font-bold ${FOCUS}`}>
           {p.window ? "Change the window" : "Make it a window"}
         </button>
         {p.window && p.byHand && (
-          <button type="button" data-bs-off onClick={turnOff} className={`nd-press h-11 rounded-[3px] px-3 text-[14px] font-bold ${FOCUS}`}>
+          <button type="button" data-bs-off onClick={turnOff} className={`nd-press h-11 rounded-[3px] px-3 text-body-small font-bold ${FOCUS}`}>
             Turn it off
           </button>
         )}
@@ -335,7 +335,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
   return (
     <div data-waiver-rule data-bs-plate={p ? p.phase : "none"} className="pb-2">
       <Caption>This week</Caption>
-      <p className="text-[15px] leading-snug">{now}</p>
+      <p className="text-row leading-snug">{now}</p>
       {!p && !g.over && (
         <Btn data-bs-open wide className="mt-2.5" onClick={() => setOpening(true)}>
           Open a waiver window
@@ -347,19 +347,19 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
           <div className="flex items-baseline justify-between gap-3">
             <Caption>Last run · after Episode {g.run.episode}</Caption>
             {(g.run.batch || g.run.undoable) && (
-              <button type="button" data-bs-undo-run onClick={() => void undoRun()} className={`h-9 px-1 text-[14px] font-bold ${FOCUS}`}>
+              <button type="button" data-bs-undo-run onClick={() => void undoRun()} className={`h-9 px-1 text-body-small font-bold ${FOCUS}`}>
                 Undo
               </button>
             )}
           </div>
           {g.run.moves === null ? (
-            <p className="text-[14px] text-muted-foreground">Reveal Episode {g.run.episode} to see who got who.</p>
+            <p className="text-body-small text-muted-foreground">Reveal Episode {g.run.episode} to see who got who.</p>
           ) : g.run.moves.length ? (
             <ul className="flex flex-col">
               {g.run.moves.map((m, i) => (
                 <li key={i} className="flex min-h-[48px] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
                   <Face src={m.photo} name={m.add ?? undefined} className="size-9 flex-none rounded-[3px]" />
-                  <span className="text-[15px]">
+                  <span className="text-row">
                     <b>{m.name}</b> got {m.add}
                     {m.drop ? <small className="text-muted-foreground"> for {m.drop}</small> : null}
                   </span>
@@ -367,7 +367,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
               ))}
             </ul>
           ) : (
-            <p className="text-[14px] text-muted-foreground">Nobody moved.</p>
+            <p className="text-body-small text-muted-foreground">Nobody moved.</p>
           )}
         </div>
       )}
@@ -377,16 +377,16 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
         <WaiverSettings seasonId={seasonId} couchId={couchId} g={g} onUndo={undoBatch} />
       ) : (
         <div data-bs-feel-read className="rounded-[4px] bg-secondary px-3 py-2.5">
-          <b className="block text-[16px] font-semibold leading-tight">{g.recommended ? cap(g.feel) : "Customized"}</b>
-          <span className="mt-1 block text-[14px] leading-snug">{waiverRuleValue(g)}</span>
-          <small className="mt-1 block text-[13px] text-muted-foreground">The Commissioner&apos;s to change</small>
+          <b className="block text-body font-semibold leading-tight">{g.recommended ? cap(g.feel) : "Customized"}</b>
+          <span className="mt-1 block text-body-small leading-snug">{waiverRuleValue(g)}</span>
+          <small className="mt-1 block text-detail text-muted-foreground">The Commissioner&apos;s to change</small>
         </div>
       )}
 
       <button type="button" data-bs-how onClick={() => setHow(true)} className={`nd-press mt-3 flex min-h-12 w-full items-center gap-3 border-t border-border text-left ${FOCUS}`}>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-semibold">What players see</b>
-          <small className="block text-[13px] text-muted-foreground">How waivers work, when moves happen</small>
+          <b className="block text-row font-semibold">What players see</b>
+          <small className="block text-detail text-muted-foreground">How waivers work, when moves happen</small>
         </span>
         <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
       </button>
@@ -419,7 +419,7 @@ function RunLines({ r }: { r: RunPreview }) {
       {lines.map(([Icon, text]) => (
         <div key={text} className="flex items-center gap-2.5 rounded-[3px] bg-background p-2.5">
           <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
-          <span className="text-[15px] font-semibold">{text}</span>
+          <span className="text-row font-semibold">{text}</span>
         </div>
       ))}
     </div>
@@ -484,11 +484,11 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
                     </i>
                     <b className="type-caption text-[18px]">{t}</b>
                   </span>
-                  <small className={`mt-1 block pl-7 text-[13px] ${on ? "text-background/75" : "text-muted-foreground"}`}>{d}</small>
+                  <small className={`mt-1 block pl-7 text-detail ${on ? "text-background/75" : "text-muted-foreground"}`}>{d}</small>
                 </button>
               );
             })}
-            <button type="button" onClick={() => setCustom(true)} className="h-11 text-[14px] font-semibold text-muted-foreground">
+            <button type="button" onClick={() => setCustom(true)} className="h-11 text-body-small font-semibold text-muted-foreground">
               Something else
             </button>
           </>
@@ -498,7 +498,7 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
             <Stepper title="Optional add/drops each" line={swaps === 0 ? "Nobody still in can move." : swaps >= R ? "Any of them." : `Up to ${swaps} each.`} value={swaps === 0 ? "None" : swaps >= R ? "All" : String(swaps)} onStep={(d) => setSwaps(Math.max(0, Math.min(R, swaps + d)))} />
           </>
         )}
-        <p className="mt-1 text-[13px] text-muted-foreground">{line ? "Everyone gets a notification saying what they can add/drop and by when." : "Nothing to add/drop yet."}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{line ? "Everyone gets a notification saying what they can add/drop and by when." : "Nothing to add/drop yet."}</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
           <Btn onClick={() => onOpenChange(false)}>Not now</Btn>
           <Btn data-bs-open-go tone="ink" disabled={!line || busy} onClick={go}>
@@ -536,18 +536,18 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
       `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
     ]),
   ];
-  const seg = (on: boolean) => `h-10 rounded-[3px] text-[14px] font-bold ${FOCUS} ${on ? "bg-foreground text-background" : "bg-secondary"}`;
+  const seg = (on: boolean) => `h-10 rounded-[3px] text-body-small font-bold ${FOCUS} ${on ? "bg-foreground text-background" : "bg-secondary"}`;
   return (
     <div data-bs-feel-sheet className="flex flex-col gap-2">
       {(st.phases.length > 0 || st.phase) && (
         <div data-bs-start className="mb-2 flex flex-col gap-2">
-          <p className="text-[14px] font-semibold">When they start</p>
+          <p className="text-body-small font-semibold">When they start</p>
           {starts.map(([k, t, d]) => (
             <Choice key={k ?? "start"} data={`start-${k ?? "start"}`} dataset={{ "data-start": k ?? "start" }} title={t} line={d} chosen={st.phase === k} onPick={() => st.phase !== k && set("waiverStartPhase", k)} />
           ))}
         </div>
       )}
-      <p className="text-[14px] leading-snug text-muted-foreground">Pick a feel. It sets everything under it; your players see it in How it works.</p>
+      <p className="text-body-small leading-snug text-muted-foreground">Pick a feel. It sets everything under it; your players see it in How it works.</p>
       {g.feels.map((f) => {
         const on = g.recommended && g.feel === f.key;
         return (
@@ -562,7 +562,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
             onPick={() => write({ action: "feel", feel: f.key }, `Waivers on ${cap(f.key)} · the couch sees it in How it works`)}
           >
             {on && (
-              <ul className="mt-2 flex flex-col gap-1 text-[13px] leading-snug">
+              <ul className="mt-2 flex flex-col gap-1 text-detail leading-snug">
                 {f.lines.map((l) => (
                   <li key={l}>{l}</li>
                 ))}
@@ -572,17 +572,17 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
         );
       })}
       <button type="button" data-fine aria-expanded={fine} onClick={() => setFine(!fine)} className={`mt-1 flex min-h-12 w-full items-center gap-2 border-t border-border text-left ${FOCUS}`}>
-        <b className="flex-1 text-[15px]">Fine-tune</b>
-        <small className="text-[13px] text-muted-foreground">{g.recommended ? "Using the feel above" : "Customized"}</small>
+        <b className="flex-1 text-row">Fine-tune</b>
+        <small className="text-detail text-muted-foreground">{g.recommended ? "Using the feel above" : "Customized"}</small>
         <ChevronRight className={`size-5 text-muted-foreground transition-transform ${fine ? "rotate-90" : ""}`} aria-hidden />
       </button>
       {fine && (
         <div data-fine-body className="flex flex-col gap-2 pb-1">
-          <p className="text-[14px] font-semibold">When they&apos;re replaced</p>
+          <p className="text-body-small font-semibold">When they&apos;re replaced</p>
           {RULES.map(([k, t, d]) => (
             <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />
           ))}
-          <p className="mt-2 text-[14px] font-semibold">Waiver windows</p>
+          <p className="mt-2 text-body-small font-semibold">Waiver windows</p>
           <div className="grid grid-cols-3 gap-1" role="group" aria-label="When windows open">
             {(
               [
@@ -606,8 +606,8 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           />
           {/* Settings Round 3b (A15): the timing is real now, safe to change while the game runs: each takes effect from the next
               window (free agency at once), and says so. */}
-          <p className="mt-2 text-[14px] font-semibold">Timing</p>
-          <p className="-mt-1 text-[13px] leading-snug text-muted-foreground">From the next window on. A window already open keeps its times.</p>
+          <p className="mt-2 text-body-small font-semibold">Timing</p>
+          <p className="-mt-1 text-detail leading-snug text-muted-foreground">From the next window on. A window already open keeps its times.</p>
           <Stepper
             title="Claims close"
             line="Before it airs"
@@ -621,7 +621,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
             atMax={S.processHours >= HOURS[HOURS.length - 1]}
           />
           {/* The round's tick cards for a pick of one from a few (the check's fix: PFD R3). */}
-          <p className="mt-1 text-[14px] font-semibold">Who goes first, when two claim the same one</p>
+          <p className="mt-1 text-body-small font-semibold">Who goes first, when two claim the same one</p>
           {(
             [
               ["leastPoints", "Fewest points", "The team that's behind gets first pick"],
@@ -645,8 +645,8 @@ function Toggle({ on, onClick, title, line, disabled }: { on: boolean; onClick: 
   return (
     <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className="flex items-center gap-3 rounded-[3px] bg-secondary p-2.5 text-left">
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px]">{title}</b>
-        <small className="text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row">{title}</b>
+        <small className="text-detail text-muted-foreground">{line}</small>
       </span>
       <span className={`relative h-6 w-10 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-secondary"}`} aria-hidden>
         <i className={`absolute top-0.5 size-5 rounded-full bg-white transition-transform ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
@@ -660,8 +660,8 @@ export function Stepper({ title, line, value, onStep, disabled, atMin, atMax }: 
   return (
     <div className="flex items-center gap-3 rounded-[3px] bg-background p-2.5">
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px]">{title}</b>
-        {line && <small className="text-[13px] text-muted-foreground">{line}</small>}
+        <b className="block text-row">{title}</b>
+        {line && <small className="text-detail text-muted-foreground">{line}</small>}
       </span>
       <span className="flex items-center gap-1">
         <button type="button" aria-label="Fewer" disabled={disabled || atMin} onClick={() => onStep(-1)} className="grid size-11 place-items-center rounded-[3px] bg-card text-[20px] font-bold disabled:opacity-40">

@@ -72,7 +72,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           </span>
           <span className="min-w-0">
             <b className="block text-[18px] leading-tight">{copy ? "Your couch's own rulebook" : `Following ${rulebook.season ? `${rulebook.name}'s` : `the ${rulebook.name}`} rulebook`}</b>
-            <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">
+            <small className="mt-1 block text-body-small leading-snug text-muted-foreground">
               {copy
                 ? `Copied from ${copy.from}. You choose what counts. Fixes still reach you; when the show changes, you choose.`
                 : `What can happen in the show, shared by every couch on it. Updates reach you on their own.${rulebook.following > 1 ? ` ${rulebook.following} games play by it.` : ""}`}
@@ -95,7 +95,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           )}
         </div>
         {ours.ownRules.length > 0 && (
-          <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">
+          <p className="mt-2.5 text-detail leading-snug text-muted-foreground">
             {ours.ownRules.join(" and ")} {ours.ownRules.length === 1 ? "plays" : "play"} by rules of {ours.ownRules.length === 1 ? "its" : "their"} own from the classic app, so {ours.ownRules.length === 1 ? "it keeps" : "they keep"} them.
           </p>
         )}
@@ -106,7 +106,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
         <section className="mt-7 px-4">
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <h2 className="type-caption text-[24px] leading-none">What counts</h2>
-            <span className="text-[13px] text-muted-foreground">Your copy</span>
+            <span className="text-detail text-muted-foreground">Your copy</span>
           </div>
           <button
             type="button"
@@ -118,10 +118,10 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
               <Check className="size-[18px]" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">
+              <b className="block text-row">
                 {ours.moments.filter((m) => m.counts).length} of {ours.moments.length} moments count
               </b>
-              <small className="text-[13px] text-muted-foreground">Turn any of them off</small>
+              <small className="text-detail text-muted-foreground">Turn any of them off</small>
             </span>
           </button>
           {ours.own.map((m) => (
@@ -133,11 +133,11 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
                 <ListChecks className="size-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">
+                <b className="block text-row">
                   What scores
                   {scores.data?.answer && <i data-scores-dot className="ml-2 inline-block size-2 rounded-full bg-chyron align-[2px]" aria-label="An answer waits" />}
                 </b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">
+                <small className="block text-detail leading-snug text-muted-foreground">
                   {scores.data?.asking ? `${scores.data.asking} · its answer shows here` : scores.data?.answer ? `${scores.data.answer.title} · accept, adjust or decline each` : "Research puts every moment on one ladder and finds what's missing"}
                 </small>
               </span>
@@ -147,15 +147,15 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
             <button type="button" data-add-moment onClick={() => setSheet("add")} className="nd-press mt-3 flex w-full items-center gap-3 rounded-[3px] p-3 text-left outline-1 -outline-offset-1 outline-input">
               <Plus className="size-5 flex-none" aria-hidden />
               <span className="min-w-0">
-                <b className="block text-[15px]">Add a moment</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">Something the show doesn&apos;t track. The couch answers it each episode.</small>
+                <b className="block text-row">Add a moment</b>
+                <small className="block text-detail leading-snug text-muted-foreground">Something the show doesn&apos;t track. The couch answers it each episode.</small>
               </span>
             </button>
           )}
         </section>
       )}
 
-      <p className="mx-4 mt-6 flex items-start gap-2 text-[14px] leading-snug text-muted-foreground">
+      <p className="mx-4 mt-6 flex items-start gap-2 text-body-small leading-snug text-muted-foreground">
         <Trophy className="mt-0.5 size-4 flex-none" aria-hidden />
         {frozen ? "The points are frozen too, as they stand." : "Points are always the couch's to change, whichever rulebook you follow."}
       </p>
@@ -210,13 +210,13 @@ function OursSheet({ seasonId, couchId, name, onClose, done }: { seasonId: strin
           <li key={t} className="flex items-start gap-3">
             <Icon className="mt-0.5 size-5 flex-none" aria-hidden />
             <span>
-              <b className="block text-[15px]">{t}</b>
-              <small className="block text-[13px] leading-snug text-muted-foreground">{d}</small>
+              <b className="block text-row">{t}</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{d}</small>
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-[13px] leading-snug text-muted-foreground">Points are already yours either way. Follow it again any time.</p>
+      <p className="mt-4 text-detail leading-snug text-muted-foreground">Points are already yours either way. Follow it again any time.</p>
       <Btn
         data-ours-confirm
         tone="must"
@@ -259,9 +259,9 @@ function FollowSheet({ seasonId, couchId, from, onClose, done }: { seasonId: str
     };
   }, [seasonId, couchId]);
   const row = (label: string, value: string) => (
-    <div className="flex items-center justify-between gap-3 rounded-[3px] bg-background p-2.5 text-[15px]">
+    <div className="flex items-center justify-between gap-3 rounded-[3px] bg-background p-2.5 text-row">
       <span className="font-semibold">{label}</span>
-      <span className="text-right text-[13px] font-bold text-muted-foreground">{value}</span>
+      <span className="text-right text-detail font-bold text-muted-foreground">{value}</span>
     </div>
   );
   return (
@@ -301,17 +301,17 @@ function Updates({ seasonId, couchId, ours, done }: { seasonId: string; couchId:
         .map((u) => (
           <div key={u.id} data-update={u.status} className="flex items-start gap-3 rounded-[4px] bg-card p-3.5">
             <span className="w-9 flex-none text-center">
-              <small className="type-caption block text-[11px] text-muted-foreground">Ep</small>
+              <small className="type-caption block text-badge text-muted-foreground">Ep</small>
               <b className="type-num text-[26px] leading-none">{u.from}</b>
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">The show changed</b>
+              <b className="block text-row">The show changed</b>
               {u.lines.map((l) => (
-                <small key={l} className="block text-[13px] leading-snug text-muted-foreground">
+                <small key={l} className="block text-detail leading-snug text-muted-foreground">
                   {l}
                 </small>
               ))}
-              <small className="mt-1 block text-[13px] font-semibold">
+              <small className="mt-1 block text-detail font-semibold">
                 {u.status === "ask" ? "Add it to your rulebook?" : u.status === "added" ? "Added to yours" : "Skipped. Your copy leaves it out"}
               </small>
               {u.status === "ask" && ours.canChange && (
@@ -343,10 +343,10 @@ function Updates({ seasonId, couchId, ours, done }: { seasonId: string; couchId:
         <div data-update-hidden className="flex items-start gap-3 rounded-[4px] bg-card p-3.5 text-muted-foreground">
           <Eye className="mt-0.5 size-5 flex-none" aria-hidden />
           <span>
-            <b className="block text-[15px] text-foreground">
+            <b className="block text-row text-foreground">
               {hidden.length} {hidden.length === 1 ? "update" : "updates"} from Episode {Math.min(...hidden.map((u) => u.from))}
             </b>
-            <small className="text-[13px]">It shows once you&apos;ve seen it</small>
+            <small className="text-detail">It shows once you&apos;ve seen it</small>
           </span>
         </div>
       )}
@@ -395,8 +395,8 @@ function OwnMoment({ seasonId, couchId, m, canChange, done }: { seasonId: string
         <Users className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[15px]">{m.label}</b>
-        <small className="text-[13px] text-muted-foreground">
+        <b className="block text-row">{m.label}</b>
+        <small className="text-detail text-muted-foreground">
           Yours · the couch answers{m.counted === "eachTime" ? ", each time" : ""} · {pts(m.points)}
         </small>
       </span>
@@ -473,7 +473,7 @@ function CountsSheet({ seasonId, couchId, ours, onClose, done }: { seasonId: str
                   }
                   className="flex min-h-12 w-full items-center gap-3 border-b border-border text-left"
                 >
-                  <span className={`min-w-0 flex-1 text-[15px] ${counts ? "" : "text-muted-foreground line-through"}`}>{m.label}</span>
+                  <span className={`min-w-0 flex-1 text-row ${counts ? "" : "text-muted-foreground line-through"}`}>{m.label}</span>
                   <span className={`grid size-7 flex-none place-items-center rounded-[3px] ${counts ? "bg-good text-background" : "bg-secondary text-muted-foreground"}`}>
                     {counts ? <Check className="size-4" strokeWidth={3} aria-hidden /> : <X className="size-4" aria-hidden />}
                   </span>
@@ -522,7 +522,7 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
               data-counted={k}
               aria-pressed={counted === k}
               onClick={() => setCounted(k)}
-              className={`nd-press min-h-12 rounded-[3px] px-3 text-[14px] font-semibold ${counted === k ? "bg-foreground text-background" : "bg-background"}`}
+              className={`nd-press min-h-12 rounded-[3px] px-3 text-body-small font-semibold ${counted === k ? "bg-foreground text-background" : "bg-background"}`}
             >
               {l}
             </button>
@@ -531,7 +531,7 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
         <div className="mt-4">
           <Stepper title="Points" line="Suggested: each game's points can differ" value={pts(points)} onStep={(d) => setPoints((p) => Math.max(-5, Math.min(5, p + d)) || (d > 0 ? 1 : -1))} />
         </div>
-        <p className="mt-3 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
+        <p className="mt-3 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
           <Users className="mt-0.5 size-4 flex-none" aria-hidden />
           <span>
             The couch answers it after each episode: anyone who&apos;s seen it can tick who did it, and two agreeing settles it (whoever runs the games settles it alone). Things you can see,
@@ -576,7 +576,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
         <i className="h-8 w-1.5 flex-none rounded-[2px]" style={{ background: gameColour(g.gameName) }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="type-caption text-[24px] leading-none">{g.gameName}</h2>
-          <small className="text-[13px] text-muted-foreground">{g.points ? `${g.name}'s points` : g.name}</small>
+          <small className="text-detail text-muted-foreground">{g.points ? `${g.name}'s points` : g.name}</small>
         </div>
       </div>
       {g.points ? (
@@ -599,9 +599,9 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
                     </div>
                   ) : (
                     <div key={i.id} data-points-item={i.id} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border py-1.5">
-                      <span className="text-[15px] font-semibold">
+                      <span className="text-row font-semibold">
                         {i.label}
-                        {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-[11px] font-bold text-muted-foreground">The couch answers</small>}
+                        {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold text-muted-foreground">The couch answers</small>}
                       </span>
                       <b className={`type-num flex-none text-[22px] ${i.points! < 0 ? "text-muted-foreground" : ""}`}>{pts(i.points!)}</b>
                     </div>
@@ -616,8 +616,8 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
           )}
           {editing && (
             <div data-points-bar className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background/96 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-3 backdrop-blur-md">
-              <b className="block text-[15px]">{n ? `${n} ${n === 1 ? "moment" : "moments"} changed` : "Tap − or + to change a moment's points"}</b>
-              <small className="block text-[13px] text-muted-foreground">For the whole season: every episode is scored again.</small>
+              <b className="block text-row">{n ? `${n} ${n === 1 ? "moment" : "moments"} changed` : "Tap − or + to change a moment's points"}</b>
+              <small className="block text-detail text-muted-foreground">For the whole season: every episode is scored again.</small>
               <div className="mt-2 flex gap-2">
                 <Btn
                   className="h-12 w-[34%]"
@@ -654,7 +654,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
       ) : (
         <ul className="flex flex-col gap-1.5">
           {g.lines.map((l) => (
-            <li key={l} className="rounded-[3px] bg-card p-3 text-[15px] leading-snug">
+            <li key={l} className="rounded-[3px] bg-card p-3 text-row leading-snug">
               {l}
             </li>
           ))}
@@ -737,7 +737,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
         data-choice={kind}
         aria-pressed={c.kind === kind}
         onClick={() => set(id, { kind, points: kind === "adjust" ? c.points : value })}
-        className={`h-9 flex-1 rounded-[3px] text-[13px] font-bold ${c.kind === kind ? (kind === "decline" ? "bg-secondary text-foreground outline-1 -outline-offset-1 outline-foreground" : "bg-chyron text-chyron-foreground") : "bg-secondary text-muted-foreground"}`}
+        className={`h-9 flex-1 rounded-[3px] text-detail font-bold ${c.kind === kind ? (kind === "decline" ? "bg-secondary text-foreground outline-1 -outline-offset-1 outline-foreground" : "bg-chyron text-chyron-foreground") : "bg-secondary text-muted-foreground"}`}
       >
         {label}
       </button>
@@ -758,9 +758,9 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
       <div data-our-scores-sheet>
         {a ? (
           <div data-our-scores-answer={a.id}>
-            <b className="block text-[16px]">{a.title}</b>
+            <b className="block text-body">{a.title}</b>
             {a.problems.map((m) => (
-              <small key={m} className="block text-[13px] text-destructive">
+              <small key={m} className="block text-detail text-destructive">
                 {m}
               </small>
             ))}
@@ -768,7 +768,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
               <div key={m.id} data-our-added={m.id} data-choice-made={choiceOf(m.id, m.points).kind} className="border-t border-border py-2.5 first:border-t-0">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[14px] leading-snug">{m.label}</b>
+                    <b className="block text-body-small leading-snug">{m.label}</b>
                     <small className="block text-[12px] leading-snug text-muted-foreground">
                       New, the couch answers it · {words(m.rung)}
                       {m.rarity ? ` · ${words(m.rarity)}` : ""}
@@ -784,7 +784,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
               <div key={r.id} data-our-row={r.id} data-choice-made={choiceOf(r.id, r.after).kind} className="border-t border-border py-2.5 first:border-t-0">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1">
-                    <b className="block text-[14px] leading-snug">{r.label}</b>
+                    <b className="block text-body-small leading-snug">{r.label}</b>
                     <small className="block text-[12px] leading-snug text-muted-foreground">
                       {r.drop ? "Not about one person: drop it, so nobody is asked about it" : r.rung ? words(r.rung) : ""}
                       {!r.drop && r.rarity ? ` · ${words(r.rarity)}` : ""}
@@ -792,15 +792,15 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
                       {r.outcome !== undefined && r.includes ? ` · ${r.outcome} in all with ${r.includes.map((id) => (a.rows ?? []).find((x) => x.id === id)?.label ?? id).join(", ")}` : ""}
                     </small>
                   </span>
-                  <span className="flex-none text-[14px] text-muted-foreground">{pts(r.before)}</span>
-                  <span className="flex-none text-[13px] text-muted-foreground">→</span>
+                  <span className="flex-none text-body-small text-muted-foreground">{pts(r.before)}</span>
+                  <span className="flex-none text-detail text-muted-foreground">→</span>
                   <b className={`flex-none ${r.drop ? "text-[12px] font-bold uppercase tracking-[0.04em]" : "type-num text-[18px]"}`}>{r.drop ? "drop" : pts(r.after)}</b>
                 </div>
                 {three(r.id, r.after, r.drop)}
               </div>
             ))}
             {(a.skipped ?? []).map((x) => (
-              <small key={x.label} className="mt-1 block text-[13px] text-muted-foreground">
+              <small key={x.label} className="mt-1 block text-detail text-muted-foreground">
                 Left out: {x.label} ({x.why})
               </small>
             ))}
@@ -817,8 +817,8 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
           <div data-our-scores-asking className="flex items-center gap-3 rounded-[4px] bg-background p-3" aria-live="polite">
             <span className="size-[26px] flex-none animate-spin rounded-full border-[3px] border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
             <span className="min-w-0 flex-1">
-              <b className="block text-[15px]">{state.asking}</b>
-              <small className="block text-[13px] text-muted-foreground">You can close this: it carries on, and its answer shows here.</small>
+              <b className="block text-row">{state.asking}</b>
+              <small className="block text-detail text-muted-foreground">You can close this: it carries on, and its answer shows here.</small>
             </span>
           </div>
         ) : (
@@ -826,14 +826,14 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
             <Btn data-our-scores-ask tone="must" wide disabled={busy} onClick={() => void run(async () => { const r = await ourScores.ask(seasonId, couchId); await after(); toast(r.waits ? `${r.text} · ${r.waits}` : r.text); })}>
               Ask our bot
             </Btn>
-            <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">ChatGPT reads how the show is played and scores every moment on our ladder. Nothing changes until you say yes.</small>
+            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT reads how the show is played and scores every moment on our ladder. Nothing changes until you say yes.</small>
             <Btn data-our-scores-paste wide className="mt-3" onClick={onPaste}>
               Paste it
             </Btn>
-            <small className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">Ask an AI yourself, paste its answer, and say yes or no to each.</small>
+            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">Ask an AI yourself, paste its answer, and say yes or no to each.</small>
           </>
         )}
-        <small data-our-scores-held-line className="mt-4 block text-[13px] leading-snug text-muted-foreground">
+        <small data-our-scores-held-line className="mt-4 block text-detail leading-snug text-muted-foreground">
           {state.mark
             ? `Research reads the whole season. Anything the show introduces after Episode ${state.mark}, where you are, shows up here as you get there.`
             : "Research reads the whole season, and you've no Where I am mark on it, so nothing is held back."}

@@ -141,7 +141,7 @@ export function ResultsPage({ seasonId, show }: { seasonId: string; show: ShowDa
               onUndo={(batch) => undo(batch, "the full results")}
             />
           </Block>
-          <p className="px-4 pt-6 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="px-4 pt-6 text-detail leading-relaxed text-muted-foreground">
             One paste covers {games === 1 ? "your game" : `all ${games} games`} here: {data.games.map((g) => g.name).join(", ")}.
             {ep.later.length ? ` ${ep.later.join(" and ")} ${ep.later.length === 1 ? "is" : "are"} catching up, and get Episode ${ep.number} when it's revealed there.` : ""}
             {" Results are shared with every couch on this show: what any of them sends reaches your games too, and what's wrong can be flagged from any episode."}
@@ -219,8 +219,8 @@ function Clear({ title, line }: { title: string; line: string }) {
     <div data-results-clear className="flex items-center gap-3 rounded-[4px] bg-card p-3.5">
       <Check className="size-[26px] flex-none text-good" strokeWidth={2.6} aria-hidden />
       <span>
-        <b className="block text-[15px]">{title}</b>
-        <small className="text-[13px] text-muted-foreground">{line}</small>
+        <b className="block text-row">{title}</b>
+        <small className="text-detail text-muted-foreground">{line}</small>
       </span>
     </div>
   );
@@ -247,7 +247,7 @@ function Plate({ kind, title, line, faces }: { kind: string; title: string; line
         </span>
       )}
       <span className="min-w-0">
-        <span className="type-caption block text-[11px] tracking-[0.06em] text-plate-muted">{kind}</span>
+        <span className="type-caption block text-badge tracking-[0.06em] text-plate-muted">{kind}</span>
         <b className="block text-[17px] leading-tight">{title}</b>
         <small className="block text-[12px] font-bold text-[#0b7568]">{line}</small>
       </span>
@@ -287,8 +287,8 @@ function QuickCard({
         <Zap className="size-5" aria-hidden />
       </span>
       <span className="flex-1">
-        <b className="block text-[16px]">Quick check</b>
-        <small className="text-[13px] leading-snug text-muted-foreground">
+        <b className="block text-body">Quick check</b>
+        <small className="text-detail leading-snug text-muted-foreground">
           One question for an AI: who went home. When its sources agree it applies on its own, so your players can reveal and you can still watch it fresh.
         </small>
       </span>
@@ -307,12 +307,12 @@ function QuickCard({
       <div data-quick="waiting" data-wait={waiting.via} className="rounded-[4px] bg-card p-3.5">
         {head}
         <Plate kind={`Episode ${ep.number} · waiting for you`} title="It couldn't be sure" line={waiting.line} faces={names ? names.map((o) => ({ name: o.name, photo: o.photo })) : null} />
-        <p className="mt-2 text-[13px] text-muted-foreground">
+        <p className="mt-2 text-detail text-muted-foreground">
           {from} · {waiting.sources === 1 ? "one source" : `${waiting.sources} sources`}
         </p>
         {names ? (
           <>
-            <ul data-wait-names className="mt-3 flex flex-col gap-1 text-[14px]">
+            <ul data-wait-names className="mt-3 flex flex-col gap-1 text-body-small">
               {names.length ? (
                 names.map((o) => (
                   <li key={o.name}>
@@ -361,7 +361,7 @@ function QuickCard({
           <Sparkles className="size-5" aria-hidden />
           {asking ? "See it asking" : "Ask an AI"}
         </Btn>
-        <button type="button" data-by-hand onClick={() => onByHand(null, null)} className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 text-[14px] font-semibold text-muted-foreground">
+        <button type="button" data-by-hand onClick={() => onByHand(null, null)} className="mt-1 flex min-h-11 w-full items-center justify-center gap-2 text-body-small font-semibold text-muted-foreground">
           <PenLine className="size-4" aria-hidden />
           Watched it? Enter who went home yourself
         </button>
@@ -406,7 +406,7 @@ function QuickCard({
           </Btn>
         )}
       </div>
-      <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+      <p className="mt-2 text-detail leading-snug text-muted-foreground">
         {q?.undoable && q.undoUntil ? `Undo until ${airTime(Date.parse(q.undoUntil))}, when Episode ${ep.number + 1} airs. ` : ""}
         Your players can reveal it now{data.games.length > 1 ? ", in every game here" : ""}.
       </p>
@@ -443,7 +443,7 @@ function FullCard({
             <Check className="size-4" strokeWidth={2.6} aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px]">
+            <b className="block text-row">
               {f.count} {f.count === 1 ? "result" : "results"} {own ? "applied on their own" : "applied"}
             </b>
             <small className="block text-[12.5px] text-muted-foreground">
@@ -478,8 +478,8 @@ function FullCard({
                 <ListChecks className="size-5" aria-hidden />
               </span>
               <span className="flex-1">
-                <b className="block text-[16px]">Fill in Episode {ep.number}</b>
-                <small className="text-[13px] leading-snug text-muted-foreground">
+                <b className="block text-body">Fill in Episode {ep.number}</b>
+                <small className="text-detail leading-snug text-muted-foreground">
                   Everything that happened, for every game&apos;s points. Ask an AI, paste its answer back: what its sources agree on applies on its own. About 2 minutes.
                 </small>
               </span>
@@ -501,7 +501,7 @@ function FullCard({
 function Asking() {
   useWakeLock(true);
   return (
-    <p data-asking className="mt-3 flex items-center gap-2.5 text-[13px] font-semibold">
+    <p data-asking className="mt-3 flex items-center gap-2.5 text-detail font-semibold">
       <span className="size-4 flex-none animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
       ChatGPT is looking it up · usually under 2 minutes
     </p>
@@ -574,14 +574,14 @@ function ResultsWays({ seasonId, couchId, ways, anyone, seasonName }: { seasonId
       <Sheet open={unlocking} onOpenChange={setUnlocking} title="Unlock One tap?" subtitle={`${seasonName} · for everyone on the couch`}>
         <div data-unlock-sheet className="flex items-center gap-3.5 rounded-[4px] bg-background p-3.5">
           <b className="text-[44px] leading-none">{priceOf(ways.prices.tap)}</b>
-          <span className="text-[16px] font-semibold">
+          <span className="text-body font-semibold">
             for the whole season
-            <small className="mt-1 block text-[13px] font-normal leading-snug text-muted-foreground">
+            <small className="mt-1 block text-detail font-normal leading-snug text-muted-foreground">
               Every episode&apos;s results with one tap, for anyone on the couch. Copy and paste still works too.
             </small>
           </span>
         </div>
-        <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+        <p className="mt-2.5 flex flex-wrap items-center gap-2 text-detail text-muted-foreground">
           <BetaChip />
           Nothing is charged during beta.
         </p>
@@ -606,13 +606,13 @@ function Way({ id, name, price, line, on, tag, soon, onClick }: { id: string; na
       <span className="flex items-center gap-2.5">
         <i className={`size-[18px] flex-none rounded-full ${on ? "shadow-[inset_0_0_0_5px_var(--foreground)]" : "shadow-[inset_0_0_0_2px_var(--input)]"}`} aria-hidden />
         <b className="type-caption flex-1 text-[20px]">{name}</b>
-        <span className="text-[14px] font-bold">
+        <span className="text-body-small font-bold">
           {price}
           {soon && <span className="font-semibold text-muted-foreground"> · Coming soon</span>}
         </span>
       </span>
-      <small className="ml-7 mt-1 block text-[13px] leading-snug text-muted-foreground">{line}</small>
-      {tag && <span className="type-caption ml-7 mt-2 inline-block text-[11px] tracking-[0.06em] text-good">{tag}</span>}
+      <small className="ml-7 mt-1 block text-detail leading-snug text-muted-foreground">{line}</small>
+      {tag && <span className="type-caption ml-7 mt-2 inline-block text-badge tracking-[0.06em] text-good">{tag}</span>}
     </button>
   );
 }
@@ -625,7 +625,7 @@ function AppliedList({ rows }: { rows: ResultRow[] }) {
         <div key={`${r.kind}-${r.name}-${i}`} className="flex min-h-[52px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
           <Face src={r.photo} name={r.name} className="size-9 flex-none rounded-[3px]" />
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px]">{r.name}</b>
+            <b className="block text-row">{r.name}</b>
             <small className="block text-[12.5px] text-muted-foreground">{r.label}</small>
           </span>
         </div>
@@ -677,7 +677,7 @@ function ByHandSheet({ seasonId, couchId, episode, onClose, onNext }: { seasonId
           </div>
           {[...picked].map(([name, method]) => (
             <div key={name} className="mt-3">
-              <b className="block text-[14px]">How {name.split(" ")[0]} left</b>
+              <b className="block text-body-small">How {name.split(" ")[0]} left</b>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {methods.map((m) => (
                   <Chip key={m} on={m === method} onClick={() => setPicked((p) => new Map(p).set(name, m))}>
@@ -695,7 +695,7 @@ function ByHandSheet({ seasonId, couchId, episode, onClose, onNext }: { seasonId
               setNobody((v) => !v);
               setPicked(new Map());
             }}
-            className={`mt-3 flex min-h-12 w-full items-center gap-3 rounded-[3px] px-3 text-left text-[15px] font-semibold ${nobody ? "bg-foreground text-background" : "bg-background"}`}
+            className={`mt-3 flex min-h-12 w-full items-center gap-3 rounded-[3px] px-3 text-left text-row font-semibold ${nobody ? "bg-foreground text-background" : "bg-background"}`}
           >
             <span className={`grid size-6 flex-none place-items-center rounded-[3px] ${nobody ? "bg-background text-foreground" : "outline-2 -outline-offset-2 outline-input"}`}>
               {nobody && <Check className="size-4" strokeWidth={3} aria-hidden />}
