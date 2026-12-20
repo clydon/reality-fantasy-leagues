@@ -214,7 +214,13 @@ need a small pass on that to make sure the look is homogeneous."):
    an Outlast's Standings; one rule sentence ("+2 each time someone goes home"); the season grid's square is the episode's points so a
    row sums; Scores' "+2 still in · +4 side bets"; the watch along's row your held team ("2 of 3 still in", "Still in", no "+6"); the
    finale's "Who wins?" on the finale's eve, quiet behind a sooner move; the merge tag; W3 in game-types-world.js carries its draft
-   log and the real game's "Who wins?". Parts 2 and 3: W5, W14, W17, W18, the check, the after frames, the grid, lane 3's story.
+   log and the real game's "Who wins?".
+   **Lane 3, part 2** (84a210ae to the hand-off; decisions.md "Lane 3, part 2"; l3-shape.md "A part 2"): W5 Best Ball Bash in the
+   world (an auction the engine settles, pick 3, best 2, waivers run each week); the board's auction form ("The auction", bought best,
+   "for $45", Best buy); best ball read as a moments game (its cast's points, its reveal, no bench left, "Auction · points", "Best 2
+   count"); the waivers page's points the game's own; the made call on the finale card ("Your winner: Linnea · still in"); TwoWay's
+   chosen lift; "2.9 an episode"; no race swatch; the strip's long titles wrap; the world's `moves`. Part 3: W14, W17, W18, 578.4
+   and 578.5, the check, the after frames, the grid, lane 3's story (BACKLOG 579).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

@@ -2,7 +2,7 @@
 // real routes, with real pictures, so game-types-shots.js can shoot every view a game appears in. Lane 1's witnesses are the couch's
 // three real-shaped games on new-fixture.js's zt_nd couch (ZT Survivor 51, 13 episodes): W1 Lineup League (Weekly Lineup), W2 Pool
 // Party (Survival Pool), W3 Couch Cup (Outlast); lane 2 adds W4 Rivals (head to head, five with a computer player: a bye, playoffs;
-// every state but the draft); lane 3 adds W5 Best Ball Bash (an auction, best 2 of 3, waivers; every state but the draft). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
+// every state but the draft); lane 3 adds W5 Best Ball Bash (an auction, best 2 of 3, waivers; every state but the draft; `bestBall: false` leaves it out, as check-moves-run's three due moves need). alex, riley, jordan and sam play all three (alex runs them); sam watches two episodes
 // behind; casey is on the couch and plays none of it (a watcher). Each state is the same couch at a different point in its life:
 //   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
 //   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
@@ -24,6 +24,12 @@
 //   const w = require("./game-types-world"); const info = await w.up(pool, { state: "final" }); ... await w.down(pool);
 //
 //   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js notices
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js moves [--call=Linnea]
+//
+// `moves` (lane 3 part 2): alex's sooner moves done through the app (a claim in each waiver week alex owes a replacement in), then
+// alex's "Who wins?" in Couch Cup through the answers route when it's open (the final state: Lewis, Linnea, Maggie, Mike, Ori or
+// Sharonda), so the glance views show the call as the move (no --call) or as a mark (--call). The end and archived states carry the
+// call already: alex said Linnea, riley Sharonda (who won).
 //
 // `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
 // results is put one episode back and reveals it again through the reveal route (POST /api/seasons/<id>/reveal), so the finale's
@@ -87,7 +93,7 @@ async function stampWaiverClocks(pool, ids) {
   }
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -108,7 +114,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   // auction is settled by the engine (AuctionLogic.settle: ownership, the draft's log with each price, state.auction) from sealed
   // sheets the fixture writes: a pre-season favourite order (how many of W1's blind drafts took them), dealt so each seat chases
   // its own three, each seat spreading its money its own way, so prices differ and value for money tells.
-  if (state !== "draft") {
+  if (state !== "draft" && bestBall) {
     [leagues.W5] = await nf.moreGames(pool, [{ slug: "zt-nd-bestball", name: "Best Ball Bash", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
     await setState(pool, leagues.W5, (s) => {
       const g = S.gameOf(s);

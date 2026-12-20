@@ -2352,26 +2352,29 @@ expects what bots don't do. Who takes it: the bots/E1 work. [S · bots]
 the round docs/design-round/l3-intent.md, -pfd.md, -shape.md; decisions.md "Lane 3, part 1"; before frames
 .ui-atlas/stories/game-types/l3-before/mid-alex/ and lane 1's after/<state>-alex/page-W3*, part 1's l3-wip/<state>-alex/). Part 1
 built W3 Outlast's draft board kept, the race, one rule sentence, the grid's points, Scores' split, the watch along's team, the finale
-call on its eve and the merge tag. Left, in order:
-1. **W5 Best Ball with an auction and waivers** in game-types-world.js (each spec through S.setGame first; the auction's draftLog with
-   prices as AuctionDraftStrategy writes it): `budget` on the board (the price under each face, "value for money": points a dollar,
-   the column's spend at its foot), "$34 left" while it's on; `claims` on every view with the user's three waiver questions as the
-   cold read (open until when, a replacement owed, shared or exclusive).
-2. **W14, W17, W18 behind `--pairwise`** (as lane 2's W15 and W20): W14 race to 100 with the top twist, secret roles and a bounty
+call on its eve and the merge tag. **Part 2 built** (session 30; decisions.md "Lane 3, part 2"; l3-shape.md "A part 2"): W5 Best Ball
+Bash in the world (on by default, every state but the draft; `bestBall: false` for check-moves-run), the board's auction form, best
+ball as a moments game (cast points, reveal, no bench left, kind and tag), the waivers page's own points, the made call on the finale
+card, the world's `moves` command and the end's answers, TwoWay's lift, "2.9 an episode", no race swatch, the strip's long titles.
+Left, in order:
+1. ~~W5~~ (done in part 2). Its leftovers: "$34 left" while an auction is on has no witness (W5 isn't on the draft state's couch:
+   draft-fixture.js would need an auction game); the W5 cold read of the three waiver questions runs with the check (6). Best ball's
+   watch-along row and glance still say Outlast's "2 of 3 still in": lane 2's `best-ball` module ("Your best 2 scored 14 points",
+   counted ticks) isn't built; build it here with W5 as its witness.
+2. **W14, W17, W18 behind `--pairwise`** (the shots tool already names them: "Race to 100", "Guillotine", "The Market") (as lane 2's W15 and W20): W14 race to 100 with the top twist, secret roles and a bounty
    (`events`: roles revealed at the end, "Bounty on Jenna", the top twist's line); W17 a guillotine with the cut then a redraft stage
    (`still-in`, `cut-line`, `stages`, the board a draft each with a two-way switch); W18 the market (`worth`: "2nd · worth 12.5
    coins", holdings, prices over time).
-3. **The season call on the glance views:** once a sooner move is done, "Who wins? · locks Wed 8:00 PM" as Couch Cup's move on
-   Tonight, the strip, Home and the Games row; set, "Your winner: Jenna · still in" on the finale card and the chip's row; after,
-   "You called it · +3" or "Sharonda won · you called Jenna" on the end card (the world needs an answer: write one for riley through
-   the answers route, as `notices` writes the bell).
-4. **The finale call's sheet:** its Pick/Stats switch shows its chosen side as a white plate (no-white-blocks), and each face says
-   "2.9 pts/ep" (for an Outlast's winner call, "Still in · 6 points" says more).
+3. ~~The season call~~ (done in part 2: due, it's the move once the waivers are in; made, "Your winner: Linnea · still in" on the
+   finale card; after, the end card). Left: the made call on the watch along's chip row during the finale.
+4. ~~The finale call's sheet~~ (done in part 2: TwoWay's chosen lift everywhere; "2.9 an episode"). Left: for an Outlast's winner
+   call, "Still in · 6 points" may say more than points an episode (the server's lead, lib/stats/lead.ts).
 5. **BACKLOG 578.4 and 578.5** where they meet these modules (the empty group slot's "All set"; the castaway sheet's quiet episodes).
 6. **The check and its batch** (Impeccable critique with its detector as two isolated sub-agents, PFD evaluate, a cold read with the
    three waiver questions on W5), the after frames on every state as alex, casey and sam (shoot the page views before the watch
    along's: its shot starts the next episode airing), the catalog's letters and FRAMES, `node scripts/game-types-grid.js check`, md
-   and html, the grid republished, lane 3's story at 390 naming the decisions to overturn. [L3 · redesign]
+   and html, the grid republished, lane 3's story at 390 naming the decisions to overturn. Also weigh in the check: the Games row's "Replace Aaliyah and Alexis · locks Tue …" (one line; "Replace 2"?), My
+   team's two yellow asks for one waiver move, "Your claims are in" over one named claim. [L3 · redesign]
 
 **578. Lane 2's leftovers** (the redesign lane, session 28, 2026-12-20; decisions.md "Lane 2, part 3"; lane 2's story). Each with who
 takes it:

@@ -3388,3 +3388,33 @@ Decided in the session loop, the user's to overturn on lane 3's story:
    frames after it see waivers "after the finale"; shoot the page before the watch along); the finale call's Pick/Stats switch has a
    white plate for its chosen side and "pts/ep" on its faces (BACKLOG 579); the glance views name waivers as Couch Cup's move in the
    final, the call one tap down (the soonest lock wins).
+
+## 2026-12-20 · Lane 3, part 2: W5's auction and best ball, the season call, the switch's lift
+
+Built and looked at on W5 Best Ball Bash (new in game-types-world.js, every state but the draft) and W3's call, as alex at mid-season
+and the final. The shape is l3-shape.md "A part 2" (A7 to A12). Decided in the session loop, the user's to overturn on lane 3's story:
+
+1. **W5 is an auction of $100, pick 3, the best 2 count, waivers one team each that replace whoever goes home.** Settled by the
+   engine (AuctionLogic.settle: ownership, the draft's log with each price, state.auction) from sealed sheets: a pre-season favourite
+   order dealt so each seat chases its own three, each spending its money its own way ($58 to $4). Each week's waivers run in its
+   history (the free castaway with the most points, logged as replenish), so mid-season alex owes one (Carter, Ep 5). Four teams of
+   four took 16 of 18 castaways and left nobody to replace with: three each leaves six free.
+2. **An auction's board is "The auction":** "Jordan bought best · 10 points for $45", no round labels, the price under each pick's
+   points, "for $45" under each column's points, the best buy (most points a dollar) named in the good colour (A7).
+3. **Best ball is a moments game everywhere** (A8): its castaways' points were Outlast's still-in points ("6 points" each on the
+   board: game-view.ts castOf read a game with no lineup as an Outlast), and its reveal told "2 of 4 still in · Sam lost Carter"
+   (episode-view.ts). Both now read it as a lineup whose best count. No "Left on the bench" for best ball. Its kind "Auction ·
+   points" (a plain best ball "Best ball · points"), its tag "Best 2 count" (PageFacts `best`, `auction`).
+4. **The waivers page shows the game's own points in a moments game** (A9; an Outlast keeps the season's facts).
+5. **The made call is a mark on the finale card** (A10): "Your winner: Linnea · still in". Unmade, it was already the move once the
+   sooner waivers were done; at the end the end card says it (the world now writes the answers: alex Linnea, riley Sharonda).
+6. **TwoWay's chosen side is the `chosen` lift** (A11), for all five of its switches, not only the finale call's.
+7. **"2.9 an episode"** under a pick's face, never "2.9 pts/ep" (A12).
+8. **The race swatch is gone from Standings** (lineups' and Outlast's), as the sports lane settled; a lit row rings its face in its
+   line's colour.
+9. **The strip's long move titles wrap by their words** (a title over 24 characters isn't glued with no-break spaces).
+10. **Noticed, left:** the Games row truncates "Replace Aaliyah and Alexis · locks Tue …" (rows hold one line by design: the check
+    weighs "Replace 2"); My team shows two yellow asks for one waiver move (the Replace strip and the card's "Replace all 2", lane 2's);
+    "Your claims are in" over a card saying "Your claim's in: Maggie" when two are in (one named); best ball's watch-along row says
+    "2 of 3 still in" (lane 2's `best-ball` module, "Your best 2 scored 14 points", isn't built); the `$34 left` budget glance while an
+    auction is on has no witness (W5 isn't in the draft state's couch).

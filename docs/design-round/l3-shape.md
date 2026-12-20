@@ -86,3 +86,38 @@ nobody white; no call. Behind (sam): the board's points and the race as far as s
 
 A1 a pick's points are the castaway's in this game; A2 your column lifted; A3 a dropped pick keeps its cell; A4 "Best pick" in the
 good colour; A5 the split only for side bets; A6 the call's words.
+
+## A part 2 (W5, 2026-12-20): the auction, best ball, the season call
+
+Built in part 2 on W5 Best Ball Bash (game-types-world.js: an auction of $100 settled by the engine, pick 3, the best 2 count,
+waivers one team each that replace whoever goes home; each week's waivers run, so at mid-season alex owes a replacement for Carter)
+and W3's call. Shape decisions (A7 to A12, the user's to overturn on lane 3's story):
+
+- **The board's auction form (budget F):** headed "The auction" (people bid, they didn't draft), the verdict in money ("Jordan bought
+  best · 10 points for $45"), no round labels (an auction has no rounds; each column dearest first, as the bids settled), under each
+  face its points then its price ("$52"), each column's foot "10 points / for $45", and the single best pick is the **Best buy** (most
+  points a dollar, ties to the cheaper) in the good colour (A7). Value for money is read, not computed for her: points over spend at
+  the foot, one named buy.
+- **Best ball's numbers are moments, never Outlast's (A8):** its cast's points (the board, Castaways, the sheets) and its reveal and
+  episode lines (who counted, the points) read best ball as a lineup game whose best count by themselves; it has no "Left on the
+  bench" (nothing is ever left: its best count). The kind says "Auction · points" (a best ball with no auction "Best ball · points")
+  and the tag "Best 2 count".
+- **One number a fact on waivers (A9):** a game scored by moments shows each castaway's points in this game on the waivers page and
+  the claim sheet, not the season's facts at the show's default table (Danny read 2 there and 1.5 on the board); an Outlast keeps the
+  season's (its free castaways all earn alike there).
+- **The season call (season-calls) once made (A10):** a line on the finale card under "Still in for you": "Your winner: Linnea ·
+  still in" (or "out Ep 12"), from the game's own once-asked question settled by who wins. Unmade, it's the move (it already was,
+  once the sooner waiver move is done: the Games row "Who wins? · +3 · locks Wed 8:00 PM", the strip, Home's "and 1 more"). After:
+  the end card's "You called it: Sharonda · +3" / "You said Linnea · finished 2nd · Sharonda won" (built before; the world now has
+  the answers).
+- **The two-way switch's chosen side is the lift (A11):** TwoWay (Pick · Stats, Lineup · Stats, the cast's and the players'
+  switches) shows its side on the `chosen` utility, never a white plate (No White Blocks).
+- **A pick's caption says points a part in words (A12):** "2.9 an episode", never "2.9 pts/ep" (from the lead's own label).
+- **The race swatch is gone** (the sports lane's settled fix, decisions.md "Lane 6 (sports), part 10"): a lit row rings its face in
+  its line's colour (2 px, offset 1); yours keeps its white outline.
+- **The strip keeps a long move's title breakable:** a title over 24 characters wraps by its words ("Best Ball Bash: replace Aaliyah
+  and Alexis" ran under the chevron, clipped); short ones still stay whole.
+
+Left for part 3: W14, W17, W18 (pairwise), the call on the watch along's chip row, best ball's counted ticks (lane 2's `best-ball`
+module: "Your best 2 scored 14 points"; its watch-along row still says Outlast's "2 of 3 still in"), the check and its batch, the
+frames, the catalog and grid, the story.

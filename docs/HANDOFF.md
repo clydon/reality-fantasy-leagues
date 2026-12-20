@@ -651,7 +651,20 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
-  **First, next session: L3, part 2** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Session 30, 2026-12-20: lane 3, part 2** (84a210ae to the hand-off; BACKLOG 579 says what's left). W5 Best Ball Bash in
+  game-types-world.js (an auction of $100 the engine settles, pick 3, the best 2 count, waivers one team each run every week; on by
+  default, `bestBall: false` for check-moves-run's three moves) and the world's `moves` command (alex's claims and "Who wins?" through
+  the app's routes; the end and archived states carry alex's and riley's calls). The board's auction form ("The auction", "Jordan
+  bought best · 10 points for $45", prices, "for $45" at each column's foot, Best buy). Fixed for every best ball: its cast's points
+  were Outlast's still-in points (game-view.ts castOf) and its reveal told Outlast's story (episode-view.ts); no "Left on the bench";
+  kind "Auction · points", tag "Best 2 count" (PageFacts best, auction). The waivers page's points the game's own in a moments game.
+  The made call on the finale card ("Your winner: Linnea · still in"). TwoWay's chosen side the lift (all five switches). "2.9 an
+  episode" for "2.9 pts/ep". No race swatch on Standings (the sports lane's settled fix: a lit row's face ringed). The strip's long
+  titles wrap. decisions.md "Lane 3, part 2"; l3-shape.md "A part 2". tsc, eslint on the touched files, the unit files (137 of 138:
+  the local database's round trip, as before), check-h2h.js, the walker's g and h, check-moves-run.js and check-reveal-wait.js (pace,
+  airing, steps) pass. No long checks: nothing scores differently (the engine untouched; read-only views and words).
+  **First, next session: L3, part 3** (BACKLOG 579; the session loop's hand-off carries the whole prompt).
+  **Before that (done): L3, part 2.**
   **Before that (done): L3, part 1.**
   **Before that (done): L2, part 3** (BACKLOG 577 (d) to (k)).
   **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the

@@ -106,7 +106,8 @@ async function makeMove(p) {
 
 async function main() {
   const pool = new Pool({ connectionString: DB });
-  const w = await world.up(pool, { state: "mid" });
+  // The world as this check was written for: three due moves (W5, lane 3's Best Ball Bash, would add a fourth).
+  const w = await world.up(pool, { state: "mid", bestBall: false });
   await clearLineup(pool, w.leagues.W1, w.through + 1);
   const tonight = `/show/${w.seasonId}`;
   const { page: p, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: WIDTH, height: 844 });
