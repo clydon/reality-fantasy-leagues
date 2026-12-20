@@ -219,7 +219,7 @@ export function WatchFrom(p: {
       </section>
       {(w.lines > 0 || w.subs.length > 0 || w.games > 0) && (
         <section data-watch-waiting className="mx-4 mt-5">
-          <h3 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Waiting at their moments</h3>
+          <h3 className="type-label text-muted-foreground">Waiting at their moments</h3>
           <ul className="mt-1">
             {w.lines > 0 && (
               <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-[15px] last:border-b-0">
@@ -391,7 +391,7 @@ export function Recap(p: {
       </div>
       {games.length + others.length > 0 && (
         <div data-recap-games className="mx-4 mt-4">
-          <h3 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
+          <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map((g) => {
             const top = g.table.find((r) => r.place === 1) ?? null;
             const won = !!g.you && g.you.place === 1;
@@ -457,7 +457,7 @@ export function Recap(p: {
                   You stopped here <span className="font-normal text-muted-foreground">· since you left</span>
                 </p>
               )}
-              {heading && <h4 className="type-caption pb-1.5 pl-[64px] pt-4 text-[18px] leading-none">{heading}</h4>}
+              {heading && <h4 className="type-label pb-1.5 pl-[64px] pt-4 text-muted-foreground">{heading}</h4>}
               <button
                 type="button"
                 data-recap-item={it.kind}

@@ -204,7 +204,7 @@ function Hurt({ a, b, sides, league }: { a: MatchupSide; b: MatchupSide; sides: 
     <div key={side.id} className="min-w-0">
       <p className="mb-1.5 flex items-center gap-1.5">
         <TeamMark abbr={side.abbreviation} color={side.color} size="xs" team={`team:${league}:${side.id}`} />
-        <b className="type-caption text-[15px]">{side.short}</b>
+        <b className="text-[15px] font-bold">{side.short}</b>
         {s.rosterKnown && !s.hurt.length && <span className="text-muted-foreground">· nobody listed</span>}
         {!s.rosterKnown && <span className="text-muted-foreground">· not listed</span>}
       </p>

@@ -200,7 +200,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
                 className={`flex min-h-[64px] flex-col justify-between rounded-b-[4px] px-2 pb-1.5 pt-1 ${yours ? "border-t-2 border-foreground bg-foreground/[0.12]" : "border-t-2 border-transparent bg-secondary"}`}
               >
                 <span className="flex items-center justify-between gap-1">
-                  <span className="type-caption text-[13px] tracking-wide text-muted-foreground">{nm.tag}</span>
+                  <span className="type-label text-muted-foreground">{nm.tag}</span>
                   {next && <i aria-hidden className="size-[6px] rounded-full bg-live" />}
                 </span>
                 {paid || nobody ? (

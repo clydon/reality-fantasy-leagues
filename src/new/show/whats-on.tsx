@@ -529,16 +529,17 @@ export function People({ faces: given, you }: { faces: { id: string; name: strin
 }
 
 /**
- * A row of the Games tab (the shape's two forms share it): the name in caps (and a game's length) on the first line, faces and a few
+ * A row of the Games tab (the shape's two forms share it): the game's name, a card title (and a game's length), on the first line, faces and a few
  * words on the second, its button or measure on the right. `href` makes the name a link to the game's page (a row with a button);
- * `whole` makes the entire row that link, with a chevron (a longer game's row).
+ * `whole` makes the entire row that link, with a chevron (a longer game's row). `kind`: a game named by its kind under a matchup's head
+ * ("Who wins" under Eagles at Jets), a row's name (16/600) so the head leads its group.
  */
-export function LaunchRow({ data, dot, name, length, href, whole, second, right }: { data: Record<string, string | undefined>; dot?: string; name: string; length?: string | null; href?: string | null; whole?: boolean; second: ReactNode; right?: ReactNode }) {
+export function LaunchRow({ data, dot, name, length, href, whole, second, right, kind = false }: { data: Record<string, string | undefined>; dot?: string; name: string; length?: string | null; href?: string | null; whole?: boolean; second: ReactNode; right?: ReactNode; kind?: boolean }) {
   const head = (
     <span className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1">
       <span className="flex min-w-0 max-w-full items-center gap-2">
         {dot && <i className="size-2 flex-none rounded-full" style={{ background: dot }} aria-hidden />}
-        <b className="type-caption min-w-0 truncate text-[19px] leading-none" data-launch-name>
+        <b className={`min-w-0 truncate ${kind ? "text-[16px] font-semibold leading-tight" : "type-head"}`} data-launch-name>
           {name}
         </b>
       </span>

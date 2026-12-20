@@ -241,7 +241,7 @@ export function PlayersCard({
             if (!ids.length) return null;
             return (
               <section key={sd.id} data-players-team-rows={sd.id} aria-label={sd.short} className="mt-3">
-                <h3 className="type-caption flex items-center gap-2 py-1 text-[13px] tracking-[0.06em] text-muted-foreground">
+                <h3 className="type-label flex items-center gap-2 py-1 text-muted-foreground">
                   <i aria-hidden className="size-2.5 rounded-[2px]" style={{ background: sd.color ? `#${sd.color}` : "var(--muted-foreground)" }} />
                   {(sd.abbr ?? sd.short).toUpperCase()}
                   <span className="font-sans text-[12px] font-normal normal-case tracking-normal">{ids.length} played</span>

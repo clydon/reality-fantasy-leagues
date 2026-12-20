@@ -83,7 +83,7 @@ export function nextWords(n: Hit["next"], now: number) {
 }
 
 const Group = ({ label, data }: { label: string; data?: string }) => (
-  <p data-search-group={data} className="type-caption mb-1 mt-5 text-[14px] tracking-[0.04em] text-muted-foreground">
+  <p data-search-group={data} className="type-label mb-1 mt-5 text-muted-foreground">
     {label}
   </p>
 );
@@ -121,7 +121,7 @@ function CardHead({ start, title, sub, onOpen, action, data }: { start: ReactNod
         {start}
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-0.5">
-            <b className="type-caption truncate text-[22px] leading-none">{title}</b>
+            <b className="type-head truncate">{title}</b>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
           <small className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">{typeof sub === "string" ? <span className="truncate">{sub}</span> : sub}</small>
@@ -214,7 +214,7 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
         <CardMatchup league={t.league} team={{ id: t.id, short: t.short }} g={g} live={g === live} onGame={onGame} />
       ) : s && g ? (
         <div className="mt-3" inert>
-          <p className="type-caption mb-1.5 text-[13px] tracking-[0.05em] text-muted-foreground">{label}</p>
+          <p className="type-label mb-1.5 text-muted-foreground">{label}</p>
           <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
       ) : (
@@ -499,7 +499,7 @@ export function LeagueTiles({ onOpen }: { onOpen: (p: TeamPick) => void }) {
               onClick={() => onOpen({ kind: "league", league, leagueName: name })}
               className="nd-press relative flex min-h-16 flex-col justify-center rounded-[4px] bg-secondary px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
             >
-              <b className="type-caption block pr-5 text-[19px] leading-[.95]">{name}</b>
+              <b className="type-head block pr-5">{name}</b>
               <small className="mt-1 block truncate text-[12px] text-muted-foreground">{state ?? " "}</small>
               {on && <Check className="absolute right-2.5 top-2.5 size-4" strokeWidth={2.5} aria-hidden />}
             </button>

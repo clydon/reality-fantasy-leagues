@@ -142,7 +142,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
         <div className="rounded-[4px] bg-card px-3.5 pb-2 pt-2.5">
           <div className="flex items-center gap-2.5">
             <TeamMark abbr={lap.team.abbreviation ?? lap.team.short.slice(0, 3)} color={lap.team.color} size="sm" team={teamKeyOf(p.league, lap.team.id)} />
-            <h2 className="type-caption min-w-0 flex-1 truncate text-[22px] leading-none">{lap.team.short} won</h2>
+            <h2 className="type-caption min-w-0 flex-1 truncate text-[22px] italic leading-none">{lap.team.short} won</h2>
             <span className="type-num flex-none text-[20px] leading-none">
               {lap.score[0]}–{lap.score[1]}
             </span>
@@ -366,7 +366,7 @@ export function VictoryLaps({ laps, meId }: { laps: Lap[]; meId: string }) {
     <section data-victory-laps={laps.length}>
       <div className="mb-2.5 mt-6 flex items-center gap-1.5 text-muted-foreground">
         <Smile className="size-4" aria-hidden />
-        <span className="type-caption text-[15px] tracking-[0.04em]">Reactions</span>
+        <span className="type-label text-muted-foreground">Reactions</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {laps.map((l) => (

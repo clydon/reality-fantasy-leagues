@@ -67,8 +67,9 @@ export function TeamPlate({ league, id, name, abbr, color, sub, action }: { leag
   );
 }
 
-/** The one yellow on the screen: a move you make (Play the next game). */
-export function PlayPlate({ title, line, onClick, disabled, data }: { title: string; line: string; onClick: () => void; disabled?: boolean; data?: string }) {
+/** The one yellow on the screen: a move you make (Play the next game), its words a button's (the type pass); `caps` for a feature's
+ *  own name, Watch along, which keeps its caps as the tabs do (DESIGN.md, Tab). */
+export function PlayPlate({ title, line, onClick, disabled, data, caps = false }: { title: string; line: string; onClick: () => void; disabled?: boolean; data?: string; caps?: boolean }) {
   return (
     <button
       type="button"
@@ -77,7 +78,7 @@ export function PlayPlate({ title, line, onClick, disabled, data }: { title: str
       onClick={onClick}
       className="nd-press mt-3.5 flex min-h-16 w-full flex-col items-start justify-center gap-1 rounded-[4px] bg-chyron px-3.5 py-2.5 text-left text-chyron-foreground disabled:opacity-60"
     >
-      <span className="type-caption text-[22px]">{title}</span>
+      <span className={caps ? "type-caption text-[20px] leading-tight" : "text-[17px] font-bold leading-tight"}>{title}</span>
       <span className="text-[13px] font-semibold">{line}</span>
     </button>
   );
@@ -102,7 +103,7 @@ export function MoreAction({ title, line, onClick, data }: { title: string; line
 export function SportsLabel({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2.5 mt-6 flex items-baseline justify-between gap-3">
-      <span className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{children}</span>
+      <span className="type-label text-foreground/85">{children}</span>
       {aside}
     </div>
   );

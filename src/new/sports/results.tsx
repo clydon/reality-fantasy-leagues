@@ -382,7 +382,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
       className="nd-press flex min-h-16 scroll-mt-28 items-center gap-3 border-t border-border py-2 first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
     >
       <span className="min-w-0 flex-1">
-        <small className="type-caption block truncate text-[13px] tracking-[0.05em] text-muted-foreground">{name}</small>
+        <small className="block truncate text-[16px] font-semibold leading-tight">{name}</small>
         <span className="mt-1 flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
@@ -744,7 +744,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
   return (
     <div data-picks-week={w.label} className="mt-2">
       <h3 className="flex items-baseline justify-between gap-2 pb-1 pt-3">
-        <b className="type-caption text-[19px] tracking-[0.03em]">{w.label}</b>
+        <b className="type-caption text-[19px] font-black italic tracking-[0.03em]">{w.label}</b>
         {t.decided > 0 && <small className="text-[13px] text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {

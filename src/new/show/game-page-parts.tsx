@@ -621,7 +621,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
     <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
       {!tiles && (
         <div className="mb-2.5 flex items-baseline justify-between gap-2">
-          <h2 className="type-caption text-[24px]">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
+          <h2 className="type-head">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
         </div>
       )}
       {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
@@ -775,7 +775,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
 /** The next cut's line across the grid, in each of its three columns: the label on the names' side. */
 export function CutRow({ label }: { label?: string }) {
   return (
-    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-caption flex h-[18px] items-center gap-1.5 whitespace-nowrap text-[11px] tracking-[0.06em] text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
+    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
       {/* (The label runs past the names into the squares' column: its backing stops that column's dashes at it.) */}
       {label ? <span className="relative z-[1] bg-card pr-1.5">{label}</span> : null}
     </div>

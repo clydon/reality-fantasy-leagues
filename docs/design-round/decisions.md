@@ -3441,6 +3441,38 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Left: BACKLOG 590's part 16 note (rule 2, the type pass, a mid-game Squares pay for a player hiding scores, a seat behind told its
   week, the leftovers, S6 to S9).
 
+## 2026-12-20 · Lane 6 (sports), part 17: the type pass
+
+- Decided by: DESIGN.md's Typography roles (lane 1's type-intent, -pfd and -shape, merged into `redesign-sports` at c717da6b) applied
+  rank by rank; Impeccable typeset over real renders at 390 (redesign-map-world.js --season --squares as alex; the taped NFL season at
+  Week 17 as Tinkerer and Fan), the detector clean on src/new/sports (a floor: it can't read Tailwind sizes). The main session's order
+  for this session overrode the seed's: the type pass first, rule 2 after the main session's named-styles step. The story:
+  https://claude.ai/artifact/6MAeinJoMtvqAWv9JPSxtk (five pairs from this session's renders, the same world and moment either side;
+  1746edea's type-before frames are an older state of both worlds, so they aren't paired).
+- **A game's name in a list is the card title** (`type-head`) everywhere: LaunchRow (show/whats-on.tsx: the league's Games tab, the
+  show Games tab's rows too), the matchup's head (your-games.tsx MatchupHead), search's hits. **A game named by its kind under a
+  matchup's head is a row** (16/600, LaunchRow `kind`; Results' rows the same) so "Eagles at Jets" leads "Who wins" under it.
+- **Group labels one setting** (`type-label`): SportsLabel in ink (a page's group: Your move, Your games here, Results, With the
+  couch), GroupLabel muted (a group inside it: Live now, Coming up, Longer games); day heads, stats groups, Watch from's, the live
+  view's, the lineup sheet's and the season grid's labels; the race chart's caption; its axis says "Wk 5", not caps.
+- **Read, not announced:** a question (Call it cards and page), a team door ("Cowboys players"), a player's name (the matchup sheet
+  and the paired table: "J. Allen"; a long surname wraps, never cut: "C. McCaffrey"), a seat's name over its score in the sheet, the
+  week plate's line (its score never breaks at the dash: a word joiner), the play log's play types and downs (its drive head keeps
+  the team's code), "Post a side bet". **The season's panel title** is a card title, never a section head inside a panel.
+- **Buttons in sentence case:** Take back (hero, asks), the watch along's Answer chip, the yellow plates (Make your call, Pick the
+  likely winners, Tap at its first pitch, Watch from kickoff, Play this week's games) at 17/700. **Watch along keeps its caps** on
+  every page (PlayPlate `caps`), as the matchup sets it (DESIGN.md: a feature's control, as the tabs).
+- **Headlines italic** (one caps style): "You won it", a rivalry's, a fan call's and a season call's result, a lap's "Eagles won", a
+  results week's head on the ground.
+- Kept: team names on their field and on the chance bars, page and sheet titles, section heads on the ground (More picks, Your team,
+  Week 12, Standings), tabs, tags (FINAL, CHAMP, Hidden, YOUR PICK), answers on a field (YES, NO), the score bug, the live strip.
+- Found and fixed: race-chart.tsx drew the floor's number (lane 2's `floor`, a bank game) under its line, in the steps' row, where
+  it met the first step's label on a long season (x(1) about 19 px at 17 steps, the label centred there); it now sits over its line
+  as the top's number does. Reasoned from the chart's geometry, not seen on a bank game's render (no bank season in this lane's
+  worlds): the main session's merge back should look at one.
+- Noticed, left: lineup-sheet.tsx 186 calls Date.now in render (eslint react-hooks/purity, the same at HEAD); the redesign world's
+  Season league (no draft yet) says "Week 12: waiting on Alex's lineup." once per seat in one run-on line under its table.
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in

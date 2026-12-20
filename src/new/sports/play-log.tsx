@@ -46,12 +46,12 @@ function DriveHead({ d, side, live }: { d: LogDrive; side: Side | null; live: bo
       {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" />}
       <span className="type-caption text-[19px]">{side?.abbr ?? ""}</span>
       {live ? (
-        <span className="type-caption flex items-center gap-1.5 text-[15px]">
+        <span className="flex items-center gap-1.5 text-[14px] font-bold">
           <span aria-hidden className="size-2 rounded-full bg-live" />
           On the field
         </span>
       ) : (
-        d.result && <span className={`type-caption text-[15px] ${good ? "text-good" : lost ? "text-live" : "text-muted-foreground"}`}>{d.result}</span>
+        d.result && <span className={`text-[14px] font-bold ${good ? "text-good" : lost ? "text-live" : "text-muted-foreground"}`}>{d.result}</span>
       )}
       <span className="ml-auto whitespace-nowrap text-[13px] text-muted-foreground">
         {d.plays} play{d.plays === 1 ? "" : "s"}
@@ -93,7 +93,7 @@ function PlayRow({ r, league, sides }: { r: LogPlay; league: string; sides: Side
         {r.icon && <span className="sr-only">{r.type}</span>}
       </span>
       <span className="min-w-0">
-        <span className="type-caption block text-[16px] leading-[1.1]">
+        <span className="block text-[16px] font-bold leading-[1.15]">
           {r.type === "Penalty" && <Flag aria-hidden className="mr-1 inline size-3.5 align-[-1px]" />}
           {r.type}
           {r.note && <small className={`ml-1.5 text-[13px] tracking-[.03em] ${r.noteBad ? (plate ? "text-[#c02a34]" : "text-live") : r.note === "good" ? (plate ? "text-[#0b7568]" : "text-good") : muted}`}>{r.note}</small>}
@@ -117,7 +117,7 @@ function PlayRow({ r, league, sides }: { r: LogPlay; league: string; sides: Side
           <Score r={r} sides={sides} />
         ) : (
           <>
-            {r.dd && <b className="type-caption block text-[14px] text-foreground">{r.dd}</b>}
+            {r.dd && <b className="block text-[14px] font-bold text-foreground">{r.dd}</b>}
             {whenOf(league, r.play)}
           </>
         )}

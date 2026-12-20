@@ -246,7 +246,7 @@ export function CallCard(p: {
             {fold && <FoldButton onFold={fold.onFold} label={view?.ask ?? p.text} />}
           </div>
         )}
-        <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
+        <p className="type-head">{view?.ask ?? p.text}</p>
         {/* Open, the answers are buttons; once it's closed (locked, settled), a row of pills: every answer still there, yours filled,
             what happened ticked, but nothing that asks for a tap (the user, 2026-11-30: "once locked... a bit smaller"): a line of words,
             most often one. */}
@@ -339,7 +339,7 @@ export function CallFace(p: {
         <span className="min-w-0 truncate">{p.head}</span>
         <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
       </div>
-      <p className="type-caption text-[20px] leading-tight">{p.ask}</p>
+      <p className="type-head">{p.ask}</p>
       <div role={live ? "radiogroup" : "list"} aria-label={live ? p.ask : "Everyone answers"} className={`mt-2.5 grid gap-2 ${cols}`}>
         {p.options.map((o) => {
           const side = p.sides.find((x) => x.id === o.value) ?? null;

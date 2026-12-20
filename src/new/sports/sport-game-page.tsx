@@ -88,12 +88,13 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
       {sides.map((s, i) => (
         <div key={s.id} className={`flex min-h-14 items-center gap-3 px-3.5 ${i ? "border-t border-border" : ""} ${over && !held && lead && lead !== s.id ? "text-muted-foreground" : ""}`}>
           <TeamMark abbr={s.abbr} color={s.color} size="md" team={`team:${league}:${s.id}`} />
-          <b className="type-caption min-w-0 flex-1 truncate text-[20px]">{s.short}</b>
+          <b className="min-w-0 flex-1 truncate text-[17px] font-bold">{s.short}</b>
           {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="held" /> : score(s.id)}</b>}
         </div>
       ))}
       <PlayPlate
         data="sport-game-live"
+        caps
         title={over && !held ? "The watch along" : "Watch along"}
         line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays held" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
         onClick={() => openLive(league, event)}
@@ -180,7 +181,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
       )}
       {picks && <section data-sport-picks className="mx-4 mt-6">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{open ? "Your pick" : "The couch's picks"}</h2>
+          <h2 className="type-label text-muted-foreground">{open ? "Your pick" : "The couch's picks"}</h2>
           <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
             {open ? (closes ? `Change it until ${closes}` : "Change it until it starts") : right ? null : (
               <>
@@ -211,7 +212,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
                 {on && <span className="absolute -top-[9px] left-2.5 rounded-[3px] bg-foreground px-1.5 py-px text-[11px] font-extrabold tracking-[.04em] text-background">YOU</span>}
                 <span className="flex items-center gap-2">
                   {o.side && <TeamMark abbr={o.side.abbr} color={o.side.color} size="sm" team={`team:${league}:${o.side.id}`} />}
-                  <b className="type-caption min-w-0 flex-1 truncate text-[18px]">{o.label}</b>
+                  <b className="min-w-0 flex-1 truncate text-[16px] font-bold">{o.label}</b>
                   {won && <Check className="size-5 flex-none text-good" aria-label="What happened" />}
                 </span>
                 <span className="flex flex-wrap gap-1.5">
@@ -244,7 +245,7 @@ export function SportHowItPlays({ q }: { q: Q }) {
   ];
   return (
     <section data-sport-how className="mx-4 mt-7">
-      <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">How it plays</h2>
+      <h2 className="type-label text-muted-foreground">How it plays</h2>
       <ul className="mt-1">
         {lines.map(([Icon, t]) => (
           <li key={t} className="flex gap-2.5 border-b border-border py-2.5 text-[14.5px] last:border-b-0">

@@ -254,7 +254,7 @@ function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: s
           <TeamMark abbr={home.abbreviation} color={home.color} size="xs" team={teamKeyOf(league, home.id)} />
         </span>
       )}
-      <b className="min-w-0 flex-1 truncate text-[16px] font-bold">{m.title}</b>
+      <b className="type-head min-w-0 flex-1 truncate">{m.title}</b>
       {final ?? <small className={`flex-none text-[13px] ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
         {m.live ? (
           <span className="inline-flex items-center gap-1.5">
@@ -288,6 +288,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
     <LaunchRow
       data={{ "data-your-game": r.leagueId, "data-due": r.move ? "yes" : undefined, "data-alone": alone ? "yes" : undefined }}
       name={name}
+      kind={matchup}
       href={r.href}
       // A longer game held (`league`: "3 results hidden"): Show where the chevron goes (lane 6, BACKLOG 590 (b)), beside the row's link.
       whole={!league || !r.href}
@@ -322,7 +323,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
 }
 
 function GroupLabel({ children }: { children: ReactNode }) {
-  return <p className="type-caption mt-4 pb-0.5 text-[13px] tracking-[0.04em] text-muted-foreground">{children}</p>;
+  return <p className="type-label mt-4 pb-0.5 text-muted-foreground">{children}</p>;
 }
 
 /** Your games' faces, by game (the couch's games read): a row's people. */
@@ -477,7 +478,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
 }
 
 /** The couch's games to join by matchup (the Games tab): each matchup's head, its games as rows (the caller's, with Join). */
-export function JoinByMatchup({ league, lnow, games, row }: { league: string; lnow: LeagueNow | null; games: JoinGame[]; row: (g: JoinGame, name: string) => ReactNode }) {
+export function JoinByMatchup({ league, lnow, games, row }: { league: string; lnow: LeagueNow | null; games: JoinGame[]; row: (g: JoinGame, name: string, kind?: boolean) => ReactNode }) {
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const upcoming = useUpcomingGames(league, lnow);
   const now = useNow();
@@ -510,7 +511,7 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
       {ms.map((m) => (
         <div key={m.event} data-join-matchup={m.event} className="flex flex-col">
           <MatchupHead m={m} league={league} />
-          {m.join.map((j) => row(j, matchupKind(j)))}
+          {m.join.map((j) => row(j, matchupKind(j), true))}
         </div>
       ))}
       {other.map((j) => row(j, joinName(j)))}

@@ -245,7 +245,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           {filled ? <Check className="size-4 flex-none stroke-[3]" aria-hidden /> : <TrendingUp className="size-4 flex-none" aria-hidden />}
-          <span className="type-caption text-[18px] leading-tight">{filled ? "Likely winners picked" : inGame ? "Pick the likely winners" : "Join with the likely winners"}</span>
+          <span className="text-[17px] font-bold leading-tight">{filled ? "Likely winners picked" : inGame ? "Pick the likely winners" : "Join with the likely winners"}</span>
         </span>
         {/* What it picks, before the tap: each likely winner's mark in start order, five then "+N". */}
         <span className="mt-1.5 flex items-center gap-1" aria-label={(filled ?? leaning).map((x) => x.team.short).join(", ")}>
@@ -398,7 +398,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
         {!ready && <div data-wait className="mt-3 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />}
         {ready && shownDays.map(([day, list]) => (
           <div key={day} data-slate-day={day} className="mt-3">
-            <h3 className="mb-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{day}</h3>
+            <h3 className="mb-1.5 type-label text-muted-foreground">{day}</h3>
             <div className="flex flex-col gap-[3px] overflow-hidden rounded-[4px]">
               {list.map((g) => {
                 const w = listed.get(g.id) ?? null;

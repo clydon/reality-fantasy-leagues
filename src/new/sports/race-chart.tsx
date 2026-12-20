@@ -172,7 +172,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
       {/* First draw: the lines left to right in 400 ms, yours 120 ms after; reduced motion, just there. */}
       <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
-        <figcaption className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+        <figcaption className="type-label text-muted-foreground">
           {caption}
           {levelAll && " · everyone level"}
         </figcaption>
@@ -189,7 +189,9 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
             </text>
           )}
           {lo !== 0 && (
-            <text x={0} y={floor + 12} className="type-num fill-muted-foreground" fontSize={11}>
+            // Over its line, as the top's number sits over its gridline: under it, it shared the steps' row and met the first step's
+            // label on a long season (x(1) about 19 px at 17 steps; the main session's note, part 17).
+            <text x={0} y={floor - 3} className="type-num fill-muted-foreground" fontSize={11}>
               {num(lo)}
             </text>
           )}
@@ -250,7 +252,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
         {/* The steps' labels: a few, 11 px caps, the ones the caller named. */}
         {xLabels.map((s, i) =>
           s === null ? null : typeof s === "string" ? (
-            <span key={i} aria-hidden className="absolute text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
+            <span key={i} aria-hidden className="absolute text-[12px] font-semibold text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
               {s}
             </span>
           ) : (
