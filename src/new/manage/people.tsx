@@ -105,11 +105,11 @@ export function WhoIsPlaying({
           >
             <Avatar id={m.userId} name={m.name} size={36} />
             <span className="min-w-0 flex-1">
-              <b className="flex items-center gap-2 text-[16px] font-semibold">
+              <b className="flex items-center gap-2 text-body font-semibold">
                 <span className="truncate">{m.name}</span>
                 {m.you && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 text-[12px] text-background">You</span>}
               </b>
-              <small className="block text-[13px] text-muted-foreground">
+              <small className="block text-detail text-muted-foreground">
                 {ROLE_WORDS[m.roles[leagueId]]}
                 {missingFor(m) && <span data-person-missing> · {missing!.kind === "lineup" ? `no lineup for ${at(missing!.episode)} yet` : `no pick for ${at(missing!.episode)} yet`}</span>}
               </small>
@@ -228,8 +228,8 @@ function PersonSheet({
           {moveFor && (
             <button type="button" data-person-move-for={member.name} onClick={() => onMoveFor?.()} className="nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left">
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px] font-semibold leading-tight">{moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"}</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">
+                <b className="block text-body font-semibold leading-tight">{moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"}</b>
+                <small className="block text-detail leading-snug text-muted-foreground">
                   Nothing set for {moveFor.name} yet. It shows as set by you, and they can change it until the lock.
                 </small>
               </span>
@@ -244,15 +244,15 @@ function PersonSheet({
               className={`nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left ${commissioner ? "mb-3" : ""}`}
             >
               <span className="min-w-0 flex-1">
-                <b className="block text-[16px] font-semibold leading-tight">Pick for them</b>
-                <small className="block text-[13px] leading-snug text-muted-foreground">No waiver picks in yet{due ? ` · due ${airTime(Date.parse(due))}` : ""}. You won&apos;t see what they picked.</small>
+                <b className="block text-body font-semibold leading-tight">Pick for them</b>
+                <small className="block text-detail leading-snug text-muted-foreground">No waiver picks in yet{due ? ` · due ${airTime(Date.parse(due))}` : ""}. You won&apos;t see what they picked.</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
           )}
           {commissioner ? (
             <>
-              <p className="type-caption text-[13px] tracking-[0.05em] text-muted-foreground">Their role in this game</p>
+              <p className="type-caption text-detail tracking-[0.05em] text-muted-foreground">Their role in this game</p>
               {ROLES.map(([k, line]) => {
                 const on = role === k;
                 const blocked = last && k !== "commissioner";
@@ -268,22 +268,22 @@ function PersonSheet({
                     className={`nd-press flex flex-col rounded-[4px] px-3 py-2.5 text-left ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : blocked ? "border border-dashed border-edge" : "bg-secondary"}`}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <b className={`text-[16px] font-semibold ${blocked ? "text-muted-foreground" : ""}`}>{ROLE_WORDS[k]}</b>
+                      <b className={`text-body font-semibold ${blocked ? "text-muted-foreground" : ""}`}>{ROLE_WORDS[k]}</b>
                       {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
                     </span>
-                    <span className="mt-0.5 text-[14px] leading-snug text-muted-foreground">{blocked ? "Make someone else Commissioner first, so the game always has one" : line}</span>
+                    <span className="mt-0.5 text-body-small leading-snug text-muted-foreground">{blocked ? "Make someone else Commissioner first, so the game always has one" : line}</span>
                   </button>
                 );
               })}
               {!member.you && (
                 <button type="button" data-remove-from-game onClick={() => void askOut()} className="nd-press mt-4 flex min-h-[56px] flex-col justify-center border-t border-border pt-2 text-left">
-                  <b className="text-[15px] font-semibold">Remove from this game</b>
-                  <small className="text-[13px] text-muted-foreground">Their other games and the couch stay</small>
+                  <b className="text-row font-semibold">Remove from this game</b>
+                  <small className="text-detail text-muted-foreground">Their other games and the couch stay</small>
                 </button>
               )}
             </>
           ) : pickFor || moveFor ? null : (
-            <p className="text-[15px] leading-snug">
+            <p className="text-row leading-snug">
               {member.you ? "You help run this game." : `${member.name} is ${role === "commissioner" ? "a Commissioner" : role === "admin" ? "a Helper" : "a player"} here.`} Only a Commissioner changes
               roles or takes someone out.
             </p>
@@ -344,7 +344,7 @@ function MoveFor({ leagueId, missing, who, name, onClose }: { leagueId: string; 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={lineup ? `${who.name}'s lineup` : `${who.name}'s pick`} subtitle={`${name} · ${lineup ? `${need} start` : "who survives"}`}>
       <div data-move-for={who.name} className="flex flex-col gap-3 pb-2">
-        <p className="text-[14px] leading-snug text-muted-foreground">
+        <p className="text-body-small leading-snug text-muted-foreground">
           {lineup ? `Choose ${need} of their team to start.` : "Choose who they think survives."} It goes in as theirs, and they can change it until the lock.
         </p>
         <div className="grid grid-cols-4 gap-2">
@@ -352,8 +352,8 @@ function MoveFor({ leagueId, missing, who, name, onClose }: { leagueId: string; 
             const on = chosen.includes(o.id);
             return (
               <button key={o.id} type="button" data-move-option={o.id} aria-pressed={on} onClick={() => tap(o.id)} className={`nd-press flex flex-col items-center gap-1 rounded-[4px] p-1.5 ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : ""}`}>
-                <Face src={o.photo} name={o.name} className="h-[60px] w-[46px] rounded-[2px] text-[15px]" />
-                <span className="w-full truncate text-center text-[13px] font-semibold">{o.name.split(" ")[0]}</span>
+                <Face src={o.photo} name={o.name} className="h-[60px] w-[46px] rounded-[2px] text-row" />
+                <span className="w-full truncate text-center text-detail font-semibold">{o.name.split(" ")[0]}</span>
               </button>
             );
           })}

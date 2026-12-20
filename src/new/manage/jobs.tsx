@@ -58,10 +58,10 @@ function NeverLeftJob({ seasonId, need }: { seasonId: string; need: Need }) {
         <UserRoundSearch className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-pretty text-[16px] leading-tight">{need.title}</b>
-        <small className="block text-[13px] text-muted-foreground">{need.detail}</small>
+        <b className="block text-pretty text-body leading-tight">{need.title}</b>
+        <small className="block text-detail text-muted-foreground">{need.detail}</small>
       </span>
-      <span className="text-[15px] font-bold text-chyron-line">Add</span>
+      <span className="text-row font-bold text-chyron-line">Add</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
   );
@@ -89,8 +89,8 @@ function RequestJob({ couchId, need }: { couchId: string | null; need: Need }) {
     <div data-job="request" data-request={r.name} className="flex min-h-[72px] items-center gap-3 border-t border-border py-2.5 first:border-t-0">
       <Avatar id={r.userId} name={r.name} size={44} />
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] leading-tight">{need.title}</b>
-        <small className="block text-[13px] text-muted-foreground">{need.detail}</small>
+        <b className="block text-body leading-tight">{need.title}</b>
+        <small className="block text-detail text-muted-foreground">{need.detail}</small>
       </span>
       <Btn tone="must" className="h-11 px-3.5" disabled={busy} data-let-in onClick={() => answer(true)}>
         Let in
@@ -115,10 +115,10 @@ function InviteJob({ couchId, need }: { couchId: string | null; need: Need }) {
         <UserPlus className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] leading-tight">{need.title}</b>
-        <small className="block text-[13px] text-muted-foreground">{need.detail}</small>
+        <b className="block text-body leading-tight">{need.title}</b>
+        <small className="block text-detail text-muted-foreground">{need.detail}</small>
       </span>
-      <span className="text-[15px] font-bold text-chyron-line">Invite</span>
+      <span className="text-row font-bold text-chyron-line">Invite</span>
     </button>
   );
 }
@@ -135,10 +135,10 @@ function DraftJob({ seasonId, need }: { seasonId: string; need: Need }) {
         <CalendarClock className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] leading-tight">{need.title}</b>
-        <small className="block text-[13px] text-muted-foreground">{need.detail}</small>
+        <b className="block text-body leading-tight">{need.title}</b>
+        <small className="block text-detail text-muted-foreground">{need.detail}</small>
       </span>
-      <span className="text-[15px] font-bold text-chyron-line">Schedule</span>
+      <span className="text-row font-bold text-chyron-line">Schedule</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
   );
@@ -153,10 +153,10 @@ function WaiverNeedJob({ seasonId, need }: { seasonId: string; need: Need }) {
         <ArrowLeftRight className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[16px] leading-tight">{w.title}</b>
-        <small className="block text-[13px] text-muted-foreground">{w.detail}</small>
+        <b className="block text-body leading-tight">{w.title}</b>
+        <small className="block text-detail text-muted-foreground">{w.detail}</small>
       </span>
-      <span className="text-[15px] font-bold text-chyron-line">{need.waivers?.kind === "closing" ? "See picks" : "Open"}</span>
+      <span className="text-row font-bold text-chyron-line">{need.waivers?.kind === "closing" ? "See picks" : "Open"}</span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
   );
@@ -184,9 +184,9 @@ export function RunnerLine({ show }: { show: ShowData }) {
       <NavLink href={jobHref(seasonId, job)} className="nd-press flex min-h-12 items-center gap-2.5 rounded-[3px] bg-card px-3 py-1.5 outline-1 -outline-offset-1 outline-border">
         <span className="min-w-0 flex-1">
           <span className="type-caption block truncate text-[12px] tracking-[0.05em] text-muted-foreground">You run {game?.name ?? "this game"}{more > 0 ? ` · +${more} more` : ""}</span>
-          <b className="block text-pretty text-[15px] font-semibold leading-snug">{words.title}</b>
+          <b className="block text-pretty text-row font-semibold leading-snug">{words.title}</b>
         </span>
-        <span className="flex flex-none items-center gap-0.5 text-[14px] font-bold">
+        <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
           {job.id === "request" ? "Let in" : job.id === "neverLeft" ? "Add" : job.waivers?.kind === "closing" ? "See picks" : "Open"}
           <ChevronRight className="size-4" aria-hidden />
         </span>
