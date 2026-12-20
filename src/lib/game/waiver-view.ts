@@ -92,6 +92,11 @@ export interface WaiverWeek extends GameRefIn {
   team: WaiverFace[];
   /** Who you may pick: free agents (shared: anyone still in who isn't yours), most points first. */
   free: WaiverFace[];
+  /** Lane 2 (the user's third waiver question, "is the player pool shared or exclusive"): who holds each castaway still in that isn't
+   *  yours, by castaway id (shared: every holder of someone free; exclusive: the one team of someone taken), and the taken ones
+   *  (exclusive only), most points first. As far as your mark shows (only while `free` is). */
+  holders: Record<string, { playerId: string; userId: string | null; name: string }[]>;
+  taken: WaiverFace[];
   /** Cast properties (chunk 4): what your team needs now its leavers are gone ("Needs: 1 Deck"): a replacement keeps it while
    *  someone free can (decided item 2). Null with no needs, or nothing short. */
   needs: string | null;
@@ -266,6 +271,21 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
         .filter((f): f is WaiverFace => !!f)
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
     : [];
+  // Who holds whom (still in, not yours): the pool's sharing shown, never told.
+  const holders: WaiverWeek["holders"] = {};
+  const taken: WaiverFace[] = [];
+  if (live) {
+    const freeIds = new Set(free.map((f) => f.id));
+    for (const c of view.castaways) {
+      if (c.status === "eliminated" || c.ownerIds.includes(playerId) || !c.ownerIds.length) continue;
+      holders[c.id] = c.ownerIds.map((id) => ({ playerId: id, userId: userOf(id), name: view.players.find((p) => p.id === id)?.name ?? "Someone" }));
+      if (!shared && !freeIds.has(c.id)) {
+        const f = faceOf(view, faces.get(c.id), scored);
+        if (f) taken.push(f);
+      }
+    }
+    taken.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  }
   const grouped = live && stage === "open" && pairs?.length ? W.groupPairs(view, current, playerId, pairs) : [];
   const spots: WaiverWeek["spots"] = [];
   for (const p of grouped) {
@@ -355,6 +375,8 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
     swapsLeft: live ? W.swapsLeft(view, current, playerId) : 0,
     team,
     free,
+    holders,
+    taken,
     needs: live ? StateLogic.CompositionLogic.needsLine(view, mine.filter((c) => c.status !== "eliminated").map((c) => c.id)) : null,
     spots,
     order,

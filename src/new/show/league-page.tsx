@@ -1087,7 +1087,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
       <MineHead title="Your team" lock={champ.length ? `${firstName(champ[0].name)} won it all` : `${inn.length} of ${team.length} still in`} />
       {outlast ? (
         <p data-outlast-rate className="mb-1 mt-1 text-[14px] leading-snug text-muted-foreground">
-          <b className="text-[15px] text-foreground">{champ.length ? `${firstName(champ[0].name)} won it all` : inn.length ? `${inn.length} still in: ${wg.page.facts.reverse ? `${inn.length} a boot less` : `+${inn.length} a boot`}` : "None of yours still in"}</b>
+          <b className="text-[15px] text-foreground">{champ.length ? `${firstName(champ[0].name)} won it all` : inn.length ? `${inn.length} still in · ${wg.page.facts.reverse ? `${inn.length} fewer each vote they outlast` : `+${inn.length} each vote they outlast`}` : "None of yours still in"}</b>
           {rival ? ` · ${rival.first}: ${rivalIn} still in` : ""}
         </p>
       ) : (

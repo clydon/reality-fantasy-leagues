@@ -810,12 +810,12 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
           <>
             {missed}
             <b data-waiver-window={wk.window.swaps} className="type-head block">
-              Add/drop window open · until <span className="whitespace-nowrap">{when(wk.closes)}</span>
+              Waivers open until <span className="whitespace-nowrap">{when(wk.closes)}</span>
             </b>
             <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
               {behind
                 ? `Optional: up to ${swapWord(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
-                : `Optional: up to ${swapWord(wk.window.swaps)}, one of yours dropped for anyone free · ${wk.window.left === wk.window.swaps ? "you've used none" : `${wk.window.left} left`}`}
+                : `You may swap ${wk.window.left ?? wk.window.swaps} ${(wk.window.left ?? wk.window.swaps) === 1 ? "player" : "players"} for anyone free · optional`}
             </small>
             {behind ? (
               <button type="button" data-waiver-reveal={behind} onClick={() => reveal(behind)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
@@ -823,7 +823,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
               </button>
             ) : (
               <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-swaps className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
-                Look at add/drops
+                See who&apos;s free
               </NavLink>
             )}
           </>,
@@ -1993,7 +1993,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
                   <small className="block text-[13px] leading-snug text-muted-foreground">
-                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} a boot less` : `+${inn} a boot`}` : "none still in"}
+                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} fewer each vote they outlast` : `+${inn} each vote they outlast`}` : "none still in"}
                     {!rev && inn > 0 ? ` · could reach ${num(outlastReach(wg, p.value, inn))}` : ""}
                   </small>
                 </button>

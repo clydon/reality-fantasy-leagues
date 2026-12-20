@@ -6,6 +6,7 @@
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
+//   waivers-W1.. the witness's waivers page (first view and -whole)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
@@ -213,6 +214,18 @@ const STEPS = {
   ),
   wa: { go: (p) => watchIn(p) },
   swipe: { go: (p) => watchIn(p, "&wa=swipe") },
+  // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
+  ...Object.fromEntries(
+    ["W1", "W2", "W3", "W4"].map((w) => [
+      `waivers-${w}`,
+      {
+        go: async (p, dir) => {
+          await goto(p, `${show}/waivers?game=${league(w)}`);
+          await p.screenshot({ path: path.join(dir, `waivers-${w}-whole.png`), fullPage: true });
+        },
+      },
+    ])
+  ),
   // The overview with one game's chip opened (its row: the fact and your people), before its door.
   ...Object.fromEntries(
     ["W1", "W2", "W3", "W4"].map((w) => [

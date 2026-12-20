@@ -395,7 +395,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
                   data-wv-game={g.gameName}
                   aria-pressed={g.leagueId === week.leagueId}
                   onClick={() => setGame(g.leagueId)}
-                  className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === week.leagueId ? "bg-foreground text-background" : "bg-secondary"}`}
+                  className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === week.leagueId ? "bg-secondary shadow-[inset_0_2px_0_var(--foreground)]" : "bg-card text-muted-foreground"}`}
                 >
                   <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
                   {g.name}
@@ -466,6 +466,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <MissedLine week={week} />
         </div>
       )}
+      {!week.revealFirst && <WindowHead week={week} show={show} />}
       {week.revealFirst ? (
         <EmptyState
           icon={ArrowLeftRight}
@@ -507,6 +508,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       ) : (
         <Quiet week={week} show={show} />
       )}
+      {!week.revealFirst && <FreePool week={week} />}
       {!week.revealFirst && rows}
       <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.name} />
       <div className="h-28" />
@@ -514,6 +516,97 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   );
 }
 
+
+/**
+ * The waiver week's head (lane 2, l2-shape.md §E; the user's three questions, 2026-12-19: "Im not confident if or when a waiver
+ * period is open and/or if I'm able to pickup players as they are eliminated and if the player pool is shared or exclusive"): whether
+ * it's open and until when, drawn on the way to the next episode (now, when claims run, the episode), then what you may do, in words.
+ */
+function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
+  const now = useNow(false);
+  const due = week.stage === "open" && week.period?.due ? Date.parse(week.period.due) : null;
+  const until = week.stage === "processed" && week.freeAgency && week.period?.until ? Date.parse(week.period.until) : null;
+  const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
+  const pos = week.order.findIndex((o) => o.you) + 1;
+  const swaps = week.stage === "open" ? Math.max(0, week.swapsLeft - week.spots.filter((s) => !week.outIds.includes(s.dropId)).length) : 0;
+  // Open but nothing of yours to do: the quiet card below says it ("Nothing to do until after Ep 6"), never "Open" over it.
+  if (week.stage === "open" && !week.replace.length && !week.swapsAllowed) return null;
+  const head =
+    due != null ? `Open until ${lockTime(due, now)}` : week.stage === "processed" ? (until != null ? `Claims ran · free agency until ${lockTime(until, now)}` : "Claims ran") : week.nextWindow ? `Next window opens after Ep ${week.nextWindow}` : "Closed for now";
+  const can = [
+    week.stage === "open" && week.replace.length ? `${week.replace.length} to replace` : null,
+    swaps ? `You may swap ${swaps} ${swaps === 1 ? "player" : "players"} for anyone free` : null,
+    week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
+  ].filter(Boolean);
+  // Now, when claims run, and the next episode, spaced by time; the open stretch in Good, the rest a hairline.
+  const end = air != null && due != null && air > due ? air : null;
+  const at = end != null && due != null ? Math.min(0.8, Math.max(0.2, (due - now) / (end - now))) : null;
+  return (
+    <section data-wv-head-window={week.stage} className="mt-4 px-4">
+      <b className="type-head block">{head}</b>
+      {at != null && end != null && (
+        // The episode is said above the track's end, now and the claims under it, so the three never meet at 390.
+        <div aria-hidden data-wv-track className="relative mt-2 h-[58px]">
+          <small className="absolute right-0 top-0 whitespace-nowrap text-[12.5px] text-muted-foreground">Ep {show.upNext?.number} · {airTime(end)}</small>
+          <span className="absolute left-0 top-[25px] h-1 rounded-full bg-good" style={{ width: `${at * 100}%` }} />
+          <span className="absolute right-0 top-[26px] h-0.5 bg-border" style={{ left: `${at * 100}%` }} />
+          <span className="absolute left-0 top-[21px] size-3 rounded-full border-2 border-background bg-good" />
+          <span className="absolute top-[18px] h-[18px] w-0.5 -translate-x-1/2 bg-foreground" style={{ left: `${at * 100}%` }} />
+          <span className="absolute right-0 top-[21px] size-3 rounded-full bg-muted-foreground" />
+          <small className="absolute left-0 top-[40px] text-[12.5px] font-semibold text-good">Now</small>
+          <small className="absolute top-[40px] -translate-x-1/2 whitespace-nowrap text-[12.5px] font-semibold text-foreground" style={{ left: `${at * 100}%` }}>Claims run</small>
+        </div>
+      )}
+      {can.length > 0 && <p className="mt-1 text-[14px] leading-snug text-muted-foreground">{can.join(" · ")}</p>}
+    </section>
+  );
+}
+
+/**
+ * Who's free, shown rather than told (the user's third question): an exclusive game's free castaways, then the taken ones greyed with
+ * their team's face on the photo's corner and "Riley's"; a shared game's free castaways with every holder's face stacked on theirs.
+ */
+function FreePool({ week }: { week: WaiverWeek }) {
+  const nm = useContext(CastNames);
+  if (!week.free.length && !week.taken.length) return null;
+  const MAX = 8;
+  const tile = (f: WaiverFace, taken: boolean) => {
+    const who = week.holders[f.id] ?? [];
+    return (
+      <li key={f.id} data-wv-pool={taken ? "taken" : "free"} className="flex w-[72px] flex-col items-center gap-1">
+        <span className="relative">
+          <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
+          {who.length > 0 && (
+            <span className="absolute -bottom-1 -right-1 flex">
+              {who.slice(0, 3).map((h, i) => (
+                <span key={h.playerId} className={`rounded-full outline-2 outline-background ${i ? "-ml-1.5" : ""}`}>
+                  <Avatar id={h.userId ?? h.playerId} name={h.name} size={20} />
+                </span>
+              ))}
+              {who.length > 3 && <small className="-ml-1 grid size-5 place-items-center rounded-full bg-secondary text-[10px] font-bold">+{who.length - 3}</small>}
+            </span>
+          )}
+        </span>
+        <span className={`w-full truncate text-center text-[13px] font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
+        <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} pts`}</small>
+      </li>
+    );
+  };
+  return (
+    <section data-wv-free-pool={week.shared ? "shared" : "exclusive"} className="mt-[22px] px-4">
+      <SectionHead title="Who's free" aside={week.shared ? "Anyone can have anyone" : "One team each"} flush />
+      <ul className="flex flex-wrap gap-x-1.5 gap-y-3">{week.free.slice(0, MAX).map((f) => tile(f, false))}</ul>
+      {week.free.length > MAX && <p className="mt-2 text-[13px] text-muted-foreground">+{week.free.length - MAX} more free</p>}
+      {week.taken.length > 0 && (
+        <>
+          <p className="type-label mb-2 mt-4 text-muted-foreground">Taken</p>
+          <ul className="flex flex-wrap gap-x-1.5 gap-y-3">{week.taken.slice(0, MAX).map((f) => tile(f, true))}</ul>
+          {week.taken.length > MAX && <p className="mt-2 text-[13px] text-muted-foreground">+{week.taken.length - MAX} more taken</p>}
+        </>
+      )}
+    </section>
+  );
+}
 
 /** Each person's points by episode, the season's stats read (the picker's), and how far they count. */
 function useEpisodePoints(seasonId: string, couchId: string | null) {
@@ -539,7 +632,7 @@ function WeekBars({ values, max }: { values: (number | null)[]; max: number }) {
       {values.map((v, i) => (
         <i
           key={i}
-          className={`block w-[7px] rounded-t-[1px] ${v == null ? "" : v < 0 ? "bg-live" : i === values.length - 1 ? "bg-foreground" : "bg-foreground/55"}`}
+          className={`block w-[7px] rounded-t-[1px] ${v == null ? "" : v < 0 ? "bg-chart-1" : i === values.length - 1 ? "bg-foreground" : "bg-foreground/55"}`}
           style={{ height: v == null || v === 0 ? 0 : v < 0 ? 3 : Math.max(3, Math.round((v / max) * 24)) }}
         />
       ))}
@@ -695,7 +788,7 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `Replace ${nm(out.name)}`}
+          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name).split(" ")[0]} went home`}
         </b>
         <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{line}</small>
       </span>
@@ -763,7 +856,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
             const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
             const line = add
               ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
-              : [week.needs, `Out in Ep ${out.out ?? episode}`, until ? `Claim by ${until}` : null, plays].filter(Boolean).join(" · ");
+              : [week.needs, week.spotsRule ? `Out in Ep ${out.out ?? episode}` : "Pick a replacement", plays].filter(Boolean).join(" · ");
             const lead = week.replace.find((x) => !(spots.get(x) ?? []).length) === id;
             return <SpotPlate key={id} out={out} add={add} line={line} lead={lead} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
           })
@@ -886,7 +979,7 @@ function Order({ week, due }: { week: WaiverWeek; due: string | null }) {
       <SectionHead title="Picking order" flush />
       <ol className="flex flex-wrap gap-1.5">
         {week.order.map((p, i) => (
-          <li key={p.playerId} data-you={p.you || undefined} className={`flex h-9 items-center gap-1.5 rounded-[3px] pl-1.5 pr-2.5 text-[14px] ${p.you ? "bg-foreground font-bold text-background" : "bg-card"}`}>
+          <li key={p.playerId} data-you={p.you || undefined} className={`flex h-9 items-center gap-1.5 rounded-[3px] pl-1.5 pr-2.5 text-[14px] ${p.you ? "bg-secondary font-bold shadow-[inset_0_2px_0_var(--foreground)]" : "bg-card"}`}>
             <span className={`type-num w-3.5 text-center text-[14px] ${p.you ? "" : "text-muted-foreground"}`}>{i + 1}</span>
             <Avatar id={p.userId ?? p.playerId} name={p.name} size={24} />
             {p.you ? "You" : p.name}
