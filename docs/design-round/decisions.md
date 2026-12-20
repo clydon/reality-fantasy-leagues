@@ -4031,3 +4031,64 @@ https://claude.ai/artifact/662LDUbHeSgx5RA4EgbnwR.
 6. **Hide names:** Settings › Watch along, "Hide names in Reddit comments", "Cast and players · tap one to see it", off by default
    (migration 0486, renumbered from 0485: faces took 0485). The cast comes with the thread's read (names only, everyone the season had: nothing says who's still in); a
    sport's players by surname. An everyday word as a name only with a capital; one letter off for names of five letters or more.
+
+## 2026-12-20 · Lane 4, part 3: part 2's leftovers, the glance views first-class (the door, the chip, the reveal, the bell), the lifecycle cards, W6's words
+
+Built from l4-shape.md and looked at as alex, casey and sam on W2 Pool Party, W7 Nine Lives and W6 Pick Two
+(.ui-atlas/stories/game-types/l4p3-wip/, l4p3-wip2/ (with mid-held-alex: the reveal), l4p3-wip3/ (casey, sam), l4p3-life/ (before,
+final, end, archived), l4p3-w6/ and l4p3-w6b/). Commits 1ef62a40, 3b4a0a55, f651d90e, a787cd46. Decided in the session loop, the user's
+to overturn on lane 4's story:
+
+1. **Part 2's leftovers.** Nine Lives' ask is **"Pick 2 who stay"** (both must stay; "Pick who stays and a second · locks Wed…" cut on
+   the Games row at 390). A pool's **second pick saves on its tap** (dock.tsx `secondNow`, Undo in the toast; the first set, the next
+   tap fills "Also stays"), so the page's "Choose who stays" button is gone. The castaway sheet's foot says the set and used states in
+   one quiet line ("Your Ep 6 pick", "Also stays · your Ep 6 second pick", "Used Ep 4 · back once you've used everyone" or "· can't be
+   picked again"); with the first set, its yellow is "Danny also stays · Ep 6" and "Make Danny your pick instead" is quiet. Tonight's
+   card staying one toggle (not a door to My pick) stands from part 2.
+2. **A6's and A7's rests.** Castaways' Picks chip: the column is "Yours", "Used Ep 3" (your open pick "For Ep 6"); the order stays the
+   column's own sort (the "Still in" filter already keeps to the still in). The ladder names the best run's span: "5 in a row now",
+   "Best 4 · Ep 1 to 4 · ended Ep 5", "Now 2 in a row · best 4, Ep 1 to 4". **Every pick** (Picks) is the faces alone: names whole (five
+   wider columns, earlier ones a scroll left), no tick or cross (the dim says went home; the cell's sheet says it), no Ep 6 column (the
+   page above it) and no STREAK column (Standings'), no legend. The run chart's cells **fill their pitch** (20 by 24, no dead gaps): the
+   shape's 44 px target can't fit 13 columns at 390.
+3. **A11, an extra only while it can save you,** on the glance line (glance.ts): "mulligan ready" while one is unspent; on your last
+   life with a buyback left, "buyback ready · 2 points". Alex at mid carries none (mulligan spent Ep 4).
+4. **Lives said as a place and a gap on every glance view** (glance.ts, and modules.ts `still-in` for the watch along and the bell):
+   "Tied 1st with Sam · 1 life ahead of Riley", as the plate says it; Tonight's card had "Still in · 3 lives left" beside its "3 lives"
+   chip. Alone still in: "Still in · 2 lives left". A watcher reads who leads on lives, every one who shares it ("Alex and Sam lead · 3
+   lives"), never one of several (A18). The plate's tie names only who shares your place (sam's plate named Alex, whom points put 1st).
+5. **A12, the night with what it cost** (Picks, a pool on lives): "Carter went home · Riley lost a life · Jordan's lives ran out, bought
+   back in for 2 points"; a mulligan that saved someone says so. A second pick sits under its own castaway as "Sam also" (pickedOf's
+   `also`), each castaway's row its own fate (a second gone home no longer marked the first's row). "Stayed ✓" and "Went home ✕" lose
+   their glyphs.
+6. **A13, hearts on the chip** (the watch along): a lives pool's chip is its hearts, up to four (10 px; 12 on a lone game's wide chip),
+   past four the number. One `Hearts` part (src/new/ui/hearts.tsx) replaces board.tsx's and league-page.tsx's twins.
+7. **A14, the door a row a person** (live-cards.tsx Picks; live-games.ts gains each seat's last five nights, lives, the second pick and
+   the pool's lives): face and name, tonight's pick as a 32 px face ("Picked · shows at the lock" when sealed, "Not yet"), then the last
+   five nights as cells or the hearts. Gone: "NO PICK", the "EARLY" tag on a pool's card, the bare streak number, "Streaks still going
+   grow by 1 at the end". Left: your row's empty pick isn't the move's button (the door has no way into My pick yet).
+8. **A15, a pool's reveal slide** (reveal-slides.tsx PoolNight): the pick's face at 120 px, "Ori stayed" (the engine's read says
+   "stayed" for "survived"), then the run's cells with the new one filling and its number in the score type, "in a row" beside it; or the
+   hearts at 40 px with tonight's one emptying, and the night in words ("You lost a life · 2 left", "Your mulligan saved you", "Your lives
+   ran out · bought back in · −2 points"). Nine Lives' ladder shows each row's hearts, never a streak's number. Reduced motion: the end.
+9. **A16, the bell** (push-events.ts `notifyPoolNight`, at your reveal, the bell only: whoever sees results straight away has the
+   results push already): "Pool Party: Ori stayed" / "5 in a row", "Nine Lives: you lost a life" / "Carter went home · 2 left", "Nine
+   Lives: your mulligan saved you", "your lives ran out" / "bought back in · −2 points". Nothing on a night with no pick, or on the
+   game's last night (its end notice says it). The world's `notices` writes them through the real route.
+10. **A17, the lifecycle cards.** Before the start was already folded into the plate (the type round). The finale card: "Pick who wins ·
+    your 12 in a row rides on it" (a lives pool: "Pick who wins · 1 life left"); My pick's finale line is "Who wins? Only the winner
+    stays in the finale." A lives pool's end is "Last one standing · 1 life left" or "Last one standing: Sam · you were 2nd", never its
+    points (the podium's number is its lives). The archived grid's head collision waits for the after frames.
+11. **A18, sam behind:** the run chart and lives rows stop at sam's mark (the later columns aren't drawn; no hatch).
+12. **W6, A19:** double points said once in words from every stretch the spec names, "Ep 1 and the finale count double" (compile.ts keeps
+    `times.all`), never "×2 EP 1". **A20:** Standings races totals below zero (W6's −3 and −6 had bars and no race; the floor at the
+    lowest line); a row's move in words for every game ("down 1", never "▼1"); a quiet night "+0 Ep 5" (lane 2's grammar, over the
+    shape's "0 points in Ep 5"); the grid's head "Points" for every game (never "Pts"). Left: DUE and SET in the grid's next column (words
+    don't fit its 30 px), A19's per-episode why and the finale's mark, A21, A22 (BACKLOG 608).
+13. **Noticed, left:** W6's world barely scores (most nights 0: its table's moments aren't the fixture's), so its frames show a flat race.
+    A22's split is two sources: My picks' "0.9 an episode" reads the season's stats at the game's table, Castaways' 0.0 the league's own
+    events.
+
+Checks: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), check-h2h,
+check-mini-stages, check-moves-run, check-reveal-wait (pace, airing, steps), the walker's g and h. No long checks yet: they run once at
+lane 4's end.

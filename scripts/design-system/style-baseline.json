@@ -531,7 +531,7 @@
   },
   "src/new/show/live-cards.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/live-cast-card.tsx": {

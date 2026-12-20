@@ -686,6 +686,14 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 36, 2026-12-20: lane 4, part 3** (1ef62a40, 3b4a0a55, f651d90e, a787cd46 and the docs; BACKLOG 608 current). Part 2's
+  leftovers ("Pick 2 who stay", a second pick saved on its tap, the castaway sheet's set and used feet), A6 and A7's rests (Yours "Used
+  Ep N", the best run's span, Every pick without glyphs or cut names), A11 to A18 on every glance view (lives as a place and a gap,
+  extras while they can save you, the night with what it cost, hearts on the chip, the door a row a person, the reveal's pool slide,
+  push-events notifyPoolNight in the bell, the finale's stake, "Last one standing"), W6's A19 (double points in words) and A20 (the race
+  below zero, "down 1", "+0 Ep 5", "Points"). tsc, eslint on the touched files, the unit files (the local round trip, as before),
+  check-h2h, check-mini-stages, check-moves-run, check-reveal-wait (pace, airing, steps), the walker's g and h pass. No long checks yet
+  (lane 4's end). decisions.md "Lane 4, part 3".
   **Session 35, 2026-12-20: lane 4, part 2** (702bf05a, 098aa95c and the docs; BACKLOG 608 current). The move in the game's words on
   every view (move-words.js pickAsk: "Pick who stays", "Pick 2"), your pick on Tonight's card (Stayed, Went home, the next pick due or
   set), Picks opening on the next episode with the Nudge moved there, one sealed gate (the live read seals another's pick until the

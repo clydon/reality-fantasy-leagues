@@ -244,6 +244,11 @@ need a small pass on that to make sure the look is homogeneous."):
    live read seals another's pick until the lock), A5 (Used Ep N, the cycle line, only the game's own episodes), A10 (Nine Lives' My
    pick), the main session's three (a pool's streak counts nights; fixed zt faces; the lowercase "jordan" is fixture data). Part 3:
    A6, A7's rests, A11 to A18, W6, W16, the check, the frames, the story (BACKLOG 608).
+   **Lane 4, part 3** (session 36; 1ef62a40, 3b4a0a55, f651d90e, a787cd46; decisions.md "Lane 4, part 3"): part 2's leftovers ("Pick 2
+   who stay", a second pick saves on its tap, the castaway sheet's set and used feet), A6 and A7's rests, A11 to A18 with the glance
+   views first-class (lives as a place and a gap everywhere, hearts on the chip, the door a row a person, the reveal's pool slide, the
+   bell's pool line, the finale's stake, "Last one standing"), W6's A19 and A20. Part 4: W6's rest, W16, the check, the frames, the
+   grid, the story, the long checks (BACKLOG 608 (a) to (d)).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

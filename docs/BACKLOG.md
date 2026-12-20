@@ -917,25 +917,32 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**608. Lane 4 (pools and survival): what part 1 left** (the redesign lane, session 34, 2026-12-20; docs/PLAN-game-types.md "L4";
-the round docs/design-round/l4-intent.md, -pfd.md, -shape.md; decisions.md "Lane 4, part 1"; before frames
-.ui-atlas/stories/game-types/l4-before/mid-alex/, part 1's l4-wip/mid-alex/, part 2's l4p2-wip/ and l4p2-wip2/). **Part 2 (session 35;
-decisions.md "Lane 4, part 2") built A1, A2, A3's rest, A4, A5, A10 and the main session's B (a streak counts nights).** Left from
-part 2: Nine Lives' Games row cuts ("Pick who stays and a second · locks Wed…"); a tap saving a second pick (the "Choose who stays"
-button stays for two-pick pools); Tonight's card isn't itself a door to My pick (one toggle); the castaway sheet's used foot ("Used Ep 4
-· back once you've used everyone"). Part 1 built 575.2's three (A3's next-episode page,
-A6's Picks chip and the sheet's foot), A7's run chart and A9's lives rows (PoolRuns), the face grid moved to Picks, A8's plate and
-ladder for Nine Lives. Left, in the shape's order: A6's rest ("Used Ep 3" in Yours, still in
-first, the set and used feet); A7's rest (the ladder's words "Best 4 · Ep 1 to 4 · ended Ep 5", the 44 px cell target, the moved
-grid's tick and cross glyphs); A11 extras on glance views only
-while they can save you; A12 Nine Lives' night line; A13 the chip forms (hearts); A14 the door; A15 the reveal's slides; A16 the bell
-and push lines and the world's notifications; A17 the lifecycle cards; A18 casey and sam; A19 to A23 W6 (double said once, the race on
-Standings, fresh picks on the glance views, one number a castaway, the cycle in words); A24 to A27 W16 Together (the world, the co-op
-read's nights, its page, every glance view). Then the check (Impeccable critique with the detector, PFD evaluate, a cold read) and its
-batch, the after frames on every state as alex, casey and sam, the catalog's letters, witnesses and FRAMES, the grid, lane 4's story.
+**608. Lane 4 (pools and survival): what's left after part 3** (the redesign lane, sessions 34 to 36, 2026-12-20; docs/PLAN-game-types.md
+"L4"; the round docs/design-round/l4-intent.md, -pfd.md, -shape.md; decisions.md "Lane 4, part 1" to "part 3"; before frames
+.ui-atlas/stories/game-types/l4-before/mid-alex/ (id-seeded faces: re-shoot the pairs or caption the difference), part 2's l4p2-wip/ and
+l4p2-wip2/, part 3's l4p3-wip/, l4p3-wip2/ (mid-held-alex: the reveal), l4p3-wip3/ (casey, sam), l4p3-life/, l4p3-w6/, l4p3-w6b/).
+**Built:** parts 1 to 3: A1 to A18 (part 3: part 2's leftovers, A6's and A7's rests, A11 to A18), A19 (double points in words) and A20
+(the race below zero, "down 1", "+0 Ep 5", "Points"), the main session's B (a streak counts nights). **Left, in order:**
+(a) W6: A19's rest (Scores' Ep 1 head "Double points", "6 points · 3 doubled" in its why, the finale night's mark "Double points
+tonight", the season grid's "Double" under Ep 1: needs each episode's multiplier in the plays read); A20's rest (the grid's next column
+says DUE and SET: words don't fit its 30 px; for a picks game "Picked"/"Not yet" needs the column wider or the column gone, as Every
+pick's); A21 (fresh picks on the glance views: your two faces with their points on Tonight's card and the watch along's row, the door's
+everyone's picks with points, sealed; the live read carries a picks game's picks and points at your mark; never "N playing"); A22 (one
+number a castaway: My picks' "0.9 an episode" reads the season's stats at the game's table, Castaways the league's events; one read for
+both); W6's world scores almost nothing (its table's moments aren't the fixture's): give its picks moments that score.
+(b) W16 Together, A24 to A27: add it to game-types-world.js behind --pairwise (main:together, rank:coop, score.saves=one, 3 lives; answers
+through Ep 5, the couch losing a life in Ep 3, Ep 6 sealed for riley and sam, alex due); CoopWalk gains each night's answers (A25); its
+page (A26) and every glance view (A27).
+(c) The door's empty pick as the move's button (A14's last line); Tonight's card as a door to My pick (one toggle today).
+(d) Then the check (Impeccable critique with the detector as an isolated sub-agent, PFD evaluate, a cold read) and one batch; the after
+frames on every state as alex, casey and sam (wa and chip/door last; pairwise under their own label; beats on the held world); the
+catalog's letters, witnesses and FRAMES; `node scripts/game-types-grid.js check`, md and html; the grid republished; lane 4's story at 390
+(the model: .ui-atlas/stories/lane3-story.json). The long checks (golden, blind, the rehearsal) once at lane 4's end (a streak counts
+nights since part 2).
 Named choices for the user (the story names them): A, three pools at one lock (one combined move, or each game's own with "2 more":
-built as each game's own); B, decided by the main session (2026-12-20): a streak counts nights, built in part 2 (Seq.poolNight); run
-the long checks once at lane 4's end. [L4 · redesign]
+built as each game's own); B, decided by the main session (2026-12-20): a streak counts nights (Seq.poolNight). Part 3's own: "Pick 2 who
+stay" for a pool with a second pick; "+0 Ep 5" kept over the shape's "0 points in Ep 5"; the run chart's cells fill their pitch instead
+of 44 px; the bell's pool line at your reveal only (no push). [L4 · redesign]
 
 **607. Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
 L5's seed). No new side bets from the release: the Side bets section, its sheet, Start a game's and Settings' offer, and the strip's and
