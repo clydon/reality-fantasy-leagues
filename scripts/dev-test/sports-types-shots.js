@@ -11,6 +11,9 @@
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
+//   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
+//               (--clock=live: jumped to live instead of watched from kickoff)
+//   show-<key>  a world game's page with its Show the score tapped (the sports reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
@@ -167,17 +170,38 @@ const STEPS = {
   "call-live": { whole: true, go: (p) => goto(p, matchup("EJ")) },
   "call-before": { whole: true, go: (p) => goto(p, matchup("CG")) },
   "call-last": { whole: true, go: (p) => goto(p, matchup("LAST")) },
-  live: {
-    go: async (p) => {
-      await goto(p, matchup("EJ"));
-      if (!(await tap(p.locator("[data-matchup-watch]").first()))) return "none";
-      await settle(p, 3000);
-      // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else).
-      await tap(p.getByText(/^Watch from kickoff$/i).first());
-      await settle(p, 5000);
-    },
-  },
+  live: { go: (p) => watch(p, WORLD.events.EJ) },
 };
+
+/** A matchup's watch along (the sports live view), from its matchup screen's Watch. */
+async function watch(p, event) {
+  await goto(p, `/league/${LEAGUE}/game/${event}`);
+  if (!(await tap(p.locator("[data-matchup-watch]").first()))) return "none";
+  await settle(p, 3000);
+  // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else), or
+  // with --clock=live jump to live (Show it: the score shown on this phone only for the visit).
+  if (arg("clock", "kickoff") === "live") {
+    await tap(p.locator('[data-watch-other="live"]').first());
+    await settle(p, 800);
+    await tap(p.locator("[data-watch-show]").first());
+  } else await tap(p.getByText(/^Watch from kickoff$/i).first());
+  await settle(p, 5000);
+}
+/** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
+ *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
+async function liveOf(p, k, door) {
+  const g = game(k);
+  if (!g?.event) return "none";
+  if ((await watch(p, g.event)) === "none") return "none";
+  // Your games' chips come with the matchup's read, after the overview.
+  await p.locator(`[data-wa-chip="${g.leagueId}"]`).first().waitFor({ timeout: 20000 }).catch(() => {});
+  if (!(await tap(p.locator(`[data-wa-chip="${g.leagueId}"]`).first()))) return "none";
+  await settle(p, 1500);
+  if (door) {
+    if (!(await tap(p.locator(`[data-wa-door="${g.leagueId}"]`).first()))) return "none";
+    await settle(p, 2500);
+  }
+}
 
 /** A sheet's whole frame (lane 6 part 7: the page's full-page shot showed the page behind it): the open sheet's own scroller let out
  *  to its full height, the phone made that tall, then put back. */
@@ -214,7 +238,15 @@ async function sheetWhole(p, file) {
     try {
       for (const v of views) {
         // page-<key>: any world game's page by its key in world.json (lane 6 part 19: page-callEJ, a Call it's own page).
-        const step = STEPS[v] ?? (v.startsWith("page-") && game(v.slice(5)) ? { whole: true, go: (q) => goto(q, page(v.slice(5))) } : undefined);
+        const step =
+          STEPS[v] ??
+          (v.startsWith("page-") && game(v.slice(5))
+            ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
+            : v.startsWith("show-") && game(v.slice(5))
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score]").first())) ? settle(q, 3000) : "none") }
+              : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
+              ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
+              : undefined);
         if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);
         // a view's go may answer "none" straight away (no Season league in the world), not a promise
         const r = await Promise.resolve().then(() => step.go(p)).catch((e) => `error: ${e.message.split("\n")[0]}`);

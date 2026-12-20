@@ -3542,6 +3542,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 21: S6's game-night draft on the watch along
+
+- Decided in the session (Intent, PFD, impeccable shape for the row and door; clarify for the words); frames at 390 on the redesign
+  world (`--night`; alex, riley, sam); the story https://claude.ai/artifact/ToQw2Qb4QSbT7gYHgL4tPe.
+- **A team game's row on its matchup is your players on this game**: a chip each (face, surname and number, points so far; best ball's
+  that count ticked "counts"), the answer chips' anatomy. Held behind live: faces with position and side ("RB · NYJ"), no points.
+- **Behind live, nothing of the live table**: the chips' kicker says "The table waits for your moment" (it read the live table's lead).
+- **The door reads the matchup's games, as the chips do**, opens the game's card, and lists Yours on this game (stat line, points);
+  the folded line says "3 of yours on it · 4 points", never "3 playing".
+- **The draft on the page**: your picks as named faces under You ("Your 1st pick: Milton" when the plate shows the state); Watch along a
+  quiet row before kickoff on the game's card (the matchup screen's), so the move's plate is the one yellow; a dash for a player with
+  nothing counted and no projection; no Week by week on a one-game game; How it plays "One game · Draft 3".
+- **The sports reveal** is the shield's Show the score (BACKLOG 216), shot as such.
+- **The bell drops a draft turn once its pick is made** (`dturn:<league>:<pick>`).
+- Noticed, left (BACKLOG 590's part 21 note): a draft taking picks after kickoff (rule 2's gap: the main session's call), "pts", the
+  " 2" in a second game's name, the nudge's line, the board after the draft.
+
 ## 2026-12-20 · Lane 1, part 5: the game page's lifecycle cards
 
 From [l1-views-shape.md](l1-views-shape.md) §7, its open choices settled in [l1-lifecycle-shape.md](l1-lifecycle-shape.md); decided in

@@ -72,7 +72,10 @@
 // them. A pool's streak counting nights, not picks (lane 4 part 2, 702bf05a: Seq.poolNight, the main session's call) moved 38 reads
 // of pool-second, pool-second-counts and pool-total: the run and the best run (rows' currentStreak and longestStreak, the week's
 // rows' streak) one less from the night two picks were right. Proven by hand in tests/sequence-week.test.js and
-// tests/pool-parts.test.js; `--diff --ref=702bf05a~1` lists them:
+// tests/pool-parts.test.js; `--diff --ref=702bf05a~1` lists them. The co-op read's nights (lane 4 part 4, b3dfa311: each night's
+// answers on the co-op view, a read only) moved 54 reads of q-coop-one, q-coop-most and q-coop-all: walk.coop.nights, null
+// before, every other field the same; recorded by the main session at the release-1 merge. Proven in tests/coop.test.js;
+// `--diff --ref=b3dfa311~1` lists them:
 //   node tests/fixtures/scoring-shapes.js --write [--ref=<git ref>]      the record, from this tree's engine (or the ref's)
 //   node tests/fixtures/scoring-shapes.js --print <shape> <seat|-> <mark|-|all> [--ref=<git ref>]   one read, in full
 //   node tests/fixtures/scoring-shapes.js --diff [<shape>] [--ref=d5222e68]   where this tree's reads part from the ref's (the

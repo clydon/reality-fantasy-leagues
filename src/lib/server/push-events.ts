@@ -152,6 +152,9 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
         url: link("/draft", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
         tag: `draft-${leagueId}`,
+        // Its pick (lane 6 part 21): the bell drops the turn once that pick is made (notify-prefs.ts readNotes), never "Your turn"
+        // for a pick long gone.
+        ...(turn.overallPickNumber ? { key: `dturn:${leagueId}:${turn.overallPickNumber}` } : {}),
         seasonId: ls.seasonId,
       },
     };

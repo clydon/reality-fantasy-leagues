@@ -22,13 +22,7 @@ function pointsWord(p: number): string {
   return p > 0 ? `+${p}` : p < 0 ? `−${Math.abs(p)}` : "0";
 }
 
-/** A game's short line in a sport's words: its pool's position groups as people say them ("Offense, kickers and team defenses only"),
- *  and one game said as one game, never "All season". */
-export function sportLine(text: string, league: string | null, oneGame: boolean): string {
-  if (!league) return text;
-  const t = text.replace(/\bkicking\b/g, "kickers").replace(/\bteam only\b/g, "team defenses only").replace(/, team\b/g, ", team defenses");
-  return oneGame ? t.replace(/^All season\b/, "One game").replace(/,? all season(?=[.,])/g, "").replace(/ each game\b/g, "") : t;
-}
+export { sportLine } from "./sport-line";
 
 
 /** A rule in a sport's words (or as written for a show). */

@@ -58,6 +58,7 @@ still can't start a sports game.
 - **A whole team's weeks are the engine's count** (lane 6 part 20): best ball's best n, or a draft where everyone counts, has no lineup,
   so week-view.ts `statWeeksOf` reads `ActiveRosterLogic.episodeScore` (`started` who counted, `bench` who missed), never
   `lineupFor` (empty: every point read "On bench"). The week's push tells such a game too (results.ts `week`).
+- **The watch along's games come from the matchup, not the hub** (lane 6 part 21): `/api/sports/mine` keeps one game of yours a matchup (the hub's scores strip), so anything listing your games on one matchup reads the matchup's own (`matchupCouch`, the model's `games`): the door had no card for a draft beside a Call it. And a live table read behind live on your own clock says nothing (the server's table is live; only the phone knows your moment).
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
   the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
 - **The sheet's lock words come from the server**: `LineupMove.sportLock` is `kickoff` or `results`. Don't infer them from

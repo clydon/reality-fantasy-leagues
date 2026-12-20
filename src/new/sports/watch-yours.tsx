@@ -5,10 +5,12 @@ import { useSeasonsGames, type LiveGames } from "../data";
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
+import { castName } from "../show/moves";
 import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
+import type { GameView } from "@/lib/game/game-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -17,12 +19,37 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 // green tick once it came true, faded once it didn't. Everything here is read at your moment (the live view's plays, score and stat
 // lines up to it); where how it stands can't be read there, the second line is left out rather than guessed.
 
-type Game = LiveGames["games"][number];
+/** One of your players in a team game (a game-night draft, best ball): who, their team, and what they've scored here as the game
+ *  counts it (null before it's read); `counts`, best ball's: among your best that count this week (null in a game where all count). */
+export type Holding = { id: string; name: string; role: string | null; number: string | null; photo: string | null; team: string | null; points: number | null; counts: boolean | null;
+  /** Their stats on this game that scored most (the read's newest line, a game being played's so far), when it's this game's. */
+  stats: { key: string; value: number; points: number }[] | null };
+
+/** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
+ *  on your own clock: its table is the server's live one, so nothing of it is said). */
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean };
+
+/** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
+ *  counts the season's (it is that game), a longer one that week's lines (statWeeksOf: who counted, who just missed). */
+export function holdingsOf(v: GameView | undefined, episode: number): Holding[] {
+  const me = v?.you;
+  if (!v || !me || !me.team.length) return [];
+  const cast = new Map(v.cast.map((c) => [c.id, c]));
+  const one = v.last != null && v.from === v.last;
+  const week = me.weeks.find((w) => w.episode === episode) ?? null;
+  const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : null);
+  return me.team.map((id) => {
+    const c = cast.get(id);
+    return { id, name: c?.name ?? "", role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null };
+  });
+}
 
 /**
  * Your games on this matchup as the overview's chips read them (a show's game shape: its table, you in it): the couch's games it
  * counts in that you play, the calls aside (they're the Calls chip). The places are the server's live tables, so behind live on your
- * own clock (`held`) nobody is you: the chip says "–" and the kicker says no gap. `poll`: asked again every 30 s while it's on.
+ * own clock (`held`) nobody is you and the lead says nothing (lane 6 part 21: "Alex leads · 4 points ahead of Riley" was the live
+ * table's, read at a moment the game hadn't reached): the chip says "–", the kicker that the table waits. `poll`: asked again every
+ * 30 s while it's on.
  */
 export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean): Game[] {
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
@@ -34,7 +61,8 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead: { module: leadId, line: words.line, chip: words.chip, fact: words.fact }, life: null, season: [] };
+    const lead = held ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held };
   });
 }
 
@@ -144,6 +172,27 @@ export function gameAnswers(model: MatchupModel, leagueId: string, at: AtMoment)
   return side ? [teamAnswer(`g:${leagueId}`, side, at)] : [];
 }
 
+/** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
+ *  scored so far ("12.4 points"; best ball's that count ticked "counts"). Held behind live, the faces alone: the points are the
+ *  server's live ones, past your moment. Your team's players on either side here, in the game's order. */
+export function teamAnswers(g: Game, at: AtMoment): Answer[] {
+  const here = new Set(at.sides.map((s) => s.name));
+  return g.team
+    .filter((h) => h.team && here.has(h.team))
+    .map((h) => {
+      // An athlete by surname, a defense by its nickname (castName); the number beside it (athlete-last-name-number).
+      const short = castName({ name: h.name, role: h.role ?? "P" }, { cast: g.team });
+      const label = h.number ? `${short} #${h.number}` : short;
+      const pts = g.held || h.points == null ? null : `${fmtPts(h.points)} ${Math.abs(h.points) === 1 ? "point" : "points"}`;
+      // Held, or before they've a line: their position and side ("RB · NYJ"), so a face still says who it is.
+      const side = at.sides.find((x) => x.name === h.team);
+      const who = [h.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+      const second = pts ? (h.counts ? `${pts} · counts` : pts) : who;
+      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : ""}${h.counts ? ", counts" : ""}` };
+    });
+}
+const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 /** Your calls on this game: the couch's Call it (or a rivalry's side), then each question on it you answered (the total, a part, a
  *  leader), in the matchup screen's order. */
 export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
@@ -174,6 +223,7 @@ export function pickedSides(model: MatchupModel): Set<string> {
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
  *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
 export function gameKicker(g: Game): string {
+  if (g.held) return "The table waits for your moment";
   const gap = gapWords(g) || g.lead?.fact || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }

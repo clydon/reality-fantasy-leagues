@@ -317,6 +317,21 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           <b className="type-caption text-[26px] leading-[.95]" data-week-big={w.big ? "" : undefined}>{w.big ?? (w.kind === "solo" ? "Your season" : "You")}</b>
         </button>
       )}
+      {/* The draft under way: your picks so far (lane 6 part 21). */}
+      {w.kind === "standing" && w.label === "The draft" && !!w.mine?.length && (
+        // Each pick's face with its name (a face over "QB" alone said nothing to who it was).
+        <ul className="mt-3 flex gap-3" data-week-picks aria-label="Your picks so far">
+          {w.mine.map((id) => {
+            const c = faceIn(g, id);
+            return (
+              <li key={id} className="flex w-16 flex-col items-center gap-1 text-center">
+                <Face src={c?.photo ?? null} name={c?.name} className="size-10 rounded-[2px] text-detail" />
+                <span className="w-full truncate text-detail font-semibold">{castName(c, g)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {paired && (
         <button type="button" onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press block w-full text-left">
           <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} hidden={w.theirsHidden ?? 0} />
@@ -746,10 +761,11 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
     <section className="mt-8 px-4" data-your-team data-game-you>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Your team</h2>
-        <button type="button" data-door-you onClick={onSheet} className="inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
+        {/* A game on one game has no weeks to go through (lane 6 part 21). */}
+        {!(g.from != null && g.last != null && g.from === g.last) && <button type="button" data-door-you onClick={onSheet} className="inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
           Week by week
           <ChevronRight className="size-4" aria-hidden />
-        </button>
+        </button>}
       </div>
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
       {cap && (
@@ -786,6 +802,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           const oneWeek = g.from != null && g.last != null && g.from === g.last;
           const projWhen = proj === null ? null : g.through < (g.from ?? 1) && g.early == null ? "before" : !oneWeek ? null : g.over || (g.last != null && g.through >= g.last) ? "after" : g.early != null ? "during" : null;
           const bench = lineup ? (benched.get(id) ?? 0) : 0;
+          // Nothing counted yet and no projection to stand in: a dash, never a "0" that reads as scored nothing (lane 6 part 21).
+          const unplayed = projWhen === null && proj === null && g.through < (g.from ?? 1) && g.early == null;
           return (
             <li key={id} className="flex items-center gap-2 border-t border-border">
               <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left">
@@ -822,8 +840,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                   <PriceEnd points={points} paid={paid} />
                 ) : offer || cats ? null : (
                   <span className={`flex flex-none flex-col items-end ${lineup ? "min-w-16" : ""}`}>
-                    <span className={`type-num text-num leading-none ${held || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : points}>
-                      {held ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
+                    <span className={`type-num text-num leading-none ${held || unplayed || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : unplayed ? "to come" : points}>
+                      {held || unplayed ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
                     </span>
                     {projWhen === "before" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
                     {projWhen === "during" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>{`of ${fmt(proj!)} proj`}</small>}
