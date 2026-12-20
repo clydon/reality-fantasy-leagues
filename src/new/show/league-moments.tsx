@@ -48,6 +48,13 @@ export function finaleNext(show: ShowData, wg: GameView): boolean {
   return !!t?.finale && !wg.over && ep === episodesOf(show);
 }
 
+/** The finale is the next episode, whatever it counts (lane 3, l3-shape.md §E: an Outlast's "Who wins?" opens on the finale's eve
+ *  with no ×2 to announce it; finaleNext is the ×2's). */
+export function finaleAhead(show: ShowData, wg: GameView): boolean {
+  const ep = wg.lineup?.episode ?? wg.pick?.episode ?? wg.through + 1;
+  return !wg.over && ep === episodesOf(show);
+}
+
 /** The finale's season picks (asked once: who wins, the final three), from the answers read: the ones still open, and whether one is
  *  due (no answer, or an answer that went home). */
 export function useFinalePicks(seasonId: string, wg: GameView, on: boolean) {
@@ -62,7 +69,7 @@ export function useFinalePicks(seasonId: string, wg: GameView, on: boolean) {
 
 /** The finale's panel: "Ep 12 · the finale ×2" and its lock, what's at stake in a line, each due pick said ("You said Lewis · went
  *  home Ep 6 · pick again"), then the picks in place (today's questions, Pick · Stats). */
-export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData; wg: GameView; gl: GlanceM; picks: ReturnType<typeof useFinalePicks>; onPlayer: (id: string, name: string) => void }) {
+export function FinalePanel({ show, wg, gl, picks, onPlayer, quiet = false }: { show: ShowData; wg: GameView; gl: GlanceM; picks: ReturnType<typeof useFinalePicks>; onPlayer: (id: string, name: string) => void; /** Another move's due sooner: no yellow here. */ quiet?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const ep = wg.lineup?.episode ?? gl.now.ep;
   const locks = picks.qs.map((q) => q.closesAt).filter((x): x is string => !!x)[0] ?? wg.lineup?.locksAt ?? wg.lineup?.airsAt ?? null;
@@ -71,13 +78,14 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData;
   const second = gl.byPlace.find((p) => p !== lead);
   const standing = !you || !lead ? "" : lead.you ? `you lead by ${num(you.value - (second?.value ?? 0))}` : `${lead.first} leads by ${num(lead.value - you.value)}`;
   const due = picks.due.length > 0;
+  const lit = due && !quiet;
   return (
-    <section data-mine-panel="finale" data-due={due ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+    <section data-mine-panel="finale" data-due={due ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${lit ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
       <div className="flex items-baseline justify-between gap-2.5">
         <b className="type-head min-w-0">
-          {epName(show.words, ep, "short")} · the finale <X2 />
+          {epName(show.words, ep, "short")} · the finale {(wg.page.facts.times as { finale?: boolean } | null | undefined)?.finale && <X2 />}
         </b>
-        {locks && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-chyron-line" : "text-muted-foreground"}`}>Locks {lockTime(Date.parse(locks))}</span>}
+        {locks && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${lit ? "text-chyron-line" : due ? "text-foreground" : "text-muted-foreground"}`}>Locks {lockTime(Date.parse(locks))}</span>}
       </div>
       <p data-finale-stakes className="mt-1 text-[13.5px] text-muted-foreground">
         Your picks are worth up to {num(picks.worth)}
