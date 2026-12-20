@@ -1626,7 +1626,7 @@ function rulesOf(s, w) {
       at('each');
       rules.push('No lineups to set. Just watch.');
     } else if (s.score.by === 'place') {
-      rules.push(`Each ${w.castaway} earns 1 point, plus 1 for every boot they outlast.`);
+      rules.push(`Each ${w.castaway} earns 1 point, plus 1 every time someone goes home before them.`);
       at('win');
       rules.push('So they end on their place in the boot order: the last one standing carries you.');
       at('each');

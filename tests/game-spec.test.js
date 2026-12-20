@@ -265,7 +265,7 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
   const BETS = "Side bets: anyone can post one on an episode; a right answer earns its points (usually 1), once at least two of you have answered.";
   assert.deepEqual(sheet("classic-draft"), [
     "Snake-draft a team of three: once someone picks a castaway, nobody else can have them.",
-    "Each castaway earns 1 point, plus 1 for every boot they outlast.",
+    "Each castaway earns 1 point, plus 1 every time someone goes home before them.",
     "So they end on their place in the boot order: the last one standing carries you.",
     "No lineups to set. Just watch.",
     // B5b (How it plays): a draft's points total says who wins, as a pool's and a sheet's always did.

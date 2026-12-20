@@ -487,6 +487,14 @@ export interface GameView extends GameRefIn {
    * each castaway went for (`filled`: a place nobody's bids filled, at the lowest price) and what each seat spent. Null otherwise.
    */
   prices?: { budget: number; paid: Record<string, { price: number; filled: boolean }>; spent: Record<string, number> } | null;
+  /** Lane 3 (docs/design-round/l3-shape.md §A): the draft as it was made, kept once it's done: the seats in draft order and each
+   *  pick (the draft's log: its number, a price, a draw; a keeper first in its seat's column; `dropped`, the episode its drafter let
+   *  it go). `logged` false: a draft from before the log, each seat's picks in no known order. Null for a game with no draft of its
+   *  own (a blind or shared draft, a pool) or one under way. */
+  board?: DraftBoard | null;
+  /** Lane 3 (l3-shape.md §F): the first episode played after the merge, as far as you've seen (the season's turn: a quiet tag on its
+   *  episode); null before it, or on a show without one. */
+  merge?: number | null;
   /** The design round's step 2 (week-view.ts): the side bets the game's page shows (null: side bets are off), and both sides of
    *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
   bets?: SideBets | null;
@@ -680,6 +688,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     handicap: StateLogic.HandicapLogic.view(view, seat ? me : null),
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
+    board: drafting ? null : boardOf(full),
+    merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
@@ -857,6 +867,43 @@ function rowPick(p: { episode: number; castawayId: string | null; correct: boole
   if (p.skipped) out.skipped = true;
   if (p.leftAnyway) out.leftAnyway = p.leftAnyway;
   return out;
+}
+
+export interface DraftBoard {
+  order: string[];
+  picks: { n: number; playerId: string; castawayId: string; price?: number; kept?: boolean; drawn?: boolean; dropped?: number }[];
+  logged: boolean;
+  dealt: boolean;
+}
+
+/** The draft kept (GameView.board): from its log, else each seat's first picks (originalDraftPicks) in no known order. */
+function boardOf(state: LeagueState): DraftBoard | null {
+  const get = StateLogic.gameOf(state).get as { by?: string; own?: string; order?: string };
+  if (get.by !== "draft" || get.own === "shared") return null;
+  const s = state as LeagueState & { draftOrder?: string[]; draftLog?: { n: number; playerId: string; castawayId: string; price?: number; drawn?: boolean }[] };
+  const order = (s.draftOrder ?? []).filter((id) => state.players.some((p) => p.id === id));
+  if (!order.length) return null;
+  const kept = (state.castaways ?? []).filter((c) => (c as { acquiredVia?: string }).acquiredVia === "keeper");
+  const keeps = order.flatMap((id) => kept.filter((c) => (c.ownerIds ?? []).includes(id)).map((c) => ({ n: 0, playerId: id, castawayId: c.id, kept: true })));
+  // A pick its drafter let go (a trade, a swap, an add/drop; not a replacement for one who went home): the episode it went.
+  const moves = ((state as LeagueState & { midSeason?: { log?: { type?: string; episode?: number; playerId?: string; droppedCastawayId?: string }[] } }).midSeason?.log ?? []).filter((t) => t.type !== "replenish" && t.droppedCastawayId);
+  const dropped = (playerId: string, castawayId: string) => {
+    const t = moves.find((x) => x.playerId === playerId && x.droppedCastawayId === castawayId);
+    return t && typeof t.episode === "number" ? { dropped: t.episode } : {};
+  };
+  const log = (s.draftLog ?? []).filter((e) => order.includes(e.playerId));
+  if (log.length)
+    return {
+      order,
+      picks: [
+        ...keeps,
+        ...[...log].sort((a, b) => a.n - b.n).map((e) => ({ n: e.n, playerId: e.playerId, castawayId: e.castawayId, ...(typeof e.price === "number" ? { price: e.price } : {}), ...(e.drawn ? { drawn: true } : {}), ...dropped(e.playerId, e.castawayId) })),
+      ],
+      logged: true,
+      dealt: log.every((e) => e.drawn),
+    };
+  const picks = order.flatMap((id) => StateLogic.originalDraftPicks(state, id).filter((c) => !kept.includes(c)).map((c) => ({ n: 0, playerId: id, castawayId: c.id, ...dropped(id, c.id) })));
+  return picks.length ? { order, picks: [...keeps, ...picks], logged: false, dealt: get.order === "draw" } : null;
 }
 
 /** An auction's prices (GameView.prices): from the draft's log, once its bids are settled; null for any other game. */

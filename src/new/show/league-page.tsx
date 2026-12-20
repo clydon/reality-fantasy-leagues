@@ -41,7 +41,7 @@ import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLife } from "@/lib/game/modules";
-import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
+import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -1102,7 +1102,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
       <MineHead title="Your team" lock={champ.length ? `${firstName(champ[0].name)} won it all` : `${inn.length} of ${team.length} still in`} />
       {outlast ? (
         <p data-outlast-rate className="mb-1 mt-1 text-[14px] leading-snug text-muted-foreground">
-          <b className="text-[15px] text-foreground">{champ.length ? `${firstName(champ[0].name)} won it all` : inn.length ? `${inn.length} still in · ${wg.page.facts.reverse ? `${inn.length} fewer each vote they outlast` : `+${inn.length} each vote they outlast`}` : "None of yours still in"}</b>
+          <b className="text-[15px] text-foreground">{champ.length ? `${firstName(champ[0].name)} won it all` : inn.length ? `${inn.length} still in · ${wg.page.facts.reverse ? `${inn.length} fewer each time someone goes home` : `+${inn.length} each time someone goes home`}` : "None of yours still in"}</b>
           {rival ? ` · ${rival.first}: ${rivalIn} still in` : ""}
         </p>
       ) : (
@@ -1289,7 +1289,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
 
 // ---------- everyone's results ----------
 
-function EpHead({ show, ep, eps, onStep, title, chip }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null }) {
+function EpHead({ show, ep, eps, onStep, title, chip, merge = false }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null; /** The first episode after the merge (lane 3, §F). */ merge?: boolean }) {
   const at = eps.indexOf(ep);
   const early = show.episodes?.episodes.find((e) => e.number === ep)?.stage === "early";
   return (
@@ -1303,7 +1303,9 @@ function EpHead({ show, ep, eps, onStep, title, chip }: { show: ShowData; ep: nu
       </button>
       {/* A played twist (slice 6): what it did to this episode and whose it was, beside the stamp. */}
       {chip && <span data-ep-twist className="type-num inline-flex h-[24px] min-w-0 items-center truncate whitespace-nowrap rounded-[4px] bg-secondary px-[7px] text-[15px] font-black">{chip}</span>}
-      <span className={`type-caption ml-auto inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>
+      {/* The season's turn, a quiet tag on its episode (lane 3, l3-shape.md §F), in the tag style of "Double points". */}
+      {merge && <span data-ep-merge className="ml-auto inline-grid h-[22px] flex-none place-items-center whitespace-nowrap rounded-[3px] bg-secondary px-1.5 text-[13px] font-semibold text-foreground">Merge</span>}
+      <span className={`type-caption ${merge ? "" : "ml-auto "}inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>
     </div>
   );
 }
@@ -1341,7 +1343,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} />
         {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
@@ -2182,6 +2184,8 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       {!(gl.design.measure === "hearts") && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
+      {/* The draft board kept (lane 3, l3-shape.md §A): who drafted best, under the season's grid; under Final at the end. */}
+      {!solo && <KeptBoard show={show} wg={wg} gl={gl} drill={drill} />}
     </div>
   );
 }

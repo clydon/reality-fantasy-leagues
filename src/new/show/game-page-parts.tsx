@@ -782,11 +782,13 @@ function Tile({ g, x, lone = true }: { g: GameView; x: Square; lone?: boolean })
     if (x.waiting) return <b data-waiting className={`${base} border border-dashed border-edge text-muted-foreground`}>…</b>;
     return <b className={`${base} ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"}`}>{x.result.r}</b>;
   }
-  if (g.plays.blocks.includes("boots") && x.held) {
-    const left = x.held.length - (x.left?.length ?? 0);
+  // An Outlast's square is the episode's points (lane 3, l3-shape.md §B: the number Scores and the race show, so a row sums to its
+  // total; the count still in is the row's), the red dot for one of theirs gone home.
+  if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
+    const v = x.points;
     return (
-      <b className={`${base} bg-secondary text-foreground`}>
-        {left}
+      <b className={`${base} ${x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>
+        {v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0"}
         {!!x.left?.length && <i aria-label="one went home" className="absolute right-1 top-1 size-1.5 rounded-full bg-live" />}
       </b>
     );
@@ -810,11 +812,10 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
     if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-[14px] text-muted-foreground">…</b>;
     return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-[14px] ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
   }
-  if (g.plays.blocks.includes("boots") && x.held) {
-    const left = x.held.length - (x.left?.length ?? 0);
+  if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (
       <span className="relative">
-        <b className="type-num text-[16px] text-foreground/80">{left}</b>
+        <b className={`type-num text-[16px] ${x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(x.points)}</b>
         {!!x.left?.length && <i aria-label="one went home" className="absolute -right-1.5 top-0 size-1.5 rounded-full bg-live" />}
       </span>
     );

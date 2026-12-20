@@ -167,7 +167,9 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
       players: rows.map((r) => {
         const row = scores.find((x) => x.playerId === r.playerId);
         // In the order they were drafted, whoever's out where they stood (the card never moves a face), with the episode they went.
-        const team = [...(row?.roster ?? []), ...(row?.formerRoster ?? [])];
+        // Your team is who you hold and who went home while you held them (lane 3, l3-shape.md §D): one let go in a trade or an
+        // add/drop isn't, so the count matches My team ("2 of 3 still in").
+        const team = [...(row?.roster ?? []), ...(row?.formerRoster ?? []).filter((c) => (c as { departedVia?: string | null }).departedVia !== "trade")];
         const epOf = (id: string | undefined) => (id ? ((draft.episodes ?? []).find((e) => e.id === id)?.number ?? null) : null);
         const face = (c: (typeof team)[number]) => ({ name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id), outEp: c.status === "active" ? null : (epOf(c.exitEpisodeId) ?? 0) });
         return { playerId: r.playerId, in: team.filter((c) => c.status === "active").length, team: team.map(face) };

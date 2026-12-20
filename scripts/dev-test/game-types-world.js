@@ -140,6 +140,30 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   await rp.load(pool, made.couchId);
   // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
   await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);
+  // W3 (lane 3): the real Couch Cup's shape. Its draft as the app logs it (state.draftLog: each pick in snake order, as
+  // DraftLogic.pick writes it; the fixture sets owners only), so the board kept after the draft has its rounds; and its one
+  // finale question, "Who wins?", open for the season's last episode (finale-winner-only.js's, 3 points).
+  if (state !== "draft") {
+    // A game's questions are checked against what the season's rulebook can settle (answers.ts questionContext, from the rules).
+    const Schema = require("../../src/lib/game/game-spec/schema.js");
+    const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+    await setState(pool, leagues.W3, (s) => {
+      const problems = S.setGame(s, { ...S.gameOf(s), ask: [{ ...Schema.finaleQuestions({ top3: 0, winner: 3 })[1], opens: { last: 1 } }] }, { ctx });
+      if (problems.length) throw new Error(`W3's finale call: ${JSON.stringify(problems)}`);
+      const order = s.draftOrder.filter((id) => s.players.some((p) => p.id === id));
+      // Each seat's picks best first (still in, then the latest out), as a draft's rounds tend to read; the fixture holds no order.
+      const lasts = (c) => (c.status === "active" ? 1e3 : (c.placementOrder ?? 0));
+      const cols = order.map((id) => S.originalDraftPicks(s, id).sort((a, b) => lasts(b) - lasts(a)).map((c) => c.id));
+      const rounds = Math.max(0, ...cols.map((c) => c.length));
+      const at = new Date(Date.parse(s.episodes.find((e) => e.number === 1)?.airsAt ?? new Date().toISOString()) - 3 * 864e5).toISOString();
+      s.draftLog = [];
+      for (let r = 0; r < rounds; r++)
+        for (const j of r % 2 ? [...order.keys()].reverse() : [...order.keys()])
+          if (cols[j][r]) s.draftLog.push({ n: s.draftLog.length + 1, playerId: order[j], castawayId: cols[j][r], at });
+    });
+  }
   let draft = null;
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.

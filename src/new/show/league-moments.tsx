@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
 import { useGameSettingsPage } from "../backstage/game-settings";
@@ -24,8 +24,8 @@ import { Face } from "./parts";
 import { useRevealAsk } from "./reveal";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
-import { RaceChart } from "../sports/race-chart";
-import { seasonRace } from "@/lib/sports/race";
+import { RaceChart, RaceSwatch, raceTone } from "../sports/race-chart";
+import { seasonRace, seasonRaceOf } from "@/lib/sports/race";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
 // The season's lifecycle on the league page (Lane B round 1, docs/design-round/game-page-lifecycle.md; show-games-build.md slice 4;
@@ -1950,8 +1950,28 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
     return xs.length ? `off ${andList(xs.map((x) => (x.you ? "your" : `${x.first}'s`)))} team${xs.length > 1 ? "s" : ""}` : "on nobody's team";
   };
   const cast = (id: string) => drill.open({ kind: "cast", id, episode: last });
+  // The race (lane 3, l3-shape.md §C): an Outlast is a points race too, so its Standings lead with the season's line as the Ladder's
+  // do (2+ episodes seen, while the season runs); each row's swatch by its total, the row's total tapped lights its line.
+  const look = useLook();
+  const [lit, setLit] = useState<string | null>(null);
+  const firstEp = Math.max(1, wg.from ?? 1);
+  const race =
+    !wg.over && gl.field.length > 1
+      ? seasonRaceOf({
+          episodes: Array.from({ length: Math.max(0, wg.through - firstEp + 1) }, (_, i) => firstEp + i),
+          rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
+          table: wg.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
+          you: gl.you?.playerId ?? null,
+        })
+      : null;
+  const toneOf = race ? raceTone(race.race, lit, (id) => look.colour(id)) : null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-outlast-standings>
+      {race && (
+        <section className="rounded-[14px] bg-card px-3.5 pb-2 pt-1" data-standings-race style={{ "--race-ground": "var(--card)" } as CSSProperties}>
+          <RaceChart race={race.race} caption="Points after each episode" unit="Points" top={race.top} xLabels={race.labels.map((l, i) => (l ? epName(show.words, firstEp + i, "short") : null))} lit={lit} onLit={setLit} />
+        </section>
+      )}
       {/* The last episode's departures shown, not told (lane 1 part 5, the main session's read: a paragraph of "went home, off Riley's
           team"): each castaway's face, the winner first and lit with "Won it all", who went home greyed; under each, whose team they
           were on as faces, or "nobody's". */}
@@ -1994,11 +2014,18 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
                   <small className="block text-[13px] leading-snug text-muted-foreground">
-                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} fewer each vote they outlast` : `+${inn} each vote they outlast`}` : "none still in"}
+                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} fewer each time someone goes home` : `+${inn} each time someone goes home`}` : "none still in"}
                     {!rev && inn > 0 ? ` · could reach ${num(outlastReach(wg, p.value, inn))}` : ""}
                   </small>
                 </button>
-                <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+                {toneOf ? (
+                  <button type="button" aria-pressed={lit === (p.userId ?? p.playerId)} aria-label={`${p.you ? "Your" : `${p.first}'s`} line on the race`} onClick={() => setLit((l) => (l === (p.userId ?? p.playerId) ? null : (p.userId ?? p.playerId)))} className="inline-flex items-center gap-2">
+                    <RaceSwatch tone={toneOf(p.userId ?? p.playerId)} />
+                    <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+                  </button>
+                ) : (
+                  <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+                )}
               </div>
               <div className="mt-2 flex flex-wrap gap-x-1 gap-y-1.5 pl-[54px]" data-outlast-team>
                 {team.map((c) => (
@@ -2010,7 +2037,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
         })}
       </section>
       <p className="text-[13.5px] leading-snug text-muted-foreground">
-        {rev ? "Each castaway scores more the earlier they go home: a boot lowers what everyone still in is worth." : "Each castaway earns a point for every boot they outlast: the more of yours still in, the faster you climb."} Tap a face for their season.
+        {rev ? "Each castaway earns more the earlier they go home: each time someone goes home, everyone still in is worth less." : "Each castaway earns a point every time someone goes home before them, so the more of yours still in, the faster you climb."} Tap a face for their season.
       </p>
     </div>
   );
@@ -2022,10 +2049,24 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
   const rows = playsOf(gl, wg, ep).sort((a, b) => b.total - a.total);
   const boot = wg.cast.filter((c) => c.left && c.out === ep);
   const teamAt = (pid: string) => outlastTeam(wg, pid).filter((c) => !c.left || (c.out ?? 0) >= ep);
+  const rev = !!wg.page.facts.reverse;
   const holders = (id: string) => gl.field.filter((p) => (wg.table.find((r) => r.playerId === p.playerId)?.team ?? []).includes(id));
   const cast = (id: string) => drill.open({ kind: "cast", id, episode: ep });
   const places: number[] = [];
   rows.forEach((r, i) => places.push(i > 0 && r.total === rows[i - 1].total ? places[i - 1] : i + 1));
+  // A row's number split where it holds more than its castaways' points (lane 3, l3-shape.md §B): "+2 still in · +4 side bets", from
+  // who they held then (the grid's square), only in a game with side bets and only when the rest is exactly theirs; never a guess.
+  const booted = boot.filter((c) => !c.won).length;
+  const split = (pid: string, total: number): string | null => {
+    if (!wg.bets || rev) return null;
+    const q = wg.plays.rows[pid]?.find((x) => x.episode === ep);
+    if (!q?.held) return null;
+    const start = ep === Math.max(1, wg.from ?? 1) ? q.held.length : 0;
+    const still = (q.held.length - (q.left?.length ?? 0)) * booted;
+    const rest = total - still - start;
+    if (rest <= 0) return null;
+    return [start ? `+${num(start)} to start` : null, still ? `+${num(still)} still in` : null, `+${num(rest)} side bets`].filter(Boolean).join(" · ");
+  };
   return (
     <>
       {boot.length ? (
@@ -2067,6 +2108,11 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
                   ))}
                   {!team.length && <small className="text-[13px] text-muted-foreground">none still in</small>}
                 </span>
+                {split(r.person.playerId, r.total) && (
+                  <small data-outlast-split className="mt-1 block text-[12.5px] leading-snug text-muted-foreground">
+                    {split(r.person.playerId, r.total)}
+                  </small>
+                )}
               </span>
               <b className={`type-num text-right text-[22px] ${r.total > 0 ? "" : "text-muted-foreground"}`}>{r.total ? signed(r.total) : "0"}</b>
             </div>
@@ -2135,3 +2181,105 @@ export function CardStrip({ show, wg, day, played = false, onCast }: { show: Sho
   );
 }
 
+
+// ---------- the draft board, kept after the draft (lane 3, docs/design-round/l3-shape.md §A) ----------
+
+/** Who drafted best, from the board's columns (each seat's sum of what its picks have earned in this game since): the top seats and
+ *  their sum, or null before anything has scored. */
+export function draftedBest(sums: Map<string, number>): { ids: string[]; points: number } | null {
+  const top = Math.max(0, ...sums.values());
+  if (top <= 0) return null;
+  return { ids: [...sums].filter(([, v]) => v === top).map(([id]) => id), points: top };
+}
+
+/**
+ * The draft board kept (the user, 2026-12-19: "who drafted best"): the draft as it was made, a column a seat in draft order, a row a
+ * round, each pick's face with what that castaway has earned in this game since (whoever held them: how the pick has done), grey with
+ * "Out Ep 5" once gone home, "Dropped Ep 4" where its drafter let them go; each column's sum at its foot and the verdict over it; the
+ * best single pick named under its face (ties to the later pick). On Standings after the draft, and under Final at the end.
+ */
+export function KeptBoard({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: GlanceM; drill: Pick<DrillState, "open"> }) {
+  const b = wg.board;
+  if (!b || !b.picks.length) return null;
+  const seats = b.order.map((id) => ({ id, person: gl.field.find((p) => p.playerId === id), picks: b.picks.filter((x) => x.playerId === id) })).filter((x) => x.person && x.picks.length);
+  if (!seats.length) return null;
+  const pts = (cid: string) => castOf(wg, cid)?.points ?? 0;
+  const sums = new Map(seats.map((x) => [x.id, x.picks.reduce((s, p) => s + pts(p.castawayId), 0)]));
+  const best = draftedBest(sums);
+  const who = (id: string) => {
+    const p = gl.field.find((x) => x.playerId === id)!;
+    return p.you ? "You" : p.first;
+  };
+  const verdict = !best
+    ? "Who drafted best shows after the first results"
+    : best.ids.length === 1
+      ? `${who(best.ids[0])} drafted best · ${plural(best.points, "point")} from ${best.ids[0] === gl.you?.playerId ? "your" : "their"} picks`
+      : `${andWords(best.ids.map(who))} drafted best · ${plural(best.points, "point")} each`;
+  const steal = [...b.picks].filter((x) => pts(x.castawayId) > 0).sort((x, y) => pts(y.castawayId) - pts(x.castawayId) || y.n - x.n)[0] ?? null;
+  const rounds = Math.max(...seats.map((x) => x.picks.length));
+  const wide = seats.length > 5;
+  const col = wide ? "68px" : `minmax(0,1fr)`;
+  const grid = { gridTemplateColumns: `${b.logged ? "30px " : ""}repeat(${seats.length}, ${col})` };
+  return (
+    <section data-kept-board aria-label="The draft board" className="rounded-[14px] bg-card px-3 py-3">
+      <h3 className="text-[17px] font-bold leading-tight">{b.dealt ? "The draft board · dealt at random" : "The draft board"}</h3>
+      <p data-drafted-best className="mt-0.5 text-[14.5px] leading-snug text-muted-foreground">
+        {verdict}
+        {!b.logged && " · picks shown in no particular order"}
+      </p>
+      <div className={`mt-3 ${wide ? "-mx-3 overflow-x-auto px-3 [mask-image:linear-gradient(to_right,black_85%,transparent)]" : ""}`}>
+        <div className="grid gap-x-1.5" style={grid}>
+          {b.logged && <span />}
+          {seats.map((x) => (
+            <span key={x.id} className={`flex flex-col items-center gap-1 rounded-t-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen border-t-2 border-foreground" : ""}`}>
+              <PersonTile id={x.person!.userId ?? x.person!.playerId} name={x.person!.name} size={28} you={x.person!.you} bot={x.person!.bot} />
+              <b className="max-w-full truncate text-[12.5px]">{x.person!.you ? "You" : x.person!.first}</b>
+            </span>
+          ))}
+          {Array.from({ length: rounds }, (_, r) => (
+            <BoardRow key={r} r={r} logged={b.logged} seats={seats} wg={wg} steal={steal} onCast={(id) => drill.open({ kind: "cast", id, episode: gl.through })} words={show.words} />
+          ))}
+          {b.logged && <span />}
+          {seats.map((x) => (
+            <span key={x.id} data-board-sum={x.person!.you ? "you" : x.person!.first} className={`flex flex-col items-center rounded-b-[10px] pb-2 pt-1.5 ${x.person!.you ? "chosen" : ""}`}>
+              <b className="type-num text-[19px] leading-none">{num(sums.get(x.id) ?? 0)}</b>
+              <small className="text-[10.5px] text-muted-foreground">points</small>
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const andWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+function BoardRow({ r, logged, seats, wg, steal, onCast, words }: { r: number; logged: boolean; seats: { id: string; person?: GPerson; picks: NonNullable<GameView["board"]>["picks"] }[]; wg: GameView; steal: { castawayId: string } | null; onCast: (id: string) => void; words: ShowData["words"] }) {
+  return (
+    <>
+      {logged && <span className="type-label self-center pb-5 text-muted-foreground">{seats.some((x) => x.picks[r]?.kept) && seats.every((x) => !x.picks[r] || x.picks[r].kept) ? "Kept" : ord(r + 1 - seats[0].picks.filter((p, i) => i < r && p.kept).length)}</span>}
+      {seats.map((x) => {
+        const pk = x.picks[r];
+        const c = pk ? castOf(wg, pk.castawayId) : null;
+        if (!pk || !c) return <span key={x.id} className={x.person?.you ? "chosen" : ""} />;
+        const gone = c.left && !c.won && (pk.dropped == null || (c.out ?? 0) <= pk.dropped);
+        const dropped = !gone && pk.dropped != null;
+        const note = c.won ? "Won it all" : gone ? `Out ${epName(words, c.out ?? 0, "short")}` : dropped ? `Dropped ${epName(words, pk.dropped!, "short")}` : null;
+        const isSteal = steal?.castawayId === c.id;
+        return (
+          <button key={x.id} type="button" data-board-pick={c.id} onClick={() => onCast(c.id)} aria-label={`${c.name}, ${num(c.points ?? 0)} points${note ? `, ${note}` : ""}${isSteal ? ", the best pick" : ""}`} className={`nd-press flex min-w-0 flex-col items-center px-0.5 pb-2.5 text-center ${x.person?.you ? "chosen" : ""}`}>
+            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] object-cover object-[50%_18%] ${gone || dropped ? "opacity-40 grayscale" : ""}`} />
+            <b className={`mt-1 max-w-full truncate text-[11.5px] leading-tight ${gone || dropped ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
+            <small className="text-[11px] leading-tight text-muted-foreground">
+              {plural(c.points ?? 0, "point")}
+            </small>
+            {typeof pk.price === "number" && <small className="text-[11px] leading-tight text-muted-foreground">${num(pk.price)}</small>}
+            {pk.kept && <small className="text-[11px] leading-tight text-muted-foreground">Kept</small>}
+            {note && <small className={`text-[11px] leading-tight ${c.won ? "font-bold text-good" : "text-muted-foreground"}`}>{note}</small>}
+            {isSteal && <small data-best-pick className="text-[11px] font-bold leading-tight text-good">Best pick</small>}
+          </button>
+        );
+      })}
+    </>
+  );
+}

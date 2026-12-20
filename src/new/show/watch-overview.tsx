@@ -397,7 +397,8 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer, cap, ca
             name={f.name}
             sc={sc}
             tone={tonight ? "out" : gone ? "gone" : "rest"}
-            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out Ep {f.outEp}</span> : <b className={`type-num text-[13px] font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
+            // Still in or out, never the season's total dressed as tonight's "+6" (lane 3, l3-shape.md §D: the door carries totals).
+            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out Ep {f.outEp}</span> : <span className="text-[12px] text-muted-foreground">Still in</span>}
             onOpen={() => onFace(f.name)}
             label={`${f.name}, on your team${tonight ? ", out tonight" : gone ? `, out in episode ${f.outEp}` : `, ${num(f.points)} points`}. Opens their page.`}
           />
