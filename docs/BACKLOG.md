@@ -2313,6 +2313,19 @@ white, a pair's chevron opening a compare that may draw a held week: verify); (d
 slots: the app has no clock to set, so real slots need either a whole-day shift with a browser and server clock, or the world's
 to-come games snapped to the next real slot and its finals to the last (the live one keeps its minutes); a week's final push and a
 pick-left push on a render; (f); then S4 to S9.
+**Part 8 (2026-12-20, 1362c43f to the hand-off):** S3's live week (the stamp's game states, the view's weekLive and weekBegun, the
+block and the sheet counted as played, the held week under way with one Show), the Show's ask for several games, a bye on the
+pair and the total; one check (29/40, 76/100, 22 misses) and its batch. Left, in order: **the type pass** (still waiting on the
+merge of `redesign`); a projection frozen at kickoff (not in the data: keep a copy of each week's Sleeper read at its first kickoff,
+a table and the hourly job, so a played week keeps its tick); a game kicked off after you showed the week reads held (guard.ts
+shownBegun wants every begun game shown: Show again, or count a seat locked in for the week as shown for its later games, the main
+session's call); the compare from a live pair has no this-week bar (castWeeks counts results only); the check's leftovers
+(l6-p8-critique.md, -pfd-eval.md, -cold-read.md): the live starter's row below the first view, "Change your lineup" above the
+pairs, the bars' white-for-yours-where-won, "Show all" not saying what it shows, a stat line's three parts not adding up to the
+points (by design: the three that score most), no word for a week clinched; records that count a week an opponent can still change
+(the engine's table: the main session's call); the hidden-starters hatch on a render (turn it on at ep10-moves) and a hidden
+starter appearing at his own kickoff (lockedMatchup hides the whole side until the week's lock); (d) the world's other states with
+kickoffs at real slots; a week's final push and a pick-left push on a render; (f); then S4 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

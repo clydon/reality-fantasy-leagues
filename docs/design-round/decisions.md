@@ -3258,3 +3258,26 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   the held week's; swaps there would read as last week's); records still count a week an opponent can change (the engine's table:
   BACKLOG 590's part 7 note); "No stats" without the reason (a bye or out isn't in the view for a past week).
 - Left: BACKLOG 590's part 7 note. Rests on: the three check docs; the story https://claude.ai/artifact/YNzyjc71WcpF2xXsifJPxy.
+
+## 2026-12-20 · Lane 6 (sports), part 8: S3's live week
+- Decided by: the shape (l6-p6-s3-shape.md's live state) and one check (Impeccable 29/40, PFD 76/100, a cold read with 22 misses:
+  l6-p8-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge (notes.md: no word).
+- What: the data first. The tape's mid-week view had no lines because the shield held them (every zt seat hides sports scores; at
+  own pace "Sports scores on" isn't enough, only a Show locks a seat in live: guard.ts seenThrough). Now the stamp carries a week in
+  progress's game states (score.ts stampOf `states`, StatsLogic.stamp `statGameStates`, dropped past a mark like the lines), and the
+  view has `weekLive` (both sides' points so far, each starter's game: pre with its kickoff, live, final, bye, held for a game begun
+  after you showed the week) and `weekBegun` (a week under way held for you, its begun games for one Show: game-view.ts). The block:
+  points at score size with "113.3 proj" under, LIVE with the dot or "Next kickoff Mon 8:15 PM" in the tag row, a live dot in the
+  centre and on a playing starter's face, "You lead by 39.0 · Jacobs on now · Forgetter's all played"; held: "Under way · 2 of
+  your 9 still to play · scores hidden" and Show all. The sheet: Actual by default once counted, the kickoff in the number's place,
+  points with a dot and "15.3 proj" under while live, BYE (the pair goes to the side that played; a bye projects nothing in a
+  side's total), a hatch for a held game; its held subline "under way · scores hidden" with the same Show. The Show's ask for several
+  games says how many and names the game whose lineup locks (show-ask.tsx). "Change your lineup" goes once the lineup is locked (a
+  bye on the bench isn't a game to play). tests/sports-week-live.test.js.
+- Made one way, the user's to overturn: no per-player points in the block (the shape's A, still open); "113.3 proj" without "of"
+  (the check: "185.5 of 113.3" read as a fraction); "on now" apart from "to come"; a held game inside a shown week is a hatch, its
+  Show under the state line.
+- Not possible from the data: a projection frozen at kickoff. Sleeper's weekly read is the latest (kept six hours), and once a week
+  ends the read moves to the next week, so a played week has no tick. Freezing needs a kept copy per week at its first kickoff (a
+  table and the hourly job): BACKLOG 590's part 8 note.
+- Left: BACKLOG 590's part 8 note. Rests on: the three check docs; the story https://claude.ai/artifact/RjLNbYtcZgDMaAXcfdPM5V.
