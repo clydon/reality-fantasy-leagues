@@ -4214,7 +4214,7 @@ function roundPoints(n){ return Seq.round(n); }
 // docs/PLAN-sports-ready.md step 1.1, part 2: a slate's week in progress, its games final so far (`ep.statEarly`: its lines are the
 // games final so far, its results early: EpisodeLogic.resultsStage), so a table moves as each game ends while head to head, a
 // race and a cut wait for the week's last game, as they wait on a show's early results.
-const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statTeams'] };
+const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statPeriodWords', 'statTeams'] };
 // The settles a sport's game answers (L1 part 4b).
 const SPORTS_SETTLES = ['final', 'stat'];
 class StatsLogic {
@@ -4300,6 +4300,8 @@ class StatsLogic {
     if(o && o.teams && typeof o.teams === 'object') state.statTeams = only(o.teams);
     if(o && o.defs && typeof o.defs === 'object') state.statDefs = o.defs;
     if(o && Number.isInteger(o.periods) && o.periods > 0) state.statPeriods = o.periods;
+    // Lane 6 part 18: their word ("quarter"), for How it plays.
+    if(o && o.periodWords && typeof o.periodWords.word === 'string') state.statPeriodWords = { word: o.periodWords.word, plural: o.periodWords.plural || o.periodWords.word + 's' };
     return state;
   }
   // Takes the stamp off, in place.

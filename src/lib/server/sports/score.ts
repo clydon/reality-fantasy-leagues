@@ -63,6 +63,8 @@ export interface LeagueGames {
   defs: CategoryDefs;
   /** L3 part 2e: a team sport's regulation periods (Sport.periods: halftime's, for squares), or null. */
   periods: number | null;
+  /** Lane 6 part 18: its word for them ("quarter"), for How it plays (game-rules.ts), or null. */
+  periodWords: { word: string; plural: string } | null;
   /** L3 part 2f: a slate's episodes whose every game is over (final and kept, or off), as far as the mark: its results are in. */
   done: Set<number>;
   /** L3 part 2f part 2: every episode's games by event id (a slate's, or an episode's one), each as the grader reads it as far as
@@ -156,7 +158,7 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
   // Who's who as renaming reads it (each provider id's castaway), for the kept work of each game (keptGame).
   let whoKey: string | undefined;
   const whoIs = () => (whoKey ??= [...who].map(([k, v]) => `${k}=${v.id}`).join(","));
-  const out: LeagueGames = { lines: new Map(), byGame: new Map(), slate: new Map(), groups: {}, teamIds: {}, bouts: new Map(), games: new Map(), sides: new Map(), defs: {}, periods: null, done: new Set(), eachGame: new Map(), playoffs: null, live: new Set() };
+  const out: LeagueGames = { lines: new Map(), byGame: new Map(), slate: new Map(), groups: {}, teamIds: {}, bouts: new Map(), games: new Map(), sides: new Map(), defs: {}, periods: null, periodWords: null, done: new Set(), eachGame: new Map(), playoffs: null, live: new Set() };
   // L3 part 2f: a slate's episodes with a game not over yet (still to play, being played, or final without its counts kept).
   const open = new Set<number>();
   const slateEps = new Set<number>();
@@ -218,7 +220,10 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     const sport = sportOf(r.league);
     if (!sport) continue;
     if (!Object.keys(out.defs).length) out.defs = sport.categoryDefs();
-    if (out.periods === null && sport instanceof TeamSport) out.periods = sport.periods.regulation;
+    if (out.periods === null && sport instanceof TeamSport) {
+      out.periods = sport.periods.regulation;
+      out.periodWords = { word: sport.periods.word, plural: sport.periods.plural };
+    }
     if (slate) slateEps.add(n);
     if (mark !== null && n > mark) {
       setGame(n, event, { status: "pre", sides: teams.map((id) => ({ id, score: 0 })), lines: {}, teams: {} });
@@ -427,7 +432,7 @@ export async function sidesFor(state: LeagueState, episode: number, games?: Map<
 /** A final game's score as the squares read it (StatsLogic.stamp's `o.games`). */
 type GameScore = Pick<SportsGameFacts, "status" | "sides" | "periods">;
 /** What a stamp writes (StateLogic.StatsLogic.stamp's `o`). */
-type Stamp = { lines: Record<number, Record<string, Stats>>; early: number[]; states: Record<number, Record<string, string>>; bouts: Record<number, Record<string, StatBout[]>>; groups: Record<string, string>; teamIds: Record<string, string>; finals: number[]; defs: CategoryDefs; games: Record<number, GameScore>; periods: number | null; byGame: Record<number, Record<string, Record<string, Stats>>> };
+type Stamp = { lines: Record<number, Record<string, Stats>>; early: number[]; states: Record<number, Record<string, string>>; bouts: Record<number, Record<string, StatBout[]>>; groups: Record<string, string>; teamIds: Record<string, string>; finals: number[]; defs: CategoryDefs; games: Record<number, GameScore>; periods: number | null; periodWords: { word: string; plural: string } | null; byGame: Record<number, Record<string, Record<string, Stats>>> };
 // The league poll reads every 15 s (league-read.ts readyLeague), and a season's kept finals are big (everyone's counts, a game an
 // episode): each server instance keeps the last stamp it worked out for a league, with a fingerprint of what it read (32 bytes: the
 // season's kept finals, its games called off, its cast's provider ids and positions, the league's castaways), and reads the finals again only when it moves.
@@ -465,7 +470,7 @@ function stampOf(g: LeagueGames): Stamp {
   // Lane 6 part 8 (S3's live week): a week in progress, each of its games' state (pre, in, final, off), so a matchup says each
   // starter's to come, live or final. Only for a copy that counts the week (a held one's games all read pre: gamesFrom's mark).
   const states = Object.fromEntries(early.filter((n) => g.slate.has(n)).map((n) => [n, Object.fromEntries([...g.slate.get(n)!].map(([event, f]) => [event, f.status]))]));
-  return { lines, early, states, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, byGame };
+  return { lines, early, states, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, periodWords: g.periodWords, byGame };
 }
 
 /** A season's fingerprint (its finals, links, cast and, for a part of a game, its kept plays), as it stands now. Games read side by
@@ -598,9 +603,9 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
   // Each league its own copy of the lines (stamp keeps only its castaways' and the copy is the league's to change); a game of
   // questions, its finals alone (the grader reads the games); the sport's stats' defs only for a game ranked by categories; squares
   // their finals' scores, the sport's periods and each locked episode's digits; a slate's each game's lines beside its week's.
-  const { defs, games, periods, teamIds, ...lines } = hit.stamp;
+  const { defs, games, periods, periodWords, teamIds, ...lines } = hit.stamp;
   const stamp = StateLogic.SquaresLogic.on(state)
-    ? { finals: [...hit.stamp.finals], games: structuredClone(games), periods, digits: squareDigits(state) }
+    ? { finals: [...hit.stamp.finals], games: structuredClone(games), periods, periodWords, digits: squareDigits(state) }
     : StateLogic.StatsLogic.on(state)
       ? { ...structuredClone(lines), ...(StateLogic.StatsLogic.categories(state) ? { defs } : {}) }
       : StateLogic.StatsLogic.readsGames(state)
