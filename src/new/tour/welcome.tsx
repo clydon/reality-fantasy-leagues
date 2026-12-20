@@ -36,13 +36,13 @@ export function Welcome({ home, couch, count, shown, onGo, onSkip }: { home: Hom
         <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,color-mix(in_srgb,var(--background)_45%,transparent)_55%,var(--background)_100%)]" />
       </div>
       <div className="absolute inset-x-4 top-[calc(12px+env(safe-area-inset-top,0px))] flex items-center justify-between">
-        <span className="tag-cut type-num grid h-[30px] place-items-center bg-quiet-tag pl-[9px] pr-4 text-[15px] text-quiet-tag-foreground [--tag-slant:9px]">{count}</span>
+        <span className="tag-cut type-num grid h-[30px] place-items-center bg-quiet-tag pl-[9px] pr-4 text-row text-quiet-tag-foreground [--tag-slant:9px]">{count}</span>
         <button type="button" data-tour-skip onClick={onSkip} className="-mr-1.5 grid h-11 place-items-center px-1.5">
-          <span className="grid h-[30px] place-items-center rounded-full bg-background px-3.5 text-[13px] font-bold shadow-plate outline-1 -outline-offset-1 outline-edge">Skip tour</span>
+          <span className="grid h-[30px] place-items-center rounded-full bg-background px-3.5 text-detail font-bold shadow-plate outline-1 -outline-offset-1 outline-edge">Skip tour</span>
         </button>
       </div>
       <div className="relative -mt-[30px] flex min-h-0 flex-1 flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-        <p className="type-caption text-[14px] tracking-[0.07em] text-muted-foreground">Welcome to</p>
+        <p className="type-caption text-body-small tracking-[0.07em] text-muted-foreground">Welcome to</p>
         <h1 id="nd-tour-welcome" className="type-caption mt-1.5 flex items-center text-[46px] leading-[.95]" aria-label="Game Your Show">
           <span aria-hidden className="text-transparent [-webkit-text-stroke:2px_var(--foreground)]">Game</span>
           <span aria-hidden className="mx-1 bg-foreground pb-0 pl-[11px] pr-[16px] pt-[3px] text-background [clip-path:polygon(9px_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
@@ -50,7 +50,7 @@ export function Welcome({ home, couch, count, shown, onGo, onSkip }: { home: Hom
           </span>
           <span aria-hidden className="text-transparent [-webkit-text-stroke:2px_var(--foreground)]">Show</span>
         </h1>
-        <p className="mt-2.5 text-[16px] leading-snug text-muted-foreground">Watch with your people. Make any show a game.</p>
+        <p className="mt-2.5 text-body leading-snug text-muted-foreground">Watch with your people. Make any show a game.</p>
         <ul className="mt-[18px] flex flex-col gap-3">
           <Idea title="Your couch" line="Your people, and what everyone's watching.">
             <span className="flex">
@@ -76,7 +76,7 @@ export function Welcome({ home, couch, count, shown, onGo, onSkip }: { home: Hom
           </Idea>
           <Idea title="Games" line="Optional, on any show. Picks lock when it airs.">
             <span className="flex h-[26px] w-16 overflow-hidden rounded-[2px] bg-plate">
-              <i className="tag-cut type-caption grid place-items-center bg-chyron pl-1.5 pr-3 text-[11px] not-italic text-chyron-foreground [--tag-slant:6px]">Pick</i>
+              <i className="tag-cut type-caption grid place-items-center bg-chyron pl-1.5 pr-3 text-badge not-italic text-chyron-foreground [--tag-slant:6px]">Pick</i>
             </span>
           </Idea>
         </ul>
@@ -96,7 +96,7 @@ function Idea({ title, line, children }: { title: string; line: string; children
       </span>
       <span className="min-w-0">
         <b className="type-caption block text-[19px] leading-none">{title}</b>
-        <small className="mt-1 block text-[14px] leading-snug text-muted-foreground">{line}</small>
+        <small className="mt-1 block text-body-small leading-snug text-muted-foreground">{line}</small>
       </span>
     </li>
   );

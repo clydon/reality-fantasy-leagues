@@ -50,7 +50,7 @@ const TICK = 1000;
 const FLIPPED = 2600;
 const PAD = 6;
 /** Skip tour's and the skip-this-step pill. */
-const PILL = "grid h-[30px] place-items-center rounded-full bg-background px-3.5 text-[13px] font-bold shadow-plate outline-1 -outline-offset-1 outline-edge";
+const PILL = "grid h-[30px] place-items-center rounded-full bg-background px-3.5 text-detail font-bold shadow-plate outline-1 -outline-offset-1 outline-edge";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Ending = "skip" | "done" | "on";
@@ -911,7 +911,7 @@ function Running({
         >
           <span
             data-tour-count={ticked ? "done" : `${nums[i]}/${of}`}
-            className={`tag-cut type-num grid place-items-center pl-[11px] pr-5 text-[15px] [--tag-slant:12px] transition-colors duration-200 ${ticked ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}
+            className={`tag-cut type-num grid place-items-center pl-[11px] pr-5 text-row [--tag-slant:12px] transition-colors duration-200 ${ticked ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}
           >
             {ticked ? (
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-label="Done">
@@ -934,12 +934,12 @@ function Running({
             <b id="nd-tour-title" className="type-caption text-[22px] [text-wrap:balance]">
               {step.title}
             </b>
-            <span id="nd-tour-line" className="text-[14px] leading-snug text-plate-muted [text-wrap:pretty]">
+            <span id="nd-tour-line" className="text-body-small leading-snug text-plate-muted [text-wrap:pretty]">
               {step.line}
             </span>
           </span>
           {!last && (
-            <span className="flex items-center gap-0.5 border-l border-plate-muted/25 pl-3 pr-3 text-[15px] font-bold">
+            <span className="flex items-center gap-0.5 border-l border-plate-muted/25 pl-3 pr-3 text-row font-bold">
               {tries ? tries.label : "Next"}
               <NextArrow up={!!tries} />
             </span>
@@ -961,8 +961,8 @@ function Running({
                 />
                 <ol className="mt-2 grid grid-cols-3 gap-2" aria-hidden>
                   {["Tap Share", "Add to Home Screen", "Open it from there"].map((s, n) => (
-                    <li key={s} className="flex items-start gap-1.5 text-[13px] font-bold leading-tight">
-                      <i className="grid size-5 flex-none place-items-center rounded-full bg-foreground text-[11px] not-italic text-background">{n + 1}</i>
+                    <li key={s} className="flex items-start gap-1.5 text-detail font-bold leading-tight">
+                      <i className="grid size-5 flex-none place-items-center rounded-full bg-foreground text-badge not-italic text-background">{n + 1}</i>
                       {s}
                     </li>
                   ))}
