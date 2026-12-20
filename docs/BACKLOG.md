@@ -2252,7 +2252,10 @@ slots (1:00, 4:25, 8:20 PM: "next locks Tue 7:43 AM" today); (e); (f); **the sea
 weeks played: S3's world; unit-tested only); **a week's place mid-week on glances** (the results read has no seats until the engine
 scores the whole week, so Home says "0 of 2 right" where the page says 4th: count right picks over the viewer's shown finals for each
 seat on the server); the show side's `YourSeason` draws yours in your colour, the race graph white (the main session's to raise); then
-(g) S3 to S9.
+(g) S3 to S9. The check's leftovers (l6-graph-critique.md, -pfd-eval.md, -cold-read.md): one wording for a season league's state across
+Home, the tab and the sheet ("Start the draft", "Live now", "NFL 2026"); the league card's "1 of 6 this week" against Home's count
+("All your picks"?); the outlook line's reason ("Sam picked the same as you in every game left"); the finals folded whenever the
+graph shows; the league tab's ✗ marks over "you 3rd" on two results rows; a tap hint, if the user wants one.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a

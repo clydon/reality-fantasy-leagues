@@ -371,7 +371,11 @@ Newest first. The plan or archive section named holds the detail.
 **Lane 6 (sports) of the game-type plan, beside the redesign lane** (folder rfl-sports-l6, branch `redesign-sports`, port 3028, database
 rfl_rfl_sports_l6; the main session merges it into `redesign`). Part 1 done (2026-12-20): S1 week Pick'em and S2 Call it on the
 league's Games tab, Home's Games sheet and Home's sports rows (lib/sports/game-glance.ts; CARDS_FORMAT 6 for a sports result's `seats`);
-the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt; decisions.md "Lane 6, part 1"; what's left is BACKLOG 590. The grid's html
+the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt; decisions.md "Lane 6, part 1". Part 2 done (2026-12-20, e92b9ae9 to the
+hand-off): the race graph (everyone's lines faded behind your white one; the Pick'em page and a sport's season page), the held
+Pick'em standings, one name and one shield word a game, Home's sports rows; the story https://claude.ai/artifact/TSv51xt6zbTWDZxv89pwcT;
+decisions.md "Lane 6 (sports), part 2"; what's left is BACKLOG 590 (its part 2 note: the type pass first, once lane 1's roles are in
+DESIGN.md on `redesign`). The grid's html
 and its republish need the redesign folder's frames: the main session runs `node scripts/game-types-grid.js html` after the merge.
 
 **Before the redesign ships: the release checklist (must pass).** The user, 2026-12-19 ~11:47 PM (relayed): "As long as the fix is

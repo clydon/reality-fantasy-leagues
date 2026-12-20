@@ -3129,3 +3129,26 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   ahead of BACKLOG 556 (the pages still say "Scores held"); "up 4" without "points"; "score hidden" on a pick (the cold read read it as
   "my points"); a week's row keeps its art until a league mark exists.
 - Left: BACKLOG 590. Rests on: the five l6-glance docs; the story https://claude.ai/artifact/2AYNbDxUNJY6MVRxQEjDQt.
+
+## 2026-12-20 · Lane 6 (sports), part 2: everyone's lines behind yours; one name and one shield word a game
+- Decided by: the user's suggestion (relayed, 2:25 AM: "having some faded lines of other players (or something similar) could help the
+  user track there strength and compare at the same time"); one round (l6-graph-shape.md: Intent, PFD solve, Impeccable shape; the
+  dataviz skill's emphasis form); the build; one check (Impeccable 27/40, PFD 67/100, a cold read with 11 misses: l6-graph-critique.md,
+  -pfd-eval.md, -cold-read.md) and one batch; the main session's picks on part 1's four choices and its notes on the frames.
+- What: a race graph (src/new/sports/race-chart.tsx; lib/sports/race.ts, tests/sports-race.test.js): everyone's running total, yours
+  the one white line over a casing, the field one solid grey, the leader a step stronger, each line ending in its face and total (ties
+  share a label, faces side by side; labels pushed apart), lines level at a point spread 3.5 px (inward at the floor and the top), a
+  band from 9 people; a standings row lights its person's line in their couch colour. On the week's Pick'em page inside Standings
+  ("Right picks, game by game", from the 2nd final), the rows' bars gone while it shows; on a sport's season page above the grid
+  (points week by week; head to head, wins). While anything is hidden: no graph, and the Pick'em's Standings says who's in ("all 7
+  picks in", else "5 of 7" a row), no places, no zeros. One name a game on every list (play-name.ts `sportsGameName`); "hidden" the
+  shield's one word on the pages too; "game score hidden" live or final; Home's sports rows with logos (else the league's art), the
+  live dot only beside words that say a game is on, "1 settling" under a final, a game by place with nothing scored off Home.
+- Why: the spec's job (how the race got here and how big the gaps are; the rows are the table); a graph of the seen games alone would
+  rewrite itself on Show (the glance spec's rejected "place from the seen games"); opacity stacks tied lines into a false leader.
+- Made one way, the user's to overturn: a lit line in the person's couch colour (the main session agreed); head to head plots wins;
+  a band from 9; no "tap a name" hint (no explaining; rows answer a press); white for yours where the show side's `YourSeason` uses your
+  colour (the main session's to raise). The main session's picks on part 1: no place while anything is hidden; "hidden" everywhere;
+  "up 4"; "game score hidden".
+- Held back: no new display-caps titles before lane 1's type roles (the held Standings keeps its heading).
+- Left: BACKLOG 590's part 2 note. Rests on: the four l6-graph docs; the story https://claude.ai/artifact/TSv51xt6zbTWDZxv89pwcT.
