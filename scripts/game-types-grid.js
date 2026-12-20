@@ -48,6 +48,7 @@ function check() {
     seen.add(m.id);
     if (!C.GROUPS.some((g) => g.id === m.group)) problems.push(`${m.id}: no group ${m.group}`);
     for (const k of ["G", "C", "E", "F", "grandma", "lover"]) if (!m[k]) problems.push(`${m.id}: no ${k}`);
+    if (m.group === "lead") for (const k of ["chip", "watcher"]) if (!m[k]) problems.push(`${m.id}: a lead with no ${k}`);
     for (const v of C.VIEWS) {
       const s = m.s[v.id];
       if (typeof s !== "string" || s.length !== C.STATES.length || /[^BPDM-]/.test(s)) problems.push(`${m.id}.${v.id}: "${s}"`);
@@ -105,6 +106,7 @@ function md() {
       out.push(`### ${m.name} (\`${m.id}\`)`);
       out.push("");
       out.push(`- **G:** ${m.G}`);
+      if (m.chip) out.push(`- **Chip:** ${m.chip}. **A watcher's:** ${m.watcher}`);
       out.push(`- **C:** ${m.C}`);
       out.push(`- **E:** ${m.E}`);
       out.push(`- **F:** ${m.F}`);
@@ -150,7 +152,7 @@ function html() {
   if (r.status) throw new Error(r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
-    modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: m.notes || [] })),
+    modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, chip: m.chip || null, watcher: m.watcher || null, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: m.notes || [] })),
     witnesses: C.WITNESSES,
     swipe: C.SWIPE,
     frames: frames.map(({ img, view, state, module, game, say }) => ({ img, view, state, module, game, say })),

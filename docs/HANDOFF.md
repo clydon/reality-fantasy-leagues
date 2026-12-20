@@ -519,11 +519,28 @@ Newest first. The plan or archive section named holds the detail.
   lineup-sheet.tsx's `Date.now()` in render fails the react-hooks/purity lint at HEAD (not touched here); the stand-in sports feed shows
   "Plays 1" and "Nobody's touched the ball yet" at 7 to 3 (the world's data); alex's own show call can't be answered through its route
   with the offer's first option ("That isn't one of its answers": the walk shows it waiting).
-  **First, next session: the game-type planning session** (the user approved it 2026-12-19 ~10:05 PM; its brief is .session-loop/notes.md's
-  first block, "NEXT, after the session now running"), carrying piece 6's leftovers (BACKLOG 575) and the watch along's (572).
-  **The order from here** (the user, 2:45 PM, relayed; redesign-map.md "The order of the pieces"): game pages by game type, most
-  popular first (5a folds in); then 5b-5e; then a small homogeneity pass on Start a game (its structure kept); then the sports season
-  lineup. The watch along's pick goes first whenever it comes.
+  **Session 18, 2026-12-19: the game-type plan (planning only; nothing built).** The user's ask (~9:50 PM: head to head and other
+  variations, a line graph in Standings, everyone's bench, "the ultra high-level approach isn't cutting it"; ~10:05 PM: "Make sure the
+  'every view' is stressed as well ... Expanders are totally acceptable"). docs/PLAN-game-types.md: what the code does by kind on every
+  view (only Tonight's card and the show's Games tab card change by kind; the watch along's row says "N playing" for 7+ kinds; nothing
+  says a game ended or that you won off the page and the reveal; no head-to-head schedule; the line graph only on the Final tab; the
+  draft board gone after the draft; categories, squares, worth and couch teams not drawn), the approach (47 modules at four sizes, a
+  glance line, a card, an expander and the full tab, picked by one composer; both benchmarks as gates), every view in every state, the
+  coverage plan (29 witness games in three tiers, so every module meets every view), and six lanes with their seeds (L1 the glance
+  views and lifecycle cards first, then lineups and head to head, drafts and seasons, pools and survival, predictions and bets,
+  sports). The catalog's data is tools/game-types/catalog.cjs; `node scripts/game-types-grid.js check` (all 288 matrix modifiers have
+  a home, every module a witness), `md` (docs/design-round/game-types-catalog.md), `html` (the grid: https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd,
+  private). One check (critique about 26/40, PFD about 56/100) and one batch (nothing spoils before your reveal; the move before the
+  lifecycle card; a chip and a watcher's form for every lead; one grammar for a place; head to head in words; no codes; a card's
+  budget in total; every number opens its why; the swipe verdicts). The user's watch-along answers (~11:00 PM, relayed: "dot yes, no
+  buzz, keep people at the top", the top "a bit cluttered") recorded in decisions.md and BACKLOG 572, the clutter given to L1; sideways
+  swipes (~11:05 PM: "open to horizontal swipe scrolling if it's clear that that ability is there") judged by place (the catalog's
+  SWIPE). No world brought up: the grid's examples are today's frames from sessions 9, 14, 16 and 17 (real pictures, 390). No long
+  checks ran (planning: nothing scores differently).
+  **First, next session: lane 1 of the game-type plan** (the glance views and lifecycle cards; its seed is in the plan), after the
+  user's upgrade.
+  **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small
+  homogeneity pass on Start a game; the sports season lineup is lane 6's.
   Noticed and left alone: the unit suite's game-spec round trip fails on a league in this lane's local database with settings fields
   the spec doesn't list (there at HEAD too); the dev scripts' `require` lint errors (outside the app's lint).
 

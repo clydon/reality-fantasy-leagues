@@ -3,7 +3,7 @@
 > **Status (2026-12-19): planned, nothing built.** The game-type planning session (the redesign lane, session 18) wrote it. The
 > catalog is [design-round/game-types-catalog.md](design-round/game-types-catalog.md), generated from `tools/game-types/catalog.cjs` by
 > `node scripts/game-types-grid.js md`; the grid the user scans is the private Artifact
-> GRID_URL (`node scripts/game-types-grid.js html`). Six lanes carry it, in the order below; they start after the user's upgrade.
+> https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (`node scripts/game-types-grid.js html`). Six lanes carry it, in the order below; they start after the user's upgrade.
 
 ## What the user asked
 
@@ -44,7 +44,7 @@ The inventory (three read-only passes over the redesign branch at 8c5dd892; the 
   finale has a panel on the page and nothing on the glance views; the end card is the page's Final tab; an archived game is the same
   Final page (a watcher gets Join), and Tonight doesn't filter archived games out.
 
-The grid's counts at mid-season (built / partly / designed / missing): the game page 16 / 21 / 1 / 4; Tonight's card 14 / 8 / 3 / 15;
+The grid's counts at mid-season (built / partly / designed / missing): the game page 16 / 21 / 1 / 4; Tonight's card 0 / 22 / 3 / 15 (built by kind, but its ties read "T2" and it rings you in yellow);
 the watch along's chip and row 7 / 5 / 0 / 26; its door 2 / 15 / 0 / 21; the Games row 0 / 23 / 0 / 11; Home 7 / 13 / 0 / 17; the bell
 and push 0 / 13 / 0 / 22; the reveal 5 / 7 / 0 / 27. At the win or end, every glance view but Tonight is missing.
 
@@ -64,19 +64,26 @@ wants to see turns one on:
   card) have a home: a module, or the 21 dial values that change no view (a fallback, who you pick from, the tie rule's words), which
   say themselves in Rules and the move's control. `node scripts/game-types-grid.js check` fails when a new modifier has no home.
 - **Four sizes**, each module drawn at all four:
-  - **G, the glance line:** at most 6 words and one number with its unit; a chip, the plate, the strip, the bell, the push.
-  - **C, the card:** at most two lines and 14 words, faces with names under them; Tonight's closed card, the Games row, the watch
-    along's row.
-  - **E, the expander:** one graphic and everyone, at most 40 words; Tonight opened, the watch along's door, a card opened, Scores.
+  - **G, the glance line:** at most 6 words and one number with its unit; the plate, the strip, the bell, the push. Every lead
+    speaks one grammar: *[place in words] · [gap with its unit] [behind or ahead of] [name]* ("Tied 2nd · 1 point behind Jordan");
+    the total moves to the card. Every lead also has a **chip form** (a word of the game over its place or its one number: "2nd",
+    "Up 3", "2 lives", "3 of 5") and a **watcher's form** (who leads, nobody ringed: "Jordan leads · 1 point ahead of Riley").
+  - **C, the card:** a view's card in total is one lead line, one row of faces (at most 5, names under, ties stacked "+2") and at most
+    one mark word: two lines and 14 words. Tonight's closed card, the Games row, the watch along's row.
+  - **E, the expander:** one graphic and everyone; at most 40 words of prose (a row a person doesn't count). Tonight opened, the watch
+    along's door, a card opened, Scores.
   - **F, the full tab** on the game page.
+  - **Every number at C and E is a 44px target** that opens why it scored, for that person and that episode.
 - **Both benchmarks, as gates on every size:** grandma reads G and C with no legend, no code ("T2", "VS", two letters), no abbreviation,
   one yellow for the one move, a place in words ("Tied 2nd"). The data lover finds in E and F the exact values, everyone, the history
   by episode, a graph wherever points decide, a tap from any number to its why, and projections where the game has them. Expanders are
   welcome (the user): the depth lives one tap down, never in the first view.
 - **One composer** picks a game's modules from its spec and the state: `modulesOf(spec, state)` gives the **lead** (from the ranking),
   **yours** (from how players get and count), the **answers** or **moments** (when it asks or carries a card), the **marks**, and the
-  **lifecycle card** for the state. Each view fills its slots from that list in one precedence: the lifecycle card, then the move
-  (yellow, when due), then the lead, then yours, then one mark. It replaces `GLANCE` and `NIGHT_ROWS` (they become the lead's G and C),
+  **lifecycle card** for the state. Each view fills its slots from that list in one precedence: **the move when due** (so the
+  finale's "Who wins?" is never hidden behind the finale card), then the lifecycle card (in the lead's place), then the lead, then
+  yours, then one mark (double points tonight, then the cut, then extras, then captain). Across games, one yellow fill a screen, on
+  the soonest lock; other due games carry the needs-you dot. It replaces `GLANCE` and `NIGHT_ROWS` (they become the lead's G and C),
   as a `Record` over the module ids so a module with no size doesn't compile.
 
 ## Every view, in every state
@@ -88,12 +95,12 @@ status in each cell):
 |---|---|---|---|---|---|---|
 | **Game page** (F; the plate is the lead's G) | The rule as pictures, who's in, Join; no places for any kind | The draft card, the Board tab | The plate; yours F (My tab); Scores (everyone's yours E with the bench); Standings (the lead F: the line graph, bars, grid); head to head's Matchup and Schedule; Castaways (why it scored) | The finale card on top: what must happen for you to win | The end card first: the podium, your finish, the season graph and its bests | The end card read-only with the record; a watcher gets the look-in, not Join |
 | **Tonight's card** (C closed, E open) | "Starts Ep 6 · 4 in", Join; no place | "Draft Sun 7 PM" or "Your turn" | Yours C (faces, the change) over the lead's line and your place; open: the lead E and everyone's night | The finale line under it | The end card C on the last episode | Not shown |
-| **Watch along: chip and row** (G, C) | The chip says "Starts"; the row who's in | — | The chip is the lead's G; the row one fact and yours C | "Finale" as the fact | The winner on the chip after the finale's result | — |
+| **Watch along: chip and row** (G, C) | The chip says "Starts"; the row who's in | — | The chip is the lead's chip form; the row one fact and yours C | "Finale" as the fact | The winner on the chip after the finale's result | — |
 | **Watch along: its door** (E) | The rule card | — | The game's card: the lead E, compact, and yours | The scenarios | The end card C | — |
 | **Games sheet row** (C) | "Starts Ep 6 · 4 in", Join or Joined | "Your turn" in yellow, else the draft's time | The name, the lead's G, the move | The lead's G and "Finale" | "Riley won · you were 2nd" | In the archive: "Ended Ep 12 · Riley won · you 2nd" |
-| **Home plate and strip** (G, C) | Join or the draft as the move | "Your turn" takes the hero | The move first, else the lead's G; the strip's due line | The finale's move, else what you need | The champion plate once for a finished season | — |
-| **Bell and push** (G) | "Lineup League starts Wed" | "Your turn in the draft" | The move's reminder; the result a game ("Lineup League: +6, up to 2nd") | "Finale tonight: you win if Jenna wins" | "You won Lineup League" or "Riley won · you were 2nd" | — |
-| **Reveal's game slide** (C then E) | — | — | Yours C, then the lead moving (the line steps, the ladder reorders, W or L) | The scenarios settling | The winner's slide, a game each | — |
+| **Home plate and strip** (G, C) | Join or the draft as the move | "Your turn" takes the hero | The move first, else the lead's G; the strip's due line | The finale's move, else what you need | After your reveal, the champion plate once for a finished season | — |
+| **Bell and push** (G) | "Lineup League starts Wed" | "Your turn in the draft" | The move's reminder; before your reveal only "Episode 6 results are ready · 3 games", after it a line a game ("Lineup League: up to 2nd") | "Finale tonight: you win if Jenna wins" | After your reveal: "You won Lineup League", "You and Riley tied for 1st", "Riley won · you were 2nd" | — |
+| **Reveal's game slide** (C then E) | — | — | Yours C, then the lead moving (the line steps, the ladder reorders, "Beat Riley by 3") | The scenarios settling | The winner's slide a game, then the end card as three slides | — |
 
 The drill sheets (a person, an episode, a matchup, a castaway) and the Episodes page's line are E-sized views each family lane takes
 with its modules; census 5b (the person sheet, Tonight's second screen) folds into them.
@@ -177,22 +184,27 @@ Each seed is ready to start as a fresh session's prompt.
 
 > Opus at high, the redesign lane (folder C:\Users\conor\rfl-redesign, branch `redesign`, port 3027, database rfl_redesign; work only in
 > this folder; never push, merge or release; zt- fixtures only). This is lane 1 of the game-type plan (docs/PLAN-game-types.md: read it
-> whole, then docs/design-round/game-types-catalog.md and the grid GRID_URL). The user, 2026-12-19: "Make sure the 'every view' is
+> whole, then docs/design-round/game-types-catalog.md and the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd). The user, 2026-12-19: "Make sure the 'every view' is
 > stressed as well, of course the main focus is the game page itself but it's just as important in the other smaller glance views.
 > Expanders are totally acceptable btw." Build the frame every family lane plugs into: (1) the composer (`modulesOf(spec, state)`:
 > the lead, yours, answers or moments, marks, the lifecycle card) as a `Record` over the catalog's module ids with the four sizes,
 > absorbing `GLANCE` and `NIGHT_ROWS` without changing what the built modules draw; (2) the eight views' slots in all six states
 > (the plan's "Every view" table): Tonight's card with a not-started guard and archived games filtered out, the watch along's chip, row
 > and door (no "N playing" for any kind), the Games sheet row naming what kind of game it is through the lead's glance, Home's plate and
-> strip (a champion plate for a finished season), the bell and the push (a result a game, "You won Lineup League", "Your turn in the
-> draft", the finale's "you win if ..."), the reveal's slide a game (not only the first lineup; "You won" for every kind, not only inside
+> strip (a champion plate for a finished season), the bell and the push ("Your turn in the draft", the finale's "you win if ...", and after your
+> reveal a result a game and "You won Lineup League"), the reveal's slide a game (not only the first lineup; "You won" for every kind, not only inside
 > the table); (3) the five lifecycle cards (before the start with no places for any kind, the draft, the finale's "what must happen",
 > the win or end card, the archived look-in, a watcher's included) on every view; (4) **the watch along overview's decluttering** (the
 > user, ~11:00 PM: "I'm not entirely sold on the top layout because its a bit cluttered"; decided then: a changed chip's quiet dot, no
-> buzz, your people stay at the top): judge the chips, the people row and the cast or field with both benchmarks and redesign the top
-> from the catalog's G and C sizes (the chip is the lead's G and nothing else; the row one fact and yours C); (5) the shot tools:
+> buzz, your people stay at the top; ~11:05 PM: "I'm open to horizontal swipe scrolling if it's clear that that ability is there.
+> Only if you conclude it's a valuable option"): judge the chips, the people row and the cast or field with both benchmarks and
+> redesign the top from the catalog's sizes (the chip is the lead's chip form and nothing else; the row one fact and yours C; the
+> door's "VS" badge and letter faces gone), and build the catalog's swipe "try" beside it (the chips as the pager, the card under them
+> swiping between your games, the next one peeking) so the user picks on real renders; (5) nothing spoils: before a person's reveal
+> the bell, the push and Home say only "Episode 6 results are ready · 3 games" (the catalog's rule `held`); (6) the shot tools:
 > scripts/dev-test/game-types-world.js (a witness game at a state, up and down, real pictures through real-pictures.js) and
-> game-types-shots.js (every view at 390 for a witness and state, frames added to the catalog's FRAMES). Prove it on W1 Weekly Lineup,
+> game-types-shots.js (every view at 390 for a witness and state, frames added to the catalog's FRAMES); (7) Tonight's board's "T2"
+> and yellow ring for you, and the Games rows' old two-word kinds. Prove it on W1 Weekly Lineup,
 > W2 Survival Pool and W3 Outlast: every view in every state, as alex (in all three), casey (in none) and someone behind. Process:
 > DESIGN-PROCESS.md (Intent, PFD, Impeccable shape) on the views' slots and the lifecycle cards, phone first at 390; build; one check
 > (critique, PFD evaluate, a cold read) and one batch; update the catalog's letters only with frames; `node scripts/game-types-grid.js
@@ -205,7 +217,7 @@ Each seed is ready to start as a fresh session's prompt.
 
 > Opus at high, the redesign lane (folder C:\Users\conor\rfl-redesign, branch `redesign`, port 3027, database rfl_redesign; work only in
 > this folder; never push, merge or release; zt- fixtures only). Lane 2 of the game-type plan (docs/PLAN-game-types.md; the catalog
-> docs/design-round/game-types-catalog.md; the grid GRID_URL); lane 1's composer, view slots and shot tools are in. The user,
+> docs/design-round/game-types-catalog.md; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd); lane 1's composer, view slots and shot tools are in. The user,
 > 2026-12-19 (verbatim): "it seems like we missing head to head and other variations... in standing i feel a line graph might be either a
 > better representation or a good additional component. Sometimes we want to know who we left on the bench, or what other players left
 > on their bench." Your modules, every size, every view, every state: `points-race` (the running-total line graph on Standings and in
@@ -222,7 +234,7 @@ Each seed is ready to start as a fresh session's prompt.
 **L3, drafts and seasons:**
 
 > Opus at high, the redesign lane (same folder, branch, port and database; never push, merge or release; zt- fixtures only). Lane 3 of
-> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid GRID_URL). Outlast first (BACKLOG 575.5: "Then Outlast and the
+> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd). Outlast first (BACKLOG 575.5: "Then Outlast and the
 > draft board"; the couch's Couch Cup is one of its three real games). Your modules: `draft-board` (kept after the draft, each pick with
 > how it has scored since: who drafted best; keepers, a redraft, a dealt draw), `budget` (auction prices on the board), `team-roster`
 > (who's still in, dimmed never folded), `claims` (waivers' results on every view), `season-calls` (Outlast's finale call), `stages`,
@@ -233,7 +245,7 @@ Each seed is ready to start as a fresh session's prompt.
 **L4, pools and survival:**
 
 > Opus at high, the redesign lane (same folder, branch, port and database; never push, merge or release; zt- fixtures only). Lane 4 of
-> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid GRID_URL). Your modules: `pool-pick` (BACKLOG 575.2's leftovers:
+> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd). Your modules: `pool-pick` (BACKLOG 575.2's leftovers:
 > Castaways opening on a Picks chip, Picks' next episode as its own page, the castaway sheet's "Pick Danny for Ep 6"), `streak` (the run
 > chart), `still-in` (hearts everywhere, the lives timeline, last one standing), `extras` (mulligan, buyback, a second pick), `used`,
 > `fresh-picks` (on the watch along's row, not "N playing"; everyone's picks sealed or shown as the game says), `multipliers`, `co-op`
@@ -244,7 +256,7 @@ Each seed is ready to start as a fresh session's prompt.
 **L5, predictions, bets and party:**
 
 > Opus at high, the redesign lane (same folder, branch, port and database; never push, merge or release; zt- fixtures only). Lane 5 of
-> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid GRID_URL). Your modules: `answers` (your answers against the
+> the game-type plan (docs/PLAN-game-types.md; the catalog; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd). Your modules: `answers` (your answers against the
 > results on every view, never "N playing"), `live-calls` (the watch along's Calls), `stakes` (confidence, chips, a spread), `payoff`
 > (only right, the split pot, a rollover, majority, beat the bot: said before the tap and after), `season-calls`, `bank` (bets, a
 > parlay, double or nothing), `bingo` (on the watch along, where it's played), `trivia`, `objectives`, `stages` for bingo then trivia.
@@ -255,7 +267,7 @@ Each seed is ready to start as a fresh session's prompt.
 
 > Opus at high, the redesign lane (same folder, branch, port and database; never push, merge or release; zt- fixtures only; or its own
 > lane through scripts/lane.js if the user runs it beside another). Lane 6 of the game-type plan (docs/PLAN-game-types.md; the catalog;
-> the grid GRID_URL); read docs/SPORTS-NOTES.md first. The user: it "needs to pass the sports data lover's expectations" and the
+> the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd); read docs/SPORTS-NOTES.md first. The user: it "needs to pass the sports data lover's expectations" and the
 > grandma bar. Your modules on every view: `slate` (piece 2's, now on Tonight, the watch along, Home, the bell and the reveal),
 > `live-line` (Call it's answers standing at your moment on every glance view), `answers`, `head-to-head` and `lineup` for the Season
 > league with stat lines and projections (BACKLOG 472's direction), `draft-board` and `claims` for it, `categories` (the category strip
@@ -264,6 +276,31 @@ Each seed is ready to start as a fresh session's prompt.
 > pairwise; real teams and players (the football week's tape or ESPN), logos through the zt couch's team pictures. Extend the
 > explorer's sports slices where a witness has no adapter. Never cut a live sports game at a mark. Process and checks as lane 2's,
 > plus the sports checks it touches. End "done" when the grid has no missing cell a witness reaches, or "next" with what's left.
+
+## The check and its batch
+
+One check on the plan and the catalog (Impeccable's critique and PFD's evaluation, against both benchmarks): critique about 26/40
+(the size ladder and the disclosure strong; consistency and error prevention weak), PFD about 56/100 (fluency: four grammars for a
+place and codes; the pushes would spoil). One batch, applied to the catalog and this plan:
+
+1. **Nothing spoils:** before a person's reveal the bell, the push and Home say only "Episode 6 results are ready · 3 games"; a game's
+   result, "You won" and the champion plate wait for that person's reveal (a finale's "You won" would say who won the show).
+2. **The move when due comes before the lifecycle card;** one yellow a screen, on the soonest lock; other due games get the dot.
+3. **Every lead has a chip form and a watcher's form;** 4. **one grammar** for a place ("Tied 2nd · 1 point behind Jordan");
+5. **head to head says the week in words** ("Beating Riley by 3 this week", between episodes "3rd · Riley next"; the chip "Up 3",
+   "Won"; "3 wins, 2 losses" under a face), never "vs" or "12–9" beside "3–2";
+6. **one number with its unit** in every glance line; 7. **no codes:** "points" not "pts", the captain's "×2" tag and "Captain"
+   under the name, "pays at halftime", "1 bingo · 2 squares from the next", "4 playing"; the door's "VS" badge and letter faces go in
+   lane 1;
+8. **a card is one lead line, one face row (at most 5) and one mark word** in total; the bench shows on a card only when a bench
+   player outscored a starter; 10. the rail shows you, the leader and your neighbours, ties stacked; 11. **every number opens its
+   why;** a lineup's expander puts projected beside actual where the game has projections; the 40-word cap counts prose only;
+12. **the watch along's swipe keeps the chips as its pager** (a pager of dots would hide your other games' standing): lane 1 builds it
+   beside today's chips and row; 13. **the end card swipes on the page and its sheet;** in the reveal it is three slides, and the
+   first card always names the winner and your finish; 14. one grammar for the end ("You won", "You and Riley tied for 1st", "Riley
+   won · you were 2nd"); 15. "All set · locks Wed 8:00 PM" for a set lineup, times as "8:00 PM", and one mark a card in order.
+
+Tonight's built cells became "partly" in the grid: its board still says ties as "T2" and "T1" and rings you in yellow.
 
 ## Made one way (the user's to overturn)
 
@@ -280,3 +317,6 @@ Each seed is ready to start as a fresh session's prompt.
 
 - Run lane 6 (sports) beside the show lanes for speed, or in order?
 - A champion plate on Home for a finished season: once, or until the next game starts?
+- "Ep 6" or "Episode 6" at the glance size (no abbreviations, against about five characters a line at 390)?
+- Head to head's first read: this week's matchup while it plays and your place between episodes (built that way), or always one?
+- The watch along's top: today's chips and row, or the chips as a pager over a card that swipes (lane 1 builds both on real renders).

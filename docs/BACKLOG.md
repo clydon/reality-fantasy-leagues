@@ -2364,7 +2364,9 @@ You and them opening at the door's episode with both benches; the pool's castawa
 (the pick's lift fading in, the swap's rows trading places by FLIP) and its white blocks elsewhere (CAPT on a face, the ×N badge). (4) Not
 shot: a due lineup (its one yellow), a pool of 18+ or on lives, a captain, 7+ Scores rows, a used face's tap, a failed save, light mode,
 large text; Pool Standings' first view is 87 words against 70 (the grid's names). (5) Then Outlast and the draft board (the census's
-5a). [M · redesign]
+5a). (6) **Planned** (session 18): the game-type plan (docs/PLAN-game-types.md) carries (1), (2), (4) and (5) into its lanes: the line
+graph and everyone's bench in L2, Outlast and the draft board in L3, the pool's leftovers in L4, the peeks and lifecycle in L1; (3)
+goes with the lane that builds each part. [M · redesign]
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew

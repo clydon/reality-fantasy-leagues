@@ -191,7 +191,10 @@ need a small pass on that to make sure the look is homogeneous."):
 5. **Settings, restructured against the grandma bar**: the user says it fails it; the census's keep and repaint verdicts are overruled.
    **Built in session 15** ("Piece 5, Your settings" below).
 6. **Game pages by game type, the most popular first**: each tab and card intuitive and holding the details a player wants. The
-   census's 5a (a show game's page: Pool, Draft/Outlast, the draft board; the Lineup page the benchmark) folds into this.
+   census's 5a (a show game's page: Pool, Draft/Outlast, the draft board; the Lineup page the benchmark) folds into this. **Planned
+   2026-12-19 (session 18) as the game-type plan's six lanes** ([PLAN-game-types.md](../PLAN-game-types.md); the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd):
+   L1 the glance views and lifecycle cards, then L2 lineups and head to head, L3 drafts and seasons (Outlast first), L4 pools and
+   survival, L5 predictions, bets and party, L6 sports.
 7. **The census's 5b to 5e**: a person's sheet, Tonight's second screen, the couch's All games (folded into Home by then: what's left
    of it), getting a show ready; then the repaints batch (white chosen toggles, kind names, legends).
 8. **Start a game: a small homogeneity pass**, so its look matches Prime Time; the create-a-game process was just refactored, so its

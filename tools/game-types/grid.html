@@ -142,9 +142,6 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
     </div>
     <p class="muted" id="statesay"></p>
     <div class="bars" id="bars" aria-label="Modules by status, a view each"></div>
-  </section>
-
-  <section aria-labelledby="grid-h">
     <h2 id="grid-h">The grid</h2>
     <p class="muted">Modules down, views across. The table scrolls sideways; the module names stay put.</p>
     <div class="gridbox"><table class="grid" id="grid"></table></div>
@@ -247,7 +244,9 @@ function detail() {
   const shows = vid === 'tonight' || vid === 'reveal' ? [['C', m.C], ['E', m.E]] : vid === 'wa' || vid === 'home' ? [['G', m.G], ['C', m.C]] : [[size, sizes[size]]];
   const dl = h('dl');
   dl.append(h('dt', { text: 'Status' }), h('dd', { text: `${NAMES[c]} · ${DATA.states[state].name}` }));
+  if (m.chip && vid === 'wa') dl.append(h('dt', { text: 'Chip' }), h('dd', { text: m.chip }));
   for (const [k, txt] of shows) dl.append(h('dt', { text: k }), h('dd', { text: txt }));
+  if (m.watcher) dl.append(h('dt', { text: 'Watching' }), h('dd', { text: m.watcher }));
   dl.append(h('dt', { text: 'Grandma' }), h('dd', { text: m.grandma }), h('dt', { text: 'Data lover' }), h('dd', { text: m.lover }));
   if (m.notes.length) dl.append(h('dt', { text: 'Today' }), h('dd', { text: m.notes.join(' ') }));
   const fr = DATA.frames.filter((f) => f.view === vid && f.module === mid);
@@ -262,7 +261,7 @@ function catalog() {
     box.append(h('div', { class: 'grouphead' }, h('h3', { text: g.name }), h('p', { class: 'muted', text: g.say })));
     for (const m of DATA.modules.filter((x) => x.group === g.id)) {
       const sz = h('div', { class: 'sizes' });
-      for (const k of ['G', 'C', 'E', 'F']) sz.append(h('b', { text: k }), h('span', { text: m[k] }));
+      for (const k of ['G', 'C', 'E', 'F']) { sz.append(h('b', { text: k }), h('span', { text: m[k] })); if (k === 'G' && m.chip) sz.append(h('b', { text: '·' }), h('span', { class: 'muted', text: `Chip ${m.chip}. Watching: ${m.watcher}` })); }
       const tags = h('div', { class: 'tags' }); for (const t of m.on) tags.append(h('code', { text: t }));
       box.append(h('details', { class: 'mod' },
         h('summary', {}, h('span', { class: 'nm', text: m.name }), h('span', { class: 'g', text: m.G })),
