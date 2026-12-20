@@ -3967,3 +3967,24 @@ the session loop, the user's to overturn on lane 4's story:
    Ep 5 · mulligan used Ep 2", "Bought back in Ep 5 · −2 points"), points only to split a tie.
 7. **Noticed, left (BACKLOG 608):** the ladder's Nudge truncates Nine Lives' lines (A3 moves Nudge to Picks); Nine Lives' run counts
    picks, so "9 in a row" after 5 episodes (the shape's named choice B); a W6 row on the watch along says only "Tied with Riley" (A21).
+## 2026-12-20 · Lane R: Reddit in the watch along (the finder, the thread from your mark, spoiler tags, Hide names)
+
+The user's four asks of 2026-12-20 (branch `redesign-reddit`). Shape: docs/design-round/reddit-chat-shape.md; the story:
+https://claude.ai/artifact/662LDUbHeSgx5RA4EgbnwR.
+1. **The finder works from what the app knows of the show, for every show:** the season's number, the edition's country (the
+   listing's), the season's name, the finale (an episode titled so, or the season's count), the airtime's zone. Titles naming another
+   edition or season are never the one (r/TheTraitors holds AU, NZ and USA threads); the official thread over a fan's, a spoiled twin
+   ("FULL SPOILER", "SPOILED") below the plain one. Searches use the whole words Reddit matches (S03E02 OR S3E2 OR E2 …, "Episode 2"),
+   a time filter wide enough for the airdate (week to all), a date search for shows titled by day (Big Brother).
+2. **A schedule's airtime can be off:** a title sure of its season and number is taken up to 12 h either side; one posted 3 h or
+   more before the airtime times its comments from its post (never earlier than said); one posted after keeps the airtime.
+3. **No subreddit on the desk means "find it by name"** (Reddit's subreddit search: the biggest named as the show, its network's word
+   allowed, plus its edition's own); the desk takes up to three, or "-" for no Reddit. Post-episode threads stay out on purpose.
+4. **The thread up to your mark replaces the last 8:** at your pace (top N a minute, or all with the newest 1,500), on opening and on
+   a jump, never a pause. The thread's top 500 once, then in order 6 pieces an ask; asked again every 4 s only while filling; edge-kept
+   once whole. The pacer starts 75 s back so nothing between the history's whole minute and your moment is skipped.
+5. **One cover for both spoiler tags and names:** the spoiler shield's held hatch with its edge, the words' width, unreadable, a tap
+   shows that one with a faint fill left. The check's one fix added the edge (the hatch alone was faint on the chat's ground).
+6. **Hide names:** Settings › Watch along, "Hide names in Reddit comments", "Cast and players · tap one to see it", off by default
+   (migration 0486, renumbered from 0485: faces took 0485). The cast comes with the thread's read (names only, everyone the season had: nothing says who's still in); a
+   sport's players by surname. An everyday word as a name only with a capital; one letter off for names of five letters or more.

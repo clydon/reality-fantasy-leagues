@@ -3,7 +3,8 @@
 // days ago in a 90-minute slot on a channel with ads, as alex, on their own clock, with a stand-in Reddit (fake-reddit.js: a comment
 // each minute of the airing, "ZT aired 44" at minute 44):
 //   start     "Watching a live recording with ads?" on the Start, Yes (watched or skipped) as it stands; No brings the length, guessed at 1:10:00
-//   back      set to 40:00: at least 5 comments within seconds, not an empty chat
+//   back      set to 40:00: within seconds, every comment from the thread's start up to your mark (the user, 2026-12-20: "the
+//             previous comments to show up from my starting time"), oldest at the top, in order, none missing
 //   place     they run up to minute 44 of the airing (45 less the minute's wait), never past it; each stamped at or before 40:00
 //   length    20:00 typed is said to be too short and changes nothing; 1:30:00, the slot's, that it has the ads, and nothing runs
 //             past the clock (a skipper who said No); 64:00: up to minute 49
@@ -124,8 +125,17 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-watch-time]").fill("40:00");
     await p.locator("[data-watch-time]").press("Enter");
     const t0 = Date.now();
-    const some = await until(async () => (await lines.count()) >= 5);
-    check(some, `back: the last few are there in ${((Date.now() - t0) / 1000).toFixed(1)} s (${await lines.count()})`);
+    const some = await until(async () => (await lines.count()) >= 40);
+    check(some, `back: the thread up to your mark is there in ${((Date.now() - t0) / 1000).toFixed(1)} s (${await lines.count()})`);
+    const back = await aired();
+    check(back[0] === 0 && back.every((x, i) => !i || x === back[i - 1] + 1), `back: from the thread's first comment, in order, none missing (${back.slice(0, 4).join(", ")} … ${back.slice(-3).join(", ")})`);
+    const top = await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+    check(top < 60, `back: the newest at the bottom, in view (${Math.round(top)} px from it)`);
+    // Scrolled back to the thread's start (a picture), then down again.
+    await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollTo({ top: 0 }));
+    await p.waitForTimeout(400);
+    await shot("4a-scrolled-to-start");
+    await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
     await until(async () => (await last()) >= 43);
     const m = await aired();
     check(Math.max(...m) >= 43 && Math.max(...m) <= 45, `place: at 40:00 of 1:10:00, up to minute 44 or so of the airing (${m.join(", ")})`);
@@ -163,7 +173,7 @@ const check = (ok, what, detail = "") => {
       await shot("7-back-in");
       await p.locator('[data-start="carry"]').click();
     }
-    check(await until(async () => (await lines.count()) >= 5), `again: the last few there on coming back (${await lines.count()})`);
+    check(await until(async () => (await lines.count()) >= 40), `again: the thread up to your mark there on coming back (${await lines.count()})`);
 
     await p.locator("[data-watch-clock]").click();
     await p.locator('[role="dialog"] [data-ads="with"]').last().click();

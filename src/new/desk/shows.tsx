@@ -401,7 +401,7 @@ export function ShowPage({ id }: { id: string }) {
             line={s.sites.own ? `${plural(s.sites.list.length, "site")}, its own: ${s.sites.list.slice(0, 2).map((x) => x.host).join(", ")}${s.sites.list.length > 2 ? "…" : ""}` : `Our usual: ${s.sites.usual.join(", ")}`}
           />
           <DeskRow data="show-art" href={paths.deskShowPage(id, "art")} lead={<IconLead icon={ImageIcon} />} title="Art and photos" line={artLine(s)} />
-          <DeskRow data="show-reddit" onClick={() => setSheet("reddit")} lead={<IconLead icon={MessageCircle} />} title="Reddit" line={s.subreddit ? `r/${s.subreddit} · its episode threads in the watch along` : "None: no Reddit in its watch along"} />
+          <DeskRow data="show-reddit" onClick={() => setSheet("reddit")} lead={<IconLead icon={MessageCircle} />} title="Reddit" line={s.subreddit === "-" ? "None: no Reddit in its watch along" : s.subreddit ? `${s.subreddit.split(",").map((x) => `r/${x}`).join(" · ")} · its episode threads in the watch along` : "Found on Reddit by its name"} />
           <DeskRow
             data="show-words"
             onClick={() => setSheet("words")}
@@ -626,15 +626,16 @@ function WordsSheet({ open, onClose, s, change }: { open: boolean; onClose: () =
 function RedditSheet({ open, onClose, s, change }: { open: boolean; onClose: () => void; s: DeskShow; change: (body: Record<string, unknown>) => Promise<unknown> }) {
   const [value, setValue] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const v = value ?? s.subreddit ?? "";
+  const set = s.subreddit === "-" ? null : s.subreddit;
+  const v = value ?? set?.split(",").join(", ") ?? "";
   const shut = () => {
     setValue(null);
     onClose();
   };
-  const send = async (sub: string | null) => {
+  const send = async (sub: string | null, off = false) => {
     setBusy(true);
     try {
-      await change({ reddit: { sub } });
+      await change({ reddit: off ? { off: true } : { sub } });
       shut();
     } catch {
       /* toasted */
@@ -645,16 +646,21 @@ function RedditSheet({ open, onClose, s, change }: { open: boolean; onClose: () 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && shut()} title="Reddit" subtitle={s.name}>
       <div data-reddit-sheet>
-        <Field data="reddit-sub" label="Its subreddit" value={v} maxLength={80} onChange={(e) => setValue(e.target.value)} />
+        <Field data="reddit-sub" label="Its subreddits" value={v} maxLength={80} onChange={(e) => setValue(e.target.value)} />
         <p className={NOTE}>
-          Type its name, like survivor, or paste its address. The watch along finds each episode&apos;s live discussion thread there (one naming the
-          episode, posted near airtime) and brings it a comment at a time, never past where someone is.
+          One or more, like TheTraitors, TheTraitorsAustralia, or paste an address. Left empty, it&apos;s found on Reddit by the show&apos;s name. The
+          watch along finds each episode&apos;s live discussion thread there (naming the episode, its season and edition, posted near airtime).
         </p>
-        <Btn data-reddit-save tone="must" wide className="mt-3" disabled={!v.trim() || v.trim().replace(/^r\//, "") === s.subreddit || busy} onClick={() => void send(v.trim())}>
+        <Btn data-reddit-save tone="must" wide className="mt-3" disabled={!v.trim() || v.replace(/\s/g, "") === (set ?? "") || busy} onClick={() => void send(v.trim())}>
           Save
         </Btn>
         {s.subreddit && (
-          <Btn data-reddit-off wide className="mt-2" disabled={busy} onClick={() => void send(null)}>
+          <Btn data-reddit-auto wide className="mt-2" disabled={busy} onClick={() => void send(null)}>
+            Find it by the show&apos;s name
+          </Btn>
+        )}
+        {s.subreddit !== "-" && (
+          <Btn data-reddit-off wide className="mt-2" disabled={busy} onClick={() => void send(null, true)}>
             No Reddit for it
           </Btn>
         )}

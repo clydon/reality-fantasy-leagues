@@ -1565,6 +1565,7 @@ export const profileApi = {
     hideScores?: boolean;
     hideSportsScores?: boolean;
     redditSwearing?: boolean;
+    redditNamesHidden?: boolean;
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     theme?: Theme;
@@ -3201,13 +3202,32 @@ export function useRedditBest(league: string, teams: string[], names: string[], 
   });
 }
 
+/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), at
+ *  your pace: asked once when you open the watch along or jump (`upto`, a whole minute, shared at the edge), and again every few
+ *  seconds only while the server's still reading the thread in (`filling`). */
+export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, pace: "all" | number, on: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "reddit-history", seasonId, n, upto, pace],
+    queryFn: () =>
+      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; subs: string[]; airAt: number | null; names?: string[] }>(
+        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${pace}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+      ),
+    placeholderData: keepPreviousData,
+    enabled: on && !!seasonId && upto != null,
+    refetchInterval: (q) => (q.state.data?.filling ? 4_000 : false),
+    refetchIntervalInBackground: false,
+    staleTime: Infinity,
+    retry: 1,
+  });
+}
+
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */
 export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null) {
   return useQuery({
     queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
     queryFn: () =>
-      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
+      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null; names?: string[] }>(
         `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
       ),
     placeholderData: keepPreviousData,

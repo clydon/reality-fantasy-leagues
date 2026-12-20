@@ -195,14 +195,14 @@ type Thing = { kind?: string; data?: Comment & { parent_id?: string } };
  * only while the in-order read is within LOOKAHEAD_MS of `to` (PIECES_A_READ at most), and nothing when nobody asks. Shared by
  * everyone (what's read is kept for all), one reader at a time (a lock a thread: anyone else serves what's kept).
  */
-async function readUpTo(t: RedditThread, to: number, base?: string): Promise<void> {
+async function readUpTo(t: RedditThread, to: number, base?: string, pieces = PIECES_A_READ): Promise<void> {
   const link = `t3_${t.id}`;
   const client = await pool.connect();
   try {
     const { rows: got } = await client.query("SELECT pg_try_advisory_lock(hashtext($1)) AS ok", [`reddit:${t.id}`]);
     if (!got[0]?.ok) return;
     try {
-      for (let piece = 0; piece < PIECES_A_READ; piece++) {
+      for (let piece = 0; piece < pieces; piece++) {
         const { rows } = await client.query("SELECT backfilled_at, more_ids, extract(epoch FROM read_to) * 1000 AS read_to FROM reddit_threads WHERE id = $1", [t.id]);
         const r = rows[0];
         if (!r || r.backfilled_at) return;
@@ -267,6 +267,46 @@ export async function windowComments(t: RedditThread, from: number, to: number, 
   return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
 }
 
+/** The most a history answers with at every comment (pace "all"): a phone's chat holds this many without strain. */
+export const HISTORY_MOST = 1500;
+/** The pieces a history request reads in order (each about a second; Reddit's 1,000 asks a 10 minutes is the app's, so a long
+ *  thread is read over several asks, its top comments first: historyComments). */
+const HISTORY_PIECES = 6;
+const topRead = new Map<string, number>();
+
+/**
+ * A thread's comments up to `upto` (ms), for someone opening the watch along at their mark (the user, 2026-12-20: "when I load into a
+ * show in watch along, I want the previous comments to show up from my starting time"): everything kept from the thread's start, at
+ * their pace (`pace`: every comment, the newest HISTORY_MOST at most; or the `pace` most upvoted of each minute, as the chat would have
+ * brought them). One shared read: the thread's top 500 by votes once (so a long thread watched later opens full), then read in order
+ * (readUpTo, HISTORY_PIECES an ask) as far as `upto`; all of it kept for everyone. `filling`: the in-order read hasn't reached `upto`
+ * yet, so asking again brings more.
+ */
+export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean }> {
+  await keep(t, []);
+  const key = `${base ?? ""}${t.id}`;
+  if ((topRead.get(key) ?? 0) < Date.now() - 6 * 3_600_000) {
+    topRead.set(key, Date.now());
+    const top = await ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=top&limit=500&depth=1&raw_json=1`, base).catch(() => null);
+    if (top) await keep(t, trimmed(t, top[1]));
+  }
+  await readUpTo(t, upto, base, HISTORY_PIECES);
+  if (upto > Date.now() - 3 * 3_600_000) await newestComments(t, base);
+  const { rows: th } = await pool.query("SELECT backfilled_at, extract(epoch FROM read_to) * 1000 AS read_to FROM reddit_threads WHERE id = $1", [t.id]);
+  const filling = !th[0]?.backfilled_at && (th[0]?.read_to == null || Number(th[0].read_to) < upto);
+  const { rows } = await pool.query(
+    `SELECT id, at, score, body, url FROM (
+       SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
+              row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
+         FROM reddit_comments WHERE thread_id = $1 AND at <= to_timestamp($2 / 1000.0) AND score > -3) x
+      WHERE $3::int IS NULL OR rank <= $3
+      ORDER BY at DESC LIMIT $4`,
+    [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
+  );
+  const list = rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  return { list, filling };
+}
+
 /**
  * A game's recap (BACKLOG 306): the thread's most voted comment in each part of the game (`windows`, ms: a quarter, a period, a
  * scoring inning), from the kept copy, read in order as far as the last part first (readUpTo, a few pieces an ask: a long thread
@@ -288,32 +328,239 @@ export async function bestComments(t: RedditThread, windows: { from: number; to:
 
 /**
  * A show's episode thread (Reddit for shows): a discussion or live thread naming episode `n` ("Survivor 51 | E10 | Eastern Time
- * Discussion", "The Traitors (USA) Episode 11 ... Discussion Thread", "S04E10"), not a post-episode, day-after, survey or megathread
- * one, posted from three hours before airtime to one after; the nearest to airtime. Searched for and looked for on the front page, and
- * kept, like a game's.
+ * Discussion", "The Traitors (Australia) S03E11 Discussion Thread", "Episodes 11 + 12"), not a post-episode, day-after, survey, exit
+ * interview or season hub one, posted from three hours before airtime to one after.
+ *
+ * Found for any show from what the app knows of it (the user, 2026-12-20: "traitors Australia isn't always found"): a subreddit can be
+ * shared by a format's editions (r/TheTraitors holds Australia's S03E02, New Zealand's S03E02 and the USA's Episode 2), so a title
+ * naming another edition ("(USA)", "NZ", "Canada") or another season ("S04", "Season 4", "Survivor 50") is never this one, and a title
+ * naming ours ranks first. Of those left, the official thread (pinned, a moderator's or AutoModerator's) ranks above a fan's, then the
+ * busiest, then the nearest to airtime.
  */
-export const isEpisodeThread = (title: string, n: number) =>
-  new RegExp(`(\\b(E|Ep\\.?|Episode)\\s*0?${n}\\b|S\\d+E0?${n}\\b|Episodes? ${n}\\b)`, "i").test(title) &&
-  /\b(discussion|live|thread)\b/i.test(title) &&
-  !/\b(post[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?)\b/i.test(title);
+export type EpisodeAsk = {
+  n: number;
+  airAt: number;
+  /** The season's number, when the app has one. */
+  season?: number | null;
+  /** The show's own name and its edition's country (a listing's "AU", "US"), when known. */
+  show?: string;
+  country?: string | null;
+  /** The season's own name ("New Blood"), where a spin-off's word may be ours. */
+  names?: string;
+  /** The season's last episode (a thread may say "Finale" and no number). */
+  finale?: boolean;
+  /** The airtime's time zone (the season's), for a thread titled by its date ("Episode Discussion - September 27, 2026"). */
+  tz?: string | null;
+};
 
-export async function findEpisodeThread(sub: string, airAt: number, n: number, base?: string): Promise<RedditThread | null> {
-  const key = `${base ?? ""}${sub}:ep${n}:${Math.round(airAt / 60_000)}`;
+/** The words a title names an edition by: whole words, the short codes only in capitals ("US" never "us"). Every format's, never one
+ *  show's (memory: universal, not curated). */
+const EDITIONS: Record<string, { codes: string[]; words: string[] }> = {
+  US: { codes: ["US", "USA"], words: ["America", "American"] },
+  UK: { codes: ["UK", "GB"], words: ["Britain", "British", "England"] },
+  AU: { codes: ["AU", "AUS"], words: ["Australia", "Australian", "Aussie", "Down Under"] },
+  NZ: { codes: ["NZ"], words: ["New Zealand", "Kiwi"] },
+  CA: { codes: ["CAN"], words: ["Canada", "Canadian"] },
+  IE: { codes: ["IRL"], words: ["Ireland", "Irish"] },
+  IN: { codes: [], words: ["India", "Indian"] },
+  ZA: { codes: ["SA"], words: ["South Africa"] },
+  FR: { codes: [], words: ["France", "French"] },
+  DE: { codes: [], words: ["Germany", "German"] },
+  NL: { codes: [], words: ["Netherlands", "Dutch"] },
+  ES: { codes: [], words: ["Spain", "Spanish", "España"] },
+  IT: { codes: [], words: ["Italy", "Italia", "Italian"] },
+  PH: { codes: [], words: ["Philippines"] },
+  RS: { codes: [], words: ["Srbija", "Serbia"] },
+};
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const editionRes = Object.entries(EDITIONS).map(([code, e]) => ({
+  code,
+  codes: e.codes.length ? new RegExp(`(?<![A-Za-z])(${e.codes.join("|")})(?![A-Za-z])`) : null,
+  words: new RegExp(`(?<![A-Za-z])(${e.words.map(esc).join("|")})(?![A-Za-z])`, "i"),
+}));
+/** The editions a title names. */
+export const editionsIn = (title: string) => editionRes.filter((e) => e.codes?.test(title) || e.words.test(title)).map((e) => e.code);
+
+/** The season a title names, if it does ("S03E02", "S3 E2", "Season 3", "AUS S03", "3x02", "Survivor 51"): a number right after the
+ *  show's last word counts for a show that numbers its seasons that way (Survivor 51, Big Brother 27). */
+export function seasonIn(title: string, show?: string): number | null {
+  const last = show?.replace(/\(.*?\)/g, "").trim().split(/\s+/).pop();
+  const m =
+    /(?<![A-Za-z])S(\d{1,2})\s*E\s*\d/i.exec(title) ??
+    /\bSeason\s*(\d{1,2})\b/i.exec(title) ??
+    /(?<![A-Za-z])S(\d{1,2})(?![\dA-Za-z])/.exec(title) ??
+    /\b(\d{1,2})x\d{1,2}\b/.exec(title) ??
+    (last ? new RegExp(`\\b${esc(last)}\\s+(\\d{1,2})\\b(?!\\s*(\\+|&|and)\\s*\\d)`, "i").exec(title) : null);
+  return m ? Number(m[1]) : null;
+}
+
+/** A title names episode `n` ("E10", "Ep. 10", "Episode 10", "S03E02", "S3 E2", "3x02", "Episodes 11 + 12"). */
+export const namesEpisode = (title: string, n: number, finale = false) =>
+  (n === 1 && /\bpremiere\b/i.test(title)) ||
+  (finale && /\bfinale\b/i.test(title)) ||
+  new RegExp(
+    `(\\b(E|Ep\\.?|Episode)\\s*#?0*${n}\\b|(?<![A-Za-z])S\\d+\\s*(E|Ep\\.?)\\s*0*${n}\\b|\\b\\d{1,2}x0*${n}\\b|\\bEpisodes?\\s+(\\d+\\s*(\\+|&|and|-|,)\\s*)*0*${n}\\b)`,
+    "i"
+  ).test(title);
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** The airtime's date as a title would have it, in the season's time zone (else the UTC day and the one before: an evening in the
+ *  Americas is the next day in UTC). */
+export function airDates(airAt: number, tz?: string | null): { month: number; day: number }[] {
+  const at = (ms: number, zone: string) => {
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: zone, month: "numeric", day: "numeric" }).formatToParts(new Date(ms));
+    return { month: Number(p.find((x) => x.type === "month")?.value) - 1, day: Number(p.find((x) => x.type === "day")?.value) };
+  };
+  try {
+    if (tz) return [at(airAt, tz)];
+  } catch {
+    /* an unknown zone: both days */
+  }
+  return [at(airAt, "UTC"), at(airAt - 86_400_000, "UTC")];
+}
+/** A title names the date ("September 27", "Sept 27", "Sep. 27th"). */
+const namesDate = (title: string, dates: { month: number; day: number }[]) =>
+  dates.some((d) => new RegExp(`\\b${MONTHS[d.month].slice(0, 3)}[a-z]*\\.?\\s+0?${d.day}(st|nd|rd|th)?\\b`, "i").test(title));
+
+/** A discussion or live thread, not one about the episode after it (or a survey, an exit interview, a season's hub). */
+const isDiscussion = (title: string) =>
+  /\b(discussion|live|thread|chat)\b/i.test(title) &&
+  !/\b(post[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?|exit interviews?|hub|recap|voting)\b/i.test(title);
+
+/** Whether `title` is episode `ask.n`'s thread for this show: 0 no, 1 yes, 2 yes and it names our edition. */
+export function episodeFit(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
+  if (!isDiscussion(title)) return 0;
+  // Its number, its "Premiere" or "Finale", or (a show whose threads go by the day: "Big Brother 28 - Episode Discussion - September
+  // 27, 2026") an episode thread's date.
+  if (!namesEpisode(title, ask.n, ask.finale) && !(/\bepisode\b/i.test(title) && ask.airAt && namesDate(title, airDates(ask.airAt, ask.tz)))) return 0;
+  const season = seasonIn(title, ask.show);
+  if (season != null && ask.season != null && season !== ask.season) return 0;
+  const named = editionsIn(title);
+  const ours = ask.country ? ask.country.toUpperCase() : null;
+  if (ours && named.length && !named.includes(ours)) return 0;
+  // A spin-off ("The Celebrity Traitors", "Survivor: Kids") is another show unless ours carries the word too.
+  const spin = /\b(celebrity|junior|kids|teens?)\b/i.exec(title)?.[1];
+  if (spin && !new RegExp(`\\b${spin}`, "i").test(`${ask.show ?? ""} ${ask.names ?? ""}`)) return 0;
+  return ours && named.includes(ours) ? 2 : 1;
+}
+
+/** The old test (an episode's number and a discussion), for callers that know nothing more. */
+export const isEpisodeThread = (title: string, n: number) => episodeFit(title, { n, airAt: 0 }) > 0;
+
+type Found = Post & { stickied?: boolean; distinguished?: string | null; author?: string; num_comments?: number };
+const official = (p: Found) => !!p.stickied || p.distinguished === "moderator" || p.author === "AutoModerator";
+/** A thread for those who already know ("FULL SPOILER Episode Discussion", "SPOILED"), beside the plain one: ranked below it. */
+const spoiled = (title: string) => /(?<!un)spoil(ed|ers?)\b/i.test(title);
+/** A title sure of its episode on its own: its season and its number ("S42E13", "Survivor 51 | E12"). */
+const sure = (title: string, a: EpisodeAsk) => a.season != null && seasonIn(title, a.show) === a.season && namesEpisode(title, a.n, a.finale);
+
+/** Reddit search's time filter for something posted `ago` ms back: the narrowest that still holds it (an episode watched weeks after
+ *  it aired: the user, 2026-12-20). */
+const timeFilter = (ago: number) => (ago < 6 * 86_400_000 ? "week" : ago < 28 * 86_400_000 ? "month" : ago < 360 * 86_400_000 ? "year" : "all");
+
+/** The search words an episode's thread is titled with: Reddit search matches whole words, so "S03E02" is one word ("E2" never finds
+ *  it). OR'd in one search: rare words, so nothing buries them. */
+export function episodeForms(n: number, season?: number | null, finale = false): string[] {
+  const two = (x: number) => String(x).padStart(2, "0");
+  const s = season;
+  return [
+    ...new Set([
+      ...(s != null ? [`S${two(s)}E${two(n)}`, `S${s}E${n}`, `S${two(s)}E${n}`, `S${s}E${two(n)}`] : []),
+      `E${n}`,
+      `E${two(n)}`,
+      `Ep${n}`,
+      ...(n === 1 ? ["premiere"] : []),
+      ...(finale ? ["finale"] : []),
+    ]),
+  ];
+}
+
+/** Episode `n`'s thread in `sub` (EpisodeAsk; the old call, `(sub, airAt, n)`, still answers). Searched for and looked for on the front
+ *  page near airtime, and kept: an episode long aired for hours (its thread is posted for good), one airing now THREAD_MS. Posted from
+ *  three hours before airtime to one after; else a title sure of its episode (its season and number) up to 12 hours either side, for
+ *  a schedule whose airtime is off (a streaming drop at 3 AM kept as noon). `at`: when it was posted (the route times comments from
+ *  there when it's far from the airtime: never earlier than they were said). */
+export async function findEpisodeThread(sub: string, asked: EpisodeAsk | number, n?: number, base?: string): Promise<(RedditThread & { at: number }) | null> {
+  const a: EpisodeAsk = typeof asked === "number" ? { airAt: asked, n: n! } : asked;
+  const { airAt } = a;
+  const key = `${base ?? ""}${sub}:ep${a.n}:${a.season ?? ""}:${a.country ?? ""}:${a.finale ? "f" : ""}:${Math.round(airAt / 60_000)}`;
   const had = threads.get(key);
-  if (had && had.until > Date.now()) return had.thread;
-  // Two title searches, merged ("E10" and "Episode 10"): one query OR-ing them gets buried under every post that mentions the episode.
+  if (had && had.until > Date.now()) return had.thread as (RedditThread & { at: number }) | null;
+  const ago = Date.now() - airAt;
   const search = (query: string) =>
-    ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: query, restrict_sr: "1", sort: "new", t: "month", limit: "25", raw_json: "1" })}`, base).catch(() => null);
-  const got = await Promise.all([search(`title:E${n}`), search(`title:"Episode ${n}"`), frontPage(sub, base)]);
-  const near = got
-    .flatMap((g) => g?.data?.children ?? [])
-    .map((c) => c.data)
-    .filter((p): p is Post => !!p?.id && !!p.title && isEpisodeThread(p.title, n) && p.created_utc != null)
-    .filter((p) => p.created_utc! * 1000 >= airAt - 3 * 3_600_000 && p.created_utc! * 1000 <= airAt + 3_600_000)
-    .sort((a, b) => Math.abs(a.created_utc! * 1000 - airAt) - Math.abs(b.created_utc! * 1000 - airAt))[0];
-  const thread = near ? asThread(near, sub) : null;
-  threads.set(key, { thread, until: Date.now() + (thread ? THREAD_MS : NONE_MS) });
+    ask<Listing<Found>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: query, restrict_sr: "1", sort: "new", t: timeFilter(ago), limit: "100", raw_json: "1" })}`, base).catch(() => null);
+  const seen = new Set<string>();
+  const pick = (got: (Listing<Found> | null)[]) => {
+    const all = got
+      .flatMap((g) => (g?.data?.children ?? []) as { data?: Found }[])
+      .map((c) => c.data)
+      .filter((p): p is Found => !!p?.id && !!p.title && p.created_utc != null && !seen.has(p.id) && !!seen.add(p.id))
+      .map((p) => ({ p, at: p.created_utc! * 1000, fit: episodeFit(p.title!, a) }))
+      .filter((x) => x.fit > 0);
+    const tight = all.filter((x) => x.at >= airAt - 3 * 3_600_000 && x.at <= airAt + 3_600_000);
+    const fits = tight.length ? tight : all.filter((x) => Math.abs(x.at - airAt) <= 12 * 3_600_000 && sure(x.p.title!, a));
+    return fits.sort(
+      (x, y) =>
+        Number(official(y.p)) - Number(official(x.p)) ||
+        Number(spoiled(x.p.title!)) - Number(spoiled(y.p.title!)) ||
+        y.fit - x.fit ||
+        (y.p.num_comments ?? 0) - (x.p.num_comments ?? 0) ||
+        Math.abs(x.at - airAt) - Math.abs(y.at - airAt)
+    )[0];
+  };
+  // The front page has a live thread the moment it's posted, where search lags it by minutes; an episode days old isn't there.
+  const near = ago < 2 * 86_400_000;
+  let best = pick(await Promise.all([search(`title:(${episodeForms(a.n, a.season, a.finale).join(" OR ")})`), search(`title:"Episode ${a.n}"`), near ? frontPage(sub, base) : null]));
+  // A show whose threads go by the day: its airtime's date, asked only when nothing else was found.
+  if (!best) best = pick([await search(airDates(airAt, a.tz).map((d) => `title:"${MONTHS[d.month]} ${d.day}"`).join(" OR "))]);
+  const thread = best ? { ...asThread(best.p, sub), at: best.at } : null;
+  const old = ago > 86_400_000;
+  threads.set(key, { thread, until: Date.now() + (thread ? (old ? 6 * 3_600_000 : THREAD_MS) : old ? 30 * 60_000 : NONE_MS) });
   return thread;
+}
+
+/** The subreddits a show's desk names, one or more ("TheTraitors, TheTraitorsAustralia"), three at most. */
+export const subsOf = (desk: string | null | undefined) =>
+  [
+    ...new Set(
+      (desk ?? "")
+        .split(/[\s,]+/)
+        .map((x) => /(?:reddit\.com\/)?r\/([A-Za-z0-9_]{2,21})/i.exec(x)?.[1] ?? x)
+        .filter((x) => /^[A-Za-z0-9_]{2,21}$/.test(x))
+    ),
+  ].slice(0, 3);
+
+const subsFound = new Map<string, { subs: string[]; until: number }>();
+
+/**
+ * A show's subreddits when the desk names none: Reddit's subreddit search for its name, keeping the biggest named as the show is, its
+ * network's word allowed beside it (r/survivor for Survivor, r/MtvChallenge for The Challenge on MTV, never the little
+ * r/thechallenge), and the biggest for its own edition (r/TheTraitorsAustralia beside r/TheTraitors), never another edition's
+ * (r/TheTraitorsUS for Australia's) or a side one (r/TheTraitorsArchive). Two at most, kept a day.
+ */
+export async function subredditsFor(show: string, country: string | null, base?: string, network?: string | null): Promise<string[]> {
+  const key = `${base ?? ""}${show}:${country ?? ""}:${network ?? ""}`;
+  const had = subsFound.get(key);
+  if (had && had.until > Date.now()) return had.subs;
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const name = show.replace(/\(.*?\)/g, "").trim();
+  const forms = [...new Set([flat(name), flat(name).replace(/^the/, "")])].filter((f) => f.length > 3);
+  const ours = country ? EDITIONS[country.toUpperCase()] : undefined;
+  const oursWords = ours ? [...ours.codes, ...ours.words].map(flat) : [];
+  const net = network ? flat(network.split(/\s+/)[0]) : "";
+  const got = await ask<Listing<{ display_name?: string; subscribers?: number }>>(`/subreddits/search?${new URLSearchParams({ q: name, limit: "15", raw_json: "1" })}`, base).catch(() => null);
+  // What's left of a subreddit's name once the show's is taken out: "" the show's own, an edition's word, or the network's.
+  const left = (f: string) => forms.map((w) => (f.includes(w) ? f.replace(w, "") : null)).find((x) => x != null) ?? null;
+  const all = (got?.data?.children ?? [])
+    .map((c) => c.data)
+    .filter((d): d is { display_name: string; subscribers?: number } => !!d?.display_name)
+    .map((d) => ({ name: d.display_name, rest: left(flat(d.display_name)), size: d.subscribers ?? 0 }));
+  const biggest = (xs: typeof all) => xs.sort((x, y) => y.size - x.size)[0]?.name;
+  const own = biggest(all.filter((x) => x.rest === "" || (!!net && x.rest === net)));
+  const edition = biggest(all.filter((x) => x.rest != null && x.rest !== "" && oursWords.includes(x.rest)));
+  const subs = [own, edition].filter((x): x is string => !!x);
+  subsFound.set(key, { subs, until: Date.now() + (got ? 86_400_000 : 10 * 60_000) });
+  return subs;
 }
 
 /**

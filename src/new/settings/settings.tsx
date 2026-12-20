@@ -34,7 +34,7 @@ import { AccountGroup, AllowSheet, InstallSheet, PhonesPage } from "./account";
 //   4. Appearance (appearance.tsx): Dark · Light · Same as phone.
 //   5. Your couch (sharing.tsx): what your couch sees of you, then each couch (its sheet holds Leave).
 //   6. Your shows: the one door to a list (`?page=yours`), each show's own settings a tap on.
-//   7. Watch along: vibrate (where a phone can) and Reddit's swearing.
+//   7. Watch along: vibrate (where a phone can), Reddit's swearing and names hidden in Reddit's comments.
 //   8. Account (account.tsx), 9. Help, and Sign out last, quiet, asking first.
 // Only lists (your shows, your phones) and typing (a name, a password, a report) open a page or a sheet. A link to a group
 // (`?page=notifications|results|privacy|account`, `?open=appearance`) paints with that group under the bar; `?page=yours` and
@@ -77,6 +77,7 @@ export function SettingsScreen() {
   const sports = !!home?.shows.some((s) => s.show.kind === "sport" && (s.following || s.games.length));
   const name = p?.name ?? me.name;
   const swearing = p?.redditSwearing === true;
+  const namesHidden = p?.redditNamesHidden === true;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
 
   return (
@@ -128,6 +129,14 @@ export function SettingsScreen() {
               disabled={!p}
               title="Show swearing in Reddit comments"
               onChange={(next) => void save({ redditSwearing: next }, next ? "Swearing shows in Reddit comments" : "Swearing hidden in Reddit comments", { redditSwearing: !next })}
+            />
+            <SwitchRow
+              data="reddit-names"
+              on={namesHidden}
+              disabled={!p}
+              title="Hide names in Reddit comments"
+              line="Cast and players · tap one to see it"
+              onChange={(next) => void save({ redditNamesHidden: next }, next ? "Names hidden in Reddit comments" : "Names shown in Reddit comments", { redditNamesHidden: !next })}
             />
           </Panel>
         </Group>

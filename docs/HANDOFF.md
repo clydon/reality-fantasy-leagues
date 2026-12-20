@@ -368,6 +368,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+**Lane R (Reddit in the watch along)** (folder rfl-reddit, branch `redesign-reddit` from `redesign`, port 3031, database rfl_rfl_reddit;
+the main session merges it). Done 2026-12-20: the finder for every show (season, edition, date, finale, any age; none set on the desk
+finds it by name; scripts/dev-test/reddit-finder-check.ts, 19 real cases right), the thread up to your mark on opening, Reddit's
+spoiler tags and (Settings › Hide names, migration 0486) names covered; the story https://claude.ai/artifact/662LDUbHeSgx5RA4EgbnwR;
+decisions.md "Lane R"; left: BACKLOG 602-606. Migration 0486 to rehearse with the merge (renumbered from 0485 by the main session: faces took 0485 on redesign).
+
 **Lane 6 (sports) of the game-type plan, beside the redesign lane** (folder rfl-sports-l6, branch `redesign-sports`, port 3028, database
 rfl_rfl_sports_l6; the main session merges it into `redesign`). Part 1 done (2026-12-20): S1 week Pick'em and S2 Call it on the
 league's Games tab, Home's Games sheet and Home's sports rows (lib/sports/game-glance.ts; CARDS_FORMAT 6 for a sports result's `seats`);

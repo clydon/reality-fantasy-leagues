@@ -55,6 +55,7 @@ import {
   useAfterWatching,
   redditWindow,
   useRedditEpisode,
+  useRedditHistory,
   useRedditPick,
   useRefreshBingo,
   useRefreshChatBadge,
@@ -85,7 +86,8 @@ import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
-import { SportLiveForEpisode, REDDIT_DELAY, useRedditPacer, useRedditText } from "../sports/live-view";
+import { SportLiveForEpisode, REDDIT_DELAY, useNameCover, useRedditPacer, useRedditText } from "../sports/live-view";
+import { useRedditPace } from "../ui/live-chat";
 import { ChatCallLine, ChatFilterPanel, ChatNote, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useChatScroll, useRedditOff, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
@@ -297,8 +299,9 @@ function carryClock(s: Saved): Clock | null {
 }
 type Mode = "stream" | "live";
 
-/** How many of Reddit's comments from just before your place come as you open the chat, or jump. */
-const REDDIT_BACK = 8;
+/** How far back the pacer looks when you open or jump: past the whole minute the history stops at (useRedditHistory), so nothing
+ *  between it and your moment is skipped. */
+const REDDIT_CATCH_UP = 75_000;
 
 /** Whether your copy of this season has the ads, kept on this phone: you watch a show the same way each week. `lengths`: an
  *  episode's length as your player has it (ms), typed; without one it's guessed. */
@@ -450,6 +453,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Each with the episode's time it's stamped at: live, your clock when it reached you (a comment's own time is the airing's, ads
   // and all, so it would read ahead of you); watched later (null), its place in your copy, worked out as it's drawn.
   const [redditSaid, setRedditSaid] = useState<(RedditComment & { stamp: number | null; back?: boolean })[]>([]);
+  // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): read when you open
+  // the watch along or jump (`histUpto`: your moment less the minute every comment waits, a whole minute), at your pace.
+  const [pace] = useRedditPace();
+  const [histUpto, setHistUpto] = useState<number | null>(null);
+  const histRead = useRedditHistory(seasonId, n, histUpto, pace, phase === "on" && !redditOff);
+  const hist = redditOff ? [] : (histRead.data?.history ?? []);
+  const histFilling = !redditOff && !!histRead.data?.filling;
   const held = useWakeLock(phase !== "start", WATCHING);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -1471,6 +1481,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // the right), Reddit's episode thread as it's paced in, tonight's results as dividers, and each call where it was made.
   const redditLive = mode === "live" && !together;
   const upTo = pos + 1000;
+  // What's come of the thread: the history up to your mark, then what the pacer's brought since. Live, one from before you came in
+  // sits that far before your clock (as the pacer stamps its own).
+  const saidIds = new Set(redditSaid.map((c) => c.id));
+  const redditShown = [
+    ...hist
+      .filter((c) => !saidIds.has(c.id))
+      .map((c) => ({ ...c, back: true, stamp: redditLive ? Math.max(0, pos - Math.max(0, now - lagAt(lag, now) - REDDIT_DELAY - c.at)) : null })),
+    ...redditSaid,
+  ];
   type Talk = { at: number; line: Line } | { at: number; reddit: RedditComment & { back?: boolean } } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; covered: LiveSeen };
   // Covered until you say (W5; the user, 2026-12-04, round 5: whoever timed it): the earliest covered result that has reached you
   // is a line in the chat at its moment, and everything after it but your own waits behind one line until you've seen it.
@@ -1478,7 +1497,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const firstCovered = heldAt == null ? null : (shown.find((r) => r.covered && r.at === heldAt) ?? null);
   const allTalk: Talk[] = [
     ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
-    ...(redditOff ? [] : redditSaid.map((c) => ({ at: c.stamp ?? Math.max(0, copyAt(c.at - (reddit?.airAt ?? c.at), runtimeMs, copyMs)), reddit: c })).filter((t) => t.at <= upTo)),
+    ...(redditOff ? [] : redditShown.map((c) => ({ at: c.stamp ?? Math.max(0, copyAt(c.at - (reddit?.airAt ?? c.at), runtimeMs, copyMs)), reddit: c })).filter((t) => t.at <= upTo)),
     ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
     ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
@@ -1489,6 +1508,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length;
   const chat = useChatScroll(talk.length);
   const redditText = useRedditText();
+  // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
+  const nameCover = useNameCover(reddit?.names ?? histRead.data?.names ?? []);
   const subs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
   // Reddit's episode thread a comment at a time, never past your moment (the sports view's pacer).
   useRedditPacer({
@@ -1499,8 +1520,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     // the airtime plus where you are in the episode.
     moment: (_, wall) => (redditLive ? wall - lagAt(lagRef.current, wall) : (reddit?.airAt ?? 0) + broadcastAt(clockAt(clockRef.current, wall), runtimeMs, copyMs)),
     scored: shown.length,
-    said: redditSaid,
-    back: { n: REDDIT_BACK, ready: !redditRead.isPlaceholderData && (redditLive || redditWin != null) },
+    said: redditShown,
+    catchUp: REDDIT_CATCH_UP,
     onSay: (c, back) => {
       // Live, one from before you came in sits that far before your clock.
       const wall = wallClock();
@@ -1508,6 +1529,25 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       setRedditSaid((x) => [...x, { ...c, stamp, back }].slice(-200));
     },
   });
+  // Opened, or your moment jumped (a seek; never a pause, which only stands still): the history for where you are now.
+  const momentRef = useRef<(wall: number) => number>(() => 0);
+  useEffect(() => {
+    momentRef.current = (wall) => (redditLive ? wall - lagAt(lagRef.current, wall) : (reddit?.airAt ?? 0) + broadcastAt(clockAt(clockRef.current, wall), runtimeMs, copyMs));
+  });
+  const histReady = phase === "on" && reddit?.airAt != null && !redditOff;
+  useEffect(() => {
+    if (!histReady) return;
+    let last: { cut: number; wall: number } | null = null;
+    const tick = () => {
+      const wall = Date.now();
+      const cut = momentRef.current(wall) - REDDIT_DELAY;
+      if (!last || cut < last.cut - 5_000 || cut > last.cut + (wall - last.wall) + 20_000) setHistUpto(Math.floor(cut / 60_000) * 60_000);
+      last = { cut, wall };
+    };
+    tick();
+    const t = window.setInterval(tick, 1000);
+    return () => window.clearInterval(t);
+  }, [histReady, redditLive]);
   // The couch's lines still past your clock (they come as you reach them).
   const waitingPast = couchId ? Math.max(0, (info?.count ?? 0) - lines.filter((r) => !r.mine).length) : 0;
   // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
@@ -1900,7 +1940,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               </>
             }
           >
-            {!talk.length && (
+            {histFilling && (
+              <li data-reddit-filling className="px-1 pb-1 text-detail text-muted-foreground">
+                Earlier comments coming in
+              </li>
+            )}
+            {!talk.length && !histFilling && (
               <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
                 {couchId
                   ? subs.length && !redditOff
@@ -1934,7 +1979,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                   </Fragment>
                 );
               }
-              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} run={!!before && "reddit" in before && before.reddit.sub === t.reddit.sub} />;
+              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} run={!!before && "reddit" in before && before.reddit.sub === t.reddit.sub} cover={nameCover} />;
               if ("result" in t) {
                 // A scored moment as a card at its time (wa-overview-shape.md): what happened, who scored it, each of your games it moved.
                 const moved = Object.entries(games?.moved?.[t.result.id] ?? {})

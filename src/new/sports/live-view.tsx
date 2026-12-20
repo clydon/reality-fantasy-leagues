@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { nameCover, type NameCover } from "../ui/name-cover";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
@@ -871,6 +872,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
 
       {clock && !away && (
         <LiveChat
+          names={surnames(Object.values(game.people).map((x) => x.name))}
           sides={sides}
           overview={{ stops: sp, top: topRef, over: overRef, row: rowRef, text: stopText, onDrag: () => setDeep(null) }}
           league={league}
@@ -1177,6 +1179,17 @@ export function useRedditText(): (t: string) => string {
   return shown ? (t) => t : masked;
 }
 
+/** Names covered in Reddit's comments when you've chosen it (Settings: Hide names in Reddit comments, Profile.redditNamesHidden,
+ *  migration 0485): the cast's or the game's players' (`names`); null shows them as written. */
+export function useNameCover(names: string[]): NameCover | null {
+  const on = useProfile().data?.redditNamesHidden === true;
+  const key = on ? names.join("|") : "";
+  return useMemo(() => (key ? nameCover(key.split("|")) : null), [key]);
+}
+
+/** A sport's players as Reddit names them: by surname (the user, 2026-12-20), a suffix left off ("Jr.", "III"). */
+export const surnames = (names: string[]) => names.map((n) => n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").trim().split(/\s+/).pop() ?? "").filter((x) => x.length > 2);
+
 /** The room's Reddit layer's switch for swearing: hidden (the default) or shown as written; saved to your account. */
 // Which teams' game threads you're hiding in a game (the user, 2026-11-29: both teams' threads, a switch a side beside swearing's).
 // Kept for the visit, per game: hiding one side's thread is about this matchup, not the team for good.
@@ -1269,6 +1282,9 @@ type RedditPace = {
   back?: { n: number; ready: boolean };
   /** Paused: your moment stands still, and nothing more comes until it moves. */
   held?: boolean;
+  /** Opened or jumped: how far back before your moment it starts (ms), where something else (a show's history up to the whole minute
+   *  before) holds what's earlier; `said` keeps any of those from coming twice. */
+  catchUp?: number;
   /** `back`: one of those, said before you got here. */
   onSay: (c: RedditComment, back?: boolean) => void;
 };
@@ -1305,7 +1321,7 @@ export function useRedditPacer(p: RedditPace) {
     let paceWas: RedditPaceValue | null = null;
     let backDue = false;
     const tick = (now = Date.now(), force = false) => {
-      const { pool, live, moment, said, onSay, pace, back, held } = ref.current;
+      const { pool, live, moment, said, onSay, pace, back, held, catchUp } = ref.current;
       if (!pool.length) {
         // Reddit off, paused or nothing read: nothing comes, and what was gathered goes.
         kept.clear();
@@ -1320,7 +1336,7 @@ export function useRedditPacer(p: RedditPace) {
       // Opened, a new pace, or your moment jumped (a seek, a pause): from the last few seconds (every comment) or the last minute.
       if (from == null || paceWas !== pace || cut < cutWas - 5_000 || cut > cutWas + 30_000) {
         if (paceWas === pace || from == null) backDue = !!back;
-        from = cut - (pace === "all" ? 8_000 : MINUTE);
+        from = cut - Math.max(pace === "all" ? 8_000 : MINUTE, catchUp ?? 0);
         paceWas = pace;
         nextAt = 0;
       }
@@ -1607,6 +1623,8 @@ function LiveChat(p: {
   above?: React.ReactNode;
   /** The game's sides, for a call's card (step 5). */
   sides: Side[];
+  /** Its players' surnames, covered in Reddit's comments when you've chosen to hide names (useNameCover). */
+  names: string[];
   /** The overview's split (wa-overview-shape.md): its stops, the top and its pinned overview and people row (measured, so the seam
    *  never cuts a row), the seam's words for where it is, and a drag (which ends a door's look). */
   overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void };
@@ -1633,6 +1651,7 @@ function LiveChat(p: {
   const tally = tallyOf(callReads.map((r) => r.data?.questions[0] ?? null), p.live || !Number.isFinite(p.moment) ? null : p.moment);
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
+  const cover = useNameCover(p.names);
   const profile = useProfile().data;
   const afterProfile = useAfterProfile();
   const [swearBusy, setSwearBusy] = useState(false);
@@ -1727,7 +1746,7 @@ function LiveChat(p: {
         {items.map((it, i) => {
           const when = p.stamp(it.at) ?? "Pre";
           const before = items[i - 1];
-          if (it.kind === "reddit") return <RedditChatLine key={`r:${it.id}`} c={it.c} when={when} text={text} fresh={it.fresh} run={before?.kind === "reddit" && before.c.sub === it.c.sub} />;
+          if (it.kind === "reddit") return <RedditChatLine key={`r:${it.id}`} c={it.c} when={when} text={text} fresh={it.fresh} run={before?.kind === "reddit" && before.c.sub === it.c.sub} cover={cover} />;
           // A call (step 5): its line, at the game's time it was made.
           if (it.call) {
             return (

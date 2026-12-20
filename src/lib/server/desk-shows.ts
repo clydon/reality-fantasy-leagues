@@ -1,3 +1,4 @@
+import { subsOf } from "./reddit";
 import type { PoolClient } from "pg";
 import { ensureSeasonRulebook, inForceEdits, saveChain } from "@db/rulebooks.js";
 import { applyOps, blocksAt, diffBlocks } from "@/lib/game/formats/rulebook-patch";
@@ -668,18 +669,24 @@ async function setSites(user: SessionUser, id: string, body: { add?: unknown; re
   });
 }
 
-/** Its subreddit (tier 1): set one (a pasted address or "r/name" kept as the name), or none. The watch along's next read uses it. */
-async function setReddit(user: SessionUser, id: string, body: { sub?: unknown }): Promise<Change> {
+/** Its subreddits (tier 1): one or more, three at most, by name, "r/name" or a pasted address, kept as "a,b" (a format's shared one and
+ *  its edition's own: TheTraitors, TheTraitorsAustralia); or none, when the watch along finds the show's own by its name. The watch
+ *  along's next read uses them. */
+/** "r/TheTraitors · r/TheTraitorsAustralia". */
+const redditNames = (sub: string) => subsOf(sub).map((x) => `r/${x}`).join(" · ");
+
+async function setReddit(user: SessionUser, id: string, body: { sub?: unknown; off?: unknown }): Promise<Change> {
   const raw = typeof body.sub === "string" ? body.sub.trim() : null;
-  const sub = raw ? (/(?:reddit\.com\/)?r\/([A-Za-z0-9_]{2,21})/i.exec(raw)?.[1] ?? (/^[A-Za-z0-9_]{2,21}$/.test(raw) ? raw : null)) : null;
+  // "-": no Reddit at all for it (nothing looked for).
+  const sub = body.off === true ? "-" : raw ? subsOf(raw).join(",") || null : null;
   if (raw && !sub) throw new HttpError(400, "That isn't a subreddit. Type its name, like survivor, or paste its address");
   return tx(async (db) => {
     const s = await head(id, db, true);
-    if ((s.subreddit ?? null) === sub) throw new HttpError(409, sub ? `It's r/${sub} already` : "It has no subreddit");
+    if ((s.subreddit ?? null) === sub) throw new HttpError(409, sub === "-" ? "It has no Reddit already" : sub ? `It's ${redditNames(sub)} already` : "It's found by its name already");
     await db.query("UPDATE shows SET subreddit = $2, updated_at = now() WHERE id = $1", [id, sub]);
-    const line = sub ? `Reddit: r/${sub}` : "Reddit taken off";
+    const line = sub === "-" ? "Reddit taken off" : sub ? `Reddit: ${redditNames(sub)}` : "Reddit: found by its name";
     const changeId = await logDesk(db, { entity: "show", entityId: id, action: "reddit", text: line, before: s.subreddit, after: sub, undo: { type: "showReddit", id, was: s.subreddit, now: sub }, userId: user.id });
-    return { changeId, text: sub ? `r/${sub} · from the next watch along` : "No Reddit for it now" };
+    return { changeId, text: sub === "-" ? "No Reddit for it now" : sub ? `${redditNames(sub)} · from the next watch along` : "Found by its name now" };
   });
 }
 
