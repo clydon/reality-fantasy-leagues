@@ -135,8 +135,8 @@ test("a card's next moment takes the moments the engine works out by the clock t
   const H = 3600_000;
   const at = (iso) => Date.parse(iso);
   const clock = { next: at("2026-12-19T00:00:00Z"), firsts: [at("2026-12-17T00:00:00Z"), at("2026-12-19T00:00:00Z")], lasts: [at("2026-12-17T02:30:00Z")] };
-  // A game at its own pace on a sport with a 24-hour honour window: the season's next game, each slate's first start, its last plus the
-  // window, and a player's own game's start plus the window.
+  // A game at its own pace on a sport with a 24-hour honour window: the season's next game, each slate's first start, and its last plus
+  // the window (a seat behind's players lock at their kickoffs, the season's next game: rule 2, 2026-12-20).
   const paced = {
     settings: { ownPace: true },
     paceHours: 24,
@@ -144,7 +144,7 @@ test("a card's next moment takes the moments the engine works out by the clock t
     players: [],
   };
   const got = clockMoments(paced, clock);
-  for (const t of [clock.next, ...clock.firsts, clock.lasts[0] + 24 * H, at("2026-12-17T01:00:00Z") + 24 * H]) assert.ok(got.includes(t), `has ${new Date(t).toISOString()}`);
+  for (const t of [clock.next, ...clock.firsts, clock.lasts[0] + 24 * H]) assert.ok(got.includes(t), `has ${new Date(t).toISOString()}`);
   // Not at its own pace: only the season's next game.
   assert.deepEqual(clockMoments({ settings: {}, episodes: [], players: [] }, clock), [clock.next]);
   // A researched show's episode with no end of its own: an hour after it airs, and its results its runner's two hours after that.

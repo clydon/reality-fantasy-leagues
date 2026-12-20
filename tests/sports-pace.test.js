@@ -65,18 +65,8 @@ test("the honour window's limit: a week counts as watched its sport's hours afte
   assert.equal(paceHours("golf/pga"), null);
 });
 
-test("a seat behind: a player whose game started longer ago than the window is shut in its copy; the rest stay open (BACKLOG 469 d)", () => {
-  const ep = { id: "e9", number: 9, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} };
-  const now = Date.now();
-  const iso = (h) => new Date(now - h * 3_600_000).toISOString();
-  const s = { settings: {}, paceHours: 48, episodes: [{ ...ep, gameStarts: { old: { at: iso(60), until: iso(50) }, fresh: { at: iso(10), until: iso(1) } }, holdingGames: { a: ["old"], b: ["fresh"] } }] };
-  GhostLogic.rewindTo(s, 8);
-  assert.deepEqual(s.episodes[0].honourShut, ["a"]);
-  assert.equal(s.episodes[0].gameStarts, undefined, "plays as one lineup, as ever");
-  const none = { settings: {}, episodes: [{ ...ep, gameStarts: { old: { at: iso(60), until: iso(50) } }, holdingGames: { a: ["old"] } }] };
-  GhostLogic.rewindTo(none, 8);
-  assert.equal(none.episodes[0].honourShut, undefined, "no window stamped: nothing shut");
-});
+// Rule 2 (2026-12-20) replaced BACKLOG 469 (d)'s honour window for a player (shut the sport's hours after his game): a seat behind
+// locks at each kickoff as everyone does (tests/sports-hook.test.js, "rule 2"). The hours still say when its week counts as watched.
 
 test("each sport's rule is data: team sports keep up, individual sports stay plain own pace", () => {
   assert.equal(paceBy("football/nfl"), "game");

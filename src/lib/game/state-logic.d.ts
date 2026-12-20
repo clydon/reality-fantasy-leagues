@@ -520,6 +520,8 @@ declare const StateLogic: {
     applyAs(state: LeagueState, playerId: string, seenThrough: number, epId: string, fn: (view: LeagueState) => unknown, opts?: { late?: boolean }): string | null;
     /** A seat whose moves stay open after an episode airs (lateWindow): any in a game that isn't strict, unless it's catching up. */
     playsOwnPace(state: LeagueState, playerId: string | null | undefined): boolean;
+    /** Rule 2 (2026-12-20): a sport's lineup game, whose lineups lock at each player's kickoff for everyone, whatever their pace. */
+    kicksOff(state: LeagueState): boolean;
     /** The Commissioner's switch; a reason on refusal, else null. */
     /** The game's pace (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): at your own pace, live (a move stays open late: the
      *  default), or strict (everything locks at airtime). */
