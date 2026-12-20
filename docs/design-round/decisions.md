@@ -3921,3 +3921,20 @@ CC0) from the sample sheet. The story: https://claude.ai/artifact/7whn8ampbC1ZYj
    squares ring it. **Kept as letters:** TinyFace (the TV guide's 18 px, streaming's 16 px) and the name plates' angled tag.
 6. **Screenshots:** real-pictures.js no longer uploads persona pictures for the zt people; they wear their default faces
    (`FACES=initial` for a before frame). faces-shots.js shoots the profile's picker (settings, profile, picker, try, taken).
+
+## 2026-12-20 · The type scale: the twelve decisions applied (BACKLOG 601)
+
+The user, on the specimen (https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y): "take your recommendations on all 12". Applied in one
+commit (7e442cba): the roles' values, the hand-typed places moved by scripts/design-system/apply-scale.js (a one-off kept as the
+record), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; what each became: named-styles-inventory.md
+"Settled"; DESIGN.md's Typography and Named styles. Decided in the session loop:
+
+1. **Only intrinsic elements were moved.** A named step beside a component's own size can flip which one wins (Tailwind sorts named
+   steps after hand-typed ones), so a size passed to a component was left; few, and the ratchet stops new ones.
+2. **A muted 14px line right under a title stays 14** (it is a subtitle now that subtitles are 14); every other muted 14px line went
+   to 13. "Right under" is the element just before it carrying a title's role or weight.
+3. **Numbers snap to the nearest step** (14 to 18 to 15, 19 to 24 to 22, 25 to 28 to 26); 12 and 13px numbers inside a small line
+   follow the line, 30px up are scores.
+4. **The pixel check** (pixel-diff.js, threshold 8; before and after each on a fresh mid-season world, 33 frames as alex): all moved,
+   10 changed height (Tonight 26 px shorter, the waivers page and claim sheet 52 px shorter, W1's Standings 6 px taller). The first
+   before frame of Tonight was shot while it loaded (a cold compile): re-shot on the old code before comparing.

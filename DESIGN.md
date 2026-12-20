@@ -62,18 +62,18 @@ typography:
   title-card: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "48px", fontWeight: 900, lineHeight: 0.86, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   score: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "42px", fontWeight: 900, lineHeight: 1, letterSpacing: "-0.02em", fontFeature: "'tnum' 1", fontVariation: "'wdth' 125" }
   team-name: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "30px", fontWeight: 800, lineHeight: 0.92, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
-  sheet-title: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "26px", fontWeight: 800, lineHeight: 1, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
+  sheet-title: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "26px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   section-heading: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "24px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
-  bar-title: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "22px", fontWeight: 800, lineHeight: 1.05, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
+  bar-title: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "20px", fontWeight: 800, lineHeight: 1.05, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   caption-md: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "19px", fontWeight: 800, lineHeight: 1, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   tab: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "16px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   number: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "22px", fontWeight: 800, lineHeight: 1, fontFeature: "'tnum' 1", fontVariation: "'wdth' 62" }
   kicker: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "11px", fontWeight: 800, lineHeight: 1, letterSpacing: "0.08em", fontVariation: "'wdth' 62" }
-  body: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.5 }
+  body: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.45 }
   body-strong: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "16px", fontWeight: 600, lineHeight: 1.4 }
   row: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "15px", fontWeight: 600, lineHeight: 1.3 }
   body-small: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "14px", fontWeight: 400, lineHeight: 1.4 }
-  detail: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "13px", fontWeight: 400, lineHeight: 1.3 }
+  detail: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "13px", fontWeight: 400, lineHeight: 1.35 }
   small-action: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "12.5px", fontWeight: 700, lineHeight: 1, letterSpacing: "0.03em" }
   tab-label: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "11px", fontWeight: 700, lineHeight: 1.6, letterSpacing: "0.08em" }
   badge: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "11px", fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.025em" }
@@ -197,19 +197,20 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 - **Page title** (900 italic, condensed caps, 48px stepping to 40 then 34 by measured lines, never cut off; line-height .86; word-spacing .14em): a game's name over the show's art (`ui/title-card.ts`, `show/game-title.tsx`), under its **kicker**.
 - **Kicker** (`type-kicker`: 800 condensed caps 11px, 0.08em): over a page title or a headline, naming whose ("ZT SURVIVOR · SEASON 51", a reveal slide's game and night). One setting everywhere; never over a card's title.
 - **Name on a picture** (800 upright condensed caps): a show on Home's hero and Your shows, the Up next plate's EPISODE 6, a castaway on a photo, a **Team name** on its field (30px, line-height .92).
-- **Section head** (900 italic condensed caps, 24px; 19px a sub-section; `.nd h2.type-caption`): names a stretch of the page, on the ground only ("Your shows", "Stats"); never inside a panel. A **Sheet title** (800, 26px) and the **Top bar title** (800, 22px) are a sheet's and a bar's page title.
+- **Section head** (900 italic condensed caps, 24px; 19px a sub-section; `type-section`, `h2.type-caption`): names a stretch of the page or a sheet, on the ground only ("Your shows", "Stats"); never inside a panel. A **Sheet title** (900 italic, 26px) and the **Top bar title** (800, 20px: the bar shares 56px with the show's line) are a sheet's and a bar's page title. A sheet's caps are italic like a page's (BACKLOG 601).
 - **Tab** (900 italic condensed caps, 16px): the page's tab strip. The two controls named for a feature, **Watch along** (20px) and **Score it**, keep their caps as the tabs do.
 - **Tag** (800 condensed caps, 11 to 14px, on a fill): a mark ("EP 5", "FINAL", "USED EP 4", a plate's tag). **Tab label** (11px, 700, uppercase, 0.08em): "Your pick".
 - **Headline** (800 italic condensed caps, line-height .95, balanced; 40px on a full-screen slide, the winner's 48/40/34 measured, 30px in a card): the one statement a slide or a card leads with when its news is words ("UP TO 2ND", "JORDAN WON", "NOBODY WENT HOME", the reveal's "LAST TIME ON"). One a card. Italic like every other broadcast cap (the user, 2026-12-20: one caps style across the app; it was upright to stand apart from the title over it, and read as a second voice). A **name on a picture** stays upright: it's a name, not a statement.
 
 *The reading layer (normal width):*
 - **Card title** (`type-head`: 17px, 700, sentence case, line-height 1.25; its aside 13px 700 muted at the right): every panel's, plate's and card's head: a move ("Replace Carter"), a lifecycle card ("Finale · Episode 13"), "Ep 6 · your lineup", a game on Tonight's card and the Games tab's, the end card's second and third cards. Never section-head caps inside a panel.
-- **Row** (16px, 600; "You" 800; its line 13.5px 400 muted). **Name under a face** (13px, 600). **Table cell** (a name 15px 600 beside `type-num` cells).
+- **Subtitle** (`type-sub`: 14px, line-height 1.3, muted): the one line under a title (the plate's "Start 3 each episode · most points wins", a sheet's subtitle, the title card's kind). One step above the small line, so the two read as different jobs.
+- **Row** (`type-row`: 15px, 600, line-height 1.3; "You" 800; its line the small line). **The small line** (`type-small` / `text-detail`: 13px, line-height 1.35, muted): a row's second line, a stat's label, every muted line that isn't a subtitle. **Name under a face** (13px, 600). **Table cell** (a name 15px 600 beside `type-num` cells).
 - **Label** (`type-label`: 800 normal-width caps 12px, 0.06em, line-height 1.2, muted): names a group of rows inside a card ("Starting", "Bench", "Standings after Episode 5", "Voted with the majority"). One setting, one width.
-- **Button** (15px bold sentence case, `Btn`); a row's small outline button (Swap, Start, Cancel, Fix) **14px bold sentence case**: the outline says button, not its letters.
-- **Body** (16px, 400). **Body small** (14px: a row's second line elsewhere). **Detail** (13px: a stat's label). **Badge** (11px, 700).
+- **Button** (`type-button`: 15px bold sentence case, `Btn`), a row's small outline button (Swap, Start, Cancel, Fix) too: the outline says button, not its letters; no small-button step.
+- **Body** (`type-body`: 16px, 400, line-height 1.45): every sentence, the reading floor. **Badge** (11px, 700).
 
-*Numbers:* **Number** (`type-num`: 800, condensed italic, tabular): every number in a row, a column or a grid square, 18 to 26px. **Score** (`type-score`: 900, wide italic, tabular, -0.02em): the one big number a screen leads with (the score bug's 42px; the split bar's lead 22px; "+1 pt" 19px).
+*Numbers:* **Number** (`type-num`: 800, condensed italic, tabular): every number in a row, a column or a grid square, at three steps by slot: `text-num-row` 15px in a row's line, `text-num` 22px in a column, `text-num-lead` 26px as a card's lead number (inside a small line a number takes the line's size). **Score** (`type-score`: 900, wide italic, tabular, -0.02em): the one big number a screen leads with (the score bug's 42px; the split bar's lead 22px; "+1 pt" 19px).
 
 ### Named Rules
 **The Three Voices Rule.** Three voices a view: the broadcast caps (names and frames, on a picture or the ground), the reading width (everything inside a card; a sentence is never caps), the italic figures. Condensed caps say who (names, headings, tags), italic says how many (`type-num` in rows, `type-score` for the one lead number), normal width says everything you read. A fourth style is a mistake.
@@ -221,7 +222,7 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 ### Named styles (the roles in code)
 Every role above is one class in `src/app/globals.css` (`@utility type-*`), carrying its whole look: size, weight, line height, case,
 width and its face through a variable (the named-styles step, 2026-12-20; docs/design-round/named-styles-inventory.md). New text
-uses a role, or a named size step (`text-badge` 11, `text-detail` 13, `text-body-small` 14, `text-row` 15, `text-body` 16) where no
+uses a role, or a named size step (`text-badge` 11, `text-detail` 13, `text-body-small` 14, `text-row` 15, `text-body` 16; numbers `text-num-row` 15, `text-num` 22, `text-num-lead` 26) where no
 role fits; a hand-typed `text-[Npx]` in src/new fails the lint unless the file already had it (the style ratchet,
 scripts/design-system/style-baseline.json).
 
@@ -231,12 +232,12 @@ scripts/design-system/style-baseline.json).
 | Reading (`--font-body`) | Card title · Subtitle · Row's name · The small line · Body · Group label · Button | `type-head` · `type-sub` · `type-row` · `type-small` · `type-body` · `type-label` · `type-button` |
 
 - **Change a layer's face:** one line, `--font-display` or `--font-body` in globals.css's `:root` (both `var(--font-archivo)`; lines
-  29 and 30 on 2026-12-20).
+  33 and 34 on 2026-12-20).
 - **Change one role** (the titles' face, the subtitles' size): its own line in its `@utility` (`font-family` in `type-title`, line
-  366; `font-size` in `type-sub`, line 426).
+  370; `font-size` in `type-sub`, line 428).
 - **A utility beside a role wins over it** (a role sets several properties, so it's emitted first): write a size beside a role only
-  where that place truly differs, and say why. The places that differ today are the scale's open decisions (PLAN-design-system.md
-  step 2).
+  where that place truly differs, and say why. The scale's twelve decisions are settled (BACKLOG 601, the user, 2026-12-20: "take
+  your recommendations on all 12"; named-styles-inventory.md).
 - The roles set no colour: a muted line takes its surface's muted colour beside it (`text-muted-foreground`, `text-plate-muted`).
 
 ## Layout

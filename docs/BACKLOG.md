@@ -917,7 +917,12 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**601. The type scale's decisions, then its visible slices** (the user's to decide; the specimen, each option a real frame at 390:
+**607. Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
+L5's seed). No new side bets from the release: the Side bets section, its sheet, Start a game's and Settings' offer, and the strip's and
+the bell's lines go. Every existing bet and its points stay in each game's history and totals, read-only, so no standings shift.
+(602 to 606 are the Reddit lane's, on redesign-reddit.) [L5 · redesign]
+
+**601. The type scale's decisions ✅ decided and applied 2026-12-20** (the user: "take your recommendations on all 12"; 7e442cba; the story https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; named-styles-inventory.md "Settled"; decisions.md "The type scale"). Still open below: radius and control heights' rename, ShowArt's fallback name. The original entry: **then its visible slices** (the user's to decide; the specimen, each option a real frame at 390:
 https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y; docs/design-round/named-styles-inventory.md "The scale's decisions"). Twelve
 places where one role is set several ways today, each with a recommendation: the subtitle (13 or 14.5; rec. 14), the small muted
 line (12.5/13/13.5/14; rec. 13), a row's name (15 or 16; rec. 15), caps in a sheet (upright or italic; rec. italic), the bar title (20

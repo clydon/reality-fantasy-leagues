@@ -94,3 +94,20 @@ Each role set at several sizes or settings today. The specimen shows one frame a
 11. **Reading-layer line heights** the roles leave to the parent today (type-row, type-small, type-body): set them in the role
     (DESIGN.md's row 1.3, body 1.5), which moves the places that inherit something else.
 12. **The game table's long number** (the bug above): let it shrink to 11px as intended.
+
+**Settled (the user, 2026-12-20: "take your recommendations on all 12"; BACKLOG 601).** Applied in one commit (7e442cba): the roles'
+values in globals.css, the hand-typed places moved by `scripts/design-system/apply-scale.js` (intrinsic elements only: 84 kickers, 287
+numbers, 493 small lines, 133 row names, 87 body paragraphs), the ratchet pruned. Each, as done:
+
+1. Subtitle 14px (`type-sub`); the title card's 14.5px override dropped. 2. The small line 13px (`type-small` line-height 1.35): muted
+   12.5 and 13.5px lines to 13; a muted 14px line to 13 unless it sits right under a title (then it's a subtitle at 14). 3. A row's
+   name 15px (`type-row` line-height 1.3): 15.5px names and 16px semibold or bold `<b>`/`<span>` names. 4. A sheet's caps italic:
+   `type-sheet-title` and `type-section` 900 italic everywhere, `h2.type-caption` and `.section-title` no longer only inside `.nd`. 5.
+   The bar title stays 20px; DESIGN.md corrected. 6. The gallery's title card is `type-title` (italic 900). 7. Every condensed 11px cap
+   is `type-kicker` (.08em), the game bar's show line too. 8. Small buttons stay 15px (the asks were dropped in the rename). 9.
+   Numbers by slot: `text-num-row` 15, `text-num` 22, `text-num-lead` 26 for `type-num` at 14 to 28px (12 and 13px follow their
+   line; 30px up is a score). 10. Body 16px, line-height 1.45: a 15px `leading-snug` `<p>` is `type-body`. 11. Line heights in the
+   roles (row 1.3, small 1.35, body 1.45). 12. The game table's long number shrinks to 11px (game-page-parts.tsx `fit`).
+
+Left as they were: components' own sizes where a caller passes one (the rule skips them: a step beside a component's own size can
+change which wins); ShowArt's fallback name (30px whatever the caller asks: the second bug, still open in BACKLOG 601).
