@@ -2261,7 +2261,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   // everyone's own ladder ranks by their own points.
   const own = wg.teams?.set && wg.teams.teams.length > 1;
   const rows = own
-    ? [...gl.byPlace].sort((a, b) => b.value - a.value).map((x, _, all) => ({ ...x, place: all.findIndex((y) => y.value === x.value) + 1, tied: all.filter((y) => y.value === x.value).length > 1 }))
+    ? [...gl.byPlace].sort((a, b) => b.value - a.value).map((x, _, all) => ({ ...x, place: all.findIndex((y) => y.value === x.value) + 1, tied: all.filter((y) => y.value === x.value).length > 1, was: null }))
     : gl.byPlace;
   // Everyone out (round e3p): the last to go won, so they sit above the Out line, undimmed; the rest go under it.
   const allOut = gl.design.value === "streak" && !!poolOf(wg, show) && rows.length > 0 && rows.every((x) => x.out);

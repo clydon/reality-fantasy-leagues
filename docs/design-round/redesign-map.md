@@ -204,6 +204,11 @@ need a small pass on that to make sure the look is homogeneous."):
    and its batch; decisions.md "Lane 1, part 6"; the type story https://claude.ai/artifact/VsPtMTYPYukrk2fG4nHwBR); part 7 (0296f8b0
    to its hand-off: the leftovers in reach, the after frames on every state, the catalog's letters, the grid republished, lane 1's
    story https://claude.ai/artifact/JUJNoyx3K1xhMgYucjnSLF; decisions.md "Lane 1, part 7"). **Lane 1 is done**; L2 is next.
+   **Lane 2, part 3, its last** (4def03dc to the hand-off; decisions.md "Lane 2, part 3"; BACKLOG 577 closed, 578 left): the
+   finale's push and the bell's real lines, the marks, W15 and W20 pairwise (couch teams and weeks won in words), the claim sheet's
+   holders, the race swatch by the total, the check and its batch (one waiver deadline, the bye on its page), the after frames on every
+   state, the catalog's letters, the grid republished, lane 2's story https://claude.ai/artifact/7tvBZ5YaA77sjKritG8Xtd.
+   **Lane 2 is done**; L3 (drafts and seasons) is next.
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round

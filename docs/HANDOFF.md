@@ -626,7 +626,23 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
   game-types-shots.js gains `chip-W*` and `waivers-W*`. decisions.md "Lane 2, part 2". tsc, eslint on the touched files, the unit
   files (94), check-h2h.js, check-reveal-wait.js (pace, airing, steps), check-moves-run.js and the walker's g and h pass. No long
   checks: nothing scores differently (words, screens and read-only views of the engine).
-  **First, next session: L2, part 3** (BACKLOG 577 (d) to (k); the session loop's hand-off carries the whole prompt).
+  **Session 28, 2026-12-20: lane 2, part 3, its last** (4def03dc, 5844f643, ff634f6d, 664e5480 and the hand-off; BACKLOG 577
+  closed, 578 left). The finale push ("Finale next in Lineup League" / "2nd · 2 points behind Jordan", after your reveal of the episode
+  before; push-events.ts notifyFinaleNext) and the bell's real lines (game-types-world.js `notices`); no finale scenarios (an engine
+  step, 578.1); head to head's plate in the playoffs; double points said once in words, "+9 (×2)" and "only you" in the why, "+1 Ep 5"
+  on lineup rows; W15 and W20 (`--pairwise`): couch teams and weeks won in words on every view, a row a team on Standings; the claim
+  sheet's holders and taken; the race swatch by the total (as the sports lane's). The check (Impeccable critique and detector, PFD
+  evaluate, a cold read) and its batch: one waiver deadline (season-waivers.ts stamps the air times; the world stamps its stored week),
+  the bye on Rivals' plate, own ranks under couch teams, "one team each" in the waivers head, "No claim? Ori comes in", a backspace
+  byte in modules.ts cardWords (riley's "Finale next · Final"). After frames .ui-atlas/stories/game-types/l2-after/ (every state as
+  alex, casey and sam; riley in the final; held mid and end), the catalog's letters and FRAMES, the grid republished
+  (https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd), lane 2's story (https://claude.ai/artifact/7tvBZ5YaA77sjKritG8Xtd: eight
+  calls to overturn). tsc, eslint on the touched files, the unit files (96), check-h2h.js, check-reveal-wait.js (pace, airing, steps),
+  check-moves-run.js and the walker's g and h pass. No long checks: nothing scores differently (words, screens, a push, read-only
+  views of the engine). Noticed and left: scripts/dev-test/e2e-play.js holds a backspace byte too (not this lane's).
+  **First, next session: L3, drafts and seasons** (docs/PLAN-game-types.md's seed; the session loop's hand-off carries the whole
+  prompt).
+  **Before that (done): L2, part 3** (BACKLOG 577 (d) to (k)).
   **Before that (done): L2, lineups and head to head** (docs/PLAN-game-types.md's seed, plus the user's player-scoring module and the
   waiver pages' three questions: the session loop's hand-off carries the whole prompt).
   **The order from here:** the plan's lanes L1 to L6 (they take piece 6's rest, 5a and 5b's person sheet); then 5c-5e; then the small

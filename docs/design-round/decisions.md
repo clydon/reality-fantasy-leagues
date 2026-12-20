@@ -3341,3 +3341,14 @@ and W15 and W20 at mid-season. Decided in the session loop, the user's to overtu
    place exactly as the sports lane's e7806f52, so the two branches merge clean).
 10. **The claim sheet shows what Who's free shows:** the holders' faces on each photo (a shared game) and, in an exclusive game, the
     taken greyed with whose at the list's foot ("Taken · one team each"); "points" for "pts" across the waiver page.
+11. **The check** (Impeccable critique A with its detector B, PFD evaluate, a cold read; the detector found nothing) and its one batch:
+    the waivers page said "Open until Mon 6:46 AM" where the Games row said "Tue 8:00 PM" (season-waivers.ts now stamps the next
+    episode's air time; game-types-world.js stamps its stored week as an app write would); Rivals' plate shows the bye over "Lineups
+    locked · results when they're in"; under couch teams everyone's own ladder ranks by their own points (no movement arrows, which
+    compared team places); "one team each" / "anyone can have anyone" in the waivers head; head to head's graph "a tie counts half";
+    the main session's notes: "No claim? Ori comes in Tue 8:00 PM" with Ori's face for the rule, the claim sheet's moment whole.
+12. **A backspace byte in cardWords' regex** (part 2's edit wrote `\b` as 0x08) made riley's Games row in the final "Finale next ·
+    Final": fixed, with a test.
+13. **Left, with who takes each:** BACKLOG 578 (the finale's scenarios as an engine step; objectives' witness; a bye on My team; an
+    empty tribe slot's "All set"; the person's sheet's quiet episodes; Standings by the game's rule, the user's; old cards; the
+    swatch read as a minus, the user's).
