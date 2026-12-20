@@ -332,6 +332,19 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
                 onChange={(to) => void write(g, { set: { benchFill: to }, text: `${g.name}: ${to ? "an empty slot fills from the bench" : "an empty slot stays empty"}` }, to ? "Saved: an empty slot fills from the bench" : "Saved: an empty slot stays empty")}
               />
             </div>
+            {/* Lane 6 part 5 (classic setup alone had it): the others see that you've set a lineup, not who, till it locks. */}
+            {L.hide !== null && (
+              <div data-hide-starters={L.hide ? "on" : "off"} className="pb-2">
+                <SwitchRow
+                  data="hide-starters"
+                  on={L.hide}
+                  disabled={!can}
+                  title={L.kickoff ? "Hide starters until kickoff" : `Hide starters until the ${E.toLowerCase()} starts`}
+                  line={L.hide ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
+                  onChange={(to) => void write(g, { set: { hideStartersUntilLock: to }, text: `${g.name}: ${to ? "starters hidden until they lock" : "starters shown as they're set"}` }, to ? "Saved: starters hidden until they lock" : "Saved: starters shown as they're set")}
+                />
+              </div>
+            )}
           </SettingLine>
         )}
         {g.team && (

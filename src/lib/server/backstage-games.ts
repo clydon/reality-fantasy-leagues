@@ -521,6 +521,11 @@ export interface GameSettings {
     max: { starters: number; bench: number };
     /** Settings Round 3b (BACKLOG 165): an empty starting slot fills from the bench, from this episode on; null: off. */
     fill: number | null;
+    /** Others see only whether you've set your lineup until it locks (settings.hideStartersUntilLock; lane 6 part 5: classic setup
+     *  alone had it); null where it isn't offered (best ball: nothing to hide, every one counts by the result). `kickoff`: a sport's,
+     *  whose lineup locks at each game's start ("until kickoff"), not an episode's. */
+    hide: boolean | null;
+    kickoff: boolean;
   } | null;
   /** Outlast: the team's size, set at the draft; `max`: the game spec's limit. */
   team: { size: number; rec: number; max: number } | null;
@@ -829,7 +834,7 @@ export const FROZEN = "Frozen for the season: the rules don't change. Turn off F
 
 // What Game settings may change, and the limits (the bench and Outlast's team are set at the draft; a game's end only before
 // it's reached, its start only before it airs: an episode, or a phase of the season, step A3).
-const SETTING_FIELDS = ["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "benchFill"];
+const SETTING_FIELDS = ["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "benchFill", "hideStartersUntilLock"];
 
 /** The settings Lock it down freezes: Game settings' and the points (waivers stay the week's business). Undo asks too. */
 export const FROZEN_FIELDS = new Set([...SETTING_FIELDS, "eventPoints"]);
@@ -908,6 +913,8 @@ function lineupOf(s: LeagueState): NonNullable<GameSettings["lineup"]> {
     rec: { starters: recommendedOf(s).activeSlots, bench: recommendedOf(s).benchSlots },
     max: { starters: Math.min(drafted ? starters + bench : Infinity, Math.max(MAX_STARTERS, starters)), bench: drafted ? bench : Math.max(MAX_BENCH, bench) },
     fill: Number.isInteger(s.settings.benchFill) ? (s.settings.benchFill as number) : null,
+    hide: s.settings.bestBall === true ? null : s.settings.hideStartersUntilLock === true,
+    kickoff: !!(s.settings as { statScoring?: unknown }).statScoring,
   };
 }
 
@@ -996,6 +1003,15 @@ export async function settingsWrite(
             const cur = StateLogic.currentEpisode(s);
             s.settings.benchFill = !cur ? 1 : StateLogic.closedForPlay(cur) || StateLogic.episodeHasResults(cur) ? cur.number + 1 : cur.number;
           }
+          continue;
+        }
+        // Lane 6 part 5: starters kept from the others until the lineup locks (week-view.ts), on or off at once: a lineup already
+        // locked shows as it did.
+        if (k === "hideStartersUntilLock") {
+          if (typeof v !== "boolean") throw new HttpError(400, "hideStartersUntilLock is true or false");
+          if (!StateLogic.piecesOf(s).hasActiveRoster || s.settings.bestBall === true) throw new HttpError(409, "Only a game with starters has them to hide");
+          if (v) s.settings.hideStartersUntilLock = true;
+          else delete s.settings.hideStartersUntilLock;
           continue;
         }
         // Settings Round 3b (A17): when the show adds a moment mid-season: from the start, from the next episode, or the players vote.

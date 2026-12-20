@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { SwitchRow } from "../../settings/controls";
 import { ChevronDown, ChevronRight, Heart, Play, Search, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
@@ -1583,6 +1584,9 @@ function BaseBody(p: {
   const lengthWord = lengths.find((l) => l.id === lid)?.label ?? sportSay(input, stretchLine(game.span, input));
   // A game's one question, its worth in More rules (a-ou-rules: "Worth 2 points a question").
   const one = kind === "questions" && asks.length === 1 ? asks[0] : null;
+  // A lineup (starters and a bench, not best ball or every one counting) has starters to hide (schema.js: extras.hideStarters).
+  const hideable = kind === "draft" && !!game.spec.count && typeof game.spec.count === "object" && "start" in (game.spec.count as object);
+  const hidden = !!(game.spec.extras as { hideStarters?: boolean } | undefined)?.hideStarters;
   const worth = one ? Number(one.points ?? 0) : null;
   const word = (r: string) => {
     const v = values[r] ?? "";
@@ -1844,6 +1848,18 @@ function BaseBody(p: {
             {folded.map((r) => (
               <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2 font-semibold text-muted-foreground">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(r)} />
             ))}
+            {/* Lane 6 part 5 (classic setup alone had it): a lineup's starters kept from the others till it locks, off by default. */}
+            {hideable && (
+              <div className="px-3.5">
+                <SwitchRow
+                  data="hide-starters"
+                  on={hidden}
+                  title={input.sport ? "Hide starters until kickoff" : `Hide starters until the ${input.ep.toLowerCase()} starts`}
+                  line={hidden ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
+                  onChange={(to) => setDetails({ ...game.spec, extras: { ...(game.spec.extras as object), hideStarters: to } } as Spec)}
+                />
+              </div>
+            )}
             <div className="px-3.5 py-3">
               <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
               <button type="button" data-gallery-every-rule onClick={p.onRules} className="mt-2 h-11 text-left text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
