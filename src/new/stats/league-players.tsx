@@ -62,9 +62,9 @@ export function LeaguePlayers({ league }: { league: string }) {
   }, [table, find, team]);
   const chosenTeam = teams.find((t) => t.id === team) ?? null;
 
-  if (q.isError) return <p className="pt-6 text-[14px] text-muted-foreground">The players can&apos;t be read right now. Try again in a while.</p>;
+  if (q.isError) return <p className="pt-6 text-body-small text-muted-foreground">The players can&apos;t be read right now. Try again in a while.</p>;
   if (!table || !chip) {
-    if (table && !table.chips.length) return <p className="pt-6 text-[14px] text-muted-foreground">This league&apos;s numbers aren&apos;t here yet.</p>;
+    if (table && !table.chips.length) return <p className="pt-6 text-body-small text-muted-foreground">This league&apos;s numbers aren&apos;t here yet.</p>;
     return (
       <div aria-busy className="pt-4">
         <div className="h-11 rounded-[6px] bg-secondary/60" />

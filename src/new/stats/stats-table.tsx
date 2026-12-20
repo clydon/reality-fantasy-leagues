@@ -89,7 +89,7 @@ export function RowTag({ row, sport }: { row: TableRow; sport: boolean }) {
 /** Pick · Stats, and the Cast tab's Faces · Stats: two halves, the chosen one bone (the mock's .seg). */
 export function TwoWay<T extends string>({ value, options, onPick, label, data, small = false }: { value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void; label: string; data: string; small?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} {...{ [`data-${data}`]: value }} className={`grid grid-cols-2 gap-[3px] rounded-[8px] bg-panel-menu p-[3px] ${small ? "h-9 [&>button]:px-2.5 [&>button]:text-[14px]" : "h-10"}`}>
+    <div role="radiogroup" aria-label={label} {...{ [`data-${data}`]: value }} className={`grid grid-cols-2 gap-[3px] rounded-[8px] bg-panel-menu p-[3px] ${small ? "h-9 [&>button]:px-2.5 [&>button]:text-body-small" : "h-10"}`}>
       {options.map((o) => (
         <button
           key={o.id}
@@ -98,7 +98,7 @@ export function TwoWay<T extends string>({ value, options, onPick, label, data, 
           aria-checked={value === o.id}
           data-two-way={o.id}
           onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press flex min-w-0 items-center justify-center gap-1.5 truncate rounded-[6px] px-2 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${value === o.id ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press flex min-w-0 items-center justify-center gap-1.5 truncate rounded-[6px] px-2 text-row font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${value === o.id ? "chosen" : "text-muted-foreground"}`}
         >
           {o.label}
         </button>
@@ -127,7 +127,7 @@ export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]
           aria-pressed={c.key === value}
           data-table-chip={c.key}
           onClick={() => c.key !== value && onPick(c.key)}
-          className={`nd-press h-9 flex-none rounded-full px-3.5 text-[14px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+          className={`nd-press h-9 flex-none rounded-full px-3.5 text-body-small font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
         >
           {c.label}
         </button>
@@ -208,7 +208,7 @@ export function StatsTableView({
   return (
     <div data-stats={data} data-chip={chip.key} data-sort={col.id} className="relative -mx-4">
       {explain && (
-        <p role="status" data-col-explain className="mx-4 mb-1.5 rounded-[6px] bg-secondary px-3 py-2 text-[13px]">
+        <p role="status" data-col-explain className="mx-4 mb-1.5 rounded-[6px] bg-secondary px-3 py-2 text-detail">
           <b className="font-bold">{explain.short}</b> · {explain.label}
         </p>
       )}
@@ -237,10 +237,10 @@ export function StatsTableView({
             })}
             {pick && <div className={`sticky right-0 z-[2] flex w-12 flex-none items-center justify-center ${ground}`}>Pick</div>}
           </div>
-          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-[14px] text-muted-foreground">Nobody to show here yet.</p>}
+          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-body-small text-muted-foreground">Nobody to show here yet.</p>}
           {show(ranked.slice(0, more))}
           {ranked.length > more && (
-            <button type="button" data-show-more onClick={() => setMore((n) => n + PAGE)} className="nd-press flex min-h-12 w-full items-center justify-center border-b border-border text-[14px] font-semibold text-muted-foreground">
+            <button type="button" data-show-more onClick={() => setMore((n) => n + PAGE)} className="nd-press flex min-h-12 w-full items-center justify-center border-b border-border text-body-small font-semibold text-muted-foreground">
               Show {Math.min(PAGE, ranked.length - more)} more
             </button>
           )}
@@ -251,7 +251,7 @@ export function StatsTableView({
                 data-table-rest
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
-                className="nd-press sticky left-0 flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-[14px] font-semibold text-muted-foreground"
+                className="nd-press sticky left-0 flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-body-small font-semibold text-muted-foreground"
                 style={{ maxWidth: "100vw" }}
               >
                 <span>{restLabel ? restLabel(rest.length) : `Not ranked · ${rest.length}`}</span>
@@ -295,7 +295,7 @@ function HeadButton({ col, on, lower, first, words, onSort, onExplain }: { col: 
         if (pressed.current) return;
         onSort();
       }}
-      className={`flex items-center justify-end gap-0.5 pr-1.5 text-right ${words ? "text-[11.5px] font-semibold normal-case leading-[1.15] tracking-normal" : "text-[11px] uppercase leading-[1.1] tracking-[0.03em]"} ${first ? FIRST_COL : NUM_COL} ${on ? "text-foreground" : ""}`}
+      className={`flex items-center justify-end gap-0.5 pr-1.5 text-right ${words ? "text-[11.5px] font-semibold normal-case leading-[1.15] tracking-normal" : "text-badge uppercase leading-[1.1] tracking-[0.03em]"} ${first ? FIRST_COL : NUM_COL} ${on ? "text-foreground" : ""}`}
     >
       {/* A sport's abbreviation (a fan knows YDS); a show's column in full words, three lines at most, the sorted one whole. */}
       <span className={`[overflow-wrap:normal] [word-break:normal] ${on && words ? "" : "line-clamp-3"}`}>{words ?? col.short}</span>
@@ -314,11 +314,11 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
     <div role="row" data-row={r.id} data-picked={picked ? "" : undefined} className={`relative flex min-h-14 items-stretch border-b border-border ${dim ? "opacity-55" : ""}`}>
       <div className={`sticky left-0 z-[1] flex ${NAME_COL} items-center ${ground}`}>
         <button type="button" data-open-row={r.id} aria-label={`${say}. Open`} onClick={() => onOpen(r)} className="nd-press flex h-full min-h-14 w-full min-w-0 items-center gap-1 pl-3 pr-1.5 text-left">
-          <span className="w-4 flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
+          <span className="w-4 flex-none text-right text-detail tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
           <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
             {/* A long word ("Merriweather") a size down so it keeps a line of its own; past that it breaks, never cut short. */}
-            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-[13px]" : "text-[15px]"}`}>
+            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-detail" : "text-row"}`}>
               {r.short}
               {r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{r.number}</span> : null}
             </b>
@@ -348,9 +348,9 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
             {c.id === col.id ? (
               <b className={`type-num text-[22px] ${zero ? "text-muted-foreground" : ""}`}>{shown(c, v)}</b>
             ) : zero ? (
-              <span aria-label="none" className="text-[15px] text-edge">·</span>
+              <span aria-label="none" className="text-row text-edge">·</span>
             ) : (
-              <span className="text-[15px] font-semibold tabular-nums text-muted-foreground">{shown(c, v)}</span>
+              <span className="text-row font-semibold tabular-nums text-muted-foreground">{shown(c, v)}</span>
             )}
           </div>
         );

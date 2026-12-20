@@ -214,7 +214,7 @@ export function SportPick({
             <div data-person-foot className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
                 <b className="type-caption block truncate text-[20px]">{mine.has(opened.id) ? "Picked" : `Pick ${opened.short.split(" ").slice(-1)[0]}`}</b>
-                <span className="block truncate text-[13px] text-muted-foreground">{poolName}</span>
+                <span className="block truncate text-detail text-muted-foreground">{poolName}</span>
               </span>
               <button
                 type="button"

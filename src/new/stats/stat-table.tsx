@@ -275,7 +275,7 @@ export function StatTable({
   if (!d || !chips.length || !leadAt)
     return (
       <div ref={box} data-stat-table="loading">
-        {season.isError ? <p className="py-3 text-[14px] text-muted-foreground">Couldn&apos;t read the numbers. Try again in a moment.</p> : <div aria-busy className="mt-3 h-60 animate-pulse rounded-[6px] bg-secondary/60" />}
+        {season.isError ? <p className="py-3 text-body-small text-muted-foreground">Couldn&apos;t read the numbers. Try again in a moment.</p> : <div aria-busy className="mt-3 h-60 animate-pulse rounded-[6px] bg-secondary/60" />}
       </div>
     );
 
@@ -347,7 +347,7 @@ export function StatTable({
             <Face src={x.r.photo} name={x.r.name} className={`size-[30px] flex-none rounded-[6px] text-[12px] ${dim ? "opacity-70 grayscale" : ""}`} />
             {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
             <span className="grid min-w-0 justify-items-start gap-0.5">
-              <b className={`max-w-full truncate text-[15px] font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
+              <b className={`max-w-full truncate text-row font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
                 {x.r.short}
                 {x.r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{x.r.number}</span> : null}
               </b>
@@ -448,7 +448,7 @@ export function StatTable({
         {rest.map(calmRow)}
       </div>
       {scrollsC && <p className="pt-2 text-[12.5px] text-muted-foreground">{cols2.length - fitC} more {cols2.length - fitC === 1 ? "column" : "columns"}: swipe the table</p>}
-      {!listed.length && <p className="py-4 text-[14px] text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
+      {!listed.length && <p className="py-4 text-body-small text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
     </div>
   );
 }
@@ -528,7 +528,7 @@ export function CalmChoices<T extends string>({ label, data, value, options, onP
             aria-checked={value === o.id}
             {...{ [`data-${data}`]: o.id }}
             onClick={() => onPick(o.id)}
-            className={`nd-press relative inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${value === o.id ? "chosen text-foreground" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press relative inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] px-3 text-body-small font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${value === o.id ? "chosen text-foreground" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
           >
             {o.label}
           </button>
@@ -551,7 +551,7 @@ function ChipRow({ chips, value, pad, onPick }: { chips: Chip[]; value: string; 
   return (
     <div ref={row} role="tablist" aria-label="What's counted" className="flex gap-1.5 overflow-x-auto py-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad, paddingLeft: pad, paddingRight: pad }}>
       {chips.map((c) => (
-        <button key={c.key} type="button" role="tab" aria-selected={c.key === value} data-stat-chip={c.key} onClick={() => c.key !== value && onPick(c.key)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3.5 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${c.key === value ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
+        <button key={c.key} type="button" role="tab" aria-selected={c.key === value} data-stat-chip={c.key} onClick={() => c.key !== value && onPick(c.key)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3.5 text-row font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${c.key === value ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
           {c.label}
         </button>
       ))}
@@ -573,7 +573,7 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
     const label = !many || e === 1 || e % 5 === 0 || e === a || e === b || e === seen;
     if (e > seen) {
       stops.push(
-        <span key={e} aria-hidden className="relative grid min-h-[52px] justify-items-center gap-2 pt-3 text-[13px] text-muted-foreground opacity-40">
+        <span key={e} aria-hidden className="relative grid min-h-[52px] justify-items-center gap-2 pt-3 text-detail text-muted-foreground opacity-40">
           <i className="block size-5 rounded-full bg-background shadow-[inset_0_0_0_2px_var(--edge)]" />
           {label && <small>{e}</small>}
         </span>
@@ -584,7 +584,7 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
     const end = e === a || e === b;
     const inside = e > a && e < b;
     stops.push(
-      <button key={e} type="button" data-span-stop={e} aria-label={a === b && e !== a ? `Count episodes ${x} to ${y}` : `Count episode ${e}`} onClick={() => onPick([x, y], true)} className={`relative grid min-h-[52px] justify-items-center gap-2 pt-3 text-[13px] tabular-nums ${end || inside ? "font-bold text-foreground" : "text-muted-foreground"}`}>
+      <button key={e} type="button" data-span-stop={e} aria-label={a === b && e !== a ? `Count episodes ${x} to ${y}` : `Count episode ${e}`} onClick={() => onPick([x, y], true)} className={`relative grid min-h-[52px] justify-items-center gap-2 pt-3 text-detail tabular-nums ${end || inside ? "font-bold text-foreground" : "text-muted-foreground"}`}>
         <i aria-hidden className={`block rounded-full ${end ? (many ? "-my-0.5 size-6" : "-my-1 size-7") + " bg-foreground shadow-[0_0_0_5px_rgba(244,242,248,.16)]" : inside ? "my-[5px] size-2.5 bg-foreground" : many ? "size-3.5 bg-background shadow-[inset_0_0_0_2px_var(--edge)]" : "size-5 bg-background shadow-[inset_0_0_0_2px_var(--edge)]"}`} />
         {label && <small>{tonight && e === tonight.n ? "Tonight" : e}</small>}
       </button>
@@ -592,14 +592,14 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
   }
   return (
     <div data-span-panel className="mt-3 border-t border-border pt-3">
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-row text-muted-foreground">
         <b className="text-foreground tabular-nums">{tonight ? tonightWords(a, b, tonight.n) : rangeWords(a, b)}</b>
         {tonight && b >= tonight.n ? "" : ` · ${b - a + 1 === 1 ? "1 episode" : `${b - a + 1} episodes`} counted`}
         {behind}
       </p>
       <div className="mt-2 flex gap-1.5 overflow-x-auto py-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad, paddingLeft: pad, paddingRight: pad }}>
         {(presets ?? presetsOf(seen, turns)).map(([w, x, y]) => (
-          <button key={w} type="button" data-span-preset={w} onClick={() => onPick([x, y], false)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${x === a && y === b ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
+          <button key={w} type="button" data-span-preset={w} onClick={() => onPick([x, y], false)} className={`relative h-[34px] flex-none whitespace-nowrap rounded-[3px] px-3 text-row font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${x === a && y === b ? "chosen text-foreground" : "bg-secondary text-foreground"}`}>
             {w}
           </button>
         ))}
@@ -610,7 +610,7 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
         <i aria-hidden className="absolute top-5 h-1 rounded-[2px] bg-foreground" style={{ left: pct(a - 0.5), right: pct(out - b + 0.5) }} />
         {stops}
       </div>
-      <p className="mt-1.5 text-[13px] text-muted-foreground">{a === b ? "Tap another episode to count a range" : "Tap an episode to count just that one"}</p>
+      <p className="mt-1.5 text-detail text-muted-foreground">{a === b ? "Tap another episode to count a range" : "Tap an episode to count just that one"}</p>
     </div>
   );
 }

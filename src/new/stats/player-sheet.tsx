@@ -100,7 +100,7 @@ export function PlayerSheet({
                 <RowTag row={row} sport />
                 <span className="truncate">{[row.tag?.name ?? row.tag?.label, row.sub, row.number ? `#${row.number}` : null].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="mt-1.5 block text-[14px] text-muted-foreground">
+              <span className="mt-1.5 block text-body-small text-muted-foreground">
                 {row.games} {row.games === 1 ? "game" : "games"} this season
               </span>
             </div>
@@ -109,7 +109,7 @@ export function PlayerSheet({
           <section data-form className="pt-6">
             <h3 className="flex items-baseline justify-between gap-2 type-label text-muted-foreground">
               <span>Last {Math.min(FORM, last.length) || FORM} games</span>
-              <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">
+              <em className="text-detail font-semibold normal-case not-italic tracking-normal">
                 {col.label.replace(/ a game$/i, "")}
                 {avg !== null ? ` · ${shown(rate ? col : { ...col, digits: 1 }, rate ? avg : Math.round(avg * 10) / 10)}${rate ? "" : " a game"}` : ""}
               </em>
@@ -117,7 +117,7 @@ export function PlayerSheet({
             {q.isLoading ? (
               <div className="mt-3.5 h-[150px] animate-pulse rounded-[6px] bg-secondary/50" />
             ) : !last.length ? (
-              <p className="mt-3 text-[14px] text-muted-foreground">{q.data?.held ? "Their games wait until you've seen the one you're hiding." : "No games of theirs to show yet."}</p>
+              <p className="mt-3 text-body-small text-muted-foreground">{q.data?.held ? "Their games wait until you've seen the one you're hiding." : "No games of theirs to show yet."}</p>
             ) : (
               <>
                 <div className="relative mt-3.5 grid h-[150px] items-end gap-2.5 pb-11" style={{ gridTemplateColumns: `repeat(${last.length}, 1fr)` }}>
@@ -128,8 +128,8 @@ export function PlayerSheet({
                       <div key={g.event} className="relative flex h-full flex-col items-center justify-end gap-1">
                         <i aria-hidden className={`block min-h-[3px] w-full rounded-t-[3px] ${good(v) ? "bg-good" : "bg-edge"}`} style={{ height: `${Math.max(0, ((v ?? 0) / max) * 100)}%` }} />
                         <small className="absolute -bottom-11 left-0 right-0 text-center leading-[1.25]">
-                          <b className="type-num block text-[15px]">{v === null ? "–" : shown(col.per === "game" ? { ...col, digits: Number.isInteger(v) ? 0 : 1 } : col, v)}</b>
-                          <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+                          <b className="type-num block text-row">{v === null ? "–" : shown(col.per === "game" ? { ...col, digits: Number.isInteger(v) ? 0 : 1 } : col, v)}</b>
+                          <span className="whitespace-nowrap text-badge text-muted-foreground">
                             {when} {vs}
                           </span>
                         </small>
@@ -138,7 +138,7 @@ export function PlayerSheet({
                   })}
                   {avg !== null && avg > 0 && <i aria-hidden className="pointer-events-none absolute left-0 right-0 border-t-2 border-dashed border-foreground/70" style={{ bottom: `calc(44px + (100% - 44px) * ${(avg / max).toFixed(3)})` }} />}
                 </div>
-                <p className="mt-2 text-[13px] text-muted-foreground">
+                <p className="mt-2 text-detail text-muted-foreground">
                   {rare ? `At least one in ${hits} of the last ${last.length}` : `${col.better === "higher" ? "At or above" : "At or below"} average in ${hits} of the last ${last.length}`}
                   {avg !== null && avg > 0 ? " · the dashed line is their average" : ""}
                 </p>
@@ -150,7 +150,7 @@ export function PlayerSheet({
             <section className="pt-6">
               <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>This season</span>
-                <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">
+                <em className="text-detail font-semibold normal-case not-italic tracking-normal">
                   {row.games} {row.games === 1 ? "game" : "games"}
                 </em>
               </h3>
@@ -158,7 +158,7 @@ export function PlayerSheet({
                 {line.map((x, i) => (
                   <div key={x.label} className={`px-1.5 py-3 text-center ${i ? "border-l border-border" : ""}`}>
                     <b className="type-num block text-[26px]">{x.v}</b>
-                    <small className="mt-1 block text-[11px] font-bold uppercase leading-tight tracking-[0.04em] text-muted-foreground">{x.label}</small>
+                    <small className="mt-1 block text-badge font-bold uppercase leading-tight tracking-[0.04em] text-muted-foreground">{x.label}</small>
                   </div>
                 ))}
               </div>
@@ -169,15 +169,15 @@ export function PlayerSheet({
             <section className="pt-6">
               <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>Every game</span>
-                <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">newest first</em>
+                <em className="text-detail font-semibold normal-case not-italic tracking-normal">newest first</em>
               </h3>
               <ul className="mt-2">
                 {[...games].reverse().map((g) => {
                   const { when, vs } = gameLabel(g);
                   const said = keys.filter((k) => g.stats[k]).map((k) => ({ v: g.stats[k], s: names[k]?.short ?? k }));
                   return (
-                    <li key={g.event} data-game-line={g.event} className="grid min-h-12 grid-cols-[52px_1fr_auto] items-center gap-2 border-b border-border text-[14px]">
-                      <span className="text-[13px] text-muted-foreground">{when}</span>
+                    <li key={g.event} data-game-line={g.event} className="grid min-h-12 grid-cols-[52px_1fr_auto] items-center gap-2 border-b border-border text-body-small">
+                      <span className="text-detail text-muted-foreground">{when}</span>
                       <span className="truncate">{vs}</span>
                       <span className="text-right">
                         {said.length ? (

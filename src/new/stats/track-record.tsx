@@ -17,7 +17,7 @@ export function TrackRecord({ seasonId, col }: { seasonId: string; col: TableCol
   const most = Math.max(0, ...eps.map((n) => per.get(n) ?? 0));
   return (
     <div data-track-record className="mb-3 rounded-[6px] bg-secondary px-3 py-2.5">
-      <p className="flex items-baseline justify-between gap-2 text-[13px]">
+      <p className="flex items-baseline justify-between gap-2 text-detail">
         <span className="min-w-0">
           <b className="font-bold">{col.label}</b>
           <span className="text-muted-foreground">

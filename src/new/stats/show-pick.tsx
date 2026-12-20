@@ -111,7 +111,7 @@ export function ShowPick({
       <PickStatsSwitch view={view} onView={setView} picked={pickedName ? firstName(pickedName) : null} />
       {view === "pick" ? (
         <>
-          <p className="pb-1 pt-3 text-[13px] text-muted-foreground">
+          <p className="pb-1 pt-3 text-detail text-muted-foreground">
             {noStats ? (
               "Stats start after Ep 1"
             ) : (
@@ -199,7 +199,7 @@ export function ShowPick({
             <div data-person-foot className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
                 <b className="type-caption block truncate text-[20px]">{picked.has(personChoice.id) ? "Picked" : `${verb} ${firstName(personChoice.name)}`}</b>
-                <span className="block truncate text-[13px] text-muted-foreground">{pickName}</span>
+                <span className="block truncate text-detail text-muted-foreground">{pickName}</span>
               </span>
               <button
                 type="button"
@@ -241,7 +241,7 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
           <section className="pt-6">
             <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
               <span>Each episode</span>
-              <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
+              <em className="text-detail font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
             </h3>
             {/* An episode a line, what they did in the rulebook's full words (docs/PLAN-watch-along-split.md W7: a show's words are
                 anything, so never its short names). */}
@@ -250,8 +250,8 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
                 const what = c.events.filter((e) => e[0] === n).map((e) => names[e[1]]?.label ?? e[1]);
                 return (
                   <li key={n} className="grid grid-cols-[44px_1fr] items-baseline gap-2 border-t border-border py-2 first:border-t-0">
-                    <small className="type-num text-[13px] text-muted-foreground">Ep {n}</small>
-                    <span className={`text-[14px] leading-snug ${what.length ? "" : "text-muted-foreground"}`}>{what.length ? [...new Set(what)].join(" · ") : "Nothing counted"}</span>
+                    <small className="type-num text-detail text-muted-foreground">Ep {n}</small>
+                    <span className={`text-body-small leading-snug ${what.length ? "" : "text-muted-foreground"}`}>{what.length ? [...new Set(what)].join(" · ") : "Nothing counted"}</span>
                   </li>
                 );
               })}
@@ -261,10 +261,10 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
             <section className="pt-6">
               <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>Their number</span>
-                <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">of {ranked.length} still in</em>
+                <em className="text-detail font-semibold normal-case not-italic tracking-normal">of {ranked.length} still in</em>
               </h3>
               <div className="mt-1.5 flex min-h-12 items-center justify-between border-b border-border">
-                <span className="text-[15px]">{lead.label}</span>
+                <span className="text-row">{lead.label}</span>
                 <span className="text-right">
                   <b className="type-num block text-[22px]">{shown(lead, valueOf(lead, row))}</b>
                   {at?.rank && <small className="block text-[12.5px] text-muted-foreground">{at.rank === 1 ? (lead.better === "lower" ? "the fewest" : "the most") : `${at.rank} of ${ranked.length}`}</small>}

@@ -115,7 +115,7 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
               <div data-person-foot className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <b className="type-caption block truncate text-[20px]">{starters.includes(opened.id) ? "Starting" : "On the bench"}</b>
-                  <span className="block truncate text-[13px] text-muted-foreground">{g.name}</span>
+                  <span className="block truncate text-detail text-muted-foreground">{g.name}</span>
                 </span>
                 <button
                   type="button"

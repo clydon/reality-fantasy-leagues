@@ -111,7 +111,7 @@ export function SpanPanel({ value, spans, range, onPick, game = null, bare = fal
     <div data-span-panel className={bare ? "pb-1 pt-3" : "mt-2 rounded-[8px] bg-secondary px-3 pb-3 pt-3"}>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Quick picks">
         {game && (
-          <button type="button" role="radio" aria-checked={onGame} data-span-chip="game" onClick={game.onPick} className={`h-9 rounded-full px-3.5 text-[14px] font-semibold ${onGame ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+          <button type="button" role="radio" aria-checked={onGame} data-span-chip="game" onClick={game.onPick} className={`h-9 rounded-full px-3.5 text-body-small font-semibold ${onGame ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}>
             This game
           </button>
         )}
@@ -130,7 +130,7 @@ export function SpanPanel({ value, spans, range, onPick, game = null, bare = fal
                 const next = stopsFor(c.id, range, stops);
                 if (next) setAb(next);
               }}
-              className={`h-9 rounded-full px-3.5 text-[14px] font-semibold ${on ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
+              className={`h-9 rounded-full px-3.5 text-body-small font-semibold ${on ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
             >
               {c.label}
             </button>

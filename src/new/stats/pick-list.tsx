@@ -53,7 +53,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           {/* The face plate, as the numbers' list has it: no list of people is names alone (the user, 2026-12-04). */}
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[16px] font-bold">
+            <b className="block truncate text-body font-bold">
             {r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
@@ -66,12 +66,12 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
   };
   return (
     <div data-pick-plain>
-      <p className="pb-1.5 pt-3.5 text-[13px] text-muted-foreground">{line}</p>
+      <p className="pb-1.5 pt-3.5 text-detail text-muted-foreground">{line}</p>
       <ul className="-mx-4">
         {top.map(item)}
         {rest.length > 0 && (
           <li>
-            <button type="button" data-pick-rest aria-expanded={open} onClick={() => setOpen((v) => !v)} className="nd-press flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-[14px] font-semibold text-muted-foreground">
+            <button type="button" data-pick-rest aria-expanded={open} onClick={() => setOpen((v) => !v)} className="nd-press flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-body-small font-semibold text-muted-foreground">
               <span>{restLabel(rest.length)}</span>
               <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
@@ -125,7 +125,7 @@ export function PlayerRow({
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
         <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
         <span className="min-w-0 py-2">
-          <b className="block truncate text-[16px] font-bold">
+          <b className="block truncate text-body font-bold">
             {r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
@@ -137,7 +137,7 @@ export function PlayerRow({
         {col && (
           <span className="text-right">
             <b className={`type-num block text-[26px] ${value ? "" : "text-muted-foreground"}`}>{shown(col, value)}</b>
-            {(unit ? col.short : how) && <small className="mt-0.5 block text-[11px] text-muted-foreground">{unit ? col.short : how}</small>}
+            {(unit ? col.short : how) && <small className="mt-0.5 block text-badge text-muted-foreground">{unit ? col.short : how}</small>}
           </span>
         )}
       </button>
@@ -213,7 +213,7 @@ export function PickNumberList({
   };
   return (
     <div data-pick-list>
-      <p className="flex items-baseline justify-between gap-2 pb-1.5 pt-3.5 text-[13px] text-muted-foreground">
+      <p className="flex items-baseline justify-between gap-2 pb-1.5 pt-3.5 text-detail text-muted-foreground">
         <span className="min-w-0">
           <b className="font-bold text-foreground">{col.label}</b> · {through}
         </span>
@@ -223,7 +223,7 @@ export function PickNumberList({
         {top.map((x) => row(x, true))}
         {rest.length > 0 && (
           <li>
-            <button type="button" data-pick-rest aria-expanded={open} onClick={() => setOpen((v) => !v)} className="nd-press flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-[14px] font-semibold text-muted-foreground">
+            <button type="button" data-pick-rest aria-expanded={open} onClick={() => setOpen((v) => !v)} className="nd-press flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-body-small font-semibold text-muted-foreground">
               <span>{restLabel(rest.length)}</span>
               <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
