@@ -186,7 +186,7 @@ test("the squares words: the grid, how they're taken, what each pay is worth, ov
   const ctx = { ...specContextOf(nfl), part: { singular: "game", plural: "games" } };
   const d = describeSpec(spec("football", "squares"), ctx);
   assert.match(d.sentence, /everyone takes squares on a 10-by-10 grid of the two scores' last digits/);
-  assert.match(d.sentence, /wins 1 point at the end of the first quarter, 1 point at the end of the second quarter, 1 point at the end of the third quarter and 2 points at the final score\. Most points wins\./);
+  assert.match(d.sentence, /wins 1 point at the end of the first quarter, 1 point at halftime, 1 point at the end of the third quarter and 2 points at the final score\. Most points wins\./);
   assert.ok(d.rules.includes("Before it starts, take your squares on a grid 10 by 10: as many as you like, first come, first served."));
   assert.ok(d.rules.includes("The final score counts overtime."));
   assert.ok(d.rules.includes("A square nobody holds pays nobody."));

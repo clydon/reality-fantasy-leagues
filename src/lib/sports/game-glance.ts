@@ -73,6 +73,8 @@ export interface SportGlance extends LeadWords {
   shape: GlanceShape;
   /** The words say a settled result the viewer has seen (a view may colour Right green, Wrong red). */
   outcome?: "right" | "wrong" | null;
+  /** Squares: how many are yours ("22 squares"), for a matchup's row beside picks while the score is on someone else's square. */
+  mine?: string;
 }
 
 /** What a game is played on: one game with your side on it, a week of games, or places only. */
@@ -265,11 +267,18 @@ export function matchupWords(all: SportGlance[]): string {
   // A missed pick (rule 2: "No pick") isn't one either: said alone when there's nothing else.
   const xs = all.filter((x) => x.shape !== "place" && x.chip !== "No pick");
   if (!xs.length && !all.some((x) => x.shape === "place")) return all[0]?.line ?? "";
-  const rest = all.filter((x) => x.shape === "place").map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
-  // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); someone else's
-  // or an open one is the page's ("open square" beside picks read as nothing).
-  const beside = rest.map((w) => (/^On your square /.test(w) ? "on your square" : /^On /.test(w) ? "" : w)).filter(Boolean);
-  if (rest.length) return xs.length ? [xs.length === 1 ? xs[0].line : matchupWords(xs), ...beside].join(" · ") : rest.join(" · ");
+  const places = all.filter((x) => x.shape === "place");
+  const rest = places.map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
+  // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); on someone else's
+  // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
+  const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
+  if (rest.length) {
+    if (!xs.length) return rest.join(" · ");
+    // Held, "game score hidden" stays last (Home drops it beside its Show).
+    const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
+    const hidden = / · game score hidden$/.test(picks);
+    return [picks.replace(/ · game score hidden$/, ""), ...beside, ...(hidden ? ["game score hidden"] : [])].join(" · ");
+  }
   if (xs.length === 1) return xs[0].line;
   const picks = `${xs.length} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
@@ -311,7 +320,8 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   const seated = (x.seats ?? []).length > 0;
   // Squares while the game's on and shown (lane 6 part 15): the square the score is on, the page's lead ("On your square · 7–3", away first).
   const sq = x.squares?.board ? squareNow(x.squares.board, x.games.find((g) => g.live && !x.held(g.id))) : null;
-  if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq };
+  const count = x.squares ? `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"}` : undefined;
+  if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq, mine: x.squares!.mine ? count : undefined };
   // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at kickoff"); none yet is the row's move.
   if (x.squares && !seated && !x.over && x.squares.mine > 0) {
     const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : "digits at kickoff"}`;

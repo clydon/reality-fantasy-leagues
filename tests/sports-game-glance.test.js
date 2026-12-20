@@ -200,7 +200,13 @@ test("squares while the game's on and shown: the square the score is on, away fi
   const call = { shape: "call", line: "You're winning · Bills up 4", chip: "Winning", watcher: "", fact: "", outcome: null };
   const sq = { shape: "place", line: "6 squares · digits drawn", chip: "", watcher: "", fact: "" };
   assert.equal(matchupWords([call, call, sq]), "2 picks · Bills lead by 4 · 6 squares");
-  assert.equal(matchupWords([call, call, { ...sq, line: "On nobody's square · 7–3" }]), "2 picks · Bills lead by 4", "someone else's or an open square: the page's");
+  assert.equal(matchupWords([call, call, { ...sq, line: "On nobody's square · 7–3" }]), "2 picks · Bills lead by 4", "someone else's or an open square: whose is the page's");
+  // Your count instead, where the glance carries it (part 15's check: "5 picks" while holding 22 said nothing of them).
+  assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 18 }, live.sides[1]] }] }).mine, "6 squares");
+  assert.equal(matchupWords([call, call, { ...sq, line: "On Sam's square · 8–3", mine: "6 squares" }]), "2 picks · Bills lead by 4 · 6 squares");
+  // Held: "game score hidden" stays last.
+  const held = { shape: "call", line: "Your pick: Bills · game score hidden", chip: "Bills", watcher: "", fact: "", outcome: null };
+  assert.equal(matchupWords([held, held, sq]), "2 picks · 6 squares · game score hidden");
   assert.equal(matchupWords([{ ...sq, line: "On Sam's square · 7–3" }]), "On Sam's square · 7–3", "alone: the whole line");
   assert.equal(matchupWords([call, { ...sq, line: "On your square · 7–3" }]), "You're winning · Bills up 4 · on your square");
 });

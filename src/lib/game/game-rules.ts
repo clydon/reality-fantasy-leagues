@@ -16,7 +16,7 @@ export function gameRules(state: LeagueState, castaway = StateLogic.formatOf(sta
   const groups = format.eventCategories.map((c) => c.label).filter(Boolean) as string[];
   // `winner`: the show crowns one, so a pool's finale is winner-only (BACKLOG 115).
   // A sport's word for its periods (squares pay at their ends: "the end of the first quarter"), as the stats stamp says it.
-  const periods = state.statPeriodWords ?? null;
+  const periods = state.statPeriodWords ? { ...state.statPeriodWords, ...(state.statPeriods ? { regulation: state.statPeriods } : {}) } : null;
   return describeSpec(StateLogic.gameOf(state), { castaway, groups, group: format.terms.tribe, running: runningOf(state, newMoments), winner: format.winnerExitMethod != null, ...(periods ? { periods } : {}) }).rules;
 }
 

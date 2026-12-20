@@ -61,7 +61,7 @@ function wordsOf(ctx) {
     teams: new Map((Array.isArray(c.teamList) ? c.teamList : []).filter((t) => isObj(t) && t.id).map((t) => [String(t.id), t.name || String(t.id)])),
     formats: new Map((Array.isArray(c.formats) ? c.formats : []).map((x) => (isObj(x) ? [String(x.key), x.label || String(x.key)] : [String(x), String(x)]))),
     // L4 part 2: a sport's word for its periods (squares pay at their ends), and the draws a bracket can be of ("Men's singles").
-    period: isObj(c.periods) && c.periods.word ? { word: c.periods.word, plural: c.periods.plural || `${c.periods.word}s` } : { word: 'period', plural: 'periods' },
+    period: isObj(c.periods) && c.periods.word ? { word: c.periods.word, plural: c.periods.plural || `${c.periods.word}s`, regulation: Number.isInteger(c.periods.regulation) ? c.periods.regulation : null } : { word: 'period', plural: 'periods', regulation: null },
     draws: new Map((Array.isArray(c.draws) ? c.draws : []).map((x) => (isObj(x) ? [x.key, x.label || x.key] : [x, x]))),
     phases: new Map((Array.isArray(c.phases) ? c.phases : []).filter(isObj).map((p) => [p.id, p.name || p.id])),
     // docs/PLAN-at-risk.md: the show's word for each way out ("banished"), by its exit's name; unsaid, the exit's own name.
@@ -1509,10 +1509,12 @@ function drawRules(s, w) {
   return out;
 }
 
-/** L4 part 2: when a squares pay comes, in the sport's words: "the end of the first quarter", "halftime", "the final score". */
+/** L4 part 2: when a squares pay comes, in the sport's words: "the end of the first quarter", "halftime", "the final score". The middle
+ *  period's end of an even number of them is halftime, as the board's tiles say it (Q1 · Half · Q3 · Final: lane 6 part 19). */
 function payWhen(at, w) {
   if (at === 'final') return 'the final score';
-  if (at === 'half') return 'halftime';
+  const reg = w.period.regulation;
+  if (at === 'half' || (reg && reg > 2 && reg % 2 === 0 && at === reg / 2)) return 'halftime';
   return `the end of the ${ordinalWord(at)} ${w.period.word}`;
 }
 /** L4 part 2: what a squares game's pays are worth, in a sentence. */
