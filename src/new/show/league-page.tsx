@@ -690,7 +690,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </NavLink>
       )}
       {/* A pair slot while it's empty (slice 6): a due move, first. */}
-      {m.inPlace === "slots" && <PairSlotPanel show={show} wg={wg} />}
+      {/* A slot to fill draws its chooser whether or not it's the strip's move (a sooner move can lead the strip); nothing once every slot
+          is held or the show has no group to pick. */}
+      <PairSlotPanel show={show} wg={wg} />
       {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
       {m.inPlace === "twist" && p.twist?.next?.youChoose && !(p.twist.next.choice && wg.lineup) && (
         <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[4px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
@@ -914,6 +916,8 @@ function LineupEntry(p: LeagueProps) {
   };
   const cap = wg.twists?.captain ?? null;
   const times = episodeTimes(show, wg);
+  // (Only while the show has a group to pick: after the merge it has none, and the slot says so.)
+  const slotOpen = editable && wg.twists?.offered?.groups.length ? (wg.twists?.slots ?? []).filter((x) => x.status === "empty" || x.status === "dropped").length : 0;
   const tw = p.twist?.next && p.twist.next.episode === L.episode ? p.twist : null;
   // Who chooses: last episode's top scorer (the twist's rule; the read names them).
   const chooser = tw?.next?.by?.name || gl.last.best?.name || "The top scorer";
@@ -925,7 +929,12 @@ function LineupEntry(p: LeagueProps) {
       <MineHead
         title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`}
         lock={
-          L.set && editable && n.state !== "due" && !empty ? (
+          // A group slot still to fill is a move (BACKLOG 578.4: "All set" over "No group yet"): "1 to do" until it's picked.
+          slotOpen ? (
+            <>
+              <span data-lineup-set="todo" className="text-foreground">{slotOpen} to do</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
+            </>
+          ) : L.set && editable && n.state !== "due" && !empty ? (
             <>
               <span data-lineup-set className="text-foreground">All set</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
             </>
@@ -1017,7 +1026,7 @@ function LineupEntry(p: LeagueProps) {
         </>
       )}
       {/* Your group slots (slice 6): a row each under the lineup, filled or waiting on the slot block above. */}
-      <SlotRows wg={wg} />
+      <SlotRows wg={wg} group={show.header?.show.terms.tribe ?? null} />
       {gone.length > 0 && <GoneList>{gone.map((c) => row(c, null))}</GoneList>}
       {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
       {cap && (

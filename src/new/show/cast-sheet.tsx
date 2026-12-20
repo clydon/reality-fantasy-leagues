@@ -453,6 +453,10 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
   if (!weeks || !g.castWeeks?.moments || !weeks.some((x) => x.for.length || x.against.length || x.none.length)) return null;
   const season = scoringSeason(weeks);
   const moment = (m: { label: string; n: number }) => `${m.label}${m.n > 1 ? ` ×${m.n}` : ""}`;
+  // Every episode they played in this game, a quiet one too (BACKLOG 578.5: Ep 3 and Ep 5 were missing, so "+0 Ep 5" couldn't be
+  // checked here): from the game's start to the episode they went home in.
+  const out = g.cast.find((c) => c.id === id)?.out ?? null;
+  const played = (n: number) => n >= (g.from ?? 1) && (out == null || n <= out);
   return (
     <div data-game-split={g.leagueId} className="px-3 pb-2 pt-1">
       <p className="text-[14px] text-muted-foreground">
@@ -467,12 +471,13 @@ function GameSplit({ g, id, words }: { g: GameView; id: string; words: Words }) 
         <b className="font-semibold text-foreground">{fmt(season.total)} points</b>
       </p>
       <ol className="mt-2 grid gap-2.5">
-        {[...weeks].reverse().filter((x) => x.for.length || x.against.length || x.none.length).map((x) => (
+        {[...weeks].reverse().filter((x) => x.for.length || x.against.length || x.none.length || played(x.episode)).map((x) => (
           <li key={x.episode} data-split-week={x.episode} className="border-t border-border pt-2">
             <span className="flex items-baseline justify-between">
               <b className="text-[14px] font-semibold">{epName(words, x.episode, "long")}</b>
               <b className={`type-num text-[18px] ${x.total ? "" : "text-muted-foreground"}`}>{x.total ? signed(x.total) : "0"}</b>
             </span>
+            {!x.for.length && !x.against.length && !x.none.length && <p className="text-[13.5px] text-muted-foreground">Nothing scored</p>}
             {x.for.length > 0 && (
               <div className="mt-1">
                 <span className="type-label text-muted-foreground">For</span>

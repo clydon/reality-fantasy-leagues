@@ -1727,7 +1727,7 @@ export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
   const [busy, setBusy] = useState(false);
   const offered = wg.twists?.offered ?? null;
   const open = (wg.twists?.slots ?? []).filter((x) => x.status === "empty" || x.status === "dropped");
-  if (!offered || !open.length) return null;
+  if (!offered?.groups.length || !open.length) return null;
   const slot = open[0];
   const taken = new Set((wg.twists?.slots ?? []).map((x) => x.groupId).filter(Boolean));
   const mine = new Set(wg.lineup?.roster ?? wg.you?.team ?? []);
@@ -1872,14 +1872,14 @@ export function TwistLater({ leagueId, t, words, times }: { leagueId: string; t:
 
 /** Your group slots inside the lineup (the mock's state-more-tricks): under the starters, a row a slot: its pair's faces and names once
  *  held, or "No pair yet" with where to choose one (the slot block above, while it's open). */
-export function SlotRows({ wg }: { wg: GameView }) {
+export function SlotRows({ wg, group = null }: { wg: GameView; /** The show's word for a group ("tribe"): an empty slot is named in it. */ group?: string | null }) {
   const slots = wg.twists?.slots ?? null;
   if (!slots?.length) return null;
   const offered = wg.twists?.offered?.groups ?? [];
-  const word = offered.length && offered.every((x) => x.size === 2) ? "pair" : "group";
+  const word = offered.length && offered.every((x) => x.size === 2) ? "pair" : (group ?? "group").toLowerCase();
   return (
     <>
-      <p className="mb-1.5 mt-4 type-label text-muted-foreground">{word === "pair" ? "Pair slot" : "Group slot"}{slots.length > 1 ? "s" : ""}</p>
+      <p className="mb-1.5 mt-4 type-label text-muted-foreground">{word.charAt(0).toUpperCase() + word.slice(1)} slot{slots.length > 1 ? "s" : ""}</p>
       {slots.map((x) => {
         const held = x.status === "held" || x.status === "waiting";
         const members = x.members.length ? x.members : (offered.find((o) => o.id === x.groupId)?.members ?? []);
@@ -1899,8 +1899,17 @@ export function SlotRows({ wg }: { wg: GameView }) {
               </span>
             )}
             <span className="min-w-0">
-              <b className={`block truncate text-[15.5px] ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : `No ${word} yet`}</b>
-              <small className="text-[12.5px] text-muted-foreground">{held ? `Scores the ${word === "pair" ? "two" : "group"}'s average` : x.status === "dropped" ? `Your ${word} broke up · choose one above` : `Choose one above · no ${word}, it scores nothing`}</small>
+              <b className={`block truncate text-[15.5px] ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : offered.length ? `No ${word} yet` : `No ${word}`}</b>
+              <small className="text-[12.5px] text-muted-foreground">
+                {held
+                  ? `Scores the ${word === "pair" ? "two" : "group"}'s average`
+                  : !offered.length
+                    ? // BACKLOG 578.4: after the merge the show has no group to pick; "Choose one above" pointed at nothing.
+                      `No ${word}s to pick now · it scores nothing`
+                    : x.status === "dropped"
+                      ? `Your ${word} broke up · choose one above`
+                      : `Choose one above · no ${word}, it scores nothing`}
+              </small>
             </span>
           </div>
         );
