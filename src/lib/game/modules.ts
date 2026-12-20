@@ -366,7 +366,12 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     case "still-in": {
       const lives = (n: number | null | undefined) => `${n ?? 0} ${n === 1 ? "life" : "lives"}`;
       const left = live.length;
-      const watcher = `${left} still in${leader && leader.lives != null ? ` · ${first(leader.name)} has ${lives(leader.lives)}` : ""}`;
+      // A watcher (A18): who leads on lives, all of them when they share it ("Alex and Sam lead · 3 lives"), never one of several.
+      const most = Math.max(...live.map((s) => s.lives ?? 0));
+      const tops = live.filter((s) => s.lives != null && s.lives === most);
+      const watcher = tops.length
+        ? `${tops.length > 2 ? `${first(tops[0].name)} and ${tops.length - 1} more lead` : tops.length === 2 ? `${first(tops[0].name)} and ${first(tops[1].name)} lead` : `${first(tops[0].name)} leads`} · ${lives(most)}`
+        : `${left} still in${leader && leader.lives != null ? ` · ${first(leader.name)} has ${lives(leader.lives)}` : ""}`;
       if (!you) return { line: watcher, chip: `${left} in`, watcher };
       if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher };
       // A cut to come (lane 3 part 4: the guillotine's Games row said "Still in · 2 left" where its page said "At risk").

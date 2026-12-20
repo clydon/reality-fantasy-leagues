@@ -383,7 +383,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       const row = wg.table.find((r) => r.playerId === you.playerId);
       const real = pool.seats.some((x) => x.out != null && x.playerId !== you.playerId) && poolMe.out == null;
       // A pool with lives leads with them (lane 4, A8): the hearts, then where they put you, never the run.
-      if (pool.livesOf && !alone) ({ bold, rest } = livesWords(poolMe, pool.seats, row?.rank ?? String(you.place)));
+      if (pool.livesOf && !alone) ({ bold, rest } = livesWords(poolMe, pool.seats, row?.rank ?? String(you.place), (id) => wg.table.find((r) => r.playerId === id)?.rank));
       else bold = headerWords(poolMe, pool.of, real ? placeWords(row?.rank ?? String(you.place)) : null, alone);
     }
   } else if (gl.design.measure === "hearts" && wg.coop) {

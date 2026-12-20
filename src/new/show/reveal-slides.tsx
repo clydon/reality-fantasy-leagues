@@ -218,8 +218,8 @@ export interface Podium {
   winners: string[];
   /** The gap to 2nd when you won it alone. */
   ahead: { by: number; of: string } | null;
-  /** How its totals count: a pool's are runs ("5 in a row"), every other game's points. */
-  unit: "points" | "run";
+  /** How its totals count: a pool's are runs ("5 in a row"), a pool on lives its lives left (A17), every other game's points. */
+  unit: "points" | "run" | "lives";
   /** Head to head (lane 2): won by its record and playoffs, never its points: your record in words, and whether a playoffs decided it. */
   h2h: { you: string | null; playoffs: boolean } | null;
   /** Its season as a race (lib/sports/race.ts seasonRaceOf, as its Standings draws it), for Your season; null for a pool. */
@@ -235,8 +235,11 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
     const winners = rows.filter((x) => x.place === 1);
     const second = rows.find((x) => x.place > 1);
     const from = Math.max(1, g.from ?? 1);
+    // A pool on lives is won by lasting (A17: "Last one standing: Sam · you were 2nd"), its number the lives left, never its points.
+    const lives = g.table.some((x) => x.lives != null);
+    const tot = (x: (typeof rows)[number]) => (lives ? (x.lives ?? 0) : x.total);
     const race =
-      leadOf(g.page) === "streak"
+      leadOf(g.page) === "streak" || lives
         ? null
         : seasonRaceOf({
             episodes: Array.from({ length: Math.max(0, g.through - from + 1) }, (_, i) => from + i),
@@ -247,12 +250,12 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
     out.push({
       leagueId: g.leagueId,
       name: g.name,
-      top: rows.filter((x) => x.place <= 3).slice(0, 5).map((x) => ({ id: x.userId ?? x.playerId, name: x.name, place: x.place, total: x.total, you: x.you })),
-      you: me ? { place: me.place, tied: rows.some((x) => x !== me && x.place === me.place), total: me.total } : null,
+      top: rows.filter((x) => x.place <= 3).slice(0, 5).map((x) => ({ id: x.userId ?? x.playerId, name: x.name, place: x.place, total: tot(x), you: x.you })),
+      you: me ? { place: me.place, tied: rows.some((x) => x !== me && x.place === me.place), total: tot(me) } : null,
       winners: winners.map((x) => (x.you ? "You" : first(x.name))),
       h2h: leadOf(g.page) === "head-to-head" ? { you: me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs } : null,
-      ahead: leadOf(g.page) !== "head-to-head" && me && me.place === 1 && winners.length === 1 && second ? { by: Math.round((me.total - second.total) * 10) / 10, of: first(second.name) } : null,
-      unit: leadOf(g.page) === "streak" ? "run" : "points",
+      ahead: leadOf(g.page) !== "head-to-head" && !lives && me && me.place === 1 && winners.length === 1 && second ? { by: Math.round((me.total - second.total) * 10) / 10, of: first(second.name) } : null,
+      unit: lives ? "lives" : leadOf(g.page) === "streak" ? "run" : "points",
       race: race ? { ...race, from } : null,
     });
   }
@@ -261,7 +264,14 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
 }
 
 const titleOf = (p: Podium) => (p.you?.place === 1 ? (p.winners.length > 1 ? `You and ${p.winners.filter((w) => w !== "You").join(" and ")} tied` : "You won") : `${p.winners.join(" and ")} ${p.winners.length > 1 ? "tied" : "won"}`);
-const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
+const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "run" ? `${n} in a row` : unit === "lives" ? `${n} ${n === 1 ? "life" : "lives"} left` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
+/** A pool on lives, its end in words (A17): "Last one standing · 1 life left", "Last one standing: Sam · you were 2nd". */
+const standingLine = (p: Podium) =>
+  p.you?.place === 1
+    ? p.winners.length > 1
+      ? `Last ones standing · ${pts(p.you.total, "lives")}`
+      : `Last one standing · ${pts(p.you.total, "lives")}`
+    : `Last one standing: ${p.winners.join(" and ")}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
 
 /** A game's decisive numbers in one line (the data lover's: the final total and the margin): "40 points, by 7 over Jordan", "Jordan
  *  won with 41 points · you 38". */
@@ -273,6 +283,7 @@ function decisive(p: Podium): string {
     if (p.you?.place === 1) return `You ${how}${p.h2h.you ? ` · ${p.h2h.you}` : ""}`;
     return `${p.winners.join(" and ")} ${how}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
   }
+  if (p.unit === "lives") return standingLine(p);
   const win = p.top.find((x) => x.place === 1);
   if (!p.you) return win ? `${p.winners.join(" and ")} won with ${u(win.total)}` : "";
   if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.ahead.by} over ${p.ahead.of}` : `A tie for 1st · ${u(p.you.total)}`;
@@ -284,7 +295,7 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
   const title = titleOf(p);
   const size = inCard ? (title.length > 18 ? "text-[26px]" : "text-[30px]") : title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
   const u = (n: number) => pts(n, p.unit);
-  const own = p.h2h && p.you ? (p.you.place === 1 ? p.h2h.you : [`You were ${placeWords(p.you.place, p.you.tied).toLowerCase()}`, p.h2h.you].filter(Boolean).join(" · ")) : p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
+  const own = p.unit === "lives" ? standingLine(p) : p.h2h && p.you ? (p.you.place === 1 ? p.h2h.you : [`You were ${placeWords(p.you.place, p.you.tied).toLowerCase()}`, p.h2h.you].filter(Boolean).join(" · ")) : p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
   // A watcher's (nobody's "you"): the winner's number.
   const theirs = !p.you && inCard && !p.h2h ? (((w) => (w ? u(w.total) : null))(p.top.find((x) => x.place === 1))) : null;
   const said = own ?? theirs;

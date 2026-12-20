@@ -1612,7 +1612,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         ) : p.finale ? (
           // BACKLOG 115: on the finale only the winner survives (the engine's nightOf), in How it plays' own words.
           <span data-pick-finale>
-            Who wins? In the finale only the winner survives. {p.streak ? `Streak ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
+            Who wins? Only the winner stays in the finale.
           </span>
         ) : (
           <>

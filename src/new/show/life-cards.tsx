@@ -167,9 +167,12 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
   if (!gl.you) {
     label = "Still in";
     faces = wg.cast.filter((c) => !c.left);
-  } else if (gl.design.value === "streak" && wg.pick) {
+  } else if (wg.page.main === "ladder" && wg.pick) {
+    // A pool's finale (A17): the move and its stake, "Pick who wins · your 12 in a row rides on it", or the lives you take in.
     const pick = wg.pick.pick ? castOf(wg.pick.pick) : null;
-    label = pick ? "Your pick" : "One pick left for your run";
+    const run = wg.pick.streak ?? 0;
+    const lives = gl.you.lives;
+    label = pick ? "Your pick" : lives != null ? `Pick who wins · ${lives} ${lives === 1 ? "life" : "lives"} left` : run > 1 ? `Pick who wins · your ${run} in a row rides on it` : "Pick who wins";
     faces = pick ? [pick] : [];
   } else {
     const ids = wg.lineup ? [...wg.lineup.starters, ...wg.lineup.roster.filter((id) => !wg.lineup!.starters.includes(id))] : (wg.table.find((r) => r.playerId === gl.you!.playerId)?.team ?? []);
