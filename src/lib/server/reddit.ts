@@ -195,14 +195,14 @@ type Thing = { kind?: string; data?: Comment & { parent_id?: string } };
  * only while the in-order read is within LOOKAHEAD_MS of `to` (PIECES_A_READ at most), and nothing when nobody asks. Shared by
  * everyone (what's read is kept for all), one reader at a time (a lock a thread: anyone else serves what's kept).
  */
-async function readUpTo(t: RedditThread, to: number, base?: string): Promise<void> {
+async function readUpTo(t: RedditThread, to: number, base?: string, pieces = PIECES_A_READ): Promise<void> {
   const link = `t3_${t.id}`;
   const client = await pool.connect();
   try {
     const { rows: got } = await client.query("SELECT pg_try_advisory_lock(hashtext($1)) AS ok", [`reddit:${t.id}`]);
     if (!got[0]?.ok) return;
     try {
-      for (let piece = 0; piece < PIECES_A_READ; piece++) {
+      for (let piece = 0; piece < pieces; piece++) {
         const { rows } = await client.query("SELECT backfilled_at, more_ids, extract(epoch FROM read_to) * 1000 AS read_to FROM reddit_threads WHERE id = $1", [t.id]);
         const r = rows[0];
         if (!r || r.backfilled_at) return;
@@ -265,6 +265,46 @@ export async function windowComments(t: RedditThread, from: number, to: number, 
     [t.id, from, to, WINDOW_MOST, before]
   );
   return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+}
+
+/** The most a history answers with at every comment (pace "all"): a phone's chat holds this many without strain. */
+export const HISTORY_MOST = 1500;
+/** The pieces a history request reads in order (each about a second; Reddit's 1,000 asks a 10 minutes is the app's, so a long
+ *  thread is read over several asks, its top comments first: historyComments). */
+const HISTORY_PIECES = 6;
+const topRead = new Map<string, number>();
+
+/**
+ * A thread's comments up to `upto` (ms), for someone opening the watch along at their mark (the user, 2026-12-20: "when I load into a
+ * show in watch along, I want the previous comments to show up from my starting time"): everything kept from the thread's start, at
+ * their pace (`pace`: every comment, the newest HISTORY_MOST at most; or the `pace` most upvoted of each minute, as the chat would have
+ * brought them). One shared read: the thread's top 500 by votes once (so a long thread watched later opens full), then read in order
+ * (readUpTo, HISTORY_PIECES an ask) as far as `upto`; all of it kept for everyone. `filling`: the in-order read hasn't reached `upto`
+ * yet, so asking again brings more.
+ */
+export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean }> {
+  await keep(t, []);
+  const key = `${base ?? ""}${t.id}`;
+  if ((topRead.get(key) ?? 0) < Date.now() - 6 * 3_600_000) {
+    topRead.set(key, Date.now());
+    const top = await ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=top&limit=500&depth=1&raw_json=1`, base).catch(() => null);
+    if (top) await keep(t, trimmed(t, top[1]));
+  }
+  await readUpTo(t, upto, base, HISTORY_PIECES);
+  if (upto > Date.now() - 3 * 3_600_000) await newestComments(t, base);
+  const { rows: th } = await pool.query("SELECT backfilled_at, extract(epoch FROM read_to) * 1000 AS read_to FROM reddit_threads WHERE id = $1", [t.id]);
+  const filling = !th[0]?.backfilled_at && (th[0]?.read_to == null || Number(th[0].read_to) < upto);
+  const { rows } = await pool.query(
+    `SELECT id, at, score, body, url FROM (
+       SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
+              row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
+         FROM reddit_comments WHERE thread_id = $1 AND at <= to_timestamp($2 / 1000.0) AND score > -3) x
+      WHERE $3::int IS NULL OR rank <= $3
+      ORDER BY at DESC LIMIT $4`,
+    [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
+  );
+  const list = rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  return { list, filling };
 }
 
 /**

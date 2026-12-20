@@ -5,6 +5,7 @@ import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
 import { inkOf } from "../games";
+import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
 import { useSheetHistory } from "./sheet-history";
 
@@ -289,13 +290,42 @@ function Stamp({ when }: { when: string }) {
 
 /** A Reddit comment's words, its GIFs drawn (Reddit writes them "![gif](giphy|ID)"; the user, 2026-11-29: the code showed as text)
  *  and its other embeds (emotes, pictures by Reddit's own ids) left out. `text` masks swearing as you've chosen. */
-export function RedditBody({ body, text }: { body: string; text: (t: string) => string }) {
+/**
+ * Covered until you tap (docs/design-round/reddit-chat-shape.md): a Reddit spoiler tag (>!like this!<), or a name with Settings' Hide
+ * names on. The spoiler shield's held hatch at the words' own width (never a blur or a shimmer: a shimmer reads as loading), the words
+ * unreadable under it; a tap shows that one alone, a faint fill left to say it was covered.
+ */
+function Cover({ text, kind }: { text: string; kind: "spoiler" | "name" }) {
+  const [shown, setShown] = useState(false);
+  if (shown) return <span data-cover-shown={kind} className="rounded-[2px] bg-secondary px-0.5">{text}</span>;
+  return (
+    <button
+      type="button"
+      data-cover={kind}
+      onClick={(e) => {
+        e.stopPropagation();
+        setShown(true);
+      }}
+      aria-label={kind === "spoiler" ? "Spoiler, tap to show" : "Name hidden, tap to show"}
+      className="held-hatch relative inline rounded-[2px] px-0.5 align-baseline text-transparent select-none [box-decoration-break:clone] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+    >
+      <span aria-hidden>{text}</span>
+    </button>
+  );
+}
+
+export function RedditBody({ body, text, cover = null }: { body: string; text: (t: string) => string; cover?: NameCover | null }) {
   const parts = body.split(/(!\[[^\]]*\]\([^)]*\))/g);
   return (
     <>
       {parts.map((part, i) => {
         const embed = /^!\[[^\]]*\]\(([^)]*)\)$/.exec(part);
-        if (!embed) return part ? <span key={i}>{text(part)}</span> : null;
+        if (!embed)
+          return part ? (
+            <span key={i}>
+              {pieces(text(part), cover).map((p, j) => (p.kind === "plain" ? p.text : <Cover key={j} text={p.text} kind={p.kind} />))}
+            </span>
+          ) : null;
         const giphy = /^giphy\|([A-Za-z0-9]+)/.exec(embed[1]);
         return giphy ? (
           // eslint-disable-next-line @next/next/no-img-element -- Giphy's own GIF, as the comment had it
@@ -343,7 +373,7 @@ function Votes({ score, url }: { score: number; url: string }) {
 }
 
 /** Reddit's: its badge (a link to the comment), its words and its upvotes. */
-export function RedditChatLine({ c, when, text, fresh, run = false }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean; run?: boolean }) {
+export function RedditChatLine({ c, when, text, fresh, run = false, cover = null }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean; run?: boolean; cover?: NameCover | null }) {
   // The layout round's check (wa-layout-critique.md: "the orange wall"): the sub says itself once per run of its lines, as a quiet tag
   // with Reddit's orange as a dot, so the couch's lines are the louder voice; the mark that opens it on Reddit sits in its own column.
   return (
@@ -358,7 +388,7 @@ export function RedditChatLine({ c, when, text, fresh, run = false }: { c: Reddi
             r/{c.sub}
           </span>
         )}
-        <RedditBody body={c.body} text={text} />
+        <RedditBody body={c.body} text={text} cover={cover} />
       </span>
       <Votes score={c.score} url={c.url} />
     </li>
