@@ -3353,3 +3353,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
   game), no next column for the week being played ("SET" for everyone said nothing), "On now" yours first with theirs a count.
 - Projected stats stay fractional ("1.5 pass TD"): a projection is an average, as the fantasy apps show it.
 - Left: BACKLOG 590's part 11 note. Rests on: the three check docs; the story https://claude.ai/artifact/4AGHtAPNSLAxso91bKZrB3.
+
+## 2026-12-20 · Lane 6 (sports), part 12: categories and roto on the page, the main session's two calls
+- Decided by: the main session's two calls (notes.md, 8:25 AM), part 11's leftovers, S4 shaped at 390 (l6-p12-s4-shape.md) on the
+  explorer's runtime on the real routes (sports-cats-world.js), one check (Impeccable 27/40, PFD 78/100, a cold read with 29 misses:
+  l6-p12-critique.md, -pfd-eval.md, -cold-read.md) and one batch. The type pass still waits on the merge.
+- A finished sports game keeps its row on Home's Games sheet, its result or "results hidden", until it's archived, the over ones last.
+  "Over" is the schedule's (every game final: couch-joins.ts `played`), never the viewer's results, so a held week stays too.
+- Archiving hides a game from lists, never from your record: the results read keeps archived games, flagged, and "Your picks this
+  season" counts them.
+- A week's picks move is "Pick 3 more" / "Make your 7 picks" on every row (game-glance.ts moveWords).
+- A held result in the bell has its own icon (an eye shut) and says "hidden"; a matchup's held lines fold into one ("4 results hidden").
+- A categories game shows its categories, never points: head to head's card is the categories of your latest week (a strip, a white
+  rule over yours, a grey over theirs, a tie none; Every category as two-sided bars, the taker's longer, "lower wins" said); the plate
+  over it says the result ("Beat Cy · 8 of 9 categories"). Roto's card is your place in each category (not its roto points: a "1" read
+  as first) under who leads, then everyone's table, values with the points each earned. Your team has no Points column; roto has no
+  season grid (it has no weeks).
+- Values as a box score says them: a share ".456", another rate "2.31" / "0.85", a count whole, a middle to a tenth.
+- A held Pick'em's list is "Who's in", you first; "Standings" only once places can show.
+- The 1st-half question's "Settling" on the redesign world is the fixture's (no play log), left: BACKLOG 590's part 12 note.
+- Left: BACKLOG 590's part 12 note. Rests on: the three check docs; the story https://claude.ai/artifact/6f48kzEehsn1THYrQTEfRx.

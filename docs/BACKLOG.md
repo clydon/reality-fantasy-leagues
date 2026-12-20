@@ -2369,6 +2369,26 @@ question once final (the world's part.h1 never settles: check the settle step's 
 sides on); "Your move"'s lock cut at 390 ("Wed 1:0…"); a held finished week's "all 7 picks in"; part 10's carried (nine red dots,
 "SET" / "Locked" / "Both set" unexplained, the bars' key, a hidden opponent's rows without a chevron, the sheet's subtitles
 wrapping, the tape's held Broncos D/ST); (f); then S4 (categories and roto), S5 (squares), S6 to S9.
+**Part 12 (2026-12-20, 89bdac26 to the hand-off):** the main session's two calls (a finished sports game keeps its row on Home's Games
+sheet, its result or "results hidden", until archived: couch-joins.ts `played`; archiving keeps a game's picks in "Your picks this
+season": results.ts flags `archived`, game-glance.ts listedAndRecord); "Pick 3 more" (moveWords) so a lock fits at 390; the held
+standings' counts and "Who's in"; the bell's held line (an eye shut, "hidden", a matchup's folded); S4 on the page (categories-view.ts
+on the game view, cards format 7; sports/categories.tsx: head to head's strip with a white rule over yours and Every category's
+two-sided bars, roto's place in each category and everyone's table; Your team without points; roto without the grid of zeros;
+scripts/dev-test/sports-cats-world.js, the explorer's runtime on the real routes); one check (27/40, 78/100, 29 misses) and its batch.
+Left, in order: **the type pass** (still waiting on the merge); **S4's glance views** (Home's Games sheet row, the league's tab, the
+bell, the reveal: the catalog's "Winning 5 of 9 against Riley", chip "5 of 9"; roto's "2nd · 41.5 roto points"; sportGlance has no
+categories shape) and S4's other states (before the draft, the end, archived; a live week's categories: the engine scores a week once
+its lines are in); the check's leftovers (l6-p12-critique.md, -pfd-eval.md, -cold-read.md): roto's head "17 pts" (shared head words:
+"roto points"), the record's unit under You ("20–15–1" in categories; Ann's "21-15" drops its tie, the grid's record wraps), "Everyone
+in this game · Their points each game" for a categories game, "First kickoff" for basketball and baseball, "G 4" beside the card's
+"Game 4", a finished held game's "HIDDEN 8:20 PM" reading as a kickoff ("Final · hidden"), "Show all" against "Show scores", "You +3"
+under the couch's faces on a held page, the Games sheet's other-week rows (Jets at Giants under Week 12; "5 picks" with four players),
+a week's three bell items in one; the archived world fails to build at some clocks (sam's Call it refused: "That game has started")
+so the tally fix is unit-tested, not shot; "Pick 3 more" unshot (the before phase); a part's question ("Who scores more in the 1st
+half?") stays "Settling" on the redesign world because its fake finals carry no play log (a part is scored from plays; real ESPN finals
+have them: a final kept without plays would stay "Settling" for good, worth a fallback to the period scores, an engine read: the long
+checks then); (f); then S5 (squares), S6 to S9.
 
 **558. ✅ Built 2026-12-19 (the redesign lane, session 9: docs/design-round/join-shape.md, join-cold-read.md; JoinStart in join-game.tsx, in place on the game's page, Undo whole). A show game's join sheet, redone** (piece 3's verdict, the main session's catch, 2026-12-19). Joining a show game from Games
 opens src/new/couch/join-game.tsx's sheet on top of Games (a sheet on a sheet loses the way back), a sentence on each choice and a
