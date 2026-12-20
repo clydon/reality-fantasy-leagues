@@ -339,6 +339,9 @@ export interface JoinGame {
   /** A game of one sports game: that game's provider id, so a league's pages put it on its matchup (docs/design-round/
    *  couch-quiet-journey.md, round 22c: games organized by the game they're on). */
   event?: string | null;
+  /** A game of one week or one game whose games are all final: played out, whatever you've seen (a final is the schedule's news,
+   *  never its score), so a finished game keeps its row with its result until it's archived (the main session, 2026-12-20). */
+  played?: boolean;
   /** A call (Make a game step 5; BACKLOG 308): its line in the game's chat once it's there (the sports game, who made it, its
    *  question, the game's moment it was made at, else when). Null for a call whose line isn't in yet; absent for any other game. */
   call?: { league: string; event: string; eventName: string | null; by: string; byId: string | null; text: string; at: number } | null;
@@ -450,13 +453,19 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
   if (one.length) {
     const { rows } = await pool.query(
       // An episode's game may be linked once a part (a half, a quarter: Make a game's parts), so it's the distinct games that count.
-      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, count(DISTINCT e.event_id)::int AS n FROM season_events e
+      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, count(DISTINCT e.event_id)::int AS n, bool_and(COALESCE(f.final, false)) AS played
+         FROM season_events e
          JOIN unnest($1::uuid[], $2::int[]) AS w(season_id, episode) ON e.season_id = w.season_id AND e.episode = w.episode
+         LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
         GROUP BY e.season_id, e.episode`,
       [one.map((g) => g.seasonId), one.map((g) => g.span!.from)]
     );
     const eventOf = new Map(rows.filter((r) => r.n === 1).map((r) => [`${r.season_id}|${r.episode}`, r.event_id as string]));
-    for (const g of one) g.event = eventOf.get(`${g.seasonId}|${g.span!.from}`) ?? null;
+    const playedOf = new Set(rows.filter((r) => r.played).map((r) => `${r.season_id}|${r.episode}`));
+    for (const g of one) {
+      g.event = eventOf.get(`${g.seasonId}|${g.span!.from}`) ?? null;
+      if (playedOf.has(`${g.seasonId}|${g.span!.from}`)) g.played = true;
+    }
   }
   return out;
 }

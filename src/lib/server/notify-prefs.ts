@@ -263,6 +263,8 @@ export interface Note {
   type: string;
   /** It asks you to decide something (a join request): it leads the new ones. */
   needs: boolean;
+  /** Its words are the held ones (a result behind your spoiler shield): the bell folds a matchup's into one line (lane 6 part 12). */
+  held?: boolean;
 }
 
 /** Push types that ask the reader to decide something, so the bell puts them first among the new. */
@@ -351,6 +353,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
         // wrong"), so it reads as its own type here, the push's switch unchanged.
         type: /^sportsdone:/.test(r.key ?? "") ? "sportsFinal" : r.type,
         needs: NEEDS.has(r.type),
+        ...(past ? { held: true } : {}),
       };
     }),
   };

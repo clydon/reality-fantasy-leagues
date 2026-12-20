@@ -23,7 +23,7 @@ import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
-import { sportGlance, type SportGlance } from "@/lib/sports/game-glance";
+import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
@@ -114,13 +114,15 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
       const s = scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
       return s.started && !s.open;
     };
-    const seen: Seen[] = (q.data?.results ?? []).map((r) => {
+    const every: Seen[] = (q.data?.results ?? []).map((r) => {
       const games = r.events.map((id) => byId.get(id)).filter((g): g is ResultGame => !!g);
       return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every((g) => g.final), kind: kindOf(r), name: nameOf(r) };
     });
+    // An archived game is off every list but stays in your record: `seen` lists, `counted` keeps it.
+    const { listed: seen, record } = listedAndRecord(every);
     // The picks the record counts: each one's game open to you (a week's Pick'em counts its games one by one).
     const counted: Counted[] = [];
-    for (const s of seen) {
+    for (const s of record) {
       for (const p of s.r.picks) {
         if (heldOf(p.event)) continue;
         const game = p.event ? (byId.get(p.event) ?? null) : null;

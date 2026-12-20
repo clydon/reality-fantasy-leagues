@@ -16,6 +16,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { LaunchRow, People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
+import { moveWords } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
@@ -303,8 +304,8 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
             // The move in ink (the strip is its yellow: the One Chyron Rule), its time after it, in chyron-line only inside a day
             // (DESIGN.md, Up next: "Under 24 hours the time is in chyron-line in the list").
             <small className="min-w-0 truncate text-[13px] font-semibold text-foreground">
-              {/* A count left stays beside a time ("Finish your picks · 3 to go · Wed 1:00 PM": lane 6 part 11); a size goes. */}
-              {by ? r.move.text.replace(/ \((\d+ to go)\)$/, " · $1").replace(/ \(([^)]+)\)$/, "") : r.move.text.replace(/ \(([^)]+)\)$/, " · $1")}
+              {/* A week's picks short, its count kept beside a time ("Pick 3 more · Wed 1:00 PM": lane 6 part 12). */}
+              {moveWords(r.move.text)}
               {by && <span className={soon ? "text-chyron-line" : "font-normal text-muted-foreground"}>{` · ${dayOf(by)} ${clockOf(by)}`}</span>}
             </small>
           ) : (

@@ -25,7 +25,7 @@ const call = (mine, outcome, more = {}) => ({
 
 test("a Call it: held by default, then right or wrong with the score and who had the other side", () => {
   const right = finalPush(call("phi", "right"));
-  assert.deepEqual(right.held, { title: "Eagles at Jets is over", body: "Your pick's result is waiting" });
+  assert.deepEqual(right.held, { title: "Eagles at Jets is over", body: "Your pick's result is hidden" });
   assert.deepEqual(right.result, { title: "You were right: Eagles won", body: "24 to 17 · Riley and Sam had the Jets" });
   const wrong = finalPush({ ...call("nyj", "wrong"), others: [{ name: "Alex", mine: "phi" }] });
   assert.deepEqual(wrong.result, { title: "You were wrong: Eagles won", body: "24 to 17 · Alex had the Eagles" });
@@ -47,7 +47,7 @@ test("a Call it on a line: what you said, then the game", () => {
 
 test("a week: held by default; won, tied and lost in the composer's words, the tally and who was next", () => {
   const week = (seats, right = 5) => finalPush({ shape: "week", week: "Week 12 picks", right, of: 7, seats });
-  assert.deepEqual(week(seats4).held, { title: "Results ready: Week 12 picks", body: "Your result is waiting" });
+  assert.deepEqual(week(seats4).held, { title: "Results ready: Week 12 picks", body: "Your result is hidden" });
   assert.deepEqual(week(seats4).result, { title: "You and Jordan tied for 1st", body: "Week 12 picks · 5 of 7 right" });
   const won = [{ name: "You", place: 1, you: true }, { name: "Jordan", place: 2, you: false }, { name: "Riley", place: 3, you: false }];
   assert.deepEqual(week(won).result, { title: "You won Week 12 picks", body: "5 of 7 right · Jordan 2nd" });

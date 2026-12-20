@@ -40,7 +40,7 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   if (!p || !p.mine || p.outcome === "waiting") return null;
   const g = x.game ?? null;
   const matchup = matchupOf(g);
-  const held = { title: `${matchup} is over`, body: "Your pick's result is waiting" };
+  const held = { title: `${matchup} is over`, body: "Your pick's result is hidden" };
   const winner = g?.sides.find((s) => s.winner) ?? null;
   const loser = winner ? g!.sides.find((s) => s.id !== winner.id) ?? null : null;
   const score = winner?.score != null && loser?.score != null ? `${winner.score} to ${loser.score}` : null;
@@ -74,7 +74,7 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
 /** A week's last final: "You won Week 12 picks · 5 of 7 right · Jordan 2nd". */
 function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   const week = x.week ?? "Your picks";
-  const held = { title: `Results ready: ${week}`, body: "Your result is waiting" };
+  const held = { title: `Results ready: ${week}`, body: "Your result is hidden" };
   const me = x.seats.find((s) => s.you);
   const tally = x.of ? `${x.right ?? 0} of ${x.of} right` : null;
   if (!me || x.seats.length < 2) return { result: { title: `${week} are done`, body: tally ?? "See how you did" }, held };

@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord } = jiti("../src/lib/sports/game-glance.ts");
 
 const BK = { id: "bk", final: false, sides: [{ id: "buf", short: "Bills", score: null }, { id: "kc", short: "Chiefs", score: null }] };
 const finalBK = { ...BK, final: true, sides: [{ id: "buf", short: "Bills", score: 24, winner: false }, { id: "kc", short: "Chiefs", score: 27, winner: true }] };
@@ -112,4 +112,24 @@ test("a live total pick says its running points once shown, never while held (la
   assert.equal(sportGlance(total({ held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
   const partPick = { ...call(scored, null), picks: [{ answer: "side", event: "bk", mine: "kc", q: "part.h1", outcome: "waiting" }] };
   assert.equal(sportGlance(partPick).line, "Your pick: Chiefs · under way", "a half's or a stat's standing isn't in the glance's score");
+});
+
+test("an archived game leaves the lists but stays in the record: 8 of 16 never becomes 3 of 8", () => {
+  const pick = (outcome) => ({ outcome });
+  const week = (id, outcomes, archived) => ({ r: { leagueId: id, picks: outcomes.map(pick), ...(archived ? { archived: true } : {}) } });
+  // Week 11 archived (5 of 8 right), Week 12 still listed (3 of 8 right).
+  const every = [week("wk11", ["right", "right", "right", "right", "right", "wrong", "wrong", "wrong"], true), week("wk12", ["right", "right", "right", "wrong", "wrong", "wrong", "wrong", "wrong"], false)];
+  const { listed, record } = listedAndRecord(every);
+  assert.deepEqual(listed.map((s) => s.r.leagueId), ["wk12"]);
+  const picks = record.flatMap((s) => s.r.picks);
+  assert.equal(picks.filter((p) => p.outcome === "right").length, 8);
+  assert.equal(picks.length, 16);
+});
+
+test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7 picks", () => {
+  const { moveWords } = jiti("../src/lib/sports/game-glance.ts");
+  assert.equal(moveWords("Finish your picks (3 to go)"), "Pick 3 more");
+  assert.equal(moveWords("Make your picks (7 games)"), "Make your 7 picks");
+  assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
+  assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
 });

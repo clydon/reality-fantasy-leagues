@@ -198,3 +198,24 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   return placeLead(x, "place", null);
 }
+
+/**
+ * Your games' results split for the screens: `listed`, the ones a list shows (an archived game left out), and `record`, every one,
+ * archived too, for "Your picks this season" (the main session, 2026-12-20: "archive hides a game from lists, not from your record";
+ * "8 of 16" never becomes "3 of 8").
+ */
+export function listedAndRecord<T extends { r: { archived?: boolean } }>(every: T[]): { listed: T[]; record: T[] } {
+  return { listed: every.filter((s) => !s.r.archived), record: every };
+}
+
+/**
+ * A week's picks move as a row says it, short enough for its lock beside it at 390 (lane 6 part 12: "Finish your picks (3 to go) ·
+ * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; any other move's words as they are, a bracket's count after a dot.
+ */
+export function moveWords(text: string): string {
+  const left = /^Finish your picks \((\d+) to go\)$/.exec(text);
+  if (left) return `Pick ${left[1]} more`;
+  const all = /^Make your picks \((\d+) games?\)$/.exec(text);
+  if (all) return all[1] === "1" ? "Make your pick" : `Make your ${all[1]} picks`;
+  return text.replace(/ \(([^)]+)\)$/, " · $1");
+}

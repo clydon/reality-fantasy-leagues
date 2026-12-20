@@ -75,6 +75,9 @@ export interface SportResult {
   picks: SportPick[];
   /** Whether it's a game of questions (picks); a draft or Squares is by place only. */
   asks: boolean;
+  /** Archived: off every list, still in your record (the main session, 2026-12-20: "archive hides a game from lists, not from your
+   *  record"; "Your picks this season" counts its picks). */
+  archived?: boolean;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -90,15 +93,14 @@ const outcomeOf = (v: Verdict | undefined, right: () => boolean | null): PickOut
   return r === null ? "off" : r ? "right" : "wrong";
 };
 
-/** Your sports seasons in a league ("football/nfl"): the seasons your games there are on. */
+/** Your sports seasons in a league ("football/nfl"): the seasons your games there are on, archived ones too (your record keeps them). */
 async function seasonsIn(userId: string, league: string): Promise<string[]> {
   const { rows } = await pool.query(
     `SELECT DISTINCT ss.id AS season_id
        FROM league_memberships m
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
-      WHERE m.user_id = $1 AND s.kind = 'sport' AND regexp_replace(s.sports_league, '^[a-z]+:', '') = $2
-        AND l.settings->>'archivedAt' IS NULL`,
+      WHERE m.user_id = $1 AND s.kind = 'sport' AND regexp_replace(s.sports_league, '^[a-z]+:', '') = $2`,
     [userId, league]
   );
   return rows.map((r) => r.season_id as string);
@@ -279,7 +281,8 @@ export async function resultForGame(user: SessionUser, seasonId: string, leagueI
 /** One game's result for you, read today's way. */
 async function resultOf(user: SessionUser, seasonId: string, h: GameHere, events: SeasonEvents): Promise<SportResult> {
   const g = await viewWithCalls(user, seasonId, h);
-  return resultFrom(await sportPart({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, answers: h.answers }, g), h.game, seasonId, events);
+  const r = resultFrom(await sportPart({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, answers: h.answers }, g), h.game, seasonId, events);
+  return (h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt ? { ...r, archived: true } : r;
 }
 
 /** A card's sports part (cards.ts HomeList `sport`): `today`, why the game is read today's way where it is, else its part (null for
@@ -355,7 +358,7 @@ type Watch = ReturnType<typeof stopwatch>;
  *  be read costs only itself. */
 async function readToday(user: SessionUser, seasonId: string, seasonEvents: SeasonEvents | Promise<SeasonEvents>, sw: Watch, only?: ReadonlySet<string>): Promise<Map<string, SportResult>> {
   const [{ here }, events] = await Promise.all([sw.time(`gamesHere`, gamesHere(user, seasonId, null, null, only)), seasonEvents]);
-  const played = here.filter((h) => !h.readOnly && !h.watcher && !!h.playerId && !(h.state.settings as { archivedAt?: string | null } | undefined)?.archivedAt);
+  const played = here.filter((h) => !h.readOnly && !h.watcher && !!h.playerId);
   const results = await Promise.all(
     played.map((h) =>
       sw.time("resultOf", resultOf(user, seasonId, h, events)).catch((e) => {
@@ -432,11 +435,12 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
       }
       const card = cardOf(g.leagueId);
       const part = card?.list.sport?.part;
-      if (!card || !part || g.archived) continue;
+      if (!card || !part) continue;
       if (via.where) via.where.set(g.leagueId, `game=${g.leagueId} seat=${seat.get(g.leagueId)!.playerId} mark=${card.mark === ALL ? "all" : card.mark}`);
       // A seat you share with others is yours (seatsIn's userOf).
       const shared = card.list.progress.holders;
-      results.push(resultFrom(part, g, seasonId, events, (w) => (shared[w.seat]?.includes(user.id) ? user.id : w.id)));
+      const r = resultFrom(part, g, seasonId, events, (w) => (shared[w.seat]?.includes(user.id) ? user.id : w.id));
+      results.push(g.archived ? { ...r, archived: true } : r);
     }
     return { events, results };
   });
