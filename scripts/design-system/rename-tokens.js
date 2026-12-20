@@ -300,7 +300,7 @@ async function analyse(list) {
   return perFile;
 }
 
-function rewrite(file, skipLines) {
+function rewrite(file, skipLines, dry = false) {
   const text = fs.readFileSync(file, "utf8");
   let n = 0;
   const lines = text.split("\n");
@@ -314,7 +314,7 @@ function rewrite(file, skipLines) {
           return `text-${s}`;
         }),
   );
-  if (n) fs.writeFileSync(file, out.join("\n"));
+  if (n && !dry) fs.writeFileSync(file, out.join("\n"));
   return n;
 }
 
@@ -351,7 +351,7 @@ function rewrite(file, skipLines) {
   let renames = 0;
   for (const r of res.filter((x) => inDir(x.file))) {
     const skip = new Set(flag("force") ? [] : r.hazards.filter((h) => h.changes).map((h) => h.line));
-    const n = flag("write") ? rewrite(r.file, skip) : r.renames;
+    const n = rewrite(r.file, skip, !flag("write"));
     renames += n;
     if (n && args.includes("--verbose")) console.log(`${String(n).padStart(4)}  ${path.relative(ROOT, r.file)}`);
   }
