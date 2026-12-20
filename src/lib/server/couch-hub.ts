@@ -159,7 +159,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   const me = rows.find((r) => r.userId === userId) ?? null;
   const words = leadWords({
     lead: lead.module,
-    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null })),
+    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
     match: g.match ?? null,

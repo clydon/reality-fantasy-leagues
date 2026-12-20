@@ -7,6 +7,7 @@
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   swipe     the overview's swipe try (?wa=swipe), one card a game, the next peeking
 //   waivers-W1.. the witness's waivers page (first view and -whole)
+//   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
@@ -38,7 +39,7 @@ const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "swipe", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W15: "Weeks Won", W20: "Tribe Lineup" };
 
 const settle = (p, ms = 1200) => p.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 const draft = WORLD.state === "draft" && WORLD.draft;
@@ -144,7 +145,7 @@ const STEPS = {
   // Every tab of a witness's game page, a whole-page frame each (tabs-W1-standings.png, tabs-W1-scores.png, ...): lane 2's Standings,
   // Scores and Matchup.
   ...Object.fromEntries(
-    ["W1", "W2", "W3", "W4"].map((w) => [
+    ["W1", "W2", "W3", "W4", "W15", "W20"].map((w) => [
       `tabs-${w}`,
       {
         go: async (p, dir) => {
@@ -222,6 +223,27 @@ const STEPS = {
         go: async (p, dir) => {
           await goto(p, `${show}/waivers?game=${league(w)}`);
           await p.screenshot({ path: path.join(dir, `waivers-${w}-whole.png`), fullPage: true });
+        },
+      },
+    ])
+  ),
+  // The waivers page's first claim sheet opened (lane 2 part 3: the holders' faces and, in an exclusive game, the taken at its foot).
+  ...Object.fromEntries(
+    ["W1", "W3", "W4"].map((w) => [
+      `claim-${w}`,
+      {
+        go: async (p, dir) => {
+          await goto(p, `${show}/waivers?game=${league(w)}`);
+          if (!(await tap(p.locator("[data-swap], [data-wv-slot], [data-wv-in]").first()))) return "none";
+          await settle(p, 1500);
+          await p.screenshot({ path: path.join(dir, `claim-${w}-whole.png`), fullPage: true });
+          const foot = p.locator("[data-wv-sheet-taken]").first();
+          if (await foot.count()) {
+            await foot.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            await settle(p, 400);
+            await p.screenshot({ path: path.join(dir, `claim-${w}-taken.png`) });
+          }
+          await p.evaluate(() => scrollTo(0, 0));
         },
       },
     ])

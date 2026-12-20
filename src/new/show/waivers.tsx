@@ -566,32 +566,42 @@ function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
  * Who's free, shown rather than told (the user's third question): an exclusive game's free castaways, then the taken ones greyed with
  * their team's face on the photo's corner and "Riley's"; a shared game's free castaways with every holder's face stacked on theirs.
  */
-function FreePool({ week }: { week: WaiverWeek }) {
+/** Whoever holds a castaway, their faces stacked on the photo's corner (Who's free and the claim sheet: lane 2, the user's third
+ *  question). */
+function HolderFaces({ who }: { who: WaiverWeek["holders"][string] }) {
+  if (!who?.length) return null;
+  return (
+    <span data-wv-holders className="pointer-events-none absolute -bottom-1 -right-1 flex">
+      {who.slice(0, 3).map((h, i) => (
+        <span key={h.playerId} className={`rounded-full outline-2 outline-background ${i ? "-ml-1.5" : ""}`}>
+          <Avatar id={h.userId ?? h.playerId} name={h.name} size={20} />
+        </span>
+      ))}
+      {who.length > 3 && <small className="-ml-1 grid size-5 place-items-center rounded-full bg-secondary text-[10px] font-bold">+{who.length - 3}</small>}
+    </span>
+  );
+}
+
+/** One castaway in a pool of faces: free with their points, or taken, greyed, with whose ("Riley's"). */
+function PoolTile({ f, week, taken }: { f: WaiverFace; week: WaiverWeek; taken: boolean }) {
   const nm = useContext(CastNames);
+  const who = week.holders[f.id] ?? [];
+  return (
+    <li data-wv-pool={taken ? "taken" : "free"} className="flex w-[72px] flex-col items-center gap-1">
+      <span className="relative">
+        <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
+        <HolderFaces who={who} />
+      </span>
+      <span className={`w-full truncate text-center text-[13px] font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
+      <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} points`}</small>
+    </li>
+  );
+}
+
+function FreePool({ week }: { week: WaiverWeek }) {
   if (!week.free.length && !week.taken.length) return null;
   const MAX = 8;
-  const tile = (f: WaiverFace, taken: boolean) => {
-    const who = week.holders[f.id] ?? [];
-    return (
-      <li key={f.id} data-wv-pool={taken ? "taken" : "free"} className="flex w-[72px] flex-col items-center gap-1">
-        <span className="relative">
-          <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
-          {who.length > 0 && (
-            <span className="absolute -bottom-1 -right-1 flex">
-              {who.slice(0, 3).map((h, i) => (
-                <span key={h.playerId} className={`rounded-full outline-2 outline-background ${i ? "-ml-1.5" : ""}`}>
-                  <Avatar id={h.userId ?? h.playerId} name={h.name} size={20} />
-                </span>
-              ))}
-              {who.length > 3 && <small className="-ml-1 grid size-5 place-items-center rounded-full bg-secondary text-[10px] font-bold">+{who.length - 3}</small>}
-            </span>
-          )}
-        </span>
-        <span className={`w-full truncate text-center text-[13px] font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
-        <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} pts`}</small>
-      </li>
-    );
-  };
+  const tile = (f: WaiverFace, taken: boolean) => <PoolTile key={f.id} f={f} week={week} taken={taken} />;
   return (
     <section data-wv-free-pool={week.shared ? "shared" : "exclusive"} className="mt-[22px] px-4">
       <SectionHead title="Who's free" aside={week.shared ? "Anyone can have anyone" : "One team each"} flush />
@@ -841,7 +851,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const max = Math.max(1, ...team.flatMap((f) => pts.weeks(f.name).map((v) => v ?? 0)));
   const anyPoints = team.some((f) => pts.weeks(f.name).some((v) => (v ?? 0) !== 0));
   const bars = (f: WaiverFace) => (anyPoints ? <WeekBars values={pts.weeks(f.name)} max={max} /> : null);
-  const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} pts`].filter(Boolean).join(" · ");
+  const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} points`].filter(Boolean).join(" · ");
   // The game page's words (round e3r check: two phrasings of one promise).
   const fallback = week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? ${week.replace.filter((id) => !(spots.get(id) ?? []).length).length > 1 ? "The spots stay empty." : "The spot stays empty."}`;
 
@@ -1160,7 +1170,7 @@ function PickSheet({
     const c = byName.get(f.name);
     return stat === "points" ? (c?.points ?? f.points) : (c?.counts[stat] ?? 0);
   };
-  const unit = stat === "points" ? "pts" : (d?.stats.find((s) => s.key === stat)?.unit ?? "");
+  const unit = stat === "points" ? "points" : (d?.stats.find((s) => s.key === stat)?.unit ?? "");
   const pool = week.free.filter((f) => !taken.includes(f.id));
   const groups = [...new Set(pool.map((f) => f.group?.name).filter((g): g is string => !!g))].sort();
   const rows = pool.filter((f) => group === "all" || f.group?.name === group).sort((a, b) => value(b) - value(a) || b.points - a.points);
@@ -1270,6 +1280,8 @@ function PickSheet({
                     className="nd-press absolute inset-y-0 left-10 my-auto size-11 rounded-[3px]"
                   >
                     <Face src={f.photo} name={f.name} className="size-11 rounded-[3px]" />
+                    {/* Who else has them (a shared game: anyone can have anyone), as Who's free shows it. */}
+                    <HolderFaces who={week.holders[f.id] ?? []} />
                   </button>
                 </li>
               );
@@ -1282,6 +1294,18 @@ function PickSheet({
               Show everyone
             </button>
           </p>
+        )}
+        {/* An exclusive game's taken castaways at the list's foot, greyed with whose (one team each: lane 2, the user's third question). */}
+        {!week.shared && week.taken.length > 0 && (
+          <div data-wv-sheet-taken className="mt-3">
+            <p className="type-label mb-2 text-muted-foreground">Taken · one team each</p>
+            <ul className="flex flex-wrap gap-x-1.5 gap-y-3">
+              {week.taken.slice(0, 8).map((f) => (
+                <PoolTile key={f.id} f={f} week={week} taken />
+              ))}
+            </ul>
+            {week.taken.length > 8 && <p className="mt-2 text-[13px] text-muted-foreground">+{week.taken.length - 8} more taken</p>}
+          </div>
         )}
         {!week.shared && (
           <button
@@ -1392,7 +1416,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                   <span className="min-w-0 flex-1">
                     <b className="block text-[15px]">{f.name}</b>
                     <small className="block text-[13px] text-muted-foreground">
-                      {[role(f.name), f.group?.name, `${f.points} pts`].filter(Boolean).join(" · ")}
+                      {[role(f.name), f.group?.name, `${f.points} points`].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                   {can && (
@@ -1415,7 +1439,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                   <Face src={f.photo} name={f.name} out={f.out != null} className="size-10 flex-none rounded-[3px]" />
                   <span className="min-w-0 flex-1">
                     <b className="block text-[15px]">{f.name}</b>
-                    <small className="block text-[13px] text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} pts`}</small>
+                    <small className="block text-[13px] text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} points`}</small>
                   </span>
                 </button>
               </li>

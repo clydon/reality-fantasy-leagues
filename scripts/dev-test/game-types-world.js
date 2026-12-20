@@ -11,6 +11,9 @@
 //   final     results through Ep 12 of 13: the finale next
 //   end       results through Ep 13: the winner crowned, everyone but sam revealed it
 //   archived  the end, every game archived (settings.archivedAt)
+// --pairwise (lane 2, its tier-3 witnesses, shot on the page and Tonight at mid-season): W15 Weeks Won (a lineup won by episodes won;
+// objectives' card needs moments the fixture's picks don't score: a gap, BACKLOG) and W20 Tribe Lineup (Lineup League's lineup with a slot a tribe, a captain counted ×2, double
+// points on Ep 6 and two couch teams). Off by default, so the other frames keep the four witnesses they were taken with.
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -20,6 +23,12 @@
 //   node scripts/dev-test/game-types-world.js down
 //   const w = require("./game-types-world"); const info = await w.up(pool, { state: "final" }); ... await w.down(pool);
 //
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js notices
+//
+// `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
+// results is put one episode back and reveals it again through the reveal route (POST /api/seasons/<id>/reveal), so the finale's
+// "Finale next in Lineup League" (the final state) and the end's "You won Lineup League" (the end state) land in their bell as they
+// would. Needs the world up and the app at BASE; zt people only.
 // Writes { state, held, couchId, seasonId, leagues: { W1, W2, W3 }, users, people: { you, watcher, behind }, urls } to --out for the
 // shots. Sign in as zt_nd_<who> (zt_dr_<who> in the draft state), password zt-pass-12345. One check at a time on the zt_nd couch.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -34,7 +43,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h" };
+const WITNESS = { W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W15: "zt-nd-weeks", W20: "zt-nd-tribes" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -43,7 +52,7 @@ async function setState(pool, id, edit) {
   await pool.query("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
 }
 
-async function up(pool, { state = "mid", held = false, art = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -57,6 +66,27 @@ async function up(pool, { state = "mid", held = false, art = false } = {}) {
     await setState(pool, leagues.W4, (s) => {
       const problems = S.setGame(s, { ...S.gameOf(s), rank: { by: "matchups", odd: "bye", playoffs: { teams: 4 } } }, {});
       if (problems.length) throw new Error(`W4's head to head: ${JSON.stringify(problems)}`);
+    });
+  }
+  if (pairwise && state !== "draft") {
+    const lineup = (await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state;
+    const points = S.gameOf(S.migrateLeagueState(lineup)).score.points;
+    [leagues.W15, leagues.W20] = await nf.moreGames(pool, [
+      { slug: "zt-nd-weeks", name: "Weeks Won", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+      { slug: "zt-nd-tribes", name: "Tribe Lineup", type: "active-roster", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
+    ]);
+    // W15: a lineup won by the most episodes won.
+    await setState(pool, leagues.W15, (s) => {
+      const problems = S.setGame(s, { ...S.gameOf(s), score: { by: "moments", points }, rank: { by: "weeks" } }, {});
+      if (problems.length) throw new Error(`W15: ${JSON.stringify(problems)}`);
+    });
+    // W20: a slot a tribe, a captain ×2 (each seat's first starter, named in Ep 1 and carried), double points on Ep 6, two teams.
+    await setState(pool, leagues.W20, (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, get: { ...g.get, groups: { slots: 1 } }, score: { ...g.score, captain: { times: 2 }, times: [{ times: 2, episode: through + 1 }] }, rank: { by: "total", teams: { of: 2 } } }, {});
+      if (problems.length) throw new Error(`W20: ${JSON.stringify(problems)}`);
+      const first = [...s.episodes].sort((a, b) => a.number - b.number)[0];
+      first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
     });
   }
   // casey: on the couch, in none of its games (a watcher), watched as far as the others.
@@ -116,13 +146,37 @@ async function up(pool, { state = "mid", held = false, art = false } = {}) {
   };
 }
 
+/** The bell's real lines for the world (see the header): each player at the latest results reveals it again through the app. */
+async function notices(pool, world) {
+  const { api } = require("./browser");
+  const n = world.through;
+  const ids = Object.values(world.leagues);
+  for (const who of ["alex", "riley", "jordan", "sam"]) {
+    const userId = world.users[who];
+    const { rows } = await pool.query("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [userId, world.seasonId]);
+    if ((rows[0]?.seen_through ?? 0) < n) continue;
+    await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [userId, world.seasonId, n - 1]);
+    await pool.query("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = ANY($2::uuid[]) AND results_seen_through >= $3", [userId, ids, n - 1]);
+    const a = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345" });
+    const r = await a.call("POST", `/api/seasons/${world.seasonId}/reveal`, { episode: n, couch: world.couchId });
+    if (r.status !== 200) throw new Error(`${who}'s reveal of Ep ${n}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+  }
+  // The notices are written after the answer (next/server's after): give them a moment.
+  await new Promise((ok) => setTimeout(ok, 3000));
+  const { rows } = await pool.query(
+    `SELECT u.username, n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE u.id = ANY($1::text[]) AND n.created_at > now() - interval '2 minutes' ORDER BY u.username`,
+    [Object.values(world.users)]
+  ).catch(() => ({ rows: [] }));
+  return rows;
+}
+
 async function down(pool) {
   await rp.down(pool).catch(() => {});
   await require("./draft-fixture").down(pool).catch(() => {});
   await nf.down(pool);
 }
 
-module.exports = { up, down, STATES, WITNESS };
+module.exports = { up, down, notices, STATES, WITNESS };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("game-types-world runs against a local database only");
@@ -132,12 +186,15 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise") });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       const save = { ...w, login: undefined };
       fs.writeFileSync(out, JSON.stringify(save, null, 2));
       console.log(`[game-types] ${w.state}${w.held ? " (held)" : ""} up: results through Ep ${w.through}; sign in as zt_nd_alex (in all three), zt_nd_casey (a watcher), zt_nd_sam (behind); ${out}`);
+    } else if (cmd === "notices") {
+      const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+      for (const r of await notices(pool, world)) console.log(`[game-types] ${r.username}: ${r.title} / ${r.body}`);
     } else if (cmd === "down") {
       await down(pool);
       console.log("[game-types] down");

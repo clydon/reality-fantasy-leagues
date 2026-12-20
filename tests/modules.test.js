@@ -173,3 +173,22 @@ test("a game's end leads its push with the news, the game named once (l1-views-s
   assert.equal(M.leadOfFlags({ pool: true }), "streak");
   assert.equal(M.leadOfFlags({}), "points-race");
 });
+
+test("couch teams speak of your team, never a teammate as the one to beat; the finale's notice leads with it (lane 2 part 3)", () => {
+  const side = (id, points) => ({ id, points });
+  const seats = [
+    { name: "Jordan", place: 1, value: 29.5, you: false, side: side("a", 58) },
+    { name: "Alex", place: 1, value: 28.5, you: true, side: side("a", 58) },
+    { name: "Riley", place: 3, value: 28.5, you: false, side: side("b", 57) },
+    { name: "Sam", place: 3, value: 28.5, you: false, side: side("b", 57) },
+  ];
+  const w = M.leadWords({ lead: "teams", seats });
+  assert.equal(w.line, "1st with Jordan · 1 point ahead of Riley and Sam");
+  assert.equal(w.chip, "1st");
+  assert.equal(w.fact, "1 point ahead of Riley and Sam");
+  const them = M.leadWords({ lead: "teams", seats: seats.map((s) => ({ ...s, you: s.name === "Sam" })) });
+  assert.equal(them.line, "3rd with Riley · 1 point behind Jordan and Alex");
+  // A read without the teams: the people's own race, as before.
+  assert.equal(M.leadWords({ lead: "teams", seats: seats.map(({ side, ...s }) => s) }).line, "Tied 1st · 1 point behind Jordan");
+  assert.deepEqual(M.finaleNotice("Lineup League", "2nd · 2 points behind Jordan"), { title: "Finale next in Lineup League", body: "2nd · 2 points behind Jordan" });
+});

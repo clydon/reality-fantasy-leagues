@@ -45,6 +45,8 @@ function standingOf(
   // Step A11 part 5: teams of players: each member's place is their team's (every one of them shares it), and a team is one in the
   // field (couch-standings.ts fieldOf: the rows' `side`); someone on no team after every team, in the table's order.
   const table = tableOf(view, playerId ?? "", userOf, calls?.right);
+  // A game won by episodes won: each seat's count (its glance's number; the table's total is its points).
+  const weeksWon = StateLogic.gameOf(view).rank.by === "weeks" ? new Map(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
   const teamsGame = StateLogic.TeamLogic.on(view);
   const teamPlaces = teamsGame ? Math.max(0, ...table.map((r) => r.side?.place ?? 0)) : 0;
   let lone = 0;
@@ -57,7 +59,8 @@ function standingOf(
     ...(pool ? { best: r.total, streak: r.week ?? 0 } : {}),
     called: called.get(r.playerId) ?? 0,
     seat: r.playerId,
-    ...(r.side ? { side: r.side.id } : {}),
+    ...(r.side ? { side: r.side.id, sidePoints: r.side.points } : {}),
+    ...(weeksWon ? { weeks: weeksWon.get(r.playerId) ?? 0 } : {}),
     // A game's words at a glance (the Games sheet's row: modules.ts leadWords).
     ...(r.outAt != null || r.lives === 0 ? { out: true } : {}),
     ...(r.lives !== undefined ? { lives: r.lives ?? null } : {}),

@@ -258,6 +258,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const unitPair: [string, string] =
     design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   const amount = (n: number) => (design.value === "worth" || design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
+  const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
   const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
   const outIds = new Set(g.twists?.out ?? []);
 
@@ -322,7 +324,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const second = byPlace.find((p) => p !== leader && p.value < leader.value);
       standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
       // A streak's bare number reads oddly ("lead · on 5"): it says what it is (piece 6's cold read).
-      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${amount(leader.value - second.value)}` : "";
+      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${gapOf(leader.value - second.value)}` : "";
     }
   } else if (design.goal === "line") {
     if (you.out) {
@@ -359,7 +361,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     if (!a) {
       const b = below(you);
       standing = ties.length ? "Tied 1st" : "1st";
-      goal = ties.length ? `with ${ties.map(nameOf).join(", ")}` : b ? `${amount(you.value - b.value)} ahead of ${b.first}` : "";
+      goal = ties.length ? `with ${ties.map(nameOf).join(", ")}` : b ? `${gapOf(you.value - b.value)} ahead of ${b.first}` : "";
     } else {
       standing = ties.length ? `Tied ${ord(you.place)}` : ord(you.place);
       const reach = outlastReachOf(g, you.value);
@@ -370,7 +372,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
           ? reach.stillIn === 0 && reach.call > 0
             ? `can't catch ${a.first} · the call is your last ${amount(reach.call)}`
             : `can't catch ${a.first}`
-          : `${amount(a.value - you.value)} behind ${a.first}`;
+          : `${gapOf(a.value - you.value)} behind ${a.first}`;
     }
   }
 
@@ -566,6 +568,8 @@ export interface Play {
   id: string;
   pts: number;
   why: string[];
+  /** What its points were multiplied by (a captain's, the episode's double points: "+9 (×2)"); absent at 1. */
+  times?: number;
 }
 export interface PlayRow {
   person: GPerson;
@@ -587,7 +591,8 @@ export function castPointsOf(g: GameView, id: string, ep: number): number {
 export function playsOf(gl: GlanceM, g: GameView, ep: number): PlayRow[] {
   return gl.field.map((p) => {
     const wk = p.row.weeks.find((w) => w.episode === ep);
-    let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why })) ?? [];
+    const timesOf = (id: string) => (wk?.captain?.id === id ? wk.captain.times : 1) * (wk?.times ?? 1);
+    let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why, ...(timesOf(s.id) !== 1 ? { times: timesOf(s.id) } : {}) })) ?? [];
     if (!plays.length && p.picks.length) plays = p.picks.filter((x) => x.episode === ep && x.castawayId).map((x) => ({ id: x.castawayId!, pts: castPointsOf(g, x.castawayId!, ep), why: [] }));
     const sq = g.plays.rows[p.playerId]?.find((s) => s.episode === ep);
     const total = wk?.total ?? sq?.points ?? plays.reduce((s, x) => s + x.pts, 0);

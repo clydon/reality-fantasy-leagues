@@ -116,6 +116,8 @@ export interface LineupWeek {
   bench: { id: string; points: number }[];
   /** Round 5 (B2): the captain that episode (one of `started`, their points already multiplied) and by how much; absent without one. */
   captain?: { id: string; times: number } | null;
+  /** Lane 2 (l2-shape.md §G): the episode's own multiplier (double points), every line already multiplied by it; absent at 1. */
+  times?: number;
   /** Round 5 (B2): each group slot that episode (get.groups): its group's name, its people, how it stood and what it scored (why
    *  nothing, when it didn't). Absent in a game without slots. */
   slots?: { slot: number; status: "held" | "void" | "dropped" | "waiting" | "empty"; group: string | null; members: string[]; points: number; why: string[] }[];
@@ -896,6 +898,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };
+      if (b.times !== 1) week.times = b.times;
       if (b.slots.length) week.slots = b.slots.map((x) => ({ slot: x.slot, status: x.status, group: x.group, members: x.members.map((c) => c.id), points: x.points, why: x.why }));
       return week;
     });

@@ -402,10 +402,17 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     bold =
       // Lane 2 (l2-shape.md §A, §D): a points race's plate is the lead's line, "Tied 2nd · 1 point behind Jordan" (the total is
       // Standings' and the race's: with it the plate wrapped at 390); head to head's "5th · Riley next · 0 wins, 2 losses, 2 ties".
-      v === "record" || v === "total"
-        ? place(you)
+      // In the playoffs the round says it ("Final · Jordan next"), out of them "Out of the playoffs" (glance.ts's standing).
+      v === "record" && /^(Out of|Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)
+        ? gl.standing
+        : v === "record" || v === "total"
+          ? place(you)
         : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : plural(you.value, "point")}`;
     rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ") : gl.goal;
+    // Couch teams (lane 2 part 3, W20): your place is your team's, so the plate names your teammates and the team to catch, never a
+    // teammate as the one to beat ("1st with Jordan · 1 point ahead of Riley and Sam").
+    const tw = teamWords(wg, gl, you.playerId);
+    if (tw) [bold, rest] = [tw.bold, tw.rest];
     // A tie names who you're tied with once, in the place itself: "Tied 1st with Riley and Sam · best streak 5".
     const tiedWith = /^tied with (.+)$/i.exec(rest);
     if (you.tied && v !== "record" && tiedWith) {
@@ -1354,6 +1361,10 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
   const rows = playsOf(gl, wg, ep);
   const order = [...rows].sort((a, b) => Number(b.played) - Number(a.played) || b.total - a.total);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
+  // The one start the episode's line names ("Only you started Jenna"), so your why doesn't say it twice.
+  const awards = awardsOf(wg, rows);
+  const lonely = awards.find((a) => a.tag === "Only one" && a.text.startsWith("Only you "));
+  const lone = lonely ? (rows.find((x) => x.person.you)?.plays.find((y) => lonely.text.includes(` ${firstName(castOf(y.id)?.name)} `))?.id ?? null) : null;
   const places: number[] = [];
   for (let i = 0; i < order.length; i++) places.push(i > 0 && order[i].total === order[i - 1].total ? places[i - 1] : i + 1);
   return (
@@ -1363,7 +1374,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
       {/* Weeks won: the night's best is who won the episode. */}
       {/* One tag, the one the rows can't say (piece 6, games-intent.md §4): the night's best is the top row and your bench is in your row. */}
       <Awards
-        list={awardsOf(wg, rows)
+        list={awards
           .map((a, i) => (i === 0 && gl.design.value === "weeks" ? { ...a, tag: `Won ${epName(show.words, ep, "short")}` } : a))
           .filter((a) => a.tag !== "The night" && a.tag !== "Left on your bench")
           // "Only Sam started Jenna · +4.5": one sentence, no tag (the cold read: "ONLY ONE" was a riddle).
@@ -1408,12 +1419,16 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               {r.played && !compact && (
                 <div className="col-[2/-1] mt-1.5 text-[13px] text-muted-foreground" data-box-why>
                   {/* Why, for a starter who scored; who scored on your bench (piece 6: the zeros are the faces' own 0s above). */}
+                  {/* Lane 2 (l2-shape.md §G): a multiplied line says by how much ("Jelly +9 (×2)"); a start nobody else made that
+                      paid, "only you", where the episode's line above doesn't already say it. */}
                   {r.plays.filter((x) => x.pts !== 0).map((x) => (
                     <p key={x.id} className="my-0.5">
                       <b className="text-foreground">
                         {firstName(castOf(x.id)?.name)} {signed(x.pts)}
+                        {x.times ? ` (×${num(x.times)})` : ""}
                       </b>{" "}
                       {x.why.join(", ")}
+                      {x.pts > 0 && lone !== x.id && rows.every((o) => o === r || !o.plays.some((y) => y.id === x.id)) ? " · only you" : ""}
                     </p>
                   ))}
                   {/* "Ori +2 on your bench": the cold read asked whether "Bench · Ori +2" counted. */}
@@ -1440,20 +1455,20 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
 }
 
 /** A lineup row's line (lane 2, l2-shape.md §C; the catalog's `player-scoring` G): the season's points, then the last episode's split by
- *  its sign in this game ("7.5 points · Ep 5 +4 −1"), the for in green and the against in Ember. */
+ *  its sign in this game, in Standings' and Your season's grammar with a sign on every row ("7.5 points · +4 −1 Ep 5", "+0 Ep 5": lane 2
+ *  part 3, the main session's note), the for in green and the against in Ember. */
 function SplitLine({ total, weeks, words }: { total: number; weeks: ReturnType<typeof scoringWeeks>; words: ShowData["words"] }) {
   const last = weeks?.at(-1) ?? null;
   return (
     <span data-split>
       {plural(total, "point")}
-      {last && last.plus <= 0 && last.minus >= 0 && ` · nothing in ${epName(words, last.episode, "short")}`}
+      {last && last.plus <= 0 && last.minus >= 0 && ` · +0 ${epName(words, last.episode, "short")}`}
       {last && (last.plus > 0 || last.minus < 0) && (
         <>
           {" · "}
-          {epName(words, last.episode, "short")}{" "}
           {last.plus > 0 && <b className="font-semibold text-good">+{num(last.plus)}</b>}
           {last.plus > 0 && last.minus < 0 && " "}
-          {last.minus < 0 && <b className="font-semibold text-chart-1">−{num(-last.minus)}</b>}
+          {last.minus < 0 && <b className="font-semibold text-chart-1">−{num(-last.minus)}</b>} {epName(words, last.episode, "short")}
         </>
       )}
     </span>
@@ -2009,6 +2024,58 @@ function CouchTab({ show, wg }: LeagueProps & { gl: GlanceM }) {
 
 // ---------- Standings ----------
 
+/** Couch teams in names (lane 2 part 3): your team's place with your teammates, then the gap to the team behind or ahead. */
+function teamWords(wg: GameView, gl: GlanceM, me: string): { bold: string; rest: string } | null {
+  const T = wg.teams;
+  const mine = T?.set ? T.teams.find((t) => t.members.includes(me)) : null;
+  if (!T || !mine || T.teams.length < 2) return null;
+  const first = (id: string) => (id === me ? "you" : (gl.field.find((x) => x.playerId === id)?.first ?? "someone"));
+  const names = (t: { members: string[] }) => andWords(t.members.map(first));
+  const mates = mine.members.filter((id) => id !== me);
+  const tied = T.teams.some((t) => t !== mine && t.place === mine.place);
+  const bold = `${tied ? "Tied " : ""}${ord(mine.place)}${mates.length ? ` with ${andWords(mates.map(first))}` : ""}`;
+  const ahead = T.teams.filter((t) => t.place < mine.place).sort((a, b) => b.place - a.place)[0];
+  const behind = T.teams.filter((t) => t.place > mine.place).sort((a, b) => a.place - b.place)[0];
+  const gap = (n: number) => plural(Math.round(Math.abs(n) * 10) / 10, "point");
+  const rest = ahead ? `${gap(ahead.points - mine.points)} behind ${names(ahead)}` : behind ? `${gap(mine.points - behind.points)} ahead of ${names(behind)}` : "";
+  return { bold, rest };
+}
+const andWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** Couch teams' totals (lane 2 part 3, W20; the catalog's `teams`): a row a team, its people's faces together, their names and the
+ *  team's points, yours with the white rule. Above the people's own ladder, which still ranks everyone by their own points. */
+function TeamsStanding({ wg, gl }: { wg: GameView; gl: GlanceM }) {
+  const T = wg.teams;
+  if (!T?.set || T.teams.length < 2) return null;
+  const me = gl.you?.playerId ?? null;
+  const person = (id: string) => gl.field.find((x) => x.playerId === id) ?? null;
+  return (
+    <section data-teams-standing aria-label="Teams" className="rounded-[4px] bg-card">
+      <p className="type-label px-3.5 pb-1 pt-3 text-muted-foreground">{T.score === "mean" ? "Teams · average points" : "Teams · points together"}</p>
+      {[...T.teams].sort((a, b) => a.place - b.place).map((t) => {
+        const yours = !!me && t.members.includes(me);
+        return (
+          <div key={t.id} data-team-row={yours ? "you" : t.id} className={`grid grid-cols-[22px_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border px-3.5 py-2.5 ${yours ? "shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_75%)]" : ""}`}>
+            <span className={`type-num text-center text-[20px] ${yours ? "text-foreground" : "text-muted-foreground"}`}>{t.place}</span>
+            <span className="flex">
+              {t.members.map((id, i) => {
+                const x = person(id);
+                return (
+                  <span key={id} className={i ? "-ml-2.5" : ""}>
+                    <PersonTile id={x?.userId ?? id} name={x?.name ?? ""} size={30} you={id === me} bot={x?.bot} />
+                  </span>
+                );
+              })}
+            </span>
+            <b className="min-w-0 truncate text-[15.5px]">{andWords([...t.members].sort((a, b) => Number(b === me) - Number(a === me)).map((id) => (id === me ? "You" : (person(id)?.first ?? "someone"))))}</b>
+            <b className="type-num text-[22px] leading-none">{num(t.points)}</b>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the end card (lane 1 part 5): no line repeating who won or your finish. */ atEnd?: boolean }) {
   const { show, g, wg, wm, gl, drill } = p;
   const opp = gl.now.opponent ? gl.field.find((x) => x.first === gl.now.opponent) : null;
@@ -2097,6 +2164,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
         </p>
       ) : // Where you stand and the nearest goal are the plate's, right above (games-intent.md §4: no tab repeats it).
       null}
+      {scored && <TeamsStanding wg={wg} gl={gl} />}
       {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && !(pool && (solo || !scored)) && <Ladder {...p} gl={gl} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
       <BountyPanel wg={wg} gl={gl} />
@@ -2337,10 +2405,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         )}
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0">
-            <span className="flex min-w-0 items-center gap-2">
-              {toneOf && <RaceSwatch tone={toneOf(lineId)} />}
-              <b className="block truncate text-[16px]">{x.you ? "You" : x.first}</b>
-            </span>
+            <b className="block truncate text-[16px]">{x.you ? "You" : x.first}</b>
             <small data-best={pool?.by.get(x.playerId)?.best} className="block truncate text-[12.5px] text-muted-foreground">{sub(x)}</small>
           </span>
           {chip}
@@ -2355,7 +2420,11 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
               <Tally items={poolTally(pool.by.get(x.playerId)!, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
             )
           ) : (
-            <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+            // The row's run of its line by its total (lane 2 part 3, as the sports lane's: before the name it read as a dash).
+            <span className="inline-flex items-center gap-2">
+              {toneOf && <RaceSwatch tone={toneOf(lineId)} />}
+              <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+            </span>
           )}
         </span>
         {w != null && lo < 0 ? (

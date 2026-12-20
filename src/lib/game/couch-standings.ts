@@ -30,6 +30,10 @@ export interface StandingRow {
   /** A11 part 5: the team of players the row's seat plays for. Its members are one team in the field (fieldOf), each credited with
    *  the team's place, and never in each other's head to head (they played on the same side). */
   side?: string;
+  /** Its team's points (lane 2 part 3: the glance's "1 point ahead of Riley and Sam"); absent on a card made before it was kept. */
+  sidePoints?: number;
+  /** A game won by episodes won: how many the seat has won (lane 2 part 3: the glance said its points as weeks); absent otherwise. */
+  weeks?: number;
   /** For a game's words at a glance (modules.ts leadWords: the Games sheet's row): out of a pool or a race, a pool's lives left, head
    *  to head's record. Absent on a card made before they were kept. */
   out?: boolean;

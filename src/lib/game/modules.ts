@@ -212,6 +212,8 @@ export interface Seat {
   /** A pool's lives left; null without lives. */
   lives?: number | null;
   record?: { wins: number; losses: number; ties: number } | null;
+  /** Couch teams: the seat's team and its points (its place is the team's); absent in any other game. */
+  side?: { id: string; points: number } | null;
 }
 
 export interface LeadIn {
@@ -230,6 +232,8 @@ export interface LeadIn {
   coop?: { lives: number; result?: "won" | "lost" | null } | null;
   /** A bingo game's values are lines; a bank's are its own number. */
   unit?: "points" | "lines" | "worth";
+  /** The show's word for an episode, one and many (a game won by episodes won says it): "episode", "episodes" when left out. */
+  parts?: [string, string];
 }
 
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
@@ -245,6 +249,7 @@ export function matchLastWords(m: MatchIn | null | undefined): string | null {
   return l.round ? `${l.round} · ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;
 }
 
+const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 const n1 = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 const first = (s: string) => String(s ?? "").split(" ")[0];
@@ -407,10 +412,17 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${pts(left(you))} to the finish`, chip: `${n1(left(you))} to go`, watcher };
     }
     case "weeks-won": {
-      const wk = (n: number) => `${n1(n)} ${n === 1 ? "week" : "weeks"} won`;
+      // Lane 2 part 3 (W15): in the show's word, as the plate says it ("3 episodes won"), the gap a bare count ("1 behind Jordan"); the
+      // chip is the place, as every lead's.
+      const part = x.parts ?? ["episode", "episodes"];
+      const wk = (n: number) => `${n1(n)} ${n === 1 ? part[0] : part[1]} won`;
       const watcher = leader ? `${leads(leader)} · ${wk(leader.value)}` : leads(null);
       if (!you) return { line: watcher, chip: "", watcher };
-      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, chip: `${n1(you.value)} ${you.value === 1 ? "week" : "weeks"}`, watcher };
+      const up = next(you);
+      const gap = up ? `${n1(up.value - you.value)} behind ${first(up.name)}` : null;
+      const line = [`${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, gap].filter(Boolean).join(" · ");
+      const both = [wk(you.value), gap].filter(Boolean).join(" · ");
+      return { line, chip: chipPlace(you), watcher, fact: cap1(both.length <= FACT_ROOM ? both : wk(you.value)) };
     }
     case "worth": {
       const w = (n: number) => `worth ${n1(n)}`;
@@ -418,8 +430,37 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       if (!you) return { line: watcher, chip: "", watcher };
       return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${w(you.value)}`, chip: chipPlace(you), watcher };
     }
+    case "teams": {
+      // Couch teams (lane 2 part 3, W20): your place is your team's, so the gap is to the other team, never a teammate:
+      // "1st with Jordan · 1 point ahead of Riley and Sam".
+      const sides = new Map<string, { points: number; place: number; names: string[]; you: boolean }>();
+      for (const s of seats) {
+        if (!s.side) continue;
+        const t = sides.get(s.side.id) ?? { points: s.side.points, place: s.place, names: [], you: false };
+        t.names.push(s.you ? "you" : first(s.name));
+        t.you ||= s.you;
+        sides.set(s.side.id, t);
+      }
+      // A read that doesn't carry the teams (a card kept before them, the watch along's): the people's own race, as before.
+      if (!sides.size) return you ? { line: placeGap(you, pts), chip: chipPlace(you), watcher: watcherGap(pts), fact: gapFact(you, pts) } : { line: watcherGap(pts), chip: "", watcher: watcherGap(pts) };
+      const teams = [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points);
+      const mine = teams.find((t) => t.you) ?? null;
+      const top = teams[0] ?? null;
+      const name = (t: { names: string[] }) => andList(t.names);
+      const watcher = !top ? leads(null) : teams[1] && teams[1].points < top.points ? `${name(top).replace(/^./, (c) => c.toUpperCase())} lead · ${pts(top.points - teams[1].points)} ahead` : `${name(top).replace(/^./, (c) => c.toUpperCase())} lead`;
+      if (!you || !mine) return { line: watcher, chip: you ? chipPlace(you) : "", watcher };
+      const tied = teams.some((t) => t !== mine && t.place === mine.place);
+      const mates = mine.names.filter((n) => n !== "you");
+      const ahead = teams.filter((t) => t.place < mine.place).at(-1) ?? null;
+      const behind = teams.find((t) => t.place > mine.place) ?? null;
+      const gap = ahead ? `${pts(ahead.points - mine.points)} behind ${name(ahead)}` : behind ? `${pts(mine.points - behind.points)} ahead of ${name(behind)}` : "";
+      const head = `${placeWords(mine.place, tied)}${mates.length ? ` with ${andList(mates)}` : ""}`;
+      const line = gap ? `${head} · ${gap}` : head;
+      const fact = gap && gap.length <= FACT_ROOM ? gap.charAt(0).toUpperCase() + gap.slice(1) : mates.length ? `With ${andList(mates)}` : gap;
+      return { line, chip: ordinal(mine.place), watcher, fact };
+    }
     default: {
-      // A points race, and every lead that ranks by a total (objectives, stages' overall, teams, categories' roto).
+      // A points race, and every lead that ranks by a total (objectives, stages' overall, categories' roto).
       const watcher = watcherGap(pts);
       if (!you) return { line: watcher, chip: "", watcher };
       return { line: placeGap(you, pts), chip: chipPlace(you), watcher, fact: gapFact(you, pts) };
@@ -517,6 +558,12 @@ export function endNotice(game: string, winners: string[], you: { place: number;
   return { title, body: you ? `You were ${placeWords(you.place, you.tied).toLowerCase()} · final results` : "Final results" };
 }
 
+/** The finale next as a push and a bell line (l2-shape.md §F; the lock screen cuts a title after a dozen letters, so the news leads):
+ *  "Finale next in Lineup League" / "2nd · 2 points behind Jordan"; head to head's "Final · Jordan next". */
+export function finaleNotice(game: string, line: string): { title: string; body: string } {
+  return { title: `Finale next in ${game}`, body: line };
+}
+
 /** Before your reveal, nothing spoils: the bell, the push and Home say only this (the catalog's rule `held`). "Ep 6" at the glance
  *  size (the user's answer, 2026-12-19). */
 export function heldWords(episode: number, games: number): string {
@@ -529,10 +576,13 @@ export const firstNight = (seats: Pick<Seat, "value">[]) => seats.length > 0 && 
 // ---------- from today's reads ----------
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
-export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now">, g: Pick<GameView, "page" | "matchups" | "coop" | "table">): LeadWords {
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now">, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams">>): LeadWords {
   return leadWords({
     lead: leadOf(g.page),
-    seats: gl.field.map((p) => ({ name: p.name, place: p.place, value: p.value, you: p.you, out: p.out, lives: p.lives, record: p.record })),
+    seats: gl.field.map((p) => {
+      const side = g.teams?.set ? g.teams.teams.find((t) => t.members.includes(p.playerId)) : null;
+      return { name: p.name, place: p.place, value: p.value, you: p.you, out: p.out, lives: p.lives, record: p.record, side: side ? { id: side.id, points: side.points } : null };
+    }),
     raceTo: g.page.facts.raceTo,
     next: gl.now.opponent,
     result: g.matchups?.last?.result ?? null,
