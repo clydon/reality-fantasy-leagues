@@ -523,7 +523,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past; one
   // that's over stays with its result until it's archived.
   const over = (g: JoinGame) => !!g.ended || !!g.played;
-  const fresh = (g: JoinGame) => over(g) || !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
+  const fresh = (g: JoinGame) => over(g) || !!g.days || !g.kickoff || Date.parse(g.kickoff) > now - 1.6 * DAY_MS;
   const sportLonger = mine.filter((g) => g.sport && !g.event && fresh(g));
   const byEvent = new Map<string, JoinGame[]>();
   for (const g of mine.filter((x) => x.sport && x.event && fresh(x))) byEvent.set(g.event!, [...(byEvent.get(g.event!) ?? []), g]);

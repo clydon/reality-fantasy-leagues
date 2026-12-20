@@ -3542,6 +3542,24 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 24: S8 a tennis bracket
+
+Shaped in the session (Intent, PFD and impeccable shape over the before frames; the brief's assumptions marked, no one to interview in
+the loop), one critique and its batch; the story https://claude.ai/artifact/5pHnBvcprHgKdyyCr7ZuNS.
+
+- **Your winner first, then how you've done** (the catalog's grandma line: "is your winner still in"): the glance is "Zverev alive · 41
+  of 56 right", "Zverev out · ...", "Zverev won it · ..."; held, "Your champion: Zverev · results hidden" (your own pick spoils nothing).
+- **The page says it once:** the plate under You is the tally ("80 of 118 right"; held "4 playing · results hidden"; over, the place),
+  the card names your champion. The critique cut a row of round chips for the champion's path: it read as the round switcher below it,
+  twice; the path is said in words ("Still in · into the round of 16", "Out in the round of 64 to Khachanov").
+- **Every round through one switcher, not a tree:** ESPN lists a draw by time, not by its positions, so later pairings aren't known until
+  played. Each round shows its listed matches (the winner bold, your pick underlined as yours, struck once out) and your picks not in
+  a listed match; it opens on the round on.
+- **Show the score is the held page's one yellow** (there's no other move on a locked bracket); it asks first, as every sports Show does.
+- **Points say "so far"** while the event runs, since the standings count a bracket at its final.
+- **Named by its kind and event:** "Bracket · US Open", titled "Bracket", the question and its worth under it ("double each round after").
+- **The watch along has nothing for a bracket** because tennis has no live view of an event's matches; that stays a gap for the plan.
+
 ## 2026-12-20 · Lane 6 (sports), part 23: S7 Pick a few on the watch along, the Games sheet, the bell; one yellow; numbers
 
 - **A player is surname and number on the page too** (the main session, 5:40 PM: athlete-last-name-number): the draft's and Pick a few's

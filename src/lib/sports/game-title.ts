@@ -23,6 +23,8 @@ export interface SportsTitleIn {
   ask: string | null;
   /** How many it asks you to name (Pick a few's 3): a question of several picks is an instruction, not a headline. */
   pick?: number | null;
+  /** The question's kind of answer: a bracket ("Who wins each round of the men's singles?") is an instruction too (lane 6 part 24). */
+  answer?: string | null;
 }
 
 export interface SportsTitle {
@@ -55,7 +57,7 @@ export function sportsTitle(o: SportsTitleIn): SportsTitle {
   const kind = kindOf(o.name);
   // Lane 6 part 22 (S7): a question of several picks ("Pick three: who has the most receiving yards?") is how you play, a sentence
   // too long for a headline in caps: the kind titles it ("Pick a few") and the question goes under it.
-  if (one && o.ask && (o.pick ?? 1) > 1) return { kicker, title: kind, label: o.ask };
+  if (one && o.ask && ((o.pick ?? 1) > 1 || o.answer === "bracket")) return { kicker, title: kind, label: o.ask };
   if (one && o.ask) return { kicker, title: o.ask, label: kind };
   return { kicker, title: kind, label: null };
 }

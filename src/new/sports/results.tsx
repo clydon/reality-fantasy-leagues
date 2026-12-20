@@ -190,6 +190,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores): Map<str
       held: (e) => res.heldOf(e),
       cats: s.r.cats,
       squares: s.r.squares,
+      bracket: s.r.bracket,
       week: s.r.h2h?.episode ?? null,
     });
     if (words) out.set(s.r.leagueId, words);

@@ -13,6 +13,8 @@ import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
+import { BracketCard } from "../sports/bracket";
+import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
 import { SeasonRace } from "../sports/season-race";
 import { useRegisterWeekShow } from "../sports/week-show";
@@ -253,6 +255,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         league: leagueNow?.leagueName ?? sportLeague.split("/").pop()!.toUpperCase(),
         ask: asks?.length === 1 ? asks[0].ask : null,
         pick: asks?.length === 1 ? asks[0].pick : null,
+        answer: asks?.length === 1 ? asks[0].answer : null,
       })
     : null;
   // Lane 6 part 22 (S7): a question of several picks under the kind's title says what each is worth, once (never the rules' "Everyone
@@ -268,7 +271,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points };
     });
   })();
-  const severalPicks = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.` : null;
+  const severalPicks =
+    asks?.length === 1 && asks[0].answer === "bracket"
+      ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right in the first round${asks[0].rounds === "same" ? " and every round after" : ", double each round after"}.`
+      : asks?.length === 1 && (asks[0].pick ?? 1) > 1
+        ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
+        : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
   // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
@@ -278,6 +286,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Until its questions are read a sport's one-episode game may be a week's slate: draw neither page (the slow filmstrip: the old
   // page drew, then vanished).
   const slatePending = !!sportLeague && singleGame && !asks && !asksQ.isError;
+  // Lane 6 part 24 (S8): a bracket once it's locked: its card (sports/bracket.tsx) in place of the one game's (a draw has no one game),
+  // the plate's line its glance (lib/sports/bracket-words.ts).
+  const bracketQ = sportLeague && singleGame ? (asks?.find((a) => a.answer === "bracket" && a.bracket) ?? null) : null;
   const sportOne = !!sportLeague && !sportQ && !slateQ && !(singleGame && !asks) && g.from !== null && g.last != null && g.last === g.from;
   // Its introduction only until the teams are drafted and its game has begun (the review: it took the first view the game needs).
   const introDone = sportOne && !!g.you?.team.length;
@@ -549,6 +560,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               w={
                 strip.due && week.tone === "due"
                   ? { ...week, state: "" }
+                  : bracketQ?.bracket && !wg.over && week.kind === "standing"
+                  ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
                   : wg.over && week.kind === "standing"
                     ? { ...week, state: finalLine(wg), ...(picksRow ? { picks: picksRow } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
@@ -574,7 +587,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           {/* Squares still being taken: the board (the move) before the game's card and its watch along (that starts at kickoff); over,
               the board is the result (lane 6 part 15: "You won the final" sat under the scoreboard). */}
           {(wg.squares?.open || (wg.squares && wg.over)) && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
-          {sportOne && sportLeague && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />}
+          {bracketQ && sportLeague ? (
+            <BracketCard q={bracketQ} seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void (afterReveal(), asksQ.refetch())} />
+          ) : (
+            // A bracket still open has no one game to draw either: its picker is the move above.
+            sportOne && sportLeague && !asks?.some((a) => a.answer === "bracket") && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />
+          )}
         </div>
         )}
       </header>

@@ -7,6 +7,8 @@
 //   GET /apis/site/v2/sports/:sport/:league/scoreboard                  (no dates) the league's season now from `calendars`, as
 //                                     ESPN's bare scoreboard says it (its season, stage and calendar of days or weeks), else 404
 //   GET /v2/sports/:sport/leagues/:league/seasons/:year/types[/:n]      its stages' bounds, as the core lists them (refs, then each)
+//   GET /apis/site/v2/sports/:sport/:league/scoreboard/:event           a tennis event's board from `boards[league][event]` (ESPN's
+//                                     answer: every draw's matches; tennis-bracket-world.js serves the 2026 US Open's), else 404
 //   GET /apis/site/v2/sports/:sport/:league/teams                       that league's teams (L7: finding a game by team), as ESPN's
 //                                     list answers ({ sports: [{ leagues: [{ name, abbreviation, teams: [{ team }] }] }] }), each
 //                                     with its `color` and `logo` when given; 404 for a league with no teams and no name
@@ -85,7 +87,7 @@ const holds = (name, q) => {
 };
 
 async function start(opts = {}) {
-  const espn = { asked: [], down: false, url: null, teams: opts.teams || [], leagues: opts.leagues || [], events: opts.events || [], seasons: opts.seasons || {}, leaders: opts.leaders || {}, gamelogs: opts.gamelogs || {}, calendars: opts.calendars || {}, standings: opts.standings || {}, replays: [], answers: [] };
+  const espn = { asked: [], down: false, url: null, teams: opts.teams || [], leagues: opts.leagues || [], events: opts.events || [], seasons: opts.seasons || {}, leaders: opts.leaders || {}, gamelogs: opts.gamelogs || {}, calendars: opts.calendars || {}, standings: opts.standings || {}, boards: opts.boards || {}, replays: [], answers: [] };
   espn.replay = (summary, { speed = 60, from } = {}) => {
     const { league, event } = summary._recorded ?? {};
     const sport = sportsCode().sportOf(league);
@@ -281,6 +283,11 @@ async function start(opts = {}) {
       const day = dates.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
       const events = espn.events.filter((e) => e.league === league && (month ? eastern(Date.parse(e.at)).date.slice(0, 7) === month : eastern(Date.parse(e.at)).date === day)).map(rawEvent);
       return send(200, { leagues: [{ slug: m[2] }], events });
+    }
+    if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/scoreboard\/([^/]+)$/))) {
+      // A tennis event's board (live-event.ts drawFeed): `boards[league][event]` as ESPN answers it (every draw's matches).
+      const board = espn.boards[`${m[1]}/${m[2]}`]?.[decodeURIComponent(m[3])];
+      return board ? send(200, board) : send(404, { code: 404 });
     }
     if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/teams$/))) {
       // A league's teams, as ESPN's list answers (L7).

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
+import { surname } from "@/lib/sports/matchup-game";
 import { headlinePoints, SportPick, type PickCandidate } from "../stats/sport-pick";
 import { Check, ChevronDown, Minus, Plus, TrendingUp } from "lucide-react";
 import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
@@ -902,8 +903,9 @@ function Bracket({ q, value, onValue }: Props) {
               <div key={i} className="flex items-center gap-1.5">
                 {m.map((id, j) =>
                   id ? (
-                    <button key={id} type="button" aria-pressed={!!v[r.k]?.includes(id)} data-answer-bracket-pick={`${r.k}:${id}`} onClick={() => pick(r.k, m, id)} className={`nd-press type-caption min-h-11 min-w-0 flex-1 truncate rounded-[3px] px-2 text-body ${v[r.k]?.includes(id) ? "bg-foreground text-background" : "bg-secondary"}`}>
-                      {first(faces.get(id)?.name ?? "?")}
+                    <button key={id} type="button" aria-pressed={!!v[r.k]?.includes(id)} data-answer-bracket-pick={`${r.k}:${id}`} onClick={() => pick(r.k, m, id)} className={`nd-press min-h-11 min-w-0 flex-1 truncate rounded-[3px] px-2 text-body font-semibold ${v[r.k]?.includes(id) ? "chosen" : "bg-secondary"}`}>
+                      {/* A player by surname, as every sports screen names them (lane 6 part 24). */}
+                      {surname(faces.get(id)?.name ?? "?")}
                     </button>
                   ) : (
                     <span key={`bye-${j}`} className="flex min-h-11 flex-1 items-center justify-center rounded-[3px] border border-dashed border-edge text-detail text-muted-foreground">

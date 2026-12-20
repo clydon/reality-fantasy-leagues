@@ -14,7 +14,9 @@ import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "..
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { latestFor } from "@/lib/sports/categories-view";
-import type { GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
+import type { GlanceBracket, GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
+import Bracket from "@/lib/game/sequence/bracket.js";
+import { drawNow } from "./score";
 import { sportsProviders } from "./index";
 import { stopwatch } from "../timing";
 import type { SportsProvider } from "./types";
@@ -84,6 +86,8 @@ export interface SportResult {
   cats?: GlanceCats;
   /** A squares game (lane 6 S5): your squares and whether the digits are drawn; absent for any other game. */
   squares?: GlanceSquares;
+  /** A bracket (lane 6 part 24): your champion and how your picks stand on the draw as played; absent for any other game. */
+  bracket?: GlanceBracket;
   /** Head to head by points (lane 6 S3): your latest week played (whom, each side's points, how it went; `against` null for the others'
    *  middle or a bye), as far as you've seen; absent for any other game. The week's result push reads it (game-pushes.ts). */
   h2h?: WeekGame | null;
@@ -193,6 +197,7 @@ export interface SportPart {
   asks: boolean;
   cats?: GlanceCats;
   squares?: GlanceSquares;
+  bracket?: GlanceBracket;
   h2h?: WeekGame | null;
   week?: SportResult["week"];
 }
@@ -200,6 +205,7 @@ export interface SportPart {
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
 export async function sportPart(h: { leagueId: string; state: LeagueState; playerId: string; mark: number | null; answers?: AnswerRow[] }, g: GameView): Promise<SportPart> {
   const picks: SportPart["picks"] = [];
+  let bracket: GlanceBracket | undefined;
   // A week's right picks so far, a seat each (lane 6 part 3): the engine scores a week's Pick'em only once every game of it is final,
   // so mid-week its table is all 0 and Home said "0 of 2 right" where the page said 4th. Counted game by game over the week's settled
   // finals, the page's own count (slate-standings.ts tally). The glance shows a place only while nothing begun is hidden from you
@@ -242,6 +248,17 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
         }
         continue;
       }
+      // A bracket (lane 6 part 24): one answer of every round's winners, read as your champion and how your picks stand on the draw as
+      // it's been played (the kept final's once it's final, else the provider's as it stands), never "No pick".
+      if (q.answer === "bracket") {
+        const ans = isObj(a.answer) ? (a.answer as Record<string, string[]>) : null;
+        const of = (q.settle as { of?: string }).of;
+        const field = ans && of ? await drawNow(h.state, a.episode || 1, of, { games: w.facts.games, playoffs: w.facts.playoffs ?? null }).catch(() => null) : null;
+        const s = field ? Bracket.bracketStanding(q as { points?: number; rounds?: "double" | "same" }, field, ans) : null;
+        const champ = ans && Array.isArray(ans[1]) && typeof ans[1][0] === "string" ? ans[1][0] : null;
+        bracket = { champion: champ ? (cast.get(champ) ?? null) : null, right: s?.right ?? 0, decided: s?.decided ?? 0, out: !!s?.championOut, over: !!s?.over };
+        continue;
+      }
       // Several people named at once (Pick a few's three: lane 6 part 23): a pick each, each right when the verdict names them, worth
       // the question's points each (its rule: "3 points for each one"), so a row and the bell can say "1 of 3 right" and whose.
       if (q.answer === "person" && Array.isArray(a.answer)) {
@@ -268,8 +285,8 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
         return { ...r, total: points, place: 1 + g.table.filter((o) => (weekRight.get(o.playerId) ?? 0) > points).length };
       })
     : null;
-  if (table) return partOf(h, g, table, picks, asks, true);
-  return partOf(h, g, g.table, picks, asks, scored);
+  const part = table ? partOf(h, g, table, picks, asks, true) : partOf(h, g, g.table, picks, asks, scored);
+  return bracket ? { ...part, bracket } : part;
 }
 
 /** A categories game's glance facts (lane 6 S4): how many categories; head to head's latest week of yours and everyone's record in them,
@@ -370,6 +387,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),
+    ...(p.bracket ? { bracket: p.bracket } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
     ...(p.week ? { week: p.week } : {}),
   };

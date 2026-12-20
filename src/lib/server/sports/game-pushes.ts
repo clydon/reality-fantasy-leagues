@@ -153,6 +153,16 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
         continue;
       }
+      // A bracket (lane 6 part 24) is told as a week's picks are, by its event: "You won the US Open bracket · 61 of 127 right".
+      if (result.bracket) {
+        const on = /·\s*(.+)$/.exec(String(r.league_name ?? ""))?.[1]?.trim();
+        const said = finalPush({ shape: "week", week: on ? `the ${on} bracket` : "your bracket", right: result.bracket.right, of: result.bracket.decided, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
+        if (!said) continue;
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        continue;
+      }
       const shape: FinalPushIn["shape"] = result.events.length <= 1 ? "call" : "week";
       const pick = shape === "call" ? callPick(result) : null;
       const g = shape === "call" ? gameAt(pick?.event ?? result.events[0], events) : null;

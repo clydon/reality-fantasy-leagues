@@ -344,6 +344,8 @@ function worth(q: QuestionView): string {
   if (q.answer === "order") return `${pts(q.points)} for each one in the right place`;
   if (q.answer === "confidence") return "Your surest scores the most";
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
+  // A bracket (lane 6 part 24): each right pick, worth more each round.
+  if (q.answer === "bracket") return `${pts(q.points)} for each one right in the first round${q.rounds === "same" ? " and every round after" : ", double each round after"}`;
   if (q.answer === "ticket") return q.bonusBets ? "" : "Pays if every leg hits";
   // A bet worth nothing of its own (a betting pool's): what it plays for is the stake.
   // (With bonus bets the bet's head says what it wins, once: "wins 2×".)

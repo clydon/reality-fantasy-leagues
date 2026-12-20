@@ -267,6 +267,9 @@ test("a game waiting for its phase plays nothing: no episode in play, nothing as
 // Round 3: a game's kind from its name (the archive's chips and record), whatever a show calls its episodes, a counter after it too.
 test("kindOf: a one-episode game's name without its episode", () => {
   assert.equal(kindOf("Prediction sheet · Episode 20"), "Prediction sheet");
+  // Lane 6 part 24: a built kind on an event named by itself; a typed name with a dot keeps its words.
+  assert.equal(kindOf("Bracket · US Open"), "Bracket");
+  assert.equal(kindOf("Couch Cup · Finale"), "Couch Cup · Finale");
   assert.equal(kindOf("Predictions · Game 3"), "Predictions");
   assert.equal(kindOf("Pick'em · Game 5 2"), "Pick'em");
   assert.equal(kindOf("Prediction sheet · Race 5"), "Prediction sheet");

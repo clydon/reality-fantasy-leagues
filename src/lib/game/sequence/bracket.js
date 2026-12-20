@@ -86,4 +86,47 @@ function bracketPoints(q, field, answer) {
   return n;
 }
 
-module.exports = { PLAYOFFS, bracketOf, bracketProblem, bracketPoints, roundWorth };
+/**
+ * Lane 6 part 24 (S8): how one bracket stands on a draw as it's been played (bracketOf's), for the screens: each pick's state (`right`
+ * once they've won that round's match, `out` once they've lost at or before it, else `open`), how many are right of those decided,
+ * the points so far and the most still possible, your champion and where they went out, and each round's listed matches with the
+ * one you picked in each. A draw is listed by time, not by its positions (ESPN's), so a round's pairs are only what's listed;
+ * your picks not in a listed match are the round's `still`. Null without a draw or an answer.
+ */
+function bracketStanding(q, field, answer) {
+  if (!isObj(answer) || !field || !Number.isInteger(field.first)) return null;
+  const first = field.first;
+  // Who's out, and in which round (its distance from the final) and to whom.
+  const out = {};
+  for (const [key, pairs] of Object.entries(field.matches || {})) {
+    const won = new Set(field.winners[key] || []);
+    for (const [a, b] of pairs) {
+      if (won.has(a)) out[b] = { k: Number(key), by: a };
+      else if (won.has(b)) out[a] = { k: Number(key), by: b };
+    }
+  }
+  const stateOf = (id, k) => ((field.winners[k] || []).includes(id) ? 'right' : out[id] && out[id].k >= k ? 'out' : 'open');
+  let right = 0, decided = 0, points = 0, possible = 0;
+  const rounds = [];
+  for (let k = first; k >= 1; k--) {
+    const picks = Array.isArray(answer[k]) ? answer[k].filter((x) => typeof x === 'string') : [];
+    const worth = roundWorth(q, k, first);
+    const won = new Set(field.winners[k] || []);
+    const matches = (field.matches[k] || []).map(([a, b]) => ({ a, b, winner: won.has(a) ? a : won.has(b) ? b : null, mine: picks.includes(a) ? a : picks.includes(b) ? b : null }));
+    const inMatch = new Set(matches.flatMap((m) => [m.a, m.b]));
+    const states = picks.map((id) => ({ id, state: stateOf(id, k) }));
+    for (const p of states) {
+      if (p.state !== 'open') decided++;
+      if (p.state === 'right') (right++, (points += worth));
+      if (p.state !== 'out') possible += worth;
+    }
+    rounds.push({ k, worth, matches, picks: states, still: states.filter((p) => !inMatch.has(p.id)), done: matches.length > 0 && matches.every((m) => m.winner) && matches.length >= slotsOf(k) });
+  }
+  // The round on: the earliest with a listed match not yet won; else the latest listed.
+  const listed = rounds.filter((r) => r.matches.length);
+  const now = (listed.find((r) => r.matches.some((m) => !m.winner)) || listed[listed.length - 1] || rounds[0]).k;
+  const champion = Array.isArray(answer[1]) && typeof answer[1][0] === 'string' ? answer[1][0] : null;
+  return { first, now, right, decided, points, possible, champion, championOut: champion && out[champion] ? out[champion] : null, over: !!field.over, rounds };
+}
+
+module.exports = { PLAYOFFS, bracketOf, bracketProblem, bracketPoints, roundWorth, bracketStanding };

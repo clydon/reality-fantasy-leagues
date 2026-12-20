@@ -446,8 +446,11 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
 
 /** A league's slate's episode by its own name ("Week 13"), or null for any other season. */
 async function slateEpisodeName(seasonId: string, n: number): Promise<string | null> {
+  // Lane 6 part 24: an event's too (a tennis or golf tour's: "Bracket · US Open", never "Game 1"), its one linked event with no teams.
   const { rows } = await pool.query(
-    "SELECT e.title FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2 AND EXISTS (SELECT 1 FROM sports_slates s WHERE s.season_id = $1)",
+    `SELECT e.title FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2
+        AND (EXISTS (SELECT 1 FROM sports_slates s WHERE s.season_id = $1)
+          OR (SELECT count(*) FROM season_events v WHERE v.season_id = $1 AND v.episode = $2 AND v.teams IS NULL) = 1)`,
     [seasonId, n]
   );
   const t = typeof rows[0]?.title === "string" ? (rows[0].title as string).trim() : "";

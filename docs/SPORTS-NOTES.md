@@ -101,6 +101,16 @@ still can't start a sports game.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 
+## Brackets and events of several days
+
+- **A draw is listed by time, not by its positions** (ESPN's tennis board): who meets whom in a later round isn't known until it's
+  played, so a bracket is graded by "won a match of that round" (sequence/bracket.js), never by a slot, and shown round by round.
+- **A tennis or golf tour's event is one episode of several days:** anything that ages a one-game game by its start (Home's Games sheet
+  kept one a day and a half) must keep an event on until it's played (couch-joins.ts `days`: its one linked event has no teams).
+- **drawNow reads the request's stand-in** (request-sports.ts), as live-lines.ts does; a read that calls `sportsProviders()` bare asks the
+  real ESPN under a check. tennis-bracket-world.js serves a draw through fake-espn.js `boards`, and keeps an event's final by inserting
+  its sports_events row final (saveFinals keeps only rows already marked final).
+
 ## Testing on the tape
 
 docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the commands. What has bitten:

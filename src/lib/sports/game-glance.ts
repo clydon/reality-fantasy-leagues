@@ -1,4 +1,5 @@
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
+import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
@@ -47,6 +48,15 @@ export interface GlanceSquares {
   paid?: { at: number | "half" | "final"; points: number; who: string | null; digits: string }[];
 }
 
+/** A bracket (lane 6 part 24, S8; results.ts): your champion and how your picks stand on the draw as it's been played. */
+export interface GlanceBracket {
+  champion: string | null;
+  right: number;
+  decided: number;
+  out: boolean;
+  over: boolean;
+}
+
 export interface SportGlanceIn {
   /** Its games, in the order they start. */
   events: string[];
@@ -64,6 +74,7 @@ export interface SportGlanceIn {
   held: (event: string) => boolean;
   cats?: GlanceCats;
   squares?: GlanceSquares;
+  bracket?: GlanceBracket;
   /** Head to head by points: the latest week of yours its standing is read through (results' `h2h.episode`); a categories game's is
    *  `cats.week`. */
   week?: number | null;
@@ -192,6 +203,18 @@ function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance
   const right = ps.filter((p) => p.outcome === "right");
   const line = `${right.length} of ${n} right${right.length ? ` · ${right.map((p) => (p.name ? surname(p.name) : "")).filter(Boolean).join(", ")}` : ""}`;
   return { ...same(line), chip: `${right.length} of ${n}`, outcome: right.length ? "right" : "wrong", count: { picks: n, right: right.length } };
+}
+
+/** A bracket's row (lane 6 part 24): the glance, the page's plate line (bracket-words.ts); held, your champion and nothing more. */
+function bracketRow(x: SportGlanceIn, b: GlanceBracket): SportGlance {
+  const held = x.events.some((e) => x.held(e));
+  const line = bracketGlance({
+    champion: b.champion,
+    held,
+    tally: b,
+  });
+  const chip = held ? "Hidden" : `${b.right} of ${b.decided}`;
+  return { shape: "place", line, chip, watcher: line, fact: line, outcome: held || !b.decided ? null : b.out ? "wrong" : "right" };
 }
 
 /** A place race's words from everyone's totals, or the end grammar once it's over. */
@@ -335,6 +358,7 @@ function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undef
 
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
+  if (x.bracket) return bracketRow(x, x.bracket);
   const shape = shapeOf(x);
   if (shape === "call") return callWords(x);
   if (shape === "week") return weekWords(x);
