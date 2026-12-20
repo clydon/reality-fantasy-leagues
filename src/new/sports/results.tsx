@@ -289,8 +289,9 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
   const won = r.winners.some((w) => w.you) && !r.level;
   const placeEl = place && (
     <>
-      <span className="text-muted-foreground">·</span>
-      <span className={`flex-none ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
+      <span className="flex-none text-muted-foreground">·</span>
+      {/* The place gives way, never the pick (lane 6 part 11: "Riley and Sam won · you 3rd" pushed "Over 41.5" out of the row). */}
+      <span className={`min-w-0 truncate ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
     </>
   );
   if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} pts</span>, mark: null, label: place ?? "" };
@@ -316,7 +317,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
       line: (
         <span className="flex min-w-0 items-center gap-1.5">
           {side && <TeamMark abbr={side.abbreviation ?? side.short.slice(0, 3)} color={side.color} size="xs" />}
-          <span className={`min-w-0 truncate ${p.outcome === "right" ? "text-foreground" : "text-muted-foreground"}`}>{what}</span>
+          <span className={`max-w-[60%] flex-none truncate ${p.outcome === "right" ? "text-foreground" : "text-muted-foreground"}`}>{what}</span>
           {tail && (
             <>
               <span className="text-muted-foreground">·</span>

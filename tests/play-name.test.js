@@ -21,6 +21,8 @@ test("a week's sheet is this week's while its next lock is this week, else its w
   assert.equal(playName({ ...week, kickoff: at(1) }, NOW), "This week's picks");
   assert.equal(playName({ ...week, kickoff: at(-10) }, NOW), "Week 12 picks");
   assert.equal(playName({ ...week, kickoff: at(9) }, NOW), "Week 12 picks");
+  // Over, it's its week's however recent its kickoff (lane 6 part 11: the Games sheet beside the page).
+  assert.equal(playName({ ...week, kickoff: at(-1), over: true }, NOW), "Week 12 picks");
 });
 
 test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'em is its games", () => {

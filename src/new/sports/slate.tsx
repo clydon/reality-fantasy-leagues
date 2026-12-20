@@ -71,9 +71,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const afterCouch = useAfterCouch();
   const client = useQueryClient();
   const joinable = useCouchGames(!inGame ? couchId : null).data?.games.find((x) => x.leagueId === leagueId) ?? null;
-  const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn);
-  const [joining, setJoining] = useState(false);
   const started = (g: QGame) => g.started || (!!g.startsAt && !listed.get(g.id)?.tbd && Date.parse(g.startsAt) <= now);
+  // Lane 6 part 11: never Join on a week with no game left to pick (the week over offered casey a Join that picks nothing).
+  const anyOpen = games.some((g) => !started(g) && !g.called);
+  const weekDone = games.length > 0 && games.every((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || !!w.final)); });
+  const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn) && anyOpen;
+  const [joining, setJoining] = useState(false);
   const open = (g: QGame) => (inGame || canJoin) && !started(g) && !g.called;
 
   // Each game's result as you've seen it: a final you haven't seen is still to come (useGameScore's test, the strip's and Home's).
@@ -312,8 +315,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               ))}
             </span>
             <p className="min-w-0 flex-1 text-body-small text-muted-foreground">
-              <b className="block text-[17px] font-semibold leading-tight text-foreground">You&rsquo;re not playing</b>
-              {playingWords(q.people.map((p) => first(p.name)))}
+              <b className="block text-[17px] font-semibold leading-tight text-foreground">{weekDone ? `${weekLabel} is over` : "You’re not playing"}</b>
+              {playingWords(q.people.map((p) => first(p.name)), weekDone)}
             </p>
             {canJoin && (
               <Btn tone="must" data-slate-join className="h-11 flex-none px-5" disabled={joining} onClick={() => void join()}>
@@ -328,9 +331,15 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                 <b className="type-num text-[22px] text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
               </span>
             ) : (
-              <span>
-                <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${gamesWord(toCome)} to come` : `${weekLabel} over`}
-              </span>
+              // While any begun game is held: no tally (it would move on Show) and never a held final counted "to come" (lane 6 part 11:
+              // "0 right of 0 · 7 games to come" on a week that was over); the held row under it carries the count.
+              heldGames.length ? (
+                <span className="text-[17px] font-semibold text-foreground">{toCome > heldGames.length ? `${gamesWord(toCome - heldGames.length)} to come` : `${weekLabel} over`}</span>
+              ) : (
+                <span>
+                  <b className="type-num text-[22px] text-foreground">{right}</b> right of {finals} · {toCome ? `${gamesWord(toCome)} to come` : `${weekLabel} over`}
+                </span>
+              )
             )}
             {nextLock && <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>}
             {!anyStarted && <span>· +1 for each right</span>}
@@ -351,7 +360,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">Scores hidden</span>
+                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 score hidden" : `${heldGames.length} scores hidden`}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -698,8 +707,8 @@ const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** Who's playing, said short: "Riley and Sam are playing", "Riley, Sam and 3 more are playing", "Nobody's playing yet". */
-function playingWords(names: string[]): string {
-  if (!names.length) return "Nobody's playing yet";
+function playingWords(names: string[], done = false): string {
+  if (!names.length) return done ? "Nobody played" : "Nobody's playing yet";
   const said = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
-  return `${said} ${names.length === 1 ? "is" : "are"} playing`;
+  return done ? `${said} played` : `${said} ${names.length === 1 ? "is" : "are"} playing`;
 }

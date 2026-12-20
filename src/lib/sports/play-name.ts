@@ -14,6 +14,9 @@ export interface Nameable {
   name: string;
   /** Its next lock. */
   kickoff?: string | null;
+  /** Over (as far as you've seen): a week is named by its week then, however recent its kickoff (lane 6 part 11: "This week's
+   *  picks · Jordan won" on the Games sheet beside the page's "Week 12 picks"). */
+  over?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -24,7 +27,7 @@ export function playName(g: Nameable, now = Date.now()): string {
   // A week's sheet: this week's while its next lock is within the week, else its week's.
   if (g.sport && !g.event && what && /^Week \d+$/.test(what)) {
     const at = g.kickoff ? Date.parse(g.kickoff) : NaN;
-    return Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
+    return !g.over && Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
   }
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;

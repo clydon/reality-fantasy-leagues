@@ -58,7 +58,7 @@ test("a week: held by default; won, tied and lost in the composer's words, the t
   const all = [{ name: "You", place: 1, you: true }, { name: "Jordan", place: 1, you: false }];
   assert.deepEqual(week(all).result, { title: "Everyone tied Week 12 picks", body: "5 of 7 right" });
   const many = ["A", "B", "C", "D"].map((n) => ({ name: n, place: 1, you: false }));
-  assert.equal(week([...many, { name: "You", place: 5, you: true }]).result.title, "A, B and 2 more tied Week 12 picks");
+  assert.equal(week([...many, { name: "You", place: 5, you: true }]).result.title, "A, B and 2 more tied for 1st");
 });
 
 test("no push words ever say a code or 'pts'", () => {

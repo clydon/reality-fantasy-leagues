@@ -768,7 +768,10 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           // BACKLOG 471 (the user, 2026-12-13): their projection, as it counts (a captain's times): before the game in the points' place,
           // while it's played under the points so far, after it how they did against it ("it adds an unwritten trust level").
           const proj = yours && c.projected != null ? Math.round(c.projected * (isCap && cap ? cap.times : 1) * 10) / 10 : null;
-          const projWhen = proj === null ? null : g.over || (g.last != null && g.through >= g.last) ? "after" : g.early != null ? "during" : g.through < (g.from ?? 1) ? "before" : null;
+          // Under or against the points only where they're the projection's week alone (a one-week game): a season's total over a week's
+          // projection read as "39.2 of 11.7 proj" (the part 10 cold read). Before the first week the total is nothing, so it stands in.
+          const oneWeek = g.from != null && g.last != null && g.from === g.last;
+          const projWhen = proj === null ? null : g.through < (g.from ?? 1) && g.early == null ? "before" : !oneWeek ? null : g.over || (g.last != null && g.through >= g.last) ? "after" : g.early != null ? "during" : null;
           const bench = lineup ? (benched.get(id) ?? 0) : 0;
           return (
             <li key={id} className="flex items-center gap-2 border-t border-border">
@@ -1035,7 +1038,15 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   })() : [];
   // In the sheet's own order (QB first), so the first named is the first pair down.
   const order = (pairs ?? []).flatMap((p) => [p.a?.id, p.b?.id]);
-  const jumpIds = (liveIds.length ? liveIds : nextIds).sort((p, q) => order.indexOf(p) - order.indexOf(q));
+  // Yours first, theirs after as a count (lane 6 part 10's cold read: "On now: J. Allen, S. Diggs, N. Collins" mixed both sides while
+  // the page counts yours alone).
+  const sideA = new Set((pairs ?? []).map((p) => p.a?.id).filter(Boolean));
+  const jumpIds = (liveIds.length ? liveIds : nextIds).sort((p, q) => Number(!sideA.has(p)) - Number(!sideA.has(q)) || order.indexOf(p) - order.indexOf(q));
+  const jumpMine = m.a?.you ? jumpIds.filter((id) => sideA.has(id)) : jumpIds;
+  const jumpTheirs = m.a?.you ? jumpIds.length - jumpMine.length : 0;
+  const jumpWords = jumpMine.length
+    ? `${jumpMine.slice(0, 2).map((id) => castName(faceIn(g, id), g)).join(", ")}${jumpMine.length > 2 ? ` +${jumpMine.length - 2}` : ""}${jumpTheirs ? ` · ${jumpTheirs} of theirs` : ""}`
+    : `Theirs: ${jumpIds.slice(0, 2).map((id) => castName(faceIn(g, id), g)).join(", ")}${jumpIds.length > 2 ? ` +${jumpIds.length - 2}` : ""}`;
   const jump = (id: string) => {
     const el = document.querySelector(`[data-matchup-sheet] [data-pair-ids~="${CSS.escape(id)}"]`);
     if (!(el instanceof HTMLElement)) return;
@@ -1062,8 +1073,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
           {liveIds.length ? <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden /> : null}
           <span className="truncate">
             {liveIds.length ? "On now: " : "Next: "}
-            {jumpIds.slice(0, 3).map((id) => castName(faceIn(g, id), g)).join(", ")}
-            {jumpIds.length > 3 ? ` +${jumpIds.length - 3}` : ""}
+            {jumpWords}
             {!liveIds.length && live!.players[jumpIds[0]]?.at ? ` · ${airTime(Date.parse(live!.players[jumpIds[0]].at!))}` : ""}
           </span>
           <ChevronDown className="size-4 flex-none" aria-hidden />

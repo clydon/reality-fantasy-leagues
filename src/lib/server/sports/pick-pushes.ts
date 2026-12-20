@@ -93,7 +93,8 @@ export async function pushSportsPicks(opts: { now?: Date; only?: string[]; provi
         seats.map(async (m) => ({ m, q: await gameQuestions({ id: m.user_id, name: m.name } as SessionUser, r.season_id, r.league_id, undefined, now).catch((e) => (console.error(`[sports-picks] ${r.league_id}:`, e), null)) }))
       );
       const firstName = (playerId: string) => String((StateLogic.getPlayer(state, playerId) as { name?: string } | null)?.name ?? "Someone").split(/\s+/)[0];
-      const week = `${(r.episode_term as string) || "Week"} ${from} picks`;
+      // The week as the game names it ("Pick'em · Week 12"), never the sport's episode word ("Game 12": game-pushes.ts, part 11).
+      const week = `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`;
       // What each seat is due, as a push made for its reader's zone.
       const due = new Map<string, { key: string; words: (tz: string) => { title: string; body: string } }>();
       for (const { m, q } of reads) {

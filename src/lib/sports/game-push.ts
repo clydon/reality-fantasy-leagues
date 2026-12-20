@@ -90,8 +90,9 @@ function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
     return { result: { title: all ? `Everyone tied ${week}` : `You and ${names(rest)} tied for 1st`, body: [all ? null : week, tally].filter(Boolean).join(" · ") }, held };
   }
   const tied = x.seats.filter((s) => s.place === me.place).length > 1;
-  const lead = top.length === 1 ? `${top[0].name} won ${week}` : `${names(top.map((s) => s.name))} tied ${week}`;
-  return { result: { title: lead, body: [`You were ${tied ? "tied " : ""}${ordinal(me.place)}`, tally].filter(Boolean).join(" · ") }, held };
+  // A tie for 1st says so, its week in the body as yours does (lane 6 part 11: "Alex and Jordan tied Week 12 picks" read cut off).
+  const lead = top.length === 1 ? `${top[0].name} won ${week}` : `${names(top.map((s) => s.name))} tied for 1st`;
+  return { result: { title: lead, body: [top.length === 1 ? null : week, `You were ${tied ? "tied " : ""}${ordinal(me.place)}`, tally].filter(Boolean).join(" · ") }, held };
 }
 
 /** The result and the held line for one person at a game's final; null when there's nothing to say yet (not settled, no pick). */

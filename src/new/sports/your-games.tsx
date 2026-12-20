@@ -81,7 +81,9 @@ export function useCouchToJoin(league: string) {
   return useMemo(() => {
     const here = new Set([...(seasons ?? []).filter((s) => s.league === league).map((s) => s.seasonId), ...yours.map((y) => y.seasonId)]);
     // A game on one game that has started is closed to new picks: not offered (BACKLOG 424 e).
-    const open = (games ?? []).filter((g) => g.seasonId && here.has(g.seasonId) && joinable(g) && !g.you?.playing && !(g.kickoff && Date.parse(g.kickoff) <= now));
+    // Soonest first (lane 6 part 11: in the couch's own order, made-first, Tuesday's game led while today's waited under "13 more").
+    const soon = (g: JoinGame) => (g.kickoff ? Date.parse(g.kickoff) : Infinity);
+    const open = (games ?? []).filter((g) => g.seasonId && here.has(g.seasonId) && joinable(g) && !g.you?.playing && !(g.kickoff && Date.parse(g.kickoff) <= now)).sort((a, b) => soon(a) - soon(b));
     return { shared: open.filter((g) => g.faces.length >= 2), alone: open.filter((g) => g.faces.length < 2), all: open };
   }, [games, seasons, yours, league, now]);
 }
@@ -300,7 +302,8 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
             // The move in ink (the strip is its yellow: the One Chyron Rule), its time after it, in chyron-line only inside a day
             // (DESIGN.md, Up next: "Under 24 hours the time is in chyron-line in the list").
             <small className="min-w-0 truncate text-[13px] font-semibold text-foreground">
-              {by ? r.move.text.replace(/ \(([^)]+)\)$/, "") : r.move.text.replace(/ \(([^)]+)\)$/, " · $1")}
+              {/* A count left stays beside a time ("Finish your picks · 3 to go · Wed 1:00 PM": lane 6 part 11); a size goes. */}
+              {by ? r.move.text.replace(/ \((\d+ to go)\)$/, " · $1").replace(/ \(([^)]+)\)$/, "") : r.move.text.replace(/ \(([^)]+)\)$/, " · $1")}
               {by && <span className={soon ? "text-chyron-line" : "font-normal text-muted-foreground"}>{` · ${dayOf(by)} ${clockOf(by)}`}</span>}
             </small>
           ) : (

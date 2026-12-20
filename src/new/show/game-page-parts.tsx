@@ -555,7 +555,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
-  const p = g.plays;
+  // A week being played has no next column: its lineups locked at kickoff, "Set" for everyone said nothing (lane 6 part 10's cold
+  // read: "SET" while live); the table's totals carry it.
+  const p = g.early != null && g.plays.next?.episode === g.early ? { ...g.plays, next: null } : g.plays;
   const all = [...m.couch.podium, ...m.couch.rows];
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
@@ -603,7 +605,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.
   const projected = !held && g.table.some((r) => r.projected != null);
   const projBefore = projected && m.phase === "before" && g.early == null;
-  const projDuring = projected && g.early != null;
+  // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
+  // season's points (lane 6 part 10's cold read).
+  const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
   const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).

@@ -52,7 +52,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
   const now = (opts.now ?? new Date()).getTime();
   const send = opts.send ?? sendPush;
   const { rows } = await db.query(
-    `SELECT l.id AS league_id, l.state, ss.id AS season_id, s.episode_term, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
+    `SELECT l.id AS league_id, l.name AS league_name, l.state, ss.id AS season_id, s.episode_term, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
        FROM leagues l ${LEAGUE_SEASON_JOIN}
       WHERE s.kind = 'sport' AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL
         AND ($2::uuid[] IS NULL OR l.id = ANY($2::uuid[]))
@@ -122,7 +122,9 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       const g = shape === "call" ? gameAt(pick?.event ?? result.events[0], events) : null;
       const input: FinalPushIn = {
         shape,
-        week: `${(r.episode_term as string) || "Week"} ${from} picks`,
+        // The week as the game names it ("Pick'em · Week 12"): a sport's episode word is "Game" (lane 6 part 11: "Jordan won Game 12
+        // picks" in the bell).
+        week: `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.league_name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
         pick: pick ? { mine: pick.mine, words: pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,

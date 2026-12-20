@@ -527,7 +527,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A sports game's league (its season's), for its glance words (lane 6: sports/glance-words.tsx); a row of one game only.
   const leagueOf = (g: JoinGame) => homeRead?.shows.find((s) => s.games.some((x) => x.leagueId === g.leagueId))?.sportsLeague ?? null;
   const sportRows: { key: string; title: string; line: string; first: JoinGame; due: boolean; one?: boolean; all?: string[] }[] = [
-    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName({ ...g, over: !!glance.get(g.leagueId)?.ended }, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
     ...[...byEvent.values()]
       .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
       .map((xs) => ({

@@ -23,23 +23,24 @@ const { api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
 const world = require("./check-sports-couch");
-const { at, today, HR, D, TEAMS, eventsFor, COUCH, STANDINGS, FB, BUF, KC, BAL, SF, GB, LAR, CIN, PIT } = require("./league-story-world");
+const { at, pre, post, todayPre, HR, D, TEAMS, eventsFor, COUCH, STANDINGS, FB, BUF, KC, BAL, SF, GB, LAR, CIN, PIT } = require("./league-story-world");
 
 /** Week 12 mid-week: the couch's three games (midweek's) and four more of the league's, every one still to come, most with a line
+ *  (at football's kickoff slots, league-story-world.js pre/todayPre: lane 6 part 11, "Today 9:49 AM" read as made up)
  *  and a total; two of the league's later today, so the hub's strip shows a game day's games. Bills and Chiefs played twice before
  *  (once each other), so their matchup has a season, and each game still to come carries the scoreboard's records. */
 function weekEvents() {
   const base = eventsFor("midweek");
   const past = [
-    { id: "96291", at: at(-14 * D), home: KC, away: BUF, state: "post", score: [27, 24] },
-    { id: "96292", at: at(-7 * D), home: BUF, away: BAL, state: "post", score: [31, 17] },
-    { id: "96293", at: at(-8 * D), home: CIN, away: KC, state: "post", score: [20, 13] },
+    { id: "96291", at: post(-14 * D), home: KC, away: BUF, state: "post", score: [27, 24] },
+    { id: "96292", at: post(-7 * D), home: BUF, away: BAL, state: "post", score: [31, 17] },
+    { id: "96293", at: post(-8 * D), home: CIN, away: KC, state: "post", score: [20, 13] },
   ].map((e) => ({ league: FB, ...e }));
   const more = [
-    { id: "96281", at: today(2 * HR), home: KC, away: BUF, network: "Prime Video", odds: { details: "ZKC -3.5", spread: -3.5, overUnder: 47.5 } },
-    { id: "96282", at: today(3 * HR), home: BAL, away: CIN, network: "CBS", odds: { details: "ZBAL -6", spread: -6, overUnder: 44 } },
-    { id: "96283", at: at(2 * D + 5 * HR), home: SF, away: LAR, network: "FOX", odds: { details: "ZSF -1.5", spread: -1.5, overUnder: 49.5 } },
-    { id: "96284", at: at(3 * D + 1 * HR), home: GB, away: PIT, network: "NBC", odds: { details: "EVEN", spread: 0, overUnder: 41 } },
+    { id: "96281", at: todayPre(2 * HR), home: KC, away: BUF, network: "Prime Video", odds: { details: "ZKC -3.5", spread: -3.5, overUnder: 47.5 } },
+    { id: "96282", at: todayPre(3 * HR), home: BAL, away: CIN, network: "CBS", odds: { details: "ZBAL -6", spread: -6, overUnder: 44 } },
+    { id: "96283", at: pre(2 * D + 5 * HR), home: SF, away: LAR, network: "FOX", odds: { details: "ZSF -1.5", spread: -1.5, overUnder: 49.5 } },
+    { id: "96284", at: pre(3 * D + 1 * HR), home: GB, away: PIT, network: "NBC", odds: { details: "EVEN", spread: 0, overUnder: 41 } },
   ].map((e) => ({ league: FB, state: "pre", ...e }));
   const all = [...base.map((e) => (e.id.endsWith("51") ? { ...e, odds: { details: "ZNYG -3", spread: -3, overUnder: 42.5 } } : e)), ...past, ...more];
   // Each team's record from the finals before, as a scoreboard lists it on a game still to come (home's, then away's).
