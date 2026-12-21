@@ -4411,6 +4411,24 @@ Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean
 folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
 engine code changed.
 
+## 2026-12-21 · Lane 6 (sports), part 32: reveals that land, and Squares at your own moment
+
+Impeccable shape (the reveal) and clarify (the words), phone first at 390; the main session's bug 3 and bug 2 ahead of the grid.
+
+- **What Show the score lands on, a one-game game at its final:** the page lifted in place (never a blank page between the tap and
+  the result), your picks first (Pick a few's ticked or faded; a draft's team as faces with their points), then one line: what they
+  did, then the lead (game-glance.ts oneGameFinal). The standings stay at a sport's one-game final (the shows' "the card says how it
+  ended" kept for shows): the table reordering is the lead moving.
+- **A tie said once:** "Top: you and Alex" beside "Tied 1st"; everyone level "All 3 tied", no badge.
+- **Squares behind live pays at your moment** (bug 3): the board's pays' rule is nobody's spoiler, so it rides the view
+  (CARDS_FORMAT 20) and the phone pays the board with the engine's own rule over the quarters your clock has passed. Which side runs
+  down the board is no spoiler either (taken from the game as it stands when a seat's copy has no score).
+- **Bug 2 needs no code here:** every input of the shield's rule is the account's (the setting, sports_shown, places, recordings,
+  windows); the per-phone 36-hour "seen" hold was master's and 861bc11d ended it.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,007 pass, 0 fail, 1 skip; scoring-shapes every read the
+same. No long checks: no scoring, rulebook or result read changed.
+
 ## 2026-12-20 · Lane 6 (sports), part 31: Squares at your moment
 
 Impeccable clarify and shape over the Squares row, its chip, its door at the final and its reveal (phone first at 390).
