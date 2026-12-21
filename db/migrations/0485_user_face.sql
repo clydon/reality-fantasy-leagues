@@ -2,4 +2,4 @@
 -- or pick from the bunch as long as no one else on the couch has the same)"). The face someone chose, as src/lib/faces.ts keeps it:
 -- null for the face their id makes (everyone's, by default: no backfill), 'initial' for their initial on their colour, or
 -- 'openPeeps:<seed>' for one of the bunch. Only the choice is kept; the face is drawn in the browser.
-ALTER TABLE user_settings ADD COLUMN face TEXT;
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS face TEXT;

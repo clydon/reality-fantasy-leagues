@@ -70,6 +70,21 @@ function totalsMoved(before, after) {
   return !moved && !failed;
 }
 
+/** Release 1's schema on production's own tables: 0483 dropped the old "only a comment has text" check by the name Postgres gave it in
+ *  0131 (a different name would leave it, refusing every note: DROP ... IF EXISTS can't say), and 0484 to 0486's columns are there. */
+async function release1Schema(pool) {
+  const { rows: checks } = await pool.query("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid = 'watch_reactions'::regclass AND contype = 'c'");
+  const { rows: cols } = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'user_settings' AND column_name IN ('champ_closed', 'face', 'reddit_names_hidden')");
+  const defs = checks.map((r) => r.d.replace(/\s+/g, " "));
+  const ok = [
+    ["0483: a note may carry text (the old text-only check is gone)", !defs.some((d) => /\(kind = 'text'::text\) = \(text IS NOT NULL\)/.test(d))],
+    ["0483: notes are a kind", defs.some((d) => /kind = ANY .*'note'::text/.test(d) && /'crown'::text/.test(d))],
+    ["0484 to 0486: user_settings has champ_closed, face and reddit_names_hidden", cols.length === 3],
+  ];
+  for (const [what, pass] of ok) console.log(`[rehearse] ${pass ? "ok  " : "FAIL"} ${what}`);
+  return ok.every(([, pass]) => pass);
+}
+
 (async () => {
   const pool = new Pool({ connectionString: url });
   const states = async () => new Map((await pool.query("SELECT id::text AS id, state FROM leagues")).rows.map((r) => [r.id, r.state]));
@@ -78,6 +93,7 @@ function totalsMoved(before, after) {
     await migrate(pool);
     console.log("[rehearse] migrations applied");
     if (!totalsMoved(before, await states())) process.exitCode = 1;
+    if (!(await release1Schema(pool))) process.exitCode = 1;
   } finally {
     await pool.end();
   }
