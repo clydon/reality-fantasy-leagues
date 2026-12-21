@@ -223,6 +223,8 @@ const STEPS = {
       ["matchup", (p) => goto(p, MATCHUP)],
       ["total-none", async (p) => (await p.locator("[data-ask-answer=over]").first().scrollIntoViewIfNeeded().catch(() => {}), settle(p, 800))],
       ["late-pick", (p) => tap(p, `[data-matchup-pick="${away.id}"]`, 3000)],
+      // A question still drawn as buttons while the provider says "pre" past the stored start: what its tap answers.
+      ["half-late", async (p) => { const b = p.locator(`[data-ask-answer="${home.id}"]`).last(); await b.scrollIntoViewIfNeeded().catch(() => {}); return b.click({ timeout: 4000 }).then(() => settle(p, 1200).then(() => true), () => false); }],
       ["squares-late", async (p) => { const g = await gamePage(p, "Squares"); return g ? (await goto(p, g), takeSquares(p, 1)) : false; }],
       ["squares-drawn", async (p) => { const g = await gamePage(p, "Squares"); return g ? goto(p, g) : false; }],
     ],
