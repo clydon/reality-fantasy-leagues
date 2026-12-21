@@ -610,6 +610,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                   setStoppedAt(null);
                   setClock(startAt(at, Date.now()));
                 }}
+                yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
             {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
@@ -1711,7 +1712,8 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 }
 
 /** Your calls on this game (the Calls row's door: lane 6 part 29, live-line's expander): each one, what it answers and how it stands at
- *  your moment, a total's progress toward its line drawn as a bar (yours white, green once it's come true); ticked once right, faded
+ *  your moment, a total's progress toward its line drawn as a bar (yours white, green once it's come true; an Under's the room it has
+ *  left, emptying as the total climbs: lane 6 part 30); ticked once right, faded
  *  once not. Folded, how many came true, else how many there are. The chips' answers, so the two never disagree. */
 function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: ReturnType<typeof useFolds>; league: string }) {
   const decided = answers.filter((a) => a.state);
@@ -1750,7 +1752,7 @@ function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: Retur
                   <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second].filter(Boolean).join(" · ")}</span>
                   {a.toward && (
                     <span aria-hidden data-call-toward className="relative mt-1.5 block h-1 overflow-hidden rounded-full bg-secondary">
-                      <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />
+                      <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${a.toward.under ? Math.max(0, ((a.toward.line - a.toward.now) / a.toward.line) * 100) : Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />
                     </span>
                   )}
                 </span>
@@ -1761,6 +1763,21 @@ function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: Retur
         </article>
       )}
     </FoldCard>
+  );
+}
+
+/** At the final (the recap): your calls as the stack has them, each ticked or faded (lane 6 part 30: the Calls row's door opened
+ *  nothing once the clock reached the end); folded "Your calls · 4 of 6 right", the door opens it. */
+function CallsAtEnd({ answers, league, event, open }: { answers: Answer[]; league: string; event: string; open: boolean }) {
+  const folds = useFolds(`${league}:${event}:end`, [{ id: YOUR_CALLS, change: null }]);
+  useEffect(() => {
+    if (open) folds.open(YOUR_CALLS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once a door, not on every read of the folds
+  }, [open]);
+  return (
+    <div className="mx-4 mt-2">
+      <CallsHere answers={answers} folds={folds} league={league} />
+    </div>
   );
 }
 

@@ -328,8 +328,8 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--BM--', '--BB--', '--BM--', '--BM--', '--BM--', '--MB--', '--MB--'),
-    notes: ['Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
+    s: V('--PPPM', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--MB--', '--MB--'),
+    notes: [`Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).`, 'Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
     id: 'slate', group: 'answers', name: 'A slate of games',
@@ -645,6 +645,9 @@ const FRAMES = [
   { file: 'game-types-sports/p30-shown/alex/bell.png', view: 'bell', state: 'end', module: 'slate', game: "S1 Pick'em · Week 12 over, after Show scores (alex, 2nd)", say: `The held line turned into the result: "Jordan won Week 12 picks · You were 2nd · 3 of 4 right".` },
   { file: 'game-types-sports/p30-shown/jordan/bell.png', view: 'bell', state: 'end', module: 'slate', game: "S1 Pick'em · Week 12 over, after Show scores (jordan, the winner)", say: `"You won Week 12 picks · 4 of 4 right · Alex 2nd".` },
   { file: 'game-types-sports/p30-shown/alex/show-week.png', view: 'reveal', state: 'final', module: 'slate', game: "S1 Pick'em · Week 12 over, Show scores tapped (alex)", say: `Show scores asks in place, then "3 right of 4", "It's over: you finished 2nd.", the race game by game with your white line, the table, each game ticked; "4 games shown · Hide again".` },
+  // Lane 6 part 30 (Call it after the final): redesign-map-world.js --squares --night --few, sports-types-shots.js --label=p30-final-after --clock=live (the held final skipped to its result).
+  { file: 'game-types-sports/p30-final-after/riley/door-callBK.png', view: 'door', state: 'final', module: 'live-line', game: 'S2 Call it on Bills at Chiefs, after the final (riley)', say: `The Calls row's door at the final opens "Your calls · 4 of 6 right": "BUF to win · Up 3" ticked, "Over 44.5 · Total points · 51 in all" ticked with its bar full and green, "BUF 1st half · Up 7" ticked, the leaders faded ("Allen #17 · Most passing yards · 212 yds · 2nd"). The row: "BUF", "Over 44.5", "BUF 1st half" whole.` },
+  { file: 'game-types-sports/p30-final-after/riley/door-callEJ.png', view: 'door', state: 'mid', module: 'live-line', game: 'S2 Call it on Eagles at Jets, live (riley, the Under)', say: `"Under 41.5 · Total points · 10 so far", its bar the room left (three quarters), emptying as the total climbs; the row "NYJ", "Under 41.5", "NYJ 1st half" whole, "Fields #7" giving way at the fade.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

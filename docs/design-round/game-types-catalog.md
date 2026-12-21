@@ -338,7 +338,8 @@ Questions, calls, bets and their payoffs.
 - **F:** Each answer and its settle
 - **Grandma:** Winning or not, so far. **Data lover:** The number against the line, the pace.
 - **Turned on by:** `dial:ask.answer=overUnder`, `dial:ask.answer=number`, `dial:ask.answer=order`, `dial:ask.answer=side`, `dial:ask.settle=final`, `dial:ask.settle=stat`, `dial:ask.settle=legs`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--BM--`; Watch along: chip + row `--BB--`; Watch along: its door `--BM--`; Games sheet row `--BM--`; Home plate + strip `--BM--`; Bell + push `--MB--`; Reveal's game slide `--MB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--BM--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BM--`; Home plate + strip `--BM--`; Bell + push `--MB--`; Reveal's game slide `--MB--`
+- Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).
 - Built on the sports watch along only (sports/watch-yours.tsx:84-168).
 
 ### A slate of games (`slate`)
@@ -602,7 +603,7 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 | Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 31 / 12 / 0 / 0 | 27 / 12 / 0 / 5 | 22 / 10 / 0 / 11 | 6 / 16 / 0 / 21 |
 | Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 13 / 12 / 2 / 14 | 12 / 12 / 2 / 16 | 4 / 9 / 0 / 5 | — |
 | Watch along: chip + row | 3 / 0 / 0 / 13 | — | 12 / 6 / 0 / 20 | 12 / 7 / 0 / 20 | 1 / 0 / 0 / 15 | — |
-| Watch along: its door | 3 / 0 / 0 / 13 | — | 8 / 12 / 0 / 19 | 6 / 7 / 0 / 27 | 0 / 0 / 0 / 16 | — |
+| Watch along: its door | 3 / 0 / 0 / 13 | — | 8 / 12 / 0 / 19 | 7 / 7 / 0 / 26 | 0 / 0 / 0 / 16 | — |
 | Games sheet row | 5 / 8 / 0 / 9 | 1 / 1 / 0 / 1 | 16 / 11 / 0 / 7 | 7 / 17 / 0 / 11 | 5 / 11 / 0 / 8 | 4 / 13 / 0 / 7 |
 | Home plate + strip | 9 / 1 / 0 / 12 | 2 / 0 / 0 / 1 | 11 / 13 / 0 / 13 | 8 / 14 / 0 / 16 | 3 / 1 / 0 / 18 | — |
 | Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 3 / 12 / 0 / 20 | 8 / 10 / 0 / 18 | 2 / 1 / 0 / 19 | — |

@@ -201,12 +201,14 @@ const STEPS = {
 /** A matchup's watch along (the sports live view), from its matchup screen's Watch. */
 async function watch(p, event) {
   await goto(p, `/league/${LEAGUE}/game/${event}`);
-  if (!(await tap(p.locator("[data-matchup-watch]").first()))) return "none";
+  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final).
+  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first()))) return "none";
   await settle(p, 3000);
   // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else), or
   // with --clock=live jump to live (Show it: the score shown on this phone only for the visit).
   if (arg("clock", "kickoff") === "live") {
-    await tap(p.locator('[data-watch-other="live"]').first());
+    // A held final's other way is Skip to the result (end), a game on's Jump to live.
+    await tap(p.locator('[data-watch-other="live"], [data-watch-other="end"]').first());
     await settle(p, 800);
     await tap(p.locator("[data-watch-show]").first());
     await settle(p, 1500);

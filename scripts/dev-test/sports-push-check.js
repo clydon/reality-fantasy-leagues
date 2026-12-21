@@ -49,7 +49,11 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
   // The world's stand-in ESPN (its teams' short names, and a game on's live lines: live-lines.ts), never the real one.
   const providers = sportsProviders({ base: WORLD.headers?.["x-gys-sports"] });
   if (WORLD.headers?.["x-gys-sports"]) jiti("../../src/lib/server/sports/live-lines.ts").setLiveBase(WORLD.headers["x-gys-sports"]);
+  // A key the world wasn't brought up with is said, never a silent "0 games" (lane 6 part 29: fewBK on a world up without --few).
+  const missing = KEYS.filter((k) => !WORLD.games[k]?.leagueId);
+  if (missing.length) console.warn(`not in this world: ${missing.join(", ")} (its games: ${Object.keys(WORLD.games).join(", ")}; bring it up with the flag that makes them)`);
   const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
+  if (!only.length) process.exit(1);
   const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
   const send = async (_pool, userIds, type, message) => {
     for (const id of userIds) {

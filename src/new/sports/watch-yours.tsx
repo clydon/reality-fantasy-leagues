@@ -112,8 +112,12 @@ export type Answer = {
   person?: { name: string; number: string | null };
   /** What it answers, for the door's card where the chip's label alone doesn't say ("Total points", "Most passing yards"). */
   about?: string;
-  /** A total's progress toward its line at your moment (the door's bar: lane 6 part 29, live-line's expander). */
-  toward?: { now: number; line: number };
+  /** A total's progress toward its line at your moment (the door's bar: lane 6 part 29, live-line's expander); an Under's is the room
+   *  it has left (lane 6 part 30). */
+  toward?: { now: number; line: number; under?: boolean };
+  /** The chip's words where the row's kicker already says the rest (lane 6 part 30: a side to win is its team, "BUF", never cut to
+   *  "BUF to …" at five calls); the door's card keeps the label whole. */
+  chip?: string;
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -135,7 +139,7 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
   const d = (at.score[side.id] ?? 0) - (other ? (at.score[other.id] ?? 0) : 0);
   const state = at.over && d !== 0 ? (d > 0 ? "right" : "wrong") : null;
   const second = at.started ? lead(d) : null;
-  return { key, label: `${side.abbr ?? side.short} to win`, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
+  return { key, label: `${side.abbr ?? side.short} to win`, chip: side.abbr ?? side.short, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
 }
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
@@ -144,7 +148,7 @@ function totalAnswer(key: string, answer: string, line: number, at: AtMoment): A
   const over = answer === "over";
   const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
-  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
@@ -291,11 +295,14 @@ export function gameKicker(g: Game): string {
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
   // A player's surname and number stay together (athlete-last-name-number; the main session on part 28: "Taylor #" lost its number
-  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number.
-  const num = / (#\S+)$/.exec(a.label);
-  const name = num ? a.label.slice(0, num.index) : a.label;
+  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number. A chip of a team or a
+  // line keeps its whole words (lane 6 part 30: "BUF to …" and "BUF 1s…" at five calls): only a person's gives way; the rest scroll.
+  const label = a.chip ?? a.label;
+  const num = / (#\S+)$/.exec(label);
+  const name = num ? label.slice(0, num.index) : label;
+  const gives = !!a.person;
   return (
-    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 min-w-[84px] max-w-[150px] shrink items-center gap-1 text-left ${a.state === "wrong" ? "opacity-55" : ""}`}>
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 max-w-[150px] items-center gap-1 text-left ${gives ? "min-w-[84px] shrink" : "flex-none"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
         <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
