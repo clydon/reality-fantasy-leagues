@@ -3,7 +3,6 @@ import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { raceStep } from "@/lib/sports/race";
 import { recordWords as recordInWords } from "@/lib/game/glance";
-import { castName } from "./moves";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
 // situation"; the first view's requirements, step2-game-page-first-view.md): the one block that changes with the situation.
@@ -173,12 +172,11 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
 
   // Round e3n: a draft to come or under way (a snake's picks being made): nobody has a team yet, so the draft is the card, never a
   // matchup or a bye.
-  // Lane 6 part 21: once you've picked, your picks so far as faces and in words (the catalog's "Your 1st pick: Jenna"), never a bare
-  // "You" while the draft is under way.
+  // Lane 6 part 21: once you've picked, your picks so far as faces, each with its name, never a bare "You" while the draft is under
+  // way. The faces say them: no line repeating their names under them (the NBA live test's review, 2026-12-20).
   if (g.drafting) {
     const picked = g.you?.team ?? [];
-    const names = picked.map((id) => castName(g.cast.find((c) => c.id === id) ?? null, g));
-    const state = !picked.length ? "Your team comes from the draft" : picked.length === 1 ? `Your 1st pick: ${names[0]}` : `Your picks so far: ${names.join(", ")}`;
+    const state = !picked.length ? "Your team comes from the draft" : "";
     return { kind: "standing", label: "The draft", you, them: null, stand: null, state, tone: "due", score: null, mine: picked.length ? picked : null, theirs: null, last: null, champion: null, episode: null };
   }
   // Rule 2 for a draft (lane 6 part 22): its game's kickoff closed it with picks unmade, said once: nobody's team (it never got going),
