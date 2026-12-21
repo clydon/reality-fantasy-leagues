@@ -12,3 +12,9 @@ export function chipWord(name: string): string {
   const word = words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
   return word === n ? word : `${word}${more}`;
 }
+
+/** How many of a strip's chips lie mostly past its right edge (less than half in view): the count over its fade ("+2"). A chip
+ *  half in view or more shows enough of its word to read as a tab, so it isn't counted. Pure. */
+export function hiddenPast(right: number, chips: { left: number; right: number }[]): number {
+  return chips.filter((b) => b.right > b.left && Math.min(b.right, right) - b.left < (b.right - b.left) / 2).length;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { chipWord } from "@/lib/game/chip-word";
+import { chipWord, hiddenPast } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
@@ -131,6 +131,27 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
   useEffect(() => {
     box.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, []);
+  // Past the strip's room, how many games sit beyond its right edge (the main session, 2026-12-21: the next tab showed as a lone
+  // colour square under the fade, never read as a tab): "+2" over the fade says it, and a tap scrolls them in.
+  const [more, setMore] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const count = () => setMore(hiddenRight(el));
+    count();
+    const ro = new ResizeObserver(count);
+    ro.observe(el);
+    el.addEventListener("scroll", count, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", count);
+    };
+  }, [games.length]);
+  // Once the count is up, the chosen chip clear of it (its scroll padding).
+  const counted = more > 0;
+  useEffect(() => {
+    if (counted) box.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [counted]);
   const key = (e: React.KeyboardEvent) => {
     const at = ids.indexOf(chosen ?? "");
     const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? ids.length - 1 : null;
@@ -217,11 +238,23 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
       <div
         ref={box}
         data-wa-chips={games.length}
-        className="flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border"
+        className={`flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain ${more ? "scroll-pr-9" : ""} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border`}
         style={games.length * 44 + (calls ? 56 : 0) > 356 ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
       >
         {games.map(chip)}
       </div>
+      {more > 0 && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          data-wa-more={more}
+          onClick={() => box.current?.scrollBy({ left: box.current.clientWidth * 0.8, behavior: "smooth" })}
+          className="nd-press relative -ml-9 flex h-12 w-9 flex-none items-center justify-end bg-gradient-to-r from-transparent via-card via-45% to-card pr-1.5"
+        >
+          <b className="type-num text-badge font-bold text-muted-foreground">+{more}</b>
+        </button>
+      )}
       {calls && (
         <button
           type="button"
@@ -266,6 +299,8 @@ function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: stri
     </button>
   );
 }
+
+const hiddenRight = (el: HTMLElement) => hiddenPast(el.getBoundingClientRect().right, [...el.children].map((c) => c.getBoundingClientRect()));
 
 /** A chip's form (the game-type plan's chip form): a place ("2nd"), a number with its unit ("2 lives"), or a word ("New", "Won",
  *  "Starts"). The finale keeps the place on the chip; the row says "Finale". */
