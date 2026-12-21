@@ -10,6 +10,7 @@ import { lockWords, type Input } from "./model";
 import { FOCUS, PICKED } from "./parts";
 import { Group, Opened, PartLabel, Pick, Row, Seg, SettleLine } from "./setup";
 import type { Mark } from "./sport";
+import { weekCount } from "@/lib/sports/week-count";
 
 // A sport's own content in Start a game's setup (docs/PLAN-create-a-game.md B5, decisions 12 and 21; frames e-stats, e-cats, e-week;
 // the page spec: docs/design-round/create-a-game-b5-spec.md): points for each stat (presets first, every stat under them), a
@@ -220,7 +221,7 @@ export const isWeekPicks = (spec: Spec) => {
  * A week's pick'em (e-week): which games (the week's, every one, three shown then the rest in place), how picks score (who wins ·
  * confidence · against the spread, dashed: coming), when picks lock, and who settles it.
  */
-export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }: { gm: GM; spec: Spec; pg: PG; input: Input; games: { id?: string; episode: number; at?: string; sides: { id: string; name: string; home?: true }[]; started: boolean }[]; marks: Map<string, Mark>; onSpec: (s: Spec) => void; lockRow: ReactNode }) {
+export function WeekPicks({ gm, spec, pg, input, games, toStart = null, marks, onSpec, lockRow }: { gm: GM; spec: Spec; pg: PG; input: Input; games: { id?: string; episode: number; at?: string; sides: { id: string; name: string; home?: true }[]; started: boolean }[]; toStart?: Record<number, number> | null; marks: Map<string, Mark>; onSpec: (s: Spec) => void; lockRow: ReactNode }) {
   const [more, setMore] = useState(false);
   const asks = (Array.isArray(spec.ask) ? spec.ask : []) as Record<string, unknown>[];
   const q = asks[0] ?? {};
@@ -228,7 +229,9 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
   const span = (spec.span ?? {}) as { from?: number; to?: number | null };
   const inSpan = games.filter((g) => !g.started && (span.from == null || g.episode >= span.from) && (span.to == null || g.episode <= span.to));
   const shown = more ? inSpan : inSpan.slice(0, 3);
-  const n = inSpan.length;
+  // Counted whole: the pack lists only the next few games, so a long week's count is its own (release 1.1: "all 15" of 53).
+  const counted = toStart ? weekCount(toStart, span) : 0;
+  const n = Math.max(inSpan.length, counted);
   const markOf = (s: { id: string; name: string }) => marks.get(s.id) ?? { abbr: s.name.split(" ").pop()!.slice(0, 3).toUpperCase(), color: null, short: s.name.split(" ").pop()! };
   const setConf = (on: boolean) => {
     const next = { ...spec, ask: asks.map((x, i) => (i ? x : on ? { ...x, confidence: true, ask: "Who wins? Rank your picks, surest first" } : Object.fromEntries(Object.entries({ ...x, ask: "Who wins?" }).filter(([key]) => key !== "confidence")))) } as Spec;
@@ -263,7 +266,7 @@ export function WeekPicks({ gm, spec, pg, input, games, marks, onSpec, lockRow }
           );
         })}
         {!n && <p className="px-3.5 py-3 text-detail text-muted-foreground">No games left to pick in this {input.ep}.</p>}
-        {n > 3 && <Row data="week-more" label={more ? "Fewer" : `and ${n - 3} more`} open={more} onClick={() => setMore(!more)} />}
+        {n > 3 && <Row data="week-more" label={more ? (n > inSpan.length ? `and ${n - inSpan.length} more on the ${input.ep}'s page` : "Fewer") : `and ${n - 3} more`} open={more} onClick={() => setMore(!more)} />}
       </Group>
       <p className="mt-1.5 text-detail leading-snug text-muted-foreground">Every game of the {input.ep} still to come is picked.</p>
 

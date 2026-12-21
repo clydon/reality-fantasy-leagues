@@ -59,10 +59,10 @@ export const BASKETBALL_LEADERS: SportLeaders = {
     gameLog: { REB: "totalRebounds" },
   },
   chips: [
-    { key: "scoring", label: "Scoring", cols: [perGame(STATS, "PTS"), perGame(STATS, "3PM"), rateCol(STATS, "FG%", { digits: 3 })], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
+    { key: "scoring", label: "Scoring", cols: [perGame(STATS, "PTS"), perGame(STATS, "3PM"), rateCol(STATS, "FG%")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
     { key: "rebounds", label: "Rebounds", cols: [perGame(STATS, "REB"), perGame(STATS, "BLK"), total(STATS, "DD")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
     { key: "assists", label: "Assists", cols: [perGame(STATS, "AST"), perGame(STATS, "STL"), perGame(STATS, "TO")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
-    { key: "shooting", label: "Shooting", cols: [rateCol(STATS, "3P%", { digits: 3 }), perGame(STATS, "3PA"), rateCol(STATS, "FT%", { digits: 3 })], qualify: { of: { "3PA": 1 }, n: 25, words: "at least 25 threes tried" } },
+    { key: "shooting", label: "Shooting", cols: [rateCol(STATS, "3P%"), perGame(STATS, "3PA"), rateCol(STATS, "FT%")], qualify: { of: { "3PA": 1 }, n: 25, words: "at least 25 threes tried" } },
   ],
 };
 

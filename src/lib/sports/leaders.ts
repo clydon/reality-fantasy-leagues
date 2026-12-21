@@ -51,7 +51,9 @@ export function perGame(defs: Defs, of: Record<string, number> | string, o: { sh
 export function rateCol(defs: Defs, key: string, o: { short?: string; digits?: number; min?: number } = {}): TableCol {
   const d = defOf(defs, key);
   if (!d.parts) throw new Error(`leaders: ${key} isn't a rate`);
-  return { id: key, short: o.short ?? d.short, label: d.label, of: d.parts.top, per: d.parts.bottom, better: d.better, digits: o.digits ?? 1, ...(o.min ? { min: o.min } : {}) };
+  // A percentage (FG%) said as one, to a tenth ("40.9%"); another rate (AVG, ERA) as its digits say.
+  const percent = /%$/.test(key);
+  return { id: key, short: o.short ?? d.short, label: d.label, of: d.parts.top, per: d.parts.bottom, better: d.better, digits: o.digits ?? 1, ...(percent ? { percent: true } : {}), ...(o.min ? { min: o.min } : {}) };
 }
 
 /** The games a row's counted over, as a column ("GP"). */

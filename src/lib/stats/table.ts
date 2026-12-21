@@ -20,8 +20,10 @@ export interface TableCol {
   /** "game": over the games (or episodes) counted; a record: over those keys added up (a rate: yards a carry); none: the total. */
   per?: "game" | Record<string, number>;
   better: "higher" | "lower";
-  /** Decimal places (a per-game number 1, a total 0, a completion rate 1). */
+  /** Decimal places (a per-game number 1, a total 0, a completion rate 1); a percentage's, of its percent. */
   digits: number;
+  /** A share said as a percentage ("40.9%", never 0.409: release 1.1, the NBA live test's FG%). */
+  percent?: boolean;
   /** Set apart below the ranked rows when its divisor is under this (a rate needs 3 games: one lucky game isn't a rate). */
   min?: number;
 }
@@ -131,7 +133,7 @@ export function exactOf(col: TableCol, row: Pick<TableRow, "games" | "stats">): 
 /** A row's value in a column, rounded as it shows; null when it can't be said (a rate over nothing). */
 export function valueOf(col: TableCol, row: Pick<TableRow, "games" | "stats">): number | null {
   const v = exactOf(col, row);
-  return v === null ? null : round(v, col.digits);
+  return v === null ? null : round(v, col.digits + (col.percent ? 2 : 0));
 }
 
 function round(v: number, digits: number): number {
@@ -142,6 +144,7 @@ function round(v: number, digits: number): number {
 /** A value as a column says it: its decimals always (0.3, 1.0), a missing one as "–". */
 export function shown(col: TableCol, v: number | null): string {
   if (v === null) return "–";
+  if (col.percent) return `${(v * 100).toLocaleString("en-US", { minimumFractionDigits: col.digits, maximumFractionDigits: col.digits })}%`;
   return v.toLocaleString("en-US", { minimumFractionDigits: col.digits, maximumFractionDigits: col.digits });
 }
 

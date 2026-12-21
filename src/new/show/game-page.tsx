@@ -82,6 +82,9 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   const g = useWithRoles(fresh ?? (bridging ? kept : null), seasonId, show.header?.show.kind === "sport");
   // A call (BACKLOG 308) is a moment of a game's watch along, not a season's game: its page is the call (sports/call-page.tsx).
   const couchCalls = useCouchGames(show.couch?.id ?? null, !!show.couch && show.header?.show.kind === "sport", { calls: true });
+  // A sport's game's questions beside its game's read (the body reads them from the cache): a Call it's forward to the matchup
+  // waits on them (release 1.1, the NBA live test: a skeleton for seconds).
+  useGameQuestions(seasonId, leagueId, null, !!sportLeague);
   const asCall = (couchCalls.data?.games ?? []).find((x) => x.leagueId === leagueId && x.call !== undefined) ?? null;
   // BACKLOG 320: a game on another of your couches, opened by its own link (a reminder, a push) while another couch is picked: open it
   // on its couch, said once, never "This game isn't one of yours here".
@@ -259,6 +262,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const singleGame = oneGame(g);
   const leagueNow = useLeaguesNow(sportLeague ? [sportLeague] : [])[0]?.data;
   const asksQ = useGameQuestions(seasonId, g.leagueId, null, !!sportLeague && singleGame);
+  // Its game's read beside its questions, not after them: a Call it forwards to the matchup on both (ToMatchup reads it from the
+  // cache), one wait fewer (release 1.1, the NBA live test: a skeleton for seconds before the matchup).
+  useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
   const asks = asksQ.data?.questions;
   const sportTitle = sportLeague && show.header
     ? sportsTitle({
@@ -377,7 +383,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
   const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.` : liveHeld;
+  // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : liveHeld;
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
   // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
   const teamRow =

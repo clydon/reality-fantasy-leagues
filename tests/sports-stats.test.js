@@ -125,3 +125,13 @@ test("a box score into each player's lines (a two-way player's both tables), and
   assert.deepEqual(linesOfField(race("in"), "r"), { lines: [], final: false }, "the race still on: no places yet");
   assert.equal(linesOfField(race("in"), "q").lines[0].tables[0].values[0], "1st", "the qualifying part is over");
 });
+
+test("a percentage column says a percent (release 1.1, the NBA live test: FG% read 0.409)", () => {
+  const { rateCol } = jiti("../src/lib/sports/leaders.ts");
+  const { shown, valueOf } = jiti("../src/lib/stats/table.ts");
+  const STATS = [{ key: "FGM", label: "FGM", short: "FGM" }, { key: "FGA", label: "FGA", short: "FGA" }, { key: "FG%", label: "Field goal percentage", short: "FG%", parts: { top: { FGM: 1 }, bottom: { FGA: 1 } }, better: "higher" }];
+  const col = rateCol(STATS, "FG%");
+  const v = valueOf(col, { games: 24, stats: { FGM: 103, FGA: 252 } });
+  assert.equal(shown(col, v), "40.9%");
+  assert.equal(shown(col, null), "–");
+});

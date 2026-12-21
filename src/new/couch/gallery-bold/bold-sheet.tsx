@@ -43,6 +43,7 @@ import { OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
 import { MakePlayers, MakeSetup, matchWords, type MatchGame } from "./matchup";
 import { LockRow, StatColumns, StatPoints, WeekPicks, isWeekPicks } from "./sport-parts";
+import { weekCount } from "@/lib/sports/week-count";
 import type { Mark } from "./sport";
 import type { Draft } from "../../sports/make-model";
 import { openSports, useLeagueWeek } from "../../sports/sheets";
@@ -750,7 +751,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
   // The sheet's header (B1, decision 1): Start a game and where you are ("Survivor 51 · 8 episodes left", "ZTWF · Week 12").
   let title: ReactNode = "Start a game";
-  let subtitle: ReactNode = whereLine(input);
+  // On This game, the game's own week (release 1.1, the NBA live test: Sunday's game read "Week 10", the next week's start, while
+  // the league said Week 9); the other chips start from the next week to play, as whereLine says.
+  let subtitle: ReactNode = input.sport && chip === "game" && matchup ? `${input.label} · ${epOf(input, matchup.episode, "long")}` : whereLine(input);
   let backTo: { label: string; onClick: () => void } | undefined;
   let body: ReactNode = null;
   let foot: ReactNode = null;
@@ -763,7 +766,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const q = ((g.spec.ask ?? []) as Record<string, unknown>[])[0] ?? {};
       const f = typeof g.span.from === "number" ? g.span.from : null;
       const t = typeof g.span.to === "number" ? g.span.to : null;
-      const n = ((sport.pack?.games ?? []) as MatchGame[]).filter((x) => !x.started && (f == null || x.episode >= f) && (t == null || x.episode <= t)).length;
+      const listed = ((sport.pack?.games ?? []) as MatchGame[]).filter((x) => !x.started && (f == null || x.episode >= f) && (t == null || x.episode <= t)).length;
+      // Counted whole, as the setup's "all 53" (the pack lists only the next few games: weekCount).
+      const toStart = (sport.pack as { toStart?: Record<number, number> } | null)?.toStart;
+      const n = Math.max(listed, toStart ? weekCount(toStart, { from: f ?? undefined, to: t }) : 0);
       const one = f != null && f === t;
       const where = one ? epOf(input, f, "long") : sportSay(input, stretchLine(g.span, input));
       const lock = (g.spec as { closes?: string }).closes === "weekly" ? `Picks lock at the ${input.ep}'s first game.` : "Picks lock at each game's start.";
@@ -1736,6 +1742,7 @@ function BaseBody(p: {
               pg={pgB}
               input={input}
               games={(p.sport?.pack?.games ?? []) as never}
+              toStart={(p.sport?.pack as { toStart?: Record<number, number> } | null | undefined)?.toStart ?? null}
               marks={p.marks ?? new Map()}
               onSpec={(s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } })}
               lockRow={<LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Picks lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} picks />}

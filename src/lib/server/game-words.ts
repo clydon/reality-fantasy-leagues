@@ -17,6 +17,7 @@ import { startFrom } from "./start-game";
 import { groupsGoingInto } from "@db/format-timeline.js";
 import { groupOf, sportOf } from "@/lib/sports";
 import { sportGames, sportPageContext, sportStandard, statWords } from "@/lib/sports/page";
+import { toStartBy } from "@/lib/sports/week-count";
 
 // The Start-a-game GPT's words to a game (docs/PLAN-start-a-game-gpt.md step G1; POST /api/seasons/[seasonId]/game-words): someone
 // on a show's page types the game they want; our bot drafts it from the context pack (what the app knows about the page, gathered
@@ -151,6 +152,9 @@ async function sportPart(seasonId: string, label: string, terms: { castaway?: st
       teams: [...teams.values()],
       games,
       ...(all.length > games.length ? { gamesMore: all.length - games.length } : {}),
+      // Each episode's games still to start, counted whole (the pack lists only the next SPORT_GAMES: a week's Pick'em setup read
+      // "all 15" of the NBA's 53, release 1.1).
+      ...(all.length > games.length ? { toStart: toStartBy(all) } : {}),
       stats: statWords(sport),
       ...(standard ? { standard: { ...standard, games: standardGames.map((g) => ({ id: g.id, about: g.about })) } } : {}),
     },
