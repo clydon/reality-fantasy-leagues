@@ -287,7 +287,7 @@ export async function startFromSpec(
   // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
   // and number ("Pick'em · Game 13": the user, 2026-12-03).
   const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : null;
-  const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim());
+  const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim(), { userId: user.id, name: personName(user) });
   const starter = personName(user);
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
   const copy = await copyOf(here.map((g) => g.leagueId));

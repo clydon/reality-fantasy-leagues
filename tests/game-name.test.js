@@ -27,3 +27,35 @@ test("an event's game and a show's episode number the kind too; a typed name kee
   assert.equal(gameName("Our night", [], ep, true), "Our night");
   assert.equal(gameName("Our night", [game("Our night")], ep, true), "Our night · Episode 5");
 });
+
+// Lane 6 part 28 (the main session's call over part 26's "A draft 2", which read as a sequel): a second of a kind carries its maker's
+// name; only when the same person made both does it fall back to a number.
+test("a second game of one kind carries its maker's name; the same maker's second is numbered", () => {
+  const jordan = { userId: "u-jordan", name: "Jordan" };
+  const riley = { userId: "u-riley", name: "Riley" };
+  const byRiley = { name: "A draft · Cowboys at Giants, Week 12", madeBy: "u-riley" };
+  assert.equal(gameName("A draft", [], one, false, jordan), "A draft · Cowboys at Giants, Week 12", "the first is its kind");
+  const second = gameName("A draft", [byRiley], one, false, jordan);
+  assert.equal(second, "Jordan's draft · Cowboys at Giants, Week 12");
+  assert.equal(kindOf(second), "Jordan's draft", "its kind says whose");
+  const byJordan = { name: "A draft · Cowboys at Giants, Week 12", madeBy: "u-jordan" };
+  assert.equal(gameName("A draft", [byJordan], one, false, jordan), "Jordan's draft 2 · Cowboys at Giants, Week 12", "the same maker: a number");
+  const jordans = { name: second, madeBy: "u-jordan" };
+  assert.equal(gameName("A draft", [byRiley, jordans], one, false, jordan), "Jordan's draft 2 · Cowboys at Giants, Week 12", "Jordan's second of their own");
+  assert.equal(gameName("A draft", [byRiley, jordans], one, false, riley), "Riley's draft 2 · Cowboys at Giants, Week 12");
+  assert.equal(gameName("A draft", [byRiley, jordans], one, false, { userId: "u-sam", name: "Sam" }), "Sam's draft · Cowboys at Giants, Week 12");
+  assert.equal(gameName("Call it", [byRiley], one, false, jordan), "Call it · Cowboys at Giants, Week 12", "another kind needs no name");
+  // An event's game: its kind, the maker's name before it, and kindOf still reads it.
+  const ev = { episode: 1, word: "Game", label: "US Open" };
+  const bracket = gameName("Bracket", [{ name: "Bracket · US Open", madeBy: "u-riley" }], ev, false, jordan);
+  assert.equal(bracket, "Jordan's Bracket · US Open");
+  assert.equal(kindOf(bracket), "Jordan's Bracket");
+});
+
+test("the watch along's chip says whose: the maker's name and the kind's word", () => {
+  const { chipWord } = jiti("../src/lib/game/chip-word.ts");
+  assert.equal(chipWord("Jordan's draft · Cowboys at Giants, Week 12"), "Jordan's draft");
+  assert.equal(chipWord("Jordan's draft 2 · Cowboys at Giants, Week 12"), "Jordan's draft 2");
+  assert.equal(chipWord("Jordan's Pick a few · Bills at Chiefs, Week 3"), "Jordan's Pick a few");
+  assert.equal(chipWord("A draft 2 · Cowboys at Giants, Week 12"), "draft 2");
+});

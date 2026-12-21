@@ -38,11 +38,14 @@ const sameTeams = (a: SpanEpisode["teams"], b: SpanEpisode["teams"]) =>
  *  Pot · Episode 19" is a Split the Pot). The engine's type name won't do: a pot, a majority and a sheet are all "questions". */
 /** The kinds a game is named when nobody names it (game-spec/describe.js titleShort): "<kind> · <what it's on>" is a built name. */
 const BUILT_KINDS = new Set(["Outlast", "Reverse Outlast", "Best Ball", "Weekly Lineup", "A draft", "Survival Pool", "Weekly Picks", "Weekly Bingo", "Squares", "Co-op", "Predictions", "Bracket"]);
+const BUILT_BARE = new Set([...BUILT_KINDS].map((k) => k.replace(/^(?:a|an|the)\s+/i, "").toLowerCase()));
 
 export function kindOf(name: string): string {
   // Lane 6 part 24: a built kind on an event named by itself ("Bracket · US Open": a tennis or golf tour's event, start-spec.ts).
   const ev = /^([^·]+?)\s*·\s*[^·]+$/.exec(name.trim());
   if (ev && BUILT_KINDS.has(ev[1].replace(/\s+\d+$/, ""))) return ev[1];
+  // A second of a kind carries its maker's name ("Jordan's Bracket · US Open": start-game.ts gameName, lane 6 part 28).
+  if (ev && BUILT_BARE.has(ev[1].replace(/\s+\d+$/, "").replace(/^[^\s·]+'s\s+/, "").toLowerCase())) return ev[1];
   // A team's game named by its two teams ("Prop sheet · Chiefs at Bills, Week 12", "· 49ers vs Rams, Fri, Jun 5": sports/game-names.ts;
   // the first form, "· Week 11 at Bengals", too).
   const team = name.replace(/\s*·\s*(?:[A-Z0-9][\w' ]{0,30}?\s)?(?:at|vs) [A-Z0-9][^·]{0,40}$/, "").trim();
