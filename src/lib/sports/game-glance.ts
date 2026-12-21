@@ -344,7 +344,7 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
   }
   if (hidden) {
     // A begun game you hide: neither a tally nor a place (either would move when it's shown), only how many wait.
-    const count = `${hidden} ${hidden === 1 ? "result" : "results"} hidden`;
+    const count = resultsHidden(hidden);
     const line = x.over ? `Week over · ${count}` : count;
     return { shape: "week", line, chip: `${hidden} hidden`, watcher: line, fact: line };
   }
@@ -445,6 +445,10 @@ export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: Re
   const who = lead.length > 2 ? `${lead.slice(0, -1).join(", ")} and ${lead.at(-1)}` : lead.join(" and ");
   return `${who} won ${pts(top)}${lead.length > 1 ? " each" : ""} · none for you`;
 }
+
+/** How many of a week's begun games wait for you, the shield's word ("2 results hidden"): the week's glance, its recap and the
+ *  watch along's row say it the same (lane 6 part 44). */
+export const resultsHidden = (n: number) => `${n} ${n === 1 ? "result" : "results"} hidden`;
 
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
@@ -554,7 +558,7 @@ export function recapStanding(
   g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number; over?: boolean },
   heldCount: number
 ): { sub: string; badge: string | null; won: boolean } {
-  if (heldCount > 0) return { sub: `${heldCount} ${heldCount === 1 ? "result" : "results"} hidden`, badge: null, won: false };
+  if (heldCount > 0) return { sub: resultsHidden(heldCount), badge: null, won: false };
   const top = g.table.find((r) => r.place === 1) ?? null;
   const won = !!g.you && g.you.place === 1;
   // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners), the tie said once, by the badge

@@ -31,6 +31,7 @@ import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, s
 import { FootballLog } from "./play-log";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
+import { startMoment } from "@/lib/sports/moment-read";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { WeekHere } from "./week-here";
@@ -46,7 +47,7 @@ import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
-import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
@@ -279,6 +280,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const game = useLiveGame(league, event);
   // A week's finals you've seen (its tally at your moment: momentShare).
   const seenOf = useSeenFinals();
+  const heldIn = useHeldInWeek();
   const sides = useSides(league, game);
   const home = useHome().data;
   const couch = useCurrentCouch(home);
@@ -552,10 +554,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   };
   const shown = all ? [...seenPlays].filter((p) => !p.final && p.text).reverse().slice(0, 80) : null;
   const scoresOpen = !!clock && !away && started;
-  const firstMoment = (() => {
-    const t = game.plays.map(playMoment).find((x): x is number => x != null);
-    return t != null ? t - 1000 : null;
-  })();
+  // Just before the first play; a game on whose provider has no plays in yet, its own start (lane 6 part 44: Watch from kickoff said
+  // "hasn't been played yet" on a game that's on).
+  const firstMoment = startMoment(game.plays, started, game.startsAt);
   const goLive = () => {
     if (heldAsk) {
       showScore(event, league);
@@ -655,7 +656,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);
-    return atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null);
+    const g2 = atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null);
+    return m?.kind === "week" ? weekHeld(g2, heldIn(m, event)) : g2;
   });
   const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
   const chosen = lensOf(lensKept, lensIds);
@@ -714,7 +716,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               id={chosenGame.leagueId}
               // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines. A
               // sheet's one top-player pick isn't the game (lane 6 part 38): its kicker stays the game's standing.
-              kicker={(model.games.find((x) => x.leagueId === chosenGame.leagueId)?.tally ? null : namedWords(namedAnswers(chosenGame, at))) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame)}
+              kicker={(model.games.find((x) => x.leagueId === chosenGame.leagueId)?.tally ? null : namedWords(namedAnswers(chosenGame, at))) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame, model.games.find((x) => x.leagueId === chosenGame.leagueId)?.kind === "week")}
               answers={((m) => (m?.tally ? sheetAnswers(m, chosenGame.named, at) : [...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at, league), ...namedAnswers(chosenGame, at)]))(model.games.find((x) => x.leagueId === chosenGame.leagueId))}
               league={league}
               waiting={null}
@@ -1651,7 +1653,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
             ) : (
-            <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} otherwise={<>
+            <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} watching={event} otherwise={<>
             {hold ? (
               // A categories game has no points (lane 6 part 42): this week's categories, or roto's points, wait for your final.
               <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">

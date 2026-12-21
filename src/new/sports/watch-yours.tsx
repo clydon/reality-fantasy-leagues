@@ -20,7 +20,7 @@ import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead } from "@/lib/sports/game-glance";
+import { catsLead, resultsHidden } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -453,14 +453,33 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
  *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
-export function gameKicker(g: Game): string {
-  // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33).
+export function gameKicker(g: Game, week = false): string {
+  // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33); a week with a
+  // game of it hidden, how many (weekHeld).
   if (g.held) return g.lead.fact || "Nothing scored yet";
   // A categories game: your latest week ("Beat Cy · took 8 of 9"), or none played yet.
   if (g.lead.module === "categories") return g.lead.fact || "No week played yet";
-  if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
-  const gap = gapWords(g) || g.lead?.fact || "";
+  // A week of picks counts picks right, not a score (lane 6 part 44: "Nothing scored yet" read as the game's).
+  if (!g.rows.some((r) => r.total)) return week ? "Nobody's right yet" : "Nothing scored yet";
+  // The lead's own fact first: beside a chip saying the shared place ("Tied 3rd") it names who, never "tied" again (lane 6 part 44:
+  // "Tied 3rd" over "Tied with Jordan"; modules.ts tieAfter).
+  const gap = g.lead?.fact || gapWords(g) || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
+}
+
+/** A week's Pick'em with another of its begun games hidden from you (lane 6 part 44): neither a place nor a gap (either would move
+ *  when it's shown: game-glance.ts's week rule): the chip "–", the row how many wait ("2 results hidden"), said once. */
+export function weekHeld(g: Game, held: number): Game {
+  if (held <= 0) return g;
+  return { ...g, rows: g.rows.map((r) => ({ ...r, you: false })), lead: { module: g.lead.module, line: "", chip: "–", fact: resultsHidden(held) }, held: true };
+}
+
+/** How many of a week's finals other than the one being watched are hidden from you (the shield's test, useGameScores), as the door's
+ *  week counts them (week-here.tsx: the game on your screen says "Watching"; a game still on has no result to hide). */
+export function useHeldInWeek(): (m: Pick<MatchupCouchGame, "week">, event: string) => number {
+  const score = useGameScores();
+  return (m, event) =>
+    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {

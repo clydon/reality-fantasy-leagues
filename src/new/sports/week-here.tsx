@@ -16,7 +16,9 @@ import { TeamMark } from "./parts";
 
 const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v as { answer?: unknown }).answer as string | undefined) ?? null) : ((v as string | undefined) ?? null));
 
-export function WeekHere({ seasonId, leagueId, otherwise }: { seasonId: string | null; leagueId: string; otherwise: ReactNode }) {
+/** `watching`: the game this watch along is on (lane 6 part 44): its final held for you is the game on your screen, so its line says
+ *  "Watching" and it isn't counted hidden (the row over it counts the week's other finals the same way: watch-yours.tsx useHeldInWeek). */
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null }) {
   const q = slateQuestion(useGameQuestions(seasonId, leagueId, null, !!seasonId).data?.questions);
   const games = q?.games ?? null;
   const listed = useListedGames(games);
@@ -30,7 +32,7 @@ export function WeekHere({ seasonId, leagueId, otherwise }: { seasonId: string |
     const s = w ? scoreOf(w) : null;
     const held = final && !!s && !s.open;
     const won = final && !held ? (w!.sides.find((x) => x.winner)?.id ?? null) : null;
-    const state: "right" | "wrong" | "hidden" | "void" | "live" | "later" = g.called ? "void" : held ? "hidden" : final ? (pick && won === pick ? "right" : "wrong") : w?.state === "in" ? "live" : "later";
+    const state: "right" | "wrong" | "hidden" | "watching" | "void" | "live" | "later" = g.called ? "void" : held ? (g.id === watching ? "watching" : "hidden") : final ? (pick && won === pick ? "right" : "wrong") : w?.state === "in" ? "live" : "later";
     return { g, w, pick, state, when: s?.when ?? "" };
   });
   const shown = rows.filter((r) => r.state === "right" || r.state === "wrong");
@@ -51,7 +53,7 @@ export function WeekHere({ seasonId, leagueId, otherwise }: { seasonId: string |
               {pick === id && <i aria-hidden className={`absolute inset-x-0 -bottom-1 h-[2px] rounded-full ${state === "right" ? "bg-good" : "bg-foreground"}`} />}
             </span>
           );
-          const says = state === "right" ? "Right" : state === "wrong" ? (pick ? "Wrong" : "No pick") : state === "hidden" ? "Hidden" : state === "void" ? "Called off" : state === "live" ? "Live" : when;
+          const says = state === "right" ? "Right" : state === "wrong" ? (pick ? "Wrong" : "No pick") : state === "hidden" ? "Hidden" : state === "watching" ? "Watching" : state === "void" ? "Called off" : state === "live" ? "Live" : when;
           const yours = pick ? (w?.sides.find((x) => x.id === pick)?.abbreviation ?? g.sides.find((x) => x.id === pick)?.name ?? null) : null;
           return (
             <li key={g.id} data-week-here-game={g.id} data-week-here-state={state} className={`flex items-center gap-2 py-1.5 ${state === "wrong" ? "opacity-55" : ""}`}>
