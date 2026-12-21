@@ -4665,6 +4665,26 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 47: best ball's last week; a head to head season's championship said as a matchup
+
+Story https://claude.ai/artifact/HicX7hbPuHHD73UfeLAXNP. Impeccable critique on best ball's frames; shape for head to head by points' glances (no new component: the
+head-to-head module's words, the door's card in its own row style), then critique on the frames and clarify on the bell's words.
+- **A week still being played shows each player's points so far** (the whole line's), never "–" beside a touchdown.
+- **A player's line leads with yards and touchdowns** ("151 pass yds · 2 pass TD · 36 rush yds"), live and behind alike; a target
+  in words ("3 targets").
+- **A head to head season says its matchup, never a points race.** While a week is played the chip keeps your place and the words
+  say the round and the score ("The championship · up 1.9 on Ann"; a regular week "Up 1.9 on Ann"); between weeks "The championship ·
+  Ann next"; "Out of the playoffs". The door's card: the matchup's two sides, then the season by record (W–L), never season points.
+- **A tie the table broke by rule isn't a tie** (head to head's seeds, categories won): "2nd", never "Tied 2nd".
+- **The bell:** the week that seeds the playoffs says what's next ("you play Ann for the title", "out of the playoffs"); a week
+  against the middle "You beat / lost to / tied the middle"; the season ended by its championship, to the two in it, "You won the
+  championship · beat Bo 151.8 to 142.9" / "Ann won the championship · beat you 151.8 to 142.9".
+- **Letters:** none changed (both modules are the shows'); the sports frames recorded (p47-*).
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set with glance, couch-standings, watch-along and tonight
+1,104 pass, 1 skip (0 fail; new cases in sports-hook, sports-box-words, sports-game-glance, sports-game-push); scoring-shapes --diff
+--ref=2f9e24f0 and --ref=a00f5007 every read the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 46: a season's end, said right everywhere
 
 The end of a sports season on the grid's views (story https://claude.ai/artifact/MsAsuZu6g4G6HuZUwtxMAi). Impeccable critique on the reveal at the end (the categories and best
