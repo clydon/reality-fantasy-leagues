@@ -4587,3 +4587,60 @@ W12: 150 refused, 40 placed. The world keeps sam's bets on unseen episodes insid
 
 Checked: tsc, eslint on the touched files (the suppressions pruned), the unit files (the local round trip in game-spec fails before
 and after), scoring-shapes "every read the same" against 2cca4076's parent.
+
+## 2026-12-21 · Lane 5, the lane's end: the shot notes, the check and its batch, the catalog, the story
+
+Built (dd42bf4d, 123a3234's line endings alone, and the batch's commit; frames .ui-atlas/stories/game-types/l5-after/ on every state as
+alex, casey and sam at mid; the pre-batch set kept as l5-check/). The main session's shot notes, each through Impeccable (polish,
+clarify) at 390, decided in the session loop and the user's to overturn on lane 5's story (https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU):
+
+1. **Long Game's Calls grouped by pick** (questions.tsx `CallsBoard`): a row an answer, its faces then who said it ("Sharonda: You,
+   Riley · Mike: Jordan, Sam"), yours first then the most said; the same final three said by three people is one row. First names
+   whole (the face's column grows to the name; "Shar…" gone).
+2. **The boot order** (`BootBoard`, new): "Went home" first, face and first name, the real order so far; each person's column at 28 px;
+   a call in place wears a Win Green ring on the face itself (the dot floated between columns). A tap on any face names it and lights
+   it in every column with each person's place for it ("Ori · went home 4th · You 4th, Riley 7th"); "Tap a face to see who it is"
+   until then. **Deviation from the check** (PFD 6, critique 8: fold the future rows, name every face): kept the whole grid, since
+   the data lover's question is where each put everyone; folding is BACKLOG 615.
+3. **No place before a point, every surface:** the plate wears your winner's own face beside "still in" (league-page.tsx; "still in"
+   beside your face read as you); a watcher's plate says who the couch picked to win ("Mike and Sharonda picked to win · 2 each",
+   season-games.ts `view.winners` once the calls have locked); Standings is "Still in play" a row a person, "up to 44 points" (the most
+   each one's calls can still score: a pick still standing, a boot slot still in reach), "Points at the finale", no graph or grid of
+   zeros (`StillInPlay`); Home's Games row hides the place and says "No points yet" in a points game nobody has scored in (couch-hub.ts);
+   the watch along's chip says "Finale" for a game of season calls, "New" for any other points game before a point (live-games.ts).
+4. **My calls' boot slots on one row** (a grid sized to the cast; 16 and 17 wrapped alone). The caption printed twice was already
+   fixed (014).
+5. **"Nothing open right now"** already said only when the next episode airs (part 5); no frame shows the old two lines.
+6. **The sports lane's part 27, show side:** a starter's tag on the lineup sheet's grid is quiet (white hairline on the dark plate), so
+   Save keeps the one yellow; the sheet's foot ("Saving doesn't lock anything. Airtime does.") goes where its subtitle already says
+   when the moves lock (`lockSaid`); "points" for "pts" on every show screen (dock, draft, game sheets, game week, games, moments,
+   the page, night, pace plate, watch along, what's on); Settings say "Anyone can join until the draft starts" / "Nobody new after
+   the draft: everyone keeps their own team" and "2 optional swaps each time waivers open". The thousands separator is the sports
+   lane's (decided).
+7. **613.4:** the reveal's table carries its unit (episode-view.ts `RevealTable.unit`): bingo "11 lines ahead of Jordan", Weekly Calls
+   right calls.
+
+The check on the after frames: Impeccable critique 26/40 (A), its detector as an isolated agent (B: no anti-patterns; two advisory
+`#000` mask stops, false positives; two hand-typed sizes lane 5 added in watch-overview.tsx, now `text-detail` and the parent's size),
+PFD evaluate 64/100, a cold read. Its batch:
+
+8. **A bank is whole everywhere:** the page model's values and unit ("Bank", whole with a comma: the list said 1046.7 under the chart's
+   1,047), the race's unit, the end card ("You won · Bank 1,952 · 900 ahead of Riley", it said "1951.66 points"), Your season's
+   line; a bank's gap is a bare number in every glance ("Alex leads by 380", "380 ahead of Riley").
+9. **Bank Night's plate gives the gap**, never the bonus bets My bets' head says a line below ("Ep 6" wrapped alone).
+10. **Sure Thing's ranking says "Filled in · not saved yet"** until it's saved (it said "13 of 13 ranked" while nothing was saved:
+    the main session's decision 2 keeps the save).
+11. **The bell's night in the page's words:** "2 right" while some of the night's questions are waiting or void; "2 of 3 right" only
+    where all it asked is settled (tests/game-night-words.test.js).
+12. **The finale card for a game that holds nobody** (a sheet, a bank, a ranking) says who's still in; it said "None of yours are
+    still in".
+13. **One yellow on the watch along:** the door's move is a quiet button (Score it keeps the yellow; the row above offers the move with
+    its dot). The cast rail's names use the gap beside their face ("Sharo…" whole).
+14. **Kept, against the check:** Sure Thing's grid in the cast's order with rank badges (part 6's control, C15; a rank-ordered list
+    with drag is BACKLOG 615); the plate's "Your winner: Sharonda · still in" beside My calls' winner row (the plate is every tab's);
+    "100 bonus bets" (the user's own word, 2026-12-11).
+
+Left (BACKLOG 612's rest and 615). Long checks on dd42bf4d plus the batch's working tree: golden.js against dc719db7, 118 games and
+14,140 reads every one the same (dropping side bets moved no total; Below Deck 11 and 12 can't start a game in this database, as
+before); blind.js --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166, 165), each's one problem tracker
+game 35's computer player not answering trivia (BACKLOG 571). scoring-shapes "every read the same" against 483026d3.

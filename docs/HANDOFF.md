@@ -449,7 +449,15 @@ saved until you save; the watch along's chips carry each game's whole name; a ga
 your answers, bets or calls with their marks; its move says the verb and the count ("Answer 4 questions", "Rank who goes home",
 "Make your 3 season calls"); its night lands in the bell at your reveal ("Called It: 2 of 2 right"); the reveal draws your answers
 on its slide, fresh picks' slide the night's two faces, and a calls or bingo game's slide its real table (it read every seat 0).
-No migration from lane 5.
+Lane 5's end: a game of season calls (Long Game) shows no place anywhere before a point: its plate wears your winner's face,
+a watcher's says who the couch picked to win ("Mike and Sharonda picked to win · 2 each"), Standings is "Still in play · up to 44
+points", the Games row "No points yet", the watch along's chip "Finale"; Calls groups the couch by pick and starts the boot order with
+what went home, a face named on a tap; a bank is a whole number with a comma everywhere ("Bank 1,047", "Alex leads by 380", the end
+"You won · Bank 1,952"); Sure Thing's prefilled ranking says "Filled in · not saved yet" until saved; the bell says "2 right" while some
+of a night's questions wait; the finale card for a game that holds nobody says who's still in; "points" never "pts" on show screens;
+the lineup sheet's starters quiet (Save the one yellow) and its lock said once; Settings' joining and waivers in plain words; the
+reveal's fact in lines or right calls for bingo and Weekly Calls.
+No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names in Reddit comments) only.
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -713,6 +721,17 @@ No migration from lane 5.
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, the batch's commit and
+  the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
+  notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'
+  words, the reveal's unit), the after frames on every state (.ui-atlas/stories/game-types/l5-after/), the check (critique 26/40 with
+  its detector, PFD 64/100, a cold read) and one batch, the catalog's letters and FRAMES (`game-types-grid.js check` clean), the grid
+  https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (version 7), lane 5's story https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU.
+  Long checks: golden.js against dc719db7, 118 games, 14,140 reads every one the same (Below Deck 11, 12 can't start here); blind.js
+  --bots on The Challenge 41 (124 of 125) and Survivor 49 (165 of 166), the one problem each BACKLOG 571. tsc, eslint on the touched
+  files, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", check-moves-run,
+  check-reveal-wait (pace, airing, steps), check-mini-stages, check-h2h and check-side-bets pass. Not run: check-new-notify (no VAPID
+  private key in this worktree); the rehearsal (the main session's). No migration.
   **Session 43, 2026-12-20: lane 5, part 7: every glance view, the bell and the reveal** (2cca4076, 8b7b9de0, 39a5cf92, the
   bingo push's name and the docs; BACKLOG 612 says what's left: the main session's shot notes and the lane's end; 613 part 7's
   leftovers). Chips with whole names, a game of questions' row and door by game, Tonight's card with the sheet's marks, the bets or

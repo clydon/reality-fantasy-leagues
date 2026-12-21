@@ -917,7 +917,7 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**612. Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
+**612. ✅ Done 2026-12-21 (session 44, the lane's end; decisions.md "Lane 5, the lane's end"; what's left is 615). Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
 2"; the round docs/design-round/l5-intent.md (B1 to B41), l5-pfd.md (P1 to P7), l5-shape.md (C1 to C41); before frames
 .ui-atlas/stories/game-types/l5-before/mid-alex/; witnesses `game-types-world.js up --state=<...> --predict`). Done in part 2: the
 explorer's adapters (core-runtime-51), W8 to W13 on the real routes, BACKLOG 611, the frames, the round. Done in session 41: part 3
@@ -962,6 +962,29 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
 5. **C35's verdict at your moment:** the door's marks are the sheet's (at your mark); the row's are at your moment. The door's could
    read the row's (OwnNight).
 [L5 or the gallery pass · redesign]
+
+**615. Lane 5's leftovers after its end** (the redesign lane, session 44, 2026-12-21; decisions.md "Lane 5, the lane's end"; the check's
+frames .ui-atlas/stories/game-types/l5-check/ and l5-after/). From 612's list, not built: Weekly Calls' "Answer: Idol found?" lead for a
+call opened mid-episode; C21's line stroke and "Counts when two of you tick it"; C28's rolled-over pot words (no world has a
+rollover); the Bets tab's ticket as its legs with ✓ ✗; C32's tap opening a person's whole order and "Points left"; Standings' "Bank
+after each episode" columns "Won" and "Bank"; e2e-play.js's bank driver (it drags the old sliders). From the check (critique 26/40,
+PFD 64/100, the cold read): Sure Thing's grid in rank order with drag to reorder (PFD 3, critique 2: the cast's order with badges
+reads backwards); the boot order's future rows folded ("12 still to go") and its greyed faces said (out, not wrong); a watcher's Join
+on a game called once ("joining now: call a winner…") and on a bank ("starts with a bank of 500"); a seat behind on Bank Night shows
+"20 bonus bets still to place" on its plate and "60 bonus bets for Ep 6" in its head (two counts); the bell's old bingo lines one row
+an episode; the end chart's bank label 1951.7 (league-moments.tsx's season chart); the pot's "Answer" among "Bet"s; Long Game's head
+before the lock says "Ep 6 · your answers" (season calls aren't an episode's); the "Locked in for Episode 6" toast over Score it; the
+lane's own pre-existing lint error in lineup-sheet.tsx:186 (Date.now in render, not lane 5's). [Gallery pass or later · redesign]
+
+**614. The gallery pass and short games: release 2's first step** (the user, 2026-12-20: every verdict on the keep/fold/drop list,
+"take them all", https://claude.ai/artifact/2RMHbsCuq1E6kaFXNEQkUN; and short games, "yes, add short games to that step"; memory
+gallery-keep-fold-drop, redesign-release-plan). Runs on `redesign` after lane 5 (release 1 is cut at lane 5's end); the seed is
+.session-loop/inputs/seed-gallery.md. **What it covers:** Start a game from 56 game types to 14 tiles, the other 35 becoming options
+inside them (typing any still makes it; existing games unchanged); Bingo, Live calls and Title quote into the watch along, with a new
+drinking game (Bingo's card played as Sips, off by default); Trivia always on, on Tonight, with last week's answers beside it; Bingo &
+trivia, Twist of the week and Me vs the bot dropped. Short games: "How long" up front in Start a game (preset to where the season
+is), a once-question that locks N episodes before the finale and is settled by it ("Call the finale early", a general dial value),
+and a late-season nudge on Tonight about three episodes from the end. [Gallery pass · redesign]
 
 **611. ✅ Fixed 2026-12-20 (lane 5 part 2): the check's own clock, not the code.** `k.airs(4)` moved the season four days back,
 which put Episode 6 at 8:00 PM ET today (the fixture has it about four days off): aired, and counted by bingo's own table

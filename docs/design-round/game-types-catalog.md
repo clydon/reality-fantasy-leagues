@@ -292,7 +292,7 @@ Questions, calls, bets and their payoffs.
 - **F:** My answers and Answers
 - **Grandma:** Ticks and crosses. **Data lover:** Hit rate, the couch's split, the hardest questions.
 - **Turned on by:** `base:questions`, `main:ballot`, `family:questions`, `dial:get.by=none`, `dial:score.hits=every`, `dial:score.hits=pick`, `dial:ask.answer=person`, `dial:ask.answer=group`, `dial:ask.answer=yesNo`, `dial:ask.answer=choice`, `dial:ask.answer=pairs`, `dial:ask.settle=results`, `dial:ask.settle=moment`, `dial:ask.settle=role`, `dial:ask.settle=phase`, `dial:ask.settle=points`, `dial:ask.settle=fact`, `dial:ask.settle=players`, `dial:ask.settle=couch`, `dial:ask.settle=outside`, `dial:ask.settle.source=tvmaze`, `dial:ask.asked=each`, `dial:ask.asked=every`, `dial:ask.asked=phase`, `dial:ask.each=person`, `dial:ask.each=game`, `auxiliary:weeklyCard`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBP`; Tonight's card `M-PPP-`; Watch along: chip + row `M-MMM-`; Watch along: its door `M-PPM-`; Games sheet row `P-PPPP`; Home plate + strip `B-BBM-`; Bell + push `P-PPM-`; Reveal's game slide `--PPM-`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBP`; Tonight's card `M-BPP-`; Watch along: chip + row `M-BMM-`; Watch along: its door `M-BPM-`; Games sheet row `P-BPPP`; Home plate + strip `B-BBM-`; Bell + push `P-BPM-`; Reveal's game slide `--PPM-`
 - The watch along's row says "N playing" for a question sheet.
 
 ### Calls through the episode (`live-calls`)
@@ -303,7 +303,7 @@ Questions, calls, bets and their payoffs.
 - **F:** The season's calls
 - **Grandma:** Answer, then a tick. **Data lover:** Who calls best, each call's split.
 - **Turned on by:** `base:calls`, `family:weekly-calls`, `dial:ask.answer=calls`, `dial:ask.settle=calls`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPMM`; Tonight's card `--PP--`; Watch along: chip + row `--BBM-`; Watch along: its door `--BBM-`; Games sheet row `--PP--`; Home plate + strip `--PP--`; Bell + push `--PP--`; Reveal's game slide `--PP--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--PPMM`; Tonight's card `--BP--`; Watch along: chip + row `--BBM-`; Watch along: its door `--BBM-`; Games sheet row `--BP--`; Home plate + strip `--PP--`; Bell + push `--PP--`; Reveal's game slide `--BP--`
 
 ### Stakes (confidence, chips) (`stakes`)
 
@@ -313,7 +313,7 @@ Questions, calls, bets and their payoffs.
 - **F:** The sheet ordered by stake
 - **Grandma:** Big ones first. **Data lover:** Points left on the table by stake.
 - **Turned on by:** `dial:ask.answer=confidence`, `dial:ask.answer=chips`, `dial:ask.answer=split`, `twist:spread`, `dial:ask.odds=even`, `dial:ask.odds=pool`
-- **Status** (before, draft, mid, final, end, archived): Game page `M-PPMM`; Tonight's card `--MM--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `--MM--`; Home plate + strip `--MM--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `M-BPMM`; Tonight's card `--BM--`; Watch along: chip + row `--BM--`; Watch along: its door `--BM--`; Games sheet row `--BM--`; Home plate + strip `--MM--`; Bell + push `--BM--`; Reveal's game slide `--MM--`
 
 ### Bracket (`bracket`)
 
@@ -356,7 +356,7 @@ Questions, calls, bets and their payoffs.
 - **F:** My bets and Bets
 - **Grandma:** Money now, bets waiting. **Data lover:** Return on each kind of bet.
 - **Turned on by:** `twist:bank`, `twist:parlay`, `twist:double-or-nothing`, `dial:ask.answer=ticket`, `dial:multiply.on=legs`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPM`; Tonight's card `--PP--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `--PP--`; Home plate + strip `--PP--`; Bell + push `--MM--`; Reveal's game slide `--BB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPM`; Tonight's card `--BP--`; Watch along: chip + row `--BM--`; Watch along: its door `--BM--`; Games sheet row `--BP--`; Home plate + strip `--PP--`; Bell + push `--BM--`; Reveal's game slide `--BB--`
 
 ### Payoff rules (`payoff`)
 
@@ -376,7 +376,7 @@ Questions, calls, bets and their payoffs.
 - **F:** Season picks
 - **Grandma:** Your winner, still in. **Data lover:** Every call's odds as the season narrows.
 - **Turned on by:** `twist:finale-picks`, `twist:boot-call`, `dial:ask.asked=once`, `dial:ask.closes=finale`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--MB--`; Watch along: chip + row `--MB--`; Watch along: its door `--MM--`; Games sheet row `--MP--`; Home plate + strip `B-PB--`; Bell + push `P-MP--`; Reveal's game slide `--MB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--BB--`; Watch along: chip + row `--BB--`; Watch along: its door `--BM--`; Games sheet row `--BP--`; Home plate + strip `B-PB--`; Bell + push `P-BP--`; Reveal's game slide `--MB--`
 
 ### Trivia (`trivia`)
 
@@ -400,7 +400,7 @@ Bingo, squares and what happens to a season (a merge, a bounty, secret roles).
 - **F:** My card
 - **Grandma:** A card you mark as it happens. **Data lover:** Which moments hit, who got bingo first.
 - **Turned on by:** `base:bingo`, `main:card`, `family:weekly-bingo`, `dial:get.by=card`, `dial:score.by=lines`, `dial:card.from=moments`, `dial:card.from=bot`, `dial:card.from=host`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPM`; Tonight's card `--PP--`; Watch along: chip + row `--MM--`; Watch along: its door `--PP--`; Games sheet row `--PPPP`; Home plate + strip `--PP--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPM`; Tonight's card `--BP--`; Watch along: chip + row `--BM--`; Watch along: its door `--BP--`; Games sheet row `--BPPP`; Home plate + strip `--PP--`; Bell + push `--BM--`; Reveal's game slide `--MM--`
 - Tonight shows only a muted "+1"; the watch along says "N playing" though bingo is played during it.
 
 ### Squares board (`squares`)
@@ -594,11 +594,11 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 
 | View | Before the start | The draft | Mid-season | The final | Won / ended | Archived |
 |---|---|---|---|---|---|---|
-| Game page | 16 / 3 / 0 / 10 | 2 / 1 / 0 / 0 | 33 / 9 / 0 / 1 | 29 / 9 / 0 / 6 | 21 / 10 / 0 / 12 | 7 / 15 / 0 / 21 |
-| Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 16 / 9 / 2 / 13 | 15 / 10 / 2 / 14 | 4 / 9 / 0 / 5 | — |
-| Watch along: chip + row | 3 / 0 / 0 / 13 | — | 14 / 5 / 0 / 18 | 14 / 6 / 0 / 18 | 1 / 0 / 0 / 15 | — |
-| Watch along: its door | 3 / 0 / 0 / 13 | — | 9 / 9 / 0 / 20 | 8 / 5 / 0 / 26 | 0 / 0 / 0 / 16 | — |
-| Games sheet row | 5 / 8 / 0 / 9 | 1 / 1 / 0 / 1 | 19 / 7 / 0 / 8 | 10 / 14 / 0 / 11 | 8 / 8 / 0 / 8 | 5 / 12 / 0 / 7 |
+| Game page | 16 / 3 / 0 / 10 | 2 / 1 / 0 / 0 | 34 / 8 / 0 / 1 | 29 / 9 / 0 / 6 | 21 / 10 / 0 / 12 | 7 / 15 / 0 / 21 |
+| Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 22 / 5 / 2 / 11 | 15 / 10 / 2 / 14 | 4 / 9 / 0 / 5 | — |
+| Watch along: chip + row | 3 / 0 / 0 / 13 | — | 19 / 5 / 0 / 13 | 14 / 6 / 0 / 18 | 1 / 0 / 0 / 15 | — |
+| Watch along: its door | 3 / 0 / 0 / 13 | — | 14 / 7 / 0 / 17 | 8 / 5 / 0 / 26 | 0 / 0 / 0 / 16 | — |
+| Games sheet row | 5 / 8 / 0 / 9 | 1 / 1 / 0 / 1 | 25 / 3 / 0 / 6 | 10 / 14 / 0 / 11 | 8 / 8 / 0 / 8 | 5 / 12 / 0 / 7 |
 | Home plate + strip | 9 / 1 / 0 / 12 | 2 / 0 / 0 / 1 | 11 / 13 / 0 / 13 | 8 / 14 / 0 / 16 | 4 / 2 / 0 / 16 | — |
-| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 7 / 9 / 0 / 19 | 9 / 9 / 0 / 18 | 1 / 1 / 0 / 20 | — |
-| Reveal's game slide | — | — | 10 / 5 / 0 / 25 | 8 / 6 / 0 / 27 | 6 / 1 / 0 / 14 | — |
+| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 12 / 8 / 0 / 15 | 9 / 9 / 0 / 18 | 1 / 1 / 0 / 20 | — |
+| Reveal's game slide | — | — | 11 / 4 / 0 / 25 | 8 / 6 / 0 / 27 | 6 / 1 / 0 / 14 | — |
