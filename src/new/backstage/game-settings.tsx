@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
 import { gameColour } from "../games";
-import { backstage, gameAdmin, gamesApi, useBackstage, useGameSettings, useWaiversAdmin, type GameSettings } from "../data";
+import { backstage, gameAdmin, gamesApi, useBackstage, useGameSettings, useMembers, useWaiversAdmin, type GameSettings } from "../data";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
@@ -540,6 +540,9 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
   const id = params.get("game");
   const couchId = show.couch?.id ?? null;
   const data = useGameSettings(seasonId, couchId, page.open);
+  // Who's playing's people asked beside the settings, not after them (lane 6 part 28: they waited for the settings to come back,
+  // so the list was still empty at three seconds); the same query its list reads.
+  useMembers(seasonId, couchId, page.open);
   const write = useSettingsWrite(seasonId, couchId);
   const g = data.data?.games.find((x) => x.leagueId === id) ?? null;
   const from = params.get("from");

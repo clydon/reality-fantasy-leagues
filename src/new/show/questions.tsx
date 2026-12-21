@@ -546,8 +546,13 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
               `${answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} bet` : "Nobody on the couch has bet yet"} · nobody sees a bet until it locks.`
             ) : (
               <>
-                {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
-                {onlyTaps
+                {/* Lane 6 part 28: answers shown as they're made are listed above, so the count and who sees them aren't said again. */}
+                {answered && open.length && open.every((q) => q.shown) ? null : (
+                  <>
+                    {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
+                  </>
+                )}
+                {answered && open.length && open.every((q) => q.shown) ? (onlyTaps ? "Each pick saves as you tap it; tap it again to take it back." : "Tap an answer again to take it back.") : onlyTaps
                   ? `${open.every((q) => q.shown) ? "everyone sees each pick as it's made" : "everyone's pick for a game shows when it starts"}. Each pick saves as you tap it; tap it again to take it back.`
                   : `${open.every((q) => q.shown) ? "everyone sees each answer as it's made" : open.some((q) => q.shown) ? "some answers show as they're made, the rest when it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
               </>
