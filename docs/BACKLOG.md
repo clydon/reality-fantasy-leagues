@@ -63,6 +63,19 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
+- **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
+  The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
+  animal that matches the person's colour would all help. A design call for the user. [the redesign lane]
+- **Someone outside your couches is drawn as their id's animal:** their choice is never read (no read carries faces past your couches),
+  so a picked animal or a picture doesn't show for them. It's rare (a game's players are its couch's), and it was the same before 1.3.
+  A read that carries a stranger's face would close it. [S]
+- **Someone on two of your couches has one animal for you,** resolved across everyone on all your couches. A person on two couches
+  could be one animal to a viewer on one couch and another to a viewer on both. Each couch is still one animal per person. [note]
+- **Other people's faces never actually waited on the home read in the pages walked** (Home, Settings, a game page all hold their
+  skeleton until their reads are in), so the quiet block is a safety net there. Any page that shows people before the home read now
+  draws the block, not a guess.
+
 **624. Release 1.2: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.2.md).**
 - **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
   `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
