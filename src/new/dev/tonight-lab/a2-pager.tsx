@@ -12,7 +12,7 @@ import { m } from "@/components/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";
-import { useEpisodeFocus } from "./a2-strip";
+import { mentionOrder, useEpisodeFocus } from "./a2-strip";
 
 const DEPTH = `
 @supports (animation-timeline: view()) {
@@ -35,7 +35,7 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const outs = e.out ?? [];
   const won = outs.find((c) => kind(c) === "won");
   if (won) return `${short(won)} wins`;
-  const gone = outs.filter((c) => kind(c) === "out");
+  const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
   if (gone.length > 2) return `${gone.length} out`;

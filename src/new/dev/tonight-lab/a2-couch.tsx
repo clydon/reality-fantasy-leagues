@@ -9,7 +9,7 @@ import { useSeasonStats } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, type Lab } from "./data";
+import { first, type Lab } from "./data";
 import { ArtField, Due, GlassBar, Head, MarkDoor, RollWords, WatchRow } from "./parts";
 import { LastOnTheCouch } from "./a-couch";
 import { EpisodeFocus, SeasonStrip } from "./a2-strip";
@@ -29,15 +29,28 @@ function answerOf(lab: Lab, now: number): { big: string; door: string; after: st
   const name = n.n === 1 ? "Premiere" : `Ep ${n.n}`;
   if (n.live) return { big: `${name} · on now`, door, after: null };
   if (n.at == null) return { big: `${name} · date to come`, door, after: null };
-  const t = countdown(n.at, now);
-  return { big: `${name} · ${when(n.at, now)}`, door, after: `in ${t.big}` };
+  // Tonight: the episode and "tonight" carry the title; the hour and how long until go on the line under it.
+  if (new Date(n.at).toDateString() === new Date(now).toDateString()) return { big: `${name} tonight`, door, after: `${clock(n.at)} · ${until(n.at, now)}` };
+  return { big: `${name} · ${when(n.at, now)}`, door, after: until(n.at, now) };
+}
+
+const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+
+/** How long until, in words a glance reads ("in 3 hr 2 min", "in 6 days"), never a bare clock like "3:01:36". */
+function until(at: number, now: number): string {
+  const ms = Math.max(0, at - now);
+  const h = Math.floor(ms / 3600_000);
+  const m = Math.floor((ms % 3600_000) / 60_000);
+  if (h >= 30) return `in ${Math.round(ms / 86_400_000)} days`;
+  if (h >= 1) return `in ${h} hr${m ? ` ${m} min` : ""}`;
+  return `in ${Math.max(1, m)} min`;
 }
 
 /** "Tonight 8 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
 function when(at: number | null, now: number): string {
   if (at == null) return "date to come";
   const d = new Date(at);
-  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+  const time = clock(at);
   if (d.toDateString() === new Date(now).toDateString()) return `tonight ${time}`;
   const days = (at - now) / 86_400_000;
   const day = d.toLocaleDateString("en-US", days < 6.5 ? { weekday: "short" } : { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
@@ -61,10 +74,10 @@ export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab;
             <Rise delay={0.05}>{a.big}</Rise>
           </h1>
           <Enter delay={0.16} y={6} className="mt-1 flex flex-wrap items-center gap-x-2">
+            {a.after && <span className="type-row text-white/85">{a.after.replace(/^./, (c) => c.toUpperCase())} ·</span>}
             <MarkDoor show={show} className="text-white">
               <RollWords text={a.door} delay={0.3} />
             </MarkDoor>
-            {a.after && <span className="type-row text-white/80">· {a.after}</span>}
           </Enter>
         </div>
         <SeasonStrip show={show} lab={lab} now={now} />
@@ -75,7 +88,7 @@ export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab;
       </div>
       {!complete && lab.next && (
         <div className="mt-1 px-4">
-          <WatchRow n={lab.next.n} sub={lab.next.live ? "On now · the couch's reactions in step with yours" : night ? `Opens at ${night}${lab.next.n === 1 ? " · the premiere" : ""} · the couch's reactions in step with yours` : "Opens at airtime"} />
+          <WatchRow n={lab.next.n} sub={lab.next.live ? "On now, with the couch" : night ? `Opens at ${night}, with the couch` : "Opens at airtime"} />
         </div>
       )}
       {complete && <FinalOrder lab={lab} open={open} seasonId={seasonId} />}

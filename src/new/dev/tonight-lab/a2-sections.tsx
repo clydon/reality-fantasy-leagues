@@ -114,7 +114,8 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
                 {last.questions.map((q, i) => (
                   <m.li key={q.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
                     <p className="type-small text-muted-foreground">
-                      {q.lead}
+                      {/* The fixture's show is "ZT Survivor": the lab says the show's own name. */}
+                      {q.lead.replace(/ZT /g, "")}
                       {q.what ? ` ${q.what}` : ""}
                     </p>
                     <p className="mt-1 flex items-center gap-2">

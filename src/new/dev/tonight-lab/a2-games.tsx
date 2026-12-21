@@ -60,9 +60,9 @@ export function A2Games({ show, lab }: { show: ShowData; lab: Lab }) {
                 {team.length > 0 && (
                   <span className="mt-2.5 flex flex-wrap gap-x-2 gap-y-1.5" aria-label={`Your team: ${left} of ${team.length} still in`}>
                     {team.slice(0, 6).map((c) => (
-                      <span key={c.id} className="flex w-[46px] flex-col items-start">
+                      <span key={c.id} className="flex min-w-[46px] flex-col items-start">
                         <Photo c={c} size={36} gone={c.left && !c.won} />
-                        <span className={`mt-0.5 block w-full break-words text-badge font-semibold leading-tight ${c.left && !c.won ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
+                        <span className={`mt-0.5 block whitespace-nowrap text-badge font-semibold leading-tight ${c.left && !c.won ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
                       </span>
                     ))}
                     {team.length > 6 && <span className="self-center type-small text-muted-foreground">and {team.length - 6} more</span>}

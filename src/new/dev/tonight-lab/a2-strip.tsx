@@ -99,7 +99,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const boxDelay = (n: number) => 0.18 + Math.max(0, n - waveFrom) * STEP.standard;
   const newsAt = boxDelay(mine) + T.standard;
   // Anyone on the couch whose episode is off screen: a hint at that edge, a tap to go there (nobody's place is hidden by a swipe).
-  const off = people.filter((p) => !p.you && p.at != null && p.at > 0);
+  const off = people.filter((p) => p.at != null && p.at > 0);
   const left = off.filter((p) => p.at! < view[0]);
   const right = off.filter((p) => p.at! > view[1]);
   return (
@@ -177,22 +177,21 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
         <small className="mt-1 type-num text-num-row text-white/85">{next?.small}</small>
       </span>
     );
-  const outs = (e?.out ?? []).filter((o) => o.knocked).sort((a, b) => (b.place ?? 0) - (a.place ?? 0));
+  const outs = mentionOrder((e?.out ?? []).filter((o) => o.knocked), e);
   const winner = (e?.out ?? []).find((o) => o.place === 1) ?? null;
   const name = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   let body: ReactNode;
   let label: string;
   if (winner) {
-    label = `Episode ${n}: ${winner.name} won`;
+    // The finale: the crowning is the final order's, just below (one winner's portrait a view: the blind review); the box says so.
+    label = `Episode ${n}: the finale, ${winner.name} won`;
     body = (
-      <>
-        {winner.photo && <ColourShift src={winner.photo} mode="bloom" delay={0.5} className="absolute inset-0" imgClassName="object-top" />}
+      <span className="absolute inset-0 grid place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
+        <Crown className="mx-auto size-6 text-good" aria-hidden />
+        <b className="mt-1 type-caption text-row leading-tight">Finale</b>
+        <small className="text-badge text-white/80">Winner crowned below</small>
         <Foot tone="win" />
-        <Plate>
-          <Crown className="mb-0.5 size-3.5 text-good" aria-hidden />
-          {name(winner)}
-        </Plate>
-      </>
+      </span>
     );
   } else if (outs.length) {
     label = `Episode ${n}: ${outs.map((o) => `${o.name}, ${o.method ?? "out"}`).join("; ")}`;
@@ -246,6 +245,17 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
   );
 }
 
+/** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
+ *  viewer says them the same way (a shared vote's places can differ between reads); anyone unnamed after, by place. */
+export function mentionOrder<T extends { name: string; place?: number | null }>(outs: T[], e: EpisodeRow | null): T[] {
+  const words = `${e?.headline ?? ""} ${e?.summary ?? ""}`;
+  const at = (c: T) => {
+    const hits = c.name.split(" ").map((w) => words.indexOf(w)).filter((i) => i >= 0);
+    return hits.length ? Math.min(...hits) : Infinity;
+  };
+  return outs.slice().sort((a, b) => at(a) - at(b) || (b.place ?? 0) - (a.place ?? 0));
+}
+
 const Foot = ({ tone }: { tone: "win" | "quiet" }) => <i aria-hidden className={`absolute inset-x-0 bottom-0 h-[3px] ${tone === "win" ? "bg-good" : "bg-white/50"}`} />;
 
 /** The words at a box's foot, on a scrim so they hold over any photo: a name, and a standout's moment under it. */
@@ -258,29 +268,40 @@ function Plate({ children, sub }: { children: ReactNode; sub?: string | null }) 
   );
 }
 
-/** Who's off screen at one edge ("Sam · Ep 6"), each a tap to their episode; or a quiet cue that the season goes on that way. */
+/** Who's off screen at one edge, grouped by the episode they're on (one pill an episode, faces overlapped: "Sam · 6"; you too, once
+ *  you've swiped away from your own), each a tap to that episode; or a quiet cue that the season goes on that way. */
 function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: Person[]; go: (n: number) => void; cue: string | null }) {
   const { look } = useLook();
   if (!people.length && !cue) return null;
   const Chev = side === "left" ? ChevronLeft : ChevronRight;
+  const eps = [...new Set(people.map((p) => p.at!))].sort((a, b) => (side === "left" ? b - a : a - b)).slice(0, 2);
   return (
-    <div className={`pointer-events-none absolute top-0 flex flex-col gap-1 ${side === "left" ? "left-0 items-start" : "right-0 items-end"}`}>
-      {people.map((p) => (
-        <m.button
-          key={p.id}
-          type="button"
-          onClick={() => go(p.at!)}
-          initial={look === "news" ? { x: side === "left" ? -12 : 12, opacity: 0 } : false}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
-          className={`nd-press pointer-events-auto flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-detail font-semibold text-white backdrop-blur-sm ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
-          aria-label={`${p.name} is on Episode ${p.at}: go there`}
-        >
-          <Chev className="size-3.5 flex-none text-white/70" aria-hidden />
-          <Avatar id={p.id} name={p.name} size={20} />
-          <span className="whitespace-nowrap type-num text-num-row">{p.at}</span>
-        </m.button>
-      ))}
+    <div className={`pointer-events-none absolute top-0 flex gap-1 ${side === "left" ? "left-0" : "right-0 flex-row-reverse"}`}>
+      {eps.map((n) => {
+        const here = people.filter((p) => p.at === n).sort((a, b) => Number(b.you) - Number(a.you));
+        return (
+          <m.button
+            key={n}
+            type="button"
+            onClick={() => go(n)}
+            initial={look === "news" ? { x: side === "left" ? -12 : 12, opacity: 0 } : false}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
+            className={`nd-press pointer-events-auto flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
+            aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on Episode ${n}: go there`}
+          >
+            <Chev className="size-3.5 flex-none text-white/70" aria-hidden />
+            <span className="flex">
+              {here.map((p, k) => (
+                <span key={p.id} className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.you ? "shadow-[0_0_0_1.5px_#fff]" : ""}`} style={{ zIndex: 10 - k }}>
+                  <Avatar id={p.id} name={p.name} size={20} />
+                </span>
+              ))}
+            </span>
+            <span className="whitespace-nowrap type-num text-num-row">{n}</span>
+          </m.button>
+        );
+      })}
       {!people.length && cue && (
         <span className="flex h-7 items-center gap-0.5 rounded-r-[3px] bg-[rgba(8,10,16,.6)] pl-1 pr-2 text-badge font-semibold text-white/80">
           <Chev className="size-3.5" aria-hidden />

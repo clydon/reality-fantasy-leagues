@@ -143,7 +143,7 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
 /**
  * What the show calls each person (the defect "names that differ across screens": the strip said "Danny" where the episode's own
  * sentence and the couch said "Kilby"): the stats read's short name (a first name, unless two share it), unless the season's own
- * words up to your mark (its headlines and write-ups) use their surname more than their first name.
+ * words up to your mark (its headlines and write-ups) call them by their surname and never by their first name.
  */
 function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> {
   const words = seen.map((e) => `${e.headline ?? ""} ${e.summary ?? ""}`).join(" ");
@@ -153,7 +153,7 @@ function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> 
     cast.map((c) => {
       const parts = c.name.split(" ");
       const last = parts.length > 1 ? parts[parts.length - 1] : null;
-      const surname = last && count(last) > count(parts[0]) && !taken.has(last) ? last : null;
+      const surname = last && count(last) > 0 && count(parts[0]) === 0 && !taken.has(last) ? last : null;
       // A two-word first name ("Thien An Nguyen"), when the season's words use both.
       const two = parts.length > 2 && words.includes(`${parts[0]} ${parts[1]}`) ? `${parts[0]} ${parts[1]}` : null;
       return [c.name, surname ?? two ?? c.first];
