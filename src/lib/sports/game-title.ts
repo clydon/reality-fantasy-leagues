@@ -94,3 +94,21 @@ export function sportsOn(o: { from: number | null; to: number | null; names?: Sp
 export function sportsListName(name: string, on: SportsOn | null): string {
   return on ? `${kindOf(name)} · ${on.what}` : name;
 }
+
+/** A sport's games by the matchup they're on (memory: organize by the game), each by its kind: "Eagles at Jets · Call it, More than
+ *  41 points?, A draft" (lane 6 part 29: Game settings' rules line said the matchup once a game); a name someone gave a game, and a
+ *  game on a season, as itself. At most three rows, then how many more. Pure. */
+export function byMatchup(names: string[]): string[] {
+  const groups = new Map<string, string[]>();
+  for (const n of names) {
+    const kind = builtName(n) ? kindOf(n) : null;
+    const on = kind ? n.trim().slice(kind.length).replace(/^\s*·\s*/, "").replace(/,\s*(Week|Wk)\s*\d+$/i, "").trim() : "";
+    const key = kind && on ? on : "";
+    groups.set(key, [...(groups.get(key) ?? []), kind && on ? kind : n]);
+  }
+  const sorted = [...groups].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1));
+  const rows = sorted.map(([on, kinds]) => (on ? `${on} · ${kinds.join(", ")}` : kinds.join(", ")));
+  if (rows.length <= 3) return rows;
+  const more = sorted.slice(3).reduce((n, [, k]) => n + k.length, 0);
+  return [...rows.slice(0, 3), `and ${more} more ${more === 1 ? "game" : "games"}`];
+}

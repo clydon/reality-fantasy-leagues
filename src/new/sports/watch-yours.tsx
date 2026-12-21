@@ -286,15 +286,22 @@ export function gameKicker(g: Game): string {
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
+  // A player's surname and number stay together (athlete-last-name-number; the main session on part 28: "Taylor #" lost its number
+  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number.
+  const num = / (#\S+)$/.exec(a.label);
+  const name = num ? a.label.slice(0, num.index) : a.label;
   return (
-    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 min-w-[104px] max-w-[150px] flex-none items-center gap-1.5 pr-1 text-left ${a.state === "wrong" ? "opacity-55" : ""}`}>
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 min-w-[84px] max-w-[150px] shrink items-center gap-1 text-left ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
-        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-7" />
+        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
-        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-7 flex-none rounded-full bg-secondary text-[12px]" />
+        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="block truncate text-[12.5px] font-semibold">{a.label}</b>
+        <b className="flex min-w-0 text-[12.5px] font-semibold">
+          <span className="truncate">{name}</span>
+          {num && <span className="flex-none whitespace-pre">{` ${num[1]}`}</span>}
+        </b>
         {(a.second || a.state === "right") && (
           <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
             {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
@@ -329,7 +336,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         <small className="type-label block truncate text-muted-foreground">{kicker}</small>
         {items.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-1.5 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {items}
           </div>
         )}

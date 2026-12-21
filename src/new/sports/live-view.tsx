@@ -1856,7 +1856,7 @@ function LiveChat(p: {
                 className="mt-1 flex h-11 items-center gap-2 font-semibold text-foreground"
               >
                 <ExternalLink className="size-4" aria-hidden />
-                Open r/{p.reddit.subs[0]}&rsquo;s game thread
+                Open the r/{p.reddit.subs[0]} game thread
               </a>
             )}
           </li>

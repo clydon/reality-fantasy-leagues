@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
 import { gameColour } from "../games";
-import { backstage, gameAdmin, gamesApi, useBackstage, useGameSettings, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { backstage, gameAdmin, gamesApi, useBackstage, useGameSettings, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
@@ -21,6 +21,7 @@ import { toast } from "../ui/toast";
 import { TitleCard } from "../couch/gallery-bold/parts";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { kindOf, spanName } from "@/lib/game/spans";
+import { builtName, byMatchup, sportsTitle } from "@/lib/sports/game-title";
 import { EndGames, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
 
 // Settings Round 3a (docs/design-round/settings-r3-spec.md, -first-view.md, -shape.md) grew this page into **Manage this game**,
@@ -286,6 +287,14 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const L = g.lineup;
   const art = show.header?.show.backdropUrl ?? show.header?.show.artUrl ?? null;
   const kicker = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · Season ${show.header.seasonNumber}` : ""}` : "";
+  // A sport's game is titled as its page titles it (lane 6 part 29): kicked by what it's on ("Eagles at Jets · NFL Week 12"), never the
+  // team season it's filed under ("Jets, 2026 season"), and named by its kind ("A draft"), never its built name in caps.
+  const league = show.header?.sportsLeague ?? null;
+  const leagueNow = useLeaguesNow(league ? [league] : [])[0]?.data;
+  const leagueName = league ? (leagueNow?.leagueName ?? league.split("/").pop()!.toUpperCase()) : null;
+  const titled = sport && show.header ? sportsTitle({ name: g.name, from: sp.from, to: sp.to, names: show.header.gameNames ?? null, season: show.header.show.name, league: leagueName, ask: null }) : null;
+  // One game of a sport is that game: no length to choose, and "Game 12" says nothing (lane 6 part 29).
+  const oneGame = sport && oneEpisode(g);
   const role = g.commissioner
     ? g.span.over
       ? "You ran this game. It's over: nothing left to change but archive or delete."
@@ -299,7 +308,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const window_ = waivers?.period?.phase === "open" ? waivers.period : null;
   return (
     <div data-game-settings={g.leagueId} data-settings-game={g.gameName} data-settings-league={g.leagueId} className="px-4 pb-16 pt-2">
-      <TitleCard name={g.name} kicker={kicker} art={art} aka={[]} sentence={role} />
+      <TitleCard name={titled?.title ?? g.name} kicker={titled?.kicker ?? kicker} art={art} aka={[]} sentence={role} />
       {g.lock && !g.span.over && (
         <div className="mt-3">
           {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
@@ -321,7 +330,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
             no late moves to choose; the pace only says when you see results. */}
         {sport ? (
-          <SettingLine id="pace" icon="clock" label="How moves lock" value="At kickoff" fixed={g.pace.mode === "own" ? "Results wait until you've caught up" : "Results show as the games end"} open={false} onToggle={() => {}} />
+          <SettingLine id="pace" icon="clock" label="How moves lock" value="At kickoff" fixed={g.pace.mode === "own" ? "Results wait until you've caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} open={false} onToggle={() => {}} />
         ) : (
           <SettingLine id="pace" icon="clock" label="How moves lock" value={g.pace.mode === "own" ? "At your own pace · moves lock as you each watch" : `Together · ${g.pace.mode === "strict" ? "no late moves" : "late moves on the honor system"}`} fixed={g.pace.mode === "own" ? "Chosen when the game started" : frozen} open={open === "pace"} onToggle={() => toggle("pace")}>
             <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
@@ -369,9 +378,13 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         <SettingLine id="joining" icon="person" label="Who can join" value={joinWords[g.joining.mode]} changed={!g.joining.fixed && g.joining.mode !== g.joining.rec} fixed={g.joining.fixed ? (g.joining.mode === "open" ? "Until the draft starts, the game decides" : "The game decides: everyone keeps their own team") : frozen} open={open === "joining"} onToggle={() => toggle("joining")}>
           <JoinControl g={g} can={can} write={write} compact />
         </SettingLine>
-        <SettingLine id="length" icon="halves" label="How long" value={length} fixed={sp.over ? "It's over" : frozen} open={open === "length"} onToggle={() => toggle("length")}>
-          <HowLong g={g} words={show.words} can={can} write={write} compact />
-        </SettingLine>
+        {oneGame ? (
+          <SettingLine id="length" icon="halves" label="How long" value="One game" fixed={sp.over ? "It's over" : "It ends at the final"} />
+        ) : (
+          <SettingLine id="length" icon="halves" label="How long" value={length} fixed={sp.over ? "It's over" : frozen} open={open === "length"} onToggle={() => toggle("length")}>
+            <HowLong g={g} words={show.words} can={can} write={write} compact />
+          </SettingLine>
+        )}
         {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how waivers run. */}
         {g.waivers && (
           <SettingLine id="waivers" icon="swap" label="Replacing people who leave" value={waivers ? waiverRuleValue(waivers, show.words, sport) : g.waivers} open={open === "waivers"} onToggle={() => toggle("waivers")}>
@@ -397,12 +410,24 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       </Label>
       <WhoIsPlaying seasonId={seasonId} couchId={couchId} leagueId={g.leagueId} gameName={g.name} commissioner={g.commissioner} waivers={waivers} missing={g.missing} ep={show.words.ep} names={show.words.names} />
 
-      <Label>This season&apos;s rules on this couch</Label>
-      <p className="-mt-0.5 pb-2 text-detail leading-snug text-muted-foreground">
-        Shared by {siblings.length > 1 ? listOf(siblings) : "every game"} on {kicker || "this season"} here.
-      </p>
+      <Label>{sport ? "The rules on this couch" : "This season\u2019s rules on this couch"}</Label>
+      {/* Who shares them (lane 6 part 29: a run of built names said the matchup four times, "Call it · Eagles at Jets, Week 12, More
+          than 41 points? · Eagles at Jets, Week 12, ..."): a sport's games grouped by the matchup they're on, each by its kind. */}
+      {sport ? (
+        <div data-rules-shared className="-mt-0.5 pb-2 text-detail leading-snug text-muted-foreground">
+          <p>{`Shared by every ${leagueName ?? "league"} game ${g.commissioner ? "you run " : ""}here${siblings.length > 1 ? ":" : "."}`}</p>
+          {siblings.length > 1 &&
+            byMatchup(siblings).map((row) => (
+              <p key={row} className="mt-0.5 text-foreground/80">
+                {row}
+              </p>
+            ))}
+        </div>
+      ) : (
+        <p className="-mt-0.5 pb-2 text-detail leading-snug text-muted-foreground">{sharedBy(siblings, kicker || "this season")}</p>
+      )}
       <div className="rounded-[10px] bg-card px-3.5">
-        <SettingLine id="rulebook" icon="props" label="The rulebook" value="What can happen in the show, and what each moment scores" href={paths.backstage(seasonId, "rules")} />
+        <SettingLine id="rulebook" icon="props" label={sport ? "The scoring" : "The rulebook"} value={sport ? "What each stat and play is worth" : "What can happen in the show, and what each moment scores"} href={paths.backstage(seasonId, "rules")} />
         <Freeze seasonId={seasonId} couchId={couchId} g={g} games={siblings} />
         <SettingLine id="changes" icon="confidence" label="Recent changes" value="Who changed what in the games here, with Undo" href={paths.backstage(seasonId, "history")} />
       </div>
@@ -420,6 +445,13 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       {g.commissioner && !g.span.over && <p className="mt-2 text-detail leading-snug text-muted-foreground">To end it after an {E.toLowerCase()} instead, change How long above.</p>}
     </div>
   );
+}
+
+/** Who shares a show's rules: up to three names ("Couch Cup and Draft Night"), else how many; one game alone, every game. */
+function sharedBy(names: string[], on: string): string {
+  if (names.length < 2) return `Shared by every game on ${on} here.`;
+  if (names.length <= 3) return `Shared by ${listOf(names)} on ${on} here.`;
+  return `Shared by the ${names.length} games on ${on} here.`;
 }
 
 /** A section's label on Manage this game: the same small caps as How it plays'. */
@@ -546,7 +578,9 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
   const write = useSettingsWrite(seasonId, couchId);
   const g = data.data?.games.find((x) => x.leagueId === id) ?? null;
   const from = params.get("from");
-  const back = from === "game" ? (g?.name ?? "Back") : from === "games" ? "Games you run" : (show.header?.show.name ?? "Back").replace(/^The /, "");
+  // Back to the game says what its page is titled: a sport's built name is its kind ("A draft"; lane 6 part 29: the whole built
+  // name crowded "Manage this game" to "MANAGE THI...").
+  const back = from === "game" ? (g ? (show.header?.sportsLeague && builtName(g.name) ? kindOf(g.name) : g.name) : "Back") : from === "games" ? "Games you run" : (show.header?.show.name ?? "Back").replace(/^The /, "");
   return (
     <PushedPage open={page.open} onClose={page.close} title="Manage this game" back={back}>
       {!data.data || !couchId ? (
