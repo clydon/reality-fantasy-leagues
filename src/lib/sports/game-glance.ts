@@ -40,6 +40,18 @@ export interface GlanceCats {
   /** This week as it stands, while its games are on (lane 6 part 42: categories-view.ts nowFor; its lines so far, never guessed). */
   now?: { episode: number; against: string | null; median: boolean; won: number; lost: number; tied: number } | null;
   records?: { name: string; place: number; wins: number; losses: number; ties: number; you: boolean; champion?: boolean }[];
+  /** The season's last week with nothing after it (lane 6 part 45: categories-view.ts seasonStake): the fewest categories you must take
+   *  this week to finish 1st whatever happens (0: you have), or null and who must slip for you to (by name). Absent in any other week. */
+  stake?: { need: number | null; slip: string[] };
+}
+
+/** The final week's stake in words (lane 6 part 45; the door's "Final week:" line): what taking how many does, said plainly. */
+export function stakeWords(stake: { need: number | null; slip: string[] }, n: number): string {
+  if (stake.need === 0) return "You've won the season, whatever happens";
+  if (stake.need !== null) return `Take ${stake.need === n ? `all ${n}` : `${stake.need} of ${n}`} and you win the season`;
+  if (!stake.slip.length) return "1st is out of reach";
+  const who = stake.slip.map(first);
+  return `You can still win it if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
 }
 
 /** A squares game's facts (lane 6 S5; results.ts): how many squares are yours, and whether the digits are drawn (the lock). */

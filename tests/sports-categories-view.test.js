@@ -55,3 +55,30 @@ test("the reveal's slide says a categories week by its categories, never a margi
   const level = categoriesMatch(weekFor(v, "ann", 1), null, { wins: 4, losses: 4, ties: 1 });
   assert.deepEqual([level.words, level.result, level.cats.took, level.record], ["You tied the middle", "tie", "Took 1 of 3", "4 categories won, 4 lost, 1 tied"]);
 });
+
+test("the season's last week says what it asks of you (lane 6 part 45: the grid's final, \"what must happen for you to win\")", () => {
+  const { seasonStake, glanceCats } = jiti("../src/lib/sports/categories-view.ts");
+  const { stakeWords } = jiti("../src/lib/sports/game-glance.ts");
+  // Bo 25-19-1 (25.5) plays Ann 21-24 (21); Cy 16-18-2 (17) plays the middle. Bo needs 3 of 9: 28.5 against Ann's 27 and Cy's 26.
+  const recs = [{ id: "bo", wins: 25, ties: 1 }, { id: "ann", wins: 21, ties: 0 }, { id: "cy", wins: 16, ties: 2 }];
+  const pairs = [{ a: "bo", b: "ann" }, { a: "cy", b: null }];
+  assert.deepEqual(seasonStake(recs, pairs, "bo", 9), { need: 3, slip: [] });
+  // Ann needs 7 (28 against Bo's 27.5); Cy all 9 can't (26 against Bo's 25.5 + whatever he takes from Ann, at most 9 more).
+  assert.deepEqual(seasonStake(recs, pairs, "ann", 9), { need: 7, slip: [] });
+  assert.deepEqual(seasonStake(recs, pairs, "cy", 9), { need: null, slip: [] });
+  // Far enough ahead that nothing this week catches you: 0.
+  assert.deepEqual(seasonStake([{ id: "bo", wins: 40, ties: 0 }, ...recs.slice(1)], pairs, "bo", 9), { need: 0, slip: [] });
+  // Not in your hands (lane 6 part 45's world: Cy leads and plays the middle): taking all 9 wins it only if Cy slips.
+  assert.deepEqual(seasonStake([{ id: "bo", wins: 25, ties: 1 }, { id: "ann", wins: 21, ties: 0 }, { id: "cy", wins: 27, ties: 0 }], pairs, "bo", 9), { need: null, slip: ["cy"] });
+  // A bye (nobody to play): someone not in the week's games gains nothing.
+  assert.equal(seasonStake(recs, [{ a: "bo", b: "ann" }], "bo", 9).need, 3);
+  assert.equal(seasonStake(recs, [], "bo", 9), null);
+  const said = (need, slip = []) => stakeWords({ need, slip }, 9);
+  assert.deepEqual([said(3), said(0), said(null), said(null, ["Cy Chen"]), said(null, ["Cy", "Ann"]), said(9)], ["Take 3 of 9 and you win the season", "You've won the season, whatever happens", "1st is out of reach", "You can still win it if Cy slips", "You can still win it if Cy and Ann slip", "Take all 9 and you win the season"]);
+  // Only in the last week, and only while it's on: glanceCats leaves it out otherwise.
+  const cats = (lastWeek) => ({ by: "categories", stats: ["A", "B", "C"], better: {}, rates: [], weeks: [], now: [{ episode: 6, a: "bo", b: "ann", median: false, cats: [{ stat: "A", a: 1, b: 0, won: "a" }] }], lastWeek });
+  const table = [{ playerId: "bo", name: "Bo", place: 1, you: true, record: { wins: 10, losses: 5, ties: 0 } }, { playerId: "ann", name: "Ann", place: 2, you: false, record: { wins: 8, losses: 7, ties: 0 } }];
+  assert.deepEqual(glanceCats({ categories: cats(6), table }).stake, { need: 1, slip: [] });
+  assert.equal("stake" in glanceCats({ categories: cats(7), table }), false);
+  assert.equal("stake" in glanceCats({ categories: cats(undefined), table }), false);
+});

@@ -44,7 +44,7 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
+import { catsLead, recordWords, stakeWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
@@ -1743,6 +1743,13 @@ function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<type
           <div className="mt-2">
             <CategoryStrip league={league} cells={w.cats} />
           </div>
+          {/* The season's last week (lane 6 part 45): what it asks of you, under the week as it stands. */}
+          {now && cats.stake && (
+            <p data-cats-stake className="mt-2.5 text-body-small">
+              <span className="text-muted-foreground">Final week: </span>
+              <b className="font-semibold">{stakeWords(cats.stake, cats.n)}</b>
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-2 text-detail text-muted-foreground">No week played yet.</p>
