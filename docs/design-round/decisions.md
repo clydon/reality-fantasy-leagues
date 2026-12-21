@@ -4577,3 +4577,23 @@ The main session's week note, then the grid's thin views (story https://claude.a
 Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,030 pass, 1 skip (0 fail). scoring-shapes --diff --ref=HEAD:
 every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 6 (sports), part 40: a call that came true is told, and categories on the watch along
+
+Part 39's left list (story https://claude.ai/artifact/PuDuXXN8wyLsDdQhZBwZUG).
+- **A call that comes true before its final is told, and only one that came true** (part 39's lean, confirmed). An Over passing its line, or a
+  part's winner at its end (the 1st half, the first 5 innings), is told to the people who made that call and see the score, once per call:
+  "Your call came true: Jets won the 1st half" over "Eagles at Jets · 10 to 7", and "Your call came true: Over 41.5" over "Eagles at Jets · 45
+  points so far". One that failed comes with the final's line. A game that runs to the end (the 2nd half) and a whole game's winner settle at
+  the final. Someone behind live on their own clock gets no push: the line waits in their bell until their clock reaches the moment it came
+  true. Impeccable clarify: one sentence shape for both kinds, parallel to the final's "You were right: Over 41.5".
+- **When a call is settled is one rule** (lib/sports/call-settle.ts), read by the push and by the watch along's ticks, so they never disagree.
+- **A categories game on the watch along says its place and the latest week in categories**, in Home's words ("1st" · "Lost to the middle ·
+  took 2 of 9"). Its door's card shows your record in categories over that week's strip, never a points table it doesn't have. This week's
+  categories so far aren't shown until its lines can be read live; nothing is guessed. Impeccable shape, then one critique round: the
+  row's caps kicker (every game row's) and the empty court block a basketball game draws without plays predate this part; noted, not
+  changed here.
+- **A sport's reveal asks for your GIF by the week's own name** ("Add your GIF for Week 4"), as its opener names it, never "G 4".
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,038 pass, 1 skip (0 fail; 8 new cases). scoring-shapes
+--diff --ref=HEAD: every read the same at each slice. No long checks: no scoring, rulebook or engine-scored results read changed (a push
+reading the live score and a glance read moved into a shared module).
