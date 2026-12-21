@@ -123,6 +123,20 @@ export function raceEnd(you: number, them: number, who: string): { line: string;
   return { line, chip: you > them ? "Won" : you < them ? "Lost" : "Tied", fact: line };
 }
 
+/** What one settled game did to a head-to-head pick'em's race (lane 6 part 54, the main session: "Wrong" didn't say who it cost):
+ *  "You +1", "Sam +1", "Both +1", "Neither". A missed pick is a pick that didn't come true. */
+export function swingWords(mine: boolean, theirs: boolean, who: string): string {
+  return mine && theirs ? "Both +1" : mine ? "You +1" : theirs ? `${who} +1` : "Neither";
+}
+
+/** Before any head-to-head week is decided (lane 6 part 54): no record to say, so when it starts, the first week's last game's day as
+ *  hide.ts dayOf says it ("Your record starts when Week 12 ends, Mon"; "ends today", "ends tomorrow"), never "No week decided yet" over
+ *  the week's race. No day known, the week alone. */
+export function recordStarts(week: string, day: string | null): string {
+  const at = !day ? "" : day === "Today" || day === "Tomorrow" ? ` ${day.toLowerCase()}` : `, ${day}`;
+  return `Your record starts when ${week} ends${at}`;
+}
+
 /** Head to head on a week's picks (lane 6 part 51, the gallery's Head-to-head pick'em: every game picked each week, the most right
  *  wins the week against one of the couch). Before the week begins, your picks stay the row's move and it names whom you play ("All 7
  *  picked · against Sam"); a begun game held here, only how many wait (weekWords: the race would move when it's shown); once a pick

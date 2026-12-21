@@ -421,6 +421,18 @@ test("head to head on a week's picks: the picks before, the race once a pick set
   assert.equal(raceEnd(1, 4, "Sam").line, "Sam beat you · 1 right to 4");
 });
 
+test("a head-to-head pick'em's door (lane 6 part 54): a settled game says what it did to the race; before any week is decided, when the record starts", () => {
+  const { swingWords, recordStarts } = jiti("../src/lib/sports/game-glance.ts");
+  assert.deepEqual([swingWords(true, false, "Sam"), swingWords(false, true, "Sam"), swingWords(true, true, "Sam"), swingWords(false, false, "Sam")], ["You +1", "Sam +1", "Both +1", "Neither"]);
+  // Never "Wrong" or "Right": neither says who it cost.
+  assert.ok(![true, false].flatMap((a) => [true, false].map((b) => swingWords(a, b, "Sam"))).some((w) => /Right|Wrong/.test(w)));
+  assert.equal(recordStarts("Week 12", "Mon"), "Your record starts when Week 12 ends, Mon");
+  assert.equal(recordStarts("Week 12", "Today"), "Your record starts when Week 12 ends today");
+  assert.equal(recordStarts("Week 12", "Tomorrow"), "Your record starts when Week 12 ends tomorrow");
+  assert.equal(recordStarts("Week 12", "Mon, Dec 28"), "Your record starts when Week 12 ends, Mon, Dec 28");
+  assert.equal(recordStarts("Week 12", null), "Your record starts when Week 12 ends");
+});
+
 test("head to head held (lane 6 part 48): the matchup and season through your mark stand, the week's points so far never show", () => {
   const { matchNow, matchLead } = jiti("../src/lib/sports/game-glance.ts");
   const table = [

@@ -12,7 +12,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useCouchGames, useGameQuestions, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -35,6 +35,8 @@ import { startMoment } from "@/lib/sports/moment-read";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { WeekHere } from "./week-here";
+import { slateQuestion } from "./slate";
+import { dayOf } from "@/lib/sports/hide";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
@@ -44,7 +46,7 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { catsLead, matchLead, matchNow, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
+import { catsLead, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
@@ -1854,7 +1856,11 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
   const m = matchNow(g, g.table, held);
   const me = g.table.find((r) => r.you);
   const mv = g.matchups;
+  // A head-to-head pick'em's week (WeekHere's own read, shared): its last game's day is when the first week ends (part 54).
+  const pickem = g.table.some((r) => r.team?.length) ? null : seasonId;
+  const slate = slateQuestion(useGameQuestions(pickem, g.leagueId, null, !!pickem).data?.questions);
   if (!me || !mv) return null;
+  const lastStart = (slate?.games ?? []).map((x) => x.startsAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
   const rec = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}` : "");
   const them = mv.next?.opponent ? (g.table.find((r) => r.playerId === mv.next!.opponent) ?? null) : null;
   const round = m.match?.round === "Final" ? "The championship" : (m.match?.round ?? (mv.next ? `Week ${mv.next.episode}` : null));
@@ -1863,14 +1869,15 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
   const recordOf = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins} ${r.record.wins === 1 ? "win" : "wins"}, ${r.record.losses} ${r.record.losses === 1 ? "loss" : "losses"}${r.record.ties ? `, ${r.record.ties} tied` : ""}` : "");
   return (
     <div data-sport-card-match className="pointer-events-none relative">
-      {/* No place before any week is decided (lane 6 part 51: "1st of 4 · 0 wins, 0 losses"). */}
-      <p className="mt-1 text-detail text-muted-foreground">
+      {/* No place before any week is decided (lane 6 part 51: "1st of 4 · 0 wins, 0 losses"); then when the record starts, the first
+          week's last game's day (part 54: "No week decided yet" over "Week 12 · Down 2 to Sam" read as a contradiction). */}
+      <p data-sport-card-record className="mt-1 text-detail text-muted-foreground">
         {decided(g.table) ? (
           <>
             <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordOf(me)}
           </>
         ) : (
-          "No week decided yet"
+          recordStarts(round ?? "the first week", lastStart ? dayOf(lastStart) : null)
         )}
       </p>
       {m.match?.out ? (
@@ -1883,7 +1890,7 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
           <p className="mt-3 type-label text-muted-foreground">{round}</p>
           {/* A head-to-head pick'em (lane 6 part 51): the week's games against this week's opponent, their pick on each (WeekHere), never
               each side's record where the week's score goes ("You 0-0 · Sam 0-0"). A game with a team (a lineup's) draws the two sides. */}
-          <WeekHere seasonId={g.table.some((r) => r.team?.length) ? null : seasonId} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} otherwise={<>
+          <WeekHere seasonId={pickem} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }} otherwise={<>
           <ol className="mt-1">
             {[
               { r: me, pts: m.live?.you ?? null },

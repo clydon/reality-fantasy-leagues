@@ -1,8 +1,9 @@
 // Keeps the plays of every final a part of the game reads but that was kept without them (lane 6 part 41). Until d465f850 no part
 // game's final kept its plays (finals.ts partReads asked for settings.game's part alone, and cache.ts withCache dropped the provider's
-// plays), so a "Who scores more in the 1st half?" went back to unsettled once its game was final, for good. The hourly job heals a
-// final it reads again (within 25 hours of keeping it); this heals the older ones. Nothing else is written: a game's kept plays change
-// its season's fingerprint (score.ts), so its next read settles the part.
+// plays), so a "Who scores more in the 1st half?" went back to unsettled once its game was final, for good. Since a28f838f a final
+// kept without its plays heals at its read again (finals.ts keepPlays `missing`): the daily job's read again of any final of the last
+// 30 days keeps them (before it, no read again healed one); this heals the ones no job reads again. Nothing else is written: a game's
+// kept plays change its season's fingerprint (score.ts), so its next read settles the part.
 //
 //   node scripts/backfill-part-plays.js [--dry-run]           the default: the stuck finals by sports league, game and matchup, with
 //                                                             the part each league reads (read-only; nothing asked of ESPN)

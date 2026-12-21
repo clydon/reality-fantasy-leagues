@@ -8,7 +8,7 @@ import { useListedGames } from "./week-picks";
 import { useGameScores } from "./scores";
 import { TeamMark } from "./parts";
 import { Avatar } from "../ui/bars";
-import { raceWords } from "@/lib/sports/game-glance";
+import { raceWords, swingWords } from "@/lib/sports/game-glance";
 
 // The week's Pick'em in the watch along's door (lane 6 part 29; the slate module's expander, "the week's slate, results as they land"):
 // opened from the Pick'em row on any of the week's games, it says the week as you've seen it, a game a line, never the standings
@@ -22,8 +22,11 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
  *  "Watching" and it isn't counted hidden (the row over it counts the week's other finals the same way: watch-yours.tsx useHeldInWeek).
  *  `against` (lane 6 part 51, a head-to-head pick'em): this week's opponent. The head is the race, your right picks against theirs
  *  over the finals you've seen ("Up 1 on Sam · 2 right to 1"), a held final in neither; their pick on each game is their face on the
- *  corner of the team they picked (faded once it's wrong), so the list keeps its height. Their picks show from each game's start. */
-export function WeekHere({ seasonId, leagueId, otherwise, watching = null, against = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; against?: { id: string; name: string; userId: string | null } | null }) {
+ *  corner of the team they picked (faded once it's wrong), so the list keeps its height. Their picks show from each game's start.
+ *  `you` (lane 6 part 54, the main session: an underline read as decoration): your pick is your face the same way, on the same corner
+ *  (a face on the home side's left corner met theirs on the away side's right); a team you both picked carries both, yours just left
+ *  of theirs. A settled game says what it did to the race ("Sam +1"). */
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null, against = null, you = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null }) {
   const q = slateQuestion(useGameQuestions(seasonId, leagueId, null, !!seasonId).data?.questions);
   const theirs = against ? ((q as { people?: { playerId: string; answer?: unknown }[] } | null)?.people?.find((p) => p.playerId === against.id)?.answer ?? null) : null;
   const theirsOf = (id: string) => (theirs && typeof theirs === "object" && !Array.isArray(theirs) ? sideOf((theirs as Record<string, unknown>)[id]) : null);
@@ -65,20 +68,30 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, again
           const [a, h] = g.sides;
           const wa = w?.sides.find((x) => x.id === a?.id) ?? null;
           const wh = w?.sides.find((x) => x.id === h?.id) ?? null;
+          const settled = state === "right" || state === "wrong";
+          // Head to head with your face (part 54): both picks are faces, the logos full; a face fades once its pick has lost.
+          const faces = !!against && !!you;
           const mark = (id: string | undefined, ws: typeof wa, name: string | undefined) => (
             <span className="relative flex-none">
-              <span className={`block ${pick && pick !== id ? "opacity-40" : ""} ${against && state === "wrong" ? "opacity-55" : ""}`}>
+              <span className={`block ${!faces && pick && pick !== id ? "opacity-40" : ""} ${against && !faces && state === "wrong" ? "opacity-55" : ""}`}>
                 <TeamMark abbr={ws?.abbreviation ?? name ?? ""} color={ws?.color ?? null} size="xs" team={`team:${g.league ?? w?.league ?? ""}:${id ?? ""}`} className="!size-7" />
               </span>
-              {pick === id && <i aria-hidden className={`absolute inset-x-0 -bottom-1 h-[2px] rounded-full ${state === "right" ? "bg-good" : "bg-foreground"}`} />}
+              {!faces && pick === id && <i aria-hidden className={`absolute inset-x-0 -bottom-1 h-[2px] rounded-full ${state === "right" ? "bg-good" : "bg-foreground"}`} />}
+              {faces && pick === id && (
+                <span data-week-here-yours className={`absolute -top-1.5 ${against && them === id ? "right-2" : "-right-1.5"} rounded-full ring-2 ring-card ${settled && pick !== won ? "opacity-45" : ""}`}>
+                  <Avatar id={you!.userId ?? you!.id} name={you!.name} size={16} />
+                </span>
+              )}
               {against && them === id && (
-                <span data-week-here-theirs className={`absolute -right-1.5 -top-1.5 rounded-full ring-2 ring-card ${(state === "right" || state === "wrong") && them !== won ? "opacity-45" : ""}`}>
+                <span data-week-here-theirs className={`absolute -right-1.5 -top-1.5 rounded-full ring-2 ring-card ${settled && them !== won ? "opacity-45" : ""}`}>
                   <Avatar id={against.userId ?? against.id} name={against.name} size={16} />
                 </span>
               )}
             </span>
           );
-          const says = state === "right" ? "Right" : state === "wrong" ? (pick ? "Wrong" : "No pick") : state === "hidden" ? "Hidden" : state === "watching" ? "Watching" : state === "void" ? "Called off" : state === "live" ? "Live" : when;
+          // Head to head, a settled game's word is its swing in the race ("Sam +1"), never "Wrong", which didn't say who it cost.
+          const swing = against && settled ? swingWords(!!pick && pick === won, !!them && them === won, against.name.split(" ")[0]) : null;
+          const says = swing ?? (state === "right" ? "Right" : state === "wrong" ? (pick ? "Wrong" : "No pick") : state === "hidden" ? "Hidden" : state === "watching" ? "Watching" : state === "void" ? "Called off" : state === "live" ? "Live" : when);
           const yours = pick ? (w?.sides.find((x) => x.id === pick)?.abbreviation ?? g.sides.find((x) => x.id === pick)?.name ?? null) : null;
           return (
             <li key={g.id} data-week-here-game={g.id} data-week-here-state={state} className={`flex items-center gap-2 py-1.5 ${state === "wrong" && !against ? "opacity-55" : ""}`}>
@@ -88,9 +101,9 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, again
                 {wa?.short ?? a?.name} at {wh?.short ?? h?.name}
               </span>
               <span className="flex flex-none items-center gap-1 text-detail tabular-nums text-muted-foreground">
-                {state === "right" && <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden />}
+                {state === "right" && !swing && <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden />}
                 {state === "live" && <i aria-hidden className="size-1.5 rounded-full bg-live" />}
-                <span className={state === "right" ? "font-semibold text-foreground" : ""}>{says}</span>
+                <span data-week-here-says className={swing ? (swing === "You +1" ? "font-semibold text-foreground" : swing === "Both +1" ? "text-foreground" : "") : state === "right" ? "font-semibold text-foreground" : ""}>{says}</span>
               </span>
               <span className="sr-only">{yours ? `Your pick: ${yours}` : "No pick"}{against && them ? `; ${against.name.split(" ")[0]}'s: ${w?.sides.find((x) => x.id === them)?.abbreviation ?? g.sides.find((x) => x.id === them)?.name ?? ""}` : ""}</span>
             </li>
