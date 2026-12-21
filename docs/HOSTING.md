@@ -478,6 +478,13 @@ phone it depends on the screens (part 4, not built):** the whole games read is ~
 all of it the season's ~2,500 people, so polled every 15 s for a game it would be ~100 MB a phone; a game's table and matchups alone
 are ~0.5 KB gzipped (~0.3 MB a phone a game). Part 4 polls a small live read, never the whole read (measured by
 `scripts/dev-test/check-sports-live-points.js`).
+**ESPN refusing the server (2026-12-21, lane 6 part 58).** ESPN began answering our server 403 at site.api.espn.com (its edge, every page)
+while home connections still got answers. `src/lib/server/sports/espn-fetch.ts` asks the same page at site.web.api, and an address
+that refused isn't asked again for an hour (one try, then quiet). Refused at both, the live answers say `refused` and nothing is asked
+of ESPN; a phone on a game's page or its watch along then asks ESPN itself (`src/lib/sports/direct.ts`): the game's summary, once
+every 15 s a phone while it's on, backing off when refused, the app tried first again every 10 minutes. Nothing it reads comes to us.
+Any other day phones ask only the app. The app logs one `[espn]` line when what answers changes; `scripts/server/status.sh` shows it.
+
 **The hub's scores strip (docs/PLAN-sports-couch.md A1, 2026-11-22, live 2026-11-22, 56127b49)** asks ESPN nothing new:
 - **The week, as before**: the hub's Scoreboard read `/api/sports/week` from yesterday; the strip reads the same, and **the week
   after** too (`?from=` six days on) only when one of your teams has no game left in the first (a bye week's next game), once a hub

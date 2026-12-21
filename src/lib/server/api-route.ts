@@ -37,7 +37,7 @@ export function apiRoute<Args extends unknown[]>(
       return await inAiRequest(new URL(req.url).pathname, () => (READS.has(req.method) ? inRequest(run) : run()));
     } catch (e) {
       if (e instanceof HttpError) {
-        return NextResponse.json({ error: e.message }, { status: e.status });
+        return NextResponse.json({ error: e.message, ...e.more }, { status: e.status });
       }
       console.error(e);
       return NextResponse.json({ error: "Internal server error" }, { status: 500 });

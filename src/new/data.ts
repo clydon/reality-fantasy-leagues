@@ -2648,7 +2648,8 @@ import type { PickMatchup } from "@/lib/sports/pick-matchup";
 export function useMatchupGame(league: string | null, event: string | null) {
   return useQuery({
     queryKey: ["new-design", "matchup-game", league, event],
-    queryFn: () => get<{ game: MatchupGame }>(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
+    // ESPN refusing the server, the phone asks ESPN itself (direct.ts).
+    queryFn: () => espn.matchup(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`, league!, event!),
     enabled: !!league && !!event,
     staleTime: 10_000,
     // A read that failed (ESPN not answering) is asked again by itself; a game that isn't there (404) isn't.
@@ -2657,7 +2658,7 @@ export function useMatchupGame(league: string | null, event: string | null) {
   });
 }
 export type { MatchupGame, MatchupTeam, StatRow, LeaderRow, Leader } from "@/lib/sports/matchup-game";
-import type { MatchupGame } from "@/lib/sports/matchup-game";
+import { espn } from "@/lib/sports/direct";
 
 /** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
  *  pick in each, and the picks you may see. */
