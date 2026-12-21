@@ -5074,6 +5074,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 57: a lineup that needs you is due everywhere, by one rule; a race is this week's
+
+Story https://claude.ai/artifact/7Y4o8joEic4QkNAvBfuehv. Impeccable clarify on the due words, critique on the held page and on the head-to-head door.
+- **One rule says a sports lineup is due** (sports/lineup-due.js): Home's hero, the strip, the game's page and the reminder read it, always on the live week, wherever
+  your mark is. Never "All set" while the open week needs you. Shows, and a show's own pace, are as they were.
+- **The move, then why and its lock**: "Set your Week 5 lineup" over "2 empty slots · locks Mon 10:45 AM". "Fix your Week 5 lineup" when it's full but a starter is on
+  a bye, has no game or is out ("Kelce on a bye, Hill out"); past two problems, "4 slots need you". One noun, "slot", in the reminder too (it said "spot").
+- **An empty slot is a move only if someone on the bench could still fill it.**
+- **Someone held behind can set the open week** (rule 2): one tap opens it, never the locked week, with no note about spoilers (nobody goes home in a sport). Under
+  the held week's Show its plate is quiet (one yellow); full, it's one line, "Change your Wk 5 lineup" ("Set ..." read as not set).
+- **A head-to-head race is this week's picks alone**, never a gap between season totals, and the door over the same game says the same number as its chip: the game on
+  your screen counts "as it stands". With another final hidden, neither says a race.
+- **Letters:** none changed; frames p57-*.
+
+Checks: tsc, eslint (style baseline) on touched files; 1,366 pass, 2 skip on the sports, hub and moves tests; scoring-shapes --diff every read the same. No long checks:
+nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 56: a lineup's reminder only when it needs you; surnames from the roster
 
 Story https://claude.ai/artifact/RtNgvuLF53wLtA1a21xWvp. Impeccable clarify on the reminder's words (and again on its first real bell row: "a spot empty, a spot empty"

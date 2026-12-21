@@ -67,7 +67,10 @@ still can't start a sports game.
 - **The watch along's games come from the matchup, not the hub** (lane 6 part 21): `/api/sports/mine` keeps one game of yours a matchup (the hub's scores strip), so anything listing your games on one matchup reads the matchup's own (`matchupCouch`, the model's `games`): the door had no card for a draft beside a Call it. And a live table read behind live on your own clock says nothing (the server's table is live; only the phone knows your moment).
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
   the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
-- **A lineup's reminder reads the live state** (lane 6 part 56: sports/lineup-due.ts, server/sports/lineup-pushes.ts), never a seat's
+- **Your moves read a state without box scores** (lane 6 part 57: due-moves.ts and cards.ts stamp air times, not stats), so
+  `currentEpisode` there is a sports season's first week with nothing stored, long past. What's due on a sport comes from the week's
+  own locks (sports/lineup-due.js `openWeek`), never `currentEpisode`.
+- **A lineup's reminder, and every other word that it's due, reads the live state** (lane 6 parts 56 and 57: sports/lineup-due.js), never a seat's
   view at its mark: under rule 2 a seat behind still sets its lineup before the real kickoff. It's owed only for a problem (no lineup, an
   empty slot, a bye or no game, a starter ruled out) and keyed by the problems told, so one is told once. db/reminders.js never read a
   sport (airing show seasons only).
