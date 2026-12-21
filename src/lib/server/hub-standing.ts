@@ -7,6 +7,7 @@ import type { GameStanding, StandingRow } from "@/lib/game/couch-standings";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
 import { finaleTimesOf, leadOf, matchOf } from "@/lib/game/modules";
+import { asksWords, isBank } from "@/lib/game/first-night";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import type { LeagueState } from "@/lib/game/types";
@@ -119,13 +120,26 @@ export interface HubStanding {
   match?: GameStanding["match"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
+  /** A turn-based draft on now (GameStanding.draft). */
+  draft?: GameStanding["draft"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
 export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"]> {
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
   const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points", ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
+  const asks = asksWords(state);
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : "points", ...(asks ? { asks } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
+}
+
+/** A turn-based draft on now: whose turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
+ *  the draft"); null before it starts, once it's done, and for a draft with no turns (blind, a draw). */
+export function draftTurnOf(state: LeagueState, me: string | null): GameStanding["draft"] {
+  if (!StateLogic.isDraftStarted(state)) return null;
+  const turn = StateLogic.currentDraftTurn(state) as { isComplete?: boolean; playerId?: string } | null;
+  if (!turn || turn.isComplete || !turn.playerId) return null;
+  const p = state.players.find((x) => x.id === turn.playerId);
+  return p ? { turn: p.name, yours: turn.playerId === me } : null;
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -170,6 +184,7 @@ export async function standingAt(
     teams: now.teams,
     ...(now.match ? { match: now.match } : {}),
     lead: leadOfState(state),
+    ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
   };
 }
 
@@ -203,6 +218,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
     ...(s.match ? { match: s.match } : {}),
+    ...(s.draft ? { draft: s.draft } : {}),
   };
 }
 

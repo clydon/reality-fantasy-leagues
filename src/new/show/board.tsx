@@ -6,7 +6,7 @@ import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, playsOf, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { cardWords, finaleTimesOf, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, chipAndFact, finaleTimesOf, glanceLead, glanceLife, ordinal, placeWords, type LifeState } from "@/lib/game/modules";
 import { lockTime } from "../clock";
 import { couches, useAfterCouch, type JoinGame } from "../data";
 import { toast } from "../ui/toast";
@@ -288,7 +288,8 @@ function BoardCard({ show, x, n, open, onToggle, openDoor, watcher, join }: { sh
   const more = people.chips.length - shownChips.length;
   const flat = !people.chips.length;
   const opens = (played || over) && g.table.length > 1;
-  const label = [name, chip && !over ? `${placeWords(you!.place, you!.tied)}` : over && you ? `You finished ${ordinal(you.place)}` : null, fact, people.label, due ? "Needs your move" : null, opens ? `Opens ${epName(show.words, n, "long")}` : null]
+  const placed = !!chip && !over;
+  const label = [name, placed ? chipAndFact(placeWords(you!.place, you!.tied), fact) : over && you ? `You finished ${ordinal(you.place)}` : null, placed ? null : fact, people.label, due ? "Needs your move" : null, opens ? `Opens ${epName(show.words, n, "long")}` : null]
     .filter(Boolean)
     .join(". ");
   return (

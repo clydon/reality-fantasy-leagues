@@ -27,6 +27,8 @@ export interface SeasonSchedule {
   airTz: string;
   episodeCount: number | null;
   episodes: ScheduledEpisode[];
+  /** A sport's weeks with a linked game in progress when it was read (sports_events: in, not final), for onNow. */
+  underway?: number[];
 }
 
 /** How long an episode is taken to run when neither research nor the season says (0066: null means an hour). */
@@ -56,7 +58,10 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
             (SELECT jsonb_object_agg(e->>'number', e->>'title')
                FROM wiki_extractions we, jsonb_array_elements(we.payload->'episodes') e
               WHERE we.show_id = ss.show_id AND we.season_number = ss.season_number AND we.kind = 'episodes'
-                AND e->>'title' IS NOT NULL AND e->>'number' IS NOT NULL) AS wiki_titles
+                AND e->>'title' IS NOT NULL AND e->>'number' IS NOT NULL) AS wiki_titles,
+            (SELECT array_agg(DISTINCT e.episode ORDER BY e.episode) FROM season_events e
+               JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+              WHERE e.season_id = ss.id AND f.state = 'in' AND NOT f.final) AS underway
        FROM show_seasons ss LEFT JOIN season_air_dates sad ON sad.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]
@@ -100,6 +105,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
       airTz: r.air_tz,
       episodeCount: r.episode_count ?? null,
       episodes,
+      underway: ((r.underway ?? []) as number[]).filter((n) => Number.isInteger(n)),
     });
   }
   return out;
@@ -136,6 +142,17 @@ export function upNext(schedule: SeasonSchedule | undefined, now = new Date()): 
     if (end > now.getTime()) return { ...ep, live: start <= now.getTime() };
   }
   return null;
+}
+
+/**
+ * The episode Up next says (Home's hero, the show's header): a sport's week with a game under way, else upNext. A week of several
+ * games runs past its first game's window (its air time: slate.ts), so upNext alone passes to the week after while the week's later
+ * games are on, and Home's hero said "All set for Wk 4" with the week's game live on the strip under it (the sports lane, part 48).
+ * While a game of yours is on, Up next names its week, never a later one.
+ */
+export function onNow(schedule: SeasonSchedule | undefined, now = new Date()): (ScheduledEpisode & { live: boolean }) | null {
+  const on = schedule?.underway?.length ? schedule.episodes.find((e) => schedule.underway!.includes(e.number)) : undefined;
+  return on ? { ...on, live: true } : upNext(schedule, now);
 }
 
 /**

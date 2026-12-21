@@ -25,6 +25,10 @@
 //                starter turned on, Save ([data-moves-save] button). Counts PUT .../episodes/<id>/lineups/.... Effect: one more starter.
 //     settings   alex: Backstage's Games you run, Lineup League's Manage this game, Rename ([data-rename] input), its Save
 //                ([data-rename] button[type=submit]). Counts PATCH /api/leagues/<Lineup League>. Effect: the name saved (put back after).
+//     profilename  riley: Your settings' profile sheet ([data-edit-profile]), the name changed, its Save ([data-profile-save]). Counts
+//                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
+//     profileface  riley: the same sheet, a face from the bunch tried on, Wear it ([data-face-wear]). Counts PUT /api/me/profile.
+//                Effect: riley's face the one tried on.
 //     start      alex: the Games tab's Start a game ([data-start-row="start"]), Outlast's tile, Start ([data-gallery-start]). Counts POST
 //                /api/seasons/<id>/start. Effect: one game made.
 //     invite     casey (a watcher) taken off the couch, then Pool Party's invite link (/join/<code>): the couch's Join, Continue
@@ -80,7 +84,7 @@ const KEEP = process.argv.includes("--keep");
 const PASS = "zt-pass-12345";
 
 const WORLDS = {
-  show: ["reveal", "bet", "surething", "waiver", "lineup", "settings", "start", "invite", "join"],
+  show: ["reveal", "bet", "surething", "waiver", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
   night: ["lockin", "scoreit"],
   sports: ["callit", "few", "squares", "draft", "showscore"],
 };
@@ -409,6 +413,38 @@ const showFlows = {
     ok(now === to, `settings: the name saved ("${now}")`);
     // Put back as the world had it (the same route, outside the counted window).
     await p.evaluate(async ([u, name]) => fetch(u, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) }), [`/api/leagues/${id}`, was]).catch(() => {});
+  },
+
+  // Release 1.2's profile sheet: its two waited saves.
+  async profilename(c) {
+    const { pool } = c;
+    const p = await c.page("riley");
+    const to = "zt_nd_rileyx";
+    await p.goto(`${BASE}/settings`, { waitUntil: "load" });
+    await p.locator("[data-edit-profile]").click({ timeout: 45000 });
+    await p.locator("[data-profile-sheet]").waitFor({ timeout: 20000 });
+    await p.locator("#profile-name").fill(to);
+    await p.waitForTimeout(300);
+    await tapAndCount(p, "profilename", p.locator("[data-profile-save]").first(), /^PUT \/api\/me\/profile(\?|$)/, "the name's Save");
+    ok(!!(await userId(pool, to)), `profilename: riley signs in as ${to} now`);
+    // Put back as the world had it (the same route, outside the counted window).
+    await p.evaluate(async () => fetch("/api/me/profile", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "zt_nd_riley" }) })).catch(() => {});
+    ok(!!(await userId(pool, "zt_nd_riley")), "profilename: put back (zt_nd_riley)");
+  },
+
+  async profileface(c) {
+    const { pool } = c;
+    const p = await c.page("riley");
+    await p.goto(`${BASE}/settings`, { waitUntil: "load" });
+    await p.locator("[data-edit-profile]").click({ timeout: 45000 });
+    await p.locator("[data-profile-sheet]").waitFor({ timeout: 20000 });
+    const choice = p.locator('[data-face-choice^="animal:"]:not([aria-disabled="true"])').nth(3);
+    const face = await choice.getAttribute("data-face-choice");
+    await choice.click();
+    await p.locator("[data-face-wear]").waitFor({ timeout: 10000 });
+    await tapAndCount(p, "profileface", p.locator("[data-face-wear]").first(), /^PUT \/api\/me\/profile(\?|$)/, "Wear it");
+    const now = (await one(pool, `SELECT s.face FROM user_settings s JOIN "user" u ON u.id = s.user_id WHERE u.username = 'zt_nd_riley'`))?.face ?? null;
+    ok(now === face, `profileface: riley wears ${face} (${now})`);
   },
 
   async start(c) {

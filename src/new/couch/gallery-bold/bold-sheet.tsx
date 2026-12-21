@@ -44,6 +44,7 @@ import { OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
 import { MakePlayers, MakeSetup, matchWords, type MatchGame } from "./matchup";
 import { LockRow, StatColumns, StatPoints, WeekPicks, isWeekPicks } from "./sport-parts";
+import { weekCount } from "@/lib/sports/week-count";
 import type { Mark } from "./sport";
 import type { Draft } from "../../sports/make-model";
 import { openSports, useLeagueWeek } from "../../sports/sheets";
@@ -54,6 +55,7 @@ import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
 import { failWords } from "../../ui/busy";
+import { startWord } from "@/lib/sports/make-game";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -201,12 +203,12 @@ function ownTeamsOf(spec: Spec): boolean {
 }
 
 const PLAIN_LOCK: Record<"live" | "own", { title: string; line: (input: Input, ownTeams: boolean) => string }> = {
-  // A sport's moves lock at kickoff at either pace, a lineup each player at his own and a pick at its game's: what the pace changes is
+  // A sport's moves lock at its start at either pace, a lineup each player at his own and a pick at its game's: what the pace changes is
   // when you see results (round e3n; rule 2, lane 6 parts 18 and 19).
-  live: { title: "Together", line: (input) => (input.sport ? "Everyone sees results as the games end. Every move locks at kickoff." : `Everyone's move for each ${input.ep} locks when it airs on TV.`) },
+  live: { title: "Together", line: (input) => (input.sport ? `Everyone sees results as the games end. Every move locks at ${startWord(input.league)}.` : `Everyone's move for each ${input.ep} locks when it airs on TV.`) },
   own: {
     title: "At your own pace",
-    line: (input, ownTeams) => input.sport ? `Results wait until you've caught up; every move still locks at kickoff. Nobody's cut off.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
+    line: (input, ownTeams) => input.sport ? `Results wait until you've caught up; every move still locks at ${startWord(input.league)}. Nobody's cut off.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
   },
 };
 /** The Start bar's who: who Start tells, and the computer players beside you. */
@@ -391,6 +393,18 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [matchId, setMatchId] = useState<string | null>(start.event ?? null);
   const upcoming = useMemo(() => ((sport?.pack?.games ?? []) as MatchGame[]).filter((g) => !g.started && g.id && g.sides.length === 2), [sport]);
   const matchup = upcoming.find((g) => g.id === matchId) ?? (nextGame(sport?.pack ?? null) as MatchGame | null) ?? upcoming[0] ?? null;
+  // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft, Pick a few):
+  // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2). This game's squares and Every
+  // kind of game's tiles both (release 1.1, the NBA live test: Pick a few said "Made for a team's games" with no way forward).
+  const matchHome = matchup ? (matchup.sides.find((x) => x.home) ?? matchup.sides[1] ?? null) : null;
+  const homeShort = matchHome ? (marks.get(matchHome.id)?.short ?? matchHome.name) : undefined;
+  const teamGame =
+    sport && matchup?.id && matchHome
+      ? (baseId: string, pickFrom: string | null = null) => {
+          onOpenChange(false);
+          openSports({ kind: "start", target: { kind: "team", league: sport.league, team: matchHome.id, teamName: homeShort ?? matchHome.name, when: { kind: "games", games: [matchup.id!] }, base: baseId, pickFrom } });
+        }
+      : null;
   const [footEl, setFootEl] = useState<HTMLElement | null>(null);
   /** A level's draft changed (the make level's own, or the one under the player list). */
   const setDraftAt = (depth: number, d: Draft) => setLevels((ls) => ls.map((l, i) => (i === depth && l.k === "make" ? { ...l, d } : l)));
@@ -766,8 +780,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
   // The sheet's header (B1, decision 1): Start a game and where you are ("Survivor 51 · 8 episodes left", "ZTWF · Week 12").
   let title: ReactNode = "Start a game";
-  // On This game, the matchup's own week (the live test, 2026-12-20: Monday night's game, Week 15, under "NFL 2026 · Week 16", the
-  // season's next week to start, while Week 15 was under way).
+  // On This game, the game's own week (the live test, 2026-12-20: Monday night's game, Week 15, under "NFL 2026 · Week 16", the
+  // season's next week to start, while Week 15 was under way; release 1.1, the NBA live test: Sunday's game read "Week 10" while the
+  // league said Week 9); the other chips start from the next week to play, as whereLine says.
   let subtitle: ReactNode = input.sport && chip === "game" && matchup ? `${input.label} · ${epOf(input, matchup.episode, "long")}` : whereLine(input);
   let backTo: { label: string; onClick: () => void } | undefined;
   let body: ReactNode = null;
@@ -781,7 +796,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const q = ((g.spec.ask ?? []) as Record<string, unknown>[])[0] ?? {};
       const f = typeof g.span.from === "number" ? g.span.from : null;
       const t = typeof g.span.to === "number" ? g.span.to : null;
-      const n = ((sport.pack?.games ?? []) as MatchGame[]).filter((x) => !x.started && (f == null || x.episode >= f) && (t == null || x.episode <= t)).length;
+      const listed = ((sport.pack?.games ?? []) as MatchGame[]).filter((x) => !x.started && (f == null || x.episode >= f) && (t == null || x.episode <= t)).length;
+      // Counted whole, as the setup's "all 53" (the pack lists only the next few games: weekCount).
+      const toStart = (sport.pack as { toStart?: Record<number, number> } | null)?.toStart;
+      const n = Math.max(listed, toStart ? weekCount(toStart, { from: f ?? undefined, to: t }) : 0);
       const one = f != null && f === t;
       const where = one ? epOf(input, f, "long") : sportSay(input, stretchLine(g.span, input));
       const lock = (g.spec as { closes?: string }).closes === "weekly" ? `Picks lock at the ${input.ep}'s first game.` : "Picks lock at each game's start.";
@@ -996,22 +1014,12 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                   openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, screen: "own" } });
                 },
                 league: sport.league,
-                homeShort: (() => {
-                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
-                  return h ? (marks.get(h.id)?.short ?? h.name) : undefined;
-                })(),
+                homeShort,
                 games: upcoming,
                 chosen: matchup,
                 onPick: setMatchId,
                 onMake: (d, title) => push({ k: "make", d, title }),
-                // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft):
-                // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2).
-                onTeamGame: (baseId, pickFrom = null) => {
-                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
-                  if (!h) return;
-                  onOpenChange(false);
-                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, base: baseId, pickFrom } });
-                },
+                onTeamGame: (baseId, pickFrom = null) => teamGame?.(baseId, pickFrom),
               }
             : null
         }
@@ -1077,8 +1085,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         opened={everyOpened}
         setOpened={setEveryOpened}
         onHow={openHow}
+        teamGame={teamGame && homeShort ? { short: homeShort, open: (id) => teamGame(id) } : null}
         onBase={(b, o) => {
           const v = verdicts.get(b.id);
+          if (teamGame && sport?.away.has(b.id)) return teamGame(b.id);
           // Too small a couch, with computer players to make up the count (round e2r): the setup opens with them seated.
           if (v && v.state === "small" && o?.bots) return openBase(b, undefined, undefined, "base", undefined, { n: o.bots, level: "normal" });
           if (v && v.state !== "plays") return toast.quiet(`${say(b.name, input.nouns, true)}: ${v.why ?? "Coming"}`);
@@ -1820,6 +1830,7 @@ function BaseBody(p: {
               pg={pgB}
               input={input}
               games={(p.sport?.pack?.games ?? []) as never}
+              toStart={(p.sport?.pack as { toStart?: Record<number, number> } | null | undefined)?.toStart ?? null}
               marks={p.marks ?? new Map()}
               onSpec={(s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } })}
               lockRow={<LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Picks lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} picks />}
@@ -1944,7 +1955,7 @@ function BaseBody(p: {
                 <SwitchRow
                   data="hide-starters"
                   on={hidden}
-                  title={input.sport ? "Hide starters until kickoff" : `Hide starters until the ${input.ep.toLowerCase()} starts`}
+                  title={input.sport ? `Hide starters until ${startWord(input.league)}` : `Hide starters until the ${input.ep.toLowerCase()} starts`}
                   line={hidden ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
                   onChange={(to) => setDetails({ ...game.spec, extras: { ...(game.spec.extras as object), hideStarters: to } } as Spec)}
                 />

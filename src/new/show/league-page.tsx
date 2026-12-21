@@ -34,6 +34,7 @@ import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
+import { othersWords, predictionsOf, teamSeasonOf } from "@/lib/game/team-season";
 import { RaceChart, raceTone } from "../sports/race-chart";
 import { seasonRaceOf } from "@/lib/sports/race";
 import type { WeekCard } from "./this-week";
@@ -2565,8 +2566,11 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
       {wg.bot && <BotSeason wg={wg} />}
-      {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). */}
-      {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
+      {/* Once it's over, your castaways' season under the ladder (lane 7 part 7 (2): My team became Final, so who carried you was gone). */}
+      {lineupGame && scored && !solo && p.atEnd && gl.you && <YourTeamSeason show={show} wg={wg} gl={gl} drill={drill} />}
+      {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). Kept at the end (lane 7
+          part 7 (2)): the season's bench cost is judged once it's over. */}
+      {lineupGame && scored && !solo && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
       {!(gl.design.measure === "hearts") && wg.page.main !== "ladder" && !callsOnly && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
@@ -2715,6 +2719,69 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
  *  players left on their bench"): everyone's season, the points their best lineup would have added (the top N by points of who started
  *  and who sat, N the starters; slots and a captain aside), most first. A row opens its episodes where the best differed: who sat
  *  and scored, and who started instead. Only the episodes the viewer has seen (wg is their copy). */
+/** Your castaways' season once the game is over (lane 7 part 7 (2), l7-p7-page-shape.md): a row a castaway you held, most points for
+ *  you first: how often you started them and the reason named most, who else had them where that's unusual, the points they scored
+ *  while you started them; each opens their sheet at this game's split. */
+function YourTeamSeason({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: GlanceM; drill: { open: (d: Door) => void } }) {
+  const you = gl.you?.playerId ?? "";
+  const rows = teamSeasonOf(wg.table, you);
+  if (!rows.length) return null;
+  // Your predictions, apart, so the section adds up to your total (the check: the rows summed 48 of 60).
+  const preds = predictionsOf(wg.table, you);
+  const nameOf = (pid: string) => gl.field.find((x) => x.playerId === pid)?.first ?? "someone";
+  return (
+    <section data-team-season aria-label="Your team">
+      <h2 className="mb-1.5 flex items-baseline justify-between gap-3 px-1">
+        <span className="type-label text-muted-foreground">Your team</span>
+        <span className="text-detail text-muted-foreground">points while you started them</span>
+      </h2>
+      <div className="rounded-[4px] bg-card">
+        {rows.map((x) => {
+          const c = wg.cast.find((k) => k.id === x.id);
+          const name = firstName(c?.name) || "Someone";
+          // Their finish beside the name (the check): the winner "Won", a finalist "Finished 2nd" in full colour, anyone voted out
+          // before the end "Out Ep 9" and dimmed.
+          const finalist = !!c?.left && !c?.won && c?.out === wg.through && c?.place != null;
+          const gone = !!c?.left && !c?.won && !finalist;
+          const finish = c?.won ? "Won" : finalist ? `Finished ${ord(c!.place!)}` : gone && c?.out ? `Out ${epName(show.words, c.out, "short")}` : null;
+          // Counted against the episodes they were yours (Jelly, out Ep 10, read "Started 10 of 13").
+          const play = !x.starts ? `On your bench all season${x.bench ? ` · ${plural(x.bench, "point")} there` : ""}` : x.starts === x.held ? `Started every episode${x.held > 1 ? ` (${x.held})` : ""}` : `Started ${x.starts} of ${x.held}`;
+          const why = x.why ? `${x.why.label}${x.why.times > 1 ? ` ×${x.why.times}` : ""}` : null;
+          const others = othersWords(x.others, gl.field.length, nameOf);
+          const line = [play, why, others].filter(Boolean).join(" · ");
+          return (
+            <button key={x.id} type="button" data-team-row={name} data-cast-name onClick={() => drill.open({ kind: "cast", id: x.id })} className="nd-press grid min-h-[56px] w-full grid-cols-[36px_minmax(0,1fr)_auto_16px] items-center gap-x-2.5 border-b border-border px-3 py-2 text-left last:border-b-0">
+              <Face src={c?.photo ?? null} name={c?.name ?? name} className={`size-9 rounded-[3px] ${gone ? "opacity-55 grayscale" : ""}`} />
+              <span className="min-w-0">
+                <b className="block text-row">
+                  {name}
+                  {finish && <span className="ml-1.5 text-detail font-normal text-muted-foreground">{finish}</span>}
+                </b>
+                <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
+              </span>
+              <b className={`type-num text-num ${x.points ? "" : "text-muted-foreground"}`}>{num(x.points)}</b>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </button>
+          );
+        })}
+        {preds !== 0 && (
+          <div data-team-row="predictions" className="grid min-h-[56px] grid-cols-[36px_minmax(0,1fr)_auto_16px] items-center gap-x-2.5 px-3 py-2">
+            <span aria-hidden className="grid size-9 place-items-center rounded-[3px] bg-foreground/[0.08] text-muted-foreground">
+              <Check className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <b className="block text-row">Your predictions</b>
+              <small className="block text-detail leading-snug text-muted-foreground">Counted beside your lineup</small>
+            </span>
+            <b className="type-num text-num">{num(preds)}</b>
+            <span />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
   const [open, setOpen] = useState<string | null>(null);
   const n = slotsOf(wg);
@@ -3103,7 +3170,13 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       {/* The number a streak's ladder ranks by, named once over its column (piece 6). */}
       {v === "streak" && !pool && <p className="type-caption px-3.5 pt-2 text-right text-[11.5px] tracking-[0.05em] text-muted-foreground">Best streak</p>}
       {/* Head to head's number (lane 2, l2-shape.md A4): its order named once over the column, so "2–0–2" never needs a legend. */}
-      {v === "record" && <p className="type-label px-3.5 pt-2 text-right text-muted-foreground">Won · lost · tied</p>}
+      {/* Its rule said once (lane 7 part 7 (2), part 4's leftover): 2–1–6 over 3–2–4 is the rule, not an error. */}
+      {v === "record" && (
+        <p className="px-3.5 pt-2 text-right text-muted-foreground">
+          <span className="type-label">Won · lost · tied</span>
+          <span className="text-detail"> · a tie is half a win</span>
+        </p>
+      )}
       {out}
     </section>
   );
@@ -3128,7 +3201,8 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
         seasonId={show.header?.seasonId ?? ""}
         couchId={show.couch?.id ?? null}
         game={wg}
-        who={exclusive ? [{ id: "in", label: "Still in" }, { id: "free", label: "Free" }, { id: "all", label: "Everyone" }] : [{ id: "in", label: "Still in" }, { id: "all", label: "Everyone" }]}
+        // Once it's over, everyone first ("Still in" was the winner alone: lane 7 part 7 (2)); nobody's free to pick any more.
+        who={wg.over ? [{ id: "all", label: "Everyone" }, { id: "in", label: "Still in" }] : exclusive ? [{ id: "in", label: "Still in" }, { id: "free", label: "Free" }, { id: "all", label: "Everyone" }] : [{ id: "in", label: "Still in" }, { id: "all", label: "Everyone" }]}
         plates={teams}
         exclusive={exclusive}
         wide={teams}

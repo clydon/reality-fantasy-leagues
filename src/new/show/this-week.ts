@@ -45,7 +45,9 @@ export interface WeekCard {
   note?: string;
   /** Lane 6 part 22 (S7, fresh picks): a question of several picks' own picks, each its face and, once it's settled as far as you've
    *  seen, right (its points) or not; null while it isn't (held, or still to play). */
-  picks?: { id: string; name: string; photo: string | null; right: boolean | null; points: number; scored?: number | null }[];
+  picks?: { id: string; name: string; photo: string | null; right: boolean | null; points: number; scored?: number | null;
+    /** Pick a few's stat so far, as the watch along's chip says it ("87 yds · 1st"), once the score is open to you; `lead`: first. */
+    stat?: { line: string; lead: boolean } | null }[];
   last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;
@@ -158,9 +160,12 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const champ = g.table.find((r) => r.record?.champion) ?? null;
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
-  const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  // A tour's tournament starts (lane 6 part 25: one event, no first of its games).
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
+  // Never past the game's own span (lane 6 part 36): a one-game draft on the Pacers' season named the season's next game ("IND @ LAL ·
+  // First game Mon", the Lakers on Monday) once its own (at the Clippers) was played; a game's last episode is its plate's.
+  const nextEp0 = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
+  const nextEp = nextEp0 !== null && g.to !== null && g.to !== undefined && nextEp0 > g.to ? g.to : nextEp0;
+  // A tour's tournament starts (lane 6 part 25: one event, no first of its games); so does a team's game (part 36: it is the game).
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" && !/^game$/i.test(W.episode) ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
@@ -183,9 +188,9 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   // or how many of yours it made (a full team says nothing).
   const shut = g.draftShut;
   if (shut && !shut.made) {
-    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "Kickoff closed the draft before anyone picked", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
+    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "The game started before anyone picked", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
   }
-  const shutWords = shut && shut.mine < shut.of ? `You drafted ${shut.mine} of ${shut.of} by kickoff` : null;
+  const shutWords = shut && shut.mine < shut.of ? `You drafted ${shut.mine} of ${shut.of} before it started` : null;
 
   // ---- head to head ----
   const m = g.matchups;
@@ -330,7 +335,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `${g.lineup.starters.length - byes.length} of ${g.lineup.slots} play · ${byes.join(" and ")} ${byes.length === 1 ? "is" : "are"} on a bye`;
       tone = "due";
     } else if (g.lineup?.set) {
-      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
+      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game starts" : "shows when it locks"}` : "You're set";
       tone = "set";
     } else {
       state = "";

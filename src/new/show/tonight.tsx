@@ -44,6 +44,8 @@ import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
 import { openStartGame } from "../couch/start-game";
 import { Pictogram } from "../couch/gallery-bold/icons";
+import { startWord } from "@/lib/sports/make-game";
+import { ExitTag } from "./exit-tag";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -414,10 +416,9 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
       <div data-last-time={n} className="flex flex-col gap-3">
         {(e?.out ?? []).map((c) => (
           <button key={c.id} type="button" data-last-out={c.name} data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-            <Face src={c.photo} name={c.name} className="w-16 flex-none text-2xl" />
-            <span className="type-caption -mr-[13px] flex items-center bg-live py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-              Out
-            </span>
+            <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />
+            {/* Reaching the end isn't going home (lib/game/exits.ts): the winner Won, a finalist their place, Out (red) only for a boot. */}
+            <ExitTag c={c} />
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
               <b className="type-caption text-[19px]">{c.name}</b>
               <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
@@ -679,7 +680,7 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Watch along</b>
               <small className="block text-detail text-muted-foreground">
-                {show.header.show.kind === "sport" ? "Opens at kickoff · the plays, your games and the couch’s room" : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
+                {show.header.show.kind === "sport" ? `Opens at ${startWord(show.header.sportsLeague)} · the plays, your games and the couch’s room` : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
               </small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

@@ -90,13 +90,18 @@ export interface GameStanding {
   matchups?: boolean;
   /** How it's won, for its words at a glance (modules.ts leadOf, from its compiled page: the game-type plan's lead), its race's finish
    *  and the unit its values count in. Absent on a card made before it was kept: the read falls back to its flags. */
-  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth"; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
+  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" | "bank"; /** Lane 7 part 6: what its night asks
+    (first-night.ts asksWords: "pick 2 a night", "4 questions"), for the Games row before the start; absent where it asks nothing of its
+    own or on a card kept before it. */ asks?: string | null; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
   /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
    *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
   match?: MatchIn | null;
+  /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
+   *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
+  draft?: { turn: string; yours: boolean } | null;
 }
 
 export interface Person {

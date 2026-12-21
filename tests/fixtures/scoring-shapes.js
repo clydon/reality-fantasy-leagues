@@ -1057,7 +1057,8 @@ function gameView(root = path.join(__dirname, "..", "..")) {
   return jiti(path.join(root, "src/lib/game/game-view.ts"));
 }
 /** A git ref's engine (its src/lib/game, exported into a temp folder): { ...engine, done() } to take the folder out. With its
- *  src/lib/sports where the ref has one: game-view.ts reads a sport's categories and squares views from there (Lane 6 part 12 on). */
+ *  src/lib/sports where the ref has one: game-view.ts reads a sport's categories and squares views from there (Lane 6 part 12 on);
+ *  and its src/lib/stats, which the categories view reads (lane 6 part 38: --ref stopped at "Cannot find module .../stats/table"). */
 function engineAt(ref) {
   const os = require("os");
   const { execFileSync } = require("child_process");
@@ -1065,7 +1066,7 @@ function engineAt(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rfl-shapes-"));
   const tar = path.join(dir, "game.tar");
   const has = (p) => { try { execFileSync("git", ["cat-file", "-e", `${ref}:${p}`], { cwd, stdio: "ignore" }); return true; } catch { return false; } };
-  const paths = ["src/lib/game", "src/lib/sports"].filter((p) => p === "src/lib/game" || has(p));
+  const paths = ["src/lib/game", "src/lib/sports", "src/lib/stats"].filter((p) => p === "src/lib/game" || has(p));
   fs.writeFileSync(tar, execFileSync("git", ["archive", "--format=tar", ref, ...paths], { cwd, maxBuffer: 1 << 28 }));
   execFileSync("tar", ["-xf", "game.tar"], { cwd: dir });
   return { ...engine(dir), done: () => fs.rmSync(dir, { recursive: true, force: true }) };

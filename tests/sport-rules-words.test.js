@@ -56,3 +56,17 @@ test("an event's number is its name; a team's game keeps its number", () => {
   const team = { episode: "Week", episodes: "Weeks", names: { 11: { long: "Week 11 at Bengals", short: "at Bengals", tag: "@CIN", sides: ["1", "2"] } } };
   assert.equal(inShowWords("From Episode 11", team), "From Week 11");
 });
+
+test("Pick a few's gallery words pay as its game does (release 1.1, the NBA live test): three points for each one who tops it", () => {
+  const { sportBase, sportSpec } = require("../src/lib/game/start-gallery/sports.js");
+  for (const league of ["basketball/nba", "football/nfl", "hockey/nhl", "baseball/mlb"]) {
+    const b = sportBase("sp-pick-a-few", league);
+    // The gallery said "Three points if one of them is the top scorer"; the page and the engine pay each pick that tops the game.
+    assert.match(b.about, /Three points for each one /, league);
+    assert.doesNotMatch(b.about, /if one of them/, league);
+    const spec = sportSpec("sp-pick-a-few", league, { from: 1, to: 1 });
+    assert.ok(spec, `${league}: a one-game spec, which This game's square and the team route set up`);
+    assert.equal(spec.ask[0].points, 3, league);
+    assert.match(describeSpec(spec, TOURNAMENT).rules.join(" "), /3 points for each one right/, league);
+  }
+});

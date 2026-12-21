@@ -119,6 +119,12 @@ export interface WaiverWeek extends GameRefIn {
   run: WaiverRunView | null;
   /** Every run you may see, oldest first (each week's moves where they happened: Episodes, 2026-10-31). */
   runs: WaiverRunView[];
+  /** The game's over as far as you've seen (lane 7 part 7 (2)): its last episode with results, else null. The page then says it's
+   *  over and lists `season`, never "Nothing to do this week". */
+  over: number | null;
+  /** Every move the season logged that you may see (a run's pickups, free agency, a replacement filled for you), oldest first, each
+   *  with the episode whose results opened it. */
+  season: (WaiverMove & { episode: number | null })[];
   /** How it works here: the three answers and When moves happen. */
   how: {
     out: string;
@@ -367,6 +373,23 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
         })),
     }));
   const run = runs[runs.length - 1] ?? null;
+  const seenTo = StateLogic.SpoilerLogic.latestWithResults(view);
+  const over = StateLogic.gameOver(view) ? seenTo || null : null;
+  const season = (view.midSeason?.log ?? [])
+    .filter((tx) => tx.addedCastawayId && (typeof tx.episode !== "number" || tx.episode <= seenTo))
+    .map((tx) => ({
+      playerId: tx.playerId,
+      userId: userOf(tx.playerId),
+      name: view.players.find((pl) => pl.id === tx.playerId)?.name ?? "someone",
+      you: tx.playerId === playerId,
+      kind: tx.type === "replenish" ? ("replace" as const) : ("swap" as const),
+      add: faceOf(view, faces.get(tx.addedCastawayId!), scored),
+      drop: faceOf(view, tx.droppedCastawayId ? faces.get(tx.droppedCastawayId) : undefined, scored),
+      outcome: "got" as const,
+      choice: null,
+      why: tx.via === "freeAgency" ? "Free agency" : "",
+      episode: typeof tx.episode === "number" ? tx.episode : null,
+    }));
   // A week you haven't revealed still has its time (the schedule's) and what you're owed from what you've seen (the view is yours).
   const open = !!week && inRotation && week.phase === "open";
   const soFar = live ? owed.count : open ? W.replacementsOwed(view, playerId, week).count : 0;
@@ -390,6 +413,8 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
     window,
     missedWindow,
     nextWindow,
+    over,
+    season,
     revealFirst: hidden ? week!.episode : null,
     closes: open ? (week!.hold ? week!.closesAt : week!.processAt) || null : null,
     soFar,

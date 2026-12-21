@@ -5,7 +5,7 @@ import { pool, HttpError } from "@/lib/server/db";
 import { couchMembers, healCouches, requireCouch } from "@/lib/server/couches";
 import { seenThrough } from "@/lib/server/guard";
 import { followsOf, games, playersOf, seasonHeaders } from "@/lib/server/show-space";
-import { latestAired, latestEnded, seasonSchedules, titledFor, upNext } from "@/lib/server/schedule";
+import { latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
 import { seenItAsk } from "@/lib/server/keep-up";
 import { LEAGUE_SEASON_JOIN } from "@/lib/server/league-season";
 import { readOnlyFor } from "@/lib/server/read-only";
@@ -93,7 +93,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
           release: schedule.release,
           dropAt: schedule.dropAt,
           airTz: schedule.airTz,
-          upNext: ((u) => (u ? titledFor(u, seen) : null))(upNext(schedule, now)),
+          upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
           latestAired: latestAired(schedule, now),
           // Titles only for what you've seen (step 10: a listing's title can give an episode away).
           episodes: schedule.episodes.map((e) => titledFor(e, seen)),

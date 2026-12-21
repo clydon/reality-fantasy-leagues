@@ -15,7 +15,8 @@
 
 export const RESUME_KEY = "gys.lastPage";
 export const RESUME_LAUNCHED_KEY = "gys.launched";
-export const RESUME_WINDOW = 6 * 60 * 60 * 1000;
+// 20 minutes (the user, 2026-12-21: six hours brought them back to a page they'd long finished with).
+export const RESUME_WINDOW = 20 * 60 * 1000;
 
 export interface ResumePage {
   userId: string;

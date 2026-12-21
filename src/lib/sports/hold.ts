@@ -45,3 +45,20 @@ export function holdFrom(lnow: Pick<LeagueNow, "weeks" | "days" | "from"> | null
 
 /** Whether a game is outside the window (began before it), so seen by its age. A game with no start is never aged. */
 export const agedOut = (at: string | null | undefined, from: number | null | undefined): boolean => !!at && from != null && Date.parse(at) < from;
+
+/**
+ * How far showing a game moves a season's mark (lane 6 part 43, the main session's find: showing one game moved it to that game's
+ * week whatever came before, so a game still held earlier in the window, a doubleheader's first or Thursday's when Sunday's is shown,
+ * came into every standing). From `mark` toward `target` (the shown game's week), week by week, stopping before the first week with a
+ * game held: begun by `now`, not shown, and not seen by its age (its league's window, `windows`: none read, held, the safe side).
+ * Never back.
+ */
+export function shownMark(mark: number, target: number, games: { episode: number; league: string; at: string | null; shown: boolean }[], windows: Record<string, string | undefined>, now: number): number {
+  let to = mark;
+  for (let e = mark + 1; e <= target; e++) {
+    const held = games.some((g) => g.episode === e && !g.shown && !!g.at && Date.parse(g.at) <= now && !agedOut(g.at, windows[g.league] ? Date.parse(windows[g.league]!) : null));
+    if (held) break;
+    to = e;
+  }
+  return to;
+}

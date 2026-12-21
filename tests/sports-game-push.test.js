@@ -117,7 +117,7 @@ test("squares: a pay to its winner, the final to everyone (lane 6 part 15)", () 
   assert.equal(payWords(2, "quarter"), "the half", "football's 2nd quarter ends the half");
   assert.equal(payWords("half", "quarter"), "the half");
   assert.equal(payWords(3, "quarter"), "the 3rd quarter");
-  assert.equal(payWords("final"), "the final");
+  assert.equal(payWords("final"), "the final score");
   assert.deepEqual(squaresPayPush({ game: "Bills at Chiefs", at: "the half", digits: "7–3", points: 1 }), { title: "Bills at Chiefs · Your square won the half", body: "Squares · 7–3 · 1 point" });
   const end = (won, leader) => squaresEndPush({ game: "Bills at Chiefs", name: "Squares", won, leader });
   assert.deepEqual(end([{ at: "the half", points: 1 }, { at: "the final", points: 2 }], null).result, { title: "Bills at Chiefs · You won 3 points", body: "Squares · the half and the final" });

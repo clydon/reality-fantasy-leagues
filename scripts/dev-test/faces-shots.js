@@ -3,7 +3,7 @@
 // wears tapped (taken: whose it is). For a design round's before and after; the same run shoots today's sheet on an older commit
 // (the views it can't find are said and skipped).
 //
-//   BASE=http://localhost:3027 node scripts/dev-test/faces-shots.js --label=before|after [--who=alex] [--taken=riley:peep-3]
+//   BASE=http://localhost:3027 node scripts/dev-test/faces-shots.js --label=before|after [--who=alex] [--taken=riley:fox]
 //        [--views=settings,profile,picker,try,taken] [--out=.ui-atlas/stories/faces] [--width=390]
 //
 // Needs a world with the zt_nd couch up (game-types-world.js or redesign-map-world.js) and the app at BASE. --taken gives that zt
@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const LABEL = opt("label", "after");
 const WHO = opt("who", "alex");
-const TAKEN = opt("taken", "riley:peep-3");
+const TAKEN = opt("taken", "riley:fox");
 const VIEWS = opt("views", "settings,profile,picker,try,taken").split(",");
 const OUT = path.resolve(opt("out", ".ui-atlas/stories/faces"), LABEL, WHO);
 const WIDTH = Number(opt("width", "390"));
@@ -36,7 +36,7 @@ const WIDTH = Number(opt("width", "390"));
     if (rows[0]) {
       put = { id: rows[0].id, was: rows[0].face ?? null };
       await pool.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [put.id]);
-      await pool.query("UPDATE user_settings SET face = $2 WHERE user_id = $1", [put.id, `openPeeps:${seed}`]);
+      await pool.query("UPDATE user_settings SET face = $2 WHERE user_id = $1", [put.id, `animal:${seed}`]);
     }
   }
   const { page, close } = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: WIDTH, height: 844, motion: "off" });
@@ -61,7 +61,7 @@ const WIDTH = Number(opt("width", "390"));
         await shot("picker");
       }
       if (VIEWS.includes("try")) {
-        await page.locator('[data-face-choice^="openPeeps:"]:not([data-taken])').nth(4).click();
+        await page.locator('[data-face-choice^="animal:"]:not([data-taken])').nth(4).click();
         await page.locator("[data-face-foot]").waitFor({ timeout: 5000 });
         await shot("try");
         await page.locator("[data-face-keep]").click();

@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, togetherWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, togetherWords, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -172,13 +172,24 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     match: g.match ?? null,
     unit: lead.unit,
   });
-  const life = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);
+  const life0 = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);
+  // A turn-based draft on now (lane 7 part 6: riley's row said "Starts Ep 1 · 4 playing" while alex picked): its turn.
+  const life = g.draft && life0 === "before" ? ("draft" as const) : life0;
   const top = rows.filter((r) => r.place === 1);
+  // Before the start, what the game asks in its own terms (the watch along's first night): "first to 50 wins", "pick 2 a night".
+  const mates = lead.module === "teams" && me?.side ? rows.filter((r) => r !== me && r.side === me.side).map((r) => r.name) : [];
+  const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
+  const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
+  // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out })), unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut }) : null;
   const lw0 = lifeWords({
     life,
     game: g.name,
     starts: g.from ?? null,
     playing: fieldOf(g.rows),
+    first,
+    how,
+    draft: g.draft ? { yours: g.draft.yours, who: g.draft.turn } : null,
     winners: top.map((r) => (r.userId === userId ? "You" : r.name)),
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
@@ -188,13 +199,15 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   // "You and You tied for 1st").
   const over0 = life === "end" || life === "archived";
   const together = !over0 ? null : togetherWords({ coop: g.coop ?? null, teams: lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null });
-  const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.charAt(0).toLowerCase()}${together.slice(1)}` : together } : lw0;
+  // Only the line's own first words lower ("the couch won", "your team won"): a name keeps its case (it said "jordan and Sam won").
+  const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.replace(/^(The|Your) /, (w) => w.toLowerCase())}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
   const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? me : null;
   const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
-  const w = scoreless && life === "mid" ? { ...w0, fact: "No points yet" } : w0;
+  // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
+  const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
   return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
 }

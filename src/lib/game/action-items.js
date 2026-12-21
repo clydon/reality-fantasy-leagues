@@ -52,7 +52,8 @@ function draftKindOf(state) {
 // or null (best ball, Outlast after its draft, Out of a hat: nothing of yours to set, so its plate says where you stand).
 function asksOf(state) {
   const p = StateLogic.piecesOf(state);
-  if (p.hasActiveRoster || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
+  // Best ball's lineup is its best scores, counted for you (lane 7 part 6: it said "each", so the Games row offered "Set your lineup").
+  if ((p.hasActiveRoster && !p.hasBestBall) || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
   return p.supportsFinalePredictions ? "finale" : null;
 }
 

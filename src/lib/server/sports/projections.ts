@@ -4,6 +4,7 @@ import path from "path";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sportOf } from "@/lib/sports";
+import { weekAt } from "@/lib/sports/league-now";
 import { matchSleeper, slimSleeper, type CastFor, type SleeperRow } from "@/lib/sports/projections";
 import { pool } from "../db";
 import { cached } from "./cache";
@@ -81,7 +82,7 @@ export async function gameWeekRows(league: string, at: Date | null, providers: S
   if (!projects(league) || !at) return null;
   const now = await leagueNow(league, { providers }).catch(() => null);
   const day = eastDay(at);
-  const wk = now ? now.weeks.find((w) => w.from <= day && day <= w.to) : null;
+  const wk = now ? weekAt(now.weeks, day) : null;
   const week = wk ? Number(/(\d+)/.exec(wk.label)?.[1]) : NaN;
   // A check's stand-in league whose restored weeks don't line up with the clock (E3's tape moves times): its latest recorded week.
   if (!Number.isInteger(week)) return /^football\/zt-/.test(league) ? sleeperWeek(now?.season ?? "", 0, league) : null;

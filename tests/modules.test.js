@@ -61,20 +61,22 @@ const seats = (rows) => rows.map(([name, place, value, you, extra]) => ({ name, 
 test("one grammar for a place: 'Tied 2nd · 1 point behind Jordan', never 'T2' or 'pts'", () => {
   const w = M.leadWords({ lead: "points-race", seats: seats([["Jordan Lee", 1, 22], ["Alex", 2, 21, true], ["Riley", 2, 21], ["Sam", 4, 12]]) });
   assert.equal(w.line, "Tied 2nd · 1 point behind Jordan");
-  assert.equal(w.chip, "2nd");
+  // Lane 6 part 35: a shared place's chip says it's shared, as its line does (it said "2nd" over a row naming who shares it).
+  assert.equal(w.chip, "Tied 2nd");
   assert.equal(w.watcher, "Jordan leads · 1 point ahead of Alex");
   const top = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Riley", 2, 21.5]]) });
   assert.equal(top.line, "1st · 3.5 points ahead of Riley");
   const level = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Riley", 1, 25], ["Sam", 3, 20]]) });
   assert.equal(level.line, "Tied 1st with Riley");
-  assert.equal(level.chip, "1st");
+  assert.equal(level.chip, "Tied 1st");
   assert.equal(level.watcher, "Alex and Riley lead on 25 points");
   for (const x of [w, top, level]) for (const s of [x.line, x.chip, x.watcher]) assert.doesNotMatch(s, /\bT\d|\bpts\b|\bVS\b/i);
 });
 
 test("each lead's chip form and watcher's form", () => {
   const streak = M.leadWords({ lead: "streak", seats: seats([["Riley", 1, 6], ["Alex", 2, 5, true]]) });
-  assert.deepEqual(streak, { line: "2nd · 5 in a row", chip: "2nd", watcher: "Riley leads · 6 in a row", fact: "5 in a row" });
+  // Lane 7 part 6: a pool's run carries its unit ("5 in a row" said five of nothing).
+  assert.deepEqual(streak, { line: "2nd · 5 episodes survived", chip: "2nd", watcher: "Riley leads · 6 episodes survived", fact: "5 episodes survived" });
   const lives = M.leadWords({ lead: "still-in", seats: seats([["Riley", 1, 3, false, { lives: 3 }], ["Alex", 2, 2, true, { lives: 2 }], ["Sam", 3, 0, false, { lives: 0, out: true }]]) });
   // Lane 4, part 3: the place by lives and the gap in lives, as the plate says it, never "Still in" beside a lives chip.
   assert.equal(lives.line, "2nd · 1 life behind Riley");
@@ -157,11 +159,28 @@ test("the lifecycle's words, and nothing spoils before your reveal", () => {
   assert.doesNotMatch(M.heldWords(6, 3), /won|place|1st|2nd/i);
 });
 
-test("the fact beside a chip says the place once: the tie with whom, then the gap", () => {
+test("the fact beside a chip says the place once: one fact, the gap above, else the tie named", () => {
+  // Lane 7 part 6 (PFD R3): a tie beside a gap was a second fact, and past FACT_ROOM it named nobody ("tied with 2 others").
   const w = M.leadWords({ lead: "points-race", seats: seats([["Jordan", 1, 22], ["Alex", 2, 21, true], ["Riley", 2, 21]]) });
-  assert.equal(w.fact, "1 point behind Jordan · tied with Riley");
+  // Lane 6 part 35: the chip beside it says the shared place ("Tied 2nd"), so a fact that names who never says "tied" again ("Tied 1st ·
+  // Tied with Alex"); beside a gap the tie is the chip's alone (lane 7 part 6: one fact).
+  assert.equal(w.chip, "Tied 2nd");
+  assert.equal(w.fact, "1 point behind Jordan");
+  assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Riley", 1, 25], ["Sam", 1, 25], ["Jo", 1, 25]]) }).fact, "With Riley and 2 more");
   assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Jordan", 2, 23]]) }).fact, "2 points ahead of Jordan");
-  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5]]) }).fact, "5 in a row · tied with Riley and Sam");
+  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5]]) }).fact, "5 episodes survived · with Riley");
+  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5]]) }).fact, "5 episodes survived · with Riley and Sam");
+  // Past FACT_ROOM the run alone: the tie is named or not said.
+  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5], ["Jo", 1, 5]]) }).fact, "5 episodes survived");
+  // A bank is its standing, whole; its number its own unit.
+  assert.equal(M.leadWords({ lead: "points-race", unit: "bank", seats: seats([["Alex", 1, 880, true], ["Riley", 2, 500]]) }).fact, "Bank 880 · 380 ahead of Riley");
+  const level = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 9, true], ["Riley", 1, 9]]) });
+  assert.equal(level.chip, "Tied 1st");
+  assert.equal(level.fact, "With Riley");
+  // One line of both (a hub row, a card's spoken label): the names run on from the chip, any other fact after a dot.
+  assert.equal(M.chipAndFact(level.chip, level.fact), "Tied 1st with Riley");
+  assert.equal(M.chipAndFact("2nd", "1 point behind Jordan"), "2nd · 1 point behind Jordan");
+  assert.equal(M.chipAndFact(null, "Safe"), "Safe");
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).fact, "8 points to the finish");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).fact, "The couch has 2 lives left");
 });
@@ -170,10 +189,28 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
   const lead = { chip: "2nd", fact: "1 point behind Jordan · tied with Riley" };
   assert.deepEqual(M.cardWords(lead, { life: "mid", line: "" }, { place: 2 }), { chip: "2nd", fact: "1 point behind Jordan · tied with Riley", won: false });
   assert.deepEqual(M.cardWords(lead, { life: "before", line: "Starts Ep 6 · 4 playing" }, { place: 1 }), { chip: null, fact: "Starts Ep 6 · 4 playing", won: false });
-  assert.equal(M.cardWords(lead, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 1 point behind Jordan");
+  // The finale's fact whole (lane 7 part 6: its first part alone cut gaps and left a place beside a lives chip).
+  assert.equal(M.cardWords(lead, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 1 point behind Jordan · tied with Riley");
   assert.equal(M.cardWords({ chip: "1st", fact: "" }, { life: "final", line: "Finale next" }, { place: 1 }).fact, "Finale next");
   assert.deepEqual(M.cardWords(lead, { life: "end", line: "You won" }, { place: 1 }), { chip: "1st", fact: "You won", won: true });
   assert.deepEqual(M.cardWords(lead, { life: "end", line: "Riley won · you were 2nd" }, { place: 2 }), { chip: "2nd", fact: "Riley won", won: false });
+  // The end's margin in the game's unit, and the first night in the game's terms (lane 7 part 6).
+  const at = (rows) => rows.map(([place, value, lives]) => ({ place, value, lives }));
+  assert.equal(M.endHowOf({ lead: "points-race", seats: at([[1, 30], [2, 24], [3, 20]]) }), "won by 6 points");
+  assert.equal(M.endHowOf({ lead: "weeks-won", seats: at([[1, 7], [2, 5]]) }), "won by 2 episodes");
+  assert.equal(M.endHowOf({ lead: "worth", seats: at([[1, 180], [2, 140]]) }), "won by $40");
+  assert.equal(M.endHowOf({ lead: "race", seats: at([[1, 51], [2, 44]]), raceTo: 50 }), "reached 50 first");
+  assert.equal(M.endHowOf({ lead: "still-in", seats: at([[1, 9, 2], [2, 9, 0]]) }), "won with 2 lives left");
+  assert.equal(M.endHowOf({ lead: "head-to-head", seats: at([[1, 3], [2, 2]]) }), null);
+  assert.equal(M.endHowOf({ lead: "points-race", seats: at([[1, 30], [1, 30]]) }), null);
+  assert.equal(M.lifeWords({ life: "end", game: "G", winners: ["Jordan"], you: { place: 2, tied: false, won: false }, how: "won by 4 points" }).line, "Jordan won by 4 points · you were 2nd");
+  assert.equal(M.lifeWords({ life: "archived", game: "G", winners: ["You"], you: { place: 1, tied: false, won: true }, how: "reached 50 first", ended: 10 }).line, "Ended Ep 10 · you reached 50 first");
+  assert.equal(M.lifeWords({ life: "before", game: "G", starts: 6, playing: 4, first: "first to 50 wins" }).line, "Starts Ep 6 · first to 50 wins");
+  assert.equal(M.lifeWords({ life: "end", game: "G", winners: ["Alex", "You"], you: { place: 1, tied: true, won: true } }).line, "You and Alex tied for 1st");
+  assert.equal(M.firstNightWords({ lead: "race", raceTo: 50, playing: 4 }), "first to 50 wins");
+  assert.equal(M.firstNightWords({ lead: "teams", mates: ["Jordan Lee"], playing: 4 }), "with Jordan");
+  assert.equal(M.firstNightWords({ lead: "points-race", asks: "pick 2 a night", playing: 4 }), "pick 2 a night");
+  assert.equal(M.firstNightWords({ lead: "points-race", playing: 4 }), "4 playing");
   // A watcher: no chip, who won.
   assert.deepEqual(M.cardWords({ chip: "", fact: "Riley leads" }, { life: "archived", line: "Ended Ep 13 · Riley won" }, null), { chip: null, fact: "Riley won", won: false });
 });

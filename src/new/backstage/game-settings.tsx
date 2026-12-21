@@ -22,6 +22,7 @@ import { TitleCard } from "../couch/gallery-bold/parts";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { builtName, byMatchup, sportsTitle } from "@/lib/sports/game-title";
+import { startWord } from "@/lib/sports/make-game";
 import { EndGames, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
 
 // Settings Round 3a (docs/design-round/settings-r3-spec.md, -first-view.md, -shape.md) grew this page into **Manage this game**,
@@ -312,7 +313,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       {g.lock && !g.span.over && (
         <div className="mt-3">
           {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
-          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport} />
+          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport ? (league ?? true) : false} />
         </div>
       )}
       {(jobs.length > 0 || window_) && (
@@ -330,7 +331,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
             no late moves to choose; the pace only says when you see results. */}
         {sport ? (
-          <SettingLine id="pace" icon="clock" label="How moves lock" value="At kickoff" fixed={g.pace.mode === "own" ? "Results wait until you've caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} open={false} onToggle={() => {}} />
+          <SettingLine id="pace" icon="clock" label="How moves lock" value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you've caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} open={false} onToggle={() => {}} />
         ) : (
           <SettingLine id="pace" icon="clock" label="How moves lock" value={g.pace.mode === "own" ? "At your own pace · moves lock as you each watch" : `Together · ${g.pace.mode === "strict" ? "no late moves" : "late moves on the honor system"}`} fixed={g.pace.mode === "own" ? "Chosen when the game started" : frozen} open={open === "pace"} onToggle={() => toggle("pace")}>
             <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
@@ -348,7 +349,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
                   data="hide-starters"
                   on={L.hide}
                   disabled={!can}
-                  title={L.kickoff ? "Hide starters until kickoff" : `Hide starters until the ${E.toLowerCase()} starts`}
+                  title={L.kickoff ? `Hide starters until ${startWord(league)}` : `Hide starters until the ${E.toLowerCase()} starts`}
                   line={L.hide ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
                   onChange={(to) => void write(g, { set: { hideStartersUntilLock: to }, text: `${g.name}: ${to ? "starters hidden until they lock" : "starters shown as they're set"}` }, to ? "Saved: starters hidden until they lock" : "Saved: starters shown as they're set")}
                 />

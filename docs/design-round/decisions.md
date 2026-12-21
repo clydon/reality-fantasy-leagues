@@ -4991,6 +4991,103 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 7 (2): a finished lineup game's page (the redesign lane, session 57; BACKLOG 622)
+
+The game page's open cells for the most-played tile, Fantasy league, at the end and archived (W1 Lineup League, W4 Rivals). Intent
+l7-p7-page-intent.md (intent:wireframe, a markdown structure spec), PFD l7-p7-page-pfd.md (solve), Impeccable shape l7-p7-page-shape.md;
+the check l7-p7-critique.md (21/32: Nielsen, error prevention and recovery n/a), l7-p7-pfd-eval.md (65 before, 71 after),
+l7-p7-cold-read.md, then one batch. Story https://claude.ai/artifact/WCp5mr4dieq818vhkf4mhq; the grid version 15.
+
+- **Why:** once a game is over My team becomes Final, so who carried you, who you wasted and what the bench cost were nowhere; the
+  bench section hid at the end; Castaways opened on "Still in" (the winner alone); waivers said "Closed for now · Nothing to do this
+  week" of a game that's over.
+- **Your team (Final, end and archived; league-page.tsx YourTeamSeason, lib/game/team-season.ts):** under the ladder, a row a castaway
+  you held, most points for you first, never-started last: the finish beside the name ("Won", "Finished 2nd" in full colour; "Out Ep 9"
+  dimmed), "Started 8 of 10" (against the episodes they were yours; "Started every episode (9)"), the reason that scored most for you
+  in the row's direction ("Voted out" on a row down on the season; the view's started lines carry each reason's points, `whyPts`), who
+  else had them only where unusual ("only yours", "also Jordan's", "also Jordan's and Sam's"; nothing where most did), the points
+  while you started them; each opens the castaway's sheet at the game's split. Your predictions as the last row, so the section adds
+  up to your total (the check: 48 of 60). A watcher sees none.
+- **Left on the bench** is kept at the end and archived (BenchSeason).
+- **Castaways once over** opens on Everyone, Still in second; no Free.
+- **Waivers once over** (waiver-view.ts `over`, `season`; waivers.tsx OverWeek): "Over · no more moves / <game> ended Ep 13", then
+  "This season's moves", every logged move oldest first ("You got Ori · for Danny · after Ep 3"), each face opening its season; no
+  window, order or free pool. How waivers work here stays.
+- **Head to head's record header** says its rule once: "Won · lost · tied · a tie is half a win" (part 4's leftover: 2–1–6 over 3–2–4).
+- **Left (the check's, not taken):** the castaway's sheet leads with their whole season (31.5) where the row says 22 for you (a "22
+  for you · started 8 of 10" line, episodes tagged Started / Bench / Not yours); Castaways' "Season so far" once over ("Whole season")
+  and a finalist's tag there; Waivers' section head is louder than its "Over" head; the season list grouped by episode; points-race's
+  scrub (an episode tapped on the race shows the standings then: Standings already draws the race, so mid and final stay P).
+- **Noticed:** the witness's W1 move log is the demo builder's ("trade" entries naming Danny, whom alex's lineups never held), so the
+  waivers list and Your team disagree on Danny in the fixture only. Rivals' grid labels the cut "Playoffs" in dashes right above a seat
+  that missed them (yours, 5th).
+
+Checks: tsc; eslint on the touched files (each at HEAD's count); the unit files (see the hand-off), tests/team-season.test.js new;
+scoring-shapes --diff --ref=c640c176: every read the same. No long checks: no scoring, rulebook or results read changed (the page's
+words and a display field on the view's lines).
+
+## 2026-12-21 · Lane 7, part 7 (1): Home's hero names the week under way (the redesign lane, session 56; BACKLOG 622)
+
+From the main session's note (.session-loop/notes.md, 10:20 AM: the sports lane's part 48 saw "Tue 10:11 AM · All set for Wk 4" while
+the week's game was live on the strip). Reproduced on sports-cats-world.js `--games=season --completed=3 --ann=2` and
+sports-cats-live.js `--game=season` (both the sports lane's, borrowed from redesign-sports for the run and put back: they aren't on
+`redesign` yet): "Up next · Tue 11:47 AM · All set for Wk 4 · Season league · Starts Ep 1 · 3 playing" over BUF–NE "Started 11:07 AM".
+Frames: .ui-atlas/stories/l7-p7/hero-before|hero-after/season-ann/home.png. Impeccable alone (a small fix: the detector clean; a
+degraded single-context critique).
+
+- **Why:** a sport's week takes its first game's start as its air time (sports/slate.ts) and the schedule's window ends with that
+  game, so a week whose later games are on read as over and Up next named the week after (production's NFL Sunday after a Thursday
+  game; the fixture's week moved under it the same way).
+- **The rule (schedule.ts onNow):** a week with a linked game in progress (sports_events in, not final; read in the schedule's own
+  query as `underway`) is the one on now, live, never a later one; else upNext as before. Home's hero (both its reads) and the show's
+  header (the space route) use it; the moves' nudges, the desk and the watch along's own reads keep upNext (nothing else moves).
+- **After:** "On now · Wk 4", the season, Watch along; no plate, so no "All set". "All set" still needs a move that exists and is made
+  (the plate's `asks`, part 6's rule). Unit cases: tests/on-now.test.js.
+- **Left (BACKLOG 622):** under the live hero, On TV says "Nothing of yours on this week" while your week is on; the before frame's
+  plate row "Season league · Starts Ep 1" (a sport held by the spoiler shield reads as before the start, and says "Ep" on a sport).
+  Both the sports lane's to take at the merge.
+
+## 2026-12-21 · Lane 7, part 6: the Games sheet's row for the kept tiles (the redesign lane, session 54; BACKLOG 622)
+
+Intent (intent:articulate: l7-p6-games-intent.md), PFD (solve: l7-p6-games-pfd.md), Impeccable (shape: l7-p6-games-shape.md); the
+check (Impeccable critique 26/40: l7-p6-critique.md; PFD evaluate 67/100: l7-p6-pfd-eval.md; a cold read: l7-p6-cold-read.md) and one
+batch. Story: https://claude.ai/artifact/6ZJxAVLCEa4ib3QRATeTTy (the grid: version 14; the list 433 open to 397). Frames:
+.ui-atlas/stories/game-types/l7p6-before|l7p6-after/<state>-alex|riley|casey/games.png and games-whole.png (mid, final, end, archived,
+before, draft) and l7p6-before-short|l7p6-after-short/mid-alex|riley (games over before the season ends), on game-types-world.js
+`--pairwise --pools --predict` with `settle --who=alex`; the shooter's new `games-whole.png` is the sheet's list scrolled through (the
+phone grown to it), and the archived state opens the Archive group.
+
+- **A fact a show's games share is said once, on its band:** "Finale next" when every game still playing on it is at the finale,
+  "Every game starts Ep 6" (or "Games start Ep 6" when one already runs: the check's "20 games start Ep 6" made the eye count); the rows
+  that share it drop those words. It opened 18 rows at the finale and 20 before the start.
+- **One fact a row** (modules.ts, every view the hub's glance reaches: Home's plate, Tonight's card, the watch along): the gap to the
+  seat just above; with nobody above, the tie with names ("Tied with Riley and Sam", "Tied with Riley and 2 more"), never counted ("tied
+  with 2 others" named nobody); else the gap below. A pool's run says its unit ("5 episodes survived", the run alone when a named tie
+  won't fit); a bank is "Bank 1,047 · 380 ahead of Riley", whole (lead.unit "bank"); out of a pool or a cut, "2 still in" beside the
+  "Out" chip.
+- **The finale's fact whole:** cardWords kept only the fact's first part (Nine Lives' "1st" beside "2 lives", The Market's gap gone).
+- **Before the start, what the game asks** (modules.ts firstNightWords, now the watch along's first night too; first-night.ts asksWords,
+  moved from live-games.ts): "First to 50 wins", "Pick 2 a night", "3 lives each", "Cut after Ep 7", "Playing Ada", "With Jordan",
+  "Everyone starts with 500", "4 questions", "Rank who goes home", "Calls as the episode plays"; a game with nothing of its own says
+  Join In's words ("Set your lineup each episode"), best ball "4 playing" (no lineup to set). asksWords' "points at the finale" is for a
+  game with no team (Outlast's "Who wins?" scores nothing alone: Couch Cup said it, on the watch along's first night too).
+- **A draft says whose turn** (hub-standing.ts draftTurnOf, GameStanding.draft: "Alex's turn in the draft"; "Your turn" stays the move)
+  or, before it starts, the strip's words from the home read's draftSoon ("Waiting for Alex to start the draft").
+- **An end says how it was won** (modules.ts endHowOf): "You won by 7 points", "Jordan won by 1 episode", "Riley won by $48", "Jordan
+  reached 50 first", "You won with 1 life left", "You won · last one in"; head to head, co-op, couch teams and a pool's run by name alone.
+  "you and You tied for 1st" (riley's Bingo Night: lifeWords took the first winner for you) reads "You and Alex tied for 1st".
+- **Long Game says "Points at the finale"** mid-season and at the finale (it said "No points yet", then "Tied with Riley and 2 more").
+- **The check's batch:** a game that needs you first under its band (one move a screen; Weekly Calls' move was 20th of 21: all three
+  reviews); the won line in the row's one ink (the green chip says the win; bold white is a move's); the Archive's rows one fact, "Alex won
+  by 7 points" with the finish a muted chip (PlaceChip tone "muted"), "Ended Ep 6 · " only where a game ended before the season's last;
+  "your team was 2nd" dropped beside its chip; a lock's time kept whole ("8:00 PM"); a game's name wraps, never cut.
+- **Names keep their case:** the archived couch-teams line lowercased its first name ("jordan and Sam won"); only "The couch" and "Your
+  team" lower now. The draft world's "alex" is the draft fixture's data (its people are named in lower case; the zt_nd world's aren't).
+- **Left (BACKLOG 622):** what wins you the finale ("You win if Jenna wins"), the season calls still alive, extras held, bench-left
+  and this week's bounty or role aren't in the hub's read, so their Games cells stay partly built; Weekly goals and head-to-head picks
+  still have no witness; the auction draft's budget ("$34 left") has no witness; Home's champion plate titles co-op "You and 3 more tied
+  in Together" (riley, archived: Home's, not the row's); the draft fixture's lower-case names.
+
 ## 2026-12-21 · Lane 7, part 5: the watch along's chip, row and door for the pools and question games (the redesign lane, session 53; BACKLOG 622)
 
 Intent (intent:articulate: l7-p5-wa-intent.md), PFD (solve: l7-p5-wa-pfd.md), Impeccable (shape: l7-p5-wa-shape.md); the check
@@ -5152,3 +5249,147 @@ written through the reveal route (`notices`).
 - **A stage's end is a night of a game still going:** "Cut & Redraft: Jordan won the Guillotine / You were 4th · New draft starts Ep 5",
   the eye, never the trophy or "final results" (it was "Jordan won Cut & Redraft · Guillotine / final results").
 - **Not taken (the check's one choice):** ordering the bell's rows by how much happened, or folding nights where nothing moved.
+
+## 2026-12-21 · Tonight, round 2: the show's night, every game card on Games (the redesign lane; BACKLOG 623)
+
+Intent (intent:intent, intent:organize: tonight-r2-intent.md), PFD (solve: tonight-r2-pfd.md), Impeccable (shape:
+tonight-r2-shape.md); the check (Impeccable critique A 23, B 26, C 22, D 24 of 36: tonight-r2-critique.md; PFD evaluate today 41,
+A 70, B 64, C 56, D 74 of 100: tonight-r2-pfd-eval.md; a cold read: tonight-r2-cold-read.md) and one batch. Story:
+https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu. Frames: .ui-atlas/stories/tonight-round/<stage>-<who>/, on
+tonight-round-world.js (Survivor 51 as it happened, Below Deck 13) through tonight-round-shots.js. Mocks only: the user picks first.
+
+- **Tonight's job, in order:** which episode you've watched and what's next; what's due (the strip, unchanged); where the couch is;
+  the last episode from its recap, a swipe back through the ones you've watched and never past your mark; its moments; the season;
+  one line about your games ("1st in 4 of your 5 games · 2nd in Best Ball Bash") that opens Games.
+- **Games is the one home for every game card:** placement cards lead once a game ends (until archived), then each game's card and
+  its night (what Tonight's "Your games after Ep N" held), the couch's games, joining and starting. Nothing is lost: the intent's
+  table names where each piece of today's Tonight goes.
+- **The strip comes before Watch along** (the check, all three): what's due outranks the next airing.
+- **Watch along always says when it opens** ("Watch along · opens Wed 8 PM"), and is the screen's one yellow only in the hour before
+  airtime with nothing due (the cold read: a bare "Watch along" read as "now").
+- **Every recap card keeps a headline,** a story show's being its write-up's first clause when the research gave none (Below Deck).
+- **A show nobody leaves draws no leavers, no "Nobody left" tile and no season block** (Below Deck): its recap carries the night.
+- **The couch is named wherever faces are small** ("You, Riley, Jordan and Casey are on Ep 8 · Sam is on Ep 6").
+- **Recommended, for the user's pick:** D, the season line, with A's plain words and named faces, B's winner cover after the finale
+  and C's season block and stats at the foot. The scores disagree (the critique ranks B first, PFD ranks D first, the cold read picks
+  A for grandma and C for the stats fan), so the story shows all four whole.
+- **The user's choice, named:** the headline's case. The episode headline is a sentence in the broadcast caps, as today's Tonight
+  sets it, against "a sentence is never caps". A short caps headline with the sentence under it, or long headlines allowed in caps.
+- **The user's pick (2026-12-21, about 11:30 AM, relayed by the main session):** A, the couch-first Tonight, with parts of the others:
+  B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better trivia and a top bar for
+  several leaving at once. An A 2.0 is mocked in motion in rfl-reddit (branch tonight-motion) from A's plain answer line and named
+  couch row; this lane builds it once the user approves it. The headline's case: a short caps headline with the sentence under it
+  (the main session's call; the user can overturn it). Tonight's card cells leave lane 7's list.
+
+## 2026-12-21 · Lane 6 (sports), part 35: release 1.1's NBA list
+
+The NBA live test's list (notes.md, 2026-12-21 1:00 AM; story https://claude.ai/artifact/SYJB2wLXwR9jiuAJBidewE).
+- **One start word a sport:** tip-off, puck drop, the first pitch, kickoff, from make-game.ts startWord (the live test's, so there's
+  one); a verb says "starts" for every sport ("each player locks when his game starts", "Starts in 6 min"). A test reads every string
+  under src/ with TypeScript's parser and fails on a typed kickoff; a football-only line says "start-word: football".
+- **A locked square answers:** the cells stay one grid of buttons (a board reads as one control), a square nobody holds says
+  "nobody's" after the lock, and a tap says why ("Nobody's square · locked at tip-off"), yours "Your square". Impeccable (harden):
+  every tap answers.
+- **A team's game from a league page has a way forward:** Pick a few is a This game square beside Squares; in Every kind of game a
+  game made for a team's games plays, its button "Set it up on Hornets games", never a dashed dead end.
+- **Words pay as the game does:** Pick a few's gallery says "three points for each one who tops the game (a tie pays each)", as its page
+  and the engine do.
+- **The sheet names the game's week** on This game (Sunday's game is Week 9, not the next week's start); the other chips keep the next
+  week to play.
+- **A count is the whole count:** a week's Pick'em says all 53 when the pack lists 16 (the pack carries each episode's count).
+- **A percentage reads as one:** FG% 40.9%, never 0.409 (impeccable clarify). Baseball's AVG stays a rate (left as it is).
+- **A tie said once** (the main session's "Tied 1st with Alex"): the chip says "Tied 1st" (a small muted Tied), the fact names who
+  ("With Alex", "1 point behind Jordan · with Riley"), one line joins them "Tied 1st with Alex". This replaces l1-views-shape's
+  "never tied above the chip": the chip said "1st" over a row naming who shares it.
+- **Left as it is:** How it plays for a team's game opened from a league page keeps the league's week words; the tie isn't shot.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,015 pass, 1 skip (1,009 at 1faa8663 + 6 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 36: a game's own plate, its sport's own numbers, and the mid-game reveals
+
+Part 35's noticed items and the main session's 2:40 AM note (story https://claude.ai/artifact/TN5QVeUTS8XCjeY3yQ9PFA).
+- **A game's plate never runs past its own span:** a one-game game on a team's season names its own game ("IND @ LAC"), never the
+  season's next ("IND @ LAL · First game Mon"); the wrong team was the wrong game, not a city mix-up. A team's game "Starts".
+- **Each stat says itself as its sport says it:** the format lives on the stat (StatDef `shows`), never a list of keys in a view:
+  ".300" for baseball's averages and hockey's SV%, "40.9%" for a percentage, everywhere a value shows (a categories week's FG% too).
+- **A matchup's one game is described as one game:** How it plays opened from a league page says "Just this game", "Before the
+  game"; impeccable (clarify) confirmed the three word changes as they stand.
+- **"Hidden" only while it's hidden:** a one-game page asks the score's own hold (useOneGameOpen); shown, a game whose points come at
+  its final says "Points count at the final."; while unknown it says nothing.
+- **Grid letters moved only with frames:** slate and squares reveal mid B, live-line P (no line for your call yet); fresh-picks'
+  letter is the shows' too, so its sports frame is recorded and the letter stays.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,017 pass, 1 skip (1,015 at d52856ad + 2 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed (display and words only; scoring-shapes the same).
+
+## 2026-12-21 · Lane 6 (sports), part 37: a player by surname and number everywhere, the stat a pick is about, how a call stands
+
+Part 36's left items and the main session's 3:15 AM note (story https://claude.ai/artifact/VVVecTeUtnChDLaqgNfSSQ).
+- **The Players tab is a list of players** (the main session): rows by surname and number ("Doncic #77"), no initial, searchable by
+  the full name; a long single surname steps down a size rather than break mid-word.
+- **A pick shows the stat the game is about** (impeccable shape): one line under the pick's name and number, "87 yds · 1st", upright
+  figures (the italic face is for points scored), the leader bold, columns 76px so it never wraps; at the final above the +3 or dash;
+  only while the score is open to you, never while held. Rank shows: a pick is right by topping the stat.
+- **How a call stands is said one way:** the glance's words ("You're winning · Eagles up 4", "Your pick: Over 41.5 · 10 so far") on the
+  Games row, the matchup hero and the one-question page, from one function.
+- **A final says its own result:** squares by its board ("You won the half · 1 point"), a finished game's recap card by its winner
+  ("Jordan won"); held, "score hidden" (the shield's word), never a stale "digits drawn"; nothing settled at a final, "settling".
+- **Grid letters moved only with frames:** live-line reveal mid B; squares games and home final B; slate door final B.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,019 pass, 1 skip (1,017 at 25afdc97 + 2 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed (display and words only).
+
+## 2026-12-21 · Lane 6 (sports), part 38: a sheet of calls says its calls
+
+The answers module's sports row and the grid's thin views (story https://claude.ai/artifact/DW4riHJwvTZBCQVKYo1jta).
+- **A sheet on one game says its tally, never one of its picks:** "Your 3 calls in" ("2 of 3 calls in" with one skipped), then "2 of 3 right ·
+  1 waiting" in the answers glance's grammar; the settled count only once your own clock reaches the final, so nothing past your moment shows.
+- **Every call gets its chip and its line:** the chip's row has one chip per call (the side and how it stands, the top player's stat and rank, the
+  total so far), and the card has one line per call with the total's bar. Both use the Calls row's list, so the two never disagree.
+- **A sheet places you by all its calls,** at your moment as at the final, never by its winner alone.
+- **Beside picks, a squares final says who won** ("You won the half"); its points belong to the board and read as the picks' beside a tally.
+- **No push for how a live call stands.** It would buzz every lead change and say the score past the shield. A push belongs only where a call
+  settles before the final (an Over passing its line, a part's winner at its end), told only to someone who sees the score, as a squares pay is.
+  Decided, not built (the grid's D).
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,028 pass, 1 skip (by the glob; 0 fail). scoring-shapes --diff
+--ref=HEAD: every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 39: one week, and a sport's reveal in its own words
+
+The main session's week note, then the grid's thin views (story https://claude.ai/artifact/GrnU2Tgrsfv4vZQBLh9VrV).
+- **A game's week has one source, the league's calendar** (league-now.ts weekAt). Every screen reads it. A calendar that can't be read gives
+  the date, never a week counted from a team's first game (that count made "Week 3" beside "Week 12").
+- **A sport's season reveal says the shield's words:** "Show Week 4's results?", "Your games' results for Week 4, just for you.", "Show
+  results" (impeccable clarify: the button names its action, and the question already says nothing shows until you answer). The week is
+  named by its own name, never "Episode 4". A sport has no "Nobody went home" beat.
+- **A categories week is told by its categories:** the result ("You lost to the middle"), how many you took and your record in categories, over
+  the page's strip. It never shows a margin or the starters' points, which a categories game doesn't have.
+- **A squares game's last pay is "the final score"**, in the push and on the screens. "You won the final" read as winning the game.
+- **Early-settle push (built next part): came true only.** A call that came true early is news. One that failed comes with the final's line.
+  Lean, not yet built.
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,030 pass, 1 skip (0 fail). scoring-shapes --diff --ref=HEAD:
+every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 40: a call that came true is told, and categories on the watch along
+
+Part 39's left list (story https://claude.ai/artifact/PuDuXXN8wyLsDdQhZBwZUG).
+- **A call that comes true before its final is told, and only one that came true** (part 39's lean, confirmed). An Over passing its line, or a
+  part's winner at its end (the 1st half, the first 5 innings), is told to the people who made that call and see the score, once per call:
+  "Your call came true: Jets won the 1st half" over "Eagles at Jets · 10 to 7", and "Your call came true: Over 41.5" over "Eagles at Jets · 45
+  points so far". One that failed comes with the final's line. A game that runs to the end (the 2nd half) and a whole game's winner settle at
+  the final. Someone behind live on their own clock gets no push: the line waits in their bell until their clock reaches the moment it came
+  true. Impeccable clarify: one sentence shape for both kinds, parallel to the final's "You were right: Over 41.5".
+- **When a call is settled is one rule** (lib/sports/call-settle.ts), read by the push and by the watch along's ticks, so they never disagree.
+- **A categories game on the watch along says its place and the latest week in categories**, in Home's words ("1st" · "Lost to the middle ·
+  took 2 of 9"). Its door's card shows your record in categories over that week's strip, never a points table it doesn't have. This week's
+  categories so far aren't shown until its lines can be read live; nothing is guessed. Impeccable shape, then one critique round: the
+  row's caps kicker (every game row's) and the empty court block a basketball game draws without plays predate this part; noted, not
+  changed here.
+- **A sport's reveal asks for your GIF by the week's own name** ("Add your GIF for Week 4"), as its opener names it, never "G 4".
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,038 pass, 1 skip (0 fail; 8 new cases). scoring-shapes
+--diff --ref=HEAD: every read the same at each slice. No long checks: no scoring, rulebook or engine-scored results read changed (a push
+reading the live score and a glance read moved into a shared module).

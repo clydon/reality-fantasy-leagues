@@ -3,8 +3,10 @@
 // (rank.by 'categories' or 'matchups'): each week's game, a category a row, each side's value and who took it (the engine's walk,
 // MatchupLogic.run: sequence/categories.js categoryMatchups' `cats`). Roto (rank.by 'roto'): each seat's total in each category and
 // the roto points it earned there (RotoLogic.table). Read off the viewer's copy, so nothing past their mark. Pure but for the engine.
+import { rateShown } from "@/lib/stats/table";
 import StateLogic from "../game/state-logic.js";
 import type { LeagueState } from "../game/types";
+import type { GlanceCats } from "./game-glance";
 
 export interface CategoryCell {
   stat: string;
@@ -84,10 +86,30 @@ export function weekFor(v: CategoriesView, playerId: string, episode: number): {
   return { against: mine ? g.b : g.a, median: g.median, cats, won: cats.filter((c) => c.won === "us").length, lost: cats.filter((c) => c.won === "them").length, tied: cats.filter((c) => c.won === null).length };
 }
 
-/** A value as the box score says it: a share as ".456", another rate to two places ("2.31"), a count whole or to a tenth (a middle). */
-export function catValue(v: number | null | undefined, rate: boolean, key = ""): string {
+/** A value as the box score says it: a share as its sport says it (StatDef `shows`: FG% "40.9%", AVG ".300"), another rate to two
+ *  places ("2.31"), a count whole or to a tenth (a middle). */
+export function catValue(v: number | null | undefined, stat: { rate: boolean; shows?: "percent" | "average" }): string {
   if (v == null || !Number.isFinite(v)) return "–";
-  // A share (a percentage, a batting average) to three places without its 0 (".456"); any other rate to two ("2.31", "0.85").
-  if (rate) return /%$|^(AVG|OBP|SLG|OPS)$/.test(key) ? v.toFixed(3).replace(/^0/, "") : v.toFixed(2);
+  // One format a stat, the sport's (lane 6 part 36: never a one-off list of keys here); any other rate to two ("2.31", "0.85").
+  if (stat.rate) return rateShown(v, stat.shows, stat.shows === "percent" ? 1 : stat.shows === "average" ? 3 : 2);
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+/** A categories game's glance facts (lane 6 S4; game-glance.ts GlanceCats): how many categories; head to head's latest week of yours and
+ *  everyone's record in them, best first (the table's order: by record). Off the view, so nothing past your mark. Home's rows
+ *  (results.ts) and the watch along's chip and door (lane 6 part 40) read it. */
+export function glanceCats(g: { categories?: CategoriesView; table: { playerId: string; name: string; place: number; you: boolean; record?: { wins: number; losses: number; ties: number; champion?: boolean } | null }[] }): GlanceCats | undefined {
+  const v = g.categories;
+  if (!v) return undefined;
+  const n = v.stats.length;
+  if (v.by === "roto") return { by: v.by, n };
+  const names = new Map(g.table.map((r) => [r.playerId, r.name]));
+  const me = g.table.find((r) => r.you);
+  const w = me ? latestFor(v, me.playerId) : null;
+  const week = w ? { episode: w.episode, against: w.against ? (names.get(w.against) ?? null) : null, median: w.median, won: w.won, lost: w.lost, tied: w.tied } : null;
+  const records = [...g.table]
+    .filter((r) => r.record)
+    .sort((a, b) => a.place - b.place)
+    .map((r) => ({ name: r.name, place: r.place, wins: r.record!.wins, losses: r.record!.losses, ties: r.record!.ties, you: r.you, champion: r.record!.champion }));
+  return { by: v.by, n, week, records };
 }

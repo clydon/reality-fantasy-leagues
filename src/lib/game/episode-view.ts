@@ -8,7 +8,8 @@ import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } 
 import { rec, recordWords } from "./glance";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
 import { signed } from "./lineup-view";
-import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { categoriesOf, weekFor } from "../sports/categories-view";
+import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
 
 // The episodes of one season game as the new design shows them (docs/PLAN-new-design.md step 2): each episode
@@ -43,6 +44,9 @@ export interface OutFace {
   place: number | null;
   /** Knocked out (not a finalist). */
   knocked: boolean;
+  /** How they finished when they reached the end (selectors.ts finishOf): the winner "won", a finalist "final"; null when knocked out.
+   *  Absent on a reveal made before it carried one (exits.ts exitTag goes by knocked and place then). */
+  finish?: "won" | "final" | null;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
 }
@@ -114,6 +118,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       method: c.exitMethod ?? null,
       place: c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       knocked: isKnockedOut(view, c),
+      finish: finishOf(view, c),
     }));
 }
 
@@ -336,7 +341,8 @@ export interface RevealGame {
   /** The finale's call, how it went for you (round e3o): "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call". */
   call?: string | null;
   /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
-  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won"; outEp?: number | null; place?: number | null })[];
+  /** `final`: reached the end without winning (a finalist, lib/game/exits.ts): their place, never Out. */
+  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won" | "final"; outEp?: number | null; place?: number | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
   others?: { name: string; lost: RevealFace[] }[];
   /** A game of questions (lane 5, C39): your answers that episode, each with its mark (the sheet's, at your mark). */
@@ -403,9 +409,35 @@ export interface RevealPart {
   predictions: RevealGame | null;
   table: RevealTable;
   /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
-  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string; score?: { you: number; them: number; vs: string } | null } | null;
+  match?: {
+    words: string;
+    result: "win" | "loss" | "tie" | null;
+    record: string;
+    /** Head to head by points (lane 7 part 2): the episode's two scores and whom, for the slide and the bell ("You 12, Riley 14"). */
+    score?: { you: number; them: number; vs: string } | null;
+    /** Head to head by categories (lane 6 part 39, S4's reveal): the week's categories, each yours, theirs or tied (the page's strip),
+     *  and the count in words ("Took 2 of 9"), in place of the starters' points a categories game doesn't have. */
+    cats?: { took: string; cells: { stat: string; won: "us" | "them" | null }[] } | null;
+  } | null;
   /** The game's own name (a game in stages' slide says "Cut & Redraft · Overall"). */
   name?: string;
+}
+
+/** A categories week in the reveal (lane 6 part 39, S4): the result by categories ("You lost to the middle", never "by 5", which was
+ *  categories won less lost), the count ("Took 2 of 9"), the record in categories, and the strip's cells. Pure, for the tests. */
+export function categoriesMatch(
+  w: NonNullable<ReturnType<typeof weekFor>>,
+  againstName: string | null,
+  record: { wins: number; losses: number; ties: number } | null
+): NonNullable<RevealPart["match"]> {
+  const them = w.median || !againstName ? "the middle" : againstName.split(" ")[0];
+  const result = w.won > w.lost ? "win" : w.won < w.lost ? "loss" : "tie";
+  return {
+    words: result === "win" ? `You beat ${them}` : result === "loss" ? `You lost to ${them}` : `You tied ${them}`,
+    result,
+    record: record ? `${record.wins} categories won, ${record.losses} lost${record.ties ? `, ${record.ties} tied` : ""}` : "",
+    cats: { took: `Took ${w.won} of ${w.cats.length}`, cells: w.cats.map((c) => ({ stat: c.stat, won: c.won })) },
+  };
 }
 
 /**
@@ -605,10 +637,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           .map((c) => {
             const at = exitNumber(after, c);
             const won = at === n && StateLogic.isWinnerExit(after, c.exitMethod);
-            const fate = won ? ("won" as const) : c.status !== "eliminated" || at === null || at > n ? ("in" as const) : at === n ? ("out" as const) : ("gone" as const);
-            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" ? null : at, place: at === n ? placeOf(c) : null };
+            const fate = won
+              ? ("won" as const)
+              : c.status !== "eliminated" || at === null || at > n
+                ? ("in" as const)
+                : at === n
+                  ? isKnockedOut(after, c)
+                    ? ("out" as const)
+                    : ("final" as const)
+                  : ("gone" as const);
+            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" || fate === "final" ? null : at, place: at === n ? placeOf(c) : null };
           })
-          .sort((a, b) => ["won", "out", "in", "gone"].indexOf(a.fate) - ["won", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
+          .sort((a, b) => ["won", "final", "out", "in", "gone"].indexOf(a.fate) - ["won", "final", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
       };
     }
     const lost = team.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
@@ -650,6 +690,11 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const l = mv.last;
     const score = m?.last?.vs && l.points != null && l.against != null ? { you: l.points, them: l.against, vs: first(m.last.vs) } : null;
     if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null), score };
+    // By categories, the week is said by its categories, never a margin ("You lost to the middle by 5" was categories won less lost),
+    // and never the starters' points (a categories game has none): its own read, without the points' score.
+    const cv = categoriesOf(after);
+    const cw = cv && cv.by !== "roto" ? weekFor(cv, me, n) : null;
+    if (cw) match = categoriesMatch(cw, cw.against ? (now.find((r) => r.playerId === cw.against)?.name ?? null) : null, now.find((x) => x.you)?.record ?? null);
   }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {

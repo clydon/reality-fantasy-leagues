@@ -9,6 +9,7 @@ import { toast } from "../../ui/toast";
 import { Group, Opened, PartLabel, Row, Seg, Stepper } from "./setup";
 import { StatPoints } from "./sport-parts";
 import type { Whose } from "./whose";
+import { startWord } from "@/lib/sports/make-game";
 
 // A sport's game made your way (round e3x: docs/design-round/e3x-spec.md; the user, 2026-12-12: "lockdown the player pool to just two
 // teams. Or even just one team so two patriots fans can essentially have a wr+rb draft for most touchdowns, or most yards"): who you
@@ -142,7 +143,7 @@ export function Positions({ gm, spec, pg, league, onSpec, poolOf = null }: { gm:
             <Row data="bench" label="On the bench" control value={<Stepper data="bench" label="On the bench" value={bench} step={1} min={0} max={4} onSet={(n) => write(counts, n)} />} />
           </Group>
           <p className="mt-1.5 text-detail text-muted-foreground" data-bench-says>
-            {bench ? `Everyone drafts ${sum + bench}; you choose your ${sum} starters before kickoff.` : "Everyone you draft plays. Add a bench to choose who starts."}
+            {bench ? `Everyone drafts ${sum + bench}; you choose your ${sum} starters before ${startWord(league)}.` : "Everyone you draft plays. Add a bench to choose who starts."}
           </p>
         </>
       )}
@@ -216,7 +217,7 @@ export function WhatScores({ gm, spec, pg, league, onSpec, own, setOwn, first = 
       ) : (
         <StatPoints gm={gm} spec={spec} pg={pg} onSpec={onSpec} bare presets={false} />
       )}
-      <Captain gm={gm} spec={spec} pg={pg} onSpec={onSpec} />
+      <Captain gm={gm} spec={spec} pg={pg} league={league} onSpec={onSpec} />
     </section>
   );
 }
@@ -226,7 +227,7 @@ export function WhatScores({ gm, spec, pg, league, onSpec, own, setOwn, first = 
  * default. A drafted team that all counts (or starts a lineup) can have one: 1½× or double. On, it's your first pick unless you name
  * another before kickoff (the game page's Make captain).
  */
-function Captain({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+function Captain({ gm, spec, pg, league, onSpec }: { gm: GM; spec: Spec; pg: PG; league: string; onSpec: (s: Spec) => void }) {
   const get = (isObj(spec.get) ? spec.get : {}) as Record<string, unknown>;
   const count = (isObj(spec.count) ? spec.count : {}) as Record<string, unknown>;
   if (get.by !== "draft" || !(count.all === true || typeof count.start === "number")) return null;
@@ -243,7 +244,7 @@ function Captain({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec:
       <Group data="captain" className="mt-2.5">
         <Row data="captain" label="A captain" control value={<Seg data="captain" label="A captain" value={value} onPick={pick} options={[["off", "Off"], ["1.5", "1½×"], ["2", "2×"]]} />} />
       </Group>
-      {value !== "off" && <p className="mt-1.5 text-detail text-muted-foreground" data-captain-who>Everyone&rsquo;s first pick, unless they name another before kickoff.</p>}
+      {value !== "off" && <p className="mt-1.5 text-detail text-muted-foreground" data-captain-who>{`Everyone’s first pick, unless they name another before ${startWord(league)}.`}</p>}
     </>
   );
 }
