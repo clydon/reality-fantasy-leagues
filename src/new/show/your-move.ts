@@ -35,6 +35,8 @@ export interface MoveContext {
   episode: string;
   /** A sport's games by name ("Chiefs at Bills"): show-words.ts epName. */
   names?: Record<number, GameLabel> | null;
+  /** A sport's season (its league, "basketball/nba"): its players said by surname. A one-game season sends no `names`. */
+  sport?: string | null;
   /** A time as the app says it ("Wed 8:00 PM"): clock.ts airTime. */
   when: (iso: string) => string;
   draft?: DraftGame;
@@ -53,7 +55,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
   // A show's cast by first name; a sport's players (a season with games by name) by surname, as everywhere a player shows.
   const castName = (id: string | null | undefined) => {
     const name = g.cast.find((c) => c.id === id)?.name;
-    return !name ? "someone" : o.names ? surname(name) : first(name);
+    return !name ? "someone" : o.sport || o.names ? surname(name) : first(name);
   };
   const found: YourMove[] = [];
 

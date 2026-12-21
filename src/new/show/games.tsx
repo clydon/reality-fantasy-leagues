@@ -161,6 +161,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       seasonId: show.header?.seasonId ?? "",
       episode: show.words.episode,
       names: show.words.names,
+      sport: show.header?.sportsLeague ?? null,
       when: (iso) => airTime(Date.parse(iso)),
       draft: drafts.find((d) => d.leagueId === g.leagueId),
       waivers: wv.data?.games.find((w) => w.leagueId === g.leagueId),
