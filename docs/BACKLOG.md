@@ -68,8 +68,11 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
 Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
 story, C The board, D The season line, on Survivor 51 as it happened and Below Deck, with the Games tab taking every card. The
-round recommends D with A's plain words and named faces, B's winner cover and C's season block and stats; the user picks, then the
-build. Also owed to the user: the headline's case (a sentence in caps today). For the Games build, noticed in today's parts and left:
+round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
+couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
+trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
+plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
+headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
 "Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
 strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
 
@@ -148,9 +151,9 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     capitalized. Its frames read so; a fixture fix, not the row's.
   - A show whose games end at different episodes says "Ended Ep 6" only on the early ones; a band line for the Archive was the check's
     ask, not taken (the rows hold it).
-- **Paused (the main session, 2026-12-21 8:30 AM and later):** no more Tonight's card cells; the next step is the Tonight redesign round
-  (.session-loop/inputs/seed-tonight-round.md, mocks for the user's pick). The list resumes after the user picks: the game page, then
-  the watch along's leftovers.
+- **The Tonight round ran (session 55, BACKLOG 623) and the user picked A; Tonight's card cells leave this list** (they move to the
+  Games tab with the Tonight build). The list resumes: Home's hero rule (.session-loop/notes.md, 10:20 AM), then the game page's
+  open cells, then the watch along's leftovers.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

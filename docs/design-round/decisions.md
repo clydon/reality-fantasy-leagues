@@ -5219,3 +5219,8 @@ tonight-round-world.js (Survivor 51 as it happened, Below Deck 13) through tonig
   A for grandma and C for the stats fan), so the story shows all four whole.
 - **The user's choice, named:** the headline's case. The episode headline is a sentence in the broadcast caps, as today's Tonight
   sets it, against "a sentence is never caps". A short caps headline with the sentence under it, or long headlines allowed in caps.
+- **The user's pick (2026-12-21, about 11:30 AM, relayed by the main session):** A, the couch-first Tonight, with parts of the others:
+  B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better trivia and a top bar for
+  several leaving at once. An A 2.0 is mocked in motion in rfl-reddit (branch tonight-motion) from A's plain answer line and named
+  couch row; this lane builds it once the user approves it. The headline's case: a short caps headline with the sentence under it
+  (the main session's call; the user can overturn it). Tonight's card cells leave lane 7's list.
