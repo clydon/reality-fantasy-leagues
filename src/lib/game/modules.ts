@@ -237,7 +237,7 @@ export interface LeadIn {
   parts?: [string, string];
   /** A cut to come (a guillotine), your side of it as the page reads it (glance.ts): whether the next cut takes you, and by how much
    *  you're safe or short. The page's plate says "At risk · 1 point from safe"; every view says the same, never "Still in · 2 left". */
-  cut?: { going: boolean; margin: number | null } | null;
+  cut?: { going: boolean; margin: number | null; after?: number | null } | null;
 }
 
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
@@ -377,7 +377,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // A cut to come (lane 3 part 4: the guillotine's Games row said "Still in · 2 left" where its page said "At risk").
       if (x.cut) {
         const m = x.cut.margin != null ? pts(x.cut.margin) : null;
-        if (x.cut.going) return { line: m ? `At risk · ${m} from safe` : "At risk", chip: "At risk", watcher, fact: m ? `${m} from safe` : "At risk" };
+        // The cut's episode, as the reveal slide says it (lane 7 part 3): "1 point from safe · cut after Ep 6".
+        const when = x.cut.after != null ? `cut after Ep ${x.cut.after}` : null;
+        if (x.cut.going) return { line: ["At risk", m ? `${m} from safe` : null, when].filter(Boolean).join(" · "), chip: "At risk", watcher, fact: cap1([m ? `${m} from safe` : null, when].filter(Boolean).join(" · ") || "At risk") };
         return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · safe${m ? ` · ${m} above the cut` : ""}`, chip: chipPlace(you), watcher, fact: m ? `Safe · ${m} above the cut` : "Safe" };
       }
       // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
@@ -420,8 +422,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // In the playoffs the round and whom say it (reaching it says you won); out of them, news first.
       if (m.round && !m.out) return { line, chip: chipPlace(you), watcher, fact: line };
       const l = m.last;
-      const by = (n: number) => (n === 0 ? "on the tiebreak" : `by ${n1(n)}`);
-      const news = l?.result && l.vs ? (l.result === "win" ? `You beat ${first(l.vs)} ${by(l.by)}` : l.result === "loss" ? `${first(l.vs)} won ${by(l.by)}` : `You and ${first(l.vs)} tied`) : null;
+      // The bell's and the slide's words, the margin in points (lane 7 part 3: "Riley won by 2" read as Riley winning the game).
+      const byPts = (n: number) => (n === 0 ? "on the tiebreak" : `by ${pts(n)}`);
+      const news = l?.result && l.vs ? (l.result === "win" ? `Beat ${first(l.vs)} ${byPts(l.by)}` : l.result === "loss" ? `Lost to ${first(l.vs)} ${byPts(l.by)}` : `Tied with ${first(l.vs)}`) : null;
       const after = m.out ? "out of the playoffs" : tail;
       const both = [news, after].filter(Boolean).join(" · ");
       const fact = cap(both.length <= FACT_ROOM ? both : (news ?? after ?? record(you.record)));
@@ -459,7 +462,10 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const w = (n: number) => `worth $${n1(n)}`;
       const watcher = leader ? `${leads(leader)} · ${w(leader.value)}` : leads(null);
       if (!you) return { line: watcher, chip: "", watcher };
-      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${w(you.value)}`, chip: chipPlace(you), watcher };
+      // The gap in dollars, as the reveal slide's ladder (lane 7 part 3): "Worth $106 · $74 behind Riley".
+      const gap = gapFact(you, (n) => `$${n1(n)}`);
+      const fact = cap1([w(you.value), gap.charAt(0).toLowerCase() + gap.slice(1)].filter(Boolean).join(" · "));
+      return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${fact.charAt(0).toLowerCase()}${fact.slice(1)}`, chip: chipPlace(you), watcher, fact };
     }
     case "teams": {
       // Couch teams (lane 2 part 3, W20): your place is your team's, so the gap is to the other team, never a teammate:

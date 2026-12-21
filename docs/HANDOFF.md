@@ -737,6 +737,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 51, 2026-12-21: lane 7, part 3, Home's plate and strip** (BACKLOG 622; decisions.md "Lane 7, part 3"; Intent
+  l7-p3-home-intent.md, PFD l7-p3-home-pfd.md, Impeccable shape l7-p3-home-shape.md; the check l7-p3-critique.md 26/40,
+  l7-p3-pfd-eval.md 67/100, l7-p3-cold-read.md, and one batch; story https://claude.ai/artifact/GD7XXZXDB4QzL7FJN4Q6oc; the grid version
+  10; the list 512 open to 500). With nothing due Home's plate keeps "All set for Ep 6" and puts your games under it, a row each in the
+  game's unit (sections.tsx PlateWithRows, plateRows): what can still be lost first with its word in Live Red ("Last life", "At risk"),
+  then standings, then games still to start, a game you're out of last; three at most, "and N more games" opens the Games sheet. The
+  champion plate: wins first and tallied ("You won Couch Cup and 3 more"), faces for the games it names, a line a game each its own
+  link. The hub's words: head to head "Lost to Riley by 2 points", worth "$74 behind Riley", Knockouts "cut after Ep 6", co-op "The
+  couch won", couch teams "Your team won" (was "You and You tied"). action-items.js: no "Fill a spot" nobody can afford. New:
+  game-types-world.js `settle --who=` (every due move through the app's routes), hub-glance.js (each game's hub glance). Passing: tsc;
+  eslint on the touched source (no new errors; sections.tsx's 12 hand-typed sizes are HEAD's); the unit files (3,381 of 3,383, 0
+  failing; one new case in nobody-free.test.js); scoring-shapes --diff --ref=b9d162bb: every read the same. No long checks: no scoring,
+  rulebook or results read changed (glance words, Home's plate and the move list). No migration.
   **Session 50, 2026-12-21: lane 7, part 2, the reveal's game slide for the team games** (BACKLOG 622; decisions.md "Lane 7, part
   2"; Intent l7-p2-slide-intent.md, PFD l7-p2-slide-pfd.md, Impeccable shape l7-p2-slide-shape.md; the check l7-p2-critique.md 24/40,
   l7-p2-pfd-eval.md 64/100, l7-p2-cold-read.md, and one batch; story https://claude.ai/artifact/9Mc6P9CCPrsReDKnJ7v3bR; the grid

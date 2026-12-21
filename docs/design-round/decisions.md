@@ -4991,6 +4991,36 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 3: Home's plate and strip (the redesign lane, session 51; BACKLOG 622)
+
+Intent (intent:articulate: l7-p3-home-intent.md), PFD (solve: l7-p3-home-pfd.md), Impeccable (shape: l7-p3-home-shape.md); the check
+(Impeccable critique 26/40: l7-p3-critique.md; PFD evaluate 67/100: l7-p3-pfd-eval.md; a cold read: l7-p3-cold-read.md) and one batch. Story: https://claude.ai/artifact/GD7XXZXDB4QzL7FJN4Q6oc (the grid: version 10; the list 512 open to 500). Frames:
+.ui-atlas/stories/game-types/l7p3-before|l7p3-after/<state>-alex|riley/home.png, on game-types-world.js (mid, `--pairwise` at before,
+final and end) with `settle --who=alex` (new: every move Home lists made through the app's routes).
+
+- **Nothing due, the plate says how you stand.** "All set for Ep 6" (or "All set for the finale", "Nothing to set for Ep 6" where no
+  game asks) with your games under it inside the plate, a row each: the full name in bold, its glance under it in the game's own unit,
+  three at most, then "and 10 more games" (the Games sheet). The couch's count ("3 of 4 lineups set") left the plate.
+- **The order:** what can still be lost first (below the next cut, down to the last life: a pool's or the couch's), said in a word in
+  Live Red before the muted glance ("Last life · The couch has 1 life left", "At risk · 1 point from safe · cut after Ep 6": the
+  check's named choice, (b), taken as the default; the user can overturn it for a red sentence); then games with a standing; then games
+  still waiting to start; a game you're out of last, quiet (nothing left to lose). No tick on "Nothing to set" (no move was made).
+- **One game** keeps the decided form: its glance the title, its name under it. **Every game waiting on one episode** says it once:
+  "13 games start Ep 6", never the same row three times.
+- **The glance words match the bell and the slide:** head to head "Lost to Riley by 2 points" (it was "Riley won by 2", read as Riley
+  winning the game), worth "Worth $106 · $74 behind Riley", Knockouts "1 point from safe · cut after Ep 6"; at the end a co-op game
+  "The couch won" (it was "You and Jordan and 2 more tied for 1st") and couch teams "Your team won" / "Jordan and Alex won · your team
+  was 2nd" (it was "You and You tied for 1st"). The Games sheet's rows read the same words.
+- **The champion plate holds its height:** your wins first, tallied in the title ("You won Couch Cup and 3 more": the check found three
+  wins hidden in "and 9 more" while two losses were named); faces only for the games it names, one row; each line opens its own game
+  (every line opened the title's); lines wrap, never cut; "and 9 more games" opens the Games sheet, as the set plate's count does.
+- **Left by the check (BACKLOG 622):** the bigger plate lifts the show's name onto the host's face (the art isn't re-anchored); a row
+  carries more facts than a glance needs ("tied with 2 others" says nobody); riley's end Home stacks the champion plate over a near-empty
+  "Up next · ZT Traitors"; riley's final Home leads with ZT Traitors (the soonest airing, a show riley only follows), so the finale plate
+  never shows: the hero rule (Home's round) is the user's to revisit.
+- **No move Home can't let you make:** a market or a cap where nobody free fits your money makes no "Fill a spot" (The Market left
+  alex $8 with every free player at 17 or more; the claim route refused every pair). action-items.js asks BudgetLogic.moveProblem.
+
 ## 2026-12-21 · Lane 7, part 2: the reveal's game slide for the team games (the redesign lane, session 50; BACKLOG 622)
 
 Intent (intent:articulate: l7-p2-slide-intent.md), PFD (solve: l7-p2-slide-pfd.md), Impeccable (shape: l7-p2-slide-shape.md); the check

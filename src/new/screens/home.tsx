@@ -150,7 +150,7 @@ function Hero({ home, couch, hub }: { home: Home; couch: Couch | null; hub: Couc
   const next = up ? <UpNext home={home} show={up} couch={couch} hub={hub} /> : <StatusLine home={home} />;
   if (!champ) return next;
   const needsYou = home.moves.length > 0 || home.shows.some((s) => s.results?.reveal);
-  const plate = <ChampionPlate champ={champ} meId={home.user.id} />;
+  const plate = <ChampionPlate champ={champ} meId={home.user.id} couchId={couch?.id ?? null} />;
   return needsYou ? (
     <>
       {next}

@@ -216,6 +216,13 @@ function waiverItems(state, playerId, seenThrough) {
   if (!p || (Number.isInteger(seenThrough) && seenThrough < p.episode)) return [];
   const owed = W.replacementsOwed(state, playerId, p);
   if (!owed.count) return [];
+  // A market or a cap nobody free fits (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player
+  // at 17 or more): no move Home can't let you make. The claim route refuses the same pairs (BudgetLogic.moveProblem).
+  if (StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null) {
+    const prices = StateLogic.PriceLogic.prices(state);
+    const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
+    if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
+  }
   const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.

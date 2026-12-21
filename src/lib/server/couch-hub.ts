@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, ordinal, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -159,7 +159,10 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   });
   const me = rows.find((r) => r.userId === userId) ?? null;
   // A cut to come (a guillotine): your side of it, as the page's plate says it ("At risk · 1 point from safe").
-  const cut = lead.cut && me && !me.out && nextCut(lead.cut, g.from ?? 1, g.through, g.span?.to ?? seasonLast ?? null) ? cutSide(rows.map((r) => ({ value: r.total, you: r === me, out: !!r.out })), lead.cut.out) : null;
+  const coming = lead.cut && me && !me.out ? nextCut(lead.cut, g.from ?? 1, g.through, g.span?.to ?? seasonLast ?? null) : null;
+  const side = lead.cut && coming ? cutSide(rows.map((r) => ({ value: r.total, you: r === me, out: !!r.out })), lead.cut.out) : null;
+  // The cut's episode with it (lane 7 part 3: "1 point from safe · cut after Ep 6", as the reveal slide says it).
+  const cut = side ? { ...side, after: coming?.after ?? null } : null;
   const words = leadWords({
     lead: lead.module,
     cut,
@@ -171,7 +174,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   });
   const life = lifeOf({ archived, over: g.ended, from: g.from ?? null, through: g.through, last: g.span?.to ?? null }, seasonLast);
   const top = rows.filter((r) => r.place === 1);
-  const lw = lifeWords({
+  const lw0 = lifeWords({
     life,
     game: g.name,
     starts: g.from ?? null,
@@ -180,6 +183,14 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
   });
+  // Lane 7 part 3 (Home's champion plate): a game won together says so ("The couch won", never "You and Jordan and 2 more tied for
+  // 1st"), and couch teams by the team, as the reveal slide does ("Your team won", "Jordan and Sam won · your team was 2nd"; it said
+  // "You and You tied for 1st").
+  const over0 = life === "end" || life === "archived";
+  const firstName = (n: string) => n.split(" ")[0];
+  const winSide = lead.module === "teams" ? (top.find((r) => r.side)?.side ?? null) : null;
+  const together = !over0 ? null : g.coop ? (g.coop.result === "lost" ? "The couch lost" : "The couch won") : winSide && me ? (me.side === winSide ? "Your team won" : `${[...new Set(rows.filter((r) => r.side === winSide).map((r) => firstName(r.name)))].join(" and ")} won · your team was ${ordinal(me.place)}`) : null;
+  const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.charAt(0).toLowerCase()}${together.slice(1)}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
   const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;

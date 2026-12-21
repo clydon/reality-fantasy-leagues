@@ -59,7 +59,7 @@ const MODULES = [
     F: 'Standings: the line graph over the whole season (scrub an episode, the bars under it show that moment; at rest "now"), the bars, the season grid; a handicap is a head start on the line; reverse says "fewest wins" in the header',
     grandma: 'Your place and the gap in words; faces with names, no legend.',
     lover: 'Every episode\'s total and change on the line, the bars "now", the grid\'s per-episode points, points for and against.',
-    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBM-', '--BBB-'),
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BBB-', 'M-BBM-', '--BBB-'),
     notes: ["Lane 1 (parts 1 to 7, 2026-12-20): Tonight's card (the place chip, the gap in words, your people), the watch along's chip, row and door, the Games row, Home's plate and champion plate, and the reveal's slide a game, built on every state (frames: game-types/after/<state>-<who>/).", "The season graph is RaceChart (src/new/sports/race-chart.tsx, canonical for shows and sports): the end card's second card and Tonight's opened ended card. Standings during the season still has bars and the grid: L2 draws the race over its rows (a row lighting its line).", "The finale's 'you win if ...' needs finale scenarios at a glance (BACKLOG 576 (i), (k)): the views say 'Finale next · 2 points behind Jordan'. The bell's lines have no frames (the witness world sends none).", `Lane 6 part 25 (S9, a golf season by place: golf-season-world.js, five tournaments, three played): a tour's season names each tournament by its own name (game-names.ts eventLabel: "TOUR Championship", the tag "Cedar Ridge"), never "Game 1"; the plate "Harbor Point · Starts Tue" over "1st of 4 · 1113.8 points · 4.4 ahead of Sam"; the race "Points, tournament by tournament", each step a tournament, the field faded behind your white line; the grid's columns the tournaments. Over: "Sam won · you 4th of 4", the whole season's race. The Games row "Season league · 4.4 points ahead of Sam · 1st"; the bell "Cedar Ridge Invitational · You're 1st" (held "Cedar Ridge Invitational's result is ready"), over "Season league is over · Sam won · you were 4th"; the reveal "Ready for TOUR Championship's results?". Letters unchanged: they're the shows' too. Golf has no watch along (no live view of a tournament's holes): its chip, row and door stay M for a tour.`],
   },
   {
@@ -148,7 +148,7 @@ const MODULES = [
     F: 'The couch tab: each night, everyone\'s answers, the lives over the season; the couch won or lost at the end',
     grandma: '"We\'ve got 2 lives left."',
     lover: 'Each person\'s hit rate and saves.',
-    s: V('M-BPPP', 'M-BPP-', 'M-BMM-', 'M-BMM-', 'M-BPMP', 'M-MMM-', 'M-BMM-', '--BMM-'),
+    s: V('M-BPPP', 'M-BPP-', 'M-BMM-', 'M-BMM-', 'M-BPMP', 'M-BBM-', 'M-BMM-', '--BMM-'),
     notes: ["The couch tab shows hearts and nights, nobody's answers; \"The couch won/lost\" (glance.ts:310) is never shown."],
   },
   {
@@ -156,7 +156,7 @@ const MODULES = [
     on: ['main:worth', 'rank:worth', 'dial:rank.by=worth'],
     G: '"2nd · worth 12.5 coins" (the market\'s own currency)', chip: '"2nd"', watcher: '"Jordan leads · worth 15 coins"', C: 'Your worth and its change, your top holding', E: 'Holdings with prices and cash', F: 'The market: holdings, prices over time, trades',
     grandma: 'One number and whether it went up.', lover: 'Prices over time, every trade.',
-    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMM-', 'M-BMM-', '--BBB-'),
+    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMB-', 'M-BMM-', '--BBB-'),
   },
   {
     id: 'objectives', group: 'lead', name: 'Objectives',
@@ -191,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-BPM-', '--BBB-'),
+    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBB-', 'P-BPM-', '--BBB-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -211,7 +211,7 @@ const MODULES = [
     on: ['base:best-ball', 'dial:count=best'],
     G: '"Your best 3 scored 14 points"', C: 'Your roster\'s faces, the counted ones ticked, the rest dimmed', E: 'Who counted and who just missed', F: 'The roster with each episode\'s counted marks',
     grandma: 'Ticks on who counted.', lover: 'The margin by which each missed, counted rate over the season.',
-    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPPP', 'M-PPM-', 'M-BPM-', '--BBB-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPPP', 'M-PPB-', 'M-BPM-', '--BBB-'),
     notes: ['badge:counted is a spec-only placement in the matrix: nothing draws "counted".', `Lane 6 part 20 (S6, NFL best ball on the explorer's world: sports-cats-world.js --games=bb): the page's Your team says Counted | Missed, ticks who counted in the latest week, "counted 3 of 4" under the position (week-view.ts statWeeksOf reads the engine's count); the bell's week "Week 4 · You're 2nd · Best Ball · your best 9 scored 175.7 · 126.9 points behind Ann" (held: "your result is hidden"). Left: Home's plate "All set for Wk 5" for a game with no move; the Games row's line cut behind Show all; the watch along's chip, door and the reveal for a sport's best ball.`, `Lane 6 part 21: the watch along's row and door for a team game on its matchup carry best ball's "counts" (watch-yours.ts teamAnswers, live-view.tsx TeamHere: a tick on whoever's among your best this week); witnessed on the game-night draft (team-roster), not yet on a best-ball game on a real matchup.`],
   },
   {
@@ -219,7 +219,7 @@ const MODULES = [
     on: ['base:outlast', 'main:team', 'family:classic-draft', 'dial:count=all', 'dial:score.by=place'],
     G: '"2 of 4 still in"', C: 'Your team\'s faces, out ones dimmed "Out Ep 5"', E: 'Each member\'s points or finish', F: 'My team with each member\'s season; Outlast\'s race to the end',
     grandma: 'Faces; who\'s still in.', lover: 'Each member\'s finish and points, how far each went.',
-    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBP', 'M-PPM-', 'M-BPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBP', 'B-BBB-', 'M-BPM-', '--BBB-'),
   },
   {
     id: 'fresh-picks', group: 'yours', name: 'Fresh picks',
@@ -457,7 +457,7 @@ const MODULES = [
     on: [],
     G: '"Starts Ep 6 · 4 playing" · "Join from Ep 6"', C: 'The rule as pictures, who\'s in, Join', E: 'How it plays in three pictures', F: 'The page\'s first look: no places until it counts',
     grandma: 'What it is, who\'s in, one button.', lover: 'The scoring table one tap down.',
-    s: V('B-----', 'B-----', 'B-----', 'B-----', 'B-----', 'P-----', 'P-----', '------'),
+    s: V('B-----', 'B-----', 'B-----', 'B-----', 'B-----', 'B-----', 'P-----', '------'),
     notes: ["Lane 1: no places before the start for any kind; the page's plate folds the before-the-start card ('Starts with Ep 6 · Wed 8:00 PM', who's in as faces: BeforeLine) and How it plays leads Rules; Tonight's card says 'Starts Ep 6 · 4 playing' with who's in; the watch along's chip says 'New' on a game's first night.", "Home's plate leads with the move, so a game's start isn't on it; the bell has no frame. The before world's Outlast (Couch Cup, its start set to Ep 6 on a game played through Ep 5) still counts the earlier episodes on the watch along's chip ('2nd', 'Carter Out Ep 5'): L3 checks whether an Outlast started late does."],
   },
   {
@@ -473,7 +473,7 @@ const MODULES = [
     on: [],
     G: '"You win if Jenna wins"', C: 'What must happen for you to win, in one sentence with the faces it hangs on', E: 'Every scenario for everyone', F: 'The finale panel',
     grandma: 'One sentence: what you need.', lover: 'Every path to the win.',
-    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---P--', '---B--', '---B--'),
+    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---B--', '---B--', '---B--'),
     notes: ["The page's finale card says what it hangs on, no guess ('Still in for you: Ori, Sharonda, Mike': decisions.md, Lane 1 part 5). The glance views say 'Finale next · <the gap>'; 'you win if ...' at a glance waits on finale scenarios (BACKLOG 576 (i), (k)). Home's set plate shows only with no move due."],
   },
   {
@@ -721,6 +721,11 @@ const FRAMES = [
   { file: 'game-types/l7p2-after/end-alex/beats-14.png', view: 'reveal', state: 'end', module: 'teams', game: `Tribe Lineup's slide, the finale`, say: `"YOUR TEAM WON / 0 points · 2 points ahead of Jordan and Riley".` },
   { file: 'game-types/l7p2-after/end-alex/beats-15.png', view: 'reveal', state: 'end', module: 'weeks-won', game: `Weeks Won's slide, the finale`, say: `"YOU FINISHED 2ND / 9 episodes won · 1 episode behind Jordan".` },
   { file: 'game-types/l7p2-after/end-alex/beats-6.png', view: 'reveal', state: 'end', module: 'best-ball', game: `Best Ball Bash's slide, the finale`, say: `"YOU FINISHED 2ND / 0 points · 6.5 points behind Jordan".` },
+  { file: 'game-types/l7p3-after/mid-alex/home.png', view: 'home', state: 'mid', module: 'team-roster', game: `Home, nothing due (5 games)`, say: `"All set for Ep 6" over a row a game: "Couch Cup / 1st · 2 points ahead of Jordan", Lineup League, Pool Party, "and 2 more games".` },
+  { file: 'game-types/l7p3-after/before-alex/home.png', view: 'home', state: 'before', module: 'before-start', game: `Home before the start (13 games)`, say: `"All set for Ep 6": a game with a standing first (Together, "The couch has 2 lives left"), then "Couch Cup / Starts Ep 6 · 4 playing"; every game waiting on one episode says it once ("13 games start Ep 6").` },
+  { file: 'game-types/l7p3-after/final-alex/home.png', view: 'home', state: 'final', module: 'finale-card', game: `Home, the finale next (13 games)`, say: `"All set for the finale": Together first, "Last life" in Live Red ("Last life · The couch has 1 life left"), Couch Cup "1st · 6 points ahead of Jordan", Lineup League "2nd · 2 points behind Jordan", a game you're out of last.` },
+  { file: 'game-types/l7p3-after/end-alex/home.png', view: 'home', state: 'end', module: 'lineup', game: `Home's champion plate (13 games)`, say: `"YOU WON COUCH CUP AND 3 MORE", one row of faces for the games it names, your wins first ("Pool Party · You won"), each line its own game, "and 9 more games" (the Games sheet).` },
+  { file: 'game-types/l7p3-after/end-riley/home.png', view: 'home', state: 'end', module: 'worth', game: `riley's champion plate`, say: `"YOU WON THE MARKET", Couch Cup "Alex won · you were 3rd".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

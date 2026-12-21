@@ -43,6 +43,11 @@
 // Sharonda), so the glance views show the call as the move (no --call) or as a mark (--call). The end and archived states carry the
 // call already: alex said Linnea, riley Sharonda (who won).
 //
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js settle [--who=alex]
+// `settle` (lane 7 part 3): every move Home lists for that person made through the app's routes (a pool's pick, a lineup as last
+// episode's, a claim where a replacement is owed, each open question answered with its first choice), so Home shows the set plate
+// with nothing due. What a route refuses is said and left due.
+//
 // `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
 // results is put one episode back and reveals it again through the reveal route (POST /api/seasons/<id>/reveal), so the finale's
 // "Finale next in Lineup League" (the final state) and the end's "You won Lineup League" (the end state) land in their bell as they
@@ -792,13 +797,77 @@ async function moves(pool, world, { call = null } = {}) {
   return out;
 }
 
+/** `settle`: every move Home lists for `who` made through the app's own routes; returns a line a move (done, or what refused it). */
+async function settle(pool, world, { who = "alex" } = {}) {
+  const { api } = require("./browser");
+  const me = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345" });
+  const home = await me.call("GET", "/api/me/home?tz=America%2FNew_York");
+  const out = [];
+  const seen = new Set();
+  for (const m of home.body.moves ?? []) {
+    const key = `${m.leagueId}|${m.kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [m.leagueId]);
+    if (!rows[0]) continue;
+    const s = S.migrateLeagueState(rows[0].state);
+    const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
+    const ep = s.episodes.find((e) => e.number === m.episode) ?? null;
+    const base = ep ? `/api/leagues/${m.leagueId}/episodes/${encodeURIComponent(ep.id)}` : null;
+    let r = null;
+    if (m.kind === "pick" && base && pid) {
+      const before = s.episodes.filter((e) => e.number < m.episode).flatMap((e) => (e.picks ?? []).filter((p) => p.playerId === pid).map((p) => p.castawayId));
+      const live = s.castaways.filter((c) => c.status !== "eliminated");
+      for (const c of [...live.filter((c) => !before.includes(c.id)), ...live]) {
+        r = await me.call("PUT", `${base}/picks`, { playerId: pid, castawayId: c.id });
+        if (r.status === 200) break;
+      }
+    } else if (m.kind === "lineup" && base && pid) {
+      const last = [...s.episodes].filter((e) => e.number < m.episode).sort((a, b) => b.number - a.number).map((e) => e.lineups?.[pid]).find((l) => l?.length);
+      const team = s.castaways.filter((c) => (c.ownerIds ?? []).includes(pid)).map((c) => c.id);
+      const out_ = new Set(s.castaways.filter((c) => c.status === "eliminated").map((c) => c.id));
+      // Last episode's lineup less who's gone, topped up from the team (the route cuts it to its count below).
+      const ids = [...new Set([...(last ?? []), ...team])].filter((id) => !out_.has(id) && (!team.length || team.includes(id)));
+      const want = ids.length ? ids : team.filter((id) => !out_.has(id));
+      r = await me.call("PUT", `${base}/lineups/${encodeURIComponent(pid)}`, { castawayIds: want });
+      // A first lineup (no last one): the team cut to the route's own count ("At most 2 active castaways").
+      const most = r.status === 400 && /At most (\d+)/.exec(JSON.stringify(r.body));
+      if (most) r = await me.call("PUT", `${base}/lineups/${encodeURIComponent(pid)}`, { castawayIds: want.slice(0, Number(most[1])) });
+    } else if (m.kind === "pickup" && pid) {
+      const p = S.WaiverLogic.current(s);
+      const owed = p && p.phase === "open" ? S.WaiverLogic.replacementsOwed(s, pid, p) : { count: 0 };
+      if (owed.count) {
+        const pts = S.PriceLogic.points(s);
+        const free = S.MidSeasonLogic.availableFor(s, pid, "replace").map((c) => (typeof c === "string" ? c : c.id)).sort((x, y) => (pts.get(y) ?? 0) - (pts.get(x) ?? 0));
+        // A market's price may refuse the best one: down the list until one is taken.
+        for (let k = 0; k + owed.lossIds.length <= free.length; k++) {
+          const pairs = owed.lossIds.map((dropId, j) => ({ addId: free[k + j], dropId })).filter((x) => x.addId);
+          r = await me.call("PUT", `/api/leagues/${m.leagueId}/waivers/claims`, { pairs });
+          if (r.status === 200) break;
+        }
+      }
+    } else if (m.kind === "questions") {
+      const q = await me.call("GET", `/api/seasons/${world.seasonId}/answers?league=${m.leagueId}`);
+      const answers = {};
+      for (const x of q.body.questions ?? []) {
+        if (x.status !== "open") continue;
+        const c = x.faces?.[0]?.id ?? x.options?.[0]?.id ?? x.options?.[0] ?? null;
+        if (c != null) answers[x.id] = c;
+      }
+      if (Object.keys(answers).length) r = await me.call("POST", `/api/seasons/${world.seasonId}/answers?league=${m.leagueId}`, { episode: q.body.episode, answers });
+    }
+    out.push(`${m.leagueName} ${m.kind}: ${r ? (r.status === 200 ? "made" : `refused ${r.status} ${JSON.stringify(r.body).slice(0, 120)}`) : "not made (no route here)"}`);
+  }
+  return out;
+}
+
 async function down(pool) {
   await rp.down(pool).catch(() => {});
   await require("./draft-fixture").down(pool).catch(() => {});
   await nf.down(pool);
 }
 
-module.exports = { up, down, notices, moves, STATES, WITNESS };
+module.exports = { up, down, notices, moves, settle, STATES, WITNESS };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("game-types-world runs against a local database only");
@@ -821,6 +890,9 @@ if (require.main === module) {
     } else if (cmd === "moves") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       for (const line of await moves(pool, world, { call: arg("call", null) })) console.log(`[game-types] ${line}`);
+    } else if (cmd === "settle") {
+      const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+      for (const line of await settle(pool, world, { who: arg("who", "alex") })) console.log(`[game-types] ${line}`);
     } else if (cmd === "down") {
       await down(pool);
       console.log("[game-types] down");

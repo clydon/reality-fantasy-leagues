@@ -65,7 +65,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -86,7 +86,21 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     (Guillotine's, Secret Roles') isn't said on its slide; the bell still says it.
   - A seat cut from Knockouts gets "You're out / Cut after Ep 4" in the bell at every reveal after; quieter would be once.
   - Bench-left, claims and cut-line at the final and the end, and stages, race at the final: no frame shows them yet.
-- **Next:** Home's plate and strip, then the watch along's chip, row and door, then Games, Tonight and the page, as the list orders them.
+- **Part 3 done (session 51): Home's plate and strip** (decisions.md "Lane 7, part 3"; 512 open to 500). Left from it:
+  - Home's open cells that no frame reaches: the set plate names three games, so bench-left, cut-line's Knockouts, still-in, couch
+    teams, a race, weeks won, worth (but its end), stages, the pools' extras, objectives, head to head, the question games' modules and
+    group-slots/events/stakes/bank/payoff aren't witnessed on Home. Their glance words are the hub's (the Games row's), fixed in this
+    part where they were wrong (head to head, worth, Knockouts' cut episode, co-op and couch teams at the end); their frames come with
+    the Games row's part, or a world where one of them leads the plate.
+  - The art isn't re-anchored when the plate grows: the show's name rides up onto the host's face (the check).
+  - A row says more than a glance needs ("tied with 2 others" names nobody; "5 in a row" has no unit): the hub's fact, every view.
+  - The hero rule: riley's final Home leads with ZT Traitors (the soonest airing; riley only follows it), so the finale plate never
+    shows; riley's end Home stacks the champion plate over that near-empty plate. Should a show you play on lead one you only follow?
+    The user's (Home's round decided the order).
+  - "13 games start Ep 6" (every game waiting on one episode) has no frame: the before world's Together is already running.
+  - A cap's or a market's owed replacement with nobody affordable now makes no move; the waivers page and the slide still say "Replace
+    Carter" there (part 2's "Nobody's free" counts who's free, not who fits your money).
+- **Next:** the watch along's chip, row and door, then Games, Tonight and the page, as the list orders them.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

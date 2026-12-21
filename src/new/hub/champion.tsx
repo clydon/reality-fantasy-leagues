@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { useCloseChamp, type CouchHub, type Home, type PlayingGame } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -8,6 +8,7 @@ import { Tag } from "../show/watch-overview";
 import { PersonTile } from "../show/people-look";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
+import { openStartGame } from "../couch/start-game";
 
 // Home's champion plate (docs/design-round/l1-views-shape.md §4; the user's answer 2, 2026-12-19: "The champion plate stays until the
 // next game on that show starts, and can be dismissed"). After your reveal of a season's last episode, its games' winners: a title
@@ -52,7 +53,9 @@ const isYou = (meId: string, w: { userId: string | null }) => w.userId === meId;
 function titleOf(c: Champ, meId: string): { text: string; game: PlayingGame | null } {
   const mine = c.games.filter((g) => (g.winners ?? []).some((w) => isYou(meId, w)));
   const alone = mine.find((g) => (g.winners ?? []).length === 1);
-  if (alone) return { text: `You won ${alone.name}`, game: alone };
+  // The tally of your other wins with it (lane 7 part 3's check: five wins, the plate named two): "You won Couch Cup and 4 more".
+  const more = mine.filter((g) => g !== alone && (g.winners ?? []).length === 1).length;
+  if (alone) return { text: `You won ${alone.name}${more ? ` and ${more} more` : ""}`, game: alone };
   const tied = mine[0];
   if (tied) {
     const others = (tied.winners ?? []).filter((w) => !isYou(meId, w)).map((w) => first(w.name));
@@ -61,11 +64,17 @@ function titleOf(c: Champ, meId: string): { text: string; game: PlayingGame | nu
   return { text: `${c.season} is over`, game: null };
 }
 
-export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
+/** Your finish in a game, for the lines' order: a win first, then by place (the chip: "Won", "2nd"), a game with none last. */
+const finishOf = (g: PlayingGame) => (g.won ? 0 : Number.parseInt(g.chip ?? "", 10) || 99);
+
+export function ChampionPlate({ champ, meId, couchId = null }: { champ: Champ; meId: string; couchId?: string | null }) {
   const close = useCloseChamp();
   const { text, game } = titleOf(champ, meId);
-  const lines = champ.games.filter((g) => g !== game);
+  // Your wins first, then your best places (the check: two losses were named while three wins hid in "and 9 more").
+  const lines = champ.games.filter((g) => g !== game).sort((a, b) => finishOf(a) - finishOf(b));
   const shown = lines.slice(0, 3);
+  // Faces for the games the plate names, one row at most (lane 7 part 3: thirteen games drew three rows of faces before a word).
+  const faced = [game ?? champ.games[0], ...shown].filter((g, i, all) => g && all.indexOf(g) === i);
   const to = paths.gamePage(champ.seasonId, (game ?? champ.games[0]).leagueId);
   const long = text.length > 18;
   return (
@@ -96,7 +105,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
             {text}
           </h2>
           <span aria-hidden className="flex flex-wrap gap-x-3.5 gap-y-2">
-            {champ.games.map((g, i) => {
+            {faced.map((g, i) => {
               const w = (g.winners ?? [])[0];
               if (!w) return null;
               const you = isYou(meId, w);
@@ -109,7 +118,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
                       <i
                         data-champion-yours
                         className="pointer-events-none absolute inset-0 rounded-[7px] shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)] motion-safe:animate-[nd-fade-in_240ms_ease-out_both]"
-                        style={{ animationDelay: `${180 + champ.games.length * 60}ms` }}
+                        style={{ animationDelay: `${180 + faced.length * 60}ms` }}
                       />
                     )}
                   </span>
@@ -118,18 +127,28 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
               );
             })}
           </span>
-          {shown.length > 0 && (
-            <span className="flex flex-col gap-1 text-body-small leading-snug">
-              {shown.map((g) => (
-                <span key={g.leagueId} data-champion-line className="truncate">
+        </NavLink>
+        {/* A line a game, each its own way in (the check: every line opened the title's game); the count opens the Games sheet, as the
+            set plate's does. */}
+        {shown.length > 0 && (
+          <span className="-mt-1 flex flex-col text-body-small leading-snug">
+            {shown.map((g) => (
+              <NavLink key={g.leagueId} href={paths.gamePage(champ.seasonId, g.leagueId)} data-champion-line className="nd-press flex min-h-11 items-center gap-2 pr-1.5">
+                <span className="min-w-0 flex-1">
                   <b className="font-semibold">{g.name}</b>
                   <span className="text-muted-foreground"> · {g.line ?? ""}</span>
                 </span>
-              ))}
-              {lines.length > shown.length && <span className="text-muted-foreground">and {lines.length - shown.length} more</span>}
-            </span>
-          )}
-        </NavLink>
+                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </NavLink>
+            ))}
+            {lines.length > shown.length && (
+              <button type="button" data-champion-more onClick={() => openStartGame({ couchId })} className="nd-press flex min-h-11 items-center gap-1 text-left font-semibold text-muted-foreground">
+                and {lines.length - shown.length} more {lines.length - shown.length === 1 ? "game" : "games"}
+                <ChevronRight className="size-4 flex-none" aria-hidden />
+              </button>
+            )}
+          </span>
+        )}
       </div>
     </section>
   );

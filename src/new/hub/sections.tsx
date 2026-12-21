@@ -251,7 +251,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
   // The lock in words only when it isn't the airtime (the head says the airtime: R1, each fact once).
   const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "Due" : move.nextLock ? "Next game locks" : "Locks"} ${calmWhen(lockAt, now)}` : null;
   // The couch's count left the plate (Home's round: it read two ways); who's set waits for the ticked faces (BACKLOG 573).
-  type Plate = { tag: string; tone: "due" | "good" | "set" | "soon"; title: string; line: string | null; to: string };
+  type Plate = { tag: string; tone: "due" | "good" | "set" | "soon"; title: string; line: string | null; to: string; rows?: PlateRow[]; more?: number; tick?: boolean };
   let plate: Plate | null = null;
   if (reveal) {
     const waiting = due.filter(here).length;
@@ -313,19 +313,30 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     // Outlast after its draft, Out of a hat) says where you stand instead, "2nd · 4 points behind Jordan", as its card does.
     const yours = show.games.filter((g) => !g.archived && g.yourRole);
     const asks = yours.some((g) => g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale));
-    const stand = asks ? undefined : (hub?.games ?? []).find((g) => g.seasonId === show.seasonId && !g.archived && (g.chip || g.fact));
-    plate = !asks ? {
+    // Lane 7 part 3 (l7-p3-home-shape.md): your games here, a row each in its own unit, a game in danger first, three at most.
+    const standing = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived && g.life !== "end" && g.life !== "archived" && (g.chip || g.fact || g.line));
+    const listed = plateRows(standing, show.seasonId);
+    // Every game waiting on the same first episode says it once ("13 games start Ep 6"), never the same row three times.
+    const starts = listed.length > 1 ? [...new Set(listed.map((r) => /^Starts (.+?)(?: · |$)/.exec(r.glance)?.[1] ?? "-"))] : [];
+    const together = starts.length === 1 && starts[0] !== "-" ? `${listed.length} games start ${starts[0]}` : null;
+    const rows = together ? [] : listed;
+    plate = !asks && rows.length <= 1 && !together ? {
       tag: tagOf(up.number),
       tone: "set",
-      title: stand ? [stand.chip, stand.fact].filter(Boolean).join(" · ") : `${tagOf(up.number, "short")} next`,
-      line: stand ? stand.name : yours[0] ? ownName(yours[0]) : null,
+      title: rows[0] ? rows[0].glance : `${tagOf(up.number, "short")} next`,
+      line: rows[0] ? rows[0].name : yours[0] ? ownName(yours[0]) : null,
       to: href,
     } : {
       tag: tagOf(up.number),
       tone: "set",
-      title: finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,
-      line: own ? "Change anything until you start" : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : setLine,
+      title: !asks ? `Nothing to set for ${tagOf(up.number, "short")}` : finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,
+      // One game says its standing on the line (the couch's count left the plate: Home's round); more say it a row each.
+      line: own ? "Change anything until you start" : together ? together : rows.length === 1 ? `${rows[0].name} · ${rows[0].glance}` : rows.length ? null : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : setLine,
       to: href,
+      rows: rows.length > 1 ? rows.slice(0, 3) : undefined,
+      more: Math.max(0, rows.length - 3),
+      // The tick says a move was made; "Nothing to set" has none to tick (the check).
+      tick: asks,
     };
   } else if (!playing && joinHere) {
     // In no game on the show and one of the couch's takes you (Home's round): the join, on its page (piece 3's JoinStart).
@@ -418,7 +429,9 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             {airTime(t)}
           </div>
         )}
-        {plate && (
+        {plate?.rows ? (
+          <PlateWithRows plate={plate} rows={plate.rows} more={plate.more ?? 0} tick={plate.tick !== false} couchId={couch?.id ?? null} />
+        ) : plate && (
           <NavLink
             href={plate.to}
             channel={plate.to === href}
@@ -483,6 +496,94 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
         )}
       </div>
     </section>
+  );
+}
+
+/** A game on Home's set plate: its full name, its glance in its own unit, and whether it's in danger (lane 7 part 3). */
+interface PlateRow {
+  id: string;
+  name: string;
+  glance: string;
+  danger: boolean;
+  /** Danger's word, in Live Red before the muted glance ("At risk", "Last life"): the colour never says it alone (the check). */
+  word?: string;
+  to: string;
+}
+
+/** Your games' rows for the set plate: the place and the fact said once (a fact that already says the chip stands alone: "The couch
+ *  has 2 lives left"), the finale's "Finale next" dropped (the title says it), a game in danger first, then the hub's own order, a
+ *  game you're out of last. */
+export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" | "fact" | "line">[], seasonId: string): PlateRow[] {
+  const rows = games.map((g) => {
+    const fact = (g.fact ?? "").replace(/^Finale next(?: · )?/, "");
+    const chip = g.chip ?? "";
+    const glance = (chip && fact.toLowerCase().includes(chip.toLowerCase()) ? fact : [chip, fact].filter(Boolean).join(" · ")) || (g.line ?? "");
+    // Danger: what can still be lost, below the next cut or down to the last life (a pool's or the couch's). A game you're out of has
+    // nothing left to lose: quiet, and last.
+    // A game that hasn't started has no standing yet ("Starts Ep 6 · 4 playing"): after the ones that do.
+    const danger = chip === "At risk" || chip === "1 life";
+    const word = chip === "At risk" ? "At risk" : danger ? "Last life" : undefined;
+    const row: PlateRow = { id: g.leagueId, name: g.name, glance: word === "At risk" ? glance.replace(/^At risk(?: · )?/, "") : glance, danger, word, to: paths.gamePage(seasonId, g.leagueId) };
+    return { row, rank: danger ? 0 : chip === "Out" ? 3 : chip ? 1 : 2 };
+  });
+  return rows.sort((a, b) => a.rank - b.rank).map((x) => x.row);
+}
+
+/** The set plate with your games under its head (l7-p3-home-shape.md): the head opens the show, a row its game, the count the Games
+ *  sheet. Quiet throughout: no yellow (nothing's due); a game in danger says so in Live Red. */
+function PlateWithRows({ plate, rows, more, tick, couchId }: { plate: { tag: string; title: string; line: string | null; to: string }; rows: PlateRow[]; more: number; tick: boolean; couchId: string | null }) {
+  return (
+    <div
+      data-upnext-plate="set"
+      data-plate-rows={rows.length}
+      className="relative z-[1] flex w-full flex-col overflow-hidden rounded-[3px] bg-[rgba(16,14,21,.78)] text-white outline-1 -outline-offset-1 outline-white/20 backdrop-blur-sm"
+    >
+      <NavLink href={plate.to} channel className="nd-press flex min-h-14 items-stretch text-left">
+        <span className="type-caption -mr-[13px] flex items-center gap-1.5 whitespace-nowrap bg-secondary py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] text-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
+          {tick && <Check className="size-4" strokeWidth={3} aria-hidden />}
+          {plate.tag}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-1">
+          <b data-upnext-title className="text-row font-bold leading-tight">
+            {plate.title}
+          </b>
+          {plate.line && <small className="text-body-small leading-tight text-white/70">{plate.line}</small>}
+        </span>
+        <span className="grid flex-none place-items-center px-2.5">
+          <ChevronRight className="size-5" aria-hidden />
+        </span>
+      </NavLink>
+      <ul className="border-t border-white/15">
+        {rows.map((r) => (
+          <li key={r.id} className="border-b border-white/10 last:border-b-0">
+            <NavLink href={r.to} data-plate-row={r.danger ? "danger" : "game"} className="nd-press flex min-h-11 items-center gap-2 py-2 pl-3 pr-2.5">
+              <span className="flex min-w-0 flex-1 flex-col gap-px">
+                <b className="text-row font-bold leading-tight text-white">{r.name}</b>
+                <small className="text-body-small leading-snug text-white/70">
+                  {r.word && <b className="font-bold text-live">{r.word}</b>}
+                  {r.word && r.glance ? " · " : ""}
+                  {r.glance}
+                </small>
+              </span>
+              <ChevronRight className="size-4 flex-none text-white/70" aria-hidden />
+            </NavLink>
+          </li>
+        ))}
+        {more > 0 && (
+          <li className="border-t border-white/10">
+            <button
+              type="button"
+              data-plate-more={more}
+              onClick={() => openStartGame({ couchId })}
+              className="nd-press flex min-h-11 w-full items-center gap-1 pl-3 pr-2.5 text-left text-body-small font-semibold text-white/70"
+            >
+              and {more} more {more === 1 ? "game" : "games"}
+              <ChevronRight className="size-4 flex-none" aria-hidden />
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 
