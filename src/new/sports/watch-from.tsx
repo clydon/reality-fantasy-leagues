@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "luci
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
 import { recapStanding } from "@/lib/sports/game-glance";
+import { kindOf } from "@/lib/game/spans";
 import type { RedditComment } from "@/lib/server/reddit";
 import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
 import { useNav } from "../nav";
@@ -428,7 +429,9 @@ export function Recap(p: {
                   <Gamepad2 className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-row">{g.name}</b>
+                  {/* On its own game's watch along a game is its kind (lane 6 part 26; part 44: the final's card read "Pick a few · Bills
+                      at Chiefs, W…" under Bills at Chiefs' own score). */}
+                  <b className="block truncate text-row">{kindOf(g.name)}</b>
                   <small className="mt-0.5 block truncate text-detail text-muted-foreground">{sub}</small>
                 </span>
                 {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}

@@ -1666,7 +1666,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
               // No place before anything counts (part 22): everyone at 0 is never "1st of 3".
               you && table.some((r) => r.total) && (
                 <p className="mt-1 text-detail text-muted-foreground">
-                  <b className="text-foreground">{ordinalOf(you.place)}</b> of {g.players}
+                  {/* A shared place says so, as the chip does (lane 6 part 44: "Tied 1st" over a card saying "1st of 3"). */}
+                  <b className="text-foreground">{table.filter((r) => r.place === you.place).length > 1 ? "Tied " : ""}{ordinalOf(you.place)}</b> of {g.players}
                   {tally ? ` · ${tally}` : pick ? ` · your call: ${pick.short}` : ""}
                 </p>
               )
