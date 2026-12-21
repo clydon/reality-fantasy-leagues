@@ -132,7 +132,8 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
     lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
     when = over ? finalLine : next ? `Next, ${next}` : null;
   } else if (settled.length) {
-    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
+    // Over with every pay on a square nobody took: no "yet" (the NBA live test's final read "No points for you yet").
+    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : over ? "Nobody's square won" : "No points for you yet";
     when = over ? finalLine : next ? `Next, ${next}` : null;
   } else {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
