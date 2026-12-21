@@ -145,6 +145,8 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
   await pool.query("DELETE FROM sports_events WHERE league = ANY($1::text[])", [LEAGUES_]);
+  // A final's kept plays (a part game's: kept since lane 6 part 41), or the next world's part reads them and closes at once.
+  await pool.query("DELETE FROM sports_plays WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM team_follows WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM league_follows WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM sports_recordings WHERE league = ANY($1::text[])", [LEAGUES_]);
