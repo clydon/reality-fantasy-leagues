@@ -63,6 +63,17 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
+- **Score it reads "<someone> won immunity" as one person's moment while there are tribes,** and offers the yellow Score it; the
+  server refuses it with 400 "Name the group that won it" (src/lib/server/live-results-write.ts:93). The phone's read is
+  `@/lib/game/score-read` (score-typed.tsx). Should the read name the tribe, or ask which? The user's call. (check-double-taps.js)
+- **Five waited buttons hold a double tap by being disabled, not busy** (no band, no ping): Settings' Save, an invite's couch Join,
+  Score it, Call it's team and Pick a few's Save. Each sends one write (check-double-taps.js); moving them onto the busy control is
+  BACKLOG 616's.
+- **The Games tab's "Your pick: 0 pts" on a held game** (a draft, Squares) reads as a value while its points are held; the game's
+  own page says "The points show with the score". (check-holder-moment.js, the NBA test's IND at LAC.)
+[S · release 1's leftovers]
+
 **620. Release 1's review: what was found and left (release prep, 2026-12-21; docs/RELEASE-1.md).** The review fixed eight
 (00b7dde3, d1d53779); these were left, each small:
 - **The end and finale notices** (push-events.ts notifyGameEnded, notifyFinaleNext):
