@@ -4,13 +4,11 @@
 // in), the couch on one episode track, the last episode's box score, its write-up, the season as a grid of who left when.
 
 import type { ReactNode } from "react";
-import { Tv } from "lucide-react";
 import { MovesStrip } from "../../show/strip";
 import { StatsCard } from "../../show/stats";
 import { showLabel } from "../../show/react";
-import { Avatar } from "../../ui/bars";
 import { Face } from "../../show/parts";
-import { Art, CastWall, finale, GamesLine, Head, Leaver, RecapDoors, RecapPager, whenAirs, away, type Night } from "./parts";
+import { WatchAlong, CouchRow, Art, CastWall, whenAirs, finale, GamesLine, Head, Leaver, RecapDoors, RecapPager, type Night } from "./parts";
 
 const Cell = ({ label, big, small }: { label: string; big: ReactNode; small?: ReactNode }) => (
   <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
@@ -36,23 +34,20 @@ export function Board({ night }: { night: Night }) {
             {night.story ? (
               <Cell label="To go" big={night.total ? night.total - night.seen : "?"} small={`of ${night.total ?? "?"} episodes`} />
             ) : (
-              <Cell label={stage === "end" ? "Season" : "Still in"} big={stage === "end" ? `${night.total}` : still || night.cast.length} small={stage === "end" ? "episodes" : `of ${night.cast.length}`} />
+              <Cell label={stage === "end" ? "Season" : "Castaways left"} big={stage === "end" ? `${night.total}` : still || night.cast.length} small={stage === "end" ? "episodes" : `of ${night.cast.length}`} />
             )}
           </div>
         </div>
       </Art>
+      <MovesStrip show={show} tab="tonight" night />
       {stage !== "end" && next && (
         <div className="px-4 pt-3">
-          <button type="button" className={`nd-press flex h-12 w-full items-center justify-center gap-2 rounded-[3px] type-button ${night.due ? "outline-1 -outline-offset-1 outline-edge" : "bg-chyron text-chyron-foreground"}`}>
-            <Tv className="size-5" aria-hidden />
-            Watch along · {away(next.at, now)}
-          </button>
+          <WatchAlong night={night} />
         </div>
       )}
-      <MovesStrip show={show} tab="tonight" night />
       <section className="mt-6">
-        <Head aside="where everyone is">The couch</Head>
-        <Track night={night} />
+        <Head>The couch</Head>
+        <CouchRow night={night} />
       </section>
       {stage === "pre" ? (
         <section className="mt-7 px-4">
@@ -68,7 +63,7 @@ export function Board({ night }: { night: Night }) {
             {!night.story && <BoxScore night={night} />}
             <div className={night.story ? "" : "mt-5"}>
               {night.story ? <Head aside="newest first">What happened</Head> : <p className="type-label mb-2 px-4">What happened · newest first</p>}
-              <RecapPager night={night} foot={(e) => <RecapDoors night={night} n={e.number} />} />
+              <RecapPager night={night} lean={!night.story} foot={(e) => <RecapDoors night={night} n={e.number} />} />
             </div>
           </section>
         )
@@ -83,41 +78,6 @@ export function Board({ night }: { night: Night }) {
       <section className="mt-7">
         <GamesLine night={night} />
       </section>
-    </div>
-  );
-}
-
-/** The couch on one track of the season's episodes: each person's face above the episode they're on, the next airing marked. */
-function Track({ night }: { night: Night }) {
-  const total = night.total ?? Math.max(night.seen + 1, 1);
-  const eps = Array.from({ length: total }, (_, i) => i + 1);
-  const at = new Map<number, typeof night.people>();
-  for (const p of night.people) if (p.mark != null) at.set(Math.max(0, p.mark), [...(at.get(Math.max(0, p.mark)) ?? []), p]);
-  return (
-    <div className="px-4">
-      <div className="grid items-end gap-px" style={{ gridTemplateColumns: `repeat(${total + 1}, minmax(0, 1fr))` }}>
-        {[0, ...eps].map((n) => (
-          <div key={n} className="flex min-h-[64px] flex-col-reverse items-center gap-0.5 pb-1">
-            {(at.get(n) ?? []).map((p) => (
-              <span key={p.userId} title={p.name} className={p.you ? "rounded-[3px] outline-2 outline-offset-1 outline-foreground" : ""}>
-                <Avatar id={p.userId} name={p.name} size={22} />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${total + 1}, minmax(0, 1fr))` }}>
-        {[0, ...eps].map((n) => {
-          const nextUp = night.next?.n === n;
-          const aired = n <= night.show.latestAired;
-          return (
-            <span key={n} className={`flex h-7 items-center justify-center text-badge ${n === 0 ? "" : aired ? "bg-secondary font-semibold" : "bg-card text-muted-foreground"} ${nextUp ? "outline-2 -outline-offset-2 outline-foreground/70" : ""}`}>
-              {n === 0 ? "" : n}
-            </span>
-          );
-        })}
-      </div>
-      {night.next && <p className="mt-1.5 text-detail text-muted-foreground">{`${night.show.words.ep} ${night.next.n}`} airs {whenAirs(night.next.at, night.now)}, outlined</p>}
     </div>
   );
 }

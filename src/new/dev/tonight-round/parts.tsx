@@ -5,7 +5,7 @@
 // and no production screen links to it. Nothing here writes.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageCircle, Tv } from "lucide-react";
 import { airTime, calm, dayDiff } from "../../clock";
 import { useCouchOthers, type GameView } from "../../data";
 import { NavLink } from "../../nav";
@@ -89,20 +89,38 @@ export function howLeft(o: { method?: string | null; place?: number | null }): s
   return [said, o.place && !m.includes("sole") ? ordinal(o.place) : null].filter(Boolean).join(" · ");
 }
 
+// ---------- watch along ----------
+
+/** Watch along, always saying when it opens (a button with no time reads as "now": the cold read). The screen's one yellow only inside
+ *  the hour before airtime with nothing due; otherwise an outline, since watching along days ahead isn't the move now. */
+export function WatchAlong({ night, compact }: { night: Night; compact?: boolean }) {
+  const next = night.next;
+  if (!next) return null;
+  const soon = next.at != null && next.at - night.now < 36e5;
+  const label = soon ? "Watch along" : `Watch along · opens ${whenAirs(next.at, night.now)}`;
+  return (
+    <button type="button" data-watch-along className={`nd-press flex items-center justify-center gap-2 rounded-[3px] type-button ${compact ? "h-11 flex-none px-3" : "h-12 w-full"} ${soon && !night.due ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
+      <Tv className={compact ? "size-4" : "size-5"} aria-hidden />
+      {compact ? (soon ? "Watch along" : `Opens ${whenAirs(next.at, night.now)}`) : label}
+    </button>
+  );
+}
+
 // ---------- the recap ----------
 
 /** One watched episode's card: its tag and date, headline, who left (none, one or several), the write-up whole, its moments. */
-export function RecapCard({ night, e, tone = "panel", children }: { night: Night; e: EpisodeRow; tone?: "panel" | "bare"; children?: ReactNode }) {
-  const out = (e.out ?? []).filter((o) => !/sole/i.test(o.method ?? ""));
-  const won = (e.out ?? []).find((o) => /sole/i.test(o.method ?? ""));
+export function RecapCard({ night, e, tone = "panel", lean, children }: { night: Night; e: EpisodeRow; tone?: "panel" | "bare"; lean?: boolean; children?: ReactNode }) {
+  // `lean`: the write-up alone, where the page shows who left and the moments beside it already (C's box score).
+  const out = lean ? [] : (e.out ?? []).filter((o) => !/sole/i.test(o.method ?? ""));
+  const won = lean ? undefined : (e.out ?? []).find((o) => /sole/i.test(o.method ?? ""));
   const word = night.show.words.episode;
   return (
-    <article data-recap={e.number} className={`flex h-full flex-col gap-3 ${tone === "panel" ? "rounded-[4px] bg-card p-4" : ""}`}>
+    <article data-recap={e.number} className={`flex flex-col gap-3 ${tone === "panel" ? "rounded-[4px] bg-card p-4" : ""}`}>
       <header className="flex items-baseline gap-2">
-        <span className="type-caption tag-cut bg-foreground py-[3px] pl-1.5 pr-3 text-detail text-background">{`${word.slice(0, 2)} ${e.number}`}</span>
+        <span className="type-caption tag-cut bg-quiet-tag py-[3px] pl-1.5 pr-3 text-detail text-quiet-tag-foreground">{`${word.slice(0, 2)} ${e.number}`}</span>
         <span className="text-detail text-muted-foreground">{dated(night.airOf(e.number))}</span>
       </header>
-      {e.headline ? <h3 className="type-caption text-headline-card italic leading-[0.95] [text-wrap:balance]">{e.headline}</h3> : null}
+      <h3 className="type-caption text-headline-card italic leading-[0.95] [text-wrap:balance]">{headlineOf(e, word)}</h3>
       {won && <Leaver o={won} wide />}
       {out.length > 0 && (
         <div className={`grid gap-2 ${out.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -112,7 +130,7 @@ export function RecapCard({ night, e, tone = "panel", children }: { night: Night
         </div>
       )}
       {e.summary && <p className="type-body text-foreground/90">{e.summary}</p>}
-      {(e.happened ?? []).length > 0 && (
+      {!lean && (e.happened ?? []).length > 0 && (
         <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="What happened">
           {(e.happened ?? []).map((h) => (
             <li key={h.label} className="flex items-center gap-2">
@@ -148,7 +166,7 @@ export function Leaver({ o, wide }: { o: { id: string; name: string; photo: stri
 
 /** The recap pager: every episode you've watched, newest first, one swipe back each; the next card's edge shows its episode, a count
  *  and arrows say where you are. Never past your mark: the server sends nothing further. */
-export function RecapPager({ night, tone = "panel", foot }: { night: Night; tone?: "panel" | "bare"; foot?: (e: EpisodeRow) => ReactNode }) {
+export function RecapPager({ night, tone = "panel", lean, foot }: { night: Night; tone?: "panel" | "bare"; lean?: boolean; foot?: (e: EpisodeRow) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const cards = night.watched;
@@ -168,10 +186,10 @@ export function RecapPager({ night, tone = "panel", foot }: { night: Night; tone
   const older = cards[at + 1];
   return (
     <div data-recap-pager={cards.length}>
-      <div ref={box} className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={box} className="flex snap-x snap-mandatory items-start gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {cards.map((e) => (
           <div key={e.number} className="w-[calc(100%-40px)] flex-none snap-start scroll-ml-4">
-            <RecapCard night={night} e={e} tone={tone}>
+            <RecapCard night={night} e={e} tone={tone} lean={lean}>
               {foot?.(e)}
             </RecapCard>
           </div>
@@ -240,6 +258,18 @@ export function CouchRow({ night, compact }: { night: Night; compact?: boolean }
       ))}
     </ul>
   );
+}
+
+/** The couch in words, grouped by where they are: "You, Riley, Jordan and Casey are on Ep 8 · Sam is on Ep 6". */
+export function whoWhere(night: Night): string {
+  const word = night.show.words.ep;
+  const at = new Map<number, string[]>();
+  for (const p of [...night.people].sort((a, b) => Number(b.you) - Number(a.you))) if (p.mark != null) at.set(p.mark, [...(at.get(p.mark) ?? []), p.you ? "You" : p.name]);
+  const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  return [...at]
+    .sort((a, b) => b[0] - a[0])
+    .map(([m, who]) => `${and(who)} ${who.length === 1 && who[0] !== "You" ? "is" : "are"} ${m === 0 ? "waiting for the premiere" : night.total && m >= night.total ? "finished" : `on ${word} ${m}`}`)
+    .join(" · ");
 }
 
 // ---------- the season ----------

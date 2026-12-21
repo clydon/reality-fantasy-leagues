@@ -5,12 +5,12 @@
 // episodes are back issues to swipe; the couch is the byline.
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Tv } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { MovesStrip } from "../../show/strip";
 import { showLabel } from "../../show/react";
 import { Face } from "../../show/parts";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { away, BootOrder, headlineOf, CouchRow, dated, finale, GamesLine, howLeft, RecapDoors, whenAirs, type Night } from "./parts";
+import { WatchAlong, whoWhere, away, BootOrder, headlineOf, CouchRow, dated, finale, GamesLine, howLeft, RecapDoors, whenAirs, type Night } from "./parts";
 
 export function Cover({ night }: { night: Night }) {
   const { show, stage, next, now } = night;
@@ -27,16 +27,14 @@ export function Cover({ night }: { night: Night }) {
           <p className="min-w-0">
             <b className="type-caption block text-num-lead italic leading-none">{stage === "end" ? "The season is over" : next ? `${E} ${next.n} · ${whenAirs(next.at, now)}` : `${E} ${night.seen}`}</b>
             <small className="mt-1 block text-detail text-muted-foreground">
-              {stage === "pre" ? `The premiere · ${away(next?.at ?? null, now)}` : stage === "end" ? `You watched all ${night.total}` : `Watched through ${E} ${night.seen} · ${away(next?.at ?? null, now)}`}
+              {stage === "pre" ? `The premiere is ${away(next?.at ?? null, now)}` : stage === "end" ? `You watched all ${night.total}` : `${E} ${next?.n} is ${away(next?.at ?? null, now)} · you've watched ${E} ${night.seen}`}
             </small>
           </p>
           {stage !== "end" && next && (
-            <button type="button" className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 type-button ${night.due ? "outline-1 -outline-offset-1 outline-edge" : "bg-chyron text-chyron-foreground"}`}>
-              <Tv className="size-4" aria-hidden />
-              Watch along
-            </button>
+            <WatchAlong night={night} compact />
           )}
         </div>
+        {stage !== "pre" && <p className="mt-2 text-detail text-muted-foreground">{whoWhere(night)}</p>}
       </header>
       <MovesStrip show={show} tab="tonight" night />
       {stage === "pre" ? <PremiereCover night={night} /> : e ? <EpisodeCover night={night} e={e} winner={stage === "end" && e.number === night.total ? (f?.winner ?? null) : null} /> : null}

@@ -5,13 +5,12 @@
 // under it, never past your mark.
 
 import { useEffect, useRef, useState } from "react";
-import { Tv } from "lucide-react";
 import { MovesStrip } from "../../show/strip";
-import { StatOfTheWeek } from "../../show/stats";
+import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import { EpisodeGifStrip, showLabel } from "../../show/react";
 import { Avatar } from "../../ui/bars";
 import { Face } from "../../show/parts";
-import { Art, away, CastWall, dated, finale, GamesLine, RecapCard, RecapDoors, whenAirs, type Night } from "./parts";
+import { WatchAlong, whoWhere, BootOrder, Art, away, CastWall, dated, finale, GamesLine, RecapCard, RecapDoors, whenAirs, type Night } from "./parts";
 
 export function SeasonLine({ night }: { night: Night }) {
   const { show, stage, next, now } = night;
@@ -29,20 +28,17 @@ export function SeasonLine({ night }: { night: Night }) {
             {stage === "end" ? `${f?.winner?.name.split(" ")[0] ?? ""} won it` : next ? `${stage === "pre" ? "Premiere" : `${E} ${next.n}`} · ${whenAirs(next.at, now)}` : `${E} ${night.seen}`}
           </b>
           <small className="mt-1 block text-detail text-white/80">
-            {stage === "pre" ? `${away(next?.at ?? null, now)} · nothing watched yet` : stage === "end" ? `You've watched all ${night.total}` : `You've watched through ${E} ${night.seen} · ${away(next?.at ?? null, now)}`}
+            {stage === "pre" ? `${away(next?.at ?? null, now)} · nothing watched yet` : stage === "end" ? `You've watched all ${night.total}` : `${away(next?.at ?? null, now)} · you've watched ${E} ${night.seen}`}
           </small>
         </div>
       </Art>
       <Rail night={night} on={on} pick={setPick} />
+      <MovesStrip show={show} tab="tonight" night />
       {stage !== "end" && next && (
         <div className="px-4 pt-3">
-          <button type="button" className={`nd-press flex h-12 w-full items-center justify-center gap-2 rounded-[3px] type-button ${night.due ? "outline-1 -outline-offset-1 outline-edge" : "bg-chyron text-chyron-foreground"}`}>
-            <Tv className="size-5" aria-hidden />
-            Watch along {stage === "pre" ? "the premiere" : `${E} ${next.n}`}
-          </button>
+          <WatchAlong night={night} />
         </div>
       )}
-      <MovesStrip show={show} tab="tonight" night />
       {stage === "pre" ? (
         <section className="mt-6 px-4">
           <p className="type-label mb-2">The cast · {night.cast.length}</p>
@@ -63,9 +59,16 @@ export function SeasonLine({ night }: { night: Night }) {
           </section>
         )
       )}
+      {stage !== "pre" && !night.story && (
+        <section className="mt-6 px-4">
+          <p className="type-label mb-2">The season so far</p>
+          <BootOrder night={night} size={28} />
+        </section>
+      )}
       {stage !== "pre" && (
         <section className="mt-4">
           <StatOfTheWeek seasonId={night.seasonId} show={show} />
+          <StatsCard seasonId={night.seasonId} show={show} />
         </section>
       )}
       <section className="mt-7">
@@ -95,7 +98,8 @@ function Rail({ night, on, pick }: { night: Night; on: number | null; pick: (n: 
           const e = byEp.get(n);
           const seen = n <= night.seen;
           const nextUp = night.next?.n === n;
-          const people = night.people.filter((p) => p.mark === n || (n === 1 && p.mark === 0 && night.stage === "pre"));
+          // Before the premiere nobody is on a stop (a face on Ep 1 read as "watched it": the cold read).
+          const people = night.people.filter((p) => p.mark === n);
           const out = e?.out ?? [];
           return (
             <button
@@ -108,10 +112,10 @@ function Rail({ night, on, pick }: { night: Night; on: number | null; pick: (n: 
               onClick={() => pick(n)}
               className={`nd-press relative flex w-[68px] flex-none flex-col items-center gap-1 rounded-[3px] px-1 py-1.5 ${on === n ? "chosen" : ""}`}
             >
-              <span className="flex h-[22px] -space-x-1.5">
-                {people.slice(0, 3).map((p) => (
-                  <span key={p.userId} className={p.you ? "relative z-10 rounded-[3px] outline-2 outline-offset-1 outline-foreground" : ""}>
-                    <Avatar id={p.userId} name={p.name} size={20} />
+              <span className="grid h-[34px] grid-cols-2 content-end gap-0.5">
+                {people.slice(0, 4).map((p) => (
+                  <span key={p.userId} className={p.you ? "rounded-[2px] outline-1 outline-offset-1 outline-foreground" : ""}>
+                    <Avatar id={p.userId} name={p.name} size={16} />
                   </span>
                 ))}
               </span>
@@ -124,13 +128,14 @@ function Rail({ night, on, pick }: { night: Night; on: number | null; pick: (n: 
               <span className="flex min-h-[30px] flex-wrap justify-center gap-0.5">
                 {seen &&
                   out.slice(0, 4).map((o) => (
-                    <Face key={o.id} src={o.photo} name={o.name} out={!/sole/i.test(o.method ?? "")} className={`rounded-[2px] ${out.length > 2 ? "size-[14px]" : "size-6"} ${/sole/i.test(o.method ?? "") ? "outline-2 outline-good" : ""}`} />
+                    <Face key={o.id} src={o.photo} name={o.name} out={!/sole/i.test(o.method ?? "")} className={`rounded-[2px] border-b-2 ${out.length > 2 ? "size-[16px]" : "size-6"} ${/sole/i.test(o.method ?? "") ? "border-good" : "border-live"}`} />
                   ))}
               </span>
             </button>
           );
         })}
       </div>
+      <p className="px-4 pb-2.5 text-detail text-muted-foreground">{whoWhere(night)}</p>
     </nav>
   );
 }

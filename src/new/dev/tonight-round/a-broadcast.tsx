@@ -4,13 +4,12 @@
 // third saying where you are and what's next, then the strip, the couch, Previously (the recap pager), the season, the games line.
 
 import type { ReactNode } from "react";
-import { Tv } from "lucide-react";
 import { MovesStrip } from "../../show/strip";
 import { StatOfTheWeek } from "../../show/stats";
 import { EpisodeGifStrip, showLabel } from "../../show/react";
 import { Face } from "../../show/parts";
 import { ordinal } from "../../games";
-import { Art, away, BootOrder, CastWall, CouchRow, finale, GamesLine, howLeft, RecapDoors, RecapPager, whenAirs, type Night } from "./parts";
+import { WatchAlong, Art, away, BootOrder, CastWall, CouchRow, finale, GamesLine, howLeft, RecapDoors, RecapPager, whenAirs, type Night } from "./parts";
 
 /** A segment's tag: the quiet broadcast tag on the ground, cut forward. */
 const Seg = ({ children, aside }: { children: ReactNode; aside?: ReactNode }) => (
@@ -30,9 +29,9 @@ export function Broadcast({ night }: { night: Night }) {
   const small = stage === "end" ? `${f?.winner?.name ?? ""} · Sole Survivor · ${h.episodeCount} episodes` : next ? `${away(next.at, now)}${stage === "pre" ? ` · ${night.cast.length} castaways` : ""}` : "";
   return (
     <div data-direction="a">
-      <Art night={night} className="h-[318px]">
-        <div className="flex h-[318px] flex-col justify-between">
-          <p className="type-kicker px-4 pt-[60px] text-white/80">{showLabel(show)}</p>
+      <Art night={night} className="h-[252px]">
+        <div className="flex h-[252px] flex-col justify-between">
+          <p className="type-kicker px-4 pt-[58px] text-white/80">{showLabel(show)}</p>
           <div className="pb-4">
             {/* The lower third: where you are as its tag, what's next (or who won) as its line. */}
             <span className="type-caption tag-cut ml-4 inline-block bg-foreground py-1 pl-2 pr-5 text-row italic text-background">{tag}</span>
@@ -46,17 +45,14 @@ export function Broadcast({ night }: { night: Night }) {
           </div>
         </div>
       </Art>
+      <MovesStrip show={show} tab="tonight" night />
       {stage !== "end" && next && (
         <div className="px-4 pt-3">
-          <button type="button" className={`nd-press flex h-12 w-full items-center justify-center gap-2 rounded-[3px] type-button ${night.due ? "outline-1 -outline-offset-1 outline-edge" : "bg-chyron text-chyron-foreground"}`}>
-            <Tv className="size-5" aria-hidden />
-            Watch along · opens {whenAirs(next.at, now)}
-          </button>
+          <WatchAlong night={night} />
         </div>
       )}
-      <MovesStrip show={show} tab="tonight" night />
       <section className="mt-6">
-        <Seg aside={stage === "pre" ? "Ready for the premiere" : undefined}>The couch</Seg>
+        <Seg>The couch</Seg>
         <CouchRow night={night} />
       </section>
       {stage === "end" && f && (

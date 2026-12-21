@@ -737,6 +737,17 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 55, 2026-12-21: Tonight, round 2, the show's night with every game card on Games: mocks for the user's pick** (BACKLOG
+  623; decisions.md "Tonight, round 2"; Intent tonight-r2-intent.md, PFD tonight-r2-pfd.md, Impeccable shape tonight-r2-shape.md; the
+  check tonight-r2-critique.md (A 23, B 26, C 22, D 24 of 36), tonight-r2-pfd-eval.md (today 41, A 70, B 64, C 56, D 74), and
+  tonight-r2-cold-read.md, then one batch; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu). Four directions as a dev-only
+  mock route (`/show/<id>/tonight-round?d=a|b|c|d|games`, src/new/dev/tonight-round/; development and localhost only, linked from
+  nothing) on the real reads, shot in three stages of Survivor 51 as it happened and on Below Deck: tonight-round-world.js (the zt
+  couch's witness games on the real season from a local snapshot, `.ui-atlas/tonight-round/real-seasons.json`, never committed:
+  S51 Eps 1-12 and Below Deck from restore_finale, Ep 13 from production's season_episodes and season_decisions, read once) and
+  tonight-round-shots.js. new-fixture.js and game-types-world.js take `real` and `through`; the demo builder a real merge and real
+  moments (its tests pass). Recommended D with parts of A, B and C; waiting on the user's pick and the headline's case. No long
+  checks: no scoring, rulebook or results read changed (mocks, fixtures' opt-in options). No migration. The world is left up at pre.
   **Session 54, 2026-12-21: lane 7, part 6, the Games sheet's row for the kept tiles** (BACKLOG 622; decisions.md "Lane 7, part 6";
   Intent l7-p6-games-intent.md, PFD l7-p6-games-pfd.md, Impeccable shape l7-p6-games-shape.md; the check l7-p6-critique.md 26/40,
   l7-p6-pfd-eval.md 67/100, l7-p6-cold-read.md, and one batch; story https://claude.ai/artifact/6ZJxAVLCEa4ib3QRATeTTy; the grid

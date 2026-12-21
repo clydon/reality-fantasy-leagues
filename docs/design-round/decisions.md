@@ -5193,3 +5193,29 @@ written through the reveal route (`notices`).
 - **A stage's end is a night of a game still going:** "Cut & Redraft: Jordan won the Guillotine / You were 4th · New draft starts Ep 5",
   the eye, never the trophy or "final results" (it was "Jordan won Cut & Redraft · Guillotine / final results").
 - **Not taken (the check's one choice):** ordering the bell's rows by how much happened, or folding nights where nothing moved.
+
+## 2026-12-21 · Tonight, round 2: the show's night, every game card on Games (the redesign lane; BACKLOG 623)
+
+Intent (intent:intent, intent:organize: tonight-r2-intent.md), PFD (solve: tonight-r2-pfd.md), Impeccable (shape:
+tonight-r2-shape.md); the check (Impeccable critique A 23, B 26, C 22, D 24 of 36: tonight-r2-critique.md; PFD evaluate today 41,
+A 70, B 64, C 56, D 74 of 100: tonight-r2-pfd-eval.md; a cold read: tonight-r2-cold-read.md) and one batch. Story:
+https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu. Frames: .ui-atlas/stories/tonight-round/<stage>-<who>/, on
+tonight-round-world.js (Survivor 51 as it happened, Below Deck 13) through tonight-round-shots.js. Mocks only: the user picks first.
+
+- **Tonight's job, in order:** which episode you've watched and what's next; what's due (the strip, unchanged); where the couch is;
+  the last episode from its recap, a swipe back through the ones you've watched and never past your mark; its moments; the season;
+  one line about your games ("1st in 4 of your 5 games · 2nd in Best Ball Bash") that opens Games.
+- **Games is the one home for every game card:** placement cards lead once a game ends (until archived), then each game's card and
+  its night (what Tonight's "Your games after Ep N" held), the couch's games, joining and starting. Nothing is lost: the intent's
+  table names where each piece of today's Tonight goes.
+- **The strip comes before Watch along** (the check, all three): what's due outranks the next airing.
+- **Watch along always says when it opens** ("Watch along · opens Wed 8 PM"), and is the screen's one yellow only in the hour before
+  airtime with nothing due (the cold read: a bare "Watch along" read as "now").
+- **Every recap card keeps a headline,** a story show's being its write-up's first clause when the research gave none (Below Deck).
+- **A show nobody leaves draws no leavers, no "Nobody left" tile and no season block** (Below Deck): its recap carries the night.
+- **The couch is named wherever faces are small** ("You, Riley, Jordan and Casey are on Ep 8 · Sam is on Ep 6").
+- **Recommended, for the user's pick:** D, the season line, with A's plain words and named faces, B's winner cover after the finale
+  and C's season block and stats at the foot. The scores disagree (the critique ranks B first, PFD ranks D first, the cold read picks
+  A for grandma and C for the stats fan), so the story shows all four whole.
+- **The user's choice, named:** the headline's case. The episode headline is a sentence in the broadcast caps, as today's Tonight
+  sets it, against "a sentence is never caps". A short caps headline with the sentence under it, or long headlines allowed in caps.

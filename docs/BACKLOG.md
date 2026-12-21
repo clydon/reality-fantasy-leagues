@@ -63,6 +63,16 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**623. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane,
+2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and
+last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
+Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
+story, C The board, D The season line, on Survivor 51 as it happened and Below Deck, with the Games tab taking every card. The
+round recommends D with A's plain words and named faces, B's winner cover and C's season block and stats; the user picks, then the
+build. Also owed to the user: the headline's case (a sentence in caps today). For the Games build, noticed in today's parts and left:
+"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
+strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397).

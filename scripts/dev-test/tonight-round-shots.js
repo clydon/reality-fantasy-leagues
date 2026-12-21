@@ -69,7 +69,10 @@ async function scrollThrough(page) {
         await settle(page);
         await scrollThrough(page);
         await page.screenshot({ path: path.join(dir, `${view}.png`) });
+        // The whole page without what's fixed to the screen (the tab bar would paint across its middle); the first view keeps it.
+        await page.evaluate(() => document.querySelectorAll("body *").forEach((el) => getComputedStyle(el).position === "fixed" && el.setAttribute("data-shot-hidden", el.style.visibility || "-") && (el.style.visibility = "hidden")));
         await page.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
+        await page.evaluate(() => document.querySelectorAll("[data-shot-hidden]").forEach((el) => { el.style.visibility = el.getAttribute("data-shot-hidden") === "-" ? "" : el.getAttribute("data-shot-hidden"); el.removeAttribute("data-shot-hidden"); }));
         const words = await page.evaluate((h) => [...document.querySelectorAll("body *")].filter((el) => el.children.length === 0 && el.textContent.trim() && el.getBoundingClientRect().top < h && el.getBoundingClientRect().bottom > 0).map((el) => el.textContent.trim()).join(" · "), H);
         log[`${w}/${view}`] = { words, over: await overlapsIn(page, H), ms: Date.now() - t0 };
       } catch (e) {
