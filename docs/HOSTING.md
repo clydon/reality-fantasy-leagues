@@ -1134,6 +1134,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 12:25 PM ET, released on the user's word (e81752ad, gys-e81752ad-x64, no migration): release 1.3** ("yes, release 1.3"). docs/RELEASE-1.3.md has what changed:
+  - no face ever guesses on first paint (a quiet placeholder in the person's colour until their choice is known);
+  - default faces are Microsoft's Fluent Emoji Flat animals (MIT, bundled with the licence), each once in the picker and unique on a couch; computer players wear the robot;
+  - Home's hero names a sport's week under way, never "All set" while a game is on (lane 7's 1f96e20d).
+  After the start: `[cards] warmed after the start: 33 cards made (33 kept), 1 people's marks, in 17.3 s`, 0 failed; /welcome 200 in 1.4 s, /api/me 401; the app at 205 MB with 597 MB free; no errors or 5xx in the first minutes.
 - **2026-12-21 9:34 AM ET, released on the user's word (641675c3, gys-641675c3-x64, no migration): release 1.2** ("yes, release 1.2"). docs/RELEASE-1.2.md has what changed:
   - the jump-to-live spoiler fix (showing one game never marks a week with a held game seen);
   - Home's sports card folded by default;
