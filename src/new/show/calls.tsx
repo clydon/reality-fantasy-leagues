@@ -400,7 +400,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
             const ask = (
               <span className="min-w-0 flex-1">
                 <b className="type-row block">{callAsk(q)}</b>
-                <small className="type-small block text-muted-foreground">{q.what ? `${q.lead} · 1 right call` : "1 right call"}</small>
+                <small className="type-small block text-muted-foreground">{q.what ? `${q.lead} · counts if you're right` : "Counts if you're right"}</small>
               </span>
             );
             if (q.kind !== "cast")
@@ -448,7 +448,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
         </ul>
       )}
       {last}
-      <Sheet open={!!picked} onOpenChange={(o) => !o && setPicking(null)} title={picked ? callAsk(picked) : ""} subtitle="1 right call">
+      <Sheet open={!!picked} onOpenChange={(o) => !o && setPicking(null)} title={picked ? callAsk(picked) : ""} subtitle="Counts if you're right">
         {picked && (
           <div data-call-picker={picked.key}>
             <FaceGrid
