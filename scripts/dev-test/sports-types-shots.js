@@ -4,7 +4,7 @@
 // to come, and with --season a Season league), real teams, players and logos through real-pictures.js:
 //   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
-//   schedule    the league's Schedule tab (this week's slate)
+//   schedule    the league's Schedule tab (this week's slate)            players    the league's Players tab (its rows)
 //   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
 //   spoilers    Your settings' Sports scores, Straight away tapped to its ask (a viewer holding scores; never saved)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
@@ -134,6 +134,7 @@ const STEPS = {
   // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab
   // (lane 6 part 30: the spoiler shield with holding off shows finals not yet seen, and a player's season through them).
   scores: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-scores-open]").first())) ? settle(p, 2500) : "none") },
+  players: { go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), settle(p, 3000)) },
   player: { sheet: true, go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), (await tap(p.locator("[data-player-row]").first())) ? settle(p, 3000) : "none") },
   // Your settings' Spoilers, Sports scores' "Straight away" tapped to its ask (never its Show them: reads only).
   spoilers: { go: async (p) => (await goto(p, "/settings"), await p.locator("[data-choice-row=sports-scores]").first().scrollIntoViewIfNeeded().catch(() => {}), (await tap(p.locator("[data-choice=sports-live]").first())) ? settle(p, 1200) : "none") },

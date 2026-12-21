@@ -54,7 +54,7 @@ export interface TableRow {
   /** The source's id (an athlete's, a season cast row's): rows open a person by it. */
   id: string;
   name: string;
-  /** A sport's "J. Coleman"; a show's first name. */
+  /** A sport's surname ("Coleman", "St. Brown": the surname-and-number rule, never an initial); a show's first name. */
   short: string;
   photo: string | null;
   tag: TableTag | null;
