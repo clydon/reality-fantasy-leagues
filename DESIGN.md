@@ -320,6 +320,13 @@ overrides, with no control of its own. What Undo can't take back **asks** in pla
 outlined 44px buttons, the keeping one first, the other's words red only when it's leaving (Sign out); it scrolls into view and takes
 focus.
 
+### Start a game's tiles
+A tile on the first view tells its game apart and nothing more: its drawing, its name, one plain whole line of what you do (start-gallery
+menu.js `TILE_LINES`, written to fit one line at 390). No count chips and no quoted questions there (a sheet of questions is drawn); the
+counts live in the tile's own screen. Tiles in a row are one height, and a group's odd last tile spans the row, drawn sideways. An option
+chosen inside a tile names the game ("Knockouts"), so a person picks one name and gets that name everywhere (the gallery pass's check,
+2026-12-21).
+
 ### Buttons
 `Btn` (`src/new/ui/parts.tsx`), 52px, 3px corners, 15px bold, a 0.98 press: **must** (Chyron Yellow, the one yellow), **optional** (the panel with a Field Line outline), **ink** (a strong action that isn't a duty), **danger** (Live Red, only to clear something for good). **Small action**: 32px tall in a 44px target, 2px corners, a Control Edge outline, 14px bold sentence case ("Take back", "Swap").
 

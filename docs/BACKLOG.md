@@ -963,11 +963,32 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
    read the row's (OwnNight).
 [L5 or the gallery pass · redesign]
 
+**618. The gallery pass and short games: what's left after the step's end** (the redesign lane, session 48, 2026-12-21; decisions.md
+"The gallery pass, part 4 and the step's end"; the check: PFD evaluate 66/100, Impeccable critique, a cold read). The step is built and
+shown (617). Left, none blocking release 2:
+- **Trivia's facts' questions repeat week to week** on a season still airing ("Who left first?" every week): only researched questions
+  are never asked again (trivia.ts `askedBefore`). Deal a facts' question you were asked last round only when nothing else is left.
+- **Start a game's footer:** the heart beside Start it and "Tells 3 who watch it" read unclear to a newcomer (a "Save" label; "We'll
+  tell the 3 others on your couch"). Ways to play it's summary under Knockouts doesn't say the lowest score goes out, and the options'
+  lines say "each week" where the summary says "each episode".
+- **Call the finale early beside Season predictions and Seal your winner** read alike in the cold read: give each a first word that
+  names its difference; the nudge's line, the header and the summary should say the same span and question count.
+- **Sips:** the card's title still says Bingo with Sips on; "line" and "1 line called" are jargon ("No rows to win while Sips is on";
+  "Bingo: 1 row done, all shows"); the profile's row looks tappable and isn't. The Sips chip's yellow outline.
+- **Dashed tiles** ("Needs more episodes") stay dashed (the user's create-a-game mock kept dashes; never stripped unasked).
+- **check-start-a-game.js** passes the gallery and the base screen through a rule's change screen, then fails at Computer players'
+  controls (`[data-gallery-controls] [data-control="n"]`): bring its steps past Who's playing up to today's setup.
+- **Ways to play it on a sport's tile** and on a Run it back game (617's last item): still not shown; decide once a sport's catalog is
+  cut.
+[gallery follow-ups · redesign, release 2]
+
 **617. The gallery pass and short games: what's left after parts 1 and 2** (the redesign lane, session 46, 2026-12-21;
 decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 614 the step). Built: the fourteen tiles, How long, Ways to
 play it, Find a game by name, Call the finale early (engine, words, Start a game), the late-season nudge (efdf8846, 076b776d).
 - **Part 3 built (session 47, 6b642c1f):** the watch along's Bingo chip for everyone, Sips, Title quote as a call, your called lines
   on your profile (decisions.md "The gallery pass, part 3").
+- **Done (session 48, f86838cf, f006c8a0 and the docs):** Trivia always on, on Tonight; the step's check and its batch; the stale
+  check's base-screen steps; Call the finale early's sentence; the nudge reshot. What's left: 618.
 - **Next, the rest of the step:** Trivia always on, on Tonight (after you've
   watched, last week's answers beside it, the couch's scores, a season tally). Tonight already has a "Bingo and trivia" row a watched
   episode (night.tsx EpisodeExtras, useTrivia, useEpisodeBingo): build on it, don't add a second.

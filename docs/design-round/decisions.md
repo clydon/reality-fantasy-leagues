@@ -4729,3 +4729,39 @@ What existed: every episode already deals a bingo card to anyone who opens it (s
    (a style added to the first page alone was lost on the next navigation, which is why it showed).
 Frames: gallery-pass-shots.js `bingo` (sam watching Ep 4 along: bingo-chip, bingo-card, sips-card, sips-chip, profile-bingos), in
 .ui-atlas/stories/gallery/p3/. Not shot: Title quote's offer (the zt show has no measured title-quote research; the unit case holds it).
+
+## 2026-12-21 · The gallery pass, part 4 and the step's end: Trivia on Tonight, the check and its batch (the redesign lane, session 48; BACKLOG 617, 618)
+
+The shape: gallery-pass-shape.md "Part 4" (Intent, PFD, Impeccable; no human at the keyboard, assumptions marked there). Decided here
+(the session loop; the user can overturn any):
+1. **Trivia is always on, in Tonight's one row** (night.tsx EpisodeExtras, never a second row): it shows whenever the round has
+   questions or there's a round to read back, in You last watched (so only once you've watched an episode). Titled by what it holds
+   ("Trivia", "Bingo", "Bingo and trivia"); Play is an outline button beside the toggle until you've played this week's; a row with
+   nothing to open is one tap to the round.
+2. **Last round's answers, read back without storing a round** (A: no migration): a researched question by its id in
+   trivia_questions (one pulled since as wrong is left out), a facts' one from its id against today's facts through your mark
+   (trivia.ts `readBack`, `pastAnswers`; a mark only moves forward, so the answer is the one it was graded on). The server's
+   TriviaRound gains `last` (the right answers, yours, the couch who got each, their scores) and `tally` (right answers this
+   season, the round's own season, you and the couch, most first). Unit cases in tests/trivia.test.js.
+3. **The opened row:** This week's answers once played, then last week's ("Ep 5's answers" for a researched batch), listing only
+   what this week didn't ask again (a season still airing can ask who left first each week), then "<Season> so far". The right
+   answer bold with its face, ✓ when it was yours, else "Not your answer: you said Di" (never red: a quiz, not a failure); the
+   couch's faces after a ✓. The sheet's score is in ink, not yellow, and says the season ("This season: you 3 of 6 right · Riley
+   leads with 5", or level with someone at the top).
+4. **The step's check** (Impeccable critique on the frames; PFD evaluate 66/100; a cold read), with the main session's six notes:
+   - One name end to end: an option names its game (menu.js `wayName`: "Knockouts", "Auction draft"), in Ways to play it and in
+     Find a game by name; the toast only carries Undo ("Knockouts chosen"). Option names that wouldn't stand as a game's were
+     renamed: Team battle, Two shows, Reverse draft, One moment only, Bounties, Last one standing, No repeats, Picks for points,
+     Weekly goals, Head-to-head picks, Solo predictions, Seal your winner, Weekly bets.
+   - Every tile has one plain whole line (menu.js `TILE_LINES`: "Set a lineup each week", "No lineups to set"), and the first view
+     shows no count chips ("5 each ▾ · 3 play ▾" live in the tile's screen).
+   - Question sheets on a tile are drawn (a "?" and a rule a row), never quoted and cut.
+   - Tiles in a row are one height; a group's odd last tile spans its row, drawn sideways (Rotating host).
+   - The first view keeps every tile visible (the main session's open question): a newcomer picks by recognising a game they can
+     see, and the group names don't say what's inside; a list of groups would add a tap for everyone.
+   - How long's one-episode choice says "Just Ep 6", never a bare episode.
+   - Call the finale early whose lock would be the game's first (fewer left than N + 1) is made as a call before it starts
+     (bold-sheet's gameFor, model.ts `earlyFits`): "Everyone answers two questions before it starts" (BACKLOG 617).
+5. **Shot hygiene:** gallery-pass-shots.js names the zt people ("Riley", not zt_nd_riley) after each bring-up; its new `trivia`
+   frame files last week's plays from this week's own question ids.
+Left (BACKLOG 618): the PFD findings outside this step's code, and check-start-a-game.js's steps past Who's playing.

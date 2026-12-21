@@ -845,10 +845,11 @@ export function EveryBody(p: EveryProps) {
                     className={`nd-press flex min-h-[104px] min-w-0 flex-col rounded-[12px] p-2.5 text-left transition-transform active:scale-[0.97] ${FOCUS} ${dashed ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
                   >
                     <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
-                    <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say(b.name, input.nouns, true)}</b>
+                    <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say((!sport && Menu.wayName(b.id)) || b.name, input.nouns, true)}</b>
+                    {/* One name end to end: an option is found by its recipe's name too, and shows (and makes) the game by its own. */}
                     {!sport && Menu.FOLDS[b.id] ? (
                       <span data-tile-in className="mt-0.5 line-clamp-2 text-detail leading-[1.25] text-muted-foreground">
-                        {Menu.FOLDS[b.id].as} · in {tileName(b.id)}
+                        In {tileName(b.id)}
                       </span>
                     ) : (
                       twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>
