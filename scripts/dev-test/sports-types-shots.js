@@ -10,7 +10,7 @@
 //   page-S1-lit the Pick'em page, a standings row tapped (its race line lit)
 //   call-final  Bills at Chiefs' matchup (a Call it, final)               call-live  Eagles at Jets' matchup (a Call it, live)
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
-//   live        Eagles at Jets' watch along (the sports live view)
+//   live        Eagles at Jets' watch along (the sports live view); --clock=keep never starts a clock (an own-pace viewer's runs on)
 //   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
 //               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
 //               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>)
@@ -197,7 +197,8 @@ async function watch(p, event) {
       await settle(p, 500);
       await tap(p.locator("[data-sport-live-go]").first());
     }
-  } else await tap(p.getByText(/^Watch from kickoff$/i).first());
+  } else if (arg("clock", "kickoff") !== "keep") await tap(p.getByText(/^Watch from kickoff$/i).first());
+  // --clock=keep (the live test's own-pace viewer): never start a clock, so a clock kept on the account runs on where it is.
   await settle(p, 5000);
 }
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
