@@ -115,13 +115,14 @@ export function picksOpenPush(x: { week: string; games: number; firstLock: Date;
 }
 
 /**
- * Picks still to make with the next lock near: "1 pick left · Sun 1:00 PM" over "Week 12 picks: Steelers at Packers". `soonest`: the
+ * Picks still to make with the next lock near: "1 pick left · locks Sun 1:00 PM" over "Week 12 picks: Steelers at Packers". `soonest`: the
  * games that lock first (at `lock`), named; more past two counted.
  */
 export function pickLeftPush(x: { week: string; left: number; lock: Date; soonest: string[]; now: Date; tz?: string }): PushLine {
   const when = lockWords(x.lock, x.now, x.tz);
   const named = x.soonest.length <= 2 ? andList(x.soonest) : `${x.soonest.slice(0, 2).join(", ")} and ${x.soonest.length - 2} more`;
-  return { title: `${x.left} ${x.left === 1 ? "pick" : "picks"} left · ${x.left > x.soonest.length ? "first locks " : ""}${when}`, body: `${x.week}: ${named}` };
+  // The lock said as the Games row says it ("Pick 3 more · locks Thu 1:00 PM"): never a bare time (lane 6 part 44: "3 picks left · 1:00 PM").
+  return { title: `${x.left} ${x.left === 1 ? "pick" : "picks"} left · ${x.left > x.soonest.length ? "first locks" : "locks"} ${when}`, body: `${x.week}: ${named}` };
 }
 
 /** A Call it with your pick still to make: "Who wins Eagles at Jets?" over "Riley and Sam picked · locks 8:20 PM". */

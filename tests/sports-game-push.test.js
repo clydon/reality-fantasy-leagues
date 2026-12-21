@@ -79,8 +79,9 @@ test("a lock: its time the same day, else its weekday too", () => {
 test("picks open, one pick left, a Call it due: the spec's words", () => {
   assert.deepEqual(picksOpenPush({ week: "Week 12 picks", games: 7, firstLock: new Date("2026-11-27T01:15:00Z"), now: NOW }), { title: "Week 12 picks are open", body: "7 games, first locks Thu 8:15 PM" });
   const sun = new Date("2026-11-29T18:00:00Z");
-  assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 1, lock: sun, soonest: ["Steelers at Packers"], now: NOW }), { title: "1 pick left · Sun 1:00 PM", body: "Week 12 picks: Steelers at Packers" });
+  assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 1, lock: sun, soonest: ["Steelers at Packers"], now: NOW }), { title: "1 pick left · locks Sun 1:00 PM", body: "Week 12 picks: Steelers at Packers" });
   assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 3, lock: sun, soonest: ["Steelers at Packers", "Bears at Lions"], now: NOW }), { title: "3 picks left · first locks Sun 1:00 PM", body: "Week 12 picks: Steelers at Packers and Bears at Lions" });
+  assert.deepEqual(pickLeftPush({ week: "Week 12 picks", left: 3, lock: sun, soonest: ["Cowboys at Giants", "Bears at Lions", "Rams at 49ers"], now: NOW }), { title: "3 picks left · locks Sun 1:00 PM", body: "Week 12 picks: Cowboys at Giants, Bears at Lions and 1 more" });
   assert.deepEqual(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: ["Riley", "Sam"], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }), { title: "Who wins Eagles at Jets?", body: "Riley and Sam picked · locks 8:20 PM" });
   assert.equal(callDuePush({ ask: "Who wins?", game: "Eagles at Jets", picked: [], lock: new Date("2026-11-25T01:20:00Z"), now: NOW }).body, "locks 8:20 PM", "nobody's picked: the lock alone");
 });
