@@ -1086,6 +1086,12 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       if (Spec.drawsOnBank(q, bank)) {
         room ??= await stakeRoom(r);
         most = Spec.stakeParts(room.points, room.held, `${q.id}|${ep}`, staking, bank, room.covered);
+        // Behind on a bank with bonus bets (lane 5's choice 5, release 1): while a bet of the episode waits on one you haven't seen,
+        // your stakes come from your bonus bets only, as the page's bet sheet holds them; the bank waits until you've caught up.
+        const waitOn = questionsOf(h.state).filter((x) => x.asked !== "once" && Spec.drawsOnBank(x, bank)).map((x) => needsSeen(r, x, ep)).find((s): s is number => s !== null && mark < s) ?? null;
+        const stake = value && typeof value === "object" && !Array.isArray(value) ? Number((value as { stake?: unknown }).stake) || 0 : 0;
+        const held = bankBehindProblem({ bonus: Wallet.terms(bank).bonus ?? 0, stake, bonusRoom: most.bonus, waitOn, ticket: Spec.isTicket(q) });
+        if (held) throw new HttpError(409, held);
       }
       const problem = Spec.answerProblem(q, value, faces, most);
       if (problem) throw new HttpError(400, problem);
@@ -1302,6 +1308,16 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
   const qs = open.filter((q) => q.each === "game" && q.games);
   if (!qs.length) return null;
   return qs.map(gamePicks).reduce((a, b) => ({ of: a.of + b.of, picked: a.picked + b.picked }));
+}
+
+/**
+ * Behind on a bank with bonus bets (lane 5's choice 5, the main session's for release 1): while a bet of the episode waits on one you
+ * haven't seen (`waitOn`), a stake comes from your bonus bets only (`bonusRoom`: what of them this stake can still take), as the page's
+ * bet sheet holds it; past that, refused in the page's own words (questions.tsx BankRows). Null when it stands.
+ */
+export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: number; waitOn: number | null; ticket: boolean }): string | null {
+  if (!o.bonus || o.ticket || o.waitOn === null || o.stake <= o.bonusRoom) return null;
+  return `Bonus bets only until you've seen Ep ${o.waitOn}: your bank waits`;
 }
 
 /**

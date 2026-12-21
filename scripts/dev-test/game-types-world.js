@@ -346,6 +346,9 @@ async function predictGames(pool, made, leagues, through, ended) {
             const stake = 10 * (1 + Math.floor(roll(who, n, "stake") * 6));
             const each = split ? (split.step ?? 10) * 2 : 10;
             answer = split && ["riley", "sam"].includes(who) ? { answer: [answer, wrong(answer)], stake: Math.max(each, Math.ceil(stake / each) * each) } : { answer, stake };
+            // sam behind (his mark two short) bets the episodes he hasn't caught up to from his bonus bets only, as the bet route holds
+            // him (lane 5's choice 5): 20 a bet, inside the episode's 100.
+            if (who === "sam" && n >= through && S.gameOf(s).score?.bank?.bonus) answer.stake = Math.min(answer.stake, each > 20 ? each : 20);
           }
           const problem = G.answerProblem(q, answer, new Set(faces), undefined);
           if (problem) {
