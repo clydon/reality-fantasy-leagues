@@ -16,7 +16,8 @@ import { openWhere, type ShowData } from "../../screens/show-space";
 import { Avatar } from "../../ui/bars";
 import { useMe } from "../../session";
 import { first, nth, type Lab } from "./data";
-import { Enter, Roll, Settle, useLook } from "./motion";
+import { EASE, Enter, Roll, Settle, T, useLook } from "./motion";
+import { m } from "@/components/motion";
 
 /** The show's colour, as its field (rest) and lit: the show owns its art as a team owns its half (DESIGN.md, Prime Time). */
 export function useShowField(show: ShowData) {
@@ -72,11 +73,13 @@ export function GlassBar({ right }: { right?: ReactNode }) {
 
 /** What's yours to do now: the app's own strip (strip.tsx), unchanged. The quick actions stay on Tonight (the user, 2026-12-21). */
 export function Due({ show }: { show: ShowData }) {
-  // The move arriving once the first answer has landed (motion.tsx): down from under the art, short and direct, never a loop.
+  // The move arriving with the first answer (motion.tsx): it drops the last few pixels into place, short and direct, but it's
+  // never invisible: seen and tappable from the first frame (the critique: a reflex tap must land on something you can see). Once.
+  const { look } = useLook();
   return (
-    <Enter delay={0.36} y={-10}>
+    <m.div initial={look === "news" ? { y: -10 } : false} animate={{ y: 0 }} transition={{ duration: T.standard, delay: 0.12, ease: EASE }}>
       <MovesStrip show={show} tab="tonight" night />
-    </Enter>
+    </m.div>
   );
 }
 

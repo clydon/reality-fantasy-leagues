@@ -51,14 +51,24 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
     if (!el) return;
     const onScroll = () => {
       const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
+      setAt(Math.max(0, Math.min(cards.length - 1, Math.round((el.scrollLeft + 18) / (w + 10)))));
+    };
+    // A card has arrived when the rail comes to rest on it (the critique: an arrow's jump across three cards spent their cascades
+    // unseen); the first card you open on never counts.
+    let start = el.scrollLeft;
+    const onEnd = () => {
+      if (Math.abs(el.scrollLeft - start) < 4) return;
+      start = el.scrollLeft;
+      const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
       const i = Math.max(0, Math.min(cards.length - 1, Math.round((el.scrollLeft + 18) / (w + 10))));
-      setAt((was) => {
-        if (was !== i) setArrived((s) => (s.has(i) ? s : new Set(s).add(i)));
-        return i;
-      });
+      setArrived((s) => (s.has(i) ? s : new Set(s).add(i)));
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    el.addEventListener("scrollend", onEnd);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", onEnd);
+    };
   }, [cards.length]);
   // The rail stands as tall as the card you're on (a short card leaves no hollow under it; the peeking ones are only their edges).
   useLayoutEffect(() => {
@@ -94,7 +104,7 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
               if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
               return (
               <li key={e.number}>
-                <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row transition-colors duration-200 ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
+                <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
                   <span className="relative pb-1">
                     {e.number}
                     {/* Where you are, gliding from number to number with the swipe (one mark, moved: never two at once). */}

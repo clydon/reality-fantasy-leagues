@@ -104,10 +104,11 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
   const people = (show.people ?? []).map((p) => ({ id: p.userId, name: p.userId === me.id ? "You" : p.name, at: p.userId === me.id ? mine : (p.seen ?? null), you: p.userId === me.id }));
   const at = new Map<number, typeof people>();
   for (const p of people) if (p.at != null) at.set(p.at, [...(at.get(p.at) ?? []), p].sort((a, b) => Number(b.you) - Number(a.you)));
-  const outAt = new Map(lab.seen.map((e) => [e.number, e.out?.[0] ?? null]));
+  // Everyone knocked out in an episode (a double boot is two: the critique), never a finalist or the winner.
+  const outAt = new Map(lab.seen.map((e) => [e.number, (e.out ?? []).filter((o) => o.knocked)]));
   const behind = people.filter((p) => !p.you && p.at != null && p.at < mine);
   const level = people.filter((p) => !p.you && p.at === mine);
-  const { look, priorMark, priorPeople } = useLook();
+  const { look, ride, priorMark, priorPeople } = useLook();
   // One episode's step across the track, measured before the first paint (a face rides whole steps).
   const grid = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
@@ -122,9 +123,12 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
   const riders = people.filter((p) => p.at != null).sort((a, b) => Number(a.you) - Number(b.you));
   const order = new Map(riders.map((p, i) => [p.id, i]));
   const priorOf = (p: (typeof people)[number]) => (p.you ? priorMark : (priorPeople[p.id] ?? null));
-  const newsAt = ticksDone + riders.length * STEP.standard + 0.35;
-  // A news look waits the one layout pass it takes to measure a step, so each face mounts at its last look's mark.
-  const ready = look !== "news" || step > 0;
+  // The news lands with the faces, not after them (the critique: the strip and the riders shouldn't upstage it), and not at the
+  // finale, where the winner's bloom is the news and a drain beside it would pull the other way.
+  const newsAt = ticksDone;
+  const drains = lab.stage !== "complete";
+  // A news look (or a ride) waits the one layout pass it takes to measure a step, so each face mounts at its last look's mark.
+  const ready = (look !== "news" && !ride) || step > 0;
   return (
     <div className="mt-5 px-4" data-couch-track>
       <div ref={grid} className="grid items-end gap-[3px]" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
@@ -137,7 +141,9 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
                 const from = priorOf(p);
                 // At most three episodes' ride (the 1/3 rule: a face never crosses a third of the screen in one move).
                 const back = from == null ? 0 : Math.max(-3, Math.min(3, from - n));
-                const delay = ticksDone - 0.1 + (order.get(p.id) ?? 0) * STEP.standard;
+                // Only the couch moved: just the faces that moved ride, straight away; everything else is as it was.
+                const plays = look === "news" || (ride && back !== 0);
+                const delay = (look === "news" ? ticksDone - 0.1 : 0.1) + (order.get(p.id) ?? 0) * STEP.standard;
                 return (
                   <m.span
                     key={p.id}
@@ -145,9 +151,9 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
                     style={{ zIndex: 10 - k }}
                     // A face appears where it stood last time, holds a beat there, then rides to where it is now (a face that
                     // hasn't moved just arrives). Reduced: a fade, in place.
-                    initial={look === "news" ? { x: back * step, opacity: 0, y: back ? 0 : 6 } : look === "reduced" ? { opacity: 0 } : false}
-                    animate={look === "news" && back ? { x: [back * step, back * step, 0], opacity: [0, 1, 1], y: 0 } : { x: 0, y: 0, opacity: 1 }}
-                    transition={look === "news" ? (back ? { duration: 0.72, times: [0, 0.3, 1], delay, ease: EASE } : { duration: T.standard, delay, ease: EASE }) : { duration: T.quick }}
+                    initial={plays ? { x: back * step, opacity: 0, y: back ? 0 : 6 } : look === "reduced" ? { opacity: 0 } : false}
+                    animate={plays && back ? { x: [back * step, back * step, 0], opacity: [0, 1, 1], y: 0 } : { x: 0, y: 0, opacity: 1 }}
+                    transition={plays ? (back ? { duration: 0.56, times: [0, 0.3, 1], delay, ease: EASE } : { duration: T.standard, delay, ease: EASE }) : { duration: T.quick }}
                   >
                     <Avatar id={p.id} name={p.name} size={22} />
                   </m.span>
@@ -160,11 +166,11 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
       <div className="mt-1.5 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
         {Array.from({ length: total }, (_, i) => {
           const n = i + 1;
-          const out = n <= mine ? outAt.get(n) : null;
+          const outs = n <= mine ? (outAt.get(n) ?? []) : [];
           const next = lab.next && n === lab.next.n;
           // The episode you just watched carries the news: who left drains to grey, their red foot drawn after (the departure's
           // weight); nobody leaving draws its quiet dash. Once the faces have arrived, so the news is the last beat.
-          const news = look === "news" && n === lab.mark;
+          const news = look === "news" && drains && n === lab.mark;
           return (
             <div key={n} className="flex flex-col items-center">
               {/* The season drawn in: each tick rising from the art's foot in a wave, left to right (the season's direction). */}
@@ -174,19 +180,25 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
                 animate={{ scaleY: 1, opacity: 1 }}
                 transition={{ duration: T.quick, delay: look === "news" ? 0.2 + i * wave : 0, ease: EASE }}
               >
-                {out && news && out.photo ? (
-                  <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-[2px] bg-secondary">
-                    <ColourShift src={out.photo} mode="drain" to={0} delay={newsAt} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" />
-                    <Draw className="absolute inset-x-0 bottom-0 h-[3px] bg-live" delay={newsAt + 0.45} />
+                {outs.length ? (
+                  // Who left, said as well as shown (the critique: a screen reader heard "Nobody left" and nothing for a boot); two
+                  // the same night share the tile, one above the other, and drain together.
+                  <span role="img" aria-label={`Episode ${n}: ${outs.map((o) => o.name).join(" and ")} left`} className="relative grid aspect-[3/4] w-full overflow-hidden rounded-[2px] bg-secondary" style={{ gridTemplateRows: `repeat(${Math.min(outs.length, 2)}, minmax(0, 1fr))` }}>
+                    {outs.slice(0, 2).map((o) =>
+                      o.photo ? (
+                        <ColourShift key={o.id} src={o.photo} mode="drain" to={0} delay={newsAt} play={news} className="relative min-h-0" imgClassName={outs.length > 1 ? "object-[50%_18%]" : "object-top"} greyClassName="opacity-55" />
+                      ) : (
+                        <span key={o.id} className="min-h-0 bg-secondary" />
+                      )
+                    )}
+                    <Draw className="absolute inset-x-0 bottom-0 h-[3px] bg-live" delay={newsAt + 0.3} play={news} />
                   </span>
-                ) : out ? (
-                  <Photo c={out} gone className="aspect-[3/4] w-full !rounded-[2px] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-live" />
                 ) : (
-                  <span className={`relative grid aspect-[3/4] w-full place-items-center rounded-[2px] ${next ? "bg-white/[.16]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`}>
+                  <span role={n <= mine && !next ? "img" : undefined} aria-label={n <= mine && !next ? `Episode ${n}: nobody left` : undefined} className={`relative grid aspect-[3/4] w-full place-items-center rounded-[2px] ${next ? "bg-white/[.16]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`}>
                     {/* The next episode's lit edge, drawn once the season is in. */}
                     {next && <Draw className="absolute inset-x-0 top-0 h-[2px] bg-white" delay={ticksDone} />}
                     {/* Seen, and nobody left in it (Below Deck most weeks): said, so it never reads as still loading. */}
-                    {n <= mine && !next && <Draw aria-label="Nobody left" className="h-[2px] w-2.5 rounded-[1px] bg-white/70" delay={news ? newsAt : 0} />}
+                    {n <= mine && !next && <Draw className="h-[2px] w-2.5 rounded-[1px] bg-white/70" delay={newsAt} play={news} />}
                   </span>
                 )}
               </m.span>

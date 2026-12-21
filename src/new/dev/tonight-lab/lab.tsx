@@ -65,7 +65,7 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
           // Only the two directions the motion pass chose (A, C); B and D paint as the Impeccable-only pass left them.
           <MotionConfig reducedMotion="user">
             {d === "A" || d === "C" ? (
-              <LookProvider id={`${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
+              <LookProvider key={`${lab.mark}:${lab.stage}`} id={`${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
                 <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
               </LookProvider>
             ) : (

@@ -10,7 +10,7 @@
 // When it plays: only when Tonight has news for you since you last looked (a new mark, a new stage, someone on the couch moved); the
 // 100th look paints settled, as DESIGN.md's "nothing plays on first paint" asks of every ordinary paint. Under reduced motion, nothing
 // moves: one short fade, end states shown. Nothing here waits on a tap: every control is in place and live from the first frame.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { m, useReducedMotion } from "@/components/motion";
 
 /** The signature curve (80% of the motion): fast out, a long soft landing, no overshoot. */
@@ -18,7 +18,9 @@ export const EASE = [0.16, 1, 0.3, 1] as const;
 /** On-screen change (the drain, the bloom): smooth both ends. */
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const;
 /** Three durations (mobile, the skill's 0.8x already applied), and the one slow beat for the news. */
-export const T = { quick: 0.16, standard: 0.28, slow: 0.48, news: 0.9 } as const;
+export const T = { quick: 0.16, standard: 0.28, slow: 0.48, news: 0.6 } as const;
+/** The ambient settle under a news look (the art, the cover photo): the slowest thing on screen, and still a short one. */
+export const AMBIENT = 0.8;
 /** Stagger: the skill's standard cascade less 30% for a phone; a micro cascade for ticks and rows. */
 export const STEP = { standard: 0.06, micro: 0.03 } as const;
 
@@ -27,6 +29,8 @@ export type Look = "news" | "settled" | "reduced";
 
 interface LookState {
   look: Look;
+  /** Only the couch moved since you last looked (your mark and the stage didn't): their faces ride, everything else is settled. */
+  ride: boolean;
   /** Inside a direction the motion pass chose (A, C): the pager's swipe motion plays whatever the first paint did. */
   active: boolean;
   /** The viewer asked for less motion. */
@@ -37,29 +41,28 @@ interface LookState {
   priorPeople: Record<string, number | null>;
 }
 
-const LookContext = createContext<LookState>({ look: "settled", active: false, reduced: false, priorMark: null, priorPeople: {} });
+const LookContext = createContext<LookState>({ look: "settled", ride: false, active: false, reduced: false, priorMark: null, priorPeople: {} });
 export const useLook = () => useContext(LookContext);
 
 /**
  * Decides the look from what you saw last time (kept on the device: a per-viewer convenience, never needed for the page to read
  * right). `?replay=1` plays it as if you'd last looked one episode ago (the recordings), `?look=settled` paints it settled.
+ *
+ * The whole package plays only when your own mark or the stage moved (the critique: a busy couch moving on an episode night would
+ * otherwise replay it on most opens); when only the couch moved, only their faces ride. Decided in the first render, so the page is
+ * never held back for it (no blank frame: off the client it's simply settled); the lab keys the provider on your mark and the stage,
+ * so a new mark decides again.
  */
 export function LookProvider({ id, mark, stage, people, children }: { id: string; mark: number; stage: string; people: Record<string, number | null>; children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const [state, setState] = useState<LookState | null>(null);
-  const latest = useRef(people);
-  useLayoutEffect(() => {
-    latest.current = people;
-  });
-  // Decided once a look (your mark and the stage), before the first paint, so a settled look never flashes a hidden frame; the couch's
-  // marks arriving a moment later don't decide it again.
-  useLayoutEffect(() => {
-    const people = latest.current;
+  const hook = useReducedMotion();
+  const [state] = useState<LookState>(() => {
+    if (typeof window === "undefined") return { look: "settled", ride: false, active: true, reduced: !!hook, priorMark: null, priorPeople: {} };
+    // Read straight from the media query: the hook can answer null on the first render, and the look is decided there.
+    const reduced = !!hook || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const q = new URLSearchParams(location.search);
-    const key = `gys-lab-look:${id}`;
     let prior: { mark: number; stage: string; people: Record<string, number | null> } | null = null;
     try {
-      prior = JSON.parse(localStorage.getItem(key) ?? "null");
+      prior = JSON.parse(localStorage.getItem(`gys-lab-look:${id}`) ?? "null");
     } catch {
       prior = null;
     }
@@ -67,19 +70,19 @@ export function LookProvider({ id, mark, stage, people, children }: { id: string
       const back = (n: number | null) => (n == null ? null : Math.max(0, n - 1));
       prior = { mark: stage === "pre" ? mark : back(mark)!, stage: "", people: Object.fromEntries(Object.entries(people).map(([k, v]) => [k, back(v)])) };
     }
-    const changed = !prior || prior.mark !== mark || prior.stage !== stage || Object.entries(people).some(([k, v]) => prior!.people?.[k] !== v);
-    const look: Look = q.get("look") === "settled" || !changed ? "settled" : reduced ? "reduced" : "news";
-    setState({ look, active: true, reduced: !!reduced, priorMark: prior?.mark ?? null, priorPeople: prior?.people ?? {} });
-  }, [id, mark, stage, reduced]);
+    const settled = q.get("look") === "settled";
+    const moved = !prior || prior.mark !== mark || prior.stage !== stage;
+    const couch = !!prior && Object.entries(people).some(([k, v]) => prior!.people?.[k] !== v);
+    const look: Look = settled || !moved ? "settled" : reduced ? "reduced" : "news";
+    return { look, ride: !settled && !moved && couch && !reduced, active: true, reduced, priorMark: prior?.mark ?? null, priorPeople: prior?.people ?? {} };
+  });
   useEffect(() => {
-    if (!state) return;
     try {
       localStorage.setItem(`gys-lab-look:${id}`, JSON.stringify({ mark, stage, people }));
     } catch {
       // Private window or blocked storage: the next look plays again, which is all that's lost.
     }
-  }, [state, id, mark, stage, people]);
-  if (!state) return null;
+  }, [id, mark, stage, people]);
   return <LookContext.Provider value={state}>{children}</LookContext.Provider>;
 }
 
@@ -170,37 +173,35 @@ export function Ticker({ value, className = "" }: { value: string; className?: s
  * A photo whose colour drains (who left: the weight of a departure, slow and smooth) or blooms (the winner: colour arriving). Two
  * layers, the greyed photo under the full one, and only the top layer's opacity moves. `to` is where the colour settles.
  */
-export function ColourShift({ src, mode, delay = 0, className = "", imgClassName = "", greyClassName = "", to }: { src: string; mode: "drain" | "bloom"; delay?: number; className?: string; imgClassName?: string; greyClassName?: string; to?: number }) {
+export function ColourShift({ src, mode, delay = 0, className = "", imgClassName = "", greyClassName = "", to, play = true }: { src: string; mode: "drain" | "bloom"; delay?: number; className?: string; imgClassName?: string; greyClassName?: string; to?: number; play?: boolean }) {
   const { look } = useLook();
   const end = to ?? (mode === "drain" ? 0.22 : 1);
   const start = mode === "drain" ? 1 : 0;
+  const top = `absolute inset-0 size-full object-cover ${imgClassName}`;
   return (
     <span className={`block ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the cast's own photos */}
       <img src={src} alt="" className={`absolute inset-0 size-full object-cover grayscale ${imgClassName} ${greyClassName}`} />
-      <m.img
-        src={src}
-        alt=""
-        className={`absolute inset-0 size-full object-cover ${imgClassName}`}
-        initial={look === "settled" ? false : { opacity: start }}
-        animate={{ opacity: end }}
-        transition={look === "reduced" ? { duration: 0 } : { duration: T.news, delay, ease: EASE_IN_OUT }}
-      />
+      {look === "news" && play ? (
+        <m.img src={src} alt="" className={top} initial={{ opacity: start }} animate={{ opacity: end }} transition={{ duration: T.news, delay, ease: EASE_IN_OUT }} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
+        <img src={src} alt="" className={top} style={{ opacity: end }} />
+      )}
     </span>
   );
 }
 
 /** A rule drawn out from its left end (a tribe's foot, the red of a departure, the next episode's lit edge). */
-export function Draw({ className = "", delay = 0, style, origin = "left", "aria-label": label }: { className?: string; delay?: number; style?: React.CSSProperties; origin?: "left" | "bottom"; "aria-label"?: string }) {
+export function Draw({ className = "", delay = 0, style, origin = "left", play = true }: { className?: string; delay?: number; style?: React.CSSProperties; origin?: "left" | "bottom"; play?: boolean }) {
   const { look } = useLook();
   const axis = origin === "left" ? "scaleX" : "scaleY";
   return (
     <m.i
-      aria-hidden={label ? undefined : true}
-      aria-label={label}
+      aria-hidden
       className={className}
       style={{ ...style, transformOrigin: origin === "left" ? "0% 50%" : "50% 100%" }}
-      initial={look === "news" ? { [axis]: 0 } : false}
+      initial={look === "news" && play ? { [axis]: 0 } : false}
       animate={{ [axis]: 1 }}
       transition={{ duration: T.standard, delay, ease: EASE }}
     />
@@ -211,7 +212,7 @@ export function Draw({ className = "", delay = 0, style, origin = "left", "aria-
 export function Settle({ children, className = "" }: { children: ReactNode; className?: string }) {
   const { look } = useLook();
   return (
-    <m.div className={className} initial={look === "news" ? { scale: 1.06, opacity: 0.4 } : look === "reduced" ? { opacity: 0.4 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ scale: { duration: 1.4, ease: EASE }, opacity: { duration: T.slow, ease: EASE } }}>
+    <m.div className={className} initial={look === "news" ? { scale: 1.06, opacity: 0.4 } : look === "reduced" ? { opacity: 0.4 } : false} animate={{ scale: 1, opacity: 1 }} transition={{ scale: { duration: AMBIENT, ease: EASE }, opacity: { duration: look === "reduced" ? T.quick : T.slow, ease: EASE } }}>
       {children}
     </m.div>
   );

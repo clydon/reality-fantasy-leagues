@@ -77,7 +77,11 @@ async function film(d, { reduced = false } = {}) {
   const painted = Date.now() - t0;
   // The first paint plays out and holds a beat; then a look down to the pager and a swipe back an episode and forward again.
   await page.waitForTimeout(3300);
-  await page.evaluate(() => document.querySelector("[data-recap-pager]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  // Its section's head and the card's top in view (a tall card centred showed only its foot).
+  await page.evaluate(() => {
+    const el = document.querySelector("[data-recap-pager]");
+    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - 150, behavior: "smooth" });
+  });
   await page.waitForTimeout(1100);
   await swipe(page, -1);
   await page.waitForTimeout(1300);
@@ -120,7 +124,10 @@ async function stills(d) {
   await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(OUT, `${STAGE}-${d}.png`) });
-  await page.evaluate(() => document.querySelector("[data-recap-pager]")?.scrollIntoView({ block: "center" }));
+  await page.evaluate(() => {
+    const el = document.querySelector("[data-recap-pager]");
+    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - 150 });
+  });
   await page.waitForTimeout(700);
   await page.screenshot({ path: path.join(OUT, `${STAGE}-${d}-pager.png`) });
   await b.close();

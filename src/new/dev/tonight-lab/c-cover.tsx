@@ -10,7 +10,7 @@ import { countdown, nth, whereWords, type Lab, type LabCast } from "./data";
 import { RecapPager } from "./recap-pager";
 import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, RollWords, Tag, WatchRow } from "./parts";
 import { m } from "@/components/motion";
-import { ColourShift, Draw, EASE, Enter, Rise, STEP, T, Ticker, useLook } from "./motion";
+import { AMBIENT, ColourShift, Draw, EASE, Enter, Rise, STEP, T, Ticker, useLook } from "./motion";
 
 // The cover's one line of display type: past the scale's 48px title on purpose (a proposal; were it chosen, it becomes a named step).
 const COVER = { fontSize: 76, lineHeight: 0.84 } as const;
@@ -25,10 +25,14 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
   // itself, its headline over the show's art. The finale's finalists and winner never read as gone (the winner's cover is her own).
   const outs = (last?.out ?? []).filter((c) => c.knocked);
   const rest = where.next && where.when ? `${where.next} · ${where.when}` : where.next;
+  // The answer on every cover is the door to Where you are (the critique: after an episode it was plain text, so a wrong mark had no
+  // way back exactly when it mattered), its number rolling; what's next is its own line under it, no longer one run-on line.
   const answer = (
     <>
-      <RollWords text={where.watched} delay={0.6} />
-      {rest ? ` · ${rest}` : ""}
+      <MarkDoor show={show} className="pointer-events-auto mt-2 text-white">
+        <RollWords text={where.watched} delay={0.6} />
+      </MarkDoor>
+      {rest && <p className="type-small text-white/80">{rest}</p>}
     </>
   );
   return (
@@ -67,8 +71,10 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
           name={lab.winner.name}
           line={
             <>
-              {`${lab.show.name} ${lab.show.season} · outlasted ${lab.cast.length - 1} · `}
-              <RollWords text={where.watched} delay={0.6} />
+              <p className="mt-2.5 type-row text-white/85">{`${lab.show.name} ${lab.show.season} · outlasted ${lab.cast.length - 1}`}</p>
+              <MarkDoor show={show} className="pointer-events-auto text-white/85">
+                <RollWords text={where.watched} delay={0.6} />
+              </MarkDoor>
             </>
           }
           onOpen={() => open(lab.winner!.name)}
@@ -92,7 +98,7 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
               </h1>
             </Enter>
             <Enter delay={0.34} y={8}>
-              <p className="mt-3 type-row text-white/85">{answer}</p>
+              {answer}
             </Enter>
           </div>
         </ArtField>
@@ -130,7 +136,7 @@ function Portrait({ c, tag, name, line, onOpen, shift }: { c: LabCast | NonNulla
       <button type="button" onClick={onOpen} aria-label={`${name}: open`} className="absolute inset-0 -z-[2] block overflow-hidden">
         {c.photo && (
           <CoverPhoto>
-            <ColourShift src={c.photo} mode={shift} delay={shift === "drain" ? 0.7 : 0.45} to={shift === "drain" ? 0.28 : 1} className="relative size-full" imgClassName="object-[50%_20%]" />
+            <ColourShift src={c.photo} mode={shift} delay={shift === "drain" ? 0.6 : 0.4} to={shift === "drain" ? 0.16 : 1} className="relative size-full" imgClassName="object-[50%_20%]" />
           </CoverPhoto>
         )}
       </button>
@@ -146,7 +152,7 @@ function Portrait({ c, tag, name, line, onOpen, shift }: { c: LabCast | NonNulla
           {b.length > 0 && <Rise delay={0.18 + STEP.standard}>{b.join(" ")}</Rise>}
         </h1>
         <Enter delay={0.42} y={8}>
-          <p className="mt-2.5 type-row text-white/85">{line}</p>
+          {line}
         </Enter>
       </div>
     </div>
@@ -161,7 +167,7 @@ function CoverPhoto({ children, delay = 0 }: { children: React.ReactNode; delay?
       className="block size-full"
       initial={look === "news" ? { scale: 1.08, opacity: 0 } : look === "reduced" ? { opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ scale: { duration: 1.4, delay, ease: EASE }, opacity: { duration: look === "reduced" ? T.quick : T.standard, delay, ease: EASE } }}
+      transition={{ scale: { duration: AMBIENT, delay, ease: EASE }, opacity: { duration: look === "reduced" ? T.quick : T.standard, delay, ease: EASE } }}
     >
       {children}
     </m.span>
@@ -177,7 +183,7 @@ function Pair({ outs, n, line, open }: { outs: NonNullable<NonNullable<Lab["last
           <button key={c.id} type="button" onClick={() => open(c.name)} aria-label={`${c.name}: open`} className="relative block overflow-hidden">
             {c.photo && (
               <CoverPhoto delay={i * 0.12}>
-                <ColourShift src={c.photo} mode="drain" delay={0.75} to={0.28} className="relative size-full" imgClassName="object-[50%_20%]" />
+                <ColourShift src={c.photo} mode="drain" delay={0.6} to={0.16} className="relative size-full" imgClassName="object-[50%_20%]" />
               </CoverPhoto>
             )}
           </button>
@@ -189,15 +195,18 @@ function Pair({ outs, n, line, open }: { outs: NonNullable<NonNullable<Lab["last
         <Enter delay={0.12} x={-24}>
           <Tag tone="live">{`Out · Episode ${n} · ${outs.length} gone`}</Tag>
         </Enter>
-        <h1 className="type-title mt-2.5" style={{ fontSize: outs.length > 2 ? 40 : 52, lineHeight: 0.9 }}>
+        <h1 className="type-title mt-2.5" style={{ ...COVER, fontSize: outs.length > 2 ? 52 : COVER.fontSize }}>
           {outs.map((c, i) => (
             <Rise key={c.id} delay={0.18 + i * STEP.standard}>
-              {c.name}
+              {c.name.split(" ")[0]}
             </Rise>
           ))}
         </h1>
+        <Enter delay={0.3} y={6}>
+          <p className="mt-1.5 type-row text-white/85">{outs.map((c) => c.name).join(" and ")}</p>
+        </Enter>
         <Enter delay={0.42} y={8}>
-          <p className="mt-2.5 type-row text-white/85">{line}</p>
+          {line}
         </Enter>
       </div>
     </div>
