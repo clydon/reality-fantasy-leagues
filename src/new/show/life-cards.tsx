@@ -14,6 +14,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
+import { playoffRun } from "@/lib/game/playoff-runs";
 import { epName } from "@/lib/game/show-words";
 import { firstName, type GlanceM } from "@/lib/game/glance";
 import { lockTime } from "../clock";
@@ -156,6 +157,13 @@ function Inline({ c }: { c: { name: string; photo: string | null; tribe?: { colo
   );
 }
 
+/** The seats that can still win a game you're out of, best first: a head to head's still in the bracket, else whoever isn't cut or out
+ *  of lives. A team two people share is one seat already (the table's). */
+export function stillPlaying(wg: Pick<GameView, "table" | "matchups">): GameView["table"] {
+  const po = wg.matchups?.playoffs ?? null;
+  return wg.table.filter((r) => !r.you && (po?.seeds ? playoffRun(po, r.side?.id ?? r.playerId)?.how === "in" : r.outAt == null && r.lives !== 0));
+}
+
 /** What the finale hangs on: your people still in (a team, a lineup's roster), a pool's finale pick; a watcher, the cast still in (the
  *  plate already says who leads). No finale scenarios reach the page yet (BACKLOG 576 (i)): never a guess at who wins. */
 export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
@@ -164,6 +172,9 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
   const castOf = (id: string) => wg.cast.find((c) => c.id === id) ?? null;
   let label: string;
   let faces: GameView["cast"] = [];
+  // Someone who can't score any more (lane 7 part 12): who's still playing for it, never "Still in for you" over people whose points
+  // can't move them. A head to head's final names its two.
+  const rivals = wg.done ? stillPlaying(wg) : [];
   // A watcher, or a game that holds nobody (questions, calls, bets: lane 5's end, "None of yours are still in" on Long Game and Bank
   // Night): who's still in.
   if (!gl.you || (wg.page.get === "none" && !wg.lineup && !wg.pick)) {
@@ -190,23 +201,40 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
   // Your season call once it's made (lane 3 part 2, season-calls C): "Your winner: Linnea · still in". A call not made yet is the
   // move (Tonight, the strip, the Games row, the page's panel), never said twice here.
   const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!gl.you);
-  const call = (q.data?.questions ?? []).find((x) => x.asked === "once" && (x.settle as { take?: string } | undefined)?.take === "winner" && (x.pick ?? 1) === 1 && x.verdict?.state !== "known");
+  const call = rivals.length ? undefined : (q.data?.questions ?? []).find((x) => x.asked === "once" && (x.settle as { take?: string } | undefined)?.take === "winner" && (x.pick ?? 1) === 1 && x.verdict?.state !== "known");
   const called = call ? castOf(([] as unknown[]).concat(call.mine).find((a): a is string => typeof a === "string") ?? "") : null;
   return (
     <section data-life-card="finale" className={PANEL}>
       <h2 className={HEAD}>
         Finale · {epName(show.words, last, "long")}
         {times > 1 && <span className="text-muted-foreground"> · counts {times === 2 ? "double" : `×${times}`}</span>}
+        {/* When it airs, for someone with no lock left to say it (lane 7 part 12). */}
+        {rivals.length > 0 && show.upNext?.number === last && show.upNext.airAt && <span className="text-muted-foreground"> · {lockTime(Date.parse(show.upNext.airAt))}</span>}
       </h2>
       <div data-life-finale className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
-        <span>
-          {label}
-          {shown.length ? ":" : ""}
-        </span>
-        {shown.map((c) => (
-          <Inline key={c.id} c={c} />
-        ))}
-        {faces.length > shown.length && <span className="text-row text-muted-foreground">and {faces.length - shown.length} more</span>}
+        {rivals.length > 0 ? (
+          <>
+            <span>{wg.done === "playoffs" ? "Playing for it:" : "Still in:"}</span>
+            {rivals.slice(0, 4).map((r) => (
+              <span key={r.playerId} data-life-rival={r.playerId} className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle font-semibold">
+                <PersonTile id={r.userId ?? r.playerId} name={r.name} size={28} />
+                {firstName(r.name)}
+              </span>
+            ))}
+            {rivals.length > 4 && <span className="text-row text-muted-foreground">and {rivals.length - 4} more</span>}
+          </>
+        ) : (
+          <>
+            <span>
+              {label}
+              {shown.length ? ":" : ""}
+            </span>
+            {shown.map((c) => (
+              <Inline key={c.id} c={c} />
+            ))}
+          </>
+        )}
+        {!rivals.length && faces.length > shown.length && <span className="text-row text-muted-foreground">and {faces.length - shown.length} more</span>}
       </div>
       {called && (
         <div data-life-call className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5 text-body">

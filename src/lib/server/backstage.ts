@@ -1,4 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import { askedToReplace } from "@/lib/game/seat-done.js";
 import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
@@ -766,13 +767,13 @@ function waiverJob(s: LeagueState, seen: number | null): { id: "waivers"; episod
   if (cur && cur.phase === "open") {
     if (seen !== null && cur.episode > seen) return null;
     const due = cur.processAt ? Date.parse(cur.processAt) : null;
-    const owed = people.filter((id: string) => W.replacementsOwed(view, id, cur).count > 0);
+    const owed = people.filter((id: string) => askedToReplace(view, id, cur).count > 0);
     const picked = owed.filter((id: string) => (cur.claimsIn ?? []).includes(id)).length;
     if (due === null || due - Date.now() > 24 * 3600_000 || picked >= owed.length) return null;
     return { id: "waivers", episode: cur.episode, waivers: { kind: "closing", due: cur.processAt ?? null, picked, of: owed.length, short: owed.length - picked } };
   }
   const c = W.config(view);
   if (c.waiverWindows.schedule !== "manual") return null;
-  const short = people.filter((id: string) => W.replacementsOwed(view, id, { window: true } as unknown as Parameters<typeof W.replacementsOwed>[2]).count > 0).length;
+  const short = people.filter((id: string) => askedToReplace(view, id, { window: true } as unknown as Parameters<typeof W.replacementsOwed>[2]).count > 0).length;
   return short ? { id: "waivers", episode: 0, waivers: { kind: "short", due: null, picked: 0, of: people.length, short } } : null;
 }

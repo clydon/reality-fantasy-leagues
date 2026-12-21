@@ -1,6 +1,7 @@
 import { calledOf } from "@/lib/game/cast-name.js";
 import { momentName } from "@/lib/game/moment-names";
 import StateLogic from "@/lib/game/state-logic.js";
+import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
@@ -258,6 +259,8 @@ export interface GameQuestions {
   /** Step A11 part 2b: in a game that knocks players out, the last episode that counted for you once you're out (as far as you've
    *  seen), else null: you answer nothing more. */
   out: number | null;
+  /** You can't score any more, as far as you've seen (seat-done.js: a head to head's playoffs too): its sheet is no move. */
+  done: SeatDone | null;
   /** Where the game ended early (a race won, one left; step A11 part 3: a co-op game's last life lost; part 4b: head to head's
    *  final played), as far as you've seen, else null: nothing after it is asked. */
   ended: number | null;
@@ -938,6 +941,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     mark: h.mark,
     untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
+    done: seatDone(view, me),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
@@ -1281,7 +1285,7 @@ const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"]
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
-  if (g.out !== null) return null;
+  if (g.out !== null || g.done) return null;
   // Round e3b: a bank's bets are one move, every bet optional (the ticket a way to bet, never owed): due until a stake is placed, set
   // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked. Round e3b: unless a bet can still
   // take a stake (an empty bank with bonus bets still has them to place: the read's own room for each bet says so).

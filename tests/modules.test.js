@@ -124,15 +124,15 @@ test("head to head in names: a bye, the playoffs, out of them, and the last game
   const semi = M.matchOf({ next: { episode: 12, round: 1, opponent: "j", stand: null }, last: { episode: 11, round: null, opponent: "r", points: 10, against: 7, result: "win" }, playoffs: { rounds: 2, seeds: ["j", "a", "r", "x"], champion: null } }, "a", nm);
   assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: semi }).line, "Semifinal · Jordan next");
   assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: semi }).fact, "Semifinal · Jordan next");
-  // A playoff tie goes to the better seed: said as the tiebreak, never "by 0".
-  const seed = M.matchOf({ next: null, last: { episode: 12, round: 1, opponent: "j", points: 6, against: 6, result: "loss" }, playoffs: { rounds: 2, seeds: ["j", "a"], champion: null } }, "a", nm);
-  assert.equal(M.matchLastWords(seed), "Semifinal · you lost to Jordan on the tiebreak");
-  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: seed }).fact, "Lost to Jordan on the tiebreak"); // beside its "Out" chip, within the row's room
+  // A playoff tie goes to the better seed: said as that, never "by 0".
+  const seed = M.matchOf({ next: null, last: { episode: 12, round: 1, opponent: "j", points: 6, against: 6, result: "loss" }, playoffs: { rounds: 2, seeds: ["j", "a"], champion: null, bracket: [{ played: true, games: [{ a: "j", b: "a", aPoints: 6, bPoints: 6, winner: "j" }] }] } }, "a", nm);
+  assert.equal(M.matchLastWords(seed), "Semifinal · you lost to Jordan on the better season");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: seed }).fact, "Out in the semifinal"); // how far they went (lane 7 part 12); the slide and Matchup keep who beat them
   assert.equal(M.matchLastWords(semi), "You beat Riley by 3");
   // Not seeded, or beaten in the bracket: out of the playoffs.
   const unseeded = M.matchOf({ next: null, last: { episode: 11, round: null, opponent: "r", points: 7, against: 7, result: "tie" }, playoffs: { rounds: 2, seeds: ["j", "r", "x", "y"], champion: null } }, "a", nm);
   assert.equal(unseeded.out, true);
-  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: unseeded }).line, "Out of the playoffs");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: unseeded }).line, "Missed the playoffs");
   assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: unseeded }).chip, "Out");
   assert.equal(M.matchLastWords(unseeded), "You and Riley tied");
   const beaten = M.matchOf({ next: null, last: { episode: 12, round: 1, opponent: "j", points: 4, against: 8, result: "loss" }, playoffs: { rounds: 2, seeds: ["j", "a", "r", "x"], champion: null } }, "a", nm);
@@ -202,6 +202,13 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
   assert.equal(M.endHowOf({ lead: "race", seats: at([[1, 51], [2, 44]]), raceTo: 50 }), "reached 50 first");
   assert.equal(M.endHowOf({ lead: "still-in", seats: at([[1, 9, 2], [2, 9, 0]]) }), "won with 2 lives left");
   assert.equal(M.endHowOf({ lead: "head-to-head", seats: at([[1, 3], [2, 2]]) }), null);
+  // Lane 7 part 12: a pool's run, the gap between couch teams, the couch's lives.
+  assert.equal(M.endHowOf({ lead: "streak", seats: at([[1, 13], [2, 9]]) }), "won with 13 right in a row");
+  assert.equal(M.endHowOf({ lead: "points-race", unit: "bank", seats: at([[1, 1839], [2, 1004]]) }), "won by 835 in the bank");
+  const sides = [[1, "b", 40], [1, "b", 40], [3, "a", 34]].map(([place, id, points]) => ({ place, value: 9, side: { id, points } }));
+  assert.equal(M.endHowOf({ lead: "teams", seats: sides }), "won by 6 points");
+  assert.equal(M.endHowOf({ lead: "co-op", seats: [], coop: { lives: 1, result: "won" } }), "won with 1 life left");
+  assert.equal(M.endHowOf({ lead: "co-op", seats: [], coop: { lives: 0, result: "lost" } }), null);
   assert.equal(M.endHowOf({ lead: "points-race", seats: at([[1, 30], [1, 30]]) }), null);
   assert.equal(M.lifeWords({ life: "end", game: "G", winners: ["Jordan"], you: { place: 2, tied: false, won: false }, how: "won by 4 points" }).line, "Jordan won by 4 points · you were 2nd");
   assert.equal(M.lifeWords({ life: "archived", game: "G", winners: ["You"], you: { place: 1, tied: false, won: true }, how: "reached 50 first", ended: 10 }).line, "Ended Ep 10 · you reached 50 first");
@@ -216,10 +223,26 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
 });
 
 test("a game's end leads its push with the news, the game named once (l1-views-shape.md §5)", () => {
-  assert.deepEqual(M.endNotice("Lineup League", ["You"], { place: 1, tied: false, won: true }), { title: "You won Lineup League", body: "Final results" });
-  assert.deepEqual(M.endNotice("Pool Party", ["You", "Riley"], { place: 1, tied: true, won: true }), { title: "You and Riley tied", body: "for 1st in Pool Party · final results" });
-  assert.deepEqual(M.endNotice("Lineup League", ["Riley Chen"], { place: 2, tied: false, won: false }), { title: "Riley won Lineup League", body: "You were 2nd · final results" });
-  assert.deepEqual(M.endNotice("Couch Cup", ["Riley", "Sam"], { place: 3, tied: true, won: false }), { title: "Riley and Sam tied in Couch Cup", body: "You were tied 3rd · final results" });
+  // Lane 7 part 12: who won and the game, then how (Home's words, "won" said once) and your finish.
+  const say = (game, x) => Object.values(M.endNotice(game, x));
+  const won = { place: 1, tied: false, won: true };
+  const at = (place, tied = false) => ({ place, tied, won: false });
+  assert.deepEqual(say("Lineup League", { winners: ["Riley Chen"], you: at(3), how: "won by 8 points" }), ["Riley won Lineup League", "By 8 points · you were 3rd"]);
+  assert.deepEqual(say("The Market", { winners: ["You"], you: won, how: "won by $48", second: "Alex P" }), ["You won The Market", "By $48 · Alex was 2nd"]);
+  assert.deepEqual(say("Race to 50", { winners: ["Alex"], you: at(3), how: "reached 50 first" }), ["Alex won Race to 50", "Reached 50 first · you were 3rd"]);
+  assert.deepEqual(say("Rivals", { winners: ["Alex"], you: at(4), how: "won the final" }), ["Alex won Rivals", "Won the final · you were 4th"]);
+  assert.deepEqual(say("Nine Lives", { winners: ["Alex"], you: at(2, true), how: "won with 1 life left" }), ["Alex won Nine Lives", "With 1 life left · you were tied 2nd"]);
+  assert.deepEqual(say("Guillotine", { winners: ["Alex"], you: at(3), how: "won · last one standing" }), ["Alex won Guillotine", "Last one standing · you were 3rd"]);
+  assert.deepEqual(say("Rivals", { winners: ["Alex"], you: at(4) }), ["Alex won Rivals", "You were 4th"]);
+  assert.deepEqual(say("Couch Cup", { winners: ["You"], you: won }), ["You won Couch Cup", "It's over"]);
+  assert.deepEqual(say("Pool Party", { winners: ["Riley", "You"], you: { ...won, tied: true } }), ["You and Riley tied", "For 1st in Pool Party"]);
+  assert.deepEqual(say("Couch Cup", { winners: ["Riley", "Sam"], you: at(3, true) }), ["Riley and Sam tied in Couch Cup", "For 1st · you were tied 3rd"]);
+  // Won together: the team, the couch.
+  const teams = [["Jordan", 1, "b"], ["Sam", 1, "b"], ["Alex", 2, "a"], ["Riley", 2, "a"]].map(([name, place, side]) => ({ name, place, side, you: name === "Riley" }));
+  assert.deepEqual(say("Tribe Lineup", { winners: ["Jordan", "Sam"], you: at(2), teams, how: "won by 6 points" }), ["Jordan and Sam won Tribe Lineup", "By 6 points · your team was 2nd"]);
+  assert.deepEqual(say("Tribe Lineup", { winners: ["Jordan", "You"], you: won, teams: teams.map((t) => ({ ...t, you: t.name === "Sam" })), how: "won by 6 points" }), ["Your team won Tribe Lineup", "By 6 points"]);
+  assert.deepEqual(say("Together", { winners: ["You", "Riley"], you: won, coop: { result: "won" }, how: "won with 1 life left" }), ["The couch won Together", "With 1 life left"]);
+  assert.deepEqual(say("Together", { winners: [], you: null, coop: { result: "lost" } }), ["The couch lost Together", "No lives left"]);
   assert.equal(M.leadOfFlags({ matchups: true }), "head-to-head");
   assert.equal(M.leadOfFlags({ pool: true }), "streak");
   assert.equal(M.leadOfFlags({}), "points-race");
@@ -259,6 +282,7 @@ test("someone joining a game, as the bell says it: first names, no full stop (re
 
 test("a game won together says so at its end (togetherWords: the watch along, Home and the slide)", () => {
   assert.equal(M.togetherWords({ coop: { result: "won" } }), "The couch won");
+  assert.equal(M.togetherWords({ how: "won with 1 life left", coop: { result: "won" } }), "The couch won with 1 life left");
   assert.equal(M.togetherWords({ coop: { result: "lost" } }), "The couch lost");
   const teams = [
     { name: "Jordan", place: 1, side: "t1", you: false },

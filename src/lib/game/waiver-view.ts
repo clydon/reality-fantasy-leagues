@@ -1,5 +1,6 @@
 import type { LeagueState, WaiverPair, WaiverPeriod, WaiverResult } from "./types";
 import StateLogic from "./state-logic.js";
+import { askedToReplace, seatDone, type SeatDone } from "./seat-done.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
 import { phaseWord, ruleAnswers, waiversAhead } from "@/components/waivers/waivers-words";
@@ -57,6 +58,8 @@ export interface WaiverRunView {
 
 export interface WaiverWeek extends GameRefIn {
   playerId: string;
+  /** You can't score any more, as far as you've seen (seat-done.js): nothing here is asked of you, and a claim would count for nothing. */
+  done: SeatDone | null;
   /** Shared ownership: anyone can have the same castaway, so no order and no backups. */
   shared: boolean;
   /** The week's episode isn't revealed yet: reveal it first (nothing here says who left). */
@@ -301,11 +304,12 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   if (!W.enabled(view) && !week) return null;
   const faces = new Map(castOf(view).map((c) => [c.id, c]));
   const shared = view.settings.ownershipMode === "shared";
-  const inRotation = W.rotation(view).includes(playerId);
+  const done = seatDone(view, playerId);
+  const inRotation = W.rotation(view).includes(playerId) && !done;
   const hidden = !!current?.hidden || !!ahead;
   const live = !!current && !hidden && inRotation;
-  const stage: WaiverWeek["stage"] = !current || hidden ? "none" : current.phase === "open" ? "open" : "processed";
-  const owed = live ? W.replacementsOwed(view, playerId, current) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
+  const stage: WaiverWeek["stage"] = !current || hidden || done ? "none" : current.phase === "open" ? "open" : "processed";
+  const owed = live ? askedToReplace(view, playerId, current) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
   const mine = view.castaways.filter((c) => c.ownerIds.includes(playerId));
   const team = [...mine.filter((c) => c.status !== "eliminated"), ...mine.filter((c) => c.status === "eliminated")]
     .map((c) => faceOf(view, faces.get(c.id), scored))
@@ -409,13 +413,14 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   return {
     ...game,
     playerId,
+    done,
     shared,
     window,
     missedWindow,
     nextWindow,
     over,
     season,
-    revealFirst: hidden ? week!.episode : null,
+    revealFirst: hidden && !done ? week!.episode : null,
     closes: open ? (week!.hold ? week!.closesAt : week!.processAt) || null : null,
     soFar,
     spotsRule: W.fillsSpots(view, week),

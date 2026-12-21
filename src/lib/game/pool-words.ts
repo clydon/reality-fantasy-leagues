@@ -89,9 +89,10 @@ export function headerWords(s: PoolSeat, of: number, place: string | null, alone
 }
 
 /** A pool with lives, where you stand by lives (lane 4, l4-shape.md A8): "Tied 1st with Sam" and the gap to the nearest seat by lives,
- *  "1 life ahead of Riley" (or "1 life behind Sam"); out, "Out Ep 8". `seats` in last-one-standing order, `rank` yours ("T1"). */
+ *  "1 life ahead of Riley" (or "1 life behind Sam"); out, "Out in Ep 8" and your place, as a head to head's plate says it (lane 7 part
+ *  12). `seats` in last-one-standing order, `rank` yours ("T1"). */
 export function livesWords(me: PoolSeat, seats: PoolSeat[], rank: string, rankOf?: (playerId: string) => string | undefined): { bold: string; rest: string } {
-  if (me.out != null) return { bold: standingWords(me), rest: "" };
+  if (me.out != null) return { bold: `Out in Ep ${me.out}`, rest: placeWords(rank).toLowerCase() };
   // Tied with whoever shares your place (lane 4, part 3: sam's plate named Alex, whom points put 1st), else your lives.
   const tied = seats.filter((x) => x.playerId !== me.playerId && x.out == null && x.lives === me.lives && (!rankOf || rankOf(x.playerId) === rank));
   const place = placeWords(rank);

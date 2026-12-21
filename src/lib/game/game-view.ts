@@ -3,6 +3,7 @@ import { categoriesOf, type CategoriesView } from "../sports/categories-view";
 import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
+import { seatDone, type SeatDone } from "./seat-done.js";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
@@ -388,6 +389,9 @@ export interface GameView extends GameRefIn {
   draftShut?: { at: string; mine: number; of: number; made: number } | null;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
+  /** Your seat can't score any more, as far as you've seen (seat-done.js): the page asks it for nothing and says how its season went.
+   *  Absent while it can, and on a read kept from before it. */
+  done?: SeatDone;
   /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
    *  the user 2026-12-09): not over yet (no champion), who leads, and who still has which episodes to play. Null otherwise. */
   waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
@@ -661,6 +665,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     last,
     early: earlyOf(view),
     over,
+    ...((d) => (d ? { done: d } : {}))(seat ? seatDone(view, me) : null),
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),

@@ -7,6 +7,7 @@ import { useGameSettingsPage } from "../backstage/game-settings";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
+import { LEVEL_WORDS } from "@/lib/game/playoff-runs";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, playsOf, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
@@ -644,9 +645,9 @@ function exitOf(wg: GameView, gl: GlanceM): string {
         const them = g.a === you.playerId ? g.b : g.a;
         const mine = g.a === you.playerId ? g.aPoints : g.bPoints;
         const theirs = g.a === you.playerId ? g.bPoints : g.aPoints;
-        return `${bestRec}out in the ${ri === po.bracket.length - 1 ? "final" : "semifinal"} to ${name(them)}, ${num(mine ?? 0)} to ${num(theirs ?? 0)}`.replace(/^./, (c) => c.toUpperCase());
+        return `${bestRec}${ri === po.bracket.length - 1 ? "lost the final" : "out in the semifinal"} to ${name(them)}, ${num(mine ?? 0)} to ${num(theirs ?? 0)}${mine === theirs ? ` · ${name(them)} had the ${LEVEL_WORDS}` : ""}`.replace(/^./, (c) => c.toUpperCase());
       }
-  return "Champion";
+  return "Won the final";
 }
 
 /** The season's best, three at most: the best night, the best call (the season picks settled), who carried the winner. */

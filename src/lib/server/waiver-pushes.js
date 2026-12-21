@@ -20,6 +20,8 @@ const { waiversHref } = require("../game/action-items.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { seatDone } = require("../game/seat-done.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { sendPush } = require("./push-core.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { windowLine } = require("../game/waiver-words.js");
@@ -101,7 +103,8 @@ async function leagueName(db, leagueId) {
  * their mark (results-seen.ts), Infinity when they see results as they come (Account settings), -1 when
  * they've no mark yet (never opened the league since spoiler protection: treated as not revealed, the
  * safe way round). A late joiner always goes by their mark. Computer players and seats with no
- * account have nobody to tell.
+ * account have nobody to tell. `done`: they can't score any more, as far as they've seen (seat-done.js), so no push asks them for a
+ * claim or offers a swap; a claim they'd put in anyway still says how it went.
  */
 async function members(db, leagueId, state) {
   const { rows } = await db.query(
@@ -121,7 +124,8 @@ async function members(db, leagueId, state) {
     .map((r) => {
       const late = StateLogic.GhostLogic.lateJoinOf(state, r.player_id);
       const mark = Number.isInteger(r.results_seen_through) ? r.results_seen_through : -1;
-      return { userId: r.user_id, playerId: r.player_id, seen: r.immediate && !late ? Infinity : mark, tz: r.tz || null };
+      const seen = r.immediate && !late ? Infinity : mark;
+      return { userId: r.user_id, playerId: r.player_id, seen, tz: r.tz || null, done: !!seatDone(state, r.player_id, seen) };
     });
 }
 
@@ -165,6 +169,7 @@ function processedMessages(state, period, name, people, label = null) {
   // day to everyone ("waivers ran", "reveal first") would be noise.
   const daily = !!period.day;
   for (const m of people) {
+    if (m.done && !period.run.results.some((r) => r.playerId === m.playerId && (r.outcome === "got" || r.outcome === "missed"))) continue;
     if (m.seen < n) {
       if (daily) continue;
       out.push({ userId: m.userId, message: { title: `${name} waivers ran`, body: `${at} · Reveal Ep ${n} to see every move`, url: base, run: false } });
@@ -173,7 +178,7 @@ function processedMessages(state, period, name, people, label = null) {
     const mine = period.run.results.filter((r) => r.playerId === m.playerId);
     const got = mine.filter((r) => r.outcome === "got" && r.castawayId);
     const missed = mine.some((r) => r.outcome === "missed");
-    const owed = W.replacementsOwed(state, m.playerId, period).count;
+    const owed = m.done ? 0 : W.replacementsOwed(state, m.playerId, period).count;
     const until = `Ep ${n + 1} ${period.closesAt ? "airs" : "is in"}`;
     const fill = W.freeAgencyOn(state)
       ? `Choose from free agency before ${until}`
@@ -241,6 +246,7 @@ async function remindWaivers(db, league, now, opts = {}) {
   const season = await seasonOf(db, state);
   let sent = 0;
   for (const m of await members(db, league.id, state)) {
+    if (m.done) continue;
     let kind;
     let title;
     let body;
@@ -299,7 +305,7 @@ async function nudgeMessage(db, leagueId, state, playerId, byName) {
   const p = W.current(state);
   if (!p) return null;
   const m = (await members(db, leagueId, state)).filter((x) => x.playerId === playerId);
-  if (!m.length) return null;
+  if (!m.length || m.every((x) => x.done)) return null;
   const [name, season] = await Promise.all([leagueName(db, leagueId), seasonOf(db, state)]);
   const tz = m[0].tz || season.tz;
   const n = p.episode;
@@ -359,6 +365,7 @@ function windowMessages(state, before, period, name, people, trimmed, tz, opts =
   const out = [];
   for (const m of people) {
     if (opts.actorUserId && m.userId === opts.actorUserId) continue;
+    if (m.done && !cut.has(m.playerId)) continue;
     let title;
     let body;
     if (on && cut.has(m.playerId)) {

@@ -782,11 +782,13 @@ async function notices(pool, world) {
     const a = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345" });
     const r = await a.call("POST", `/api/seasons/${world.seasonId}/reveal`, { episode: n, couch: world.couchId });
     if (r.status !== 200) throw new Error(`${who}'s reveal of Ep ${n}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+    // Their lines are read after the answer, with everyone's marks: the next person isn't put back an episode while they are.
+    await new Promise((ok) => setTimeout(ok, 6000));
   }
   // The notices are written after the answer (next/server's after): give them a moment.
   await new Promise((ok) => setTimeout(ok, 3000));
   const { rows } = await pool.query(
-    `SELECT u.username, n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE u.id = ANY($1::text[]) AND n.created_at > now() - interval '2 minutes' ORDER BY u.username`,
+    `SELECT u.username, n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE u.id = ANY($1::text[]) AND n.created_at > now() - interval '3 minutes' ORDER BY u.username, n.created_at DESC`,
     [Object.values(world.users)]
   ).catch(() => ({ rows: [] }));
   return rows;

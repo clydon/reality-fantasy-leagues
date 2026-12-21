@@ -5,6 +5,7 @@ import type { RowPick } from "./game-plays";
 import type { GameView, TableRow } from "./game-view";
 import { pickAsk, pickSet } from "./move-words";
 import { matchOf } from "./match-words";
+import { runWords } from "./playoff-runs";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
 // game-page-league.md). Every game the engine makes resolves to a main block (game-page/grammar.ts mainOf); GLANCE says, per main
@@ -363,7 +364,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   }
   if (facts.raceTo) lines.push({ kind: "finish", at: facts.raceTo, label: `First to ${num(facts.raceTo)}` });
   const po = g.matchups?.playoffs ?? null;
-  if (page.rank === "matchups" && po && field.length > po.teams) lines.push({ kind: "playoffs", after: po.teams, label: `Top ${po.teams} make the playoffs` });
+  if (page.rank === "matchups" && po && field.length > po.teams) lines.push({ kind: "playoffs", after: po.teams, label: po.seeds?.length ? "Missed the playoffs" : `Top ${po.teams} make the playoffs` });
 
   // ---- the standing line: the nearest goal, in the game's own words ----
   let standing = "";
@@ -446,7 +447,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     // Lane 2 (l2-shape.md §D): the place (or the playoffs' round) and who's next in words; the record in words is the plate's second
     // part, never "0–2–2". Out of the playoffs says so alone.
     const m = matchOf(g.matchups, you.playerId, (id) => field.find((p) => p.playerId === id)?.first ?? "Someone");
-    standing = m?.out ? "Out of the playoffs" : (m?.round ?? ord(you.place));
+    standing = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : (m?.round ?? ord(you.place));
     goal = m?.out ? "" : m?.next ? `${m.next} next` : m?.bye ? `you sit out Ep ${m.bye}` : "";
   } else if (design.goal === "streak") {
     const best = Math.max(...field.map((p) => p.value));
@@ -517,7 +518,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     last.tone = lost ? "down" : "up";
   }
 
-  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
+  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, standing, goal, last, now: calm(nowOf(g, design, you, watcher, ctx), g), through: g.through, watcher, amount, unit };
 }
 
 /** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
@@ -530,6 +531,9 @@ export function bestWords(best: number | null | undefined, week: { episode: numb
   if (!who.length) return { line: `Ep ${week.episode}: none of yours scored`, sub: "" };
   return { line: `Ep ${week.episode}: your ${n} scored ${num(pts)} ${Math.abs(pts) === 1 ? "point" : "points"}`, sub: `${who.length <= 2 ? who.join(" and ") : `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`} counted` };
 }
+
+/** Someone who can't score any more is asked for nothing (GameView.done, seat-done.js): a move that would be due is only open. */
+const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? { ...now, state: "none", title: "Nothing to set", sub: "" } : now);
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {

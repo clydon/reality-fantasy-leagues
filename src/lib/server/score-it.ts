@@ -1,3 +1,4 @@
+import { markOf } from "@/lib/game/moment-mark";
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
@@ -19,6 +20,8 @@ export interface ScoreIt {
   shapes: EntryShapes;
   /** Each moment's words by its own id and by the season's event id (a result names the latter); each way out's by its words. */
   labels: Record<string, string>;
+  /** Each moment's mark under a small face, by the same ids (moment-mark.ts: "Idol", "Journey", "Apologized"). */
+  marks?: Record<string, string>;
   /** A moment's own id to the season's event id, where they differ (results and "who can answer" meet on it). */
   events: Record<string, string>;
   /** The show's word for its people and its groups. */
@@ -70,8 +73,11 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const blocks = book.blocks as RulebookBlocks;
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
   const labels: Record<string, string> = {};
+  const marks: Record<string, string> = {};
   for (const m of momentsFor(blocks)) {
     labels[m.id] = m.label;
+    marks[m.id] = markOf(m as Parameters<typeof markOf>[0], (blocks.twists ?? []) as Parameters<typeof markOf>[1]);
+    if (events[m.id]) marks[events[m.id]] = marks[m.id];
     if (events[m.id]) labels[events[m.id]] = m.label;
   }
   const [at, colors, photos, left] = await Promise.all([
@@ -107,6 +113,7 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   return {
     shapes,
     labels: { ...labels, ...Object.fromEntries(waysOf(book).map((w) => [w.id, w.name])) },
+    marks,
     events,
     words: { person: c?.singular ?? "person", people: c?.plural ?? "people", group: word, groups: word ? `${word}s` : null },
     cast,

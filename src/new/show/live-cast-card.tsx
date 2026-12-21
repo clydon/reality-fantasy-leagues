@@ -6,6 +6,8 @@ import type { LiveSeen, ScoreIt } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { StatTable } from "../stats/stat-table";
 import { firstOf, whatOf } from "./live-view";
+import { markWords } from "@/lib/game/moment-mark";
+import { FitLine } from "../ui/fit-line";
 
 // The watch along's cast card (docs/PLAN-watch-along-split.md W3; first designed in docs/design-round/live-cast-card-spec.md: "helpful
 // for people who are bad at names"), pinned first in the top. Folded, it's a rail: one row of faces with first names and each group's
@@ -36,7 +38,9 @@ export function tonightOf(results: LiveSeen[], sc: ScoreIt): { did: Map<string, 
       continue;
     }
     const w = whatOf(r.result, sc);
-    const label = w.what || sc.labels[r.result.moment] || "";
+    // The moment's segment ("Immunity"), else its own mark ("Idol": moment-mark.ts), whole words that fit under a face.
+    const own = sc.labels[r.result.moment] ?? "";
+    const label = markWords(w.what && w.what !== own && w.what !== "the night" && !/^\d/.test(w.what) ? w.what : (sc.marks?.[r.result.moment] ?? own));
     if (!label) continue;
     if (r.result.group) groupDid.set(r.result.group, label);
     else r.result.people.forEach((p) => did.set(p, label));
@@ -103,14 +107,19 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           {!out && p.color && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: p.color }} />}
           {out && <i aria-hidden className="absolute inset-0 bg-card/55" />}
         </span>
-        <b className={`block w-full truncate text-[12.5px] font-semibold leading-tight ${out ? "text-muted-foreground" : ""}`}>{first}</b>
-        <span className="flex h-[14px] max-w-full items-center justify-center">
+        {/* A first name is never cut (lane 7 part 11: "Sharo…"): it may use the gap beside its face, then steps down. */}
+        <b className={`-mx-[3px] block h-[16px] w-[56px] font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
+          <FitLine sizes={[12.5, 11.5, 10.5, 9.5]}>{first}</FitLine>
+        </b>
+        <span className="-mx-[3px] flex h-[14px] w-[56px] items-center justify-center">
           {p.out === n ? (
             <b data-cast-ep className="out-wipe text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-live">Out</b>
           ) : out ? (
             <small data-cast-ep className="text-badge font-bold text-muted-foreground">Ep {p.out}</small>
           ) : did ? (
-            <small data-cast-did className="-mx-1 block max-w-[58px] truncate rounded-[2px] bg-quiet-tag px-0.5 text-[10px] font-extrabold uppercase leading-[14px] tracking-[0.01em] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">{did}</small>
+            <small data-cast-did className="type-caption block max-w-[52px] rounded-[2px] bg-quiet-tag px-1 leading-[14px] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">
+              <FitLine sizes={[11.5, 10.5, 9.5]}>{did}</FitLine>
+            </small>
           ) : null}
         </span>
       </button>
