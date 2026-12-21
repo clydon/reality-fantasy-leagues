@@ -105,6 +105,11 @@ still can't start a sports game.
 - **A live line needs a box score.** The server keeps a game being played (live-lines.ts) only through final.ts storedGame, which
   is null without the summary's box (its people), even with every play in: a stand-in game must serve both (lane 6 part 42 found a
   live week unread with 187 plays served). A week in progress never counts in head to head's walk; MatchupLogic.weekSoFar reads it.
+- **A read at your moment** (lane 6 part 43): `/api/seasons/<id>/games?only=<game>&at=<ms>&event=<id>` cuts the games being played at
+  `at` (final.ts gameAt over the kept plays: the sport's own walk); who may ask is moment-read.ts momentMarkOf. A live game without its
+  plays can't be cut, so it's left out, never told whole.
+- **Showing a game moves the season mark only through weeks nothing is held in** (hold.ts shownMark, held.ts markShown): never write
+  show_follows.seen_through straight to a shown game's week.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 

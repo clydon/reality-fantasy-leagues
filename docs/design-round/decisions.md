@@ -4644,3 +4644,23 @@ The main session's 7:00 AM note, then part 41's left list (story https://claude.
 
 Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,046 pass, 1 skip (0 fail; 5 new cases);
 scoring-shapes --diff --ref=HEAD every read the same at each slice. No long checks: the engine change is a read nothing scores from.
+
+## 2026-12-21 · Lane 6 (sports), part 43: categories at your moment, Home's row, and the shown mark
+
+Part 42's left list, then the main session's find (story https://claude.ai/artifact/3BtD9rUCAYwgjMHPYSYNQH).
+- **Behind live, a categories game says this week at your moment** (impeccable shape, then critique on the frames): the same words and
+  places as live ("This week so far: Winning 7 of 9 against Ann"), no "at your moment" tag. Everything on the watch along is at your
+  moment already, and the header says how far behind you are. Before your first play: "Level with Ann in all 9". While the read loads,
+  or for someone who may not read the week, the hold as before, never live's.
+- **Who may read a week at a moment**: someone shown everything; someone hiding scores only for the week after their mark, with no
+  other game of it begun and held. A week behind reads nothing (never more than you've reached).
+- **The read is asked per play reached, not per tick**: the moment asked is the last play's (reachedAt), so a categories game costs
+  one read a play behind live.
+- **Home's categories row says this week so far** for a viewer shown everything, the watch along's words with the live dot.
+- **Showing one game reveals that game** (the main session's call, 2026-12-21): the season mark moves toward its week only through
+  weeks whose begun games are all shown or aged out of the hold window, never past a game still held. The user's 2026-12-07 rule
+  ("Earlier weeks show") still ages earlier weeks out; this closes a held game inside the window. Production has the old move.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,064 pass, 1 skip (0 fail; 18 new cases);
+scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
+fail). No long checks: nothing scores differently.
