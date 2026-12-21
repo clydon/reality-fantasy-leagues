@@ -9,7 +9,7 @@ import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
-import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
+import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
@@ -29,7 +29,7 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
+import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
@@ -405,7 +405,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   } else if (you && gl.field.length === 1 && wg.gameType === "active-roster") {
     // Alone (round e3r §3): your points against your best possible lineup, never "1st of 1".
     const y = bestLineup(wg.you!, slotsOf(wg));
-    bold = `${num(you.value)} ${Math.abs(you.value) === 1 ? "pt" : "pts"}`;
+    bold = `${num(you.value)} ${Math.abs(you.value) === 1 ? "point" : "points"}`;
     rest = y ? `${y.pct}% of your best lineup` : "";
   } else if (you && bankV && !wg.over) {
     // Round e3b: "bank" names one number (R2): the bank in the bold, then the state (bets to place, placed, none yet, empty).
@@ -485,6 +485,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   // A pool on lives (lane 4 part 5's check: "9 points" a fourth fact, the line broke inside "1 life / ahead"): its hearts (and a used
   // buyback) lead their own line under the place; the points are Standings' rows'.
   const livesLine = tally && tally.some((t) => t.kind === "lives") ? tally.filter((t) => t.kind !== "number") : null;
+  // A season call leading the plate ("Your winner: Sharonda · still in"): Sharonda's face beside it, so "still in" is hers.
+  const winnerId = you && /^Your winner: /.test(gl.standing) ? seasonWinnerOf(wg)?.id : null;
+  const callFace = winnerId ? (wg.cast.find((c) => c.id === winnerId) ?? null) : null;
   useLayoutEffect(() => {
     const el = lineRef.current;
     if (!tiedMany || short || !el) return;
@@ -494,7 +497,11 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   return (
     // The white rule only on a seat's own plate (white is yours: a watcher's plate is the leader's, PFD 11).
     <div data-your-line className={`relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 ${you || (gl.design.measure === "hearts" && wg.you) ? "shadow-[inset_0_3px_0_var(--foreground)]" : ""} [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5`}>
-      {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
+      {callFace ? (
+        <Face src={callFace.photo} name={callFace.name} out={callFace.left && !callFace.won} className="size-[30px] flex-none rounded-[2px] text-detail" />
+      ) : (
+        you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
+      )}
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span ref={lineRef} className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         {livesLine ? (
@@ -1558,6 +1565,14 @@ function CallsTab({ show, wg, gl }: LeagueProps & { gl: GlanceM }) {
   );
 }
 
+/** Standings' "Still in play" for a game of season calls before a point (C13), from the calls read. */
+function StillInPlayTab({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+  const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null);
+  if (q.isPending) return <div aria-busy className="h-48 rounded-[4px] bg-card" />;
+  if (!q.data) return null;
+  return <StillInPlay d={q.data} cast={wg.cast} people={gl.field} />;
+}
+
 /** The episode a row asked Answers or Scores to open on (lane 5, C6: My answers' "Ep 5: 3 of 4 right" opens Ep 5), read once by the
  *  tab as it opens. */
 let resultsOpenAt: number | null = null;
@@ -2463,12 +2478,14 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
   const pool = gl.design.value === "streak" ? poolOf(wg, show) : null;
   const poolMe = pool && gl.you ? (pool.by.get(gl.you.playerId) ?? null) : null;
   const poolWon = pool ? howWonWords(pool.seats, wg.over) : null;
+  // A game of season calls before a point (C13): "Still in play" a row a person, no ladder or grid of zeros.
+  const callsOnly = seasonCallsGame(wg) && !gl.field.some((x) => x.value !== 0) && !wg.over;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-standings>
       {/* A game in stages: the Overall line, above the ladder. */}
       {p.stage && g.you && g.from !== null && g.through >= g.from && (
         <p className="text-row" data-game-overall>
-          <b className="font-semibold">Overall:</b> {ord(g.you.place)} of {g.players} · {num(g.you.total)} pts <span className="text-muted-foreground">(both stages&apos; points add up)</span>
+          <b className="font-semibold">Overall:</b> {ord(g.you.place)} of {g.players} · {num(g.you.total)} points <span className="text-muted-foreground">(both stages&apos; points add up)</span>
         </p>
       )}
       {gl.design.measure === "pair" && gl.you && opp && (
@@ -2536,7 +2553,11 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       ) : // Where you stand and the nearest goal are the plate's, right above (games-intent.md §4: no tab repeats it).
       null}
       {scored && <TeamsStanding wg={wg} gl={gl} />}
-      {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && !(pool && (solo || !scored)) && <Ladder {...p} gl={gl} />}
+      {callsOnly ? (
+        <StillInPlayTab show={show} wg={wg} gl={gl} />
+      ) : (
+        !outlastOf(wg) && !(lineupGame && (solo || !scored)) && !(pool && (solo || !scored)) && <Ladder {...p} gl={gl} />
+      )}
       {/* A pool's season, a row a person (lane 4, l4-shape.md A7 and A9): the run chart, or each night's lives in a game with lives. */}
       {wg.page.main === "ladder" && scored && !solo && <PoolRuns show={show} wg={wg} gl={gl} drill={drill} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
@@ -2545,7 +2566,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       {wg.bot && <BotSeason wg={wg} />}
       {/* Best ball counts each episode's best by itself: nothing is ever left on its bench (lane 3 part 2, W5). */}
       {lineupGame && scored && !solo && !p.atEnd && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
-      {!(gl.design.measure === "hearts") && wg.page.main !== "ladder" && (
+      {!(gl.design.measure === "hearts") && wg.page.main !== "ladder" && !callsOnly && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
       {/* The draft board kept (lane 3, l3-shape.md §A): who drafted best, under the season's grid; under Final at the end. */}

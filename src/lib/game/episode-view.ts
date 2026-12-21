@@ -345,6 +345,8 @@ export interface RevealTable {
     record?: string | null;
     /** A pool on lives (A15): lives before and after the episode, drawn as hearts in place of the totals. */
     lives?: { before: number; after: number; of: number } | null }[];
+  /** What its totals count when it isn't points (BACKLOG 613.4): bingo's lines, Weekly Calls' right calls ("3 lines ahead of Riley"). */
+  unit?: "lines" | "calls";
 }
 
 export interface RevealPart {
@@ -603,6 +605,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const lives = typeof livesOf === "number" && livesOf > 0 && r.lives != null ? { before: b.lives ?? livesOf, after: r.lives, of: livesOf } : null;
       return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}) };
     }),
+    // The game's own unit, as its page counts it (glance.ts: a line a point unless bingo pays more; Weekly Calls' right calls).
+    ...(nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : {}),
   };
 
   const team = new Set(at(now, me)?.team ?? []);

@@ -64,7 +64,7 @@ export function resultOf(g: GameView): Pick<ArchivedGame, "winners" | "level" | 
 }
 
 const placeWords = (you: NonNullable<ArchivedGame["you"]>) => (you.rank.startsWith("T") ? you.rank : ordinal(you.place));
-const pts = (n: number) => `${Math.round(n * 10) / 10} ${n === 1 ? "pt" : "pts"}`.replace("-", "−");
+const pts = (n: number) => `${Math.round(n * 10) / 10} ${n === 1 ? "point" : "points"}`.replace("-", "−");
 /** First place for you, alone or shared, in a game somebody won (a tie of everyone isn't a first). */
 const firstFor = (a: Pick<ArchivedGame, "you" | "level" | "nobody">) => !!a.you && a.you.place === 1 && !a.level && !a.nobody;
 

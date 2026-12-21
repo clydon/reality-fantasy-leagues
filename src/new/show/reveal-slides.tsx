@@ -45,13 +45,13 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
   const me = t.rows.find((x) => x.you);
   const seats = t.rows.map((x) => ({ name: x.name, place: x.after.place, value: x.after.total, you: x.you }));
   if (!me) {
-    const w = leadWords({ lead: "points-race", seats });
+    const w = leadWords({ lead: "points-race", seats, unit: t.unit });
     return { words: w.watcher.split(" · ")[0], fact: w.watcher.split(" · ").slice(1).join(" · ") };
   }
   const tied = t.rows.some((x) => x !== me && x.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
   const words = me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
-  return { words, fact: leadWords({ lead: "points-race", seats }).fact };
+  return { words, fact: leadWords({ lead: "points-race", seats, unit: t.unit }).fact };
 }
 
 /**

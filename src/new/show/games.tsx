@@ -321,7 +321,7 @@ type GlanceShape = { kind: "lineup" | "pick" | "claim" | "team"; faces: GlanceFa
 
 /** The row's places: three, so a row of nine is the same height as a row of one. */
 const CELLS = 3;
-const pts = (n: number | null | undefined) => `${String(Math.round((n ?? 0) * 10) / 10).replace("-", "−")} pts`;
+const pts = (n: number | null | undefined) => `${String(Math.round((n ?? 0) * 10) / 10).replace("-", "−")} points`;
 const listed = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 function glanceShape(g: GameView, m: YourMove | null, words: ShowData["words"]): GlanceShape | null {

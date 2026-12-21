@@ -826,7 +826,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   // Lane 6 part 7 (the part 6 check's P2 3): a week held for you shows from here by the page's own Show (its asks first).
   const weekShow = useWeekShow(sport ? g.leagueId : null, n);
   // A sport's sheet never says a season figure in a week (a held viewer's would run past their mark): projected, or nothing.
-  const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season pts";
+  const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season points";
   return (
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
@@ -871,8 +871,8 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         <PairedLineups g={g} pairs={pairs} a={A.starters!} b={B.starters!} played={counted} onCompare={onCompare} proj={projHere} lens={counted ? lens : "proj"} onLens={counted && projHere ? setLens : undefined} league={league} week={n} live={live?.players ?? null} secret={!m.played && g.locked?.episode === n && !!g.locked.hidden} />
       ) : (
       <div className="mt-2 grid grid-cols-2 gap-3">
-        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? sport ? "Their team" : "Their team · season pts" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.a?.playerId)} />
-        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} slotted={!B.team} label={B.team ? sport ? "Their team" : "Their team · season pts" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.b?.playerId)} />
+        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? sport ? "Their team" : "Their team · season points" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.a?.playerId)} />
+        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} slotted={!B.team} label={B.team ? sport ? "Their team" : "Their team · season points" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.b?.playerId)} />
       </div>
       )}
       {/* Lane 6 part 9: a game keeping starters secret shows each of theirs at his kickoff; the rest, said. */}
@@ -939,7 +939,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   );
 }
 
-function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, slotted, onFace, lens = "season pts", caps = false }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; slotted?: boolean; onFace: (id: string) => void; lens?: string | null; /** A sport's names in condensed caps, as its pairs (lane 6 part 7). */ caps?: boolean }) {
+function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, slotted, onFace, lens = "season points", caps = false }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; slotted?: boolean; onFace: (id: string) => void; lens?: string | null; /** A sport's names in condensed caps, as its pairs (lane 6 part 7). */ caps?: boolean }) {
   const [all, setAll] = useState(false);
   // A sport's starters by their slots, in the lineup's order and words (round e3n's check: K, the flex as W/R/T).
   const ls = g.lineup?.lineupSlots ?? null;

@@ -893,9 +893,10 @@ function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: nu
   if (!c) return null;
   const out = gone(c);
   return (
-    <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ width: Math.max(size, 60) }}>
+    // The whole first name, never cut ("Shar…": the main session's 9:00 PM notes): the column grows to it.
+    <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ minWidth: Math.max(size, 60) }}>
       <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
-      {label && <small className={`max-w-full truncate text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
+      {label && <small className={`whitespace-nowrap text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
       {label && out && <small className="text-badge text-muted-foreground">Out Ep {c.out ?? "?"}</small>}
     </span>
   );
@@ -966,71 +967,50 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
   const qs = d.questions.filter((q) => q.asked === "once");
   const sealed = qs.every((q) => q.status !== "closed");
   if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
-  const boots = bootsOf(cast);
   const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
   const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
   const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
   return (
-    <div data-calls-board className="grid gap-4">
+    <div data-calls-board className="grid gap-5">
       {qs.map((q) => {
         const k = callKindOf(q);
-        if (k === "order") {
-          const n = Math.max(0, cast.length - 1);
+        if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} />;
+        if (k === "winner" || k === "top") {
+          // Grouped by the answer (the main session's 9:00 PM notes): "Sharonda: You, Riley · Mike: Jordan, Sam", yours first, then the
+          // most said; the same final three said by three people is one row.
+          const groups: { ids: string[]; who: string[]; you: boolean }[] = [];
+          for (const p of order) {
+            const ids = said(q, p.playerId);
+            const key = [...ids].sort().join("|");
+            const g = groups.find((x) => [...x.ids].sort().join("|") === key);
+            if (g) {
+              g.who.push(who(p));
+              g.you ||= p.you;
+            } else groups.push({ ids, who: [who(p)], you: p.you });
+          }
+          groups.sort((a, b) => Number(b.you) - Number(a.you) || Number(!!b.ids.length) - Number(!!a.ids.length) || b.who.length - a.who.length);
           return (
             <section key={q.id} data-calls={k}>
               <b className="type-row block">{callTitle(q)}</b>
-              <div className="mt-1.5 overflow-x-auto">
-                <table className="border-separate border-spacing-0.5">
-                  <thead>
-                    <tr>
-                      <th />
-                      {order.map((p) => (
-                        <th key={p.playerId} className="type-label w-12 truncate text-center font-normal text-muted-foreground">
-                          {who(p)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Array.from({ length: n }, (_, i) => (
-                      <tr key={i}>
-                        <td className="type-label pr-1 text-right text-muted-foreground">{i + 1}</td>
-                        {order.map((p) => {
-                          const id = said(q, p.playerId)[i];
-                          const c = id ? by.get(id) : undefined;
-                          const hit = !!boots[i] && boots[i].id === id;
-                          return (
-                            <td key={p.playerId} className="w-12 text-center">
-                              <span className="relative inline-grid">
-                                {c ? <Face src={c.photo} name={c.name} className={`size-5 rounded-[2px] text-badge ${gone(c) && !hit ? "opacity-45" : ""}`} /> : <span className="text-detail text-muted-foreground">–</span>}
-                                {hit && <i aria-label="in place" className="absolute -bottom-1 -right-1 size-2 rounded-full bg-good" />}
-                              </span>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          );
-        }
-        // One pick each (the winner): everyone across in one row, so four answers read at a glance.
-        if (k === "winner")
-          return (
-            <section key={q.id} data-calls={k}>
-              <b className="type-row block">{callTitle(q)}</b>
-              <ul className="mt-1.5 flex flex-wrap gap-x-2 gap-y-3">
-                {order.map((p) => (
-                  <li key={p.playerId} className="grid w-[72px] justify-items-center gap-1">
-                    <span className="type-label max-w-full truncate text-muted-foreground">{who(p)}</span>
-                    {said(q, p.playerId).length ? <CallFace c={by.get(said(q, p.playerId)[0])} size={40} /> : <small className="type-small text-muted-foreground">No call</small>}
+              <ul className="mt-1">
+                {groups.map((g) => (
+                  <li key={g.ids.join("|") || "none"} data-call-group className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                    {g.ids.length ? (
+                      <span className="flex flex-none gap-1.5">
+                        {g.ids.map((id) => (
+                          <CallFace key={id} c={by.get(id)} size={k === "winner" ? 40 : 32} />
+                        ))}
+                      </span>
+                    ) : (
+                      <small className="type-small w-[60px] flex-none text-muted-foreground">No call</small>
+                    )}
+                    <span className="type-row min-w-0">{g.who.join(", ")}</span>
                   </li>
                 ))}
               </ul>
             </section>
           );
+        }
         return (
           <section key={q.id} data-calls={k}>
             <b className="type-row block">{callTitle(q)}</b>
@@ -1048,6 +1028,128 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
         );
       })}
     </div>
+  );
+}
+
+/**
+ * The boot order on Calls (the main session's 9:00 PM notes): positions down, the real order so far first ("Went home", face and
+ * name), then each person's column; a face that landed in place wears a Win Green ring on the face itself. A tap on any face says who
+ * it is and lights it in every column, so "who did everyone put 3rd?" and "where did they all put Ori?" both read.
+ */
+function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallCast[]; order: { playerId: string; name: string; you: boolean }[]; said: (pid: string) => string[]; who: (p: { name: string; you: boolean }) => string }) {
+  const [spot, setSpot] = useState<string | null>(null);
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const n = Math.max(0, cast.length - 1);
+  const lit = spot ? by.get(spot) : undefined;
+  const placeOf = (pid: string) => said(pid).indexOf(spot ?? "") + 1;
+  const tap = (id: string) => setSpot((s) => (s === id ? null : id));
+  // `real`: the Went home column, the order itself, in full colour (a pick there is neither right nor busted).
+  const face = (c: CallCast, hit: boolean, size: string, real = false) => {
+    const dim = gone(c) && !hit && !real;
+    return (
+      <button type="button" aria-label={c.name} aria-pressed={spot === c.id} onClick={() => tap(c.id)} className={`inline-grid rounded-[2px] ${spot && spot !== c.id ? "opacity-25" : ""}`}>
+        <Face src={c.photo} name={c.name} out={dim} className={`${size} rounded-[2px] text-badge ${dim && spot !== c.id ? "opacity-45" : ""} ${hit ? "outline-2 outline-offset-1 outline-good" : spot === c.id ? "outline-2 outline-offset-1 outline-foreground" : ""}`} />
+      </button>
+    );
+  };
+  return (
+    <section data-calls="order">
+      <b className="type-row block">{callTitle(q)}</b>
+      <p className="type-small mt-0.5 min-h-[2.6em] text-muted-foreground" aria-live="polite" data-boot-spot>
+        {lit ? (
+          <>
+            <b className="font-semibold text-foreground">{lit.name}</b>
+            {" · "}
+            {gone(lit) ? `went home ${ordinal(boots.findIndex((b) => b.id === lit.id) + 1)}` : "still in"}
+            {" · "}
+            {order.map((p) => (placeOf(p.playerId) ? `${who(p)} ${ordinal(placeOf(p.playerId))}` : null)).filter(Boolean).join(", ")}
+          </>
+        ) : (
+          "Tap a face to see who it is"
+        )}
+      </p>
+      <div className="mt-1 overflow-x-auto">
+        <table className="border-separate border-spacing-x-1 border-spacing-y-1">
+          <thead>
+            <tr>
+              <th />
+              <th className="type-label whitespace-nowrap pr-2 text-left font-normal text-muted-foreground">Went home</th>
+              {order.map((p) => (
+                <th key={p.playerId} className="type-label w-12 text-center font-normal text-muted-foreground">
+                  {who(p)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: n }, (_, i) => {
+              const b = boots[i];
+              return (
+                <tr key={i} data-boot-row={i + 1}>
+                  <td className="type-label pr-0.5 text-right text-muted-foreground">{i + 1}</td>
+                  <td className="pr-2">
+                    {b ? (
+                      <span className="flex items-center gap-1.5">
+                        {face(b, false, "size-7", true)}
+                        <small className="type-small whitespace-nowrap">{first(b.name)}</small>
+                      </span>
+                    ) : null}
+                  </td>
+                  {order.map((p) => {
+                    const id = said(p.playerId)[i];
+                    const c = id ? by.get(id) : undefined;
+                    const hit = !!b && b.id === id;
+                    return (
+                      <td key={p.playerId} className="w-12 text-center" data-in-place={hit ? "yes" : undefined}>
+                        {c ? face(c, hit, "size-7") : <span className="text-detail text-muted-foreground">–</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+
+/**
+ * Standings for a game of season calls before a point (l5-shape.md C13): "Still in play", a row a person, the most their calls can
+ * still score at your mark (a call's points for each pick still standing; the boot order's for each place still in reach), the most
+ * first. The ladder takes over once a point exists.
+ */
+export function StillInPlay({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; userId: string | null; name: string; you: boolean; bot?: boolean }[] }) {
+  const qs = d.questions.filter((q) => q.asked === "once");
+  if (qs.every((q) => q.status !== "closed")) return null;
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const alive = (id: string) => !gone(by.get(id));
+  const most = (pid: string) =>
+    qs.reduce((n, q) => {
+      const ids = idList(q.people.find((p) => p.playerId === pid)?.answer);
+      const k = callKindOf(q);
+      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
+      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
+    }, 0);
+  const rows = people.map((p) => ({ ...p, most: most(p.playerId) })).sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+  return (
+    <section data-still-in-play className="rounded-[4px] bg-card p-3.5">
+      <b className="type-label block text-muted-foreground">Still in play</b>
+      <ul className="mt-1">
+        {rows.map((p) => (
+          <li key={p.playerId} className={`flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${p.you ? "font-semibold" : ""}`}>
+            <Avatar id={p.userId ?? p.playerId} name={p.name} size={28} />
+            <span className="type-row min-w-0 flex-1 truncate">{p.you ? "You" : first(p.name)}</span>
+            <span className="type-num whitespace-nowrap">up to {p.most} {p.most === 1 ? "point" : "points"}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -47,7 +47,7 @@ const SLOW_MS = 3 * 60 * 1000;
 // game page names them (sports/faces.ts useCastNames); a show's cast by first name, no position.
 const NO_CAST: DraftFace[] = [];
 const CastNames = createContext<{ name: (n: string | null | undefined) => string; role: (n: string | null | undefined) => string | null }>({ name: (n) => (n ? first(n) : ""), role: () => null });
-const pts = (n: number) => `${Math.round(n * 10) / 10} ${Math.abs(n) === 1 ? "pt" : "pts"}`;
+const pts = (n: number) => `${Math.round(n * 10) / 10} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
 /** What the draft page shows: `?game=`, else the first draft of this kind that needs you, else the first. */
 function pickGame(games: DraftGame[], asked: string | null): DraftGame | null {

@@ -368,7 +368,18 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
   const winner = !watcher ? seasonWinnerOf(g) : null;
-  if (winner && !field.some((p) => p.value !== 0)) {
+  const picked = g.winners?.length && !field.some((p) => p.value !== 0) ? g.winners : null;
+  if (!you && picked) {
+    // "Sharonda and Mike picked to win · 2 each"; "All 4 picked Sharonda to win"; "Sharonda picked to win by 3 · Mike 1".
+    const named = picked.slice(0, 2);
+    const firsts = named.map((w) => w.name.split(" ")[0]);
+    const all = picked.reduce((n, w) => n + w.n, 0);
+    if (picked.length === 1) standing = `${all > 1 ? `All ${all}` : "1"} picked ${firsts[0]} to win`;
+    else {
+      standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
+      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${w.name.split(" ")[0]} ${w.n}`).join(", ");
+    }
+  } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.
     standing = `Your winner: ${winner.name.split(" ")[0]}`;
