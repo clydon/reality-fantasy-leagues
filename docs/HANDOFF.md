@@ -751,7 +751,7 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run --bots on Survivor 49 (166 games, 165 played
   through) and The Challenge 41 (125 games, 124 played through), each's one problem tracker game 35's computer player not answering
   trivia (BACKLOG 571, as before); season-forward's rehearsal not run (it needs a production backup: the main session's). No recorded
-  read moved, so scoring-shapes wasn't rewritten.
+  read moved (scoring-shapes --diff --ref=efdf8846~1: every read the same).
   No migration (a past trivia round is read back, not stored).
   **Session 47, 2026-12-21: the gallery pass, part 3, the watch along's games** (6b642c1f and the docs; decisions.md "The gallery
   pass, part 3"; BACKLOG 617 what's left). A Bingo chip pinned last in the watch along's Yours for everyone when the episode has

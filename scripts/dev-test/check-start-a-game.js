@@ -338,6 +338,8 @@ async function browserHalf(pool, fx, bot) {
   await tap("[data-gallery-option=lock-live]");
   // The Start bar's line says the stretch and how it locks when it has one; the pace card's choice is what's checked.
   check((await page.locator("[data-gallery-option=lock-live][data-chosen]").count()) === 1, "Together chosen");
+  // Who's playing sits under More rules when it's folded there (the setup's rows since round e3).
+  if (!(await page.locator("[data-gallery-row=who]").count())) await tap("[data-gallery-row=more]");
   await tap("[data-gallery-row=who]");
   await page.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);
