@@ -1363,7 +1363,7 @@ function PickSheet({
             </span>
           </button>
         )}
-        <Btn data-wv-save tone="must" wide className="mt-3" disabled={!list.length || busy} onClick={() => save(list)}>
+        <Btn data-wv-save tone="must" wide className="mt-3" disabled={!list.length || busy} action={() => save(list)}>
           {busy
             ? "Saving…"
             : !list.length
@@ -1373,7 +1373,7 @@ function PickSheet({
                 : `Claim ${nm(pool.find((f) => f.id === list[0])?.name ?? "")}`}
         </Btn>
         {current.length > 0 && (
-          <Btn data-wv-clear wide className="mt-2" disabled={busy} onClick={() => save([])}>
+          <Btn data-wv-clear wide className="mt-2" disabled={busy} action={() => save([])}>
             {out ? "Clear my pick" : `Keep ${nm(drop.name)}`}
           </Btn>
         )}

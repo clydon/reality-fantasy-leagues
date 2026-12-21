@@ -136,7 +136,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
             );
           })}
           {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
-          <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} onClick={join}>
+          <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={join}>
             {busy ? "Joining…" : "Continue"}
           </Btn>
         </div>

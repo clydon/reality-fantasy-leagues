@@ -995,6 +995,18 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
    read the row's (OwnNight).
 [L5 or the gallery pass · redesign]
 
+**616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the
+user, 2026-12-20: "an action button should indicate that it's been pressed and we are in a "loading" state"). The control and the main
+flows are built (story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). Left: (1) the ratchet's 379 flagged taps in 129 files
+(`npx eslint --suppressions-location scripts/design-system/style-baseline.json --no-suppressions src/new` lists them; the desk has 26
+files of its own busy flags): each step moves the files it touches onto `Btn action`, or marks a one-tap pick with its reason; (2) Score
+it's tap (score-typed.tsx, its own `saving` and ref), the desk's row Accept/Reject (no guard at all: `void accept(f)`), the game page's
+in-place swap (league-page.tsx `data-lineup-act`), Settings' switches and the act sheet; (3) Show the score is deliberately not held
+(it can ask first and wait on your answer): if it should hold after the ask, split showScores at the ask; (4) BtnLink with an action
+(a write, then go) isn't built: no main flow needed it; (5) the many hand-made busy flags left beside a wired action (draft, waivers,
+invite, profile, desk): the control carries them now, so each can go when its file is next touched. [any step that touches them ·
+redesign]
+
 **615. Lane 5's leftovers after its end** (the redesign lane, session 44, 2026-12-21; decisions.md "Lane 5, the lane's end"; the check's
 frames .ui-atlas/stories/game-types/l5-check/ and l5-after/). From 612's list, not built: Weekly Calls' "Answer: Idol found?" lead for a
 call opened mid-episode; C21's line stroke and "Counts when two of you tick it"; C28's rolled-over pot words (no world has a

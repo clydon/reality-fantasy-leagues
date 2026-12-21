@@ -12,6 +12,7 @@ import type { ShowData } from "../screens/show-space";
 import { useMeMaybe } from "../session";
 import { Avatar } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
+import { BusyBits, useAction, type ActionState } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
@@ -290,16 +291,20 @@ function JoinRuler({ latest, mark, next, me, groups }: { latest: number; mark: n
 /** One way in: its words are its outcome ("Start at Ep 6"), with how it plays under them when that isn't plain ("Ep 1–5, one at a
  *  time"); the likely one holds the yellow; a tag when it would show you more. No icon (the cold read: a play triangle read as playing
  *  the episode). */
-function StartButton({ data, label, under, must, tag, disabled, onClick }: { data: string; label: string; under?: string | null; must: boolean; tag?: string | null; disabled?: boolean; onClick: () => void }) {
+function StartButton({ data, label, under, must, tag, disabled, onClick, held = { state: "idle", id: 0 } }: { data: string; label: string; under?: string | null; must: boolean; tag?: string | null; disabled?: boolean; onClick: () => void; /** This way in's write under way (busy buttons). */ held?: { state: ActionState; id: number } }) {
+  const on = held.state !== "idle";
   return (
     <button
       type="button"
       data-start={data}
-      disabled={disabled}
+      data-busy={held.state === "busy" || undefined}
+      aria-busy={held.state === "busy" || undefined}
+      disabled={disabled && !on}
       onClick={onClick}
-      className={`nd-press flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
+      className={`nd-press relative flex min-h-[56px] w-full items-center gap-3 rounded-[3px] px-4 text-left disabled:opacity-60 ${on ? "nd-held" : ""} ${must ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}
     >
-      <span className="min-w-0 flex-1">
+      <BusyBits {...held} />
+      <span className="relative min-w-0 flex-1">
         <b className="block truncate text-[17px] font-bold leading-tight">{label}</b>
         {under && <small className={`mt-1 block text-detail leading-tight ${must ? "text-chyron-foreground/80" : "text-muted-foreground"}`}>{under}</small>}
       </span>
@@ -326,8 +331,9 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   const me = useMeMaybe();
   const [start, setStart] = useState<number | null>(null);
   const [team, setTeam] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
+  const act = useAction();
+  const busy = act.state !== "idle";
+  const [tapped, setTapped] = useState<string | null>(null);
   const opts = useJoinOptions(couchId, game.leagueId, start);
   const after = useAfterCouch();
   const nav = useNav();
@@ -335,20 +341,10 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   const o = opts.data && opts.data.game.leagueId === game.leagueId ? opts.data : null;
   const canJoin = game.mode === "open" || (game.mode === "ask" && !!game.you?.letIn);
 
-  // One tap does one thing (human guards: a ref, not only state).
-  const run = async (fn: () => Promise<void>) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      toast.quiet((e as Error).message || "That didn't go through. Try again.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  };
+  // One tap does one thing, pressed at once, the page held until it settles (busy buttons: ui/busy.tsx); which way in was tapped
+  // wears the band.
+  const run = (fn: () => Promise<void>) => act.run(fn, { fail: "That didn't go through. Try again." });
+
   // Undo a join: out again as before it (the seat goes whole: it hasn't played; an ask-first game's let-in stands again).
   const unjoin = (seasonId: string) =>
     run(async () => {
@@ -356,8 +352,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
       await after();
       toast("Undone · you're not playing", { quiet: true });
     });
-  const join = (s: number | null, picks: string[]) =>
-    run(async () => {
+  // The join itself; a tap runs it through `run` (or, on Join with these, through its own Btn action).
+  const joinNow = async (s: number | null, picks: string[]) => {
       const r = await couches.joinGame(couchId, game.leagueId, { start: s, team: picks });
       await after();
       setStart(null);
@@ -369,7 +365,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
       if (!r.seasonId) return;
       if (r.catchingUp && !game.sport) nav.push(paths.show(r.seasonId));
       else if (!inPlace) nav.push(paths.gamePage(r.seasonId, game.leagueId));
-    });
+  };
+  const join = (s: number | null, picks: string[]) => run(() => joinNow(s, picks));
 
   if (game.you?.playing) return null;
   if (game.mode === "locked")
@@ -482,8 +479,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             })}
           </div>
         )}
-        <Btn tone="must" wide className="sticky bottom-3 mt-4" data-join-confirm disabled={busy || !need || team.length !== need} onClick={() => join(start, team)}>
-          {busy ? "Joining…" : team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more to join`}
+        <Btn tone="must" wide className="sticky bottom-3 mt-4" data-join-confirm disabled={!need || team.length !== need} action={() => joinNow(start, team)} fail="That didn't go through. Try again." busyLabel="Joining…">
+          {team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more to join`}
         </Btn>
       </div>
     );
@@ -513,7 +510,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             label={game.span && game.span.from === game.span.to && !game.sport ? `Join for ${epShort(game, game.span.from)}` : "Join"}
             must
             disabled={busy}
-            onClick={() => join(null, [])}
+            held={tapped === "join" ? act : undefined}
+            onClick={() => (setTapped("join"), join(null, []))}
           />
         ) : lateFrom !== null && o.starts.live >= lateFrom && o.starts.catchUp === null ? (
           <p data-join-late className="text-row font-semibold text-muted-foreground">It&apos;s down to the finale: too late to join this one</p>
@@ -527,7 +525,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
               // Behind, a start further on shows who's still in after the latest: it spoils the stretch you haven't watched.
               tag={behind && !game.ownPace && o.starts.live > mark + 1 ? `Spoils ${epRun(game, mark + 1, latest)}` : null}
               disabled={busy}
-              onClick={() => choose(o.starts!.live)}
+              held={tapped === "live" ? act : undefined}
+              onClick={() => (setTapped("live"), choose(o.starts!.live))}
             />
             )}
             {o.starts.catchUp !== null && (
@@ -537,7 +536,8 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
                 under={game.sport ? "one at a time" : `${epRun(game, o.starts.catchUp, latest)}, one at a time`}
                 must={behind || (lateFrom !== null && o.starts.live >= lateFrom)}
                 disabled={busy}
-                onClick={() => choose(o.starts!.catchUp!)}
+                held={tapped === "catchup" ? act : undefined}
+                onClick={() => (setTapped("catchup"), choose(o.starts!.catchUp!))}
               />
             )}
           </>

@@ -7,6 +7,7 @@ import type { ShowData } from "../screens/show-space";
 import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
+import { BusyBits, useHeld } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { lacksResults } from "./episode-ask";
@@ -76,11 +77,13 @@ export function RevealAsk({
   );
 }
 
-/** A reveal's Yes: while its write is under way it keeps its colour, a band sweeps across it (new.css .nd-sweep) and a tap does nothing. */
+/** A reveal's Yes: while its write is under way it keeps its colour, the app's busy band crosses it (ui/busy.tsx) and a tap does
+ *  nothing; the page is held (every other tap, Back and Escape do nothing and ping it) until the write settles. */
 export function BusyYes({ busy, off = false, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; /** Blocked while another button's reveal waits. */ off?: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
+  const held = useHeld(busy);
   return (
-    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative overflow-hidden ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
-      {busy && <span aria-hidden data-reveal-sweep className="nd-sweep" />}
+    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative ${busy ? "nd-held" : ""} ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
+      <BusyBits {...held} />
       <span className="relative">{label}</span>
     </Btn>
   );

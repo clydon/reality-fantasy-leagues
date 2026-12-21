@@ -403,7 +403,7 @@ export function ResultsCheck({
             <p className="h-5 text-detail leading-5 text-muted-foreground">
               {!again && (!changes.length || unticked) && <span data-check-count>{changes.length ? `${changes.length} of ${offered} chosen` : "Nothing chosen."}</span>}
             </p>
-            <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct onClick={() => void (again && !saves ? keep() : send())} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
+            <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct action={() => (again && !saves ? keep() : send())} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
               {again ? (busy === "sending" ? "Saving…" : saves ? "Save" : "Keep as it is") : busy === "sending" ? "Correcting…" : `Correct Episode ${n}`}
             </Btn>
           </>

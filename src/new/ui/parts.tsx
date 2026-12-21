@@ -6,6 +6,7 @@ import { ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
 import { inkOf } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { NavLink } from "../nav";
+import { BusyBits, useAction, type ActionOpts } from "./busy";
 
 // The new design's small parts (the mock's .btn, .row, .sh, .chip, .gd-chip). Rules they carry (the critique,
 // 2026-10-23/24): yellow only for what you must do (an optional action is an outline); one spoiler chip
@@ -27,13 +28,59 @@ const BTN = {
 const btnClass = (tone: keyof typeof BTN, wide?: boolean) =>
   `nd-press flex h-[52px] items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
 
-export function Btn({ tone = "optional", wide, className = "", ...props }: ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boolean }) {
+type BtnProps = ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boolean };
+
+/**
+ * The app's button. With `action` it's a waited write (busy.tsx, docs/design-round/busy-buttons-shape.md): a tap runs it once,
+ * pressed at once, Reveal's band crossing it after a beat, the page held until it settles; a failure is said in the toast and the
+ * button is back as it was. `busyLabel` swaps its words while busy (in the same width); `lock={false}` leaves the page free;
+ * `quiet` says nothing on failure (the caller says it in place). `onClick` still runs first; preventing it skips the action.
+ */
+export function Btn({ action, busyLabel, lock, fail, quiet, ...props }: BtnProps & { action?: () => unknown; busyLabel?: string } & Pick<ActionOpts, "lock" | "fail" | "quiet">) {
+  if (action) return <ActionBtn {...props} action={action} busyLabel={busyLabel} opts={{ lock, fail, quiet }} />;
+  const { tone = "optional", wide, className = "", ...rest } = props;
+  return <button type="button" {...rest} className={`${btnClass(tone, wide)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`} />;
+}
+
+function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel, opts, children, onClick, ...props }: BtnProps & { action: () => unknown; busyLabel?: string; opts: ActionOpts }) {
+  const { state, run, id } = useAction();
+  const busy = state === "busy";
+  const held = state !== "idle";
   return (
     <button
       type="button"
       {...props}
-      className={`${btnClass(tone, wide)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`}
-    />
+      // A held button never looks refused (the disabled grey): it keeps its colour and the band says it's working.
+      disabled={props.disabled && !held}
+      data-busy={busy || undefined}
+      data-pressed={held || undefined}
+      // The toast rises above it (ui/toast.tsx floorOf): a failure's "Try again" never lands on the button you'd try again with.
+      data-toast-floor
+      aria-busy={busy || undefined}
+      aria-disabled={held || props["aria-disabled"] || undefined}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!e.defaultPrevented && !held) void run(action, opts);
+      }}
+      className={`${btnClass(tone, wide)} relative disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${held ? "nd-held" : ""} ${className}`}
+    >
+      <BusyBits state={state} id={id} />
+      {busyLabel ? (
+        <span className="relative grid">
+          <span className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${busy ? "invisible" : ""}`}>{children}</span>
+          <span aria-hidden={!busy} className={`col-start-1 row-start-1 ${busy ? "" : "invisible"}`}>
+            {busyLabel}
+          </span>
+        </span>
+      ) : (
+        <span className="relative inline-flex items-center justify-center gap-2">
+          {children}
+          <span aria-hidden className="nd-busy-dots">
+            …
+          </span>
+        </span>
+      )}
+    </button>
   );
 }
 
