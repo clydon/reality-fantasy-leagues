@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { PlayerGame } from "@/lib/server/sports/leaders";
-import { shown, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
+import { seasonFromLog, shown, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
 import { usePlayerGames } from "../data";
 import { Face } from "../show/parts";
 import { Sheet } from "../ui/sheet";
@@ -66,11 +66,13 @@ export function PlayerSheet({
   const games = q.data?.games ?? [];
   const last = games.slice(-FORM);
   const vals = last.map((g) => gameValue(col, g.stats));
+  // Their season: the table's row, else their log summed (a held answer's row comes back empty), else nothing said.
+  const season = row && !q.isLoading ? seasonFromLog(row, games) : row?.games ? row : null;
   // Their average in this number: a count's a game over the season; a rate's, the season's rate.
   const rate = !!col.per && col.per !== "game";
   let seasonTop = 0;
-  for (const k in col.of) seasonTop += (row?.stats[k] ?? 0) * col.of[k];
-  const avg = !row || !row.games ? null : rate ? valueOfRow(col, row) : seasonTop / row.games;
+  for (const k in col.of) seasonTop += (season?.stats[k] ?? 0) * col.of[k];
+  const avg = !row || !season ? null : rate ? valueOfRow(col, { ...row, ...season }) : seasonTop / season.games;
   const max = Math.max(...vals.map((v) => v ?? 0), avg ?? 0, 0.0001);
   const good = (v: number | null) => v !== null && v > 0 && (avg === null || (col.better === "higher" ? v >= avg - 1e-9 : v <= avg + 1e-9));
   // A rare thing (under one a game, a touchdown): how often they had any; else how often they were at or past their average.
@@ -80,12 +82,12 @@ export function PlayerSheet({
   const line = chip.cols.reduce<{ v: string; label: string }[]>((acc, c) => {
     if (c.id === "GP" || acc.length >= 4) return acc;
     let total = 0;
-    for (const k in c.of) total += (row?.stats[k] ?? 0) * c.of[k];
+    for (const k in c.of) total += (season?.stats[k] ?? 0) * c.of[k];
     // The chip already says which: "Receiving yards" under Receiving is "Yards".
     const full = c.per === "game" ? c.label.replace(/ a game$/i, "") : c.label;
     const bare = full.replace(new RegExp(`^${chip.label}\\s+`, "i"), "");
     const label = bare.charAt(0).toUpperCase() + bare.slice(1);
-    const v = c.per === "game" ? (Math.round(total * 10) / 10).toLocaleString("en-US") : shown(c, c.per ? valueOfRow(c, row) : total);
+    const v = c.per === "game" ? (Math.round(total * 10) / 10).toLocaleString("en-US") : shown(c, c.per && row && season ? valueOfRow(c, { ...row, ...season }) : total);
     if (acc.some((x) => x.label.toLowerCase() === label.toLowerCase())) return acc;
     return [...acc, { v, label }];
   }, []);
@@ -100,9 +102,11 @@ export function PlayerSheet({
                 <RowTag row={row} sport />
                 <span className="truncate">{[row.tag?.name ?? row.tag?.label, row.sub, row.number ? `#${row.number}` : null].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="mt-1.5 block text-detail text-muted-foreground">
-                {row.games} {row.games === 1 ? "game" : "games"} this season
-              </span>
+              {season && (
+                <span className="mt-1.5 block text-detail text-muted-foreground">
+                  {season.games} {season.games === 1 ? "game" : "games"} this season
+                </span>
+              )}
             </div>
           </div>
 
@@ -115,28 +119,27 @@ export function PlayerSheet({
               </em>
             </h3>
             {q.isLoading ? (
-              <div className="mt-3.5 h-[150px] animate-pulse rounded-[6px] bg-secondary/50" />
+              <div className="mt-3.5 h-[162px] animate-pulse rounded-[6px] bg-secondary/50" />
             ) : !last.length ? (
               <p className="mt-3 text-detail text-muted-foreground">{q.data?.held ? "Their games wait until you've seen the one you're hiding." : "No games of theirs to show yet."}</p>
             ) : (
               <>
-                <div className="relative mt-3.5 grid h-[150px] items-end gap-2.5 pb-11" style={{ gridTemplateColumns: `repeat(${last.length}, 1fr)` }}>
+                <div className="relative mt-3.5 grid h-[162px] items-end gap-2.5 pb-14" style={{ gridTemplateColumns: `repeat(${last.length}, 1fr)` }}>
                   {last.map((g, i) => {
                     const v = vals[i];
                     const { when, vs } = gameLabel(g);
                     return (
                       <div key={g.event} className="relative flex h-full flex-col items-center justify-end gap-1">
                         <i aria-hidden className={`block min-h-[3px] w-full rounded-t-[3px] ${good(v) ? "bg-good" : "bg-edge"}`} style={{ height: `${Math.max(0, ((v ?? 0) / max) * 100)}%` }} />
-                        <small className="absolute -bottom-11 left-0 right-0 text-center leading-[1.25]">
+                        <small className="absolute -bottom-14 left-0 right-0 text-center leading-[1.25]">
                           <b className="type-num block text-num-row">{v === null ? "–" : shown(col.per === "game" ? { ...col, digits: Number.isInteger(v) ? 0 : 1 } : col, v)}</b>
-                          <span className="whitespace-nowrap text-badge text-muted-foreground">
-                            {when} {vs}
-                          </span>
+                          <span className="block whitespace-nowrap text-badge text-muted-foreground">{when}</span>
+                          <span className="block whitespace-nowrap text-badge text-muted-foreground">{vs}</span>
                         </small>
                       </div>
                     );
                   })}
-                  {avg !== null && avg > 0 && <i aria-hidden className="pointer-events-none absolute left-0 right-0 border-t-2 border-dashed border-foreground/70" style={{ bottom: `calc(44px + (100% - 44px) * ${(avg / max).toFixed(3)})` }} />}
+                  {avg !== null && avg > 0 && <i aria-hidden className="pointer-events-none absolute left-0 right-0 border-t-2 border-dashed border-foreground/70" style={{ bottom: `calc(56px + (100% - 56px) * ${(avg / max).toFixed(3)})` }} />}
                 </div>
                 <p className="mt-2 text-detail text-muted-foreground">
                   {rare ? `At least one in ${hits} of the last ${last.length}` : `${col.better === "higher" ? "At or above" : "At or below"} average in ${hits} of the last ${last.length}`}
@@ -146,12 +149,12 @@ export function PlayerSheet({
             )}
           </section>
 
-          {line.length > 0 && (
+          {season && line.length > 0 && (
             <section className="pt-6">
               <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
                 <span>This season</span>
                 <em className="text-detail font-semibold normal-case not-italic tracking-normal">
-                  {row.games} {row.games === 1 ? "game" : "games"}
+                  {season.games} {season.games === 1 ? "game" : "games"}
                 </em>
               </h3>
               <div className="mt-3 grid rounded-[8px] bg-secondary" style={{ gridTemplateColumns: `repeat(${line.length}, 1fr)` }}>

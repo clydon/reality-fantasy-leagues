@@ -295,3 +295,10 @@ test("a player list's search finds a name, a team or a jersey number (the user, 
   assert.ok(T.playerMatches("", allen), "nothing typed: everyone");
   assert.ok(T.nameAnswers("allen 17", "Josh Allen") && !T.nameAnswers("bills", "Josh Allen") && !T.nameAnswers("17", "Josh Allen"), "a name's own words rank first");
 });
+
+test("a season from the log where the row's held empty (the NBA live test: 0 games this season over a log of 24), never zeros said", () => {
+  const log = [{ stats: { PTS: 17, REB: 3 } }, { stats: { PTS: 10 } }, { stats: { PTS: 32, REB: 5 } }];
+  assert.deepEqual(T.seasonFromLog({ games: 24, stats: { PTS: 301 } }, log), { games: 24, stats: { PTS: 301 } });
+  assert.deepEqual(T.seasonFromLog({ games: 0, stats: { GP: 0 } }, log), { games: 3, stats: { PTS: 59, REB: 8, GP: 3 } });
+  assert.equal(T.seasonFromLog({ games: 0, stats: {} }, []), null);
+});
