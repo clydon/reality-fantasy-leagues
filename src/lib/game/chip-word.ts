@@ -8,7 +8,8 @@ export function chipWord(name: string): string {
   // A maker's ("Jordan's draft", "Jordan's Pick a few 2": start-game.ts gameName, lane 6 part 28): their name and the kind's word.
   const theirs = /^([^\s·]+'s)\s+(.+)$/.exec(name.split(" · ")[0].trim());
   if (theirs) return `${theirs[1]} ${chipWord(theirs[2])}`;
-  const words = name.replace(/[^\p{L}\p{N}\s'-]/gu, "").split(/\s+/).filter(Boolean);
+  // A slash stays a word's own ("Over/under": its first word, never "Overunder": the NBA live test, b170f450).
+  const words = name.replace(/[^\p{L}\p{N}\s'/-]/gu, "").split(/\s+/).filter(Boolean);
   const word = words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
   return word === n ? word : `${word}${more}`;
 }
