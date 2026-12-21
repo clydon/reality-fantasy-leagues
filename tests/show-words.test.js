@@ -20,6 +20,8 @@ test("a show made of episodes keeps Episode, Ep and its people's word", () => {
 test("a baseball series: Game (G for short), Players, and Schedule for its tab (Games is the app's tab)", () => {
   const w = showWords({ castaway: "Player", episode: "Game" });
   assert.deepEqual([w.episode, w.ep, w.episodes, w.episodesTab, w.peopleTab], ["Game", "G", "Games", "Schedule", "Players"]);
+  // A chip says the one-letter short form in full (the live test: a sport's draft tagged "G 1"); a narrow cell keeps it.
+  assert.deepEqual([epName(w, 1, "tag"), epName(w, 1, "short"), epName(w, 4, "narrow")], ["Game 1", "Game 1", "G 4"]);
 });
 
 test("a slate's weeks, days or rounds are its Schedule as a tab (BACKLOG 382), Wk for short", () => {

@@ -48,7 +48,8 @@ function whoJoins(g: JoinGame): string {
     if (g.you?.letIn) return `${runner} let you in. Pick where you start.`;
     return g.shared ? `${runner} lets new players in.` : `Players own their castaways, so ${runner} lets new players in.`;
   }
-  if (g.ownPace) return "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
+  // A sport's game is a game, not an episode (BACKLOG 309; the live test found the invite page saying "one episode at a time").
+  if (g.ownPace) return g.sport ? "Anyone on the couch can join, from wherever they are, at their own pace." : "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
   if (!g.underway) return g.teamSize ? "Anyone on the couch can join. You'll draft with everyone." : "Anyone on the couch can join.";
   return g.shared ? `Anyone can join. Catch up on what you missed, or start from Episode ${g.latest + 1}.` : `Anyone can join from Episode ${g.latest + 1}.`;
 }
