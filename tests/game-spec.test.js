@@ -262,7 +262,8 @@ test("every kind of league round-trips through its spec", () => {
 
 test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always did, and now a sport's pool and finale predictions", () => {
   const sheet = (type, after) => gameRules(made(type, after));
-  const BETS = "Side bets: anyone can post one on an episode; a right answer earns its points (usually 1), once at least two of you have answered.";
+  // Side bets ended (BACKLOG 607): a game that had them on says what stays.
+  const BETS = "Side bets have ended; any made earlier keep their points.";
   assert.deepEqual(sheet("classic-draft"), [
     "Snake-draft a team of three: once someone picks a castaway, nobody else can have them.",
     "Each castaway earns 1 point, plus 1 every time someone goes home before them.",
@@ -604,7 +605,7 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
     draft: ["In private, revealed at once · No clock on a pick · no time set", true],
     join: ["Anyone on the couch", true],
     waivers: ["No replacements · no windows unless you open one", true],
-    bets: ["On, 1 point each", true],
+    bets: ["Ended; any made earlier keep their points", true],
     finale: ["Off", true],
     // Settings Round 4: no Starters detail (the app hides others' lineups until the lock whatever it says); the freeze in Manage's words.
     lockedDown: ["Off", true],
@@ -614,7 +615,7 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
   Object.assign(tuned.extras, { join: "locked", bets: null, draft: { at: null, timer: 120, away: "queue" }, waivers: { ...G.NO_WAIVERS, replace: "always", windows: { schedule: "every", every: 3, swaps: 1 } } });
   const d = details(tuned);
   assert.deepEqual(d.join, ["Nobody new", false]);
-  assert.deepEqual(d.bets, ["Off", false]);
+  assert.equal(d.bets, undefined, "side bets off: nothing offered (BACKLOG 607)");
   assert.deepEqual(d.draft, ["Snake: everyone takes turns · A clock on each pick: 2 min; someone away: use their list · no time set", false]);
   assert.deepEqual(d.waivers, ["Whenever one goes home · a window every 3 episodes, one swap", false]);
   // The same values in another order are still what we'd recommend.

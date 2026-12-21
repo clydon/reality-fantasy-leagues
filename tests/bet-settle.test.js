@@ -1,14 +1,14 @@
 // The AI settles side bets (BACKLOG 87, the user's decision 2026-11-15): with an episode's final results, each bet is settled
 // from the research's answer (state-logic.js BetLogic.settleByAI; the server's src/lib/server/bet-settle.ts reads the answers);
 // whoever runs the game can change a mark, theirs wins, and the AI never settles that bet again; the page says who settled it or
-// who changed it (BetLogic.decision, src/lib/game/week-view.ts sideBetsOf). A bet the research couldn't settle stays open and
-// counts for nothing. On a made-up season, so no database. Run with `npm test`.
+// who changed it (BetLogic.decision). A bet the research couldn't settle stays open and counts for nothing. Side bets ended (BACKLOG
+// 607): no new ones, and the page keeps what each paid as history (src/lib/game/week-view.ts sideBetHistory). On a made-up season, so no database. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
-const { sideBetsOf } = jiti("../src/lib/game/week-view.ts");
+const { sideBetHistory } = jiti("../src/lib/game/week-view.ts");
 const S = require("../src/lib/game/state-logic.js");
 
 const data = {
@@ -92,26 +92,24 @@ test("the commissioner changes the AI's call: theirs wins, the AI leaves it alon
   assert.equal(S.settleBetByAI(before.s, before.ep.id, before.bet.id, answer()), null, "a bet marked by hand before any of this was recorded stays as marked");
 });
 
-test("the page's view: who settled it, the AI's answer, and none of it for someone who hasn't seen the episode", () => {
-  const { s, ep, bet, ann, bo } = start();
+test("the page's history: what a settled bet paid, as its episode's points, and none of it for someone who hasn't seen the episode", () => {
+  const { s, ep, bet, bo } = start();
   S.settleBetByAI(s, ep.id, bet.id, answer());
   S.setBetPredictionCorrect(s, ep.id, bet.id, "pred_1", true, bo.id);
   S.setBetPredictionCorrect(s, ep.id, bet.id, "pred_0", false, bo.id);
-  const names = new Map(s.players.map((p) => [p.id, p.name]));
-  const seen = sideBetsOf(s, bo.id, names, 5, Date.parse("2030-01-01")).bets.find((b) => b.betId === bet.id);
-  assert.deepEqual(seen.decided, { by: "changed", who: "bo", you: true });
-  assert.deepEqual([seen.ai.answer, seen.ai.settled, seen.stage, seen.settled], ["Yes", true, "final", true]);
+  assert.deepEqual(S.betDecision(bet), { by: "changed", who: bo.id });
+  const right = bet.predictions.find((p) => p.id === "pred_1").playerId;
+  const five = sideBetHistory(s, 5).episodes.find((e) => e.episode === 5);
+  assert.deepEqual(five.points, { [right]: bet.points || 0 }, "only the right call paid, its points");
 
   const behind = S.SpoilerLogic.viewThrough(s, 4);
   const hidden = behind.episodes.find((e) => e.number === 5).bets[0];
   assert.deepEqual([hidden.ai, hidden.settledBy, hidden.predictions.map((p) => p.correct)], [undefined, undefined, [null, null]], "the AI's answer is a spoiler");
-  assert.ok(!sideBetsOf(behind, ann.id, names, 4, Date.parse("2030-01-01"))?.bets.some((b) => b.played && b.betId === bet.id));
+  assert.ok(!sideBetHistory(behind, 4)?.episodes.some((e) => e.episode === 5), "nothing of Episode 5 for someone at 4");
 });
 
-test("early results: nothing is settled yet, and the view says the stage", () => {
-  const { s, ep, bet, ann } = start();
+test("early results: nothing is settled yet, so nothing has paid", () => {
+  const { s, ep } = start();
   S.setResultsStage(s, ep.id, "early");
-  const names = new Map(s.players.map((p) => [p.id, p.name]));
-  const b = sideBetsOf(s, ann.id, names, 5, Date.parse("2030-01-01")).bets.find((x) => x.betId === bet.id);
-  assert.deepEqual([b.stage, b.settled, b.ai, b.decided], ["early", false, null, null]);
+  assert.ok(!sideBetHistory(s, 5)?.episodes.some((e) => e.episode === 5));
 });

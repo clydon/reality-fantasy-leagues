@@ -27,7 +27,7 @@ import { AheadRow, bestLately, latelyOf, MovesInPlace } from "./dock";
 import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
-import { EpisodeGames, SideBetsRow, waiverLine, WeekGames } from "./game-week";
+import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
 import { answerWords, verdictWords } from "./questions";
 import { Face } from "./parts";
@@ -761,7 +761,6 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       )}
       {/* Everything else of yours today's page draws, under your entry, in today's order. */}
       <div className="mt-3 grid gap-3 empty:hidden">
-        <SideBetsRow g={wg} words={show.words} runs={p.runs} onOpen={() => drill.open({ kind: "bets" })} />
         {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
         {/* (The secret role's note is the role line under the lineup's head now: slice 6.) */}
@@ -1489,6 +1488,8 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
   const lone = lonely ? (rows.find((x) => x.person.you)?.plays.find((y) => lonely.text.includes(` ${firstName(castOf(y.id)?.name)} `))?.id ?? null) : null;
   const places: number[] = [];
   for (let i = 0; i < order.length; i++) places.push(i > 0 && order[i].total === order[i - 1].total ? places[i - 1] : i + 1);
+  // Side bets that paid in this episode, kept as history since they were dropped (BACKLOG 607): in the row's total, so said under it.
+  const bets = (pid: string) => wg.bets?.episodes.find((e) => e.episode === ep)?.points[pid] ?? 0;
   return (
     <>
       {/* A game played on a card: that episode's card, each objective ticked or not, above everyone's picks. */}
@@ -1555,6 +1556,11 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                   ))}
                   {/* "Ori +2 on your bench": the cold read asked whether "Bench · Ori +2" counted. */}
                   {r.bench.some((b) => b.pts !== 0) && <p className="my-0.5">{benchWords(r.bench, (id) => firstName(castOf(id)?.name))} {wg.page.facts.best != null ? "didn't count" : "on your bench"}</p>}
+                  {bets(r.person.playerId) !== 0 && (
+                    <p className="my-0.5" data-box-bets={bets(r.person.playerId)}>
+                      <b className="text-foreground">Side bets {signed(bets(r.person.playerId))}</b>
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -1566,6 +1572,11 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               {r.played && !compact && r.bench.some((x) => x.pts !== 0) && (
                 <span data-box-bench className="col-[3/-1] mt-1 text-detail text-muted-foreground">
                   {benchWords(r.bench, (id) => firstName(castOf(id)?.name))} on the bench
+                </span>
+              )}
+              {r.played && !compact && bets(r.person.playerId) !== 0 && (
+                <span data-box-bets={bets(r.person.playerId)} className="col-[3/-1] mt-1 text-detail text-muted-foreground">
+                  Side bets {signed(bets(r.person.playerId))}
                 </span>
               )}
             </button>

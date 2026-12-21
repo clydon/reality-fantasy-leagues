@@ -34,8 +34,8 @@ const MOMENTS = [
   {
     id: "couch",
     title: "New games, watch alongs and polls",
-    line: "A new game, a watch along, a poll or prediction to answer, a bingo line",
-    types: ["gameStarted", "planned", "planOff", "poll", "liveCall", "newBet", "bingoLine"],
+    line: "A new game, a watch along, a poll to answer, a bingo line",
+    types: ["gameStarted", "planned", "planOff", "poll", "liveCall", "bingoLine"],
     perShow: true,
   },
   {
@@ -50,7 +50,8 @@ const MOMENTS = [
 ];
 
 /** Types no moment covers any more, and that are never sent: Backstage's results to fill in, and wiki results to review (C4). */
-const RETIRED = new Set(["resultsDue", "wikiReview"]);
+// newBet: side bets were dropped (BACKLOG 607, the user 2026-12-20), so nobody posts one and nothing sends it; the bell keeps old ones.
+const RETIRED = new Set(["resultsDue", "wikiReview", "newBet"]);
 
 /** Couch chat's three choices. */
 const CHAT_CHOICES = [

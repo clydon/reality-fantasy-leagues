@@ -4302,3 +4302,40 @@ user's to overturn:
 Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean but for Next's generated route types, which this
 folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
 engine code changed.
+
+## 2026-12-20 · Lane 5, part 1: side bets dropped, their points kept (BACKLOG 607)
+
+The user, verbatim: "yes, drop side bets in lane 5" (relayed by the main session, its reasons: a third way to say "predict tonight"
+beside Calls and the question games; typing your own prediction is already whole games, Rotating host and Prediction sheet; they blur
+how a lineup game is won; "bets" in games not about money). Built, the user's to overturn on lane 5's story:
+
+1. **Nobody posts or calls a new side bet.** The routes answer 410 (bets/route.ts, bets/[betId]/predictions/route.ts): "Side bets have
+   ended: you can't post a new one" / "make a new call", each with "Points from earlier ones stay in the totals". Marking a call
+   ([predId]) and the AI's settling stay, so a bet posted before the release still settles on the calls already in (it pays only once
+   two have called, as ever). The engine (BetLogic, addSideLayers) is untouched: replays and the bench's runtime still play bets, so
+   golden reads the same and no total moves.
+2. **No game starts with them.** Start a game's Side bets tile, its "With bets" shortcut for a draft (Make it…'s fourth is now In teams)
+   and the search words go; every base, typed game, game made again and stage starts with `extras.bets: null` (start-gallery
+   noSideBets, called by baseSpec and the server's startFromSpec), whatever the preset carries (Outlast's and Weekly Lineup's did). The
+   presets themselves keep BETS: a stored game that leans on its preset keeps counting what its bets paid.
+3. **A game that had them keeps them, read-only.** betOn and offBets no longer see extras.bets, so Settings' bets row reads "No bets"
+   and No bets never takes their points away. The game page's Side bets row and its sheet go (game-week.tsx's SideBetsRow, BetsBody,
+   BetItem, Calls, Settled, PostBet; game-sheets' `bets` level; data.ts's writes). The read is now history
+   (week-view.ts sideBetHistory: each episode you've seen whose bets paid, each seat's points, from Seq.betLines, the lines the table
+   counts). Where it shows: Scores at that episode, "Side bets +2" under a row (bold in yours, as your why-lines); Your season's row
+   "Side bets" (was "Predictions"); the matchup sheet "Side bets in Ep 4: you +2 (in the totals)", only the sides they paid; an
+   Outlast's night split "+2 still in · +2 side bets" now from the history, never the rest of the total guessed. Rules: "Side bets have
+   ended; any made earlier keep their points." The details row only where a game had them.
+4. **Nothing asks you to call one.** The strip's and Your moves' guess (action-items' `prediction` item, game-view's `predictions`,
+   the dock's Predictions tab, Tonight's PredictionRow, the hub's "your prediction closes") goes; the bell's "New prediction" push
+   (`newBet`) is retired in moments.js (old ones stay in the bell).
+5. **Impeccable clarify** on the words: the refusals take the Rules sheet's verb ("have ended") and name the action; the matchup line
+   names only sides that scored ("Riley +0" was noise).
+
+Checked: scripts/dev-test/check-side-bets.js (the world's new `--bets`: W1 with two bets settled on Ep 4 and one open on Ep 6; the
+410s, nothing written, Ep 4 still +2 for alex and riley in the engine, no row, "Side bets +2" under the rows at Ep 4, no move), 11 of
+11; tests/side-bets-dropped.test.js. The explorer's three side-bet situations restated as history (gameplay-situations.test.js,
+situations.cjs; story-situations' bet flows removed). Frames: .ui-atlas/stories/game-types/l5-607-before/ and l5-607-after/ (mid,
+alex). Noticed, left: the game page's compact bar at 390 runs "LINEUP LEAGUE" together as "LINEUPLEAGUE" when scrolled (BACKLOG 610).
+The classic app (components/overview) still draws its side-bets section; its post and guess now meet the 410 (classic is behind the
+new app for every real account).

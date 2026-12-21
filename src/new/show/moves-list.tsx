@@ -12,7 +12,7 @@ import type { ShowData } from "../screens/show-space";
 import { Sheet } from "../ui/sheet";
 import { openBingo } from "./bingo";
 import { openCall } from "./calls";
-import { isRequired, moveCard, openMove, openMoves } from "./moves";
+import { isRequired, moveCard, openMove } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
 import { showLabel } from "./react";
@@ -106,8 +106,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
           return nav.push(c.href);
         }
         if (c.call != null) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: c.call, label: showLabel(show), solo: show.solo });
-        // One game's move in its own sheet; side bets (across games) in Your moves.
-        if (c.tab) return c.tab === "predict" ? openMoves(c.tab, c.leagueId ?? m.leagueId) : openMove(c.tab, c.leagueId ?? m.leagueId);
+        // One game's move in its own sheet.
+        if (c.tab) return openMove(c.tab, c.leagueId ?? m.leagueId);
       },
     });
   }

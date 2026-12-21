@@ -17,13 +17,13 @@ import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
-import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
-import { castWeeks, leagueWeek, lockedMatchup, sideBetsOf, statWeeksOf, type CastWeeks, type SideBets, type WeekGame } from "./week-view";
+import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
-// your moves for the next episode (the lineup, the pick, open predictions), the game's table, its rules, its cast,
+// your moves for the next episode (the lineup, the pick), the game's table, its rules, its cast,
 // and who's set this week. Built from the viewer's own copy of the league (GhostLogic.viewFor at their mark, which
 // the server takes from guard.ts), so nothing past where they are is in it: standings stop at their episode,
 // nobody they haven't seen leave is out, and nobody else's pick shows before it's decided. Pure, for the tests.
@@ -317,32 +317,6 @@ export interface BotLine {
   vs: Record<string, { beat: number; beaten: number; level?: number }>;
 }
 
-export interface PredictionMove {
-  epId: string;
-  episode: number;
-  betId: string;
-  label: string;
-  points: number;
-  guess: { id: string; text: string } | null;
-  /** How many have answered (it pays once two have). */
-  answers: number;
-  /** The answers as chips (step 12 part 2), from what the question asks (predictionKind): who's still in for "Who ...?", Yes and
-   *  No for "Will ...?"; null: answered in words. */
-  options: string[] | null;
-}
-
-/**
- * What a prediction asks for, from its words (a prediction is free text with no options of its own, so the question says it):
- * a person ("Who goes home?", "Which castaway ...?") or a yes or no ("Will an idol be played?"); null: anything, in words
- * (a question with "or" in it chooses between its own words).
- */
-export function predictionKind(label: string): "cast" | "yesno" | null {
-  const q = label.trim();
-  if (/^(who|whom|which (castaway|player|person|contestant|one|houseguest|queen|team|crew member))\b/i.test(q)) return "cast";
-  if (/^(will|does|do|did|is|are|was|were|can|could|has|have|would|should)\b/i.test(q) && !/\bor\b/i.test(q)) return "yesno";
-  return null;
-}
-
 export interface WeekProgress {
   label: "lineups set" | "picked";
   episode: number;
@@ -456,7 +430,6 @@ export interface GameView extends GameRefIn {
   sheet: SheetMove | null;
   /** Round 3's night row: the seats that have answered the sheet's episode (season-games.ts), never what they answered. */
   sheetIn?: string[] | null;
-  predictions: PredictionMove[];
   progress: WeekProgress | null;
   /** Results you haven't revealed stand in the way of this week's lineup or pick: the first of them. */
   revealFirst: number | null;
@@ -524,9 +497,10 @@ export interface GameView extends GameRefIn {
   /** Lane 3 (l3-shape.md §F): the first episode played after the merge, as far as you've seen (the season's turn: a quiet tag on its
    *  episode); null before it, or on a show without one. */
   merge?: number | null;
-  /** The design round's step 2 (week-view.ts): the side bets the game's page shows (null: side bets are off), and both sides of
-   *  your matchup once its episode's lineups have locked, before its results (null otherwise). Optional: older readers omit them. */
-  bets?: SideBets | null;
+  /** BACKLOG 607 (week-view.ts): the side bets a game had before they were dropped, as history (each episode's points from them,
+   *  in the totals; null: none), and both sides of your matchup once its episode's lineups have locked, before its results (null
+   *  otherwise). Optional: older readers omit them. */
+  bets?: SideBetHistory | null;
   locked?: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
   /** Lane 6 part 8: your matchup's week while it's played and counted for you (weekLiveOf); null otherwise. */
   weekLive?: WeekLive | null;
@@ -706,7 +680,6 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bingo: calls?.bingo ?? null,
     linePoints: pieces.hasBingo ? pointsPerLine(view) : null,
     sheet: null,
-    predictions: catchingUp || !seat ? [] : predictionsOf(view, me),
     progress,
     // Playing at your own pace with the aired episode still open to you: its results don't stand in the way of its own move.
     // Set without spoilers: the seat chose to set it without revealing, so no "Reveal Ep N first" stands in its way.
@@ -730,7 +703,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     market: marketOf(view),
     board: drafting ? null : boardOf(full),
     merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
-    bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
+    bets: reads ? sideBetHistory(view, through) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
     weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
@@ -1495,37 +1468,6 @@ export function poolCallOf(view: LeagueState, mine: string | null, right: number
   const available = view.castaways.filter((c) => c.status === "active").map((c) => c.id);
   const call = mine && available.includes(mine) ? mine : null;
   return { epId: ep.id, episode: ep.number, airsAt: ep.airsAt ?? null, open, call, available, made: call ? 1 : 0, of: 1, right };
-}
-
-/** Open predictions (the home's prediction move, action-items.js): unsettled, on an episode that hasn't locked yet (A4: a
- *  bet locks as its episode's lineups do, BetLogic.closed), and only where side bets count (beside a draft: betsOn). */
-function predictionsOf(view: LeagueState, me: string): PredictionMove[] {
-  if (!StateLogic.betsOn(view)) return [];
-  const stillIn = view.castaways.filter((c) => c.status !== "eliminated").map((c) => c.name);
-  const optionsFor = (label: string) => {
-    const kind = predictionKind(label);
-    return kind === "cast" ? (stillIn.length ? stillIn : null) : kind === "yesno" ? ["Yes", "No"] : null;
-  };
-  return [...view.episodes]
-    .filter((ep) => !ep.resultsHidden && !StateLogic.BetLogic.closed(ep) && StateLogic.inPlay(view, ep.number))
-    .sort((a, b) => a.number - b.number)
-    .flatMap((ep) =>
-      (ep.bets || [])
-        .filter((bet) => !isBetSettled(bet))
-        .map((bet) => {
-          const mine = (bet.predictions || []).find((p) => p.playerId === me);
-          return {
-            epId: ep.id,
-            episode: ep.number,
-            betId: bet.id,
-            label: bet.label,
-            points: bet.points || 0,
-            guess: mine ? { id: mine.id, text: mine.guess } : null,
-            answers: (bet.predictions || []).length,
-            options: optionsFor(bet.label),
-          };
-        })
-    );
 }
 
 /**

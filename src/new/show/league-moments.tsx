@@ -2069,17 +2069,18 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
   const places: number[] = [];
   rows.forEach((r, i) => places.push(i > 0 && r.total === rows[i - 1].total ? places[i - 1] : i + 1));
   // A row's number split where it holds more than its castaways' points (lane 3, l3-shape.md §B): "+2 still in · +4 side bets", from
-  // who they held then (the grid's square), only in a game with side bets and only when the rest is exactly theirs; never a guess.
+  // who they held then (the grid's square) and the side bets that paid them that episode (kept as history since they were dropped,
+  // BACKLOG 607: wg.bets, the lines the table counts); never a guess.
   const booted = boot.filter((c) => !c.won).length;
   const split = (pid: string, total: number): string | null => {
-    if (!wg.bets || rev) return null;
+    const bets = wg.bets?.episodes.find((e) => e.episode === ep)?.points[pid] ?? 0;
+    if (!bets || rev) return null;
     const q = wg.plays.rows[pid]?.find((x) => x.episode === ep);
     if (!q?.held) return null;
     const start = ep === Math.max(1, wg.from ?? 1) ? q.held.length : 0;
     const still = (q.held.length - (q.left?.length ?? 0)) * booted;
-    const rest = total - still - start;
-    if (rest <= 0) return null;
-    return [start ? `+${num(start)} to start` : null, still ? `+${num(still)} still in` : null, `+${num(rest)} side bets`].filter(Boolean).join(" · ");
+    if (start + still + bets !== total) return null;
+    return [start ? `+${num(start)} to start` : null, still ? `+${num(still)} still in` : null, `${signed(bets)} side bets`].filter(Boolean).join(" · ");
   };
   return (
     <>

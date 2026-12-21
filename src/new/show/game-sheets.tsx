@@ -24,7 +24,7 @@ import { castName, faceIn, first } from "./moves";
 import { Face } from "./parts";
 import { answerWords, verdictWords } from "./questions";
 import { statValue } from "./stats";
-import { BetsBody, CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason, slotWord } from "./game-week";
+import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason, slotWord } from "./game-week";
 import { oneGame } from "./this-week";
 import { PriceEnd } from "./price-end";
 
@@ -51,7 +51,6 @@ export type Door =
   | ({ kind: "cast"; id?: string; name?: string; lens?: string | null; episode?: number; holder?: string } & In)
   | ({ kind: "rules" } & In)
   | ({ kind: "matchup"; playerId: string; episode: number } & In)
-  | ({ kind: "bets" } & In)
   | ({ kind: "compare"; a: string; b: string; episode?: number } & In)
   | ({ kind: "table" } & In)
   | ({ kind: "stat"; key: string; title?: string; from: string | null; lens: string | null } & In)
@@ -148,7 +147,6 @@ function titleOf(d: Door, ctx: Ctx): string {
     return c?.role ? c.name : castName(c, g);
   }
   if (d.kind === "matchup") return `${epName(show.words, d.episode, "short")}`;
-  if (d.kind === "bets") return "Side bets";
   if (d.kind === "compare") return g ? `${castName(faceIn(g, d.a), g)} vs ${castName(faceIn(g, d.b), g)}` : "Side by side";
   if (d.kind === "table") return "Everyone";
   if (d.kind === "stat") return d.title ?? "The ranking";
@@ -306,15 +304,6 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
     return (
       <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle="Their points at this game's scoring, and who has them">
         <GameTable g={wg} words={show.words} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })} ground="var(--card)" />
-      </Sheet>
-    );
-  }
-  if (d.kind === "bets") {
-    const wg = gctx.wg ?? g;
-    const open = wg.bets?.bets.find((x) => x.open);
-    return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Side bets" subtitle={open ? `${epName(show.words, open.episode, "long")} · calls close when it starts` : (wg.bets?.postTo ?? null) !== null ? `${epName(show.words, wg.bets!.postTo!, "long")}` : ownName(g)}>
-        <BetsBody g={wg} words={show.words} seasonId={seasonId} runs={!!gctx.runs} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: null })} />
       </Sheet>
     );
   }

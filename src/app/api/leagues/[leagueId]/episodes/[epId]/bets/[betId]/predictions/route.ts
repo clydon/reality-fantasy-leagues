@@ -1,26 +1,11 @@
-import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
-import { withLeagueLock, HttpError } from "@/lib/server/db";
-import { refuseWhileCatchingUp } from "@/lib/server/late-join";
-import { forPlayerChange } from "@/lib/server/change-log";
-import { refuseLockedBet } from "@/lib/server/game-writes";
+import { HttpError } from "@/lib/server/db";
 
-// Port of SurvivorDraft's server/routes/episodes.js POST /:epId/bets/:betId/predictions -- any
-// member can add their own guess; commissioner/super-admin can add on anyone's behalf.
+// Side bets were dropped (BACKLOG 607; the user, 2026-12-20): no new calls on one, so a bet still open when they went pays only on the
+// calls already in (a bet needs two). Marking a call (the [predId] route) and the AI's settling stay, so no earlier bet is stranded.
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string; epId: string; betId: string }> }) => {
-  const { leagueId, epId, betId } = await params;
-  const { user, membership } = await requireLeagueRole(req, leagueId, "member");
-  const { playerId, guess } = (await req.json().catch(() => ({}))) as { playerId?: string; guess?: string };
-  if (membership.role !== "commissioner" && playerId !== membership.playerId) {
-    throw new HttpError(403, "You can only submit a guess for yourself");
-  }
-  if (!playerId || !guess) throw new HttpError(400, "playerId and guess required");
-
-  const state = await withLeagueLock(leagueId, (s) => {
-    refuseWhileCatchingUp(s, playerId, "Predictions");
-    refuseLockedBet(s, epId);
-    StateLogic.addBetPrediction(s, epId, betId, playerId, guess);
-  }, forPlayerChange(user.id, membership.playerId, playerId ?? "", "prediction", (name) => `Made ${name}'s prediction`, { kind: "prediction", episodeId: epId }));
-  return stateResponse(req, state);
+  const { leagueId } = await params;
+  await requireLeagueRole(req, leagueId, "member");
+  throw new HttpError(410, "Side bets have ended: you can't make a new call. Points from earlier ones stay in the totals.");
 });

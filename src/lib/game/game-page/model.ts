@@ -61,7 +61,7 @@ export interface HeroM {
 
 /** Where the strip goes: Your moves at a tab, a page (the draft room, Waivers), the questions (on this page or their sheet), the
  *  bingo card, Call it. */
-export type Go = { tab: "lineup" | "pool" | "predict" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
+export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
 
 export interface StripM {
   kind: "move" | "answers" | "bingo" | "calls" | "twist" | "slots" | "out" | "set" | "over" | "start";
@@ -126,7 +126,7 @@ export interface MoveIn {
   title: string;
   line: string;
   due: boolean;
-  go: { tab: "lineup" | "pool" | "predict" | "outlast" } | { href: string };
+  go: { tab: "lineup" | "pool" | "outlast" } | { href: string };
 }
 
 export interface PageContext {

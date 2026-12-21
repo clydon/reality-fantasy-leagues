@@ -51,7 +51,7 @@ function shortEp(term) {
 }
 
 /** The Your moves sheet's tab for a move (src/new/show/moves.ts MovesTab), so a push opens on it. */
-const TAB = { lineup: "lineup", pick: "pool", prediction: "predict" };
+const TAB = { lineup: "lineup", pick: "pool" };
 
 /** "Set your episode 6 lineup (1 empty slot)" → "Set your lineup (1 empty slot)": the title already says the episode. */
 const plain = (text) => text.replace(/ episode \d+/i, "");

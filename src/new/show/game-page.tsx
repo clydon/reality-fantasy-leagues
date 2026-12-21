@@ -39,7 +39,7 @@ import { GameTitleCard } from "./game-title";
 import { kickerOf } from "../ui/title-card";
 import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
-import { lineupChangeable, SideBetsRow, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
+import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGame, thisWeek } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
@@ -579,7 +579,6 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />
       ) : (
       <>
-      <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}

@@ -20,7 +20,6 @@ import { useFinalWhen } from "../final-words";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { openMoves } from "./moves";
 import { Block, Face } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
@@ -574,7 +573,6 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
   const couchId = show.couch?.id ?? null;
   const seen = latestSeen(show);
   const call = toCall(show);
-  const predictions = show.moves.filter((m) => m.kind === "prediction");
   const finales = (show.play ?? []).filter((g) => g.sheet?.finale && !g.revealFirst);
   const sheets = seen && show.header ? show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived) : [];
   const more = false;
@@ -625,7 +623,6 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
         {/* Its quick games (tonight-night-spec.md block 5): yours with your move's state, then the couch's you could join. */}
         <TonightNights show={show} part="next" />
         <JoinRows show={show} ep={up.number} />
-        {more && predictions.map((m) => <PredictionRow key={m.leagueId} title={m.text} line={`Closes at airtime · ${m.leagueName}`} />)}
         {more && call && <CallRow target={{ seasonId, couchId, episode: call, label: showLabel(show), solo: show.solo }} />}
         {more && finales.map((g) => <SheetRow key={g.leagueId} move={g.sheet!} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.name, finale: true }} />)}
         {more && couchId && (polls.data?.polls ?? []).filter((p) => p.open).map((p) => <PollRow key={p.id} p={p} couchId={couchId} />)}
@@ -642,20 +639,6 @@ function airDay(t: number, now: number): string {
   if (d === 0) return "tonight";
   if (d === 1) return "tomorrow";
   return new Date(t).toLocaleString("en-US", { weekday: "short" });
-}
-
-/** A prediction still open (off with the other extras: see NextEpisode). */
-function PredictionRow({ title, line }: { title: string; line: string }) {
-  return (
-    <button type="button" onClick={() => openMoves("predict")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
-      <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">{title}</b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
-      </span>
-      <span className="text-detail font-semibold text-muted-foreground">Open</span>
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
 }
 
 const bingoTarget = (show: ShowData, episode: number): BingoTarget => ({

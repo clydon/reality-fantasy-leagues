@@ -463,28 +463,6 @@ export function notifyWaiverWindow(leagueId: string, state: LeagueState, before:
 
 // ---------- predictions ----------
 
-/** A side bet was proposed: everyone but the proposer can now guess. */
-export function notifyNewBet(leagueId: string, label: string, actorUserId: string | null, byName: string | null = null) {
-  notifyAfter("newBet", async () => {
-    const ls = await leagueSeason(leagueId);
-    // The news first, the question itself (the design round's step 8): "jordan asks: Who finds the next idol?". It opens the
-    // game's page, where the week's predictions are.
-    const ask = label.replace(/^./, (c) => c.toUpperCase());
-    return {
-      userIds: await leagueMemberUserIds(leagueId, actorUserId),
-      seasonId: ls.seasonId,
-      message: {
-        title: truncate(byName ? `${byName} asks: ${ask}` : `New prediction: ${ask}`, 60),
-        body: `${ls.label} · ${ls.leagueName} · Make your call`,
-        url: link("/", leagueId),
-        next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home",
-        tag: `bet-${leagueId}`,
-        seasonId: ls.seasonId,
-      },
-    };
-  });
-}
-
 /**
  * A guess was graded right or wrong: tell the person who made it, if they've seen that episode (right or wrong gives it away;
  * anyone else finds out when they reveal it).

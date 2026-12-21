@@ -72,7 +72,7 @@ import type { ChatMode, MomentId } from "@/lib/moments";
 import type { Face as PersonFace } from "@/lib/people";
 import type { Theme } from "@/lib/appearance";
 
-export type { CastFace, GameView, LineupMove, LineupWeek, PickMove, PredictionMove, TableRow, WeekProgress } from "@/lib/game/game-view";
+export type { CastFace, GameView, LineupMove, LineupWeek, PickMove, TableRow, WeekProgress } from "@/lib/game/game-view";
 export type { EpisodeSeen, GameNight, Happened, OutFace, RevealGame, RevealTable, Scorer } from "@/lib/game/episode-view";
 export type { EpisodeRow, SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 export type { CastStat, Pattern, StatDef } from "@/lib/game/cast-stats";
@@ -897,19 +897,6 @@ export const moves = {
   // Picked without spoilers (E3's pool, the user 2026-12-09): from who you've seen, with backups in order; the route answers only ok.
   pickBlind: (leagueId: string, epId: string, playerId: string, castawayId: string, backups: string[]) =>
     send(`${episode(leagueId, epId)}/picks`, "PUT", { playerId, castawayId, blind: true, backups }),
-  guess: (leagueId: string, epId: string, betId: string, playerId: string, guess: string) =>
-    send(`${episode(leagueId, epId)}/bets/${encodeURIComponent(betId)}/predictions`, "POST", { playerId, guess }),
-  unguess: (leagueId: string, epId: string, betId: string, predId: string) =>
-    send(`${episode(leagueId, epId)}/bets/${encodeURIComponent(betId)}/predictions/${encodeURIComponent(predId)}`, "DELETE"),
-};
-
-/** Side bets on a game's page (the design round's step 2): anyone playing posts one on the episode about to be played; whoever runs
- *  the game marks each call right or wrong once it's in; whoever posted one takes it down before two have called it. */
-export const bets = {
-  post: (leagueId: string, label: string, points: number) => send(`${episode(leagueId, "upcoming")}/bets`, "POST", { label, points }),
-  mark: (leagueId: string, epId: string, betId: string, predId: string, value: boolean | null) =>
-    send(`${episode(leagueId, epId)}/bets/${encodeURIComponent(betId)}/predictions/${encodeURIComponent(predId)}`, "PATCH", { value }),
-  remove: (leagueId: string, epId: string, betId: string) => send(`${episode(leagueId, epId)}/bets/${encodeURIComponent(betId)}`, "DELETE"),
 };
 
 /** The episode-night strip's Lock in: you've started watching episode `n`, so your moves for it close in every game you play on the

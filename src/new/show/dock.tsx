@@ -7,7 +7,7 @@ import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeas
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { Btn, Chip } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
@@ -33,7 +33,7 @@ import { phaseWord } from "@/components/waivers/waivers-words";
 import { RunBar, runSaved, runStop } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
-// saves through the league routes the classic app uses (lineups, picks, predictions). The games swipe by as a Weekly Lineup
+// saves through the league routes the classic app uses (lineups, picks). The games swipe by as a Weekly Lineup
 // player's weeks do (ui/swipe-pager.tsx; the user, 2026-10-31), the tabs' highlight sliding along with the finger. Saving never
 // locks; airtime does. Opened from the strip under the show bar (strip.tsx) and the game page. The moves dock that used to sit
 // above the tab bar (the mock's dock.js) went in the design round's step 3: the strip says what's yours to set on every tab.
@@ -119,7 +119,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     <Sheet open={open} onOpenChange={(o) => !o && (runStop(), closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : sportOne ? moveTitle(show, sportOne) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle} bar={<RunBar sheet="moves" />}>
       {show.play ? (
         // A fresh body each time it opens, at the tab it was opened for, from what's saved.
-        <MovesBody key={`${open}-${tab}-${leagueId}-${only}`} show={show} play={one ? [one] : show.play} only={!!one} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
+        <MovesBody key={`${open}-${tab}-${leagueId}-${only}`} show={show} play={one ? [one] : show.play} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
       ) : (
         <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
       )}
@@ -202,7 +202,7 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
           {note}
         </p>
         {g && (g.lineup || g.pick?.blind) ? (
-          <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} only initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
+          <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
         ) : (
           <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
         )}
@@ -215,7 +215,6 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
 const lineupOpen = (g: GameView) => !g.revealFirst && !!g.lineup && !g.lineup.locked;
 /** Whether a game's pick can be made right now. */
 const pickOpen = (g: GameView) => !g.revealFirst && !!g.pick?.open && g.pick.available.length > 0;
-const guessKey = (g: GameView, betId: string) => `${g.leagueId}:${betId}`;
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 function MovesBody({
@@ -229,7 +228,6 @@ function MovesBody({
   closeRef,
   onDone,
   place = "sheet",
-  only = false,
 }: {
   show: ShowData;
   play: GameView[];
@@ -245,10 +243,8 @@ function MovesBody({
   inWindow?: boolean;
   /** "page": one game's moves drawn in place on its league page (MovesInPlace): no sheet to close, its button in the move's words. */
   place?: "sheet" | "page";
-  /** A move's own sheet (openMove): that game's move only, its side bets left to Your moves. */
-  only?: boolean;
 }) {
-  const tabs = only ? sheetTabs(play).filter((t) => t.kind !== "predict") : sheetTabs(play);
+  const tabs = sheetTabs(play);
   // Every Reveal asks first (BACKLOG 524): the started gate's Yes with results in, and Reveal Episode N first, ask as the airing reveal
   // does; Yes closes the sheet and plays it on Tonight (from a game's own page too, which has no reveal of its own).
   const revealAsk = useRevealAsk(show, { before: closeMoves });
@@ -267,9 +263,6 @@ function MovesBody({
   const [lineups, setLineups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup).map((g) => [g.leagueId, [...g.lineup!.starters.filter((id) => !(fills[g.leagueId] ?? []).length || !faceIn(g, id)?.left), ...(fills[g.leagueId] ?? [])]])));
   // Each game's whole pick, in order: one for a pool, up to `each` for a game that picks several.
   const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.pick).map((g) => [g.leagueId, g.pick!.picks.length ? g.pick!.picks : g.pick!.pick ? [g.pick!.pick] : []])));
-  const [guesses, setGuesses] = useState<Record<string, string>>(() =>
-    Object.fromEntries(play.flatMap((g) => g.predictions.map((q) => [guessKey(g, q.betId), q.guess?.text ?? ""])))
-  );
   // Round 5 (B2): each lineup's captain, its group slots changed here, each pool's second pick.
   const [captains, setCaptains] = useState<Record<string, string | null>>(() => Object.fromEntries(play.filter((g) => g.lineup && g.twists?.captain).map((g) => [g.leagueId, g.twists!.captain!.castawayId])));
   const [slotPicks, setSlotPicks] = useState<Record<string, Record<number, string>>>({});
@@ -293,7 +286,6 @@ function MovesBody({
     if (g && pickup(g.leagueId)) return true;
     if (t.kind === "lineup") return !!g && lineupOpen(g) && (lineups[g.leagueId]?.length ?? 0) < g.lineup!.need;
     if (t.kind === "pool") return !!g && pickOpen(g) && (picks[g.leagueId]?.length ?? 0) < (g.pick?.each ?? 1);
-    if (t.kind === "predict") return play.some((x) => x.predictions.some((q) => !(guesses[guessKey(x, q.betId)] ?? "").trim()));
     return false;
   };
 
@@ -381,16 +373,6 @@ function MovesBody({
         kinds.add("pick");
         jobs.push(() => write.second(g.leagueId, p.epId, g.playerId, second));
       }
-      for (const q of g.predictions) {
-        const now = (guesses[guessKey(g, q.betId)] ?? "").trim();
-        if (now === (q.guess?.text ?? "")) continue;
-        kinds.add("prediction");
-        // A guess is changed by taking the old one back and making the new one (the classic app has no edit).
-        jobs.push(async () => {
-          if (q.guess) await write.unguess(g.leagueId, q.epId, q.betId, q.guess.id);
-          if (now) await write.guess(g.leagueId, q.epId, q.betId, g.playerId, now);
-        });
-      }
     }
     // Nothing changed: Save is still a yes in a run (the move as it stands), and the next one opens; a close ends the run before this.
     if (!jobs.length) return place === "sheet" ? (runSaved(), (onDone ?? closeMoves)()) : undefined;
@@ -402,9 +384,9 @@ function MovesBody({
       const ran = place === "sheet" && runSaved();
       if (place === "sheet") (onDone ?? closeMoves)();
       if (ran) return;
-      const still = tabs.some((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
+      const still = tabs.some((t) => t.kind !== "outlast" && open(t));
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
-      const left = tabs.find((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
+      const left = tabs.find((t) => t.kind !== "outlast" && open(t));
       const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;
       // At your own pace nothing locks at airtime: the move waits until you start watching (E3, BACKLOG 448).
       const ownAll = play.length > 0 && play.every((g) => g.ownPace);
@@ -498,7 +480,6 @@ function MovesBody({
         {aheadRow}
         </>
       );
-    if (t.kind === "predict") return <PredictPanel play={play} guesses={guesses} onGuess={(k, v) => setGuesses((x) => ({ ...x, [k]: v }))} />;
     if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} seasonId={seasonId} />;
     return null;
   };
@@ -546,7 +527,7 @@ function MovesBody({
   const lateMoves = play.filter((g) => g.late && (g.lineup?.episode === g.late.episode || g.pick?.episode === g.late.episode));
   const gated = lateEp != null && !notYet;
   // Nothing here can change (every game locked at airtime): the sheet reads, it doesn't offer a Save (the check).
-  const editable = play.some((g) => lineupOpen(g) || pickOpen(g) || g.predictions.length > 0);
+  const editable = play.some((g) => lineupOpen(g) || pickOpen(g));
   const lockedIn = inEp != null;
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
@@ -1835,52 +1816,6 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
         </p>
       )}
     </div>
-  );
-}
-
-function PredictPanel({ play, guesses, onGuess }: { play: GameView[]; guesses: Record<string, string>; onGuess: (key: string, value: string) => void }) {
-  const withCalls = play.filter((g) => g.predictions.length);
-  if (!withCalls.length) return <Note>No predictions open this week.</Note>;
-  return (
-    <>
-      {withCalls.map((g) => (
-        <div key={g.leagueId}>
-          {withCalls.length > 1 && <p className="type-label mb-2 mt-1 text-muted-foreground">{g.name}</p>}
-          {g.predictions.map((q) => {
-            const key = guessKey(g, q.betId);
-            return (
-              <div key={q.betId} className="mb-4 block">
-                <b className="block text-row">{q.label}</b>
-                <small className="mb-2 block text-detail text-muted-foreground">
-                  {q.points} {q.points === 1 ? "point" : "points"} · Episode {q.episode}
-                  {q.answers === 1 && !q.guess ? " · one more answer and it pays" : ""}
-                </small>
-                {q.options ? (
-                  // A person or a yes or no (step 12 part 2): one tap, a tap again takes it back. An old guess in words stays a chip.
-                  <span className="flex flex-wrap gap-2" role="group" aria-label={q.label}>
-                    {[...q.options, ...(guesses[key] && !q.options.includes(guesses[key]) ? [guesses[key]] : [])].map((o) => (
-                      <Chip key={o} on={guesses[key] === o} data-guess-chip={o} data-guess={q.betId} onClick={() => onGuess(key, guesses[key] === o ? "" : o)} className="h-10 px-3.5 text-row">
-                        {q.options!.length > 2 ? first(o) : o}
-                      </Chip>
-                    ))}
-                  </span>
-                ) : (
-                  <input
-                    data-guess={q.betId}
-                    aria-label={q.label}
-                    value={guesses[key] ?? ""}
-                    onChange={(e) => onGuess(key, e.target.value)}
-                    placeholder="Your guess"
-                    maxLength={120}
-                    className="h-12 w-full rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground focus:outline-2 focus:outline-foreground"
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </>
   );
 }
 

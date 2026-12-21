@@ -425,7 +425,10 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
 (lane 1 part 3: the one-at-a-time guard, sam two behind; 5 fail on the guard before its fix, all pass after).
 
 **Release 1's notes: behaviour changes so far (lane 5 adds its own).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
-comments); lane 4 adds none. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
+comments); lane 4 adds none; lane 5 none so far. **First: side bets are dropped** (BACKLOG 607, lane 5 part 1): nobody can post or
+call a new one (the routes say "Side bets have ended"), Start a game and Settings no longer offer them, and no new game has them;
+every earlier bet's points stay in its game's totals and show as "Side bets +2" in that episode's Scores; a bet still open at the
+release settles on the calls already in; the "New prediction" push is retired. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
 standings say "down 1" for "▼1" and "Points" for "Pts"; a pool's night lands in the bell at your reveal ("Pool Party: Ori stayed");
 "All set" only where a game asks something of you (best ball and Outlast after its draft say where you stand instead); the season
 grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a co-op game's night in the bell and its reveal slide.

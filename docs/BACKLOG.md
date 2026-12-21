@@ -917,6 +917,15 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
+**611. check-mini-stages.js fails two lines** (found in lane 5 part 1, 2026-12-20): "Bingo's own table: alex's line at 5" reads 0 for
+everyone while the overall counts alex's 5, and so Episode 7's "each seat's three stages added up" misses it. It fails the same at
+dc719db7 with lane 5's changes set aside, so it isn't 607's; lane 4 part 5 saw it pass at 04906ab6 (the same code), so suspect the
+clock or the local database (a bingo card's squares for today). Not yet tried on origin/master. [L5 part 2, with W11's bingo · redesign]
+
+**610. The game page's compact bar runs a two-word name together** (noticed in lane 5 part 1, 2026-12-20): scrolled at 390, Lineup
+League's bar reads "LINEUPLEAGUE" (its condensed caps drop the word space; .ui-atlas/stories/game-types/l5-607-after/mid-alex/
+scores-ep4.png). [the type scale's follow-up or the gallery pass · redesign]
+
 **609. Lane 4's leftovers** (the redesign lane, session 38, 2026-12-20; decisions.md "Lane 4, part 5"; lane 4's story
 https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui). Each with who takes it:
 1. **Fresh picks' own reveal slide:** Pick Two's slide is the table's change ("Still 2nd · 1 point behind Riley"); the night's two
@@ -955,7 +964,8 @@ pool line at your reveal only. Part 4's: "Finale counts double" for the shape's 
 the next column's tick, ring and dash; the door's "No pick" for yours instead of a button; W16 keeping "My answer" and "1 point if
 you're right". [L4 · redesign]
 
-**607. Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
+**607. ✅ Side bets dropped 2026-12-20 (lane 5, part 1; decisions.md "Lane 5, part 1"; check-side-bets.js, side-bets-dropped.test.js).**
+The original entry: **Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
 L5's seed). No new side bets from the release: the Side bets section, its sheet, Start a game's and Settings' offer, and the strip's and
 the bell's lines go. Every existing bet and its points stay in each game's history and totals, read-only, so no standings shift.
 (602 to 606 are the Reddit lane's, on redesign-reddit.) [L5 · redesign]

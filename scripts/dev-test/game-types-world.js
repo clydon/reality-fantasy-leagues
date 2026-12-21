@@ -20,6 +20,8 @@
 // --pools (lane 4, its tier-2 witnesses; off by default so other lanes' frames and check-moves-run's three due moves keep theirs): W6
 // Pick Two (Weekly Picks, two a night, the first and the finale double) and W7 Nine Lives (a pool on 3 lives, a mulligan, a buyback,
 // a second pick), every state but the draft; picks written by hand (handPicks).
+// --bets (lane 5, BACKLOG 607): W1 carries side bets as a game made before they were dropped holds them (two settled on Ep 4, one
+// open on the next episode), for the history they leave (check-side-bets.js); off by default so W1's totals stay as other frames have them.
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -240,7 +242,7 @@ function handPicks(s, through, plan, { more = 0, second = false, ahead = [], sco
   }
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -373,6 +375,25 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
     });
     Object.assign(leagues, await redraftStages(pool, through));
+  }
+  // Lane 5 (`--bets`, BACKLOG 607: side bets dropped, their history kept): W1 carries the side bets posted before the release, two
+  // settled on Ep 4 (alex and riley right on the first, nobody on the second) and, from mid-season on, one posted on the next episode
+  // with alex's call, so the page shows what stays (each episode's points) and what goes (posting, calling, the row and its sheet).
+  // Written straight into the state, as a game that had them holds them; off by default so other frames keep W1's totals.
+  if (bets && !["before", "draft"].includes(state)) {
+    await setState(pool, leagues.W1, (s) => {
+      const g = S.gameOf(s);
+      if (!g.extras.bets) S.setGame(s, { ...g, extras: { ...g.extras, bets: { points: 1 } } }, {});
+      const seat = (n) => s.players.find((p) => p.name.toLowerCase().startsWith(n)).id;
+      const ep = (n) => s.episodes.find((e) => e.number === n);
+      const call = (id, who, guess, correct) => ({ id: `zt_pred_${id}_${who}`, playerId: seat(who), guess, correct });
+      ep(4).bets = [
+        { id: "zt_bet_idol", label: "Will anyone play an idol?", points: 2, createdByPlayerId: seat("riley"), ai: true, predictions: [call("idol", "alex", "Yes", true), call("idol", "riley", "Yes", true), call("idol", "jordan", "No", false)] },
+        { id: "zt_bet_tears", label: "Who cries at Tribal?", points: 1, createdByPlayerId: seat("alex"), ai: true, predictions: [call("tears", "alex", "Sharonda", false), call("tears", "riley", "Ori", false)] },
+      ];
+      const next = ep(through + 1);
+      if (next) next.bets = [{ id: "zt_bet_next", label: "Does the merge come tonight?", points: 1, createdByPlayerId: seat("jordan"), predictions: [call("next", "alex", "No", null)] }];
+    });
   }
   // casey: on the couch, in none of its games (a watcher), watched as far as the others.
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
@@ -580,7 +601,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets") });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       const save = { ...w, login: undefined };

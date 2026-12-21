@@ -69,17 +69,15 @@ test("someone else's pick stays theirs until it's decided", () => {
   assert.equal(g.progress.done, S.pickEmPickFor(state, ep.id, me) ? 2 : 1);
 });
 
-test("open predictions: unsettled, on an episode with no results, with your own guess", () => {
+test("side bets ended (BACKLOG 607): one still open on the next episode is no move, and its episode isn't history yet", () => {
   const state = league("classic-draft");
   const me = ann(state);
   const bet = S.addBetToUpcoming(state, "Will an idol be played?", 2, me);
   const ep = state.episodes.find((e) => (e.bets || []).some((b) => b.id === bet.id));
   S.addBetPrediction(state, ep.id, bet.id, me, "Yes");
   const g = gameView(ref("classic-draft"), state, me, CURSOR, userOf);
-  const q = g.predictions.find((p) => p.betId === bet.id);
-  assert.ok(q, "the new prediction is open");
-  assert.equal(q.guess.text, "Yes");
-  assert.ok(g.predictions.every((p) => p.episode > CURSOR), "none on an episode with results");
+  assert.ok(!("predictions" in g), "nothing to call");
+  assert.ok(!(g.bets?.episodes ?? []).some((e) => e.episode === ep.number), "an episode without results has paid nothing");
 });
 
 test("Weekly Lineup's weeks: every player's lineup, bench and points an episode, through your mark only", () => {
@@ -138,7 +136,7 @@ test("a watcher (on the couch, no seat) reads what players read about the game, 
   assert.equal(w.through, CURSOR);
   assert.ok(w.table.length === 3 && w.table.every((r) => !r.you), "nobody is the watcher");
   assert.equal(w.lineup, null);
-  assert.deepEqual(w.predictions, []);
+  assert.ok(!("predictions" in w), "no move, and side bets ended (BACKLOG 607)");
   assert.ok(w.castWeeks && w.castWeeks.episodes.length > 0, "each castaway's weeks, as a seat reads them");
   assert.ok(w.was, "the places before the latest episode");
   // The desk's read-only look (no seat, not a watcher) stays as it was.

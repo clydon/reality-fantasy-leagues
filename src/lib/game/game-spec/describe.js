@@ -1835,11 +1835,9 @@ function rulesOf(s, w) {
     rules.push(`Sharing a team: up to ${say(seatPeople(s))} of you can hold one ${by === 'pick' ? 'place' : 'team'}, joining by an invite to it. Any of you can make its moves, and the last one made counts. It's one ${by === 'pick' ? 'place' : 'team'} in the game's table.`);
   }
   at('odd');
-  // Side bets count only beside a draft (a pool, Weekly Calls and Weekly Bingo never scored them).
-  if (isObj(s.extras.bets) && betsFit(s)) {
-    // Named as side bets (round e3o: "Predictions … usually 1" read as the finale call's own rule beside its 3 points).
-    rules.push(`Side bets: anyone can post one on an episode; a right answer earns its points (usually ${s.extras.bets.points}), once at least two of you have answered.`);
-  }
+  // Side bets count only beside a draft (a pool, Weekly Calls and Weekly Bingo never scored them). They went (BACKLOG 607): a game
+  // that had them keeps their points, and says so.
+  if (isObj(s.extras.bets) && betsFit(s)) rules.push('Side bets have ended; any made earlier keep their points.');
   const fin = s.get.by === 'draft' ? finaleIn(s.ask) : null;
   if (fin) {
     rules.push(`Finale predictions: before the finale, name your final three and the winner${fin.from === 'own' ? ' from your own team' : ''}. ${cap(pointsWord(fin.top3))} for each of the three you get, ${pointsWord(fin.winner)} for the winner.`);
@@ -1898,8 +1896,8 @@ function detailsOf(s, w) {
     const moves = sharedMoves(s);
     out.push({ id: 'waivers', label: 'Replacing people who leave', recommended: rec('waivers'), value: `${from}${(own(REPLACE_WORDS, e.waivers.replace) || 'Replacements as set').replace(/^./, (c) => (from ? c.toLowerCase() : c))} · ${windows}${moves ? ` ·${sharedMovesPhrase(moves).slice(1)}` : ''}` });
   }
-  // Side bets and finale predictions go with a draft: nothing else scores them.
-  if (betsFit(s)) out.push({ id: 'bets', label: 'Side bets', recommended: rec('bets'), value: isObj(e.bets) ? `On, ${pointsWord(e.bets.points)} each` : 'Off' });
+  // Side bets went (BACKLOG 607): only a game that had them says so (their points kept); none is offered them.
+  if (betsFit(s) && isObj(e.bets)) out.push({ id: 'bets', label: 'Side bets', recommended: true, value: 'Ended; any made earlier keep their points' });
   if (s.get.by === 'draft') {
     // Its finale predictions, the first of its questions (C2 part 4c: its own after them, said in How it works).
     const f = finaleIn(s.ask);
