@@ -776,7 +776,9 @@ function ruleLead(rules: string[]): string | null {
 function JoinHere({ couchId, leagueId }: { couchId: string; leagueId: string }) {
   const q = useCouchGames(couchId, true);
   const jg = (q.data?.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
-  if (!jg || jg.you?.playing) return null;
+  // A one-game sports game is joined before its kickoff only, as the Games sheet offers it (rule 2: picks close at the start).
+  const begun = !!jg?.kickoff && Date.parse(jg.kickoff) <= Date.now();
+  if (!jg || jg.you?.playing || begun) return null;
   return (
     <section data-join-here={leagueId} className="relative mx-4 mt-2 rounded-[3px] bg-card px-3.5 py-3">
       <JoinStart couchId={couchId} game={jg} inPlace />
