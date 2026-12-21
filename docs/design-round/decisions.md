@@ -4450,3 +4450,19 @@ Impeccable shape (the reveal) and clarify (the words), phone first at 390; the m
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,007 pass, 0 fail, 1 skip; scoring-shapes every read the
 same. No long checks: no scoring, rulebook or result read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 33: your games and the bell at your own moment
+
+Impeccable clarify (the row's and chip's words) and harden (the states behind live), phone first at 390; the main session's bug 3.
+
+- **Behind live, the watch along says what live said at your moment.** A game of picks: its table with this game's points out until
+  your clock reaches the final, you in it. Where live itself says "–" (nothing counted: a week before its last final), so does your
+  moment: the same truth, never "Table hidden".
+- **A one-game game has a place mid-game, live too:** "if it ended now", from everyone's picks (a pick's side ahead; Pick a few's
+  picks among the stat's leaders). The week keeps the engine's count (a provisional week would mix one game's lead with the rest).
+- **A team game behind live has no place** (its points at your moment aren't on the phone): the chip says how many of yours are on it,
+  the row their stat lines at your moment, the door when the points show. A number we can't read honestly is left out, not guessed.
+- **The bell waits for your clock.** A final is held for a seer behind on their own clock and told once the clock passes it (final_at
+  stands for the end: an upper bound; the app shows the game as your clock reaches the end, sooner).
+- **A right pick never says 0** where the line read here missed what the verdict counted: the tick alone.
+
