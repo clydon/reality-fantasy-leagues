@@ -258,6 +258,9 @@ need a small pass on that to make sure the look is homogeneous."):
    the detector, PFD 66/100, a cold read) and its batch (a lives pool's place the engine's, two picks two faces, keys in words, the lives
    plate, the move said while due, "a miss", fresh picks' reveal slide the table's change), the catalog's letters and FRAMES, the grid
    (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks. Lane 4 done; lane 5 next.
+   **Lane 5, parts 3 and 4** (session 41; 03f6dc1e, 6a855a33; decisions.md "Lane 5, part 3" and "part 4"; BACKLOG 612 the rest):
+   Called It's rows, picker sheet and marks, one verdict line, the couch's tally; Long Game's calls at your mark and no place before
+   a point. Parts 5 to 7 and the lane's end next.
    **Lane 5, part 2** (session 40; 863ab4c4 to the docs; decisions.md "Lane 5, part 2"; BACKLOG 611 closed, 612 the rest): the
    explorer runs every predictions, bets and quiz base (split bets, tickets, trivia rounds); W8 to W13 (`--predict`); before frames;
    the round (l5-intent B1-B41, l5-pfd P1-P7, l5-shape C1-C41 in parts 3 to 7). Next: part 3, Called It and the sheet.

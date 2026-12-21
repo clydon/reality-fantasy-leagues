@@ -436,6 +436,10 @@ Lane 4, done (session 38): a pool on lives says the place Standings says everywh
 card ranked by lives alone); a fresh-picks game's reveal slide says its place ("Still 2nd · 1 point behind Riley"), never a pool's
 "stayed · 5 in a row"; a two-pick night shows both faces; keys in words under a pool's season cells and the grid's next column; a
 pick game's head says the move while it's due ("Pick 2 for Ep 6").
+Lane 5, parts 3 and 4: a game of questions says what it asks under its name ("4 questions an episode") and names its tabs by its
+noun (My calls, My bets, My ranking, Cards); My answers is a row a question, a yes/no answered in its row and every save undoable; a
+tie or a void says "A tie · no points" once (never "it doesn't count either way: it doesn't count"); a season-calls game (Long Game)
+shows no place before a point ("Your winner: Sharonda · still in") and its calls on one board, never under an episode.
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -699,6 +703,15 @@ pick game's head says the move while it's due ("Pick 2 for Ep 6").
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 41, 2026-12-20: lane 5, parts 3 and 4: Called It and the sheet, Long Game's season calls** (03f6dc1e, 6a855a33; BACKLOG
+  612 says what's left: parts 5 to 7 and the lane's end). The ask under a game's name, the game's noun on its tabs, My answers a row
+  a question (yes/no in the row, a picker sheet for the rest, Undo on every save), payoffs said once, the last episode's answers
+  wearing ticks and crosses, Answers opening on the next episode with who's answered, one verdict line (a tie said once), the couch's
+  tally under a majority question; Long Game's calls where each stands at your mark, "Your winner: Sharonda · still in" before a
+  point, Calls as one board. Built with the main session's decisions on part 2's six choices. decisions.md "Lane 5, part 3" and
+  "part 4". tsc, eslint on the touched files, the unit files (the local round trip fails before and after), scoring-shapes "every
+  read the same", the bench runtime and lane 5 explorer tests, check-h2h, check-mini-stages, check-side-bets, check-moves-run and the
+  walker's g and h pass. Not run: check-reveal-wait (the reveal untouched); no long checks (lane 5's end). No migration.
   **Session 40, 2026-12-20: lane 5, part 2: the adapters, the witnesses, the frames and the round** (863ab4c4 to the docs; BACKLOG
   611 closed, 612 the rest). The explorer runs every predictions, bets and quiz base (core-runtime-51: split bets, a ticket's legs
   and pays, trivia rounds on a world with context.bank; tests/gameplay-explorer-lane5.test.js); W8 Called It, W9 Long Game, W10
