@@ -47,7 +47,7 @@ import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
 import { lineupChangeable, SideBetsRow, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGameFinal } from "@/lib/sports/game-glance";
-import { oneGame, thisWeek } from "./this-week";
+import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
 import { LeaguePage } from "./league-page";
@@ -452,8 +452,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // sport's one-game game, its card's Show the score shows this game's results, so the page draws no second reveal beside it (Bills at
   // Chiefs' held page had "Reveal Bills at Chiefs" and Watch along yellow at once, over Show the score); held otherwise (your own pace),
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
+  // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
+  const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
   const reveal =
-    week && (week.tone === "behind" || week.tone === "early") && revealEp !== null && !(sportOne && liveHeld) ? (
+    week && weekRevealHere && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
         {/* Lane 6 part 7 (the main session: no white plates): the reveal's own button, the yellow unless your move comes first. */}
         <Btn tone={moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
@@ -632,6 +634,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               news={news}
               move={moveDue && movePart ? <>{movePart}{reveal}</> : movePart}
               reveal={moveDue && movePart ? null : reveal}
+              revealHere={weekRevealHere}
               words={show.words}
               league={sportLeague}
               onMatchup={(n) => (week.kind === "matchup" && n !== null ? drill.open({ kind: "matchup", playerId: wg.playerId, episode: n }) : wg.you && drill.open({ kind: "person", playerId: wg.you.playerId, episode: n }))}

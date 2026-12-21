@@ -24,7 +24,7 @@ import type { SideBet } from "@/lib/game/week-view";
 import { signed } from "./lineup-sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { Face } from "./parts";
-import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide } from "./this-week";
+import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide, weekShowOf } from "./this-week";
 import { num, recordWords as recordSaid } from "@/lib/game/glance";
 
 // The parts a game's own page leads with (the design round's step 2: docs/design-round/step2-game-page-spec.md): This week (the
@@ -254,7 +254,7 @@ function PickName({ name, number }: { name: string; number: string | null }) {
 }
 
 /** This week: the matchup over the show's art (or your place and gap), its one state line, the move while it's due, last week. */
-export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
+export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; /** The page draws the held week's reveal (this-week.ts weekShowOf): the card's own Show stays off. */ revealHere?: boolean; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
   const small = (g.lineup?.slots ?? 2) <= 4;
   // A sport's lineup of five or more reads as one paired table under smaller heads (lane 6 part 6).
   const paired = !small && w.kind === "matchup" && !!w.mine && !!w.them && w.mine.some((id) => !!faceIn(g, id)?.role);
@@ -276,6 +276,8 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
   // Begun and held for you: the whole week (not shown yet), or a game kicked off since you showed it.
   // Lane 6 part 9: while the week counts for you, only a game of a starter's still held asks for a Show.
   const begunHeld = paired && g.weekBegun && g.weekBegun.episode === w.episode && (!live || Object.values(live.players).some((x) => x.state === "held")) ? g.weekBegun : null;
+  // One Show a page (lane 6 part 48): the card's own only where the page draws no reveal of the week.
+  const weekShow = !!begunHeld && !!league && weekShowOf(w.tone, { revealEp: revealHere ? w.episode ?? 0 : null, begunHeld: true }) === "week";
   // The part 10 check: in a week that counts, the Show names whose score it shows ("Show Broncos D/ST"), never the whole week.
   const heldNames = live ? (w.mine ?? []).filter((id) => live.players[id]?.state === "held").map((id) => castName(faceIn(g, id), g)) : [];
   const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next game ${airTime(nextKick)}` : null;
@@ -408,12 +410,12 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
         </div>
       )}
       {w.state && (
-        <p className={`mt-3 type-body text-foreground/90 ${begunHeld && league ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
+        <p className={`mt-3 type-body text-foreground/90 ${weekShow ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
           {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
           {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
-          {begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
+          {weekShow && begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
         </p>
       )}
       {note && (

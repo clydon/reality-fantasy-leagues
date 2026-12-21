@@ -25,6 +25,7 @@ const root = path.resolve(__dirname, "../..");
 const L = require(path.join(root, "tools/gameplay-bench/live-db.cjs"));
 const R = require(path.join(root, "tools/gameplay-bench/explorer/runtime.cjs"));
 const proof = require(path.join(root, "tests/fixtures/gameplay-explorer/sports-proof.cjs"));
+const Sp = require(path.join(root, "tools/gameplay-bench/explorer/runtime-sports.cjs"));
 const { Pool } = require("pg");
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
@@ -57,7 +58,11 @@ async function up() {
     // The scenario's clock is the server's now (check-sports-explorer.js withRows): its schedule written moved by that much.
     // --recent=<hours>: the scenario's clock that many hours after its latest game's start, not its own (a day on), so a seat's mark
     // short of it holds (lane 6 part 46: at a day on, basketball's 24-hour pace window marked Ann's week 6 watched within minutes).
-    const latest = Math.max(...Object.values(snap.contexts).flatMap((w) => w.events).map((e) => Date.parse(e.airAt)).filter((t) => t <= Date.parse(snap.clock)));
+    // A slate's week counts from its last game's start (lane 6 part 48: from its first, a played week's last two games started a day
+    // after the clock while final, so Ann's page said "Next game Tue" and offered Wk 4's lineup beside a championship already played).
+    const ctx = (doc.world?.contexts ?? [])[0];
+    const startsOf = (e) => [Date.parse(e.airAt), ...(ctx && Sp.slateOf(ctx) ? Sp.gamesOf(ctx, e).map((x) => Date.parse(x.airAt)) : [])];
+    const latest = Math.max(...Object.values(snap.contexts).flatMap((w) => w.events).filter((e) => Date.parse(e.airAt) <= Date.parse(snap.clock)).flatMap(startsOf));
     const recent = arg("recent", "") && Number.isFinite(latest) ? Date.parse(snap.clock) - latest - Number(arg("recent")) * 3_600_000 : 0;
     const shift = Date.now() - Date.parse(snap.clock) + recent;
     s.calendar(shift);

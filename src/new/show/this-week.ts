@@ -149,6 +149,14 @@ function sideOfRow(r: TableRow, ties = false): WeekSide {
  *  ("Season over", a record, a place, a grid of one column). */
 export const oneGame = (g: GameView) => g.from !== null && g.to !== null && g.to === g.from;
 
+/** A held week's one Show (One yellow a screen; lane 6 part 48: Ann's championship page drew "Show Wk 4" outlined beside its state
+ *  and "Show Wk 4's results" yellow under it): the page's reveal while a week waits behind your mark (`reveal`), else the card's own
+ *  Show for a week under way that's held for you (`week`); never both. A sport's one game held live shows on its own card (neither). */
+export function weekShowOf(tone: WeekTone | null | undefined, o: { revealEp: number | null; begunHeld: boolean; oneGameHeld?: boolean }): "reveal" | "week" | null {
+  if ((tone === "behind" || tone === "early") && o.revealEp !== null && !o.oneGameHeld) return "reveal";
+  return o.begunHeld ? "week" : null;
+}
+
 export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const me = g.you;
   if (!me) return null;

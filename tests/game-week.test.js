@@ -243,3 +243,16 @@ test("a week's games still to start, counted whole (release 1.1: the setup said 
   assert.equal(weekCount(by, { from: 10, to: null }), 54);
   assert.equal(weekCount(by, {}), 55);
 });
+
+test("a held week's one Show (lane 6 part 48): the page's reveal while it waits behind your mark, the card's own only where there's none", () => {
+  const { weekShowOf } = jiti("../src/new/show/this-week.ts");
+  // Ann's championship page: Wk 4 begun and held, behind her mark: the yellow reveal alone, never "Show Wk 4" beside it.
+  assert.equal(weekShowOf("behind", { revealEp: 4, begunHeld: true }), "reveal");
+  assert.equal(weekShowOf("early", { revealEp: 4, begunHeld: true }), "reveal");
+  // A week under way, held, with nothing behind your mark: the card's own Show.
+  assert.equal(weekShowOf("live", { revealEp: null, begunHeld: true }), "week");
+  assert.equal(weekShowOf("locked", { revealEp: null, begunHeld: true }), "week");
+  // A sport's one game held live shows on its own card: no reveal beside it.
+  assert.equal(weekShowOf("behind", { revealEp: 1, begunHeld: false, oneGameHeld: true }), null);
+  assert.equal(weekShowOf("set", { revealEp: null, begunHeld: false }), null);
+});
