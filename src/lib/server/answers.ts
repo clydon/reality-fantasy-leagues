@@ -49,7 +49,7 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
   return league;
 }
 import { sportsGameNames } from "./sports/game-names";
-import { sportsProviders } from "./sports/index";
+import { providersFor, sportsProviders } from "./sports/index";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
 
@@ -936,7 +936,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
-    names: (await sportsGameNames([r.seasonId])).get(r.seasonId) ?? null,
+    names: (await sportsGameNames([r.seasonId], providersFor(sports))).get(r.seasonId) ?? null,
     word: await episodeWord(r.seasonId),
   };
 }

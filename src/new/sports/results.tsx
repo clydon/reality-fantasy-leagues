@@ -26,7 +26,7 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import type { LeagueNow } from "@/lib/sports/league-now";
+import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
 import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { eastDay as eastDayOf } from "@/lib/sports/hold";
@@ -80,7 +80,7 @@ const RATE_FROM = 3;
 function weekOf(at: string | null, lnow: LeagueNow | null): Week {
   if (!at) return { key: "none", label: "Not dated", short: "–" };
   const day = eastDay(at);
-  const w = lnow?.weeks.find((x) => day >= x.from.slice(0, 10) && day < x.to.slice(0, 10)) ?? lnow?.weeks.find((x) => day >= x.from.slice(0, 10) && day <= x.to.slice(0, 10));
+  const w = lnow ? weekAt(lnow.weeks, day) : null;
   if (w) return { key: w.from, label: w.label, short: w.label.replace(/^Week /, "Wk ") };
   const t = Date.parse(`${day}T12:00:00Z`);
   const dow = (new Date(t).getUTCDay() + 6) % 7;
