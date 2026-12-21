@@ -161,6 +161,15 @@ test("a week's questions on a slate (BACKLOG 382): the week the game plays in th
   assert.equal(at(null), "Wk 9", "never the next week's air time");
 });
 
+test("a matchup's plate says its own week's time, never the next week's open picks' (lane 6 part 55)", () => {
+  // Held at Week 11 after Week 12's finals, a head-to-head pick'em's plate (Week 12's matchup) said "First game Mon, Dec 28": Week 13's.
+  const { g } = card("show-due");
+  const n = g.matchups.next.episode;
+  const at = (sheetEp) => thisWeek({ ...g, lineup: null, pick: null, sheet: { episode: sheetEp, of: 1, answered: 0, closesAt: null, behind: null, finale: false } }, { words: { episode: "Week", ep: "Wk" }, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay: "First game Mon 4:25 PM" }).label;
+  assert.equal(at(n + 1), `Wk ${n}`, "another week's first game never sits beside this one");
+  assert.equal(at(n), `Wk ${n} · First game Mon 4:25 PM`, "its own week's, as before");
+});
+
 test("a score with a negative reads with 'to'", () => {
   assert.equal(scoreWords(6, 2), "6–2");
   assert.equal(scoreWords(-3, 0), "−3 to 0");

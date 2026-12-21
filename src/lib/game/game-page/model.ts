@@ -340,6 +340,19 @@ function barsOf(g: GameView, val: (r: TableRow) => number, max?: number): HeroM[
   return rows.map((r) => ({ name: r.you ? "You" : first(r.name), value: val(r), max: top, you: r.you }));
 }
 
+/** What a call is worth, said as what it's for (lane 6 part 55, the main session: "Who wins? +1" read as a bare number): "+3 if
+ *  right" for one call (Outlast's "Who wins?"), "+1 for each one right" for a question asked of each game of a week. */
+export function worthWords(points: number, each: boolean): string {
+  return each ? `+${points} for each one right` : `+${points} if right`;
+}
+
+/** A due move under the held week's Show (lane 6 part 55, One yellow a screen): the Show keeps the yellow, the move's tag goes quiet;
+ *  a call on another week than the plate above says its own ("Wk 13 · Who wins?" under Wk 12's matchup, its first game Monday). */
+export function quietStrip(strip: StripM, callWeek: number | null, plateWeek: number | null, words: PageContext["words"]): StripM {
+  const week = callWeek !== null && plateWeek !== null && callWeek !== plateWeek ? `${epName(words, callWeek, "tag")} · ` : "";
+  return { ...strip, tone: "quiet", title: `${week}${strip.title}` };
+}
+
 function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): StripM {
   const E = ctx.words.episode;
   const nx = nextOf(g, ctx);
@@ -390,7 +403,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
     const title = sheet.of === 1 && sheet.ask ? sheet.ask : sheet.finale ? `${plural(left, "finale pick")} to make` : `${plural(left, "question")}${sheet.episode ? ` for ${epName(ctx.words, sheet.episode)}` : ""}`;
     // One call with its worth (Outlast's "Who wins?": round e3o): "Your call", and what it's worth beside its one lock.
     const one = sheet.of === 1 && sheet.points != null;
-    return { kind: "answers", tag: one ? "Your call" : left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: one ? `+${sheet.points} · ${lock.replace(/^Until/, "until").replace(/^Locks/, "locks")}` : lock, due: true, inPlace, go: { sheet: true } };
+    return { kind: "answers", tag: one ? "Your call" : left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: one ? `${worthWords(sheet.points!, !!sheet.games)} · ${lock.replace(/^(Until|Locks|Next)/, (w) => w.toLowerCase())}` : lock, due: true, inPlace, go: { sheet: true } };
   }
   // Every answer in: still made in place (to see or change), the strip quiet.
   if (g.sheet && g.sheet.of > 0 && inPlace) {

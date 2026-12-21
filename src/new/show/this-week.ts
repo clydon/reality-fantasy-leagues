@@ -279,7 +279,10 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const seeded = !!po?.seeds?.length;
     const round = next?.round ?? null;
     const roundName = round === null ? null : po && round >= po.rounds ? FINAL : `Playoffs · round ${round}`;
-    const label = [roundName, next ? `${epName(W, next.episode, "tag")}` : nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, roundName ? null : when].filter(Boolean).join(" · ");
+    // A time beside its own week only (lane 6 part 55): held at Week 11, the plate's Week 12 matchup said Week 13's open picks' "First
+    // game Mon, Dec 28" (the week's when is the sheet's, nextEp's).
+    const ownWhen = !next || next.episode === nextEp ? when : null;
+    const label = [roundName, next ? `${epName(W, next.episode, "tag")}` : nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, roundName ? null : ownWhen].filter(Boolean).join(" · ");
     // Out of the playoffs once they're seeded (said as such, never OUT): the final's two still shown, small.
     if (seeded && !me.record?.alive && !next) {
       const place = me.rank.startsWith("T") ? `tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
