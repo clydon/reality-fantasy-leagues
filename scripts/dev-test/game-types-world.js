@@ -7,7 +7,7 @@
 //   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
 //   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
 //             --live=6: its own people, alex, riley, jordan, sam, dressed with the same made-up faces), Pool Party beside them
-//   mid       results through Ep 5, Ep 6 in three days (new-fixture's default)
+//   mid       results through Ep 5, Ep 6 in three days (new-fixture's default); `--through=N` stops it after Ep N instead (2 to 11)
 //   final     results through Ep 12 of 13: the finale next
 //   end       results through Ep 13: the winner crowned, everyone but sam revealed it
 //   archived  the end, every game archived (settings.archivedAt)
@@ -445,10 +445,13 @@ async function predictGames(pool, made, leagues, through, ended) {
   return out;
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false, through: at = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
-  const through = THROUGH[state];
+  // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
+  // middle after an episode as Tonight's second stage reads it. Other states keep their own.
+  if (at != null && (state !== "mid" || !(at >= 2 && at <= 11))) throw new Error("--through is the mid state's, 2 to 11");
+  const through = at ?? THROUGH[state];
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
   const made = await nf.up(pool, { art, episodes: 13, through, seen });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
@@ -672,7 +675,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         await answer(w, n, right && out ? out.id : others[(n + k) % others.length].id);
       }
     }
-    if (THROUGH[state] < 13) for (const [k, w] of ["riley", "sam"].entries()) await answer(w, through + 1, still(through + 1)[k + 1].id);
+    if (through < 13) for (const [k, w] of ["riley", "sam"].entries()) await answer(w, through + 1, still(through + 1)[k + 1].id);
     // Its seats wear the couch's first names and faces, as every other witness's (real-pictures.js ran before it was made).
     await rp.load(pool, made.couchId);
   }
@@ -680,7 +683,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   const notes = [];
   if (predict && state !== "draft") {
     const before = new Set(Object.values(leagues));
-    notes.push(...(await predictGames(pool, made, leagues, through, THROUGH[state] >= 13)));
+    notes.push(...(await predictGames(pool, made, leagues, through, through >= 13)));
     for (const id of Object.values(leagues).filter((x) => !before.has(x)))
       await setState(pool, id, (s) => {
         if (state === "before") s.settings.startEpisode = through + 1;
@@ -897,7 +900,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), short: args.includes("--short") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), short: args.includes("--short"), through: arg("through", null) == null ? null : Number(arg("through", null)) });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

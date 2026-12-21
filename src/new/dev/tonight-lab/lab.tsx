@@ -1,0 +1,90 @@
+"use client";
+
+// The Tonight lab (the Impeccable-only Tonight pass, 2026-12-21; notes in docs/design-round/tonight-impeccable/): four directions for
+// Tonight on a show's real reads (useShow: the space, the episodes read, your games), and the Games tab holding the game cards that
+// leave Tonight. Local development only (its route refuses anything else); nothing here is a production screen.
+//   /show/<seasonId>/tonight-lab?d=A|B|C|D[&tab=games][&stage=pre|after|complete]
+import { useSearchParams } from "next/navigation";
+import { useMemo } from "react";
+import { SHOW_TABS } from "../../routes";
+import { useShow, type ShowData } from "../../screens/show-space";
+import { TabBar, ShowBar } from "../../ui/show-bar";
+import { MovesSheet } from "../../show/dock";
+import { MovesListSheet } from "../../show/moves-list";
+import { MovesRun } from "../../show/moves-run";
+import { ProgressControl } from "../../show/progress";
+import { MovesStrip } from "../../show/strip";
+import { useGameDrill } from "../../show/game-sheets";
+import { YourNight } from "../../show/night";
+import { OwnPacePlates } from "../../show/pace-plate";
+import { Games } from "../../show/games";
+import { useNav } from "../../nav";
+import { useNow } from "../../ui/bars";
+import { paths } from "../../routes";
+import { labOf, type Lab, type Stage } from "./data";
+import { CouchDirection } from "./a-couch";
+import { WallDirection } from "./b-wall";
+import { CoverDirection } from "./c-cover";
+import { RundownDirection } from "./d-rundown";
+
+const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection } as const;
+type D = keyof typeof DIRECTIONS;
+
+export function TonightLab({ seasonId }: { seasonId: string }) {
+  const params = useSearchParams();
+  const d = (Object.keys(DIRECTIONS).includes(params.get("d") ?? "") ? params.get("d") : "A") as D;
+  const tab = params.get("tab") === "games" ? "games" : "tonight";
+  const forced = (["pre", "after", "complete"] as const).find((s) => s === params.get("stage")) ?? null;
+  const show = useShow(seasonId);
+  const drill = useGameDrill(show);
+  const now = useNow(false);
+  const lab = useMemo(() => (show.header && show.known ? labOf(show, now, forced as Stage | null) : null), [show, now, forced]);
+  if (!show.header || !lab) return <div aria-busy className="h-[352px] animate-pulse bg-card" />;
+  const Direction = DIRECTIONS[d];
+  const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;
+  return (
+    <div data-lab={d} data-stage={lab.stage} data-tab={tab}>
+      <main style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom, 0px))" }}>
+        {tab === "games" ? <LabGames show={show} lab={lab} open={drill.open} /> : <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />}
+      </main>
+      <TabBar
+        seasonId={seasonId}
+        tabs={tabs}
+        current={tab}
+        badges={{ tonight: show.movesDue + (show.episodes?.reveal ? 1 : 0) }}
+        labels={{ episodes: show.words.episodesTab, cast: show.words.peopleTab }}
+      />
+      <MovesSheet show={show} seasonId={seasonId} />
+      <MovesListSheet show={show} />
+      <MovesRun show={show} />
+      {drill.sheets}
+    </div>
+  );
+}
+
+/**
+ * The Games tab with the cards Tonight gives up (the user, 2026-12-21: "the game cards should live in one spot", and nothing of
+ * them lost): the frame every other tab has (the compact bar, where you are, the strip), then the last episode's board for your
+ * games as Tonight drew it (night.tsx YourNight: each game's night, its lineup's points one tap open; at the season's end, the
+ * finished games' places), then the Games tab as it is.
+ */
+function LabGames({ show, lab, open }: { show: ShowData; lab: Lab; open: ReturnType<typeof useGameDrill>["open"] }) {
+  const nav = useNav();
+  const h = show.header!;
+  return (
+    <>
+      <ShowBar
+        show={{ seasonId: h.seasonId, name: h.show.name, seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }}
+        back={{ label: "Home", onClick: () => nav.back(paths.home) }}
+      />
+      <ProgressControl show={show} compact />
+      <MovesStrip show={show} tab="games" night />
+      <div data-moved-cards={lab.stage}>
+        {/* The finished games' places ("You won", "Jordan won", See the final): Tonight's own-pace plates (pace-plate.tsx). */}
+        <OwnPacePlates show={show} />
+        <YourNight show={show} open={open} />
+      </div>
+      <Games show={show} />
+    </>
+  );
+}

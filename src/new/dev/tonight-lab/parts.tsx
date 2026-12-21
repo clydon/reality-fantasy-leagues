@@ -1,0 +1,155 @@
+"use client";
+
+// The Tonight lab's shared parts (the Impeccable-only Tonight pass, 2026-12-21): the pieces every direction draws the same way, on the
+// app's own components (ShowArt, the show's colour field, Avatar, MovesStrip, the tribe edge of a castaway's photo). Dev only.
+import type { CSSProperties, ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Ellipsis, Settings, Tv } from "lucide-react";
+import { useNav, NavLink } from "../../nav";
+import { paths } from "../../routes";
+import { ShowArt } from "../../ui/show-bar";
+import { useShowColour } from "../../tune-in";
+import { colourField } from "../../sports/team-field";
+import { MovesStrip } from "../../show/strip";
+import { useOpenWatch } from "../../show/watch-along";
+import type { ShowData } from "../../screens/show-space";
+import { first, nth, type Lab } from "./data";
+
+/** The show's colour, as its field (rest) and lit: the show owns its art as a team owns its half (DESIGN.md, Prime Time). */
+export function useShowField(show: ShowData) {
+  const h = show.header;
+  const colour = useShowColour(h?.seasonId ?? "", h?.show.backdropUrl || h?.show.artUrl || null);
+  return { rest: colourField(colour, "rest"), lit: colourField(colour, "lit") };
+}
+
+/** The show's art behind a block, washed toward the ground as DESIGN.md says (.28, .58, .88, solid), so the type over it holds. */
+export function ArtField({ show, className = "", wash = "default", children, position }: { show: ShowData; className?: string; wash?: "default" | "low" | "side"; children?: ReactNode; position?: string }) {
+  const h = show.header!;
+  const field = useShowField(show);
+  const art = h.show.backdropUrl || h.show.artUrl;
+  const washes = {
+    default: `linear-gradient(180deg, rgba(11,14,21,.28) 0%, rgba(11,14,21,.58) 45%, rgba(11,14,21,.88) 78%, var(--background) 100%)`,
+    low: `linear-gradient(180deg, rgba(11,14,21,.1) 0%, rgba(11,14,21,.2) 40%, rgba(11,14,21,.82) 80%, var(--background) 100%)`,
+    side: `linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
+  };
+  return (
+    <div className={`dark relative isolate overflow-hidden text-white ${className}`}>
+      <ShowArt seasonId={h.seasonId} artUrl={art} name={h.show.name} bare position={position ?? "70% 30%"} className="absolute inset-0 -z-[2] size-full" />
+      <span aria-hidden className="absolute inset-0 -z-[1]" style={{ background: washes[wash] }} />
+      {children}
+    </div>
+  );
+}
+
+/** Back to Home and the show's menu, on dark glass over the art (the show bar's own). */
+export function GlassBar({ right }: { right?: ReactNode }) {
+  const nav = useNav();
+  return (
+    <div className="flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
+      <button type="button" onClick={() => nav.back(paths.home)} className="nd-press flex h-10 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
+        <ChevronLeft className="size-5" aria-hidden />
+        Home
+      </button>
+      <span className="ml-auto flex items-center gap-1">
+        {right}
+        <span className="grid size-10 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm" aria-hidden>
+          <Settings className="size-[18px]" />
+        </span>
+        <span className="grid size-10 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm" aria-hidden>
+          <Ellipsis className="size-5" />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** What's yours to do now: the app's own strip (strip.tsx), unchanged. The quick actions stay on Tonight (the user, 2026-12-21). */
+export function Due({ show }: { show: ShowData }) {
+  return <MovesStrip show={show} tab="tonight" night />;
+}
+
+/**
+ * A castaway's photo: 2px corners, their tribe's colour as a 3px edge along its foot (DESIGN.md, Cast photos), greyed once they've
+ * left. `mark` lays a tag over its top (the episode's news: "Out", "Immune").
+ */
+export function Photo({ c, size, className = "", mark, gone, style }: { c: { name: string; photo: string | null; tribe?: { name: string; colour: string | null } | null }; size?: number; className?: string; mark?: ReactNode; gone?: boolean; style?: CSSProperties }) {
+  return (
+    <span className={`relative block overflow-hidden rounded-[2px] bg-secondary ${className}`} style={{ ...(size ? { width: size, height: size } : {}), ...style }}>
+      {c.photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
+        <img src={c.photo} alt="" className={`size-full object-cover object-top ${gone ? "opacity-55 grayscale" : ""}`} />
+      ) : (
+        <span className="type-caption grid size-full place-items-center text-muted-foreground">{c.name.slice(0, 1)}</span>
+      )}
+      {!gone && c.tribe?.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
+      {mark}
+    </span>
+  );
+}
+
+/** A tag cut on the forward slant (DESIGN.md, Plates and tags): live (out), good (won, safe), quiet. */
+export function Tag({ tone = "quiet", children, className = "" }: { tone?: "live" | "good" | "quiet" | "ink"; children: ReactNode; className?: string }) {
+  const tones = { live: "bg-live text-live-foreground", good: "bg-good text-good-foreground", quiet: "bg-quiet-tag text-quiet-tag-foreground", ink: "bg-foreground text-background" };
+  return <span className={`type-kicker inline-flex items-center py-[3px] pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${tones[tone]} ${className}`}>{children}</span>;
+}
+
+/** Who left in an episode: the show's own Out plate, larger (a lower third: photo, the red tag, their name and how). */
+export function OutPlate({ c, onOpen, big, narrow }: { c: NonNullable<Lab["last"]>["out"] extends (infer T)[] | undefined ? T : never; onOpen?: () => void; big?: boolean; narrow?: boolean }) {
+  return (
+    <button type="button" onClick={onOpen} className={`nd-press flex w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate ${big ? "min-h-[84px]" : "min-h-[64px]"}`}>
+      <Photo c={c} className={`flex-none ${big ? "w-[84px]" : "w-16"}`} gone={false} />
+      <span className="type-caption -mr-[13px] flex items-center bg-live py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">Out</span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center py-2 pl-5 pr-1">
+        <b className={`type-caption leading-none ${narrow ? "text-num" : "truncate text-headline-card"}`}>{c.name}</b>
+        <small className="mt-1 block text-detail text-plate-muted">{[c.method, c.place ? `finished ${nth(c.place)}` : null].filter(Boolean).join(" · ")}</small>
+      </span>
+      <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
+    </button>
+  );
+}
+
+/** Watch along before airtime: a quiet row (the yellow is the strip's; Watch along takes it only while the episode's on). */
+export function WatchRow({ n, sub }: { n: number; sub: string }) {
+  const openWatch = useOpenWatch();
+  return (
+    <button type="button" onClick={() => openWatch(n)} className="nd-press flex min-h-[56px] w-full items-center gap-3 text-left">
+      <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
+        <Tv className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block type-row">Watch along</b>
+        <small className="block truncate type-small text-muted-foreground">{sub}</small>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** The season over: your games' finals in one slim line, every place, the whole line a door to Games (the user's structure). */
+export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
+  if (!lab.finals.length) return null;
+  const won = lab.finals.filter((f) => f.won).length;
+  return (
+    <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
+      <span className="min-w-0 flex-1">
+        <b className="block type-row">{won ? `You won ${won} of your ${lab.finals.length} games` : `Your ${lab.finals.length} games are final`}</b>
+        <small className="block truncate type-small text-muted-foreground">
+          {lab.finals.map((f) => `${f.place ? nth(f.place) : "–"} ${f.name}`).join(" · ")}
+        </small>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </NavLink>
+  );
+}
+
+/** A section's head on the ground (DESIGN.md: 24px italic caps, never inside a panel), with an aside. */
+export function Head({ children, aside, className = "" }: { children: ReactNode; aside?: ReactNode; className?: string }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 ${className}`}>
+      <h2 className="type-section">{children}</h2>
+      {aside && <span className="type-small text-muted-foreground">{aside}</span>}
+    </div>
+  );
+}
+
+/** First names under faces, the way a name sits under a face (13px, 600). */
+export const Name = ({ c, className = "" }: { c: { name: string }; className?: string }) => <span className={`block truncate text-detail font-semibold ${className}`}>{first(c.name)}</span>;
