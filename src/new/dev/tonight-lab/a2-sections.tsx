@@ -113,7 +113,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
             {open && (
               <ol className="flex flex-col gap-3 pb-3" data-a2-trivia-last>
                 {last.questions.map((q, i) => (
-                  <m.li key={q.id} initial={{ opacity: 0.35, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
+                  <m.li key={q.id} initial={{ y: 6 }} animate={{ y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
                     <p className="type-small text-muted-foreground">
                       {/* The fixture's show is "ZT Survivor": the lab says the show's own name. */}
                       {q.lead.replace(/^ZT | ZT /g, (m) => (m.startsWith(" ") ? " " : ""))}

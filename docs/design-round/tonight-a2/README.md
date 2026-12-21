@@ -67,8 +67,9 @@ Once each, on every situation's frames (`check/`: premiere, pre, after, after as
 - **Cold read** (`cold-read.md`): the strip's faces read as the box's under them; game words in the due strip ("Pool Party: pick who
   stays", "waivers"); empty drill-downs; numbers without units; facts differing across screens.
 
-The batch: the opened lists start their rows at 35%, never invisible (the stills had caught them at their first frame); one name a
-person, by how the season's words use each name alone; a watcher's roster after a merge is the merged group; standout moments whole;
+The batch: the opened lists show their rows in full from the first frame, rising 6 px (the stills had caught them faded); one name a
+person, by how the season's words use each name alone; a roster after a merge is the merged group wherever the reads know it (a
+watcher's don't: below); standout moments whole;
 the strip's edge pills a 44 px tap area and no Earlier cue; trivia's bars by rate; the Games tab's ties by total, "Finished 2nd", its
 place at the row's size, and Tonight's own words for where you are in place of the app's progress row; the first view ends before Last
 time (the art taking the room). Then one confirming run of every situation (the story's clips and stills).
@@ -78,6 +79,10 @@ time (the art taking the room). Then one confirming run of every situation (the 
 - **The app's own parts on these frames, unchanged here:** the due strip's game words ("Pool Party: pick who stays", "You run Couch Cup
   · +1 more · Waivers close Wed 6:29 PM"), the red tab badge (against "red only for leaving"), the app's progress row's bare countdown
   ("3:01:13", kept off A 2.0's Games tab), and on Below Deck the app's progress row saying "You finished it" with Ep 6 to come.
+- **A watcher's reads don't know the merge:** the stats read has no "Merged" turn for a watcher, and the episodes read and the
+  couch's games seen from outside carry Toka and Savu after Ep 7 (only a player's own game read has the merged tribe). Casey's roster
+  splits into tribes beside a merged recap; the lab doesn't guess the merge (data.ts uses the turn where a read has it). A fix in the
+  reads.
 - **A shared vote's places differ by read:** a player's read has Kilby 11th and Kristin 12th, a watcher's the other way (noted in the
   Impeccable-only pass too). A 2.0 now names the two in the episode's own order everywhere, but the places come from the reads.
 - **Names drift by mark:** the name a person goes by is read from the write-ups up to your mark, so before Episode 8 Kilby is "Danny".
