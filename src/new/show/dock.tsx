@@ -947,7 +947,7 @@ function LineupPanel({
                 {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
               </b>
               <small className={`text-badge ${c.left ? "text-chyron-line" : "opacity-85"}`}>
-                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${c.points ?? 0} pts`}
+                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"}`}
               </small>
             </>
           );
@@ -1063,7 +1063,8 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {c && c.projected != null ? (
           <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
             <span className="type-num text-num-row text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
-            <small className="mt-0.5 text-badge text-muted-foreground">proj</small>
+            {/* Tagged only beside a season's points (the head "Points"): under "Projected" every row is one (lane 6 part 27). */}
+            {numbersHead !== "Projected" && <small className="mt-0.5 text-badge text-muted-foreground">proj</small>}
           </span>
         ) : anyProj && c && pts !== null ? (
           // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
@@ -1384,7 +1385,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
             <span className="min-w-0">
               <b className="block truncate text-row">{c.name}</b>
               <small className="text-detail text-muted-foreground">
-                {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "pt" : "pts"} this season`}
+                {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
                 {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
                 {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
               </small>
@@ -1413,7 +1414,7 @@ export function groupShort(name: string | null | undefined): string | null {
 /** Round 5 (B2): what a group's people have scored so far in this game, between them. */
 function groupPoints(g: GameView, members: string[]): string {
   const n = Math.round(members.reduce((t, id) => t + (faceIn(g, id)?.points ?? 0), 0) * 10) / 10;
-  return `${n} ${n === 1 ? "pt" : "pts"}`;
+  return `${n} ${n === 1 ? "point" : "points"}`;
 }
 
 /** Round 5 (B2): the lineup's captain, one of the starters by name, in one row however many start (it scrolls sideways). */
@@ -1441,7 +1442,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
             >
               {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
               <b className="type-caption text-row">{first(c?.name ?? "")}</b>
-              <small className={`text-[12px] ${on ? "text-background/70" : "text-muted-foreground"}`}>{c?.points ?? 0} pts</small>
+              <small className={`text-[12px] ${on ? "text-background/70" : "text-muted-foreground"}`}>{c?.points ?? 0} {c?.points === 1 ? "point" : "points"}</small>
             </button>
           );
         })}
@@ -1798,8 +1799,8 @@ function poolParts(g: GameView): ReactNode {
   // cost off your points; said as that, and only while its window is open (or once used).
   const f = g.page.facts;
   const pts = g.you?.points ?? null;
-  if (pts != null && f.perPick) bits.push(<span key="p" data-pool-points={pts} className="inline-flex items-center gap-1"><b className="type-num text-foreground">{pts}</b> {pts === 1 ? "pt" : "pts"} · +{f.perPick} a right pick</span>);
-  const pt = (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`;
+  if (pts != null && f.perPick) bits.push(<span key="p" data-pool-points={pts} className="inline-flex items-center gap-1"><b className="type-num text-foreground">{pts}</b> {pts === 1 ? "point" : "points"} · +{f.perPick} a right pick</span>);
+  const pt = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   if (t.buybacks && t.buybacks.left && t.buybacks.open !== false)
     bits.push(<span key="b" data-pool-buyback="open" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />Lives run out? You&apos;re bought back in {t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`}{f.buyback?.before ? ` before ${phaseWord(f.buyback.before)} starts` : ""}, −{pt(t.buybacks.cost)}</span>);
   else if (t.buybacks && !t.buybacks.left) bits.push(<span key="b" data-pool-buyback="used" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />Bought back in · −{pt(t.buybacks.cost)}</span>);

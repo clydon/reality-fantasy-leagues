@@ -187,6 +187,7 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
       photo: f.photo,
       tag: r?.team ? { label: r.team, colour: null } : null,
       sub: r?.position ?? null,
+      number: r?.number ?? null,
       team: r?.team ?? null,
       games: r?.games ?? 0,
       stats: r ? { season: r.season, last: r.last ?? 0, known: r.last === null ? 0 : 1, GP: r.games, ...r.more } : {},
@@ -220,7 +221,8 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
           />
         </div>
       )}
-      {pick > 1 && <p className="mt-2 text-detail text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
+      {/* The count once: the leaders' pick says it below, this list too when it's the fallback (lane 6 part 27). */}
+      {pick > 1 && !leaders && <p className="mt-2 text-detail text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </div>
   );
   if (!leaders) return own;

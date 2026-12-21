@@ -310,7 +310,7 @@ function check(ok, label, detail) {
           await joinRow.waitFor();
           await joinRow.scrollIntoViewIfNeeded();
           said = ((await joinRow.textContent()) || "").replace(/\s+/g, " ");
-          check(/Players own their castaways and play at their own pace, so nobody joins once the draft has started\./.test(said) && (await joinRow.locator("[data-locked]").count()) === 1 && !/closed it/.test(said), `${LATE}'s Games tab: the Outlast is locked, and says why (the game's rule, nobody closed it)`, said);
+          check(/Everyone keeps their own team and plays at their own pace, so nobody joins once the draft has started\./.test(said) && (await joinRow.locator("[data-locked]").count()) === 1 && !/closed it/.test(said), `${LATE}'s Games tab: the Outlast is locked, and says why (the game's rule, nobody closed it)`, said);
           const jb = await joinRow.boundingBox();
           check(!!jb && jb.x >= 0 && jb.x + jb.width <= width, "  nothing wider than the screen", jb);
           await shot(late2.page, "join-row-own-teams-locked");

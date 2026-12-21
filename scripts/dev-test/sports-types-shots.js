@@ -19,6 +19,7 @@
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
 //   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
+//   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
@@ -77,6 +78,11 @@ async function tap(loc) {
   if (!(await loc.count())) return false;
   return loc.click({ timeout: 4000 }).then(() => true, () => false);
 }
+/** The first of several matches that takes a click (lane 6 part 27: the page's gear has a twin in an inert layer behind it). */
+async function tapAny(loc) {
+  for (let i = 0, n = await loc.count(); i < n; i++) if (await loc.nth(i).click({ timeout: 2500 }).then(() => true, () => false)) return true;
+  return false;
+}
 const firstView = (p) =>
   p.evaluate(() => {
     const out = [];
@@ -106,6 +112,14 @@ const toRace = (p) =>
   });
 const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
 const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
+
+// lineup-<key> (lane 6 part 27): any world game's lineup sheet (its number head says what its numbers are), as `lineup` the Season's.
+async function lineupOf(p, key) {
+  await goto(p, page(key));
+  if (!(await tapAny(p.locator("[data-week-change], [data-matchup-change]")))) return "none";
+  await p.locator("[role=dialog] [data-starter]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  return settle(p, 1200);
+}
 
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
@@ -258,8 +272,10 @@ async function sheetWhole(p, file) {
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button").first())) ? settle(q, 3000) : "none") }
               : v.startsWith("bar-") && game(v.slice(4))
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
+              : v.startsWith("lineup-") && game(v.slice(7))
+              ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
               : v.startsWith("settings-") && game(v.slice(9))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tap(q.locator("[data-game-manage]").first())) ? settle(q, 3000) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);

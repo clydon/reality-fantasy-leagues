@@ -339,9 +339,11 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
         )
       )
     : new Map<string, number>();
+  // A turn its runner has nudged is said once, by the nudge (lane 6 part 27: two "Your turn in the draft" lines for one pick).
+  const nudged = new Set(rows.map((r) => /^(dturn:[^:]+:\d+):nudge$/.exec(r.key ?? "")?.[1]).filter(Boolean));
   const turnHolds = (key: string | null) => {
     const m = /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(key ?? "");
-    return !m || (made.get(m[1]) ?? 0) < Number(m[2]);
+    return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held.

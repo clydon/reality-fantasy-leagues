@@ -3542,6 +3542,21 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 27: part 26's left words and its unshot frames
+
+Clarify over the frames, then one critique over the batch (a design review and the detector, run apart); the story
+https://claude.ai/artifact/1xZFdJG7A65c1PkeTfPwXv.
+
+- **An event is said by its name in its rules** ("US Open · Pick every round"), never its number in the season, as part 25's grid and
+  race say it; a team's game keeps its number there (its name is a matchup, too long for a rule).
+- **A key is never words:** a draw the rules' words don't carry is "the draw" (the question above it names the draw).
+- **One part is "the", not "each":** a game of one tournament asks before the tournament and changes until it starts.
+- **Say the count once:** a question that already says "Pick three" isn't told "Name three"; the picker's "0 of 3 named" sits once,
+  at its end beside the save.
+- **A tag under a head that says it is noise:** under "Projected" no row says "proj"; the tag stays where the head is mixed ("Points").
+- **A nudge stands in for its turn's line:** one "Your turn in the draft" a pick, gone once it's made.
+- **Words that fit shows and sports alike:** "everyone keeps their own team", never "players own their castaways".
+
 ## 2026-12-20 · Lane 6 (sports), part 26: the noticed words of parts 19 to 25
 
 Clarify over the before frames, then one critique over the batch (a design review and the detector, run apart); the story

@@ -566,18 +566,18 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A pick says what the game asks (l4-shape.md A1: "Pick who stays", "Pick 2"), its move's own text.
   const MOVE_SHORT: Record<string, string> = { lineup: "Set your lineup", draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
   // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
-  const dot = <i data-your-due className="size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
+  const dot = <i data-your-due className="mt-[0.45em] size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
   const moveLine = (m: Move) => (
     <>
       {dot}
-      <span className="truncate font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="line-clamp-2 font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // Before the hub's read, a quiet block at the fact's size: never a guess.
   const factLine = (leagueId: string) => {
     const h = glance.get(leagueId);
     if (!h?.fact) return hub ? null : <span aria-hidden className="block h-3 w-[150px] rounded-[2px] bg-secondary" />;
-    return <span className={`truncate ${h.won ? "font-semibold text-foreground" : ""}`}>{h.fact}</span>;
+    return <span className={`line-clamp-2 ${h.won ? "font-semibold text-foreground" : ""}`}>{h.fact}</span>;
   };
   const chipOf = (leagueId: string) => {
     if (!hub) return <PlaceChip form={null} />;
@@ -591,7 +591,8 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
         {start}
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{title}</b>
-          <span className="mt-0.5 flex items-center gap-1.5 truncate text-detail text-muted-foreground">{line}</span>
+          {/* Two lines beside a place and Show, never cut mid-word (lane 6 part 27: "126.9 points ahea..."). */}
+          <span className="mt-0.5 flex min-w-0 items-start gap-1.5 text-detail leading-snug text-muted-foreground">{line}</span>
         </span>
         {end}
         {!held && chevron}
@@ -672,11 +673,11 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     // The move when it's due (the plan's precedence: the move first), as a show's row says it.
                     moveLine(moves.find((m) => (r.all ?? [r.first.leagueId]).includes(m.leagueId))!)
                   ) : r.one && !r.due && leagueOf(r.first) ? (
-                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
+                    <SportGlanceLine league={leagueOf(r.first)!} leagueId={r.first.leagueId} quiet={heldHead} fallback={<span className="line-clamp-2">{r.line}</span>} />
                   ) : !r.due && r.all && r.all.length > 1 && leagueOf(r.first) ? (
-                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} quiet={heldHead} fallback={<span className="truncate">{r.line}</span>} />
+                    <SportMatchupLine league={leagueOf(r.first)!} leagueIds={r.all} quiet={heldHead} fallback={<span className="line-clamp-2">{r.line}</span>} />
                   ) : (
-                    <span className="truncate">{r.line}</span>
+                    <span className="line-clamp-2">{r.line}</span>
                   )}
                 </>,
                 r.one && !r.due && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,

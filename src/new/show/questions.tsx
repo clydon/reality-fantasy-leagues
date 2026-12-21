@@ -7,6 +7,7 @@ import { answersApi, useAfterAnswers, useGameQuestions, type GameQuestions, type
 import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { picked as hasPick } from "@/lib/sports/week-pick";
+import { surname } from "@/lib/sports/matchup-game";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
@@ -279,12 +280,14 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   }
   if (q.answer === "group") return idsOf(v).map((id) => cast.get(id)?.name ?? "a group").join(", ");
   if (q.answer === "person") {
-    // An athlete reads as a scoreboard writes them ("P. Mahomes"), never by first name ("Patrick"); a cast member by first name.
-    const athlete = (name: string) => {
-      const w = name.trim().split(/\s+/);
-      return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : name;
+    // An athlete by surname and number ("Robinson #17", the user's standing rule: lane 6 part 27), never by first name ("Patrick"); a
+    // cast member by first name.
+    const athlete = (id: string) => {
+      const name = cast.get(id)?.name ?? "someone";
+      const n = q.stats?.rows[id]?.number;
+      return `${surname(name)}${n ? ` #${n}` : ""}`;
     };
-    const names = idsOf(v).map((id) => (q.stats ? athlete(cast.get(id)?.name ?? "someone") : first(cast.get(id)?.name ?? "someone")));
+    const names = idsOf(v).map((id) => (q.stats ? athlete(id) : first(cast.get(id)?.name ?? "someone")));
     return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   }
   if (q.answer === "yesNo") return v === "yes" ? "Yes" : "No";
@@ -331,12 +334,21 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   return list;
 }
 
+const COUNT_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/** "Name 3 · ", unless the question already says how many ("Pick three: who has the most receiving yards?": lane 6 part 27, as How it
+ *  plays says it once). */
+function nameCount(q: QuestionView): string {
+  const n = q.pick ?? 1;
+  if (n <= 1) return "";
+  return new RegExp(`^(?:pick|name) (?:${COUNT_WORDS[n] || n}|${n})\\b`, "i").test(q.ask ?? "") ? "" : `Name ${n} · `;
+}
+
 /** The line under a question: what a right answer earns. */
 function worth(q: QuestionView): string {
   // Beat the bot (Round 5, Designs needed 21): the rule's own words, once, for every kind (game-spec describe.js beatWords).
   if (q.bot) {
     if (q.answer === "number") return `Closest gets ${pts(q.points)}, if closer than the bot`;
-    if ((q.answer === "person" || q.answer === "group") && ((q.pick ?? 1) > 1 || q.each)) return `${(q.pick ?? 1) > 1 ? `Name ${q.pick} · ` : ""}${pts(q.points)} for each one right that the bot didn't name`;
+    if ((q.answer === "person" || q.answer === "group") && ((q.pick ?? 1) > 1 || q.each)) return `${nameCount(q)}${pts(q.points)} for each one right that the bot didn't name`;
     // (Round 2's words: "the bot isn't"; while it's open, that the bot answers too and when its call shows.)
     return `${pts(q.points)} if you're right and the bot isn't${q.status === "open" ? ". The bot answers too: its call shows when it locks." : ""}`;
   }
@@ -351,7 +363,7 @@ function worth(q: QuestionView): string {
   // (With bonus bets the bet's head says what it wins, once: "wins 2×".)
   if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : q.bonusBets ? "" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds - 1} times what you stake` : "Stake to play · right wins what you stake";
   if (q.each) return q.answer === "number" ? `Closest on each gets ${pts(q.points)}` : `${pts(q.points)} for each one right`;
-  if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `Name ${q.pick} · ${pts(q.points)} for each one right`;
+  if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `${nameCount(q)}${pts(q.points)} for each one right`;
   if (q.answer === "number") return `Closest gets ${pts(q.points)}`;
   return `${pts(q.points)} if you're right`;
 }
@@ -594,8 +606,8 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>}
       </div>
       <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-detail"}`}>
+        {/* "0 of 3 named" is the picker's own, at its end beside the save (lane 6 part 27: said once a screen). */}
         {worth(q)}
-        {q.status === "open" && (q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1 ? ` · ${idsOf(value).length} of ${q.pick} named` : ""}
       </small>
       {q.status === "open" && !ANSWERED_HERE.includes(q.answer) ? (
         // Weekly Calls' calls are Call it's (calls.tsx).

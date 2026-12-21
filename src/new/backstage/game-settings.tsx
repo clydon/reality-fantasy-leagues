@@ -366,7 +366,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
             <SheetQuestions seasonId={seasonId} couchId={couchId} g={g} q={g.questions} />
           </SettingLine>
         )}
-        <SettingLine id="joining" icon="person" label="Who can join" value={joinWords[g.joining.mode]} changed={!g.joining.fixed && g.joining.mode !== g.joining.rec} fixed={g.joining.fixed ? (g.joining.mode === "open" ? "Until the draft starts, the game decides" : "The game decides: players own their castaways") : frozen} open={open === "joining"} onToggle={() => toggle("joining")}>
+        <SettingLine id="joining" icon="person" label="Who can join" value={joinWords[g.joining.mode]} changed={!g.joining.fixed && g.joining.mode !== g.joining.rec} fixed={g.joining.fixed ? (g.joining.mode === "open" ? "Until the draft starts, the game decides" : "The game decides: everyone keeps their own team") : frozen} open={open === "joining"} onToggle={() => toggle("joining")}>
           <JoinControl g={g} can={can} write={write} compact />
         </SettingLine>
         <SettingLine id="length" icon="halves" label="How long" value={length} fixed={sp.over ? "It's over" : frozen} open={open === "length"} onToggle={() => toggle("length")}>

@@ -239,9 +239,9 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
         <b className="block text-row">{g.joining.mode === "open" ? "Anyone on the couch, until the draft starts" : "Nobody new"}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {g.joining.mode === "open"
-            ? "After that, nobody: players own their castaways and play at their own pace."
+            ? "After that, nobody: everyone keeps their own team and plays at their own pace."
             : g.draftStarted
-              ? "Since the draft started. Players own their castaways and play at their own pace."
+              ? "Since the draft started. Everyone keeps their own team and plays at their own pace."
               : "Closed to new players."}
         </small>
       </div>

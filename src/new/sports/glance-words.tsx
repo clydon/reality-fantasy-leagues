@@ -24,7 +24,7 @@ export function SportGlanceLine({ league, leagueId, fallback, quiet = false }: {
   const now = useNow();
   const g = useGlances(league, useResults(league, null), now).get(leagueId);
   if (!g) return <>{fallback}</>;
-  return <span className={`truncate ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{hush(g.chip && sayChip(g.chip) ? g.fact : g.line, quiet)}</span>;
+  return <span className={`line-clamp-2 ${g.outcome === "right" || g.chip === "Won" ? "font-semibold text-foreground" : ""}`}>{hush(g.chip && sayChip(g.chip) ? g.fact : g.line, quiet)}</span>;
 }
 
 /** Several of your picks on one matchup, as one line ("5 picks · game score hidden", "3 of 5 right"). */
@@ -32,7 +32,7 @@ export function SportMatchupLine({ league, leagueIds, fallback, quiet = false }:
   const now = useNow();
   const all = useGlances(league, useResults(league, null), now);
   const words = leagueIds.map((id) => all.get(id)).filter((g): g is SportGlance => !!g);
-  return words.length ? <span className="truncate">{hush(matchupWords(words), quiet)}</span> : <>{fallback}</>;
+  return words.length ? <span className="line-clamp-2">{hush(matchupWords(words), quiet)}</span> : <>{fallback}</>;
 }
 
 /**

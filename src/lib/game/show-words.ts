@@ -90,9 +90,16 @@ export function epShort(episode: string): string {
 }
 
 /** An engine's words (its "Episode", the default when it isn't told the show's) in the show's own ("Game 3", "Weeks 1–4"). */
-export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "episodes">): string {
-  if (words.episode === "Episode") return text;
-  return text.replace(/\bEpisodes\b/g, words.episodes).replace(/\bEpisode\b/g, words.episode).replace(/\bepisodes\b/g, words.episodes.toLowerCase()).replace(/\bepisode\b/g, words.episode.toLowerCase());
+export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "episodes"> & { names?: Record<number, GameLabel> | null }): string {
+  const said = words.episode === "Episode" ? text : text.replace(/\bEpisodes\b/g, words.episodes).replace(/\bEpisode\b/g, words.episode).replace(/\bepisodes\b/g, words.episodes.toLowerCase()).replace(/\bepisode\b/g, words.episode.toLowerCase());
+  // Lane 6 part 27: an event of a field or a draw by its own name ("US Open", never "Tournament 1"), as part 25's grid and race say it.
+  // An event's label has no sides (eventLabel); a team's game ("Week 11 at Bengals") keeps its number where the engine says one.
+  const names = words.names;
+  if (!names) return said;
+  return said.replace(new RegExp(`\\b${words.episode} (\\d+)\\b`, "g"), (whole, n: string) => {
+    const g = names[Number(n)];
+    return g && !g.sides && g.long === g.short ? g.long : whole;
+  });
 }
 
 export function showWords(terms: { castaway?: string | null; people?: string | null; episode?: string | null } | null | undefined, names?: Record<number, GameLabel> | null): ShowWords {
