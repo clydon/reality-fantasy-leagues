@@ -573,13 +573,24 @@ export function gameName(
   // lane 6 part 28, over part 26's "A draft 2", which read as a sequel); only when the same person made both, or nobody's known, is it
   // numbered ("Jordan's draft 2", "A draft 2"), never after the episode ("…, Week 12 2"), so the kind says which.
   const used = new Set(here.map((g) => g.name.toLowerCase()));
-  const named = (kind: string) => `${kind.slice(0, Math.max(1, 60 - suffix.length)).trim()}${suffix}`;
+  // A number goes after the kind as fitted, so a cut never drops it (and two never read the same).
+  const named = (kind: string, n?: number) => `${fitKind(kind, Math.max(1, 60 - suffix.length - (n ? ` ${n}`.length : 0)))}${n ? ` ${n}` : ""}${suffix}`;
   if (!used.has(named(want).toLowerCase())) return named(want);
   const theirs = maker?.name ? `${maker.name}'s ${want.replace(/^(?:a|an|the)\s+/i, "")}` : null;
   const same = (g: Pick<Game, "name" | "madeBy">) => g.name.toLowerCase().endsWith(suffix.toLowerCase()) && sameKind(kindOf(g.name), want, theirs);
   const base = theirs ?? want;
   if (theirs && !here.some((g) => g.madeBy === maker!.userId && same(g)) && !used.has(named(theirs).toLowerCase())) return named(theirs);
-  for (let n = 2; ; n++) if (!used.has(named(`${base} ${n}`).toLowerCase())) return named(`${base} ${n}`);
+  for (let n = 2; ; n++) if (!used.has(named(base, n).toLowerCase())) return named(base, n);
+}
+
+/** A kind cut to `room` letters without cutting a word: its last " · " parts go first ("Over/under · Whole game" on a long matchup is
+ *  "Over/under", never "Over/under · Whole ga": the NHL live test), then whole words, a word cut only when one alone won't fit. */
+export function fitKind(kind: string, room: number): string {
+  let k = kind.trim();
+  while (k.length > room && k.includes(" · ")) k = k.slice(0, k.lastIndexOf(" · ")).trim();
+  if (k.length <= room) return k;
+  const cut = k.slice(0, room + 1).lastIndexOf(" ");
+  return (cut > 0 ? k.slice(0, cut) : k.slice(0, room)).trim();
 }
 
 /** One kind of game, numbered or a maker's ("A draft", "A draft 2", "Jordan's draft 2" are all one draft). */
