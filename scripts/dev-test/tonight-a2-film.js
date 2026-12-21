@@ -221,10 +221,20 @@ async function route() {
     await shot(`route-first${tag}`);
     console.log(`[a2-film] ${NAME} route ${W}x${h}:`, JSON.stringify(await holds()));
     if (h === 844) {
-      // The whole page at the phone's own height (a viewport the page's height would stretch the art band, sized by the screen),
-      // the tab bar hidden; then the opened lists (part 2): the last card's box score and trivia's answers, each as its section.
-      await page.evaluate(() => document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none")));
-      await page.screenshot({ path: path.join(OUT, `${NAME}-route-whole.png`), fullPage: true });
+      // The whole page: the viewport at the page's height, the art band's height pinned first (it's sized by the screen: unpinned it
+      // stretched to the page's height), the tab bar hidden. (A full-page capture moved the recap pager mid-capture, Ep 3 of 13.)
+      const full = await page.evaluate(() => {
+        document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none"));
+        const band = document.querySelector("[data-a2-answer]")?.parentElement;
+        if (band) band.style.minHeight = `${band.offsetHeight}px`;
+        return document.documentElement.scrollHeight;
+      });
+      await page.setViewportSize({ width: W, height: Math.min(full, 12000) });
+      await page.waitForTimeout(900);
+      await shot("route-whole");
+      await page.setViewportSize({ width: W, height: h });
+      await page.waitForTimeout(400);
+      // Then the opened lists (part 2): the last card's box score and trivia's answers, each as its section.
       const opened = async (toggle, section, s) => {
         const t = page.locator(toggle).last();
         if (!(await t.count())) return console.log(`[a2-film] ${NAME}: no ${s} to open`);

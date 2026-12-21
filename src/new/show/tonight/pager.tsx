@@ -53,19 +53,27 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
   const { active, reduced } = useLook();
   const focus = useEpisodeFocus();
   const [arrived, setArrived] = useState<Set<number>>(() => new Set());
-  // Open on your last episode, once the rail has a width: the real Tonight mounts hidden until the page is whole, and a scroll set
-  // on a rail with none is lost (it opened on Ep 2).
+  // Open on your last episode, and keep the card in view in place whenever the rail's width changes: the real Tonight mounts hidden
+  // and slides in, so the rail's first width isn't its last, and a scroll set in pixels at the first lands on an early card after
+  // (it opened on Ep 2 of 8, Ep 3 of 13).
+  const atNow = useRef(at);
+  atNow.current = at;
   useLayoutEffect(() => {
     const el = rail.current;
     if (!el) return;
-    const end = () => {
-      if (!el.clientWidth) return false;
-      el.scrollLeft = el.scrollWidth;
-      setAt(cards.length - 1);
-      return true;
+    let width = 0;
+    let opened = false;
+    const place = () => {
+      if (!el.clientWidth || el.clientWidth === width) return;
+      width = el.clientWidth;
+      const i = opened ? atNow.current : cards.length - 1;
+      opened = true;
+      const card = el.children[i] as HTMLElement | undefined;
+      el.scrollLeft = i === cards.length - 1 || !card ? el.scrollWidth : card.offsetLeft - el.offsetLeft - 34;
+      setAt(i);
     };
-    if (end()) return;
-    const watch = new ResizeObserver(() => end() && watch.disconnect());
+    place();
+    const watch = new ResizeObserver(place);
     watch.observe(el);
     return () => watch.disconnect();
   }, [cards.length]);
