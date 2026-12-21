@@ -3,6 +3,8 @@
 //   signed out   the invite page draws (never "This page couldn't load"), names the game, and its way in asks for an account
 //   signed in    someone not on the couch opens the link, taps the couch's Join, the game's Join, then the join sheet's Join:
 //                they're on the couch and a seat in the game, and the page they land on is the game's
+//   in place     someone on the couch in no game opens the sports game's page (where the Games sheet's "join" row lands) and joins
+//                there (BACKLOG 558's JoinStart on a sports page)
 //
 //   node scripts/dev-test/check-invite-join.js up --event=<an ESPN event still to come> [--league=football/nfl] [--show=survivor]
 //   node scripts/dev-test/check-invite-join.js run [--shots=.ui-atlas/invite-join]
@@ -51,15 +53,17 @@ async function up(pool) {
   const { hashPassword } = await import("better-auth/crypto");
   const hash = await hashPassword(PASSWORD);
   const users = {};
-  for (const who of ["maker", "joiner"]) {
+  for (const who of ["maker", "joiner", "member"]) {
     users[who] = id();
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $4, now(), now())`, [
-      users[who], who === "maker" ? "Morgan" : "Jesse", `${name(who)}@example.invalid`, name(who),
+      users[who], { maker: "Morgan", joiner: "Jesse", member: "Robin" }[who], `${name(who)}@example.invalid`, name(who),
     ]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [id(), users[who], hash]);
   }
   const couch = (await pool.query(`INSERT INTO couches (name, created_by) VALUES ('ZT Invite check', $1) RETURNING id`, [users.maker])).rows[0].id;
   await pool.query(`INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'owner', 'game')`, [couch, users.maker]);
+  // On the couch already, in no game: joins the sports game from its own page (the Games sheet's "join" row lands there).
+  await pool.query(`INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'game')`, [couch, users.member]);
   const maker = await signIn({ user: name("maker"), pass: PASSWORD });
   const games = {};
   // The show's game: a survival pool on its airing season (the show's own slug; Survivor by default: a show made a game, with a rulebook).
@@ -72,7 +76,7 @@ async function up(pool) {
   if (r.status !== 200) throw new Error(`up: the sports game didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
   games.sports = { seasonId: r.body.seasonId, leagueId: r.body.leagueId };
   for (const g of Object.values(games)) g.code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [g.leagueId])).rows[0].join_code;
-  const state = { couch, games, people: { maker: name("maker"), joiner: name("joiner") } };
+  const state = { couch, games, people: { maker: name("maker"), joiner: name("joiner"), member: name("member") } };
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify(state, null, 2));
   console.log(`up: couch ${couch}; show game ${games.show.code}, sports game ${games.sports.code}`);
@@ -133,6 +137,26 @@ async function run(pool) {
       const seat = (await pool.query(`SELECT 1 FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2`, [g.leagueId, state.people.joiner])).rows.length;
       check(seat === 1, `${kind}: the joiner is a seat in the game`);
       check(/\/show\/|\/league\//.test(p.url()), `${kind}: lands on the game or its show`, p.url().replace(BASE, ""));
+    } finally {
+      await close();
+    }
+  }
+  // On the couch, in no game: the sports game's own page has the join in place (the live test: it had no way in).
+  {
+    const g = state.games.sports;
+    const { page: p, close } = await open({ user: state.people.member, pass: PASSWORD, width: 390, height: 844 });
+    try {
+      await p.goto(`${BASE}/show/${g.seasonId}/game/${g.leagueId}`, { waitUntil: "load" });
+      await p.waitForTimeout(5000);
+      const join = p.locator(`[data-join-here] [data-start=join]:visible`).first();
+      check((await join.count()) > 0, "sports: the game's page has a Join for a couch member not in it");
+      await p.screenshot({ path: path.join(shots, "sports-page-join.png") });
+      await join.click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(5000);
+      check(!(await broken(p)), "sports: after the page's Join, the page draws");
+      await p.screenshot({ path: path.join(shots, "sports-page-joined.png") });
+      const seat = (await pool.query(`SELECT 1 FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2`, [g.leagueId, state.people.member])).rows.length;
+      check(seat === 1, "sports: the member is a seat in the game, joined in place");
     } finally {
       await close();
     }

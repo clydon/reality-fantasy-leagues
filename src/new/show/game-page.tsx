@@ -26,6 +26,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
+import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -550,6 +551,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           sentence={slateQ || slatePending ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
+        {/* On the couch, playing none of it: the join in place, as a show game's page has it (BACKLOG 558's JoinStart; the live test,
+            2026-12-20: a sports game's page, the Games sheet's "join" row lands here, had no way in). */}
+        {watching && sportLeague && show.couch && <JoinHere couchId={show.couch.id} leagueId={g.leagueId} />}
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
         {g.plays.kind === "staged" && (
           <StagesDone games={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)} />
@@ -765,4 +769,17 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
 /** The rules' first line when it introduces the rest ("... Answer one question:"), else null. */
 function ruleLead(rules: string[]): string | null {
   return rules.length > 1 && /:\s*$/.test(rules[0]) ? rules[0] : null;
+}
+
+/** The join in place on a sports game's page (BACKLOG 558's JoinStart, `inPlace`), for someone on the couch playing none of it: the
+ *  couch's games read says whether it's open to them; once they're in (or it's closed to newcomers, its line says why), it steps aside. */
+function JoinHere({ couchId, leagueId }: { couchId: string; leagueId: string }) {
+  const q = useCouchGames(couchId, true);
+  const jg = (q.data?.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
+  if (!jg || jg.you?.playing) return null;
+  return (
+    <section data-join-here={leagueId} className="relative mx-4 mt-2 rounded-[3px] bg-card px-3.5 py-3">
+      <JoinStart couchId={couchId} game={jg} inPlace />
+    </section>
+  );
 }
