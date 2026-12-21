@@ -359,8 +359,28 @@ export interface RevealPart {
     /** Head to head by categories (lane 6 part 39, S4's reveal): the week's categories, each yours, theirs or tied (the page's strip),
      *  and the count in words ("Took 2 of 9"), in place of the starters' points a categories game doesn't have. */
     cats?: { took: string; cells: { stat: string; won: "us" | "them" | null }[] } | null;
+    /** The game's end, when this week ended it (lane 6 part 46: the season's last week said "Still 3rd"): "Bo won the season · you
+     *  finished 3rd", "You won the season" (seasonEndWords). */
+    season?: string | null;
   } | null;
 }
+
+/** A head to head season's end in words, from its table at the end (its champion, with playoffs; else 1st): "You won the season",
+ *  "You and Cy tied for 1st", "Bo won the season · you finished 3rd" ("tied 2nd" when shared). Pure, for the tests. */
+export function seasonEndWords(rows: { name: string; place: number; you: boolean; record?: { champion?: boolean } | null }[]): string | null {
+  const champ = rows.filter((r) => r.record?.champion);
+  const top = champ.length ? champ : rows.filter((r) => r.place === 1);
+  if (!top.length || top.length === rows.length) return null;
+  const me = rows.find((r) => r.you);
+  const others = top.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
+  const list = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs.join(" and "));
+  if (me && top.includes(me)) return others.length ? `You and ${list(others)} tied for 1st` : "You won the season";
+  const head = others.length > 1 ? `${list(others)} tied for 1st` : `${others[0]} won the season`;
+  if (!me) return head;
+  const tied = rows.filter((r) => r.place === me.place).length > 1;
+  return `${head} · you finished ${tied ? "tied " : ""}${ordinalOf(me.place)}`;
+}
+const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
 /** A categories week in the reveal (lane 6 part 39, S4): the result by categories ("You lost to the middle", never "by 5", which was
  *  categories won less lost), the count ("Took 2 of 9"), the record in categories, and the strip's cells. Pure, for the tests. */
@@ -583,6 +603,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const cv = categoriesOf(after);
     const cw = cv && cv.by !== "roto" ? weekFor(cv, me, n) : null;
     if (cw) match = categoriesMatch(cw, cw.against ? (now.find((r) => r.playerId === cw.against)?.name ?? null) : null, now.find((x) => x.you)?.record ?? null);
+    // The week that ended the season says how it ended (lane 6 part 46), never "Still 3rd" as if more were to come.
+    if (match && nowView.over) match = { ...match, season: seasonEndWords(now.map((r) => ({ name: r.name, place: r.place, you: r.you, record: r.record ?? null }))) };
   }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {

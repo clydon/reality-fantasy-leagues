@@ -82,3 +82,21 @@ test("the season's last week says what it asks of you (lane 6 part 45: the grid'
   assert.equal("stake" in glanceCats({ categories: cats(7), table }), false);
   assert.equal("stake" in glanceCats({ categories: cats(undefined), table }), false);
 });
+
+// Lane 6 part 46: the reveal of the week that ended a head to head season says how it ended, never "Still 3rd" as if more were to come.
+test("seasonEndWords: the champion or 1st, and where you finished", () => {
+  const { seasonEndWords } = jiti("../src/lib/game/episode-view.ts");
+  const rows = (you) => [
+    { name: "Bo Brown", place: 1, you: you === "bo" },
+    { name: "Cy Park", place: 2, you: you === "cy" },
+    { name: "Ann Lee", place: 3, you: you === "ann" },
+  ];
+  assert.equal(seasonEndWords(rows("ann")), "Bo won the season · you finished 3rd");
+  assert.equal(seasonEndWords(rows("bo")), "You won the season");
+  assert.equal(seasonEndWords(rows(null)), "Bo won the season");
+  assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: true }, { name: "Cy P", place: 1, you: false }, { name: "Ann L", place: 3, you: false }]), "You and Cy tied for 1st");
+  assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: false }, { name: "Cy P", place: 2, you: true }, { name: "Ann L", place: 2, you: false }]), "Bo won the season · you finished tied 2nd");
+  // With playoffs the champion wins, whatever the regular season's place.
+  assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: false }, { name: "Cy P", place: 2, you: true, record: { champion: true } }]), "You won the season");
+  assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: true }, { name: "Cy P", place: 1, you: false }]), null, "everyone level: no winner said");
+});

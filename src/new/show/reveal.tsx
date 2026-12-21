@@ -773,7 +773,8 @@ function Opener({ r, name, season, replay, episode = null }: { r: SeasonReveal; 
         </h2>
       ) : (
         <h2 className="type-caption italic leading-[.92]">
-          <span className="mb-1.5 block text-[30px] leading-none text-white/85">Last time on</span>
+          {/* "Last time on" is a show's (TV's) idiom; a sport's week says its results (lane 6 part 46: sports aren't shows). */}
+          <span className="mb-1.5 block text-[30px] leading-none text-white/85">{episode ? "Results from" : "Last time on"}</span>
           <span className="block text-[60px] [overflow-wrap:anywhere]">{name}</span>
         </h2>
       )}

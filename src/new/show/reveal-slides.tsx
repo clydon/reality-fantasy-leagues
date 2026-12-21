@@ -74,7 +74,8 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
   // Head to head leads with the week's game ("You lost to Riley by 2"), then where it left you and your record in words.
   const m = s.match ?? null;
   const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
+  const fact = m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (

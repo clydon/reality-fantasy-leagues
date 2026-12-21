@@ -17,7 +17,7 @@
 //               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
 //               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>; --at=<period>:<clock>:
 //               your own clock set there, behind live, through Where are you?, a read only: lane 6 part 32)
-//   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
+//   show-<key>  (--slides=N: and its reveal's next N slides) a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
@@ -311,7 +311,7 @@ async function sheetWhole(p, file) {
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), settle(q, 3000)) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
               : v.startsWith("bar-") && game(v.slice(4))
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
               : v.startsWith("lineup-") && game(v.slice(7))
@@ -336,6 +336,17 @@ async function sheetWhole(p, file) {
         else if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
         record[`${who}/${v}`] = await firstView(p);
         console.log(`${who}/${v}: ${record[`${who}/${v}`].slice(0, 160)}`);
+        // --slides=N (lane 6 part 46): a show-<key>'s reveal, a tap on to each of its next N slides (<view>-s2.png, ...), while one is up.
+        if (v.startsWith("show-")) {
+          for (let n = 2; n <= Number(arg("slides", 0)) + 1; n++) {
+            if (!(await p.getByText(/^Skip$/).count())) break;
+            await p.mouse.click(Math.round(WIDTH / 2), 420);
+            await settle(p, 1800);
+            await p.screenshot({ path: path.join(dir, `${v}-s${n}.png`) });
+            record[`${who}/${v}-s${n}`] = await firstView(p);
+            console.log(`${who}/${v}-s${n}: ${record[`${who}/${v}-s${n}`].slice(0, 160)}`);
+          }
+        }
       }
     } finally {
       await close();
