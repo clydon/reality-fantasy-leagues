@@ -115,10 +115,10 @@ story, C The board, D The season line, on Survivor 51 as it happened and Below D
 round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
 couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
 trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
-plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
-headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
-"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
-strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+plain answer line and named couch row. **The user approved A 2.0 (2:20 PM); its build is docs/PLAN-tonight-a2.md, on
+tonight-motion.** The headline's case: a short caps headline with the sentence under it (the main session's call; the user can
+overturn it). The five Games items noticed here are done with part 3's one card a game (names whole; no yellow on a card; who's gone
+greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). [M · redesign]
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js

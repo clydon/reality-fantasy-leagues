@@ -200,6 +200,42 @@ draws A 2.0's art header in place of the tall ShowBar and its ProgressControl.
   - the strip's "3 more" not saying more of what;
   - the finished games' white See the final buttons.
 
+**Part 3, as built (2026-12-21, branch tonight-motion).** The card and the tab's order: docs/design-round/tonight-a2/games-shape.md
+(Impeccable shape).
+- `src/new/show/games-list.tsx` ShowGames is a show's Games tab; `whats-on.tsx` WhatsOn is a sport's alone (compared before and after on
+  a drafting football season: the same words and pixels). `board.tsx` GameCard is the one card, in every state; `card-words.ts` holds
+  its words and the list's order, pure (tests/card-words.test.js).
+- The card: the head (a door to the game's page, or its draft room), your total and one gap, your team as faces with whole names,
+  your moves (one or two), the last episode in a line that opens in place. Never yellow.
+- Gone with it: Tonight's board (GameBoard), the faces on a line (the opened standings hold everyone's total; a cut or the playoffs is
+  a line between two rows, a race's finish is on the heading), a show's half of YourNight and CouchGames, and glance.ts's rail.
+- **One yellow, and it says more:** the strip puts "1 more move" on its second line (a sport's strip keeps its words), and says an
+  own-pace game's draft, team or waivers, landing on its card. Part 2 had left those with no word on Tonight: their plates had moved,
+  and the strip skipped them because of the plates. The refused reveal's Show me opens the card too.
+- **Tonight's add/drop windows (decided):** one row, "Add/drop windows open · 4 games", into Waivers, which switches between games;
+  each card has its own as an optional move. Waivers ahead of someone behind fold the same way.
+- **Also decided:**
+  - Your games leads the tab; "For Ep N" is gone. A one-episode game for the next episode is the first card, and those waiting on a
+    reveal are one row.
+  - One Start a game (the approved frame's), where a one-episode and a longer game had a row each.
+  - Behind, "Your next moves open once you reveal Ep 7" is said once over the list, not on every card.
+  - A short game that ended with the last episode (Eps 1 to 5) shows under "Ended with Ep 5" for its players.
+  - "OK, I'll wait" (it only said thanks) isn't on the card; the words asking you to wait are.
+- Frames: `tonight-a2-film.js --route --only=games` (also `--world=` and `--prefix=` for another fixture's couch): .ui-atlas/ti/a2-route/p3,
+  before and after for alex, casey and sam at 844 and 667, every game kind, draft, not started, over, archived, own pace.
+- Checks run: check-own-pace.js (its stale steps brought up to date), check-whats-on.js (rewritten for the cards), check-moves-run.js,
+  walks/glance-app.js's card scenarios. The long checks weren't: nothing scored changed.
+- Noticed, left for later parts:
+  - (part 4) The cards say "Danny" where Tonight's strip says "Kilby": the card uses the cast's first name as the strip, the sheets and
+    the game's page do, so a card never names one person two ways. Fix 5's "goes by" name changes them all at once.
+  - (part 4) The Games tab's progress row still says "Through Ep 8" (Tonight: "Watched Ep 8"), a bare countdown, and "You finished it"
+    on Below Deck with Ep 6 to come. The approved frame has "Watched Ep 8 › · Ep 9 · Wed 8 PM, in 6 days".
+  - (part 4) Moves say "8:00 PM" where Tonight's answer says "8 PM" (clock.ts lockTime).
+  - (part 5) Sam's Seen it? card on Tonight still has a waiver line a game (part 1's note).
+  - (part 5) walks/glance-app.js's `moves` and `watch-games` scenarios expect the game page and the strip of November; not this part's.
+  - (lane 7) In the opened card, an Outlast night's row for you has a yellow wash where every other game's is white (league-page.tsx
+    OutlastNight).
+
 **Part 4: the read fixes and the words.**
 - Fix 5's three read fixes.
 - The due strip's words, the red badge and Below Deck's progress row (from "Also this build's").
@@ -298,16 +334,17 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
 - SeenItCard live (a watcher following live: just aired, title, the date; Seen it, show me; Seen Ep N; Not yet) **→ the one action's
   place** (part 1, as `play`).
 - Following (Add to my shows with who watches; Watching privately) **→ under the first view**.
-- WaiversRanPlate, SwapWindowRows **→ under the first view**.
-- OwnPacePlates (DraftPlate, TeamPlate with its sheet, GatherPlate, FinishPlate: You won, See the final) **→ the Games tab**, on each
-  game's card (part 3); Due still says when one is due, and its tap opens it.
+- WaiversRanPlate, SwapWindowRows **→ under the first view** (the windows as one row; each game's own on its card).
+- OwnPacePlates (DraftPlate, TeamPlate with its sheet, GatherPlate, FinishPlate: You won, See the final) **→ the Games tab**, each a
+  move or the finish on its game's card (card-words.ts paceMove, board.tsx finishOf); Due says a draft, a team or waivers, and its tap
+  opens the card.
 - CatchUpStrips and CatchUpSheet, RemindRow (and its slipped-by line) **→ under the first view**.
 - AfterEpisode (Waiting for results, Get the results, StageBar's Aired → Early → Final, the morning update) **→ beside Last time**.
 - OnTonight (the live episode's bingo row) **→ with the one action while it's on**.
 - NextEpisode: its "Ep N airs …" label **→ the answer**; its Watch along row **→ the one action**; PlanPlates (Open, I'm in, Can't make
   it) and Watch it together **→ under the one action**; BingoRow **→ with the watch along** (EpisodeExtras' bingo half too);
-  TonightNights `next` (quick games waiting on your reveal, Answer/Change/Pick) **→ the Games tab** (part 3), Due for what's due;
-  JoinRows **→ the Games tab** (part 3; until then WhatsOn's quick games there, yours and the couch's to join).
+  TonightNights `next` (quick games waiting on your reveal, Answer/Change/Pick) **→ the Games tab's Your games** (first, in a card's
+  frame; those waiting on a reveal one row), Due for what's due; JoinRows **→ the Games tab's Games to join**.
 - FinalStretch (short games with N left, three starters, Not now) **→ under the first view**.
 - PlayIt for a watcher **→ Tonight, last** (part 2: after Stats, as today).
 - The You last watched chapter's sticky head (the episode, its air date, a door to its page) **→ Last time's head and each card's
@@ -321,9 +358,11 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
   **→ A 2.0's trivia plate** (Play, your score, the couch's bars, this week's and last week's answers one tap); its bingo half (the
   night's: who got bingo, the moments that hit, the couch's cards) **→ a quiet row under Episode N on the couch** (part 2: the couch's
   night; your own card for the next episode stays with the watch along's plans).
-- YourNight (QuickCard results; GameBoard: place, the night's points, who set, standings, plays, Open the game) **→ the Games tab**,
-  one card a game, the night's points one tap open (part 3; until then whole, under the Games tab's list: part 2).
-- CouchGames (a watcher's view of the couch's games, Join chips) **→ the Games tab** (part 3); PlayIt for a watcher stays **on Tonight**.
+- YourNight **→ the Games tab**: the board's place, night's points, who's set, standings, plays, your bench and Open the game on each
+  game's card, one tap open; QuickCard results under "Ended with Ep N"; its Early and Your pace stamps beside the count ("5 games ·
+  early results", "at Ep 6"; Final isn't said).
+- CouchGames (a watcher's view of the couch's games, Join chips) **→ the Games tab's The couch's games**, the same card; PlayIt for a
+  watcher stays **on Tonight**.
 - CallsAfter (calls on the episode: say, carry it, let go) **→ beside Last time**.
 - StatsCard (two top-3 boards, All N stats) **→ Stats** (A 2.0's board, names whole).
 - The drill sheets (castaway, person, episode, matchup) **→ kept, unchanged**.

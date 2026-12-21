@@ -93,6 +93,14 @@ export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match
   return say(`${last.words === "Won it" ? "you won it" : !unit && last.words === "0" ? "no change" : amount(last.words)}${unit}`, last.words === "Won it" ? null : best);
 }
 
+/** Who scored on your bench that night and beat someone you started: "On your bench: Jelly +5, Ori +2". Null when nobody did. */
+export function benchWords(row: { plays: { pts: number }[]; bench: { id: string; pts: number }[] } | null | undefined, name: (id: string) => string): string | null {
+  if (!row?.plays.length) return null;
+  const low = Math.min(...row.plays.map((x) => x.pts));
+  const better = row.bench.filter((b) => b.pts > 0 && b.pts > low).sort((a, b) => b.pts - a.pts);
+  return better.length ? `On your bench: ${better.map((b) => `${name(b.id)} ${signed(b.pts)}`).join(", ")}` : null;
+}
+
 // ---------- your people ----------
 
 type Cast = GameView["cast"][number];
@@ -245,6 +253,18 @@ export function foldGames<T>(games: T[], keep: (g: T) => boolean, all = false): 
   const folded = games.filter((g) => !shown.includes(g));
   // One game left over is shown: "1 more game" takes the room it would.
   return folded.length === 1 ? { shown: games, folded: [] } : { shown, folded };
+}
+
+/** The one-episode games with nothing to do yet, folded into one row: answered and waiting on your reveal, or opening after one
+ *  ("6 one-episode games" / "Results when you reveal Eps 18 and 19"). `eps`: each one's episode; `aired`: the latest out. */
+export function waitingWords(eps: number[], aired: number, ep: string): { title: string; line: string } {
+  const out = [...new Set(eps.filter((n) => n <= aired))].sort((a, b) => a - b);
+  const later = eps.length - eps.filter((n) => n <= aired).length;
+  const named = out.length > 1 ? `${ep}s ${list(out.map(String))}` : out.length ? `${ep} ${out[0]}` : null;
+  return {
+    title: `${eps.length} one-episode ${eps.length === 1 ? "game" : "games"}`,
+    line: [named ? `Results when you reveal ${named}` : null, later ? (named ? `${later} ${later === 1 ? "opens" : "open"} after` : "Open once you've revealed the one before") : null].filter(Boolean).join(" · ") || "Nothing to do yet",
+  };
 }
 
 // ---------- Tonight's one row ----------

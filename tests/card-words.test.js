@@ -74,6 +74,14 @@ test("a market's night is money, and nothing moved is said", () => {
   assert.equal(said(W.nightWords(last({ words: "0", unit: "", best: null }), { kind: "points" })), "no change");
 });
 
+test("the bench is said when someone on it beat a starter", () => {
+  const row = (bench) => ({ plays: [{ pts: 2.5 }, { pts: 1 }], bench });
+  assert.equal(W.benchWords(row([{ id: "a", pts: 5 }, { id: "b", pts: 1 }]), (id) => id.toUpperCase()), "On your bench: A +5");
+  assert.equal(W.benchWords(row([{ id: "b", pts: 0.5 }]), String), null);
+  assert.equal(W.benchWords({ plays: [], bench: [{ id: "a", pts: 5 }] }, String), null);
+  assert.equal(W.benchWords(null, String), null);
+});
+
 const cast = ["Jelly", "Sharonda", "Danny", "Jenna", "Eric", "Mike", "Devin", "Thien"].map((name, i) => ({ id: `c${i}`, name, left: false, out: null }));
 const gone = (id, out, more = {}) => cast.map((c) => (c.id === id ? { ...c, left: true, out, ...more } : c));
 
@@ -192,6 +200,12 @@ test("five games, or four and a fold; a due one never folds, and one left over i
   assert.deepEqual(W.foldGames(n(8), (g) => g === 6).shown, [0, 1, 2, 3, 6]);
   assert.equal(W.foldGames(n(6), (g) => g === 5).folded.length, 0);
   assert.equal(W.foldGames(n(8), () => false, true).folded.length, 0);
+});
+
+test("one-episode games with nothing to do are one row", () => {
+  assert.deepEqual(W.waitingWords([18, 18, 19, 20], 19, "Ep"), { title: "4 one-episode games", line: "Results when you reveal Eps 18 and 19 · 1 opens after" });
+  assert.deepEqual(W.waitingWords([18], 19, "Ep"), { title: "1 one-episode game", line: "Results when you reveal Ep 18" });
+  assert.deepEqual(W.waitingWords([20, 20], 19, "Ep"), { title: "2 one-episode games", line: "Open once you've revealed the one before" });
 });
 
 test("Tonight's one add/drop row, however many games", () => {

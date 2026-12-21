@@ -1,12 +1,11 @@
-// Dev-only browser check of the Games tab as the way into games (docs/design-round/games-launcher-spec.md; before it Round 3's,
+// Dev-only browser check of a show's Games tab, one card a game (docs/design-round/tonight-a2/games-shape.md; before it the launcher's,
 // docs/PLAN-start-a-game-redo.md B3), its finished games' page, Tonight's night and Again, on short-games-fixture.js's busy season at a
 // phone's width:
-//   alex (caught up, Episode 20 next): the Games tab opens on Episode 20's three one-episode games (Answer, not in yet) and Start one,
-//     then the season's games a row each and the record row; no leaderboard, last picks or results; the finished games' page (record,
+//   alex (caught up, Episode 20 next): the Games tab opens on Episode 20's three one-episode games (each with its answer), then the
+//     season's games a card each, Episode 19's results, Start a game and the record row; the finished games' page (record,
 //     kinds, an episode a section, the next page by its button); a result row opens the finished game's page (read by itself: the
-//     running read doesn't carry it); Tonight's night has a row per season game and the night's one-episode games; nothing wider than
-//     the screen.
-//   sam (two behind): Episodes 18 and 19 folded to a line each, nothing past his mark (his archive starts at 17).
+//     running read doesn't carry it); Tonight has no game cards; nothing wider than the screen.
+//   sam (two behind): the one-episode games waiting on a reveal are one row, nothing past their mark (the archive starts at 17).
 //   --no-next run (the next episode with no games yet): Again on the tab's results (one button a kind) and on the newest game's page.
 //
 //   node scripts/lane.js dev   (or npm run dev; BASE from .env.local)
@@ -59,13 +58,14 @@ async function main() {
     await as("alex", `/show/${S}/games`, async (p) => {
       await p.locator("[data-whats-on]").waitFor({ timeout: 45000 });
       await p.locator("[data-games-record]").waitFor({ timeout: 30000 });
-      check((await count(p, '[data-night="20"] [data-night-row]')) === 3, "alex · Episode 20's three one-episode games lead the tab");
-      check((await count(p, '[data-night="20"] [data-night-move]')) === 3, "alex · each with Answer (nothing answered yet)");
-      check((await count(p, '[data-night-row][data-night-in="no"]')) === 3, "alex · each says he isn't in yet");
-      check((await count(p, '[data-night="20"] [data-start-row="quick"]')) === 1, "alex · Start a one-episode game in Episode 20's block");
-      check((await count(p, "[data-games-season] [data-game-row]")) === 3, "alex · Your longer games: the three season games, a row each");
-      check((await count(p, "[data-game-row]")) === 3, "alex · no finished game has a row on the tab");
-      check((await count(p, "[data-leaderboard], [data-last-picks], [data-result-row]")) === 0, "alex · no leaderboard, last picks or results (Tonight's and the game page's)");
+      check((await count(p, "[data-games-season] [data-night-row]")) === 3, "alex · Episode 20's three one-episode games are in Your games");
+      check((await count(p, "[data-games-season] [data-night-move]")) === 3, "alex · each with its answer a tap away");
+      check((await p.locator("[data-games-season] > *").first().locator("[data-night-row]").count()) === 1, "alex · and lead it, the smallest step first");
+      check((await count(p, '[data-start-row="start"]')) === 1, "alex · one Start a game");
+      check((await count(p, "[data-games-season] [data-game-card]")) === 3, "alex · the three season games, a card each");
+      check((await count(p, "[data-game-card]")) === 3, "alex · no game has two cards on the tab");
+      check((await count(p, "[data-game-card] .bg-chyron")) === 0, "alex · no yellow on a card (the strip's)");
+      check((await count(p, "[data-night-results] [data-night-quick]")) >= 2, "alex · Episode 19's one-episode games, led by who won");
       const door = await text(p, "[data-games-record]");
       check(/57\s*Finished games/.test(door), "alex · the record row counts 57 finished games", door);
       check(!(await wide(p)), "alex · the tab fits the screen");
@@ -87,19 +87,17 @@ async function main() {
       check(!(await count(p, "[data-strip-ep]")), "alex · a one-episode game's page has no week by week");
     });
     await as("alex", `/show/${S}`, async (p) => {
-      await p.locator("[data-your-night]").waitFor({ timeout: 45000 });
-      await p.locator("[data-night-quick]").first().waitFor({ timeout: 30000 });
-      check((await count(p, "[data-night-card]")) === 3, "alex · Tonight: a row per season game");
-      check((await count(p, "[data-night-quick]")) + (await count(p, "[data-night-quick-fold]")) >= 2, "alex · Tonight: Episode 19's one-episode games, led by who won");
+      await p.locator("[data-a2-answer] h1").waitFor({ timeout: 45000 });
+      check((await count(p, "[data-game-card], [data-night-card], [data-night-quick]")) === 0, "alex · Tonight has no game cards (they're the Games tab's)");
     });
     await as("sam", `/show/${S}/games`, async (p) => {
       await p.locator("[data-whats-on]").waitFor({ timeout: 45000 });
       await p.locator("[data-games-record]").waitFor({ timeout: 30000 });
-      check((await count(p, '[data-night="18"][data-night-folded="yes"]')) === 1 && (await count(p, '[data-night="19"][data-night-folded="yes"]')) === 1, "sam · Episodes 18 and 19 fold to a line each");
-      check((await count(p, "[data-result-row]")) === 0, "sam · no results on the tab");
+      check(/reveal Eps 18 and 19/.test(await text(p, "[data-games-waiting]")), "sam · the games waiting on Episodes 18 and 19 are one row", await text(p, "[data-games-waiting]"));
+      check((await p.locator("[data-night-results]").getAttribute("data-night-results").catch(() => null)) === "17", "sam · the results on the tab are Episode 17's");
       await p.locator("[data-archive-open]").click();
       await p.locator("[data-archive-ep]").first().waitFor({ timeout: 30000 });
-      check((await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep")) === "17", "sam · his archive starts at Episode 17");
+      check((await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep")) === "17", "sam · the archive starts at Episode 17");
     });
     await shortGames.down(pool);
 
