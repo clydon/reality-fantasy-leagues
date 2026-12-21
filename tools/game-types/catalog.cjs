@@ -336,8 +336,8 @@ const MODULES = [
     on: ['main:slate', 'dial:closes=daily', 'dial:closes=weekly', 'dial:closes=game'],
     G: '"5 of 8 picked · next locks 1:00 PM"', C: 'Matchup heads with your pick', E: 'The week\'s slate, results as they land', F: 'Piece 2\'s slate: heads, the couch\'s picks, standings, what must happen',
     grandma: 'Tap who wins.', lover: 'Each game\'s split, projections, the week\'s math.',
-    s: V('B-BBBM', '--BD--', '--PP--', '--BM--', 'P-BPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
-    notes: [`Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").`],
+    s: V('B-BBBM', '--BD--', '--PP--', '--BM--', 'P-BPMM', 'B-BBM-', 'P-PBB-', '--MB--'),
+    notes: [`Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").`, `Lane 6 part 30 (the week's Pick'em at its last final, redesign-map-world.js --phase=over: Jordan every game alone): the bell's week line held "Results ready: Week 12 picks · Your result is hidden", once shown "Jordan won Week 12 picks · You were 2nd · 3 of 4 right" ("You won Week 12 picks · 4 of 4 right · Alex 2nd" for Jordan); the reveal is the slate's two-step Show scores ("Week 12 over · 4 results hidden", places held), then "3 right of 4", "It's over: you finished 2nd.", the race game by game, the table, each game ticked. A mid-week reveal (some games still to come) not shot: its letter stays.`],
   },
   {
     id: 'bank', group: 'answers', name: 'Bets (a bank)',
@@ -640,6 +640,11 @@ const FRAMES = [
   { file: 'game-types-sports/p29-thin-after-shown/riley/bell.png', view: 'bell', state: 'final', module: 'live-line', game: 'S2 Call it, Bills at Chiefs final, after Show the score (riley)', say: `The held line turned into the result: "You were right: Bills won" over "27 to 24 · Jordan and Alex had the Chiefs".` },
   { file: 'game-types-sports/p29-thin-after-shown/riley/show-callBK.png', view: 'reveal', state: 'final', module: 'live-line', game: 'S2 Call it, Bills at Chiefs, Show the score tapped (riley)', say: `Show the score asks first ("Show the score? Just for you"), then the final: "You called it · +1 in each game", each question "+1 point" or "0 points" (never pts).` },
   { file: 'game-types-sports/p29-thin-after/alex/door-week@callEJ.png', view: 'door', state: 'mid', module: 'slate', game: `S1 Pick'em · Week 12 from Eagles at Jets' watch along (alex)`, say: `The Pick'em row's door opens the week, a game a line (sports/week-here.tsx): both teams, your pick underlined, "Hidden", "Live" or its kickoff, a tick once right; over them "2 hidden" ("2 of 3 right · 1 hidden"). Never the table of four at 0 ("1st of 4", "T1").` },
+  // Lane 6 part 30 (the week's last final): redesign-map-world.js --phase=over, sports-push-check.js --games=week --send, sports-types-shots.js --label=p30-held, then p30-shown (show-week).
+  { file: 'game-types-sports/p30-held/alex/bell.png', view: 'bell', state: 'final', module: 'slate', game: "S1 Pick'em · Week 12 over, held (alex)", say: `"Results ready: Week 12 picks" over "Your result is hidden" (game-push.ts weekPush, from the hourly job).` },
+  { file: 'game-types-sports/p30-shown/alex/bell.png', view: 'bell', state: 'end', module: 'slate', game: "S1 Pick'em · Week 12 over, after Show scores (alex, 2nd)", say: `The held line turned into the result: "Jordan won Week 12 picks · You were 2nd · 3 of 4 right".` },
+  { file: 'game-types-sports/p30-shown/jordan/bell.png', view: 'bell', state: 'end', module: 'slate', game: "S1 Pick'em · Week 12 over, after Show scores (jordan, the winner)", say: `"You won Week 12 picks · 4 of 4 right · Alex 2nd".` },
+  { file: 'game-types-sports/p30-shown/alex/show-week.png', view: 'reveal', state: 'final', module: 'slate', game: "S1 Pick'em · Week 12 over, Show scores tapped (alex)", say: `Show scores asks in place, then "3 right of 4", "It's over: you finished 2nd.", the race game by game with your white line, the table, each game ticked; "4 games shown · Hide again".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

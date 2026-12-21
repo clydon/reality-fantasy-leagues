@@ -349,8 +349,9 @@ Questions, calls, bets and their payoffs.
 - **F:** Piece 2's slate: heads, the couch's picks, standings, what must happen
 - **Grandma:** Tap who wins. **Data lover:** Each game's split, projections, the week's math.
 - **Turned on by:** `main:slate`, `dial:closes=daily`, `dial:closes=weekly`, `dial:closes=game`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--BD--`; Watch along: chip + row `--PP--`; Watch along: its door `--BM--`; Games sheet row `P-BPMM`; Home plate + strip `B-BBM-`; Bell + push `P-PPM-`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBM`; Tonight's card `--BD--`; Watch along: chip + row `--PP--`; Watch along: its door `--BM--`; Games sheet row `P-BPMM`; Home plate + strip `B-BBM-`; Bell + push `P-PBB-`; Reveal's game slide `--MB--`
 - Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").
+- Lane 6 part 30 (the week's Pick'em at its last final, redesign-map-world.js --phase=over: Jordan every game alone): the bell's week line held "Results ready: Week 12 picks · Your result is hidden", once shown "Jordan won Week 12 picks · You were 2nd · 3 of 4 right" ("You won Week 12 picks · 4 of 4 right · Alex 2nd" for Jordan); the reveal is the slate's two-step Show scores ("Week 12 over · 4 results hidden", places held), then "3 right of 4", "It's over: you finished 2nd.", the race game by game, the table, each game ticked. A mid-week reveal (some games still to come) not shot: its letter stays.
 
 ### Bets (a bank) (`bank`)
 
@@ -604,5 +605,5 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 | Watch along: its door | 3 / 0 / 0 / 13 | — | 8 / 12 / 0 / 19 | 6 / 7 / 0 / 27 | 0 / 0 / 0 / 16 | — |
 | Games sheet row | 5 / 8 / 0 / 9 | 1 / 1 / 0 / 1 | 16 / 11 / 0 / 7 | 7 / 17 / 0 / 11 | 5 / 11 / 0 / 8 | 4 / 13 / 0 / 7 |
 | Home plate + strip | 9 / 1 / 0 / 12 | 2 / 0 / 0 / 1 | 11 / 13 / 0 / 13 | 8 / 14 / 0 / 16 | 3 / 1 / 0 / 18 | — |
-| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 3 / 12 / 0 / 20 | 7 / 11 / 0 / 18 | 1 / 1 / 0 / 20 | — |
-| Reveal's game slide | — | — | 10 / 4 / 0 / 26 | 9 / 7 / 0 / 25 | 6 / 2 / 0 / 13 | — |
+| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 3 / 12 / 0 / 20 | 8 / 10 / 0 / 18 | 2 / 1 / 0 / 19 | — |
+| Reveal's game slide | — | — | 10 / 4 / 0 / 26 | 10 / 7 / 0 / 24 | 6 / 2 / 0 / 13 | — |

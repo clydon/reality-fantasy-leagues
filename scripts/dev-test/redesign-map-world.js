@@ -220,10 +220,12 @@ async function up(pool, o = {}) {
   const ways = { alex: "home", riley: "away", jordan: "mixed", sam: "home" };
   // --phase (lane 6 part 11, BACKLOG 590's (d)): the week's other states. `before`: nothing of the week begun, alex with 3 picks left
   // ("Pick 3 more"); `over`: every game of the week final, the home side winning each, so each one's right is how many of the first
-  // games they picked home (Jordan 5 of 7 alone, alex 4, riley 3, sam 2); `tied`: alex level with Jordan on 5; `archived`: `over`,
-  // then alex archives the week's Pick'em and Bills at Chiefs' Call it (the real route, as Game settings does).
+  // games they picked home, counted from the week's size (lane 6 part 30: the week's linked games are fewer than they were, and a
+  // fixed 5 and 4 on a week of 4 made a tie): Jordan every game alone, alex one short, riley two, sam three; `tied`: alex level with
+  // Jordan; `archived`: `over`, then alex archives the week's Pick'em and Bills at Chiefs' Call it (the real route, as Game settings does).
   const ended = OVER.includes(phase);
-  const rights = phase === "tied" ? { jordan: 5, alex: 5, riley: 3, sam: 2 } : { jordan: 5, alex: 4, riley: 3, sam: 2 };
+  const n = open.length;
+  const rights = { jordan: n, alex: phase === "tied" ? n : n - 1, riley: n - 2, sam: n - 3 };
   for (const [who, how] of Object.entries(ways)) {
     const picks = Object.fromEntries(
       open.map((g, i) => [g.id, ended ? side(g, i < rights[who] ? "home" : "away", i) : g.id === BK ? (who === "riley" || who === "sam" ? BUF : KC) : g.id === CB ? (who === "alex" ? CIN : BAL) : side(g, how, i)])
