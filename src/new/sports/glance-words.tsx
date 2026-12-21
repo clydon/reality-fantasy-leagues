@@ -30,9 +30,13 @@ export function SportGlanceLine({ league, leagueId, fallback, quiet = false }: {
 /** Several of your picks on one matchup, as one line ("5 picks · game score hidden", "3 of 5 right"). */
 export function SportMatchupLine({ league, leagueIds, fallback, quiet = false }: { league: string; leagueIds: string[]; fallback: ReactNode; quiet?: boolean }) {
   const now = useNow();
-  const all = useGlances(league, useResults(league, null), now);
+  const res = useResults(league, null);
+  const all = useGlances(league, res, now);
   const words = leagueIds.map((id) => all.get(id)).filter((g): g is SportGlance => !!g);
-  return words.length ? <span className="line-clamp-2">{hush(matchupWords(words), quiet)}</span> : <>{fallback}</>;
+  // The matchup's one game final: a pick still to settle is "settling", never "to go" (lane 6 part 41).
+  const events = res.seen.filter((s) => leagueIds.includes(s.r.leagueId)).flatMap((s) => s.r.events);
+  const final = events.length > 0 && events.every((e) => !!res.byId.get(e)?.final);
+  return words.length ? <span className="line-clamp-2">{hush(matchupWords(words, { final }), quiet)}</span> : <>{fallback}</>;
 }
 
 /**

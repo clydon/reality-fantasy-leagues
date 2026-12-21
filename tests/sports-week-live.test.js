@@ -114,3 +114,14 @@ test("a game of yours begun but still held for you is hidden, not on now (lane 6
   const w = thisWeek(game({ cast: [{ id: "z", name: "Broncos D/ST" }], weekLive: { episode: 10, you: 30, them: 12, players: players({ state: "held", at: null, points: null }) } }), ctx);
   assert.equal(w.state, "You've clinched it · up 18.0 · Broncos D/ST hidden");
 });
+
+test("a one-game game's plate names its own game, never the season's next (lane 6 part 36: IND @ LAC, not the Lakers on Monday)", () => {
+  // The Pacers' season: game 28 at the Clippers (the draft's one game, played), game 29 at the Lakers next. Two teams of one city.
+  const names = { 28: { long: "Pacers at Clippers", short: "Pacers at Clippers", tag: "IND @ LAC", col: "@LAC" }, 29: { long: "Pacers at Lakers", short: "Pacers at Lakers", tag: "IND @ LAL", col: "@LAL" } };
+  const g = game({ from: 28, to: 28, through: 28, matchups: null, lineup: null, players: 2, plays: { kind: "points", rows: {} } });
+  const w = thisWeek(g, { ...ctx, words: { episode: "Game", ep: "G", names }, next: { number: 29, when: "Mon 10:00 PM" }, aired: 28, seen: 28 });
+  assert.equal(w.label, "IND @ LAC");
+  // Before it's played the plate names it and its time, as ever.
+  const before = thisWeek({ ...g, through: 27 }, { ...ctx, words: { episode: "Game", ep: "G", names }, next: { number: 28, when: "Sun 10:00 PM" }, aired: 27, seen: 27 });
+  assert.match(before.label, /^IND @ LAC · /);
+});

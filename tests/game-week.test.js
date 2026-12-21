@@ -235,3 +235,13 @@ test("a draft under way (lane 6 part 21): your picks so far as named faces (no w
   assert.equal(at([a.id, b.id]).state, "");
   assert.deepEqual(at([a.id, b.id]).mine, [a.id, b.id]);
 });
+
+test("a week's games still to start, counted whole (release 1.1: the setup said all 15 of the NBA's 53)", () => {
+  const { toStartBy, weekCount } = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } })("../src/lib/sports/week-count.ts");
+  const all = [{ episode: 9, started: true }, { episode: 9, started: false }, ...Array.from({ length: 53 }, () => ({ episode: 10, started: false })), { episode: 11, started: false }];
+  const by = toStartBy(all);
+  assert.deepEqual(by, { 9: 1, 10: 53, 11: 1 });
+  assert.equal(weekCount(by, { from: 10, to: 10 }), 53);
+  assert.equal(weekCount(by, { from: 10, to: null }), 54);
+  assert.equal(weekCount(by, {}), 55);
+});

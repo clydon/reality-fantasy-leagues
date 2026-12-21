@@ -51,6 +51,8 @@ export interface Input {
   couch: { id: string | null; name: string; members: number };
   marks: { userId: string; name: string; seen: number; you: boolean }[];
   sport: boolean;
+  /** A sport's league ("basketball/nba"), for its words (make-game.ts startWord: "tip-off"); null for a show. */
+  league: string | null;
   /** Step 2.7 (docs/PLAN-sports-ready.md): a sport's season that goes on into its playoffs: where its regular season ends (`fantasy`
    *  for a game scored by players' stats: the NFL's Week 17) and its final's name ("the Super Bowl"); else null. */
   playoffs: { through: number; fantasy: number; final: string } | null;
@@ -111,6 +113,7 @@ export function inputOf(o: WizardOptions, home: Home | undefined, couchId: strin
     couch: o.couch,
     marks,
     sport: !!o.sport,
+    league: o.sport?.league ?? null,
     playoffs: o.sport?.playoffs ?? null,
     nouns: nounsOf({ show: o.show }, (pack as { words?: { person?: string; people?: string; group?: string } }).words),
     names: (show ?? home?.couchShows?.find((s) => s.seasonId === o.seasonId))?.gameNames ?? null,

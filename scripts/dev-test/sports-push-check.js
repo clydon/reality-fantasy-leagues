@@ -16,6 +16,12 @@
 // the lane's VAPID keys are blank), so the bell's line can be shot (sports-types-shots.js --views=bell); redesign-map-world.js down
 // takes them away with the players. zt rows only.
 //
+// --calls (lane 6 part 40): a call on one game that came true before its final (game-pushes.ts pushCallsSettled: an Over past its line,
+// a part's winner at its end), on the couch's questions (the world's `questions`: no keys of their own, so every game on the world's
+// couch is asked unless --games names some), e.g. `redesign-map-world.js up --quarter=3` (Jets 10-7 at the half: riley's 1st half).
+// The world's seats all hold sports scores, so it tells nobody (the rule) until one sees them: riley's Sports scores Straight away
+// (user_settings.hide_sports_scores false; the world's `down` takes him away) tells him "Your call came true: Jets won the 1st half".
+//
 // A season-long game's week (lane 6 part 15, S3 and S4: the latest week whose games all went final in the window, game-pushes.ts
 // tellWeek): S4 on sports-cats-world.js's world, `--world=.ui-atlas/sports-cats/world.json --games=h2h,roto` (its finals are kept when
 // it's brought up, so the job's clock is now); S3 on the redesign world's season league, `--season` there and `--games=season`.
@@ -40,7 +46,8 @@ function runWorld(run) {
   return { games: { season: { leagueId } }, people: Object.fromEntries((r.seats ?? []).map((s) => [s.label, s.username])), password: "zt-pass-12345", headers: {} };
 }
 const PICKS = process.argv.includes("--picks");
-const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week").split(",");
+const CALLS = process.argv.includes("--calls");
+const KEYS = arg("games", PICKS ? "callCG,week" : CALLS ? "" : "callBK,callLast,callEJ,week").split(",").filter(Boolean);
 
 (async () => {
   const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
@@ -52,7 +59,8 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
   // A key the world wasn't brought up with is said, never a silent "0 games" (lane 6 part 29: fewBK on a world up without --few).
   const missing = KEYS.filter((k) => !WORLD.games[k]?.leagueId);
   if (missing.length) console.warn(`not in this world: ${missing.join(", ")} (its games: ${Object.keys(WORLD.games).join(", ")}; bring it up with the flag that makes them)`);
-  const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
+  // --calls without keys: every game on the world's couch (the questions' games have no key in the world's file).
+  const only = CALLS && !KEYS.length ? (await pool.query("SELECT id FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL", [WORLD.couch])).rows.map((r) => r.id) : KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
   if (!only.length) process.exit(1);
   const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
   const send = async (_pool, userIds, type, message) => {
@@ -81,7 +89,9 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
     }
   }
   // --pays: Squares' pays while a game is on (game-pushes.ts pushSquaresPays), with --games=squaresEJ (the live one).
-  const out = process.argv.includes("--pays")
+  const out = CALLS
+    ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushCallsSettled({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
+    : process.argv.includes("--pays")
     ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushSquaresPays({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
     : PICKS
     ? await jiti("../../src/lib/server/sports/pick-pushes.ts").pushSportsPicks({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })

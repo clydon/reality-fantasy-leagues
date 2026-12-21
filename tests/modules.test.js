@@ -61,13 +61,14 @@ const seats = (rows) => rows.map(([name, place, value, you, extra]) => ({ name, 
 test("one grammar for a place: 'Tied 2nd · 1 point behind Jordan', never 'T2' or 'pts'", () => {
   const w = M.leadWords({ lead: "points-race", seats: seats([["Jordan Lee", 1, 22], ["Alex", 2, 21, true], ["Riley", 2, 21], ["Sam", 4, 12]]) });
   assert.equal(w.line, "Tied 2nd · 1 point behind Jordan");
-  assert.equal(w.chip, "2nd");
+  // Lane 6 part 35: a shared place's chip says it's shared, as its line does (it said "2nd" over a row naming who shares it).
+  assert.equal(w.chip, "Tied 2nd");
   assert.equal(w.watcher, "Jordan leads · 1 point ahead of Alex");
   const top = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Riley", 2, 21.5]]) });
   assert.equal(top.line, "1st · 3.5 points ahead of Riley");
   const level = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Riley", 1, 25], ["Sam", 3, 20]]) });
   assert.equal(level.line, "Tied 1st with Riley");
-  assert.equal(level.chip, "1st");
+  assert.equal(level.chip, "Tied 1st");
   assert.equal(level.watcher, "Alex and Riley lead on 25 points");
   for (const x of [w, top, level]) for (const s of [x.line, x.chip, x.watcher]) assert.doesNotMatch(s, /\bT\d|\bpts\b|\bVS\b/i);
 });
@@ -153,9 +154,17 @@ test("the lifecycle's words, and nothing spoils before your reveal", () => {
 
 test("the fact beside a chip says the place once: the tie with whom, then the gap", () => {
   const w = M.leadWords({ lead: "points-race", seats: seats([["Jordan", 1, 22], ["Alex", 2, 21, true], ["Riley", 2, 21]]) });
-  assert.equal(w.fact, "1 point behind Jordan · tied with Riley");
+  // Lane 6 part 35: the chip beside it says "Tied 2nd", so the fact names who, never "tied" twice ("Tied 1st · Tied with Alex").
+  assert.equal(w.fact, "1 point behind Jordan · with Riley");
   assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 25, true], ["Jordan", 2, 23]]) }).fact, "2 points ahead of Jordan");
-  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5]]) }).fact, "5 in a row · tied with Riley and Sam");
+  assert.equal(M.leadWords({ lead: "streak", seats: seats([["Alex", 1, 5, true], ["Riley", 1, 5], ["Sam", 1, 5]]) }).fact, "5 in a row · with Riley and Sam");
+  const level = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 9, true], ["Riley", 1, 9]]) });
+  assert.equal(level.chip, "Tied 1st");
+  assert.equal(level.fact, "With Riley");
+  // One line of both (a hub row, a card's spoken label): the names run on from the chip, any other fact after a dot.
+  assert.equal(M.chipAndFact(level.chip, level.fact), "Tied 1st with Riley");
+  assert.equal(M.chipAndFact("2nd", "1 point behind Jordan"), "2nd · 1 point behind Jordan");
+  assert.equal(M.chipAndFact(null, "Safe"), "Safe");
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).fact, "8 points to the finish");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).fact, "The couch has 2 lives left");
 });

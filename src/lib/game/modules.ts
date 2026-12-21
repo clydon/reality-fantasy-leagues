@@ -265,6 +265,11 @@ export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
 }
 /** "Tied 2nd" / "2nd": a place in words (never "T2"). */
 export const placeWords = (place: number, tied: boolean) => `${tied ? "Tied " : ""}${ordinal(place)}`;
+
+/** A chip and its fact as one line ("Tied 1st with Alex", "2nd · 1 point behind Jordan"): a fact that names who shares the place
+ *  ("With Alex") runs on from it, any other after a dot. */
+export const chipAndFact = (chip: string | null | undefined, fact: string | null | undefined): string =>
+  !chip ? (fact ?? "") : !fact ? chip : /^With /.test(fact) ? `${chip} ${fact.charAt(0).toLowerCase()}${fact.slice(1)}` : `${chip} · ${fact}`;
 const record = (r: Seat["record"]) => {
   if (!r) return "no games yet";
   const w = `${r.wins} ${r.wins === 1 ? "win" : "wins"}, ${r.losses} ${r.losses === 1 ? "loss" : "losses"}`;
@@ -274,11 +279,13 @@ const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.length === 
 
 /** The most letters a glance row's fact holds on one line at 390 beside its chip (13.5 px, Inter). */
 export const FACT_ROOM = 40;
-/** "<lead> · tied with Riley" / "· tied with Riley and Sam" / "· tied with 2 others" when the names would pass FACT_ROOM. */
+/** "<lead> · with Riley" / "· with Riley and Sam" / "· with 2 others" when the names would pass FACT_ROOM: the chip beside it says
+ *  the shared place ("Tied 1st"), so the fact names who, never "tied" again (the main session, 2026-12-20: "Tied 1st · Tied with
+ *  Alex" says tied twice; part 34: a chip said "1st" over a row saying the place is shared). */
 function tieAfter(lead: string | null, names: string[]): string {
   if (!names.length) return lead ?? "";
-  const named = `tied with ${andList(names)}`;
-  const counted = `tied with ${names.length} others`;
+  const named = `with ${andList(names)}`;
+  const counted = `with ${names.length} others`;
   const join = (t: string) => (lead ? `${lead} · ${t}` : t.charAt(0).toUpperCase() + t.slice(1));
   return names.length === 1 || join(named).length <= FACT_ROOM ? join(named) : join(counted);
 }
@@ -346,7 +353,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const words = tieAfter(gap, ties.map((t) => first(t.name)));
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
   };
-  const chipPlace = (s: Seat) => ordinal(s.place);
+  // A shared place says so on its chip ("Tied 1st"), as the line does: never "1st" over a row naming who shares it.
+  const chipPlace = (s: Seat) => placeWords(s.place, tiedWith(s).length > 0);
   const watcherGap = (gapUnit: (n: number) => string) => {
     if (!leader) return leads(null);
     if (tiedWith(leader).length) return `${leads(leader)} on ${gapUnit(leader.value)}`;

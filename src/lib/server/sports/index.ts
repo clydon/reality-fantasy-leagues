@@ -54,3 +54,8 @@ export function sportsFor(req: Request): string | null | undefined {
   if (asked) return loopback(asked);
   return req.headers.get("x-gys-listings") || req.headers.get("x-gys-bot") ? null : undefined;
 }
+
+/** A request's providers (sportsFor's answer): its stand-in's, none for a check's world without one, else ESPN's. */
+export function providersFor(sports: string | null | undefined): SportsProvider[] {
+  return sports === null ? [] : sportsProviders({ base: sports });
+}

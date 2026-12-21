@@ -429,7 +429,7 @@ function LockLine({ at, closed, byGame = false, untilWatching = false }: { at: s
   if (t == null) return untilWatching ? <span data-sheet-locks className="text-detail text-muted-foreground">Until you start watching</span> : null;
   return (
     <span data-sheet-locks className="text-detail tabular-nums text-muted-foreground">
-      {byGame ? `Each locks at its kickoff · the last ${lockTime(t, now)}` : `Locks ${lockTime(t, now)} · ${calm(t, now)}`}
+      {byGame ? `Each locks as its game starts · the last ${lockTime(t, now)}` : `Locks ${lockTime(t, now)} · ${calm(t, now)}`}
     </span>
   );
 }

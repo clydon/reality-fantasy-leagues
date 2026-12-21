@@ -42,6 +42,7 @@ import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./ni
 import { PastChapter } from "./chapters";
 import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
+import { startWord } from "@/lib/sports/make-game";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -602,7 +603,7 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Watch along</b>
               <small className="block text-detail text-muted-foreground">
-                {show.header.show.kind === "sport" ? "Opens at kickoff · the plays, your games and the couch’s room" : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
+                {show.header.show.kind === "sport" ? `Opens at ${startWord(show.header.sportsLeague)} · the plays, your games and the couch’s room` : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
               </small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

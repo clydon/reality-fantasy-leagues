@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
+import { startWord } from "@/lib/sports/make-game";
 import { pool } from "./db";
 import { notifyAfter, userIdsForPlayers, leagueMemberUserIds, leagueName, leftOutOfBroadcasts } from "./push-targets";
 import { sendPush, type PushMessage, type PushReader } from "./push-core";
@@ -1363,14 +1364,14 @@ export function notifyFlagsSettled(flags: { id: string; userId: string; seasonId
  * A rivalry's challenge (docs/PLAN-sports-couch.md C1): the first fan's call on a meeting of two couch members' teams reaches the
  * other fan, once (an invite: invites always reach). Nothing of the margin: it's hidden until kickoff. Found rivalries send nothing.
  */
-export function notifyRivalryCall(o: { to: string; from: string; matchup: string; href: string; key: string; couchId: string; seasonId: string }) {
+export function notifyRivalryCall(o: { to: string; from: string; matchup: string; league: string; href: string; key: string; couchId: string; seasonId: string }) {
   notifyAfter("invite", async () => ({
     userIds: [o.to],
     seasonId: o.seasonId,
     couchId: o.couchId,
     message: {
       title: `${o.from} made a call on ${o.matchup}`,
-      body: "Your call? Sides are public; margins stay hidden until kickoff.",
+      body: `Your call? Sides are public; margins stay hidden until ${startWord(o.league)}.`,
       url: o.href,
       next: o.href,
       tag: `rivalry-${o.key}`,

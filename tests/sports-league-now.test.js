@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { nowOf } = jiti("../src/lib/sports/league-now.ts");
+const { nowOf, weekAt } = jiti("../src/lib/sports/league-now.ts");
 
 // ESPN's instants: a stage or a week runs from 08:00Z on its first day to 07:59Z after its last (the East's days).
 const day = (d) => `${d}T08:00Z`;
@@ -98,4 +98,17 @@ test("the Scores tab's switcher (B1 session 2): football's every week in order, 
   assert.deepEqual(b.days, ["2026-10-20", "2026-10-21", "2026-10-27", "2026-11-03", "2026-11-17", "2026-11-22", "2027-04-20"]);
   // Off-season too: the calendar's coming season, so a page can say when it's back without a switcher.
   assert.equal(nowOf("basketball/nba", nba, "week", "2026-09-30").days.length, 7);
+});
+
+test("a game's week is the league's, one source for every screen (lane 6 part 39: a game's name said Week 3 beside Week 12)", () => {
+  const weeks = nowOf("football/nfl", nfl, "week", "2026-11-22").weeks;
+  // A Sunday game in Week 12, whatever season here it's in (a team's started mid-way counted its own: "Week 3").
+  assert.equal(weekAt(weeks, "2026-11-29")?.label, "Week 12");
+  // Monday night closes its week; the calendar's Tuesday turnover opens the next.
+  assert.equal(weekAt(weeks, "2026-11-23")?.label, "Week 11");
+  assert.equal(weekAt(weeks, "2026-11-24")?.label, "Week 12");
+  assert.equal(weekAt(weeks, "2027-01-10")?.label, "Wild Card");
+  // Outside the calendar (another season) and a league by days: no week, so a screen says the date.
+  assert.equal(weekAt(weeks, "2025-11-23"), null);
+  assert.equal(weekAt(nowOf("basketball/nba", nba, "week", "2026-11-22").weeks, "2026-11-22"), null);
 });

@@ -80,6 +80,29 @@ function ou(line) {
   return { game: "make", make: { kind: "ou", stat: "score", line, of: null, ofName: null, part: null, words: { label: "Whole game", in: "in the game", the: "the game", closes: "at kickoff" } } };
 }
 
+/** A final's scoring plays as ESPN's drives (fake-espn.js serves them in the summary), ending at `score` ([home, away]): each side's
+ *  points as touchdowns and field goals (a safety for what's left), the two sides' in turn, spread over the four quarters from `kick`. */
+function scoringLog(id, home, away, score, kick) {
+  const parts = (n) => {
+    for (let td = Math.floor(n / 7); td >= 0; td--) if ((n - 7 * td) % 3 === 0) return [...Array(td).fill(7), ...Array((n - 7 * td) / 3).fill(3)];
+    return [...parts(n - 2), 2];
+  };
+  const [h, a] = [parts(score[0]), parts(score[1])];
+  const order = [];
+  for (let i = 0; i < Math.max(h.length, a.length); i++) {
+    if (i < a.length) order.push([away, a[i]]);
+    if (i < h.length) order.push([home, h[i]]);
+  }
+  const text = { 7: "Passing Touchdown", 3: "Field Goal Good", 2: "Safety" };
+  const at = { [home]: 0, [away]: 0 };
+  return order.map(([team, pts], i) => {
+    // A safety's points go to the other side's defense; here they're the scoring side's, as the final's are.
+    at[team] += pts;
+    const q = Math.min(4, 1 + Math.floor((i * 4) / order.length));
+    return { id: `${id}d${i}`, team: { id: team }, plays: [{ id: `${id}p${i}`, text: text[pts], type: { text: text[pts] }, period: { number: q }, homeScore: at[home], awayScore: at[away], wallclock: new Date(kick + ((q - 1) * 45 + 10 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] };
+  });
+}
+
 /** A made-up box score for a final, seeded by its id: each side's passer, runner and receiver (football.ts's tables). */
 function boxOf(id, home, away) {
   const out = {};
@@ -172,6 +195,11 @@ async function playFinals(pool, w, list) {
     const e = espn.events.find((x) => x.id === id);
     const when = new Date(Date.now() - ago);
     Object.assign(e, { at: when.toISOString(), state: "post", score, box: boxOf(id, e.home, e.away), odds: undefined, clock: undefined });
+    // A real final has its play log: its scoring plays, ending at its score, so a part of it (a half) is scored as a real final's is
+    // (lane 6 part 41: without one, a 1st-half question never settled and the row said "1 to go" under FINAL). One already ending at
+    // this score (redesign-map-world.js --squares's Bills at Chiefs) stays.
+    const last = e.drives?.at(-1)?.plays?.at(-1);
+    if (!last || last.homeScore !== score[0] || last.awayScore !== score[1]) e.drives = scoringLog(id, e.home, e.away, score, when.getTime());
     await pool.query("UPDATE season_events SET starts_at = $3 WHERE league = $1 AND event_id = $2", [FB, id, when]);
     await pool.query(
       `UPDATE season_episodes se SET air_at = $3 FROM season_events ev

@@ -46,6 +46,13 @@ function mondayToSunday(day: string): { from: string; to: string } {
   return { from: iso(t - back * 86_400_000), to: iso(t + (6 - back) * 86_400_000) };
 }
 
+/** The league's own week a day (the East's, "2026-11-22") falls in, from its calendar's weeks (LeagueNow.weeks): the one source of a
+ *  game's week on every screen (a game's name, the results' weeks, a week's projections), so no screen counts its own. Null for a
+ *  league not cut by weeks, or a day outside its calendar (another season's): a screen says the date then, never a counted week. */
+export function weekAt<W extends { label: string; from: string; to: string }>(weeks: W[], day: string): W | null {
+  return weeks.find((w) => w.from <= day && day <= w.to) ?? null;
+}
+
 /** What a card says of a league today, from its calendar. Pure, for the tests. */
 export function nowOf(league: string, calendar: LeagueCalendar, cadence: "day" | "week" | "round" | null, today: string): LeagueNow {
   const regular = stageDays(calendar, "regular");

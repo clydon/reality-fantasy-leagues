@@ -32,6 +32,10 @@ export interface TablePick {
  * Cast tab), a count most first whichever way is better for the person, so the season reads as it happened; a rate (an ERA, a
  * completion rate) its own way, best first.
  */
+/** A name's longest word: a step down at 10 letters, another at 12 ("Antetokounmpo" whole at 390, never "Antetokounm / po": lane 6
+ *  part 37, the Players tab by surname). */
+const longWord = (name: string) => Math.max(...name.split(/[\s-]+/).map((w) => w.length));
+
 export function firstSort(col: TableCol, browse: boolean): TableSort {
   return { col: col.id, flip: browse && col.better === "lower" && !col.per };
 }
@@ -318,7 +322,7 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
           <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
             {/* A long word ("Merriweather") a size down so it keeps a line of its own; past that it breaks, never cut short. */}
-            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-detail" : "text-row"}`}>
+            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${longWord(r.short) >= 12 ? "text-badge" : longWord(r.short) >= 10 ? "text-detail" : "text-row"}`}>
               {r.short}
               {r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{r.number}</span> : null}
             </b>

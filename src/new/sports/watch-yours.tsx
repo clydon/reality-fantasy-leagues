@@ -13,8 +13,12 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { namedShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
+import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
+import { startWord } from "@/lib/sports/make-game";
+import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
+import { glanceCats } from "@/lib/sports/categories-view";
+import { catsLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -80,7 +84,11 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
-    const lead = held || none ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    // A categories game (lane 6 part 40, S4) says its place and your latest week in categories ("1st" · "Beat Cy · took 8 of 9"), the
+    // glances' words (game-glance.ts catsLead), never a points gap it doesn't have.
+    const cats = v && !held ? glanceCats(v) : undefined;
+    const said = cats ? catsLead(cats) : null;
+    const lead = held || (none && !said) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
     return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
   });
 }
@@ -149,9 +157,10 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
 function totalAnswer(key: string, answer: string, line: number, at: AtMoment): Answer {
-  const total = at.sides.reduce((n, s) => n + (at.score[s.id] ?? 0), 0);
+  const sides = at.sides.map((s) => s.id);
+  const total = totalOf({ sides, score: at.score });
   const over = answer === "over";
-  const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
+  const state = totalState(answer, line, { sides, score: at.score, over: at.over });
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
   return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
 }
@@ -162,15 +171,13 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
   const [from, to] = a.periods!;
   const label = `${side.abbr ?? side.short} ${a.make.words.label.toLowerCase()}`;
   const begun = at.started && at.period != null && at.period >= from;
-  const ended = a.toEnd
-    ? at.over
-    : at.over || (at.period != null && at.period > to) || (at.halftime && at.period === to) || at.plays.some((p) => !p.final && p.period >= to && /^end/.test(p.kind));
   if (!begun) return { key, label, second: null, state: null, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}` };
-  const base = from > 1 ? scoreThrough(at.plays, at.sides, from - 1) : Object.fromEntries(at.sides.map((s) => [s.id, 0]));
-  const now = ended && !a.toEnd ? scoreThrough(at.plays, at.sides, to) : at.score;
-  const other = at.sides.find((s) => s.id !== side.id);
-  const d = (now[side.id] ?? 0) - (base[side.id] ?? 0) - (other ? (now[other.id] ?? 0) - (base[other.id] ?? 0) : 0);
-  const state = ended ? (d > 0 ? "right" : "wrong") : null;
+  // Each period's end passed at your moment: the half's break ends its period, as does a period's own end play.
+  const n = at.over
+    ? Math.max(0, ...at.plays.map((p) => p.period))
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && /^end/.test(p.kind)).map((p) => p.period));
+  const ends = Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
+  const { margin: d, state } = partState({ periods: [from, to], toEnd: a.toEnd }, side.id, { sides: at.sides.map((s) => s.id), score: at.score, ends, over: at.over });
   return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
 }
 
@@ -212,6 +219,14 @@ export function gameAnswers(model: MatchupModel, leagueId: string, at: AtMoment)
   const g = model.games.find((x) => x.leagueId === leagueId);
   const side = g?.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
   return side ? [teamAnswer(`g:${leagueId}`, side, at)] : [];
+}
+
+/** A sheet of several questions on this game (a Prop sheet: lane 6 part 38), your calls in its order: who wins, its top player (the
+ *  game's `named`), the total toward its line; the chip row's and the door's, so the two never disagree. */
+export function sheetAnswers(g: Pick<MatchupCouchGame, "leagueId" | "you" | "totals">, named: Named | null, at: AtMoment): Answer[] {
+  const side = g.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
+  const totals = (g.totals ?? []).map((t) => totalAnswer(`t:${g.leagueId}:${t.id}`, t.mine, t.line, at));
+  return [...(side ? [teamAnswer(`g:${g.leagueId}`, side, at)] : []), ...namedAnswers({ leagueId: g.leagueId, named }, at), ...totals];
 }
 
 /** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
@@ -345,7 +360,7 @@ export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, 
   const top = [...g.rows].sort((a, b) => total(b.playerId) - total(a.playerId))[0];
   const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: total(top.playerId) } : null;
   const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
-  const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine });
+  const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine, start: startWord(league) });
   // Your moment's place once anything's paid (the server's would be live's): ranked by points, ties sharing a place.
   let place: string | null = null;
   if (moment && g.me && g.rows.some((r) => total(r.playerId) > 0)) {
@@ -391,7 +406,7 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
  * pick is by account).
  */
 export function momentShare(
-  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted">>,
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals">>,
   rows: { playerId: string; userId: string | null }[],
   at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
   seen: (id: string) => boolean = () => false,
@@ -399,6 +414,12 @@ export function momentShare(
 ): Record<string, number> | null {
   if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
+  // A sheet of several questions (a Prop sheet: lane 6 part 38): all of them, never its winner's alone (its chip said "Tied 2nd" by
+  // the side while the sheet had you 3rd).
+  if (m.kind === "pick" && m.tally) {
+    const side = m.picks.flatMap((p) => { const r = rows.find((x) => x.userId && x.userId === p.userId); return r ? [{ playerId: r.playerId, side: p.side }] : []; });
+    return sheetShareAt({ side: { points: m.points ?? 1, picks: side }, named: m.named, totals: m.totals ?? [] }, at);
+  }
   if (m.kind === "pick") {
     const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
     const ahead = sides.length > 1 && sides[0][1] > sides[1][1] ? sides[0][0] : null;
@@ -423,6 +444,8 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
 export function gameKicker(g: Game): string {
   // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33).
   if (g.held) return g.lead.fact || "Nothing scored yet";
+  // A categories game: your latest week ("Beat Cy · took 8 of 9"), or none played yet.
+  if (g.lead.module === "categories") return g.lead.fact || "No week played yet";
   if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
   const gap = gapWords(g) || g.lead?.fact || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";

@@ -43,6 +43,7 @@ import { moveCard } from "../show/moves";
 import { TeamMark } from "../sports/parts";
 import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { chipAndFact } from "@/lib/game/modules";
 
 // The hub's sections (the mock's index.html hub, refine.js wireHub, hubplus.js, watching.js, fresh.js), in the order
 // screens/home.tsx lays them out. Real (step 8): the status line and Up next (results to reveal first, then what's due,
@@ -317,7 +318,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     plate = !asks ? {
       tag: tagOf(up.number),
       tone: "set",
-      title: stand ? [stand.chip, stand.fact].filter(Boolean).join(" · ") : `${tagOf(up.number, "short")} next`,
+      title: stand ? chipAndFact(stand.chip, stand.fact) : `${tagOf(up.number, "short")} next`,
       line: stand ? stand.name : yours[0] ? ownName(yours[0]) : null,
       to: href,
     } : {

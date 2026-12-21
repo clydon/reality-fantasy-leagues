@@ -147,6 +147,9 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     ...(p.teamSeason ? { teamSeason: (league: string, team: string) => cached(key("team-season", league, team), async () => (await p.teamSeason!(league, team)) ?? null, (s) => (s ? 12 * HOUR : HOUR), at()) } : {}),
     // 1.2: a player's game log, 3 hours (a few KB).
     ...(p.gameLog ? { gameLog: (league: string, athlete: string) => cached(key("gamelog", league, athlete), async () => (await p.gameLog!(league, athlete)) ?? null, () => 3 * HOUR, at()) } : {}),
+    // A final's plays for a part of the game, asked once and kept in sports_plays (finals.ts keepPlays): passed through, not cached
+    // (lane 6 part 41: left out here, no part game's plays were ever kept, and a "1st half" question unsettled at the final).
+    ...(p.plays ? { plays: (league: string, event: string) => p.plays!(league, event) } : {}),
   };
 }
 

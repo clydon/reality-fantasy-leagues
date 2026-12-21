@@ -57,9 +57,15 @@ export interface EventRef {
  * lines_at, so every league's table follows (score.ts's stamp reads lines_at). The provider not answering stops the run with what
  * it saved (said in `errors`). `providers` and `now` are for checks.
  */
+/** A league row (`l`) whose game has a part of the game, in either place it's kept. */
+export const PART_SQL = "(l.settings ? 'gamePart' OR l.settings->'game' ? 'part')";
+
 /**
  * Whether a part of the game reads this game (docs/PLAN-make-a-game.md step 1): a league whose game has a `part`, on a season that
- * links it. Only then are its plays kept (sports_plays: 20 to 70 KB a game, never read by a league without a part).
+ * links it. Only then are its plays kept (sports_plays: 20 to 70 KB a game, never read by a league without a part). A league's part
+ * is its settings' `gamePart` (game-spec/settings.js), or its carried spec's (`settings.game`, under the game-specs flag): lane 6 part
+ * 41 found this asking for the carried spec's alone, which no league made through Start a game has, so no part's plays were kept and
+ * a "1st half" question went back to unsettled once its game was final (PART_SQL, tests/sports-make.test.js).
  */
 async function partReads(db: Queryable, provider: string, league: string, event: string): Promise<boolean> {
   const { rows } = await db.query(
@@ -67,7 +73,7 @@ async function partReads(db: Queryable, provider: string, league: string, event:
        JOIN show_seasons ss ON ss.id = e.season_id
        JOIN shows sh ON sh.id = ss.show_id
        JOIN leagues l ON l.settings->>'showId' = sh.slug AND l.settings->>'wikiSeason' = ss.season_number::text
-      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND l.settings->'game' ? 'part'
+      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND ${PART_SQL}
       LIMIT 1`,
     [provider, league, event]
   );

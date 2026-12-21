@@ -241,7 +241,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // The couch's GIFs for it (yours alone, solo): every reveal offers yours (the user, 2026-11-02). Read once the reveal has moved
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo };
+  // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, show.couch?.id ?? null, n, !!r);
   // The couch's GIFs are a beat once someone has added one (yours, on a replay, counts); an empty slide is no beat (the end offers yours).
   const hasGifs = !!gifRead.data && (gifRead.data.people.length > 0 || !!gifRead.data.mine);
@@ -311,6 +312,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         name={name}
         season={show.header?.seasonNumber ?? null}
         n={n}
+        episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
+        league={show.header?.sportsLeague ?? null}
         r={r}
         error={error}
         replay={replay}
@@ -433,6 +436,8 @@ function Beats({
   toPlay = {},
   endings = [],
   podiums = [],
+  episodeName = null,
+  league = null,
   end,
   onClose,
   onLeftEarly,
@@ -455,6 +460,10 @@ function Beats({
   endings?: Ending[];
   /** The same games as the winner's slides draw them (reveal-slides.tsx podiumsOf). */
   podiums?: Podium[];
+  /** A sport's own name for the episode ("Week 4"), for the opener's kicker in place of "Episode 4". */
+  episodeName?: string | null;
+  /** A sport's league ("basketball/nba"), for its slides' words (a categories strip's names). */
+  league?: string | null;
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -470,13 +479,14 @@ function Beats({
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const beats: { key: string; node: ReactNode; action?: ReactNode }[] = r
     ? [
-        { key: "open", node: <Opener r={r} name={name} season={season} replay={replay} /> },
+        { key: "open", node: <Opener r={r} name={name} season={season} replay={replay} episode={episodeName} /> },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
         ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
         ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
-        ...(r.out.length || r.lineup || r.games.length || r.predictions.length || r.table ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
+        // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
+        ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
         ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
         ...(gifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []),
         ...(hasSlides(r)
@@ -484,7 +494,7 @@ function Beats({
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
-              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} /> })),
+              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} league={league} episode={episodeName} /> })),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
@@ -744,7 +754,8 @@ export function gamesIn(r: SeasonReveal): string[] {
 
 /** The first beat, over the show's art: "Last time on" the show, the episode, and every game it covers, named before the first
  *  result (Phase 0's R5: the consequence said, not small print). An early reveal's final scores: "Final scores are in". */
-function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; season: number | null; replay?: boolean }) {
+/** `episode`: a sport's own name for it ("Week 4", "Bills at Chiefs, Week 12"), never "Episode 4"; a show's is its number. */
+function Opener({ r, name, season, replay, episode = null }: { r: SeasonReveal; name: string; season: number | null; replay?: boolean; episode?: string | null }) {
   const finalWords = useFinalLine(r.stage, r.finalAt);
   const games = gamesIn(r);
   return (
@@ -752,7 +763,7 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
       {/* On the art: white, not the muted kicker (it fell under 4.5:1 on a bright poster). */}
       <span className="type-caption mb-3 block text-row tracking-[0.06em] text-white/90">
         {season ? `Season ${season} · ` : ""}
-        {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
+        {episode ?? (r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`)}
       </span>
       {r.again && r.stage === "final" && !replay ? (
         <h2 className="type-caption text-[56px] italic leading-[.92]">
