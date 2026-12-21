@@ -737,6 +737,24 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 54, 2026-12-21: lane 7, part 6, the Games sheet's row for the kept tiles** (BACKLOG 622; decisions.md "Lane 7, part 6";
+  Intent l7-p6-games-intent.md, PFD l7-p6-games-pfd.md, Impeccable shape l7-p6-games-shape.md; the check l7-p6-critique.md 26/40,
+  l7-p6-pfd-eval.md 67/100, l7-p6-cold-read.md, and one batch; story https://claude.ai/artifact/6ZJxAVLCEa4ib3QRATeTTy; the grid
+  version 14; the list 433 open to 397). A fact a show's games share is said once on its band in the Games sheet ("Finale next",
+  "Every game starts Ep 6" / "Games start Ep 6") and the rows drop it. One fact a row (modules.ts, so Home's plate, Tonight's card and
+  the watch along too): the gap above, else the tie named ("Tied with Riley and 2 more", never "2 others"), else the gap below; a
+  pool's run "5 episodes survived"; a bank "Bank 1,047 · 380 ahead of Riley" (lead.unit "bank"); the finale's fact whole (cardWords cut
+  it to its first part). Before the start, what the game asks (modules.ts firstNightWords, shared with the watch along; first-night.ts
+  asksWords moved from live-games.ts, its "points at the finale" no longer said of Outlast), else Join In's words; a draft whose turn
+  (hub-standing.ts draftTurnOf) or the strip's draftSoon words; an end how it was won (modules.ts endHowOf: "won by 7 points", "reached
+  50 first", "with 1 life left", "last one in"). The batch: a due game first under its band, the won line in the one ink, the Archive
+  one fact a row with a muted finish chip (PlaceChip tone "muted"), the lock's time whole, names wrap. Fixed on the way: "you and You
+  tied for 1st", "jordan and Sam won", best ball's asks (action-items.js asksOf said "each": the main session's rule, a game with no move
+  never says "All set"; tests/asks-of.test.js). New: game-types-shots.js `games-whole.png` (the sheet's list scrolled through) and the
+  archived state's Archive opened. Passing: tsc; eslint on the touched source (start-game.tsx 6 of HEAD's 7, the rest clean); the unit
+  files 3,383 of 3,385 (2 skipped, 0 failing; tests updated with reasons: modules, sports-game-glance); scoring-shapes --diff
+  --ref=eaaa4ada: every read the same. No long checks: no scoring, rulebook or results read changed (glance words, the sheet, a move's
+  "asks"). No migration. The world is left up at the end state.
   **Session 53, 2026-12-21: lane 7, part 5, the watch along's chip, row and door for the pools and question games** (BACKLOG 622;
   decisions.md "Lane 7, part 5"; Intent l7-p5-wa-intent.md, PFD l7-p5-wa-pfd.md, Impeccable shape l7-p5-wa-shape.md; the check
   l7-p5-critique.md 25/40, l7-p5-pfd-eval.md 62/100, l7-p5-cold-read.md, and one batch; story https://claude.ai/artifact/WkxSFefrDRzXzX8LqMQGVZ; the grid version 12; the list

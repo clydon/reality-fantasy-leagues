@@ -114,6 +114,25 @@ async function watchIn(p, extra = "") {
   await settle(p, 6000);
 }
 
+/** An open sheet whole: the phone grown to the sheet's scroll height for one frame, then back to its size. */
+async function sheetWhole(p, file) {
+  const extra = await p.evaluate(() => {
+    // The open sheet's own scroller (the first [role=dialog] can be another, closed one): the page's tallest inner scroller.
+    let most = 0;
+    for (const el of document.querySelectorAll("body *")) {
+      const y = getComputedStyle(el).overflowY;
+      if ((y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight + 4) most = Math.max(most, el.scrollHeight - el.clientHeight);
+    }
+    return most;
+  });
+  if (!extra) return p.screenshot({ path: file });
+  await p.setViewportSize({ width: W, height: H + extra + 40 });
+  await p.waitForTimeout(600);
+  await p.screenshot({ path: file });
+  await p.setViewportSize({ width: W, height: H });
+  await p.waitForTimeout(300);
+}
+
 /** A tap that gives up quickly (a disabled or missing control costs seconds, not Playwright's half minute); false when not taken. */
 async function tap(loc) {
   if (!(await loc.count())) return false;
@@ -124,7 +143,18 @@ async function tap(loc) {
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
   // Shot once its rows have loaded (lane 5's end: a frame caught the sheet as skeletons).
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? (await settle(p, 1500), await loaded(p)) : "none") },
+  // `sheet`: games-whole.png is the sheet's list scrolled through (the phone grown to its height: a sheet scrolls inside itself).
+  // At the archived state the Archive group is opened, so its rows' end lines show (lane 7 part 6).
+  games: {
+    sheet: true,
+    go: async (p) => {
+      await goto(p, "/home");
+      if (!(await tap(p.locator("[data-top-start]").first()))) return "none";
+      await settle(p, 1500);
+      await loaded(p);
+      if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
+    },
+  },
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
@@ -349,7 +379,10 @@ const STEPS = {
         }
         await p.screenshot({ path: path.join(dir, `${view}.png`) });
         if (step.whole) await p.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
-        record[`${who}/${view}`] = { words: await firstView(p), over: await overlapsIn(p, H).catch(() => []), ms: Date.now() - t0 };
+        const words = await firstView(p);
+        const over = await overlapsIn(p, H).catch(() => []);
+        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}-whole.png`));
+        record[`${who}/${view}`] = { words, over, ms: Date.now() - t0 };
       } catch (e) {
         record[`${who}/${view}`] = { error: String(e.message || e).split("\n")[0] };
       }

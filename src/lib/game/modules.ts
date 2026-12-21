@@ -231,8 +231,9 @@ export interface LeadIn {
   match?: MatchIn | null;
   /** The couch's shared lives (co-op). */
   coop?: { lives: number; result?: "won" | "lost" | null } | null;
-  /** A bingo game's values are lines; a bank's are its own number; roto's are roto points (lane 6 S4). */
-  unit?: "points" | "lines" | "worth" | "roto" | "calls";
+  /** A bingo game's values are lines; a bank's are its own number (lane 7 part 6: "Bank 880 · 380 ahead of Riley"); roto's are roto
+   *  points (lane 6 S4). */
+  unit?: "points" | "lines" | "worth" | "roto" | "calls" | "bank";
   /** The show's word for an episode, one and many (a game won by episodes won says it): "episode", "episodes" when left out. */
   parts?: [string, string];
   /** A cut to come (a guillotine), your side of it as the page reads it (glance.ts): whether the next cut takes you, and by how much
@@ -263,6 +264,8 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
   if (unit === "worth") return `$${n1(n)}`;
+  // A bank's number is its own unit: "380 ahead of Riley" beside "Bank 880".
+  if (unit === "bank") return n1(Math.round(n));
   const one = unit === "lines" ? "line" : unit === "roto" ? "roto point" : unit === "calls" ? "right call" : "point";
   return `${n1(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
 }
@@ -277,13 +280,13 @@ export const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.leng
 
 /** The most letters a glance row's fact holds on one line at 390 beside its chip (13.5 px, Inter). */
 export const FACT_ROOM = 40;
-/** "<lead> · tied with Riley" / "· tied with Riley and Sam" / "· tied with 2 others" when the names would pass FACT_ROOM. */
+/** "<lead> · tied with Riley" / "· tied with Riley and Sam" while it keeps to FACT_ROOM, else the lead alone: a tie is said with names
+ *  or not at all (lane 7 part 6: "tied with 2 others" named nobody). With no lead, the tie is the fact ("Tied with Riley and 2 more"). */
 function tieAfter(lead: string | null, names: string[]): string {
   if (!names.length) return lead ?? "";
   const named = `tied with ${andList(names)}`;
-  const counted = `tied with ${names.length} others`;
-  const join = (t: string) => (lead ? `${lead} · ${t}` : t.charAt(0).toUpperCase() + t.slice(1));
-  return names.length === 1 || join(named).length <= FACT_ROOM ? join(named) : join(counted);
+  if (!lead) return named.charAt(0).toUpperCase() + named.slice(1);
+  return `${lead} · ${named}`.length <= FACT_ROOM ? `${lead} · ${named}` : lead;
 }
 
 export interface LeadWords {
@@ -338,15 +341,15 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const down = below(s);
     return down ? `${head} · ${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : head;
   };
-  // Beside a chip that says the place: the gap first, then the tie with whom ("1 point behind Jordan · tied with Riley"), so a glance
-  // row holds it on one line at 390 (the main session's read: "Tied with Riley and Sam · 1 point behind Jo…"); two or more tied are
-  // named while the fact keeps to FACT_ROOM letters, else counted ("tied with 2 others").
+  // Beside a chip that says the place: one fact (lane 7 part 6, PFD R3). The gap to the seat just above; with nobody above, the tie
+  // with whom ("Tied with Riley and Sam", "Tied with Riley and 2 more"), else the gap to the seat below. A tie beside a gap was a second
+  // fact ("1 point behind Jordan · tied with 2 others") and named nobody.
   const gapFact = (s: Seat, gapUnit: (n: number) => string) => {
     const ties = tiedWith(s);
     const up = next(s);
     const down = below(s);
     const gap = up ? `${gapUnit(up.value - s.value)} behind ${first(up.name)}` : !ties.length && down ? `${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : null;
-    const words = tieAfter(gap, ties.map((t) => first(t.name)));
+    const words = gap ?? tieAfter(null, ties.map((t) => first(t.name)));
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
   };
   const chipPlace = (s: Seat) => ordinal(s.place);
@@ -359,10 +362,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
 
   switch (x.lead) {
     case "streak": {
-      const run = (n: number) => `${n1(n)} in a row`;
+      // A streak is episodes survived in a row (the main session, 2026-12-20: it counts nights), said with its unit (lane 7 part 6: "5
+      // in a row" said five of nothing).
+      const part = x.parts ?? ["episode", "episodes"];
+      const run = (n: number) => `${n1(n)} ${n === 1 ? part[0] : part[1]} survived`;
       const watcher = leader ? `${leads(leader)} · ${run(leader.value)}` : leads(null);
-      if (!you) return { line: watcher, chip: leader ? run(leader.value) : "", watcher };
-      if (you.out) return { line: `Out · your run ended at ${n1(you.value)}`, chip: "Out", watcher, fact: `Your run ended at ${n1(you.value)}` };
+      if (!you) return { line: watcher, chip: leader ? `${n1(leader.value)} in a row` : "", watcher };
+      if (you.out) return { line: `Out · your run ended at ${n1(you.value)}`, chip: "Out", watcher, fact: `Out after ${run(you.value)}` };
       const ties = tiedWith(you);
       return { line: `${placeWords(you.place, ties.length > 0)} · ${run(you.value)}`, chip: chipPlace(you), watcher, fact: tieAfter(run(you.value), ties.map((t) => first(t.name))) };
     }
@@ -376,7 +382,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
         ? `${tops.length > 2 ? `${first(tops[0].name)} and ${tops.length - 1} more lead` : tops.length === 2 ? `${first(tops[0].name)} and ${first(tops[1].name)} lead` : `${first(tops[0].name)} leads`} · ${lives(most)}`
         : `${left} still in${leader && leader.lives != null ? ` · ${first(leader.name)} has ${lives(leader.lives)}` : ""}`;
       if (!you) return { line: watcher, chip: `${left} in`, watcher };
-      if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher };
+      // Beside the chip "Out", the fact is who's left (the check: "Out · 2 still in" said Out twice).
+      if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher, fact: `${left} still in` };
       // A cut to come (lane 3 part 4: the guillotine's Games row said "Still in · 2 left" where its page said "At risk").
       if (x.cut) {
         const m = x.cut.margin != null ? pts(x.cut.margin) : null;
@@ -394,7 +401,7 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
         const ties = live.filter((s) => s !== you && s.place === you.place);
         const ahead = live.filter((s) => lv(s) > lv(you)).sort((a, b) => lv(a) - lv(b));
         const behind = live.filter((s) => lv(s) < lv(you)).sort((a, b) => lv(b) - lv(a));
-        const place = `${ties.length ? "Tied " : ""}${ordinal(you.place)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
+        const place = `${ties.length ? "Tied " : ""}${ordinal(you.place)}${ties.length ? ` with ${andList(ties.map((t) => first(t.name)))}` : ""}`;
         const gap = ahead[0] ? `${lives(lv(ahead[0]) - lv(you))} behind ${first(ahead[0].name)}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
         return { line: `${place} · ${gap}`, chip: lives(you.lives), watcher, fact: `${place} · ${gap}` };
       }
@@ -505,6 +512,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // A points race, and every lead that ranks by a total (objectives, stages' overall, categories' roto).
       const watcher = watcherGap(pts);
       if (!you) return { line: watcher, chip: "", watcher };
+      // A bank is its standing, whole (lane 7 part 5's rule, the Games row's in part 6): "Bank 880 · 380 ahead of Riley".
+      if (unit === "bank") {
+        const gap = gapFact(you, pts);
+        // Whole, as the watch along's ladder says it (split bets leave tenths: "Bank 1,046.7").
+        const fact = [`Bank ${n1(Math.round(you.value))}`, gap ? gap.charAt(0).toLowerCase() + gap.slice(1) : null].filter(Boolean).join(" · ");
+        return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · ${fact.charAt(0).toLowerCase()}${fact.slice(1)}`, chip: chipPlace(you), watcher, fact };
+      }
       return { line: placeGap(you, pts), chip: chipPlace(you), watcher, fact: gapFact(you, pts) };
     }
   }
@@ -530,6 +544,10 @@ export interface LifeIn {
   /** Its first episode (before the start), and how many are playing. */
   starts?: number | null;
   playing?: number;
+  /** Before the start, what the game asks in its own terms (firstNightWords: "first to 50 wins", "pick 2 a night"); else how many play. */
+  first?: string | null;
+  /** The end: how it was won, in place of "won" ("won by 6 points", "reached 50 first", "won with 2 lives left": endHowOf). */
+  how?: string | null;
   /** The draft: whether it's your turn, whose it is, and when it starts. */
   draft?: { yours: boolean; who?: string | null; when?: string | null } | null;
   /** The finale: what must happen for you to win, in words ("Jenna wins"); null where nothing can make you win. */
@@ -544,7 +562,7 @@ export interface LifeIn {
 export function lifeWords(x: LifeIn): { line: string; chip: string } {
   switch (x.life) {
     case "before":
-      return { line: `Starts${x.starts ? ` Ep ${x.starts}` : " soon"}${x.playing ? ` · ${x.playing} playing` : ""}`, chip: "Starts" };
+      return { line: `Starts${x.starts ? ` Ep ${x.starts}` : " soon"}${x.first ? ` · ${x.first}` : x.playing ? ` · ${x.playing} playing` : ""}`, chip: "Starts" };
     case "draft":
       if (x.draft?.yours) return { line: "Your turn in the draft", chip: "Your turn" };
       return { line: x.draft?.who ? `${first(x.draft.who)}'s turn in the draft` : x.draft?.when ? `Draft ${x.draft.when}` : "The draft", chip: "Draft" };
@@ -556,15 +574,54 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
       const yours = x.you;
       let line: string;
       if (!w.length) line = "It's over";
-      else if (yours?.won) line = w.length > 1 ? `You and ${andList(w.filter(Boolean).slice(1).map(first))} tied for 1st` : "You won";
-      else line = `${andList(w.map(first))} won${yours ? ` · you were ${placeWords(yours.place, yours.tied).toLowerCase().replace(/^tied/, "tied")}` : ""}`;
-      if (x.life === "archived") line = `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${line.replace(/^You won$/, "you won")}`;
+      // The others beside you, wherever "You" falls in the winners (lane 7 part 6: riley's Bingo Night said "you and You tied").
+      else if (yours?.won) line = w.length > 1 ? `You and ${andList((w.includes("You") ? w.filter((n) => n !== "You") : w.slice(1)).filter(Boolean).map(first))} tied for 1st` : `You ${x.how ?? "won"}`;
+      else line = `${andList(w.map(first))} ${w.length === 1 && x.how ? x.how : "won"}${yours ? ` · you were ${placeWords(yours.place, yours.tied).toLowerCase().replace(/^tied/, "tied")}` : ""}`;
+      if (x.life === "archived") line = `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${line.replace(/^You /, "you ")}`;
       // The chip is your finish (a 50 px chip can't hold "Riley won"): "Won", else your place.
       return { line, chip: yours?.won ? "Won" : yours ? ordinal(yours.place) : "Over" };
     }
     default:
       return { line: "", chip: "" };
   }
+}
+
+/** A game's first night in its own terms (lane 7 part 4, the watch along's; part 6, the Games row's before the start): head to head
+ *  whom you play, couch teams who you're with, a race its finish, Knockouts its first cut, co-op the couch's lives, a pool's or question
+ *  game's ask (`asks`, hub-standing.ts asksWords); any other game how many play. */
+export function firstNightWords(x: { lead: ModuleId; match?: MatchIn | null; mates?: string[]; raceTo?: number | null; cutAfter?: number | null; coop?: { lives: number } | null; asks?: string | null; playing: number }): string {
+  if (x.lead === "head-to-head" && x.match?.next) return `playing ${first(x.match.next)}`;
+  if (x.lead === "head-to-head" && x.match?.bye) return `you sit out Ep ${x.match.bye}`;
+  if (x.lead === "teams" && x.mates?.length) return `with ${andList(x.mates.map(first))}`;
+  if (x.lead === "race" && x.raceTo) return `first to ${x.raceTo} wins`;
+  if (x.cutAfter != null) return `cut after Ep ${x.cutAfter}`;
+  if (x.coop) return `the couch has ${x.coop.lives} ${x.coop.lives === 1 ? "life" : "lives"}`;
+  if (x.asks) return x.asks;
+  return `${x.playing} playing`;
+}
+
+/** How a game was won, in place of "won" at its end (lane 7 part 6: the end says its margin in the game's unit): "won by 6 points",
+ *  "won by 2 episodes", "won by $40", "reached 50 first", "won with 2 lives left", "won · last one in"; null where the winner's name says
+ *  it all (head to head's champion, co-op, couch teams, a pool's run) or nobody won by anything (a tie broken on nothing). `seats`: each
+ *  seat's place and value in the game's unit (episodes won for weeks won), lives left where it has them. */
+export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: number; lives?: number | null; out?: boolean }[]; unit?: LeadIn["unit"]; raceTo?: number | null; cut?: boolean; parts?: [string, string] }): string | null {
+  const top = x.seats.filter((s) => s.place === 1);
+  if (top.length !== 1) return null;
+  const win = top[0];
+  if (x.lead === "race") return x.raceTo && win.value >= x.raceTo ? `reached ${n1(x.raceTo)} first` : null;
+  if (x.lead === "still-in") {
+    if (win.lives != null && win.lives > 0) return `won with ${win.lives} ${win.lives === 1 ? "life" : "lives"} left`;
+    return x.cut ? "won · last one in" : null;
+  }
+  if (x.lead === "head-to-head" || x.lead === "co-op" || x.lead === "teams" || x.lead === "streak") return null;
+  const next = x.seats.filter((s) => s.place > 1).reduce<number | null>((m, s) => (m == null || s.value > m ? s.value : m), null);
+  const by = next == null ? 0 : win.value - next;
+  if (!(by > 0)) return null;
+  if (x.lead === "weeks-won") {
+    const part = x.parts ?? ["episode", "episodes"];
+    return `won by ${n1(by)} ${by === 1 ? part[0] : part[1]}`;
+  }
+  return `won by ${amountOf(by, x.lead === "worth" ? "worth" : x.unit)}`;
 }
 
 /**
@@ -591,10 +648,12 @@ export function cardWords(lead: Pick<LeadWords, "chip" | "fact">, life: { life: 
           /^Out of|\bnext\b/i.test(lead.fact)
           ? lead.fact
           : // The finale's one mark first (lane 4, A19's "first in the mark order"): it counts double. "Tonight" only fits the night
-            // itself, and the final state runs from the episode before: "Finale counts double" holds all week.
-            [finaleTimes ? `Finale counts ${finaleTimes === 2 ? "double" : finaleTimes === 3 ? "triple" : `${finaleTimes}×`}` : "Finale next", lead.fact ? lead.fact.split(" · ")[0] : null].filter(Boolean).join(" · ")
+            // itself, and the final state runs from the episode before: "Finale counts double" holds all week. The fact whole (lane 7
+            // part 6: its first part alone left Nine Lives' "1st" beside the chip "2 lives" and cut The Market's gap); a view that says
+            // "Finale next" itself (Home's plate, the Games sheet's show band) drops those words.
+            [finaleTimes ? `Finale counts ${finaleTimes === 2 ? "double" : finaleTimes === 3 ? "triple" : `${finaleTimes}×`}` : "Finale next", lead.fact || null].filter(Boolean).join(" · ")
         : over
-          ? life.line.replace(/ · you were .*$/, "").replace(/^Ended Ep \d+ · /, "")
+          ? cap1(life.line.replace(/ · (?:you were|your team was) .*$/, "").replace(/^Ended Ep \d+ · /, ""))
           : lead.fact;
   return { chip, fact, won: over && you?.place === 1 };
 }

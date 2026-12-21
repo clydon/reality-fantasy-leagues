@@ -4991,6 +4991,47 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 6: the Games sheet's row for the kept tiles (the redesign lane, session 54; BACKLOG 622)
+
+Intent (intent:articulate: l7-p6-games-intent.md), PFD (solve: l7-p6-games-pfd.md), Impeccable (shape: l7-p6-games-shape.md); the
+check (Impeccable critique 26/40: l7-p6-critique.md; PFD evaluate 67/100: l7-p6-pfd-eval.md; a cold read: l7-p6-cold-read.md) and one
+batch. Story: https://claude.ai/artifact/6ZJxAVLCEa4ib3QRATeTTy (the grid: version 14; the list 433 open to 397). Frames:
+.ui-atlas/stories/game-types/l7p6-before|l7p6-after/<state>-alex|riley|casey/games.png and games-whole.png (mid, final, end, archived,
+before, draft) and l7p6-before-short|l7p6-after-short/mid-alex|riley (games over before the season ends), on game-types-world.js
+`--pairwise --pools --predict` with `settle --who=alex`; the shooter's new `games-whole.png` is the sheet's list scrolled through (the
+phone grown to it), and the archived state opens the Archive group.
+
+- **A fact a show's games share is said once, on its band:** "Finale next" when every game still playing on it is at the finale,
+  "Every game starts Ep 6" (or "Games start Ep 6" when one already runs: the check's "20 games start Ep 6" made the eye count); the rows
+  that share it drop those words. It opened 18 rows at the finale and 20 before the start.
+- **One fact a row** (modules.ts, every view the hub's glance reaches: Home's plate, Tonight's card, the watch along): the gap to the
+  seat just above; with nobody above, the tie with names ("Tied with Riley and Sam", "Tied with Riley and 2 more"), never counted ("tied
+  with 2 others" named nobody); else the gap below. A pool's run says its unit ("5 episodes survived", the run alone when a named tie
+  won't fit); a bank is "Bank 1,047 · 380 ahead of Riley", whole (lead.unit "bank"); out of a pool or a cut, "2 still in" beside the
+  "Out" chip.
+- **The finale's fact whole:** cardWords kept only the fact's first part (Nine Lives' "1st" beside "2 lives", The Market's gap gone).
+- **Before the start, what the game asks** (modules.ts firstNightWords, now the watch along's first night too; first-night.ts asksWords,
+  moved from live-games.ts): "First to 50 wins", "Pick 2 a night", "3 lives each", "Cut after Ep 7", "Playing Ada", "With Jordan",
+  "Everyone starts with 500", "4 questions", "Rank who goes home", "Calls as the episode plays"; a game with nothing of its own says
+  Join In's words ("Set your lineup each episode"), best ball "4 playing" (no lineup to set). asksWords' "points at the finale" is for a
+  game with no team (Outlast's "Who wins?" scores nothing alone: Couch Cup said it, on the watch along's first night too).
+- **A draft says whose turn** (hub-standing.ts draftTurnOf, GameStanding.draft: "Alex's turn in the draft"; "Your turn" stays the move)
+  or, before it starts, the strip's words from the home read's draftSoon ("Waiting for Alex to start the draft").
+- **An end says how it was won** (modules.ts endHowOf): "You won by 7 points", "Jordan won by 1 episode", "Riley won by $48", "Jordan
+  reached 50 first", "You won with 1 life left", "You won · last one in"; head to head, co-op, couch teams and a pool's run by name alone.
+  "you and You tied for 1st" (riley's Bingo Night: lifeWords took the first winner for you) reads "You and Alex tied for 1st".
+- **Long Game says "Points at the finale"** mid-season and at the finale (it said "No points yet", then "Tied with Riley and 2 more").
+- **The check's batch:** a game that needs you first under its band (one move a screen; Weekly Calls' move was 20th of 21: all three
+  reviews); the won line in the row's one ink (the green chip says the win; bold white is a move's); the Archive's rows one fact, "Alex won
+  by 7 points" with the finish a muted chip (PlaceChip tone "muted"), "Ended Ep 6 · " only where a game ended before the season's last;
+  "your team was 2nd" dropped beside its chip; a lock's time kept whole ("8:00 PM"); a game's name wraps, never cut.
+- **Names keep their case:** the archived couch-teams line lowercased its first name ("jordan and Sam won"); only "The couch" and "Your
+  team" lower now. The draft world's "alex" is the draft fixture's data (its people are named in lower case; the zt_nd world's aren't).
+- **Left (BACKLOG 622):** what wins you the finale ("You win if Jenna wins"), the season calls still alive, extras held, bench-left
+  and this week's bounty or role aren't in the hub's read, so their Games cells stay partly built; Weekly goals and head-to-head picks
+  still have no witness; the auction draft's budget ("$34 left") has no witness; Home's champion plate titles co-op "You and 3 more tied
+  in Together" (riley, archived: Home's, not the row's); the draft fixture's lower-case names.
+
 ## 2026-12-21 · Lane 7, part 5: the watch along's chip, row and door for the pools and question games (the redesign lane, session 53; BACKLOG 622)
 
 Intent (intent:articulate: l7-p5-wa-intent.md), PFD (solve: l7-p5-wa-pfd.md), Impeccable (shape: l7-p5-wa-shape.md); the check

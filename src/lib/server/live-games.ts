@@ -2,7 +2,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { andList, cutSide, leadOf, leadWords, lifeWords, matchOf, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { cutSide, firstNightWords, leadOf, leadWords, lifeWords, matchOf, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
@@ -274,42 +275,11 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   return null;
 }
 
-/** A game's first night in its own terms (lane 7 part 4): head to head whom you play, couch teams who you're with, a race its finish,
- *  Knockouts its first cut, co-op the couch's lives; any other game how many play. */
+/** A game's first night in its own terms (lane 7 part 4): modules.ts firstNightWords, with who you're with in couch teams. */
 function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[]; match: MatchIn | null; raceTo: number | null; cutAfter: number | null; coop: { lives: number } | null; asks?: string | null }): string {
-  const first = (s: string) => s.split(" ")[0];
   const me = x.season.find((r) => r.you) ?? null;
-  if (leadId === "head-to-head" && x.match?.next) return `playing ${first(x.match.next)}`;
-  if (leadId === "head-to-head" && x.match?.bye) return `you sit out Ep ${x.match.bye}`;
-  if (leadId === "teams" && me?.side) {
-    const mates = x.season.filter((r) => !r.you && r.side?.id === me.side!.id).map((r) => first(r.name));
-    if (mates.length) return `with ${andList(mates)}`;
-  }
-  if (leadId === "race" && x.raceTo) return `first to ${x.raceTo} wins`;
-  if (x.cutAfter != null) return `cut after Ep ${x.cutAfter}`;
-  if (x.coop) return `the couch has ${x.coop.lives} ${x.coop.lives === 1 ? "life" : "lives"}`;
-  if (x.asks) return x.asks;
-  return `${x.season.length} playing`;
-}
-
-/** What a pool's or question game's night asks, for its first night (lane 7 part 5): "4 questions", "rank who goes home", "everyone
- *  starts with 500", "pick 2 a night", "3 lives each"; null for any other game. */
-function asksOf(draft: LeagueState): string | null {
-  const g = StateLogic.gameOf(draft) as unknown as { ask?: { asked?: string; answer?: string }[]; score?: { bank?: { start?: number } | null }; get?: { each?: number } };
-  const each = (g.ask ?? []).filter((q) => q.asked !== "once");
-  if (StateLogic.piecesOf(draft).hasCalls && !StateLogic.pickEmCallsOn(draft)) return "calls as the episode plays";
-  if (!each.length && (g.ask ?? []).length) return "points at the finale";
-  if (g.score?.bank?.start != null) return `everyone starts with ${g.score.bank.start.toLocaleString("en-US")}`;
-  if (each.some((q) => q.answer === "confidence")) return "rank who goes home";
-  if (each.length) return `${each.length} ${each.length === 1 ? "question" : "questions"}`;
-  const pieces = StateLogic.piecesOf(draft);
-  if (pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(draft)) {
-    const k = g.get?.each ?? 1;
-    return `pick ${k} a night`;
-  }
-  const lives = pieces.hasWeeklyPicks ? StateLogic.PickEmLogic.parts(draft)?.lives : null;
-  if (typeof lives === "number" && lives > 1) return `${lives} lives each`;
-  return null;
+  const mates = leadId === "teams" && me?.side ? x.season.filter((r) => !r.you && r.side?.id === me.side!.id).map((r) => r.name) : [];
+  return firstNightWords({ lead: leadId, match: x.match, mates, raceTo: x.raceTo, cutAfter: x.cutAfter, coop: x.coop, asks: x.asks, playing: x.season.length });
 }
 
 /** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer),
@@ -379,7 +349,7 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { l
     sides.set(r.side.id, t);
   }
   // A bank (lane 7 part 5): its standing is the bank, whole, never a points race with bars.
-  const bank = (StateLogic.gameOf(draft) as unknown as { score?: { bank?: unknown } }).score?.bank ? true : false;
+  const bank = isBank(draft);
   // Group slots: the slot said once under the card's head, with the group you hold (the show's own word for a group).
   const slotCfg = StateLogic.GroupSlotLogic.config(draft) as { slots?: number } | null;
   let note: string | null = null;

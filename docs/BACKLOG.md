@@ -65,7 +65,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -126,7 +126,21 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     cell: P).
   - The extras in the door: every extra each seat holds (the check asked for Home's rule there too; the named choice kept the tally).
   - The cast rail's cut names ("Sharo…") and the "Early" tag's contrast (the check; out of this part).
-- **Next:** Games, Tonight and the page, as the list orders them (the watch along's chip + row has 13 modules open, its door 14).
+- **Part 6 done (session 54): the Games sheet's row** (decisions.md "Lane 7, part 6"; 433 open to 397; the Games row 27 modules
+  open to 18). Left from it:
+  - Not in the hub's read, so their Games cells stay partly built: what wins you the finale ("You win if Jenna wins": finale-card),
+    the season calls still alive (season-calls), extras held (extras), the bench (bench-left), this week's bounty or role (events),
+    a question game's "4 of 6 right" (answers, live-calls at the final), a confidence game's stakes, a lineup's own G ("Start 3 ·
+    locks", "All set · locks": lineup), best ball's "Your best 3 scored 14 points".
+  - Weekly goals (objectives), head-to-head picks and an auction draft's budget ("$34 left") have no witness game.
+  - Home's champion plate titles co-op "You and 3 more tied in Together" (riley, the archived world: Home's plate, not the row).
+  - The draft fixture (draft-fixture.js) names its people in lower case ("Waiting for alex to start the draft"); the zt_nd world's are
+    capitalized. Its frames read so; a fixture fix, not the row's.
+  - A show whose games end at different episodes says "Ended Ep 6" only on the early ones; a band line for the Archive was the check's
+    ask, not taken (the rows hold it).
+- **Paused (the main session, 2026-12-21 8:30 AM and later):** no more Tonight's card cells; the next step is the Tonight redesign round
+  (.session-loop/inputs/seed-tonight-round.md, mocks for the user's pick). The list resumes after the user picks: the game page, then
+  the watch along's leftovers.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

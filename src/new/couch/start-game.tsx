@@ -26,6 +26,7 @@ import { playName } from "@/lib/sports/play-name";
 import { moveWords } from "@/lib/sports/game-glance";
 import { verbLine } from "../games";
 import { PlaceChip } from "../ui/place-chip";
+import { draftSoonWords, draftWhen } from "../show/draft-words";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
 // with openStartGame:
@@ -570,14 +571,43 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const moveLine = (m: Move) => (
     <>
       {dot}
-      <span className="line-clamp-2 font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline)}` : null].filter(Boolean).join(" · ")}</span>
+      {/* The time kept whole on one line ("Thu 8:00 / PM" broke at 390). */}
+      <span className="line-clamp-2 font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline).replace(/ (AM|PM)\b/, "\u00a0$1")}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
+  // A fact games still playing on a show share, said once on its band (lane 7 part 6, PFD R1: "Finale next" opened 18 rows, "Starts
+  // Ep 6" 20): the finale when every one is at it; the episode two or more start with ("Every game starts Ep 6" when it's all of them,
+  // else "Games start Ep 6"). The rows that share it drop the words; the others keep their own.
+  const shared = (games: JoinGame[]): { line: string; strip: RegExp } | null => {
+    const hs = games.map((g) => glance.get(g.leagueId)).filter((h): h is NonNullable<typeof h> => !!h && h.life !== "end" && h.life !== "archived");
+    if (hs.length < 2) return null;
+    if (hs.every((h) => h.life === "final")) return { line: "Finale next", strip: /^Finale next(?: · )?/ };
+    const by = new Map<string, number>();
+    for (const h of hs) {
+      const ep = h.life === "before" ? /^Starts Ep (\d+)/.exec(h.fact ?? "")?.[1] : undefined;
+      if (ep) by.set(ep, (by.get(ep) ?? 0) + 1);
+    }
+    const [ep, n] = [...by.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+    if (!ep || n < 2) return null;
+    // Never a count to check against the rows (the check: "20 games start Ep 6" over 21 rows sent the eye hunting for the odd one).
+    return { line: n === hs.length ? `Every game starts Ep ${ep}` : `Games start Ep ${ep}`, strip: new RegExp(`^Starts Ep ${ep}(?: · )?`) };
+  };
+  // A draft that hasn't started says who starts it or when, in the strip's words (draft-words.ts); one that's on, whose turn (the hub).
+  const soonOf = (leagueId: string) => homeRead?.shows.flatMap((x) => x.games).find((g) => g.leagueId === leagueId) ?? null;
   // Before the hub's read, a quiet block at the fact's size: never a guess.
-  const factLine = (leagueId: string) => {
+  const factLine = (leagueId: string, strip?: RegExp) => {
+    const own = soonOf(leagueId);
+    if (own?.draftSoon) return <span className="line-clamp-2">{draftSoonWords(own.draftSoon, own.yourRole === "commissioner", (iso) => draftWhen(iso, now)).title}</span>;
     const h = glance.get(leagueId);
     if (!h?.fact) return hub ? null : <span aria-hidden className="block h-3 w-[150px] rounded-[2px] bg-secondary" />;
-    return <span className={`line-clamp-2 ${h.won ? "font-semibold text-foreground" : ""}`}>{h.fact}</span>;
+    const rest0 = strip ? h.fact.replace(strip, "") : h.fact;
+    // Before the start, a game with nothing of its own to say ("4 playing") says what it asks, in Join In's words ("Set your lineup
+    // each episode"), where it asks anything (best ball's kind is a lineup's, with no lineup to set: the home read's `asks`).
+    const verb = h.life === "before" && /^\d+ playing$/.test(rest0) && own?.asks === "each" ? verbLine(own.gameType) : null;
+    const rest = verb ?? rest0;
+    const fact = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : h.fact;
+    // One ink (PFD R2): a win is the green chip's to say; bold white is a move's.
+    return <span className="line-clamp-2">{fact}</span>;
   };
   const chipOf = (leagueId: string) => {
     if (!hub) return <PlaceChip form={null} />;
@@ -590,7 +620,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
       <button key={key} type="button" data-your-game={key} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 py-2 text-left ${held ? "min-w-0 flex-1" : "w-full border-t border-border first:border-t-0"}`}>
         {start}
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-row font-semibold">{title}</b>
+          <b className="line-clamp-2 text-row font-semibold">{title}</b>
           {/* Two lines beside a place and Show, never cut mid-word (lane 6 part 27: "126.9 points ahea..."). */}
           <span className="mt-0.5 flex min-w-0 items-start gap-1.5 text-detail leading-snug text-muted-foreground">{line}</span>
         </span>
@@ -612,17 +642,29 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     <section data-your-games className="pb-1">
       <PartHead>Your games</PartHead>
       <div className="mt-1.5 flex flex-col gap-3">
-        {shows.map((x) => (
+        {shows.map((x) => {
+          const band = shared(x.games);
+          return (
           <div key={x.seasonId} data-your-show={x.seasonId}>
             <div className="relative h-[64px] overflow-hidden rounded-[2px]">
               <ShowArt seasonId={`yours-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
               <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
-              <b className="type-caption absolute bottom-2 left-3.5 right-3.5 truncate text-[22px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
+              {/* The show's shared fact under its name, in the band's own ink (the shape: a fact, not a tag; no colour). */}
+              <span className="absolute bottom-2 left-3.5 right-3.5 flex flex-col gap-1">
+                <b className="type-caption truncate text-num leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
+                {band && (
+                  <span data-your-show-shared className="truncate text-detail font-semibold leading-none text-white/80">
+                    {band.line}
+                  </span>
+                )}
+              </span>
             </div>
             <div>
-              {x.games.map((g) => {
+              {/* A game that needs you first under its band (one move a screen: the move comes first; the check found Weekly Calls'
+                  move 20th of 21), the rest in their order. */}
+              {[...x.games].sort((a, b) => Number(moves.some((v) => v.leagueId === b.leagueId)) - Number(moves.some((v) => v.leagueId === a.leagueId))).map((g) => {
                 const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
-                return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId), chipOf(g.leagueId), () => open(g));
+                return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
               })}
               {x.away.map((m) =>
                 row(m.leagueId, m.leagueName, moveLine(m), null, () => {
@@ -645,20 +687,30 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     <ChevronRight className={`size-5 flex-none transition-transform duration-200 ${archive === x.seasonId ? "rotate-90" : ""}`} aria-hidden />
                   </button>
                   {archive === x.seasonId &&
-                    x.archived.map((g) => (
-                      <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
-                        <span className="min-w-0 flex-1">
-                          <b className="block truncate text-row font-semibold text-muted-foreground">{playName(g, now)}</b>
-                          <span className="mt-0.5 block truncate text-detail text-muted-foreground">{glance.get(g.leagueId)?.line ?? "Archived"}</span>
-                        </span>
-                        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-                      </button>
-                    ))}
+                    x.archived.map((g) => {
+                      // One fact a line (the check: "Ended Ep 13 · Alex won by 7 points · you were 3rd" on 18 rows): who won and how, the
+                      // finish a muted chip, "Ended Ep 6" only for a game that ended before the season's last.
+                      const h = glance.get(g.leagueId);
+                      const ended = Number(/^Ended Ep (\d+)/.exec(h?.line ?? "")?.[1] ?? 0);
+                      const last = Math.max(0, ...x.archived.map((a) => Number(/^Ended Ep (\d+)/.exec(glance.get(a.leagueId)?.line ?? "")?.[1] ?? 0)));
+                      const fact = h?.fact ? `${ended && ended < last ? `Ended Ep ${ended} · ` : ""}${h.fact.charAt(0).toUpperCase()}${h.fact.slice(1)}` : (h?.line ?? "Archived");
+                      return (
+                        <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
+                          <span className="min-w-0 flex-1">
+                            <b className="line-clamp-2 text-row font-semibold text-muted-foreground">{playName(g, now)}</b>
+                            <span className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{fact}</span>
+                          </span>
+                          {h?.chip && <PlaceChip form={h.chip} tone="muted" />}
+                          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+                        </button>
+                      );
+                    })}
                 </>
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
         {sports.length > 0 && (
           <div data-your-sports>
             {shows.length > 0 && <SectionHead>Sports</SectionHead>}
