@@ -2814,7 +2814,7 @@ export function useSportRail(league: string | null, count: number, slate = false
 export function useSportsHeld(enabled = true) {
   return useQuery({
     queryKey: ["new-design", "sports-held"],
-    queryFn: () => get<{ windows: Record<string, string>; shown: string[] }>("/api/sports/held"),
+    queryFn: () => get<{ windows: Record<string, string>; shown: string[]; moved?: number }>("/api/sports/held"),
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     retry: 1,

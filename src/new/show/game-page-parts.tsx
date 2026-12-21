@@ -717,7 +717,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
                 {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
                 <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || projBefore || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : projBefore ? fmtProj(rowOf.get(s.playerId)?.projected) : s.value}</b>
-                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
+                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`${fmtProj(rowOf.get(s.playerId)?.projected)} proj`}</span>}
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
                     <span className="type-kicker mt-1 rounded-[2px] bg-good px-1 text-good-foreground">Champ</span>

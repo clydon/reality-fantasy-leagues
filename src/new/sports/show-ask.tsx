@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
+import { useSportsHeld } from "../data";
 import { setShowAsker, setShownReread } from "./scores";
 
 // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score "spoils it", so it locks you into the games you play
@@ -51,6 +52,13 @@ export function ShowAsk() {
     setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
     return () => (setShowAsker(null), setShownReread(null));
   }, [client]);
+  // A week that has aged out of the hold counts as seen from this read on (held.ts ageMarks): what was read beside it said it was
+  // waiting for you ("Wk 11's results are waiting for you", gone on the next open: lane 6 part 59), so it's read again. Never
+  // asked for here (a hub with no sport on it): the screens' own read is watched.
+  const aged = useSportsHeld(false).data?.moved ?? 0;
+  useEffect(() => {
+    if (aged) void client.invalidateQueries({ queryKey: ["new-design"], predicate: (q) => q.queryKey[1] !== "sports-held" });
+  }, [aged, client]);
   if (!ask) return null;
   // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).
   const what = ask.n > 1 ? `these ${ask.n} games` : ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";

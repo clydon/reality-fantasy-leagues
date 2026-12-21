@@ -548,6 +548,8 @@ the same unofficial host):
   `leaders-before` (so someone hiding a game that began since still gets the numbers from before it): two rows a league, ~1 MB the
   NFL. The phone's answer is ~52 KB brotli; the edge keeps it ten minutes, React Query ten minutes. So ESPN is asked at most eight
   times a day a league, and only while someone looks. Nothing polled.
+  **Hockey too since 2026-12-21** (lane 6 part 59: `HOCKEY_LEADERS`): one ask, ~6 MB raw, 916 players, read at most every 3 hours and only
+  when someone opens a hockey draft, a picker or its Players tab.
 - **A player's games** (`GET /api/sports/league/player?league=&athlete=`): one game log (~70-100 KB raw, a few KB read), **cached in
   `sports_cache`** 3 hours, one row a player opened; asked when their page opens. Our own kept finals (`sports_events.lines`) replace
   the log's line for a game we keep.
