@@ -227,7 +227,7 @@ async function checkEmail(id: string, e: string) {
  * they play and the messages they wrote, as Settings' own rename does. A blank email changes nothing: a username-only
  * account's stand-in is never shown, and an email the desk sets counts as checked (nobody's sent a link to check it).
  */
-export async function saveAccount(user: SessionUser, id: string, body: { name?: unknown; email?: unknown }): Promise<{ changeId: string; name: string; renamed: boolean }> {
+export async function saveAccount(user: SessionUser, id: string, body: { name?: unknown; email?: unknown }, note = ""): Promise<{ changeId: string; name: string; renamed: boolean }> {
   const p = await person(id);
   const n = typeof body.name === "string" ? body.name.trim().toLowerCase() : "";
   const e = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -242,7 +242,7 @@ export async function saveAccount(user: SessionUser, id: string, body: { name?: 
     newEmail ? (was ? `Email changed from ${was} to ${newEmail}` : `Email added: ${newEmail}`) : null,
   ]
     .filter(Boolean)
-    .join("; ");
+    .join("; ") + note;
   let changeId: string;
   try {
     changeId = await tx(async (db) => {

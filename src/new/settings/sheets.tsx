@@ -266,7 +266,9 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         onOpenChange(o);
       }}
       title="Your profile"
-      subtitle="What your couch sees of you"
+      // A site admin acting as them (the desk's Act as them; the Viewing as bar above says whose) changes what their couch sees, each change
+      // a line in their desk History.
+      subtitle={me.impersonating ? "Changes go in their desk History" : "What your couch sees of you"}
       foot={foot}
     >
       <div data-profile-sheet className="flex flex-col">
@@ -309,8 +311,14 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             spellCheck={false}
             maxLength={30}
             aria-invalid={error ? true : undefined}
+            aria-describedby="profile-name-note"
             disabled={!p}
           />
+          {/* One name (profile.ts): the couch's and the sign-in's (the user, 2026-12-21: "it's not clear if 'your name' is also your sign in
+              username, or if it's just display name"). */}
+          <p id="profile-name-note" data-profile-name-note className="mt-1.5 text-detail text-muted-foreground">
+            Your couch sees it, and you sign in with it.
+          </p>
           {error && (
             <p role="alert" data-profile-error className="mt-2 text-detail font-semibold text-destructive">
               {error}

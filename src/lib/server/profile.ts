@@ -160,9 +160,27 @@ async function sharingLines(userId: string, name: string): Promise<Record<ShareS
   return Object.fromEntries(SHARE_SWITCHES.map((k) => [k, lines[k]])) as Record<ShareSwitch, string>;
 }
 
-/** Someone viewing the app as you (an admin's "Viewing as") can look, not change who you are. */
-function mayChange(session: Session) {
-  if (isImpersonating(session)) throw new HttpError(403, "You're viewing as someone. Their profile is theirs to change.");
+/** The site admin acting as you (the desk's Act as them), else null. */
+function actingBy(session: Session): string | null {
+  const by = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+  return by ? String(by) : null;
+}
+
+/**
+ * Someone viewing the app as you (a site admin's Act as them) can change what your couch sees of you: your name, face, colour and
+ * picture (`couchSees`; the user, 2026-12-21: "I should be able to change Andrews photo"), each a line in your desk History as the
+ * hour's start and end are. Your settings and notifications stay yours.
+ */
+function mayChange(session: Session, couchSees = false) {
+  if (isImpersonating(session) && !couchSees) throw new HttpError(403, "You're viewing as someone. Their settings are theirs to change.");
+}
+
+/** A change made while acting as you, in your desk History (desk.ts logDesk: imported here only when someone acts). */
+async function logActing(session: Session, action: string, text: string): Promise<void> {
+  const by = actingBy(session);
+  if (!by) return;
+  const { logDesk } = await import("./desk");
+  await logDesk(pool, { entity: "person", entityId: session.user.id, action, text: `${text} · while acting as them`, userId: by });
 }
 
 /**
@@ -174,7 +192,7 @@ export async function saveSettings(
   session: Session,
   body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
 ): Promise<void> {
-  mayChange(session);
+  mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
     if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on } or { chat }");
     await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown });
@@ -254,6 +272,8 @@ export async function saveSettings(
   // A first row gets the column defaults for whatever isn't sent (classic's /api/me/settings writes the same row).
   await pool.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [session.user.id]);
   await pool.query(`UPDATE user_settings SET ${sets.join(", ")}, updated_at = now() WHERE user_id = $1`, args);
+  if ("face" in body) await logActing(session, "face", "Changed their face");
+  if ("colour" in body) await logActing(session, "colour", "Changed their colour");
 }
 
 /** Better Auth's words for a username it refuses, in ours (the way in's, welcome/account.tsx authError). */
@@ -277,9 +297,17 @@ function nameRefused(code: string | undefined, message: string | undefined): str
  * messages signed with it. Answers the name as kept.
  */
 export async function rename(req: Request, session: Session, raw: unknown): Promise<string> {
-  mayChange(session);
+  mayChange(session, true);
   const name = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   if (!name) throw new HttpError(400, "Your name can't be empty");
+  // Acting as you, it's the desk's Name and email (checked as sign-up checks it, in your History with its Undo): the desk's rule for a
+  // site admin renaming someone, the same from their page or from inside their hour.
+  const by = actingBy(session);
+  if (by) {
+    if (name === (session.user as { username?: string | null }).username) return name;
+    const { saveAccount } = await import("./desk-person-actions");
+    return (await saveAccount({ id: by } as SessionUser, session.user.id, { name }, " · while acting as them")).name;
+  }
   const user = session.user as SessionUser & { username?: string | null };
   if (name !== user.username) {
     try {
@@ -339,7 +367,7 @@ export const PICTURE_MAX = 100 * 1024;
 
 /** Your picture (PUT /api/me/picture, the image itself as the body): made small in the browser; refused over 100 KB. */
 export async function savePicture(session: Session, type: string | null, bytes: ArrayBuffer): Promise<number> {
-  mayChange(session);
+  mayChange(session, true);
   const kind = (type ?? "").split(";")[0].trim();
   if (!PICTURE_TYPES.includes(kind)) throw new HttpError(415, "A picture is a JPEG, WebP or PNG");
   if (!bytes.byteLength) throw new HttpError(400, "No picture came through");
@@ -350,12 +378,14 @@ export async function savePicture(session: Session, type: string | null, bytes: 
      RETURNING (EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS v`,
     [session.user.id, Buffer.from(bytes), kind]
   );
+  await logActing(session, "picture", "Put up a picture for them");
   return Number(rows[0].v);
 }
 
 export async function removePicture(session: Session): Promise<void> {
-  mayChange(session);
-  await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
+  mayChange(session, true);
+  const { rowCount } = await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
+  if (rowCount) await logActing(session, "picture", "Took their picture down");
 }
 
 /** Someone's picture, for a viewer on a couch with them (or themselves, or a site admin); null when there's none to show. */
