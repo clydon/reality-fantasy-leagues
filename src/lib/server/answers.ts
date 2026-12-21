@@ -52,6 +52,7 @@ import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
+import { startWord } from "@/lib/sports/make-game";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4; migration 0200 game_answers):
 //   GET  /api/seasons/[id]/answers?league=&episode=   the game's questions as you may see them: this week's (asked each
@@ -1090,7 +1091,10 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       const { at } = closing(r, q, ep);
       // A part of a game (a call on the next drive, the 2nd half's pool) closes as its part begins, not at an episode's start.
       const part = !!(r.h.state.settings as { gamePart?: unknown } | undefined)?.gamePart;
-      throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : `"${q.ask}" closed when Episode ${at} started`);
+      // A sport's game closes at its start in the sport's word ("closed at puck drop"), never an episode's (the NHL live test: Pick a
+      // few said "closed when Episode 1 started", the over/under "Episode 38").
+      const sport = at === null || part ? null : await sportLeagueOf(seasonId);
+      throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : sport ? `"${q.ask}" closed at ${startWord(sport)}` : `"${q.ask}" closed when Episode ${at} started`);
     }
     // L3 part 3b: an over/under on the game's own line, its line kept as it opens; none out yet, nothing to answer.
     await openLines(r, q, ep);
