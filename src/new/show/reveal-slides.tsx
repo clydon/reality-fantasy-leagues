@@ -21,6 +21,8 @@ import { RaceChart } from "../sports/race-chart";
 // a place in words ("Up to 2nd", never "T2"); going home in Live Red; nothing yellow.
 
 const first = (s: string) => String(s ?? "").split(" ")[0];
+/** A total as the app says numbers: whole with a thousands separator from 100 (a bank's "1,047"), one decimal under it. */
+const total = (x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString("en-US") : String(Math.round(x * 10) / 10));
 
 /** The kicker: the game's square and "LINEUP LEAGUE · EPISODE 6". */
 function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
@@ -70,8 +72,13 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   const scored = l ? `${signed(l.total)} ${Math.abs(l.total) === 1 ? "point" : "points"}` : "";
   // Head to head leads with the week's game ("You lost to Riley by 2"), then where it left you and your record in words.
   const m = s.match ?? null;
-  const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // No place before a point (lane 5, C13): while nobody has scored, a season's calls say where yours stand, anything else that nobody
+  // has yet; no ladder of zeros.
+  const none = !!s.table && s.table.rows.length > 1 && s.table.rows.every((x) => x.after.total === 0) && !m && !own && !s.lineup;
+  const calls = none && g?.answers?.length ? g.answers : null;
+  const noneWords = calls ? (calls.some((a) => a.mark === "wrong") ? `${calls.filter((a) => a.mark !== "wrong").length} of ${calls.length} calls still in` : "Your calls all still in") : "Nobody's scored yet";
+  const big = none ? noneWords : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
+  const fact = none ? "" : m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -118,7 +125,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           ))}
         </div>
       )}
-      {s.table && s.table.rows.length > 1 && <Ladder t={s.table} />}
+      {s.table && s.table.rows.length > 1 && !none && <Ladder t={s.table} />}
     </div>
   );
 }
@@ -258,8 +265,8 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
               <Hearts left={moved ? x.lives.after : x.lives.before} of={x.lives.of} size={14} />
             ) : (
               <>
-                {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
-                <span className={`type-num text-right ${x.record ? "text-num-row" : "w-10 text-num"}`}>{x.record ?? at.total}</span>
+                {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{Math.abs(d) >= 100 ? `${d > 0 ? "+" : "−"}${Math.round(Math.abs(d)).toLocaleString("en-US")}` : signed(d)}</small>}
+                <span className={`type-num text-right ${x.record ? "text-num-row" : "min-w-10 text-num"}`}>{x.record ?? total(at.total)}</span>
               </>
             )}
           </div>
