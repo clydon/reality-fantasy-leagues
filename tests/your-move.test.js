@@ -103,6 +103,10 @@ test("Outlast's draft: coming up, your turn, someone else's, blind; the draft ro
   const turn = yourMove(game(), ctx({ draft: draft({ phase: "live", clock: { playerId: "me", n: 2, round: 1 }, picks: [{ n: 1, round: 1, inRound: 1, playerId: "riley", castawayId: "c5" }], teams: [{ playerId: "me", castawayIds: [] }] }) }));
   assert.equal(turn.title, "Your turn · round 1");
   assert.equal(turn.line, "riley just took Sharonda");
+  // A sport's draft (its games by name) says a player by surname: the NBA live test's "Sam just took Gradey" (Gradey Dick).
+  const names = { 1: { long: "Pacers at Clippers", short: "IND @ LAC", tag: "IND @ LAC" } };
+  const sport = yourMove(game({ cast: [...cast, { id: "p1", name: "Gradey Dick" }] }), ctx({ names, draft: draft({ phase: "live", clock: { playerId: "me", n: 2, round: 1 }, picks: [{ n: 1, round: 1, inRound: 1, playerId: "riley", castawayId: "p1" }], teams: [{ playerId: "me", castawayIds: [] }] }) }));
+  assert.equal(sport.line, "riley just took Dick");
   assert.equal(turn.due, true);
   assert.equal(turn.action, "Draft");
   const theirs = yourMove(game(), ctx({ draft: draft({ phase: "live", clock: { playerId: "riley", n: 4, round: 2 }, teams: [{ playerId: "me", castawayIds: ["c2", "c4"] }] }) }));
