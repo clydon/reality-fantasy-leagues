@@ -1,0 +1,653 @@
+"use client";
+
+// The Episodes lab's opened moment and its fixes (docs/design-round/episodes-shape.md): who and what, who says so, what it was worth, then
+// Wrong person, Wrong moment, Someone else too, It didn't happen, and a second opinion. Every fix shows who it moves before it's sent (the
+// lab's what-if: the real scoring on a copy). LAB ONLY: "Send" and a second opinion keep their answer in this page; the routes that take
+// them don't exist yet (today's is POST /disputes, a flag with a note). Development only.
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check, ChevronRight, ExternalLink, Gavel, Plus, Search, Tag as TagIcon, UserRound, UsersRound, X } from "lucide-react";
+import { m, useReducedMotion } from "@/components/motion";
+import { bodiesFor, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
+import { stagesOf } from "@/lib/game/score-stages";
+import { api } from "./client";
+import type { ScoreIt } from "../../data";
+import type { ShowData } from "../../screens/show-space";
+import { useMe } from "../../session";
+import { Avatar } from "../../ui/bars";
+import { Btn } from "../../ui/parts";
+import { Sheet } from "../../ui/sheet";
+import { toast } from "../../ui/toast";
+import { CastFace } from "../../show/live-view";
+import { EASE } from "../../show/tonight/motion";
+import { changesOf, eventOf, listed, nth, partsOf, signed, unitsOf, whoOf, worthOf, type Call, type Change, type Fact, type LabGame, type Moment, type SeasonRecord, type Unit } from "./moments";
+import type { WhatIf } from "./read";
+
+// ---------- what's been said about each moment (the lab's own, in the page) ----------
+
+export interface Said {
+  /** Where a fix stands: never more than one on a moment at a time. */
+  state?: "checking" | "fixed" | "kept";
+  /** Who sent it ("You", "Riley"), and what it says ("It was Devin"). */
+  by?: string;
+  says?: string;
+  /** Kept: who says so. Fixed: who agreed. */
+  why?: string;
+  moved?: WhatIf;
+  /** A fix that took the moment out: its row stays, struck, while it's news. */
+  gone?: boolean;
+  /** People asked, and what they said. `no`: they disagree with the result, which only a fix that checks out can change. */
+  opinions?: { who: { id: string; name: string }; text: string | null; no?: boolean }[];
+}
+export interface Added {
+  key: string;
+  ep: number;
+  moment: Moment;
+  by: string;
+}
+interface Store {
+  said: Record<string, Said>;
+  added: Added[];
+  say: (key: string, s: Said | null) => void;
+  add: (a: Added) => void;
+  drop: (key: string) => void;
+}
+const StoreContext = createContext<Store>({ said: {}, added: [], say: () => {}, add: () => {}, drop: () => {} });
+export const useSaid = () => useContext(StoreContext);
+export function SaidProvider({ start, children }: { start: Record<string, Said>; children: ReactNode }) {
+  const [said, setSaid] = useState(start);
+  const [added, setAdded] = useState<Added[]>([]);
+  const store = useMemo<Store>(
+    () => ({
+      said,
+      added,
+      say: (key, s) => setSaid((o) => (s ? { ...o, [key]: { ...o[key], ...s } } : Object.fromEntries(Object.entries(o).filter(([k]) => k !== key)))),
+      add: (a) => setAdded((o) => [...o, a]),
+      drop: (key) => setAdded((o) => o.filter((a) => a.key !== key)),
+    }),
+    [said, added]
+  );
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+}
+
+// ---------- faces ----------
+
+/** A tribe as one face-sized chip in its colour; a person's photo with their tribe's edge. */
+export function UnitFace({ u, sc, size = 44, gone }: { u: Unit; sc: ScoreIt; size?: number; gone?: boolean }) {
+  const dim = gone ? "opacity-45 grayscale" : "";
+  const colour = u.group ? sc.groups.find((g) => g.name === u.name)?.color : null;
+  if (!u.group) return <span className={`block flex-none ${dim}`}><CastFace name={u.name} sc={sc} size={size} /></span>;
+  return (
+    <span className={`type-caption grid flex-none place-items-center overflow-hidden rounded-[4px] ${colour ? "text-[#121018]" : "text-foreground"} ${dim}`} style={{ width: size, height: size, fontSize: Math.round(size * (u.name.length > 5 ? 0.24 : 0.32)), background: colour ?? "var(--secondary)" }}>
+      {u.name}
+    </span>
+  );
+}
+/** `yours`: whoever you started that night, their face under your white rule (DESIGN.md, Yours Is White). */
+export function Faces({ units, sc, size = 44, max = 3, on = "var(--background)", yours }: { units: Unit[]; sc: ScoreIt; size?: number; max?: number; on?: string; yours?: Set<string> }) {
+  const shown = units.slice(0, max);
+  const groups = units.every((u) => u.group);
+  return (
+    <span className="flex flex-none" aria-hidden>
+      {shown.map((u, i) => (
+        <span key={u.name} className="relative rounded-[4px]" style={i ? { marginLeft: groups ? 4 : -size * 0.36, boxShadow: groups ? undefined : `0 0 0 2px ${on}` } : undefined}>
+          <UnitFace u={u} sc={sc} size={size} />
+          {yours && u.people.some((n) => yours.has(n)) && <i data-yours className="absolute inset-x-0 top-0 h-[3px] rounded-t-[4px] bg-foreground" />}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Where a fix stands, as one word that means one thing (never a tick, never yellow, never red). */
+export function StateTag({ state }: { state: NonNullable<Said["state"]> }) {
+  const tone = state === "fixed" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground";
+  return <span className={`type-kicker inline-flex flex-none items-center py-[3px] pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${tone}`}>{{ checking: "Being checked", fixed: "Fixed", kept: "Kept" }[state]}</span>;
+}
+
+// ---------- what a fix does ----------
+
+interface Fix {
+  verb: "person" | "moment" | "another" | "remove" | "add";
+  out: Change[];
+  in: Change[];
+  from: Unit[];
+  to: Unit[];
+  label: string;
+  toLabel?: string;
+  /** What the row says while it's checked: "It was Devin". */
+  says: string;
+}
+
+/** Who a change moves, a line a game, you first; "No points change" when nobody. */
+function Moves({ w, head, none = "No points change" }: { w: WhatIf | undefined; head: string; none?: string }) {
+  return (
+    <div data-moves>
+      <h4 className="type-label pb-1.5 text-muted-foreground">{head}</h4>
+      {!w ? (
+        <div aria-busy className="h-[60px] rounded-[3px] bg-secondary/60" />
+      ) : !w.games.length ? (
+        <p className="type-row font-normal text-muted-foreground">{none}</p>
+      ) : (
+        <ul>
+          {w.games.map((g, i) => (
+            <li key={g.id} className={`flex min-h-11 items-center gap-3 py-1.5 ${i ? "border-t border-border" : ""}`}>
+              <span className="type-small w-[104px] flex-none leading-tight text-muted-foreground">{g.name}</span>
+              <span className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-0.5">
+                {g.players.map((p) => (
+                  <span key={p.name} className="type-row inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className={p.you ? "font-extrabold" : ""}>{p.you ? "You" : p.name.replace(/^ZT\s+/, "").split(" ")[0]}</span>
+                    <b className="type-num text-num">{signed(p.delta)}</b>
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+const useWhatIf = (ctx: Ctx, ep: number, out: Change[], add: Change[], on = true) =>
+  useQuery({ queryKey: ["episodes-lab-what-if", ctx.seasonId, ctx.couchId, ep, out, add], queryFn: () => api.whatIf(ctx.seasonId, ctx.couchId, { ep, out, in: add }), enabled: on && (out.length > 0 || add.length > 0), staleTime: Infinity });
+
+export interface Ctx {
+  seasonId: string;
+  couchId: string | null;
+  show: ShowData;
+  record: SeasonRecord;
+  facts: Fact[];
+  sc: ScoreIt;
+  game: LabGame | undefined;
+  /** What the season calls someone, the same on every screen ("Kilby"). */
+  call: Call;
+}
+
+/** The outcome, the round's one moment: the old face, an arrow, the new face, and the players it moves. */
+function Outcome({ ctx, ep, fix, onSend }: { ctx: Ctx; ep: number; fix: Fix; onSend: (w: WhatIf | undefined) => void }) {
+  const { sc, call } = ctx;
+  const calm = useReducedMotion();
+  const w = useWhatIf(ctx, ep, fix.out, fix.in);
+  const rise = calm ? {} : { initial: { x: 18, opacity: 0.4 }, animate: { x: 0, opacity: 1 }, transition: { duration: 0.28, ease: EASE } };
+  const face = (us: Unit[], o: { gone?: boolean; label?: string; strike?: boolean }) => (
+    <span className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+      <span className="flex gap-1">{us.slice(0, 3).map((u) => <UnitFace key={u.name} u={u} sc={sc} size={72} gone={o.gone} />)}</span>
+      <b className={`type-row max-w-[150px] ${o.gone ? "text-muted-foreground line-through decoration-1" : ""}`}>{whoOf(us, call)}</b>
+      {o.label && <small className={`type-small max-w-[150px] ${o.strike ? "text-muted-foreground line-through" : "text-foreground"}`}>{o.label}</small>}
+    </span>
+  );
+  return (
+    <div data-outcome={fix.verb} className="flex flex-col gap-4 pt-1">
+      <div className="flex items-start justify-center gap-4 py-2">
+        {fix.verb === "remove" ? (
+          face(fix.from, { gone: true })
+        ) : fix.verb === "add" ? (
+          <m.span {...rise}>{face(fix.to, {})}</m.span>
+        ) : fix.verb === "another" ? (
+          <>
+            {face(fix.from, {})}
+            <Plus className="mt-6 size-6 flex-none text-muted-foreground" aria-label="and" />
+            <m.span {...rise}>{face(fix.to, {})}</m.span>
+          </>
+        ) : fix.verb === "moment" ? (
+          face(fix.from, { label: undefined })
+        ) : (
+          <>
+            {face(fix.from, { gone: true })}
+            <ArrowRight className="mt-6 size-6 flex-none text-muted-foreground" aria-label="becomes" />
+            <m.span {...rise}>{face(fix.to, {})}</m.span>
+          </>
+        )}
+      </div>
+      {fix.verb === "moment" && (
+        <p className="-mt-3 text-center type-row">
+          <span className="text-muted-foreground line-through decoration-1">{fix.label}</span>
+          <ArrowRight className="mx-2 inline size-4 text-muted-foreground" aria-label="becomes" />
+          {fix.toLabel}
+        </p>
+      )}
+      <Moves w={w.data} head="If it checks out" />
+      <Btn wide tone="must" data-send-fix onClick={() => onSend(w.data)}>
+        Send it to be checked
+      </Btn>
+    </div>
+  );
+}
+
+// ---------- picking ----------
+
+/** Tribes first, then everyone in it that night, four across: one tap goes on. */
+function PickWho({ sc, call, groups, except, onPick }: { sc: ScoreIt; call: Call; groups: boolean; except: string[]; onPick: (u: Unit) => void }) {
+  const no = new Set(except);
+  return (
+    <div data-pick-who className="flex flex-col gap-4">
+      {groups && sc.groups.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {sc.groups.filter((g) => !no.has(g.name)).map((g) => {
+            const u = { name: g.name, group: true, people: sc.cast.filter((c) => c.group === g.name).map((c) => c.name) };
+            return (
+              <button key={g.name} type="button" data-who={g.name} onClick={() => onPick(u)} className="nd-press flex min-h-14 items-center gap-2.5 rounded-[3px] bg-secondary py-1.5 pl-1.5 pr-4 text-left">
+                <UnitFace u={u} sc={sc} size={44} />
+                <b className="type-row">All of {g.name}</b>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+        {sc.cast.filter((c) => !no.has(c.name)).map((c) => (
+          <button key={c.name} type="button" data-who={c.name} onClick={() => onPick({ name: c.name, group: false, people: [c.name] })} className="nd-press flex min-w-0 flex-col items-center gap-1">
+            <CastFace name={c.name} sc={sc} size={76} />
+            <span className="w-full truncate text-center text-detail font-semibold">{call(c.name)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Every moment the show has, by its part: what it really was. */
+function PickMoment({ sc, except, onPick }: { sc: ScoreIt; except: string; onPick: (type: string, label: string) => void }) {
+  const stages = stagesOf(sc);
+  const row = (moment: string) => {
+    const type = sc.events[moment] ?? moment;
+    return { type, label: eventOf(sc, type).label };
+  };
+  const parts = [
+    ...stages.map((s) => ({ name: s.name, rows: (sc.shapes.segments.find((g) => g.id === s.id)?.entries ?? []).flatMap((e) => e.moments.map(row)) })),
+    { name: "Along the way", rows: sc.shapes.anyTime.flatMap((e) => e.moments.map(row)) },
+  ];
+  return (
+    <div data-pick-moment className="flex flex-col gap-4">
+      {parts.map((p) => {
+        const rows = p.rows.filter((r, i) => r.type !== except && p.rows.findIndex((x) => x.label === r.label) === i);
+        return rows.length ? (
+          <section key={p.name}>
+            <h4 className="type-label pb-1 text-muted-foreground">{p.name}</h4>
+            {rows.map((r, i) => (
+              <button key={r.type} type="button" data-moment-to={r.type} onClick={() => onPick(r.type, r.label)} className={`nd-press type-row flex min-h-12 w-full items-center text-left ${i ? "border-t border-border" : ""}`}>
+                {r.label}
+              </button>
+            ))}
+          </section>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
+/** Which of several it's about (Toka or Dina, Devin or Jelly); `all`: or the whole of it. */
+function PickUnit({ units, sc, call, all, onPick }: { units: Unit[]; sc: ScoreIt; call: Call; all?: boolean; onPick: (us: Unit[]) => void }) {
+  return (
+    <div data-pick-unit className="flex flex-col">
+      {all && (
+        <button type="button" data-unit="all" onClick={() => onPick(units)} className="nd-press type-row flex min-h-[60px] items-center gap-3 text-left">
+          <Faces units={units} sc={sc} size={44} on="var(--card)" />
+          <b>{units.length === 2 ? "Both" : "All of them"}</b>
+        </button>
+      )}
+      {units.map((u, i) => (
+        <button key={u.name} type="button" data-unit={u.name} onClick={() => onPick([u])} className={`nd-press type-row flex min-h-[60px] items-center gap-3 text-left ${i || all ? "border-t border-border" : ""}`}>
+          <UnitFace u={u} sc={sc} size={44} />
+          <b>{u.group ? u.name : call(u.name)}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- the opened moment ----------
+
+type Step = { k: "main" } | { k: "unit"; verb: "person" | "remove" | "moment" } | { k: "who"; out: Unit[]; verb: "person" | "another" } | { k: "what"; units: Unit[] } | { k: "outcome"; fix: Fix; from: Step } | { k: "ask" };
+
+export function MomentSheet({ ctx, moment: mo, start, onClose }: { ctx: Ctx; moment: Moment; start?: string | null; onClose: () => void }) {
+  const { sc, show, call } = ctx;
+  const me = useMe();
+  const { said, say, drop } = useSaid();
+  const s = said[mo.key];
+  const [step, setStep] = useState<Step>(start === "ask" ? { k: "ask" } : { k: "main" });
+  const [pages, setPages] = useState(false);
+  const all = changesOf(mo);
+  // What it was worth as it stands: what taking it out would cost, turned round.
+  const worth = useWhatIf(ctx, mo.ep, all, [], mo.kind === "event" && !mo.key.startsWith("added:"));
+  const value: WhatIf | undefined = worth.data && { games: worth.data.games.map((g) => ({ ...g, players: g.players.map((p) => ({ ...p, delta: -p.delta })) })) };
+  const byGroups = !!sc.groups.length && (mo.units.some((u) => u.group) || eventOf(sc, mo.type).entry?.type === "group");
+  const names = whoOf(mo.units, call, 3);
+  const go = (fix: Fix) => setStep({ k: "outcome", fix, from: step });
+  const personFix = (out: Unit[], to: Unit) => go({ verb: "person", out: changesOf(mo, out), in: to.people.map((name) => ({ name, type: mo.type })), from: out, to: [to], label: mo.label, says: `It was ${to.group ? to.name : call(to.name)}` });
+  const removeFix = (us: Unit[]) => go({ verb: "remove", out: changesOf(mo, us), in: [], from: us, to: [], label: mo.label, says: us.length === mo.units.length ? "It didn't happen" : `Not ${whoOf(us, call)}` });
+  const send = (fix: Fix) => (w: WhatIf | undefined) => {
+    say(mo.key, { state: "checking", by: "You", says: fix.says, moved: w });
+    onClose();
+    toast("Sent. The couch can see it's being checked.");
+  };
+  const back = step.k === "main" ? undefined : { label: "Back", onClick: () => setStep(step.k === "outcome" ? step.from : { k: "main" }) };
+  const titles: Record<Step["k"], string> = { main: mo.nth ? `${mo.label} · ${mo.nth}` : mo.label, unit: "Which one?", who: step.k === "who" && step.verb === "another" ? "Who else?" : "Who was it?", what: "What was it?", outcome: mo.label, ask: "A second opinion" };
+  const others = (show.people ?? []).filter((p) => p.userId !== me.id);
+  const runs = (show.games ?? []).find((g) => g.leagueId === ctx.game?.id && g.yourRole === "commissioner");
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={titles[step.k]} subtitle={step.k === "main" ? `Episode ${mo.ep}` : step.k === "ask" ? `${names} · ${mo.label}` : undefined} back={back}>
+      <div data-moment-sheet={step.k}>
+        {step.k === "main" && (
+          <div className="flex flex-col gap-4 pt-1">
+            <div className="flex items-center gap-3">
+              <Faces units={mo.units} sc={sc} size={56} max={4} on="var(--card)" />
+              <span className="min-w-0 flex-1">
+                <b className="type-head block">{names}</b>
+                {mo.units.some((u) => u.group) && <span className="type-small block text-muted-foreground">{mo.units.flatMap((u) => u.people).map(call).join(", ")}</span>}
+              </span>
+            </div>
+            {s?.state && <Stands s={s} onTakeBack={s.by === "You" && s.state === "checking" ? () => { if (mo.key.startsWith("added:")) drop(mo.key); say(mo.key, null); onClose(); toast("Taken back."); } : undefined} />}
+            {s?.opinions?.map((o) => <Opinion key={o.who.id} o={o} />)}
+            {!s?.state && s?.opinions?.some((o) => o.no) && (
+              <Btn wide data-opinion-fix onClick={() => removeFix(mo.units)}>
+                Send that as a fix
+              </Btn>
+            )}
+            <div>
+              <h4 className="type-label text-muted-foreground">Who says so</h4>
+              {mo.sources.length ? (
+                <button type="button" data-pages onClick={() => setPages((v) => !v)} aria-expanded={pages} className="nd-press flex min-h-11 w-full items-center gap-2 text-left">
+                  <span className="type-row min-w-0 flex-1">{listed(mo.sources.map((p) => p.name), 2)}</span>
+                  <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform ${pages ? "rotate-90" : ""}`} aria-hidden />
+                </button>
+              ) : (
+                <p className="type-row flex min-h-11 items-center font-normal text-muted-foreground">{mo.key.startsWith("added:") ? "No page says so yet" : "Added by hand"}</p>
+              )}
+              {pages && (
+                <ul className="pb-1">
+                  {mo.sources.map((p) => (
+                    <li key={p.name}>
+                      <a href={p.url} target="_blank" rel="noreferrer" className="type-row flex min-h-11 items-center gap-2 border-t border-border font-normal">
+                        <span className="flex-1">{p.name}</span>
+                        <ExternalLink className="size-4 text-muted-foreground" aria-hidden />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {ctx.game && mo.kind === "event" && !mo.key.startsWith("added:") && !(s?.state && s.state !== "kept") && <Moves w={value} head="What it was worth" none={worthOf(mo, ctx.game, ctx.facts) ? `Nobody started ${names}` : "0 in every game"} />}
+            {s?.gone && (
+              <Btn wide data-put-back onClick={() => setStep({ k: "outcome", from: { k: "main" }, fix: { verb: "add", out: [], in: [], from: [], to: mo.units, label: mo.label, says: "It did happen" } })}>
+                Put it back
+              </Btn>
+            )}
+            {!mo.key.startsWith("added:") && s?.state !== "checking" && !s?.gone && (
+              <>
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
+                  <Choice icon={UserRound} label="Wrong person" attr="person" onClick={() => setStep(mo.units.length > 1 ? { k: "unit", verb: "person" } : { k: "who", out: mo.units, verb: "person" })} />
+                  <Choice icon={TagIcon} label="Wrong moment" attr="moment" onClick={() => setStep(mo.units.length > 1 ? { k: "unit", verb: "moment" } : { k: "what", units: mo.units })} />
+                  <Choice icon={UsersRound} label="Someone else too" attr="another" onClick={() => setStep({ k: "who", out: [], verb: "another" })} />
+                  <Choice icon={X} label="It didn't happen" attr="remove" onClick={() => (mo.units.length > 1 ? setStep({ k: "unit", verb: "remove" }) : removeFix(mo.units))} />
+                </div>
+                <button type="button" data-second onClick={() => setStep({ k: "ask" })} className="nd-press flex min-h-14 items-center gap-3 rounded-[4px] px-3.5 text-left outline-1 -outline-offset-1 outline-edge">
+                  <Search className="size-5 flex-none" aria-hidden />
+                  <b className="type-row flex-1">Not sure? Get a second opinion</b>
+                  <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+                </button>
+                {runs && (
+                  <button type="button" data-overrule className="nd-press -mt-2 flex min-h-11 items-center gap-2 text-left text-body-small font-semibold text-muted-foreground">
+                    <Gavel className="size-4" aria-hidden />
+                    <span className="underline decoration-border underline-offset-4">Overrule it in {ctx.game!.name}</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {step.k === "unit" && <PickUnit units={mo.units} sc={sc} call={call} all={step.verb === "remove"} onPick={(us) => (step.verb === "remove" ? removeFix(us) : step.verb === "moment" ? setStep({ k: "what", units: us }) : setStep({ k: "who", out: us, verb: "person" }))} />}
+        {step.k === "who" && (
+          <PickWho
+            sc={sc}
+            call={call}
+            groups={byGroups}
+            except={mo.units.flatMap((u) => [u.name, ...u.people])}
+            onPick={(u) =>
+              step.verb === "person"
+                ? personFix(step.out, u)
+                : go({ verb: "another", out: [], in: u.people.map((name) => ({ name, type: mo.type })), from: mo.units, to: [u], label: mo.label, says: `${u.group ? u.name : call(u.name)} too` })
+            }
+          />
+        )}
+        {step.k === "what" && <PickMoment sc={sc} except={mo.type} onPick={(type, label) => go({ verb: "moment", out: changesOf(mo, step.units), in: step.units.flatMap((u) => u.people.map((name) => ({ name, type }))), from: step.units, to: step.units, label: mo.label, toLabel: label, says: `It was “${label}”` })} />}
+        {step.k === "outcome" && <Outcome ctx={ctx} ep={mo.ep} fix={step.fix} onSend={send(step.fix)} />}
+        {step.k === "ask" && (
+          <div className="flex flex-col gap-px pt-1">
+            <button
+              type="button"
+              data-ask-bot
+              onClick={() => {
+                say(mo.key, { state: "checking", by: "You", says: "Look it up again" });
+                onClose();
+                toast("Looking it up again.");
+              }}
+              className="nd-press flex min-h-[72px] items-center gap-3.5 rounded-t-[4px] bg-secondary px-3.5 text-left"
+            >
+              <span className="grid size-11 flex-none place-items-center rounded-[3px] bg-card">
+                <Search className="size-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="type-row block">Look it up again</b>
+                <small className="type-small block text-muted-foreground">Can change the result</small>
+              </span>
+              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+            </button>
+            {others.length > 0 && (
+              <div className="rounded-b-[4px] bg-secondary px-3.5 pb-3.5 pt-3">
+                <b className="type-row block">Ask someone</b>
+                <small className="type-small block text-muted-foreground">Just their answer</small>
+                <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-2">
+                  {others.map((p) => {
+                    const behind = p.seen != null && p.seen < mo.ep;
+                    const n = p.name.replace(/^ZT\s+/, "").split(" ")[0];
+                    return (
+                      <button
+                        key={p.userId}
+                        type="button"
+                        data-ask={n}
+                        disabled={behind}
+                        onClick={() => {
+                          say(mo.key, { opinions: [...(s?.opinions ?? []), { who: { id: p.userId, name: n }, text: null }] });
+                          setStep({ k: "main" });
+                          toast(`Asked ${n}.`);
+                        }}
+                        className="nd-press flex w-[64px] flex-col items-center gap-1"
+                      >
+                        <span className={behind ? "opacity-40 grayscale" : ""}>
+                          <Avatar id={p.userId} name={p.name} size={48} />
+                        </span>
+                        <span className="w-full truncate text-center text-detail font-semibold">{n}</span>
+                        {behind && <span className="-mt-1 text-badge text-muted-foreground">on Ep {p.seen}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function Choice({ icon: Icon, label, attr, onClick }: { icon: typeof X; label: string; attr: string; onClick: () => void }) {
+  return (
+    <button type="button" data-fix={attr} onClick={onClick} className="nd-press flex min-h-[60px] items-center gap-2.5 bg-secondary px-3 text-left">
+      <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <b className="type-row leading-tight">{label}</b>
+    </button>
+  );
+}
+
+/** Where a fix stands, in the opened moment: who said what, and what came of it. */
+function Stands({ s, onTakeBack }: { s: Said; onTakeBack?: () => void }) {
+  return (
+    <div data-stands={s.state} className="rounded-[4px] bg-secondary px-3.5 py-3">
+      <StateTag state={s.state!} />
+      <p className="type-row mt-2">
+        {s.by}: <span className="font-normal">{s.says}</span>
+      </p>
+      {s.why && <p className="type-row mt-1 font-normal text-muted-foreground">{s.why}</p>}
+      {s.moved && s.state !== "kept" && (
+        <div className="mt-3">
+          <Moves w={s.moved} head={s.state === "fixed" ? "What moved" : "If it checks out"} />
+        </div>
+      )}
+      {onTakeBack && (
+        <button type="button" data-take-back onClick={onTakeBack} className="nd-press mt-1 min-h-11 text-row font-bold underline decoration-input underline-offset-4">
+          Take it back
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Someone you asked: their face, and what they said. */
+function Opinion({ o }: { o: NonNullable<Said["opinions"]>[number] }) {
+  return (
+    <div data-opinion={o.who.name} className="flex items-center gap-3">
+      <Avatar id={o.who.id} name={o.who.name} size={44} />
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{o.text ? o.who.name : `Asked ${o.who.name}`}</b>
+        <span className={`type-row block font-normal leading-snug ${o.text ? "" : "text-muted-foreground"}`}>{o.text ?? "No answer yet"}</span>
+      </span>
+    </div>
+  );
+}
+
+// ---------- add a moment: Score it, typed, for an episode that's over ----------
+
+export function AddSheet({ ctx, ep, seed, onClose }: { ctx: Ctx; ep: number; seed?: string; onClose: () => void }) {
+  const { sc } = ctx;
+  const { add, say } = useSaid();
+  const [text, setText] = useState(seed ?? "");
+  const [noted, setNoted] = useState(false);
+  const stages = useMemo(() => stagesOf(sc), [sc]);
+  const reads = useMemo(() => (text.trim() ? readTyped(text, { shapes: sc.shapes, labels: sc.labels, cast: sc.cast, groups: sc.groups, stages, next: null }) : []), [text, sc, stages]);
+  const r = reads[0] ?? null;
+  const save = (units: Unit[], type: string, label: string, w: WhatIf | undefined, says: string) => {
+    const key = `added:${ep}:${type}:${units.map((u) => u.name).join("+")}`;
+    add({ key, ep, by: "You", moment: { key, ep, type, kind: "event", label, units, part: eventOf(sc, type).part?.id ?? "along", minor: false, nth: null, sources: [] } });
+    say(key, { state: "checking", by: "You", says, moved: w });
+    onClose();
+    toast("Sent. The couch can see it's being checked.");
+  };
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a moment" subtitle={`Episode ${ep}`} tall>
+      <div data-add-sheet className="flex flex-col gap-3">
+        <input
+          data-add-box
+          autoFocus
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setNoted(false);
+          }}
+          maxLength={160}
+          placeholder="What happened?"
+          aria-label="What happened? Type it and it's read as you go"
+          enterKeyHint="done"
+          autoCorrect="off"
+          spellCheck={false}
+          className="h-12 w-full rounded-[4px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-edge placeholder:text-muted-foreground focus:outline-foreground"
+        />
+        {!r && text.trim() && <p className="type-row text-muted-foreground">Nothing the record keeps in that</p>}
+        {r && <ReadIt key={`${r.kind}:${r.words}`} r={r} ctx={ctx} ep={ep} onSave={save} noted={noted} onNote={() => setNoted(true)} />}
+      </div>
+    </Sheet>
+  );
+}
+
+/** One read: sure, it's shown with who it moves; a vague one ("idol") asks which, then who with their faces. */
+function ReadIt({ r, ctx, ep, onSave, noted, onNote }: { r: Read; ctx: Ctx; ep: number; onSave: (u: Unit[], type: string, label: string, w: WhatIf | undefined, says: string) => void; noted: boolean; onNote: () => void }) {
+  const { sc, call } = ctx;
+  const [chosen, setChosen] = useState<ReadChoice | null>(r.kind === "sure" ? r.choice : null);
+  const [who, setWho] = useState<string[]>(r.kind === "who" ? [] : r.people);
+  const [replace, setReplace] = useState<boolean | null>(null);
+  const group = r.kind === "who" ? null : r.group;
+  const bodies: ReadBody[] = chosen ? bodiesFor(chosen.entry, chosen.how, who, group, 1) : [];
+  const moment = bodies[0]?.moment ?? null;
+  const type = moment ? (sc.events[moment] ?? moment) : bodies[0]?.out ? "out:Voted Out" : null;
+  const label = type ? eventOf(sc, type).label : (chosen?.label ?? "");
+  const people = who.length ? who : group ? sc.cast.filter((c) => c.group === group).map((c) => c.name) : [];
+  const units = group && !who.length ? [{ name: group, group: true, people }] : unitsOf(people, sc, new Set());
+  // Someone already has it tonight: another beside them, or instead of them. The same person: it's here already.
+  const here = useMemo(() => partsOf(ctx.facts, ep, sc).flatMap((p) => p.moments).filter((x) => x.type === type), [ctx.facts, ep, sc, type]);
+  const had = new Set(here.flatMap((x) => x.units.flatMap((u) => u.people)));
+  const already = people.length > 0 && people.every((n) => had.has(n));
+  const winner = !!type && eventOf(sc, type).outcome && here.length > 0 && !already;
+  const out = winner && replace ? here.flatMap((x) => changesOf(x)) : [];
+  const add = already || !type || type.startsWith("out:") ? [] : people.map((name) => ({ name, type }));
+  const ready = !!chosen && people.length > 0 && !already && (!winner || replace !== null);
+  const w = useWhatIf(ctx, ep, out, add, ready);
+  if (r.kind === "note")
+    return (
+      <div data-read="note" className="flex min-h-[64px] items-center gap-3 rounded-[4px] bg-secondary px-3">
+        <span className="min-w-0 flex-1">
+          <b className="type-row block">“{r.words}”</b>
+          <small className="type-small text-muted-foreground">No game scores this</small>
+        </span>
+        <Btn data-note-it onClick={onNote} disabled={noted}>{noted ? "Noted" : "Note it"}</Btn>
+      </div>
+    );
+  if (!chosen)
+    return (
+      <div data-read={r.kind} className="flex flex-col gap-2">
+        <h4 className="type-head">Which was it?</h4>
+        <div className="flex flex-col overflow-hidden rounded-[4px] bg-secondary">
+          {(r.kind === "who" || r.kind === "pick" ? r.choices : []).map((c, i) => (
+            <button key={c.entry + c.label} type="button" data-choice={c.entry} onClick={() => setChosen(c)} className={`nd-press type-row flex min-h-[52px] items-center px-3.5 text-left ${i ? "border-t border-border" : ""}`}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  if (!people.length)
+    return (
+      <div data-read="who" className="flex flex-col gap-3">
+        <h4 className="type-head">{label}: who?</h4>
+        <PickWho sc={sc} call={call} groups={chosen.how.as === "group"} except={[]} onPick={(u) => setWho(u.people)} />
+      </div>
+    );
+  return (
+    <div data-read="sure" className="flex flex-col gap-4">
+      <div className="flex items-center gap-3 rounded-[4px] bg-secondary p-2.5">
+        <Faces units={units} sc={sc} size={56} on="var(--secondary)" />
+        <span className="min-w-0 flex-1">
+          <b className="type-head block">{whoOf(units, call, 3)}</b>
+          <small className="type-sub block text-muted-foreground">{label}</small>
+        </span>
+        {r.kind === "who" && (
+          <button type="button" data-change-who onClick={() => setWho([])} className="nd-press h-11 px-2 text-row font-bold underline decoration-input underline-offset-4">
+            Change
+          </button>
+        )}
+      </div>
+      {already ? (
+        <p data-already className="type-row flex items-center gap-2 text-muted-foreground">
+          <Check className="size-5" aria-hidden /> Already in the record
+        </p>
+      ) : (
+        <>
+          {winner && (
+            <div data-add-or-replace className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
+              {([[false, `As well as ${whoOf(here.flatMap((x) => x.units), call)}`, `The ${nth(here.length + 1)} that night`], [true, `Instead of ${whoOf(here.flatMap((x) => x.units), call)}`, "Only one"]] as [boolean, string, string][]).map(([v, big, small]) => (
+                <button key={big} type="button" data-replace={String(v)} aria-pressed={replace === v} onClick={() => setReplace(v)} className={`nd-press min-h-[60px] px-3 text-left ${replace === v ? "chosen" : "bg-secondary"}`} style={replace === v ? { background: "color-mix(in oklab, var(--foreground) 14%, var(--card))" } : undefined}>
+                  <b className="type-row block leading-tight">{big}</b>
+                  <small className="type-small text-muted-foreground">{small}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {ready && <Moves w={w.data} head="If it checks out" />}
+          <Btn wide tone="must" data-send-add disabled={!ready} onClick={() => onSave(units, type!, label, w.data, `${whoOf(units, call)} · ${label}`)}>
+            Send it to be checked
+          </Btn>
+        </>
+      )}
+    </div>
+  );
+}
