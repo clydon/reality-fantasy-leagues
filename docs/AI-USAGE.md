@@ -122,7 +122,7 @@ Server: src/lib/server/desk-ai.ts (/api/desk/ai, site admins only). Check: scrip
 
 ## What it costs today
 
-**Rebuilt, not counted.** No production backup holds the bot's run log: backup-common's 64 tables leave out `bot_research_runs`, and
+**Rebuilt, not counted.** No production backup up to 12-20 holds the bot's run log (backups keep it from 12-21 on), and
 production's own log since 12-17 holds one bot run (Survivor 51's trivia, 75 s). So these numbers come from a local restore of the 12-20
 backup (`node scripts/dev-test/ai-baseline.js --db=restore_aiuse`), and each is a rebuild:
 
@@ -184,6 +184,7 @@ Who takes each:
 
 - **bot_research_runs' kind check** (0209) has no `made` or `catchup`, so those asks never had run rows. ai_usage records them now.
   Nobody needs to act.
-- **Backups leave out the bot's run log.** That's why the baseline above is rebuilt. backup-common.js could add `bot_research_runs`
-  and `ai_usage`. That's the main session's call: it's a backup change.
+- **Backups left out the bot's run log** until 2026-12-21, which is why the baseline above is rebuilt. They now keep `bot_research_runs`
+  (without `result`, each run's parsed answer) and `ai_usage`. So a restore can count runs, but not their answers' sizes or the
+  'missing' kind: for those, run the history script on production.
 - **The second scheduled full run asks everything again.** See the ladder. It's PLAN-monetization's step 1.

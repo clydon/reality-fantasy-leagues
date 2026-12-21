@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Shared by backup-leagues.js and restore-leagues.js (docs/PLAN-new-design.md, step 0a): which tables a
 // league backup holds, how to look up their columns, keys and foreign keys, and the one way both scripts
 // read rows back, so a backup and a restore can be compared hash for hash.
@@ -21,9 +22,17 @@ const SEASON_TABLES = [
   "fact_sources", "fact_disputes", "rulebooks", "rulebook_edits", "rulebook_suggestions", "admin_changes", "rulebook_checks",
   "guide_hidden", "episode_ratings", "episode_calls", "episode_call_says", "bingo_cards", "bingo_marks", "trivia_plays",
   "watch_reactions", "episode_gifs", "live_results", "live_result_taps", "live_result_marks", "live_research_marks",
+  "bot_research_runs", "ai_usage",
 ];
 const PEOPLE_TABLES = ["user", "user_settings", "notification_prefs"];
 const TABLES = [...LEAGUE_TABLES, ...SEASON_TABLES, ...PEOPLE_TABLES];
+
+// Columns a backup leaves out, and why: the manifest lists only the columns taken, so a restore has them empty and still checks.
+const LEFT_OUT = {
+  // A run's answer as parsed (bingo's squares, trivia's questions: 3 to 7 KB a run, 83% of the table's text in a 1,008-run log,
+  // 2026-12-21). What it said is kept where it was filed (episode_research); the run's kind, times, outcome and line stay.
+  bot_research_runs: ["result"],
+};
 
 // Tables a database has only from a migration on (docs/PLAN-new-design.md step 0b), and the files that fill them
 // in from the leagues. A backup of a database from before it simply hasn't got them; restoring that backup runs
@@ -67,6 +76,10 @@ const LATER_TABLES = {
   live_result_taps: { since: "0457", fill: null },
   live_result_marks: { since: "0457", fill: null },
   live_research_marks: { since: "0458", fill: null },
+  // The bot's run log was left out until 2026-12-21 (its runs' cost is counted from it: docs/AI-USAGE.md), so a backup from before
+  // then has none, whatever its migrations.
+  bot_research_runs: { since: "0065", fill: null },
+  ai_usage: { since: "0490", fill: null },
 };
 
 /** Whether the database has this table. */
@@ -144,4 +157,4 @@ async function rowLines(db, table, cols, pk, where = "TRUE", params = []) {
 
 const hashLines = (lines) => crypto.createHash("sha256").update(lines.join("\n")).digest("hex");
 
-module.exports = { LEAGUE_TABLES, SEASON_TABLES, PEOPLE_TABLES, TABLES, LATER_TABLES, q, hasTable, describeUrl, columnsOf, generatedOf, primaryKeyOf, foreignKeys, rowLines, hashLines };
+module.exports = { LEAGUE_TABLES, SEASON_TABLES, PEOPLE_TABLES, TABLES, LEFT_OUT, LATER_TABLES, q, hasTable, describeUrl, columnsOf, generatedOf, primaryKeyOf, foreignKeys, rowLines, hashLines };

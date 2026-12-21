@@ -60,6 +60,24 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
   does them; the Arm machine when Oracle has one.
 
+## Backups
+
+`node scripts/backup-leagues.js backups/prod-<date>` reads production in one read-only transaction and writes a JSON file per table
+(66 tables, listed in `scripts/backup-common.js`) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and
+checks every table's hash. About 32 MB on 2026-12-20. By hand, before a release that changes data; kept on this machine only
+(`backups/`, never in git).
+
+- **The bot's history is in, from 2026-12-21:** `bot_research_runs` (every research run) and `ai_usage` (every AI ask). A backup from
+  before then has neither, and still restores.
+- **Left out of it:** `bot_research_runs.result`, each run's parsed answer. On a local log of 1,008 runs (rfl_playtest; no restore has
+  any) it was 2.0 MB of the table's 2.4, up to 7 KB a run. Without it a run is about 400 bytes, so 1,000 runs add 0.4 MB. A restore
+  shows past runs without their answers; what they found is in the episode's research, which is kept. `ai_usage` holds no text to
+  leave out.
+- **Not in, on purpose:** sessions, passwords, push subscriptions, the bot's trivia and bingo banks. **Not in, still open:**
+  `user_days` (BACKLOG 37).
+
+Check: `node scripts/dev-test/check-backup-restore.js` (local, a made-up group, every table round-tripped).
+
 ## The stack
 
 | Service | What it does for us | Plan | Cost now |
@@ -1133,6 +1151,9 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **2026-12-21, on branch `release-prep` (not released; scripts only):** backups keep the bot's run log and the AI asks (Backups,
+  above). `scripts/ai-usage-history.js` counts production's own runs, read-only: a few grouped queries, run by hand once.
 
 - **2026-12-21 4:36 PM ET, released on the user's word (41086fc6, gys-41086fc6-x64, migration 0490): release 1.4** ("yes, release 1.4"). docs/RELEASE-1.4.md has what changed:
   - every AI ask leaves one row in `ai_usage` (sizes, counts, seconds and an estimated cost, never the text), one insert an ask;
