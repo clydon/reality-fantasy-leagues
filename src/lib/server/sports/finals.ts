@@ -80,9 +80,12 @@ async function partReads(db: Queryable, provider: string, league: string, event:
   return rows.length > 0;
 }
 
-/** A final game's plays kept for a part of the game, when one reads it (partReads); quietly nothing when the provider has none. */
-async function keepPlays(db: Queryable, p: SportsProvider, league: string, event: string): Promise<void> {
-  if (!p.plays || !(await partReads(db, p.id, league, event))) return;
+/** A final game's plays kept for a part of the game, when one reads it (partReads); quietly nothing when the provider has none.
+ *  `missing`: only when none are kept yet (a final read again unchanged: see saveFinals' corrections). */
+async function keepPlays(db: Queryable, p: SportsProvider, league: string, event: string, missing = false): Promise<void> {
+  if (!p.plays) return;
+  if (missing && (await db.query("SELECT 1 FROM sports_plays WHERE provider = $1 AND league = $2 AND event_id = $3", [p.id, league, event])).rows.length) return;
+  if (!(await partReads(db, p.id, league, event))) return;
   const plays = await p.plays(league, event).catch((e) => {
     console.error("[sports] finals, plays:", league, event, e);
     return null;
@@ -200,6 +203,9 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
     const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
     if (!kept || isDeepStrictEqual(plain({ lines: kept.lines ?? {}, people: kept.people ?? {}, shape }), plain({ lines: r.lines, people: r.people, shape: r.shape }))) {
       await db.query(`UPDATE sports_events SET checked_at = to_timestamp($4 / 1000.0), updated_at = now() WHERE ${where}`, [r.provider, r.league, r.event_id, now]);
+      // The same final, kept without the plays a part reads (kept before lane 6 part 41, or the plays' read failing when it was
+      // kept): kept now, so its part settles (release 1.1's checks: such a final's "1st half" stayed unsettled past its read again).
+      if (kept && !kept.kind) await keepPlays(db, p, r.league, r.event_id, true);
       continue;
     }
     const { rowCount } = await db.query(
