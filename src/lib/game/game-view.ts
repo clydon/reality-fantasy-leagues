@@ -15,6 +15,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
@@ -1156,7 +1157,10 @@ export function castOf(view: LeagueState): CastFace[] {
     return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
   };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
-  const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
+  // Their groups as they're shown: one group once the merge's phase has begun, whatever was recorded (one-group.ts).
+  const shown = shownGroups(view);
+  const tribes = new Map((shown.tribes || []).map((t) => [t.id, t]));
+  const groupIn = new Map(shown.castaways.map((c) => [c.id, c.tribeId]));
   // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
   // points, "6 points" each on W5's board).
   const moments = pieces.hasActiveRoster || pieces.hasBestBall;
@@ -1168,7 +1172,7 @@ export function castOf(view: LeagueState): CastFace[] {
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
   return view.castaways.map((c: Castaway) => {
-    const tribe = tribes.get(c.tribeId);
+    const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
     const p = props?.[c.id];
     const role = (p && ((mainKey && p[mainKey]) || p.position)) || null;

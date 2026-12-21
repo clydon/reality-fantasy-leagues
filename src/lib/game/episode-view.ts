@@ -4,6 +4,7 @@ import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
+import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
@@ -90,10 +91,11 @@ export interface EpisodeSeen {
 
 const first = (name: string) => name.split(" ")[0];
 
-/** The tribe `c` was in for episode `n`, by its colour. */
+/** The tribe `c` was in for episode `n`, by its colour (the merged one once merged, recorded or not: one-group.ts). */
 function tribeIn(view: LeagueState, c: Castaway, n: number): FaceTribe | null {
-  const id = tribeAtEpisode(view, c, n);
-  const t = id ? view.tribes.find((x) => x.id === id) : null;
+  const v = shownGroups(view);
+  const id = tribeAtEpisode(v, v === view ? c : (v.castaways.find((x) => x.id === c.id) ?? c), n);
+  const t = id ? v.tribes.find((x) => x.id === id) : null;
   return t ? { name: t.name, colour: t.color } : null;
 }
 

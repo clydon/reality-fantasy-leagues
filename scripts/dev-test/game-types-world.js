@@ -623,6 +623,9 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   await rp.load(pool, made.couchId);
   // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
   await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);
+  // Its merge, confirmed on the desk once the results are past it, as the real season's is (rulebooks.phase_starts).
+  const { rows: [merged] } = await pool.query("SELECT min(episode_number) AS n FROM season_decisions WHERE season_id = $1 AND status = 'accepted' AND post_merge", [made.seasonId]);
+  if (merged?.n) await pool.query("UPDATE rulebooks SET phase_starts = phase_starts || jsonb_build_object('merged', $2::int), updated_at = now() WHERE owner_kind = 'season' AND season_id = $1", [made.seasonId, merged.n]);
   // W3 (lane 3): the real Couch Cup's shape. Its draft as the app logs it (state.draftLog: each pick in snake order, as
   // DraftLogic.pick writes it; the fixture sets owners only), so the board kept after the draft has its rounds; and its one
   // finale question, "Who wins?", open for the season's last episode (finale-winner-only.js's, 3 points).
@@ -720,6 +723,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       if (problems.length) notes.push(`${w} not made short: ${JSON.stringify(problems).slice(0, 160)}`);
     });
   }
+  // The games made after the couch's own are the season's people too.
+  await nf.linkCast(pool, made.seasonId);
   let draft = null;
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.

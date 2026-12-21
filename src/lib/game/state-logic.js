@@ -4313,10 +4313,11 @@ class StatsLogic {
   // The keys a stamp writes, for a save that leaves them out (JSON.stringify's replacer: db.ts withLeagueLock).
   // L8 part 1's engine items: the server's game starts for a lineup locking at each game's (air-times.ts), never saved either.
   // Cast properties (docs/PLAN-cast-properties.md chunk 3: server/cast-props.ts stampCastProps): each castaway's values and the
-  // season's properties, read from the season's cast on every read, never saved.
+  // season's properties, read from the season's cast on every read, never saved. `castCalled` (what a show's people go by) and
+  // `groupsOver` (the phases that end its groups) are stamped with them (PLAN-tonight-a2 part 4).
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'castCalled', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){

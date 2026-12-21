@@ -89,20 +89,12 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const seen = eps.filter((e) => e.status === "seen" || (e.status === "aired" && e.watched)).sort((a, b) => a.number - b.number);
   const n = latestSeen(show);
   const last = (n && seen.find((e) => e.number === n)) || seen[seen.length - 1] || null;
-  // A tribe's colour, from any face that carries it (a watcher's cast has the names only).
-  const tribes = new Map<string, string | null>();
+  // A tribe's colour, from any face that carries it (a watcher's cast has the names only; the stats read's groups carry theirs).
+  const tribes = new Map<string, string | null>((extra.book?.groups ?? []).map((g) => [g.name, g.colour]));
   for (const g of show.play ?? []) for (const c of g.cast ?? []) if (c.tribe) tribes.set(c.tribe.name, c.tribe.colour);
   for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
-  let cast = castOf(show.play, extra.stats ?? null, tribes);
-  // A watcher's reads carry the starting tribes after a merge (the check: Casey's roster split Toka and Savu under a merged recap,
-  // where a player's showed one wall): once the season's own turn to one group ("Merged", the stats read's turns) is at or before
-  // your mark, everyone still in is on it, by the merged tribe's name and colour where any read carries them.
-  const merge = extra.book?.turns?.find((t) => /merg/i.test(t.label) && t.from <= (n ?? 0));
-  if (merge) {
-    const named = [...tribes].find(([k]) => /merg/i.test(k));
-    const group = { name: named?.[0] ?? merge.label, colour: named?.[1] ?? "#6b778f" };
-    cast = cast.map((c) => (c.left ? c : { ...c, tribe: group }));
-  }
+  // Everyone on one group after a merge, whoever's asking: the reads say so (lib/game/one-group.ts).
+  const cast = castOf(show.play, extra.stats ?? null, tribes);
   const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
