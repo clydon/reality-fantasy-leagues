@@ -4665,6 +4665,25 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 50: a season won by weeks says weeks, everywhere; weeks as one rule
+
+Story https://claude.ai/artifact/XfLjbTd7NQ1WsgavNrctWu. Impeccable shape on the watch along's chip, row and door (no new component: the door's table and its line; decided in the loop,
+no questions), critique on the frames, clarify on the bell's and the reveal's words.
+- **A game won by weeks won says weeks, never a points race**: the season in its weeks ("2nd · 1 week won · 2 behind Ann"), the shows'
+  module's words with the sport's word for an episode.
+- **While a week is counted, the watch along is this week's race**: the chip your place this week, the row the gap ("Up 1.9 on Ann
+  this week", "Level with Ann this week"), the door this week's points so far ranked with the season in weeks under it. Behind live and
+  held, as every team game: nothing of the week.
+- **The week's bell and reveal lead with who won the week** ("Ann won the week"; a tie "You and Ann tied for the week"), your score
+  against the top, then the season in weeks.
+- **A season's graph plots weeks or episodes won** where they decide the winner, sports and shows alike (the main session's one rule).
+- **A held week never moves a glance**: checked, both the page and the rows read the season's mark; the hold window ages it for both.
+- **Letters:** none changed (weeks-won is the shows' module); frames p50-*.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set with glance, couch-standings, watch-along, tonight and guide
+1,130 pass, 1 skip (0 fail; new cases in sports-race, sports-game-glance, sports-game-push, modules); scoring-shapes --diff every read the
+same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 49: the Betting pool says your bank; an athlete in a result by surname and number
 
 Story https://claude.ai/artifact/7s3912jRTyN2859u1XG8FW. Impeccable shape on the bank's watch along (chip, row, door; no new component: the Calls list's line,
