@@ -226,7 +226,8 @@ test("the settings both ways, and How it works", () => {
     "Before each episode: Only if you're the only one 2 points if you're right. A right pick only scores if nobody else named it.",
     "Before each episode: Who goes home? Nobody right, it rolls over 2 points if you're right. If nobody gets it, its points roll over to the next one.",
     "Before the finale: Who wins? 10 points if you're right. It's worth 1 point less for each episode that's started when you make or change it: the earlier you call it, the more it's worth.",
-    "Before the finale: Seal your winner: every change costs a point 10 points if you're right. Once it's started, each change costs 1 point.",
+    // A question with its own colon follows its when after a comma, never two colons (lane 6 part 27).
+    "Before the finale, seal your winner: every change costs a point 10 points if you're right. Once it's started, each change costs 1 point.",
     "Before each episode: Who goes home? Bet any of your points 1 point if you're right. Stake any of your points on it: right, you win them too; wrong, you lose them.",
     "Before each episode: Who goes home? 2 points if you're right.",
     "Before each episode: Who wins immunity? 2 points if you're right.",
