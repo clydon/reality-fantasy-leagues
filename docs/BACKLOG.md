@@ -963,6 +963,26 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
    read the row's (OwnNight).
 [L5 or the gallery pass · redesign]
 
+**617. The gallery pass and short games: what's left after parts 1 and 2** (the redesign lane, session 46, 2026-12-21;
+decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 614 the step). Built: the fourteen tiles, How long, Ways to
+play it, Find a game by name, Call the finale early (engine, words, Start a game), the late-season nudge (efdf8846, 076b776d).
+- **Next, the rest of the step:** the watch along's Bingo (everyone watching gets the card when the show has squares, no game to
+  start; "BINGO!" to the couch chat; a running count on your profile) and Sips (the same card a sip a moment, off by default, any
+  drink, never shots, no contest); Live calls and Title quote as the watch along's calls; Trivia always on, on Tonight (after you've
+  watched, last week's answers beside it, the couch's scores, a season tally). Tonight already has a "Bingo and trivia" row a watched
+  episode (night.tsx EpisodeExtras, useTrivia, useEpisodeBingo): build on it, don't add a second.
+- **Then:** the step's one check (Impeccable critique, PFD evaluate, a cold read) and one batch, the story at 390 (the seed's list),
+  the keep-passing checks, and golden and blind once (Call the finale early is an engine change).
+- **check-start-a-game.js is stale past the gallery** (it fails after the Start on "your own moments shown" and
+  `[data-gallery-stretch]`: the base screen's own moments and stretch line moved under rows before this pass). Bring its
+  base-screen steps up to today's screen.
+- **Call the finale early when fewer are left than N:** with three left and early 2 it locks as the next episode starts (the game's
+  first), so the sentence reads "before the last three episodes" on a game of three. Say "before it starts" when the lock is the
+  game's first (describe.js knows the span, not the finale; the gallery's input does).
+- **The nudge's frame** hid under the tab bar in an element shot (gallery-pass-shots.js now centres it; reshoot).
+- **Ways to play it on a sport's tile** and on a Run it back game: not shown (sports keep their own catalog; again opens as it
+  was). Decide whether a sport's tiles get the same once its catalog is cut.
+
 **616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the
 user, 2026-12-20: "an action button should indicate that it's been pressed and we are in a "loading" state"). The control and the main
 flows are built (story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). Left: (1) the ratchet's 379 flagged taps in 129 files
@@ -988,7 +1008,7 @@ an episode; the end chart's bank label 1951.7 (league-moments.tsx's season chart
 before the lock says "Ep 6 · your answers" (season calls aren't an episode's); the "Locked in for Episode 6" toast over Score it; the
 lane's own pre-existing lint error in lineup-sheet.tsx:186 (Date.now in render, not lane 5's). [Gallery pass or later · redesign]
 
-**614. The gallery pass and short games: release 2's first step** (the user, 2026-12-20: every verdict on the keep/fold/drop list,
+**614. The gallery pass and short games: release 2's first step** (parts 1 and 2 built 2026-12-21, session 46; what's left is 617) (the user, 2026-12-20: every verdict on the keep/fold/drop list,
 "take them all", https://claude.ai/artifact/2RMHbsCuq1E6kaFXNEQkUN; and short games, "yes, add short games to that step"; memory
 gallery-keep-fold-drop, redesign-release-plan). Runs on `redesign` after lane 5 (release 1 is cut at lane 5's end); the seed is
 .session-loop/inputs/seed-gallery.md. **What it covers:** Start a game from 56 game types to 14 tiles, the other 35 becoming options

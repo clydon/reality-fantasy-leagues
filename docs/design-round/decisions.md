@@ -4667,3 +4667,41 @@ Decided here (the user can overturn any):
    fetches, chains `.then` or fires `void write(…)`, and a hand-made busy flag. 386 at the start, 379 left.
 Check: scripts/dev-test/check-busy-buttons.js (lineup, bet) all pass; 11 lines fail on b9e2df61. Reveal's wait stays
 check-reveal-wait.js's (it now reads the shared band). No long checks: nothing scores differently.
+
+## 2026-12-21 · The gallery pass and short games, parts 1 and 2 (the redesign lane, session 46; BACKLOG 614, 617 what's left)
+
+The seed: .session-loop/inputs/seed-gallery.md (the user took every verdict, 2026-12-20: "take them all"; short games: "yes, add
+short games to that step"). The shape: gallery-pass-shape.md (Intent, PFD and Impeccable in one note; no human at the keyboard, so
+its assumptions are marked there). Decided here (the user can overturn any):
+1. **Fourteen tiles in three groups, no chips** on a show's first view: Pick a team (Fantasy league, Head-to-head league, Outlast,
+   Best ball, Salary cap, Out of a hat), Each episode (Survival pool, Prediction sheet, Confidence picks, Betting pool, Rotating
+   host), Other ways to play (Season predictions, Together vs the show, Secret Traitors, then Your own). By how often each is
+   played; the data lives in start-gallery/menu.js (TILE_GROUPS, FOLDS, MOVED), every base placed once (a unit case says so).
+   Saved games show as a fourth group when there are any. Sports keep their chips (they go by length already).
+2. **How long up front**, a segment between Say it and the tiles, preset by where the season is: the whole run while more than four
+   are left ("Whole season" before the second episode, else "To the finale"), "Last N" from four to two, the finale alone (said, no
+   control) in finale week; "Next 3" only while it differs. Every tile opens on it; a tile that can't run on it is dashed, "Needs
+   more episodes", and opens on its own length. The game's own How long gained "The next 3". A door that asked for the next episode
+   (Tonight's quick start) opens on it.
+3. **Ways to play it**: a tile's options as a radio list at the top of its screen (its own first; four, then "N more"); a tap swaps the
+   game for that recipe on the same run, with Undo ("Knockouts: the game is Guillotine now"). The recipe keeps its own name. Options
+   that don't play here are left out. Each option's name in its tile is FOLDS' (Guillotine is "Knockouts" in Fantasy league;
+   Auction is "An auction draft").
+4. **Find a game by name** (the old Every kind of game) lists the fourteen; its search finds the options too, each saying its tile
+   ("Knockouts · in Fantasy league") and opening as itself.
+5. **Call the finale early is a question's `early: N`** (asked once, closing at the finale): it locks as the episode N before the
+   finale starts (AnswerLogic.closesAt, never before the game's first), and the finale still settles it. Not a new `closes` value,
+   so everything that reads a finale call (its settling, Worth more early, opens late) carries on; with `opens`, its last must be
+   more than N. Its words: "Before the last three episodes: Who wins?", "Change your answers until the last three episodes start".
+   Start a game: a change in Twists (Call the finale early, a stepper 1 to 10, 2 by default) and a recipe folded into Season
+   predictions (winner and final three, early 2).
+6. **A finale call's lock is said in every rule:** "Change your answers until the finale starts" (it said "until it starts" for
+   Seal your winner, which stays open past the start). Recorded reads unchanged (scoring-shapes --diff: every read the same).
+7. **The late-season nudge** sits under Tonight's up-next card with two to four episodes left: "Short games · 3 episodes left. A
+   game for the final stretch? · Anyone who joins starts even", three starters (Call the finale early with its lock episode, a
+   Survival pool on the last N, the next episode's Prediction sheet), each opening Start a game on its game; "Not now" puts it away
+   for the season on that device. Quiet: no yellow (the strip's).
+Checks: the unit files (create-menu, gallery-howlong, question-early, question-opens, sports-through-playoffs), tsc, eslint on the
+touched files; check-start-a-game.js --browser passes through the gallery and the sheet's Start (its first view and How long steps
+rewritten for the tiles), then fails on the base screen's own moments and stretch line, which it expected open before this pass
+(BACKLOG 617). Frames: scripts/dev-test/gallery-pass-shots.js (first, howlong, ways, find, nudge, callearly).

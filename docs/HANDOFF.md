@@ -735,6 +735,14 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 46, 2026-12-21: the gallery pass and short games, parts 1 and 2** (efdf8846, 076b776d and the docs; release 2's first
+  step, BACKLOG 614; decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 617 what's left). Start a game's first
+  view is How long then fourteen tiles in three groups (start-gallery/menu.js TILE_GROUPS, FOLDS, MOVED; menu.tsx), the 35 options
+  as Ways to play it inside their tile (bold-sheet.tsx WaysToPlay), Find a game by name; Call the finale early, an engine change (a
+  finale call's `early: N`: schema.js, AnswerLogic.closesAt, describe.js, the gallery's change and recipe); the late-season nudge on
+  Tonight (tonight.tsx FinalStretch). tsc, eslint on the touched files, the unit files (3,315 of 3,317, then both fixed or known: the
+  local round trip as before; a playoffs test whose input now says it's a sport's), scoring-shapes --diff every read the same. Not yet
+  run: the step's keep-passing browser checks and golden/blind (the step's end runs them once). No migration.
   **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
   batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
   notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'
