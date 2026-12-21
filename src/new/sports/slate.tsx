@@ -77,6 +77,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const weekDone = games.length > 0 && games.every((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || !!w.final)); });
   const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn) && anyOpen;
   const [joining, setJoining] = useState(false);
+  // Who's playing, for someone who isn't: the picks' people, else (picks private until each game starts: none sent) the couch's own
+  // list of who's in it (the NBA live test: casey read "Nobody's playing yet" while alex and sam played).
+  const players = q.people.length ? q.people.map((p) => ({ id: p.userId ?? p.playerId, name: p.name })) : (joinable?.faces ?? []).map((f) => ({ id: f.userId, name: f.name }));
   const open = (g: QGame) => (inGame || canJoin) && !started(g) && !g.called;
 
   // Each game's result as you've seen it: a final you haven't seen is still to come (useGameScore's test, the strip's and Home's).
@@ -314,15 +317,15 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
           // Not playing (BACKLOG 552): who is, by face, and the way in as the page's one yellow while it takes players.
           <div data-slate-watcher className="flex items-center gap-3">
             <span className="flex flex-none -space-x-1">
-              {q.people.slice(0, 4).map((p) => (
-                <span key={p.playerId} className="rounded-[3px] ring-2 ring-background">
-                  <Avatar id={p.userId ?? p.playerId} name={p.name} size={26} />
+              {players.slice(0, 4).map((p) => (
+                <span key={p.id} className="rounded-[3px] ring-2 ring-background">
+                  <Avatar id={p.id} name={p.name} size={26} />
                 </span>
               ))}
             </span>
             <p className="min-w-0 flex-1 text-detail text-muted-foreground">
               <b className="block text-[17px] font-semibold leading-tight text-foreground">{weekDone ? `${weekLabel} is over` : "You’re not playing"}</b>
-              {playingWords(q.people.map((p) => first(p.name)), weekDone)}
+              {playingWords(players.map((p) => first(p.name)), weekDone)}
             </p>
             {canJoin && (
               <Btn tone="must" data-slate-join className="h-11 flex-none px-5" disabled={joining} onClick={() => void join()}>
