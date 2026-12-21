@@ -63,6 +63,10 @@ export interface DemoSeasonData {
   groups?: DemoGroup[];
   players: DemoPlayer[];
   castaways: DemoCastaway[];
+  /** The episode the tribes merge in, where a real season's is known (else about 45% of the way through). */
+  mergeEpisode?: number;
+  /** A real season's scored moments, by episode, in place of the generated filler (dev worlds on a real season). */
+  scoringEvents?: { episode: number; castawayKey: string; type: string }[];
 }
 
 const pid = (key: string) => `demo_p_${key}`;
@@ -93,6 +97,7 @@ const MERGED_TRIBE_KEY = "__merged";
 // invented bets/picks/events elsewhere in this file.
 function mergeEpisodeFor(data: DemoSeasonData): number | null {
   if (!data.groups || data.groups.length === 0) return null;
+  if (data.mergeEpisode) return data.mergeEpisode;
   return Math.max(2, Math.round(data.episodeCount * 0.45));
 }
 
@@ -377,6 +382,13 @@ function hashStr(s: string): number {
 // actually surface somewhere a viewer would look (Your Team, League Scoring).
 function addSyntheticScoringEvents(data: DemoSeasonData, ownership: { playerKey: string; castawayKeys: string[] }[], episodes: Episode[]) {
   const explicitTypes = formatFor(data.showId).events.filter((e) => !e.implied);
+  if (data.scoringEvents) {
+    const known = new Set(formatFor(data.showId).events.map((e) => e.id));
+    for (const ep of episodes)
+      for (const [i, e] of data.scoringEvents.filter((x) => x.episode === ep.number && known.has(x.type)).entries())
+        ep.scoringEvents.push({ id: `demo_sev_${ep.number}_${i}_${e.type}`, type: e.type, castawayId: cid(e.castawayKey) });
+    return;
+  }
   if (explicitTypes.length === 0) return;
   const ownedKeys = new Set(ownership.flatMap((o) => o.castawayKeys));
   for (const ep of episodes) {

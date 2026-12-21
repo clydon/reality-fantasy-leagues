@@ -445,12 +445,14 @@ async function predictGames(pool, made, leagues, through, ended) {
   return out;
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false, real = null, through: at = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
-  const through = THROUGH[state];
+  // `through` (the Tonight round's world, tonight-round-world.js): the state's shape with results through another episode; `real`:
+  // a real season's snapshot for new-fixture.js (its cast, boot order, moments and write-ups).
+  const through = at ?? THROUGH[state];
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
-  const made = await nf.up(pool, { art, episodes: 13, through, seen });
+  const made = await nf.up(pool, { art, episodes: 13, through, seen, real });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
   // W4 (lane 2): head to head, five of us (alex, riley, jordan, sam and a computer player, Ada): one sits out each week (a bye), the
   // top four in the playoffs at the season's end (Episodes 12 and 13). A Weekly Lineup made head to head as the engine writes it.
@@ -672,7 +674,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         await answer(w, n, right && out ? out.id : others[(n + k) % others.length].id);
       }
     }
-    if (THROUGH[state] < 13) for (const [k, w] of ["riley", "sam"].entries()) await answer(w, through + 1, still(through + 1)[k + 1].id);
+    if (through < 13) for (const [k, w] of ["riley", "sam"].entries()) await answer(w, through + 1, still(through + 1)[k + 1].id);
     // Its seats wear the couch's first names and faces, as every other witness's (real-pictures.js ran before it was made).
     await rp.load(pool, made.couchId);
   }
@@ -680,7 +682,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   const notes = [];
   if (predict && state !== "draft") {
     const before = new Set(Object.values(leagues));
-    notes.push(...(await predictGames(pool, made, leagues, through, THROUGH[state] >= 13)));
+    notes.push(...(await predictGames(pool, made, leagues, through, through >= 13)));
     for (const id of Object.values(leagues).filter((x) => !before.has(x)))
       await setState(pool, id, (s) => {
         if (state === "before") s.settings.startEpisode = through + 1;
@@ -692,7 +694,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (state === "end" || state === "archived") {
     const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W3]);
     const s = rows[0].state;
-    for (const [who, first] of [["alex", "Linnea"], ["riley", "Sharonda"]]) {
+    // On the real season, someone still in for the finale (the fixture's own pick left early).
+    for (const [who, first] of [["alex", real ? "Mike" : "Linnea"], ["riley", "Sharonda"]]) {
       const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
       const cid = s.castaways.find((c) => c.name.startsWith(`${first} `))?.id;
       if (pid && cid)
