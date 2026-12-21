@@ -484,7 +484,9 @@ test("a season won by weeks won says weeks: the row, this week's race on the wat
 test("a player's chip never cuts a surname: line 1 the surname alone, the number leading line 2, the team first to go (the main session, 2026-12-21)", () => {
   const { chipLines } = jiti("../src/lib/sports/game-glance.ts");
   // The NHL test's three-across: "Huts… #44" read as a cut name.
-  assert.deepEqual(chipLines("Hutson", "44", "D · WSH"), { name: "Hutson", long: false, second: "#44 · D · WSH" });
+  assert.deepEqual(chipLines("Hutson", "44", "D · WSH"), { name: "Hutson", long: false, second: "#44 · D" });
+  // Room to spare (a wider row): the team stays.
+  assert.equal(chipLines("Hutson", "44", "D · WSH", 16).second, "#44 · D · WSH");
   // Line 2 past its room: the team goes first, the number and position stay.
   assert.deepEqual(chipLines("Stromgren", "17", "LW · TOR", 12), { name: "Stromgren", long: true, second: "#17 · LW" });
   // A stat line keeps the number first ("#17 · 88 yds · 1st"); a pick with no number reads as before.

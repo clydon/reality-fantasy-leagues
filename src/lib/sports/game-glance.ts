@@ -782,7 +782,7 @@ export function listedAndRecord<T extends { r: { archived?: boolean } }>(every: 
  * long one ("long": 9 letters or more), and the number leading line 2 ahead of what's under it ("#44 · D · WSH", "#17 · 88 yds · 1st").
  * Past the line's room the team goes first (a 2-4 capital code: the face's colours and the header's marks carry it). Pure.
  */
-export function chipLines(name: string, number: string | null, second: string | null, room = 16): { name: string; long: boolean; second: string | null } {
+export function chipLines(name: string, number: string | null, second: string | null, room = 12): { name: string; long: boolean; second: string | null } {
   const parts = [number ? `#${number}` : null, ...(second ? second.split(" · ") : [])].filter((x): x is string => !!x);
   let line = parts;
   // The team is the last of "position · team" (a position is capitals too: "LW").
