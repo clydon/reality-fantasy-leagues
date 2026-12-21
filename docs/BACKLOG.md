@@ -63,6 +63,19 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**626. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane, numbered 623 until session 60 (release 1.1 took 623 on master),
+2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and
+last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
+Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
+story, C The board, D The season line, on Survivor 51 as it happened and Below Deck, with the Games tab taking every card. The
+round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
+couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
+trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
+plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
+headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
+"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
+strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
   The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
@@ -107,22 +120,9 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
   be modified") and src/lib/game/formats/format-timeline.js:22 (a `require()` in the engine's CommonJS). [S · whoever next touches them]
 [S · release 1.1's leftovers]
 
-**623. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane,
-2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and
-last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
-Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
-story, C The board, D The season line, on Survivor 51 as it happened and Below Deck, with the Games tab taking every card. The
-round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
-couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
-trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
-plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
-headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
-"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
-strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
-
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -195,7 +195,7 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     capitalized. Its frames read so; a fixture fix, not the row's.
   - A show whose games end at different episodes says "Ended Ep 6" only on the early ones; a band line for the Archive was the check's
     ask, not taken (the rows hold it).
-- **The Tonight round ran (session 55, BACKLOG 623) and the user picked A; Tonight's card cells leave this list** (they move to the
+- **The Tonight round ran (session 55, BACKLOG 626, then 623) and the user picked A; Tonight's card cells leave this list** (they move to the
   Games tab with the Tonight build). The list resumes: Home's hero rule (.session-loop/notes.md, 10:20 AM), then the game page's
   open cells, then the watch along's leftovers.
 - **Part 7 (1) done (session 56): Home's hero names the week under way** (decisions.md "Lane 7, part 7 (1)"; schedule.ts onNow; a
@@ -241,6 +241,26 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   - The Answers tab's finale says the finalists "went home" ("Mike and Jelly and Devin and Eric went home").
   - Long Game's season grid is thirteen columns of 0 (a once-asked game's grid; the grid is shared).
   - Named choices kept: rows by what they earned (not the game's question order); a solo player sees no card.
+- **Part 10 done (session 60): a lineup game's night on the watch along** (decisions.md "Lane 7, part 10"; 366 open to 352; the
+  watch along's chip and row 13 modules open to 11, its door 14 to 12). The row signs each starter and pins your bench; the door folds
+  the starters both have, compares the pairs that differ with a reason, opens a pair to its moments by sign with who else started
+  them, and lists everyone's bench (a game over: its season's). Left from it:
+  - **Head to head over (the checks' P0):** Rivals over before the finale says "Jordan won · you were 4th" (the playoffs' champion,
+    lifeWords' winners) while the door's ladder is the season table (Ada 1st, Alex 5th at 4–1–3 under "Won–lost–tied"). The row,
+    the ladder and its column must agree: order a finished head to head by its final (the champion first), or title the ladder by
+    what orders it. The part 5 leftover, now on a frame (l7p10-after/final-riley/door-W4-whole). Head to head's door end: M.
+  - Bench-left at the finale (chip and door, final): the witness's finale benches nobody (every lineup is its last three), so no
+    frame shows it; the design is mid-season's (P/M left).
+  - The opened pair is taller than the door's window at 390 (the critique's P1): the batch hid the repeated reason and tightened the
+    number column; stacking the two sides full width under the heads, or scrolling the pair's head under the sticky row, is left.
+  - "Only you started Mike" doesn't say among whom (the cold read): "of the 5" or the game's name; not taken.
+  - The bench table lists every seat; the critique asked for yours and the compared seat's first, then "Everyone's bench" (named
+    choice kept: the catalog's E is everyone's bench).
+  - The finale's kicker could say the stakes ("6 behind Jordan · Devin and Mike still to score": the critique).
+  - A finale with nobody on a bench says nothing; one line ("Nobody's on a bench tonight") was asked.
+  - Intent's "most from Ori, 9" (a face's season on the bench) needs seasonBench to sum by face; it says the episode that cost most.
+  - Pre-existing on the door, untouched: the Card's 12 px corner and the hand-typed 10.5 px "Early" tag; a hard-coded #121018 at
+    live-cards.tsx (the critique's detector); the cast rail's cut tags ("LEARNE…", "IMMUNI…") and names ("Sharo…").
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

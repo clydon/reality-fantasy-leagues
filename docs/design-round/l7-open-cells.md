@@ -5,15 +5,15 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
+Open: 352 cells (231 missing, 121 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
-| Bell + push | 32 |
-| Reveal's game slide | 19 |
+| Bell + push | 31 |
+| Reveal's game slide | 18 |
 | Home plate + strip | 25 |
-| Watch along: chip + row | 13 |
-| Watch along: its door | 14 |
+| Watch along: chip + row | 11 |
+| Watch along: its door | 11 |
 | Games sheet row | 18 |
 | Tonight's card | 28 |
 | Game page | 18 |
@@ -45,7 +45,6 @@ Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
 | Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M**, end **M** | Head-to-head league |
 | Prediction sheet | Your answers against the results (`answers`) | before **P**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
 | Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | mid **P**, final **P** |  |
-| Prediction sheet › Over or under | A line and where it stands (`live-line`) | mid **M** | Season predictions › The order they go |
 | Outlast | Your team (whole roster) (`team-roster`) | before **M**, final **P**, end **M** | Out of a hat; Secret Traitors |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
 | Best ball | Best ball (counted) (`best-ball`) | before **M**, final **P**, end **M** |  |
@@ -71,7 +70,6 @@ Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
 | Survival pool › Weekly goals | Objectives (`objectives`) | mid **M**, final **M**, end **M** |  |
 | Prediction sheet | Your answers against the results (`answers`) | mid **P**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
 | Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | final **P** |  |
-| Prediction sheet › Over or under | A line and where it stands (`live-line`) | mid **M** | Season predictions › The order they go |
 | Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
 | Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
@@ -113,9 +111,7 @@ Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
 
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | mid **P**, final **P**, end **M** | Head-to-head league |
-| Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
-| Fantasy league | Who else has them (`ownership`) | mid **M**, final **M** | Salary cap |
+| Fantasy league | Left on the bench (`bench-left`) | final **P** | Head-to-head league |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **P** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
 | Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **P**, final **P** |  |
@@ -131,10 +127,7 @@ Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
 
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | mid **M**, final **M**, end **M** | Head-to-head league |
-| Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
-| Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | mid **M**, final **M** |  |
-| Fantasy league | Who else has them (`ownership`) | mid **M**, final **M** | Salary cap |
+| Fantasy league | Left on the bench (`bench-left`) | final **M** | Head-to-head league |
 | Fantasy league | The finale card (`finale-card`) | final **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
 | Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | final **M** | Head-to-head league |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **M** |  |

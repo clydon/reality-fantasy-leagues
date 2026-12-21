@@ -737,6 +737,21 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 60, 2026-12-21: lane 7, part 10, a lineup game's night on the watch along** (BACKLOG 622; decisions.md "Lane 7, part
+  10"; Intent l7-p10-wa-intent.md (intent:articulate), PFD l7-p10-wa-pfd.md (solve), Impeccable shape l7-p10-wa-shape.md; the check
+  l7-p10-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p10-pfd-eval.md 49 before / 73 after, l7-p10-cold-read.md,
+  and one batch; story https://claude.ai/artifact/UknCqkVD6PSyV8mmaHqmvB; the grid version 19; the list 366 open to 352). Fantasy
+  league's and Head-to-head league's watch along: the row signs each starter ("+1 −0.5") and pins your bench in view (watch-overview.tsx
+  `pinned`); the door (live-cards.tsx Compare, BenchTonight, BenchSeason) folds the starters both have ("Both started"), compares the
+  pairs that differ with a reason, opens a pair to its moments by sign with who else started them, lists everyone's bench, and a game
+  over its season's. lib/game/lineup-night.ts (tests/lineup-night.test.js, 11 cases); live-games.ts sends each face's `moments` and an
+  over game's `door.bench`. BACKLOG's Tonight round renumbered 623 to 626 (release 1.1 holds 623). Shooter: `--scored` (Episode N's
+  real moments through Score it), `pair-W1..`, doors shot whole. Frames .ui-atlas/stories/game-types/l7p10-before|scored|after|batch/.
+  Passing: tsc; eslint on the touched files (each at HEAD's count or under); the unit files 3,465 of 3,467 (2 skipped, 0 failing). No
+  long checks: no scoring, rulebook or results read changed. No migration. The world is left up at mid on the real season with Ep 6's
+  moments scored (`up --state=<s> --pairwise --pools --predict --real`; a fresh `up` clears them). Next: head to head over (the
+  checks' P0: the row's champion against the ladder's season table), then the remaining game-page tiles (Outlast's group-slots and
+  events, Best ball and Confidence picks before the start).
   **Session 59, 2026-12-21: lane 7, part 9, a question game's season on its page** (BACKLOG 622; decisions.md "Lane 7, part 9";
   Intent l7-p9-page-intent.md (intent:wireframe), PFD l7-p9-page-pfd.md (solve), Impeccable shape l7-p9-page-shape.md; the check
   l7-p9-critique.md 19/32 (Nielsen; error prevention and recovery n/a; its design-review pass 21/36), l7-p9-pfd-eval.md 44 before / 67

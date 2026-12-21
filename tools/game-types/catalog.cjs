@@ -203,7 +203,7 @@ const MODULES = [
     F: 'Scores: everyone\'s bench line under their row; Standings: a season column of points left on the bench, and the best lineup each could have started',
     grandma: 'One line saying who sat out and scored.',
     lover: 'Bench cost for everyone over the season, the optimal lineup a week.',
-    s: V('--BBBB', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--BMM-', '--BMM-'),
+    s: V('--BBBB', '--MMM-', '--BPB-', '--BMB-', '--MMMM', '--MMM-', '--BMM-', '--BMM-'),
     notes: ['Yours is on Scores (league-page.tsx:1386); everyone\'s only in sheets (game-week.tsx:805, lineup-sheet.tsx:326); "Bench cost" in the person sheet; the "Left on your bench" award is filtered out (league-page.tsx:1334). BACKLOG 575 designs Scores\' everyone\'s bench.'],
   },
   {
@@ -274,7 +274,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats', 'dial:score.by=answers'],
     G: '"4.5 points · won immunity"', C: 'The points with their reason under a face', E: 'Each player\'s events or stat line with points ("2 TD · 84 yds")', F: 'Castaways / Players: the stat table',
     grandma: 'One reason in words.', lover: 'The full stat line, the scoring table.',
-    s: V('--BBBB', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--BB--'),
+    s: V('--BBBB', '--PP--', '--BB--', '--BB--', '------', '------', '--PP--', '--BB--'),
     notes: [`Lane 6 part 25 (S9, golf by place): the place that scored leads a player's line, said as one ("Cedar Ridge: 3rd · 18 BIR · 49 PAR", "Won · 21 BIR"; box-words.ts statWords, game-view.ts athleteLines keeps it), never "3 POS" after the birdies; the tournament by its tag; no position every player shares ("G"). How it plays says the place scores ("from each player's stats and where they finish") and lists its table.`],
   },
 
@@ -285,7 +285,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats'],
     G: 'On the lineup editor’s row: the last episode’s points split, "+4 · −1"', C: 'A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance', E: 'Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)', F: 'The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name',
     grandma: 'The sign and the number first: green plus, red minus.', lover: 'Every moment and its points, by episode, one tap down; for and against over the season.',
-    s: V('--BBBB', '--MM--', '------', '--MM--', '------', '------', '------', '--PP--'),
+    s: V('--BBBB', '--MM--', '------', '--BB--', '------', '------', '------', '--PP--'),
     notes: ['Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.'],
   },
 
@@ -434,7 +434,7 @@ const MODULES = [
     on: ['dial:get.own=exclusive', 'dial:get.own=shared', 'twist:only'],
     G: '"Only you have Jenna"', C: '—', E: '"Also on Riley\'s and Sam\'s teams"', F: 'Castaways\' holders ("Everyone", "+2 more"); Scores\' "Only Sam started Jenna"',
     grandma: 'Said only when it matters.', lover: 'Ownership rates.',
-    s: V('--BBBB', '--MM--', '--MM--', '--MM--', '------', '------', '------', '--BB--'),
+    s: V('--BBBB', '--MM--', '--BB--', '--BB--', '------', '------', '------', '--BB--'),
   },
   {
     id: 'extras', group: 'marks', name: 'Extras left (mulligan, buyback)',
@@ -871,6 +871,15 @@ const FRAMES = [
   { file: 'game-types-sports/p38-props-final/alex/door-propsBK.png', view: 'door', state: 'final', module: 'answers', game: `S2 the Prop sheet on Bills at Chiefs, final, shown (alex: the Chiefs, their QB, the under)`, say: `Sports frame: the chip "3rd · 1 behind Riley" (it said "Tied 2nd with Jordan" by the winner alone: moment-table.ts sheetShareAt counts all three), the row "KC Down 3" and "Under 47.5 · 51 in all" faded, "Mahomes #15 ✓ 223 yds · 1st"; the recap's card "Riley and Jordan tied for 1st · You: 3rd of 3".` },
   { file: 'game-types-sports/p38-over/riley/games.png', view: 'games', state: 'final', module: 'squares', game: 'S5 Squares on Bills at Chiefs beside its picks, final, shown (riley; redesign-map-world.js --squares --phase=over)', say: `B kept: the matchup's row on one line, "0 of 4 right · 2 to go · You won the half" (game-glance.ts matchupWords: a squares final beside picks says who won; its "· 1 point" read as the picks' and ran the row to two lines).` },
   { file: 'game-types-sports/p38-props-final/jordan/door-week@callBK.png', view: 'door', state: 'final', module: 'answers', game: `S2 the Prop sheet on Bills at Chiefs, final, shown (jordan)`, say: `Sports frame: the chip "Prop · Tied 1st", the recap's card "Top: you and Riley · Tied 1st".` },
+  // Lane 7 part 10 (l7-p10-wa-shape.md): a lineup game's night on the watch along, Survivor 51 Ep 6 and the finale as they happened, their real moments scored through Score it (game-types-shots.js --scored).
+  { file: 'game-types/l7p10-batch/mid-alex/chip-W1.png', view: 'wa', state: 'mid', module: 'bench-left', game: 'W1 Lineup League, Ep 6 under way (alex)', say: `The row: your starters signed ("+1"), your bench one cell pinned in view, "Bench +0.5" (muted: it never counts); ownership not on the row (A3).` },
+  { file: 'game-types/l7p10-batch/mid-riley/pair-W4.png', view: 'wa', state: 'mid', module: 'point-why', game: 'W4 Rivals vs Ada, Ep 6 under way (riley)', say: `The row: Mike "+1 −0.5" (won immunity, sat out), the plus in the ink, the minus muted; the why is the door's.` },
+  { file: 'game-types/l7p10-batch/mid-alex/door-W1-whole.png', view: 'door', state: 'mid', module: 'bench-left', game: 'W1 Lineup League, Ep 6 under way (alex)', say: `The door: "Both started Brady +1 · Danny +1", the one pair that differs (Maggie +1 "Immunity" | Sharonda +0.5 "+1 · −0.5 · Went on a journey · Sat out a challenge"), then "Bench" a row a seat with its signed sum.` },
+  { file: 'game-types/l7p10-batch/mid-riley/pair-W4.png', view: 'door', state: 'mid', module: 'player-scoring', game: 'W4 Rivals vs Ada, a pair opened (riley)', say: `Each side's moments, number first, for / nothing / against; "Only you started Mike"; "Only Ada started Ori · on your bench"; the card a link.` },
+  { file: 'game-types/l7p10-after/final-alex/chip-W1.png', view: 'wa', state: 'final', module: 'point-why', game: 'W1 Lineup League, the finale under way (alex)', say: `"Finale · 6 points behind Jordan", Jelly "+0.5", Mike and Devin "0"; nobody on the bench at the finale, so no bench cell.` },
+  { file: 'game-types/l7p10-after/final-alex/door-W1-whole.png', view: 'door', state: 'final', module: 'point-why', game: 'W1 Lineup League, the finale under way (alex)', say: `"Both started Jelly +0.5 · Mike 0", Devin 0 "Nothing yet" against Sharonda +1.5 "Reward".` },
+  { file: 'game-types/l7p10-after/final-alex/pair-W1.png', view: 'door', state: 'final', module: 'ownership', game: 'W1 Lineup League, the finale, a pair opened (alex)', say: `"Only you started Devin"; Sharonda "+1.5 Won the Reward challenge" (before the batch: the cell repeated "Nothing yet" over the moments; the batch hides the reason line once open).` },
+  { file: 'game-types/l7p10-after/final-riley/door-W4-whole.png', view: 'door', state: 'end', module: 'bench-left', game: 'W4 Rivals, over before the finale (riley)', say: `"Bench this season" (then titled "On the bench this season"): a row a seat, "Most in Ep 3: Ori +2.5", the season's signed sum. Left: the ladder disagrees with "Jordan won" (head to head's end, BACKLOG 622).` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

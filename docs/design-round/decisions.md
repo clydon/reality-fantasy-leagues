@@ -4991,6 +4991,47 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 10: a lineup game's night on the watch along (the redesign lane, session 60; BACKLOG 622)
+
+The watch along's leftovers (parts 4 and 5), the slice that closes the most cells with one design: Fantasy league's and Head-to-head
+league's row and door while an episode plays, for bench-left, point-why, player-scoring and ownership (16 open cells; 14 closed, the
+finale's bench left). Intent l7-p10-wa-intent.md (intent:articulate), PFD l7-p10-wa-pfd.md (solve), Impeccable shape
+l7-p10-wa-shape.md (A1 to A12); the check l7-p10-critique.md (22/32, Nielsen; error prevention and recovery n/a), l7-p10-pfd-eval.md
+(49 before, 73 after), l7-p10-cold-read.md, then one batch. Story https://claude.ai/artifact/UknCqkVD6PSyV8mmaHqmvB; the grid version
+19 (366 open to 352). The frames are Survivor 51 as it happened with tonight's real moments: game-types-shots.js `--scored` scores
+Episode N's real moments through Score it before your clock's 14:00 (journeys, advantages, a reward, the immunity a tribe or one person
+won, who sat out; never a vote). New view `pair-W1..` (the door with its first differing pair opened); doors are shot whole.
+
+- **Why:** the row gave each starter's points with no reason and put your bench off the edge at 390 ("BENC…"); the door compared two
+  lineups pair by pair, so starters both of you had took two rows of three, its one reason hid a minus (Mike "0.5 · Immunity" was +1
+  and −0.5), and nothing said who else started someone or what anyone's bench scored.
+- **The row (A1, A2):** each starter's night signed, no words ("+1", a mixed night "+1 −0.5", the minus muted); your bench one cell
+  pinned outside the strip's scroller, "Bench" over its signed sum, always muted (the cold read: in the ink it read as points earned),
+  opening the door at the bench. The held height stays 52 px (the main session's ruling on PFD's open question: the chat is the watch
+  along's focus, the user's words). Ownership isn't on the row (A3); a game over keeps part 5's end line alone (A4, named choice C1).
+- **The door (A5 to A10):** the totals signed (head to head's at the lead size); **Both started** folds the starters both lineups have
+  into one quiet line (each face opens its moments; "Same lineup as Jordan tonight" when all are shared); only the pairs that differ,
+  each with its reason (a moment that scored for them by its segment, "Immunity"; one that cost them in its own words, since a
+  segment holds its costs too and "Immunity" on a minus read as losing it; a mixed night leads with its split, "+1 · −0.5 · Went on a
+  journey · Sat out a challenge"); a tap opens the pair to each side's moments, number first, for / nothing / against, then who else
+  started them ("Only you started Mike", "Also started by Riley and Sam", nothing past half the couch) with the bench swing ("Only Ada
+  started Ori · on your bench"), then the card as a link; **Bench**, a row a seat in the ladder's order (head to head the two), its
+  faces that scored then the rest, the signed sum; a lineup game over, **Bench this season** ("Most in Ep 3: Ori +2.5", the season's
+  sum; live-games.ts `door.bench`). Compare's label "Compare tonight with"; six seats' chips keep whole names and scroll under a fade.
+- **Universal, not curated:** Intent's table of short words for Survivor's moments wasn't taken; a reason is the moment's segment or
+  its own words, from the rulebook.
+- **The reader:** src/lib/game/lineup-night.ts (splitOf, whyOf, reasonsOf, splitWords, benchLeft with `net`, holdersOf, onlyYours,
+  compareOf, seasonBench), tests/lineup-night.test.js (11 cases); the server sends each face's moments (`moments`, with its event type).
+- **Named choices kept:** the bench's number is its signed sum (C2); everyone's bench in the door, not yours and the compared seat's
+  first (the critique's ask); ownership only in an opened pair.
+- **Left (BACKLOG 622):** head to head over contradicts itself (the champion in the row, the season table in the ladder: the checks'
+  P0, part 5's leftover, now framed); the finale's bench (nobody's benched in the witness); the opened pair taller than the door's
+  window; ownership's scope ("of the 5"); the finale's stakes in the kicker.
+
+Checks: tsc; eslint on the touched files (each at HEAD's count or under: live-cards 4 to 3); the unit files 3,465 of 3,467 (2 skipped,
+0 failing); no scoring, rulebook or results read changed (a display reader, the live picture's extra fields), so no long checks and
+scoring-shapes is unaffected.
+
 ## 2026-12-21 · Lane 7, part 9: a question game's season on its page (the redesign lane, session 59; BACKLOG 622)
 
 The game page's open cells for the next tile, Prediction sheet, and the question games beside it: W8 Called It (who goes home, who

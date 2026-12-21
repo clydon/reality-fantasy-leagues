@@ -181,7 +181,7 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 - **F:** Scores: everyone's bench line under their row; Standings: a season column of points left on the bench, and the best lineup each could have started
 - **Grandma:** One line saying who sat out and scored. **Data lover:** Bench cost for everyone over the season, the optimal lineup a week.
 - **Turned on by:** `dial:count=start`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MMM-`; Watch along: chip + row `--PPM-`; Watch along: its door `--MMM-`; Games sheet row `--MMMM`; Home plate + strip `--MMM-`; Bell + push `--BMM-`; Reveal's game slide `--BMM-`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MMM-`; Watch along: chip + row `--BPB-`; Watch along: its door `--BMB-`; Games sheet row `--MMMM`; Home plate + strip `--MMM-`; Bell + push `--BMM-`; Reveal's game slide `--BMM-`
 - Yours is on Scores (league-page.tsx:1386); everyone's only in sheets (game-week.tsx:805, lineup-sheet.tsx:326); "Bench cost" in the person sheet; the "Left on your bench" award is filtered out (league-page.tsx:1334). BACKLOG 575 designs Scores' everyone's bench.
 
 ### Best ball (counted) (`best-ball`)
@@ -272,7 +272,7 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 - **F:** Castaways / Players: the stat table
 - **Grandma:** One reason in words. **Data lover:** The full stat line, the scoring table.
 - **Turned on by:** `dial:score.by=moments`, `dial:score.by=stats`, `dial:score.by=answers`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--PP--`; Watch along: chip + row `--PP--`; Watch along: its door `--PP--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `--PP--`; Reveal's game slide `--BB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--PP--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `--PP--`; Reveal's game slide `--BB--`
 - Lane 6 part 25 (S9, golf by place): the place that scored leads a player's line, said as one ("Cedar Ridge: 3rd · 18 BIR · 49 PAR", "Won · 21 BIR"; box-words.ts statWords, game-view.ts athleteLines keeps it), never "3 POS" after the birdies; the tournament by its tag; no position every player shares ("G"). How it plays says the place scores ("from each player's stats and where they finish") and lists its table.
 
 ### A player's scoring (for, neutral, against) (`player-scoring`)
@@ -283,7 +283,7 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 - **F:** The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name
 - **Grandma:** The sign and the number first: green plus, red minus. **Data lover:** Every moment and its points, by episode, one tap down; for and against over the season.
 - **Turned on by:** `dial:score.by=moments`, `dial:score.by=stats`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `------`; Watch along: its door `--MM--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--PP--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `------`; Watch along: its door `--BB--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--PP--`
 - Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.
 
 ## What you answer
@@ -493,7 +493,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** Castaways' holders ("Everyone", "+2 more"); Scores' "Only Sam started Jenna"
 - **Grandma:** Said only when it matters. **Data lover:** Ownership rates.
 - **Turned on by:** `dial:get.own=exclusive`, `dial:get.own=shared`, `twist:only`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--BB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--BB--`
 
 ### Extras left (mulligan, buyback) (`extras`)
 
@@ -611,8 +611,8 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 |---|---|---|---|---|---|---|
 | Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 38 / 5 / 0 / 0 | 32 / 7 / 0 / 5 | 31 / 6 / 0 / 6 | 21 / 7 / 0 / 15 |
 | Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 22 / 5 / 2 / 11 | 15 / 10 / 2 / 14 | 4 / 9 / 0 / 5 | — |
-| Watch along: chip + row | 10 / 0 / 0 / 6 | — | 25 / 4 / 0 / 8 | 23 / 5 / 0 / 10 | 11 / 0 / 0 / 5 | — |
-| Watch along: its door | 10 / 0 / 0 / 6 | — | 27 / 3 / 0 / 8 | 23 / 4 / 0 / 12 | 10 / 0 / 0 / 6 | — |
+| Watch along: chip + row | 10 / 0 / 0 / 6 | — | 28 / 2 / 0 / 7 | 25 / 4 / 0 / 9 | 12 / 0 / 0 / 4 | — |
+| Watch along: its door | 10 / 0 / 0 / 6 | — | 31 / 2 / 0 / 5 | 26 / 3 / 0 / 10 | 11 / 0 / 0 / 5 | — |
 | Games sheet row | 14 / 2 / 0 / 6 | 2 / 0 / 0 / 1 | 27 / 2 / 0 / 5 | 17 / 10 / 0 / 8 | 18 / 2 / 0 / 4 | 16 / 3 / 0 / 5 |
 | Home plate + strip | 11 / 0 / 0 / 11 | 2 / 0 / 0 / 1 | 14 / 12 / 0 / 11 | 13 / 11 / 0 / 14 | 8 / 2 / 0 / 12 | — |
 | Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 22 / 6 / 0 / 7 | 12 / 8 / 0 / 16 | 2 / 2 / 0 / 18 | — |

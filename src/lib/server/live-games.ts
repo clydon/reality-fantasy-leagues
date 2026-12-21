@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
-import { tableOf, type TableRow } from "@/lib/game/game-view";
+import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
+import { seasonBench } from "@/lib/game/lineup-night";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { cutSide, firstNightWords, leadOf, leadWords, lifeWords, matchOf, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
@@ -58,6 +59,9 @@ export interface LiveDoor {
   teams?: { id: string; place: number; points: number; you: boolean; seats: string[] }[] | null;
   /** One line under the card's head (lane 7 part 5): a rule the ladder can't show ("Plus a tribe slot · yours: Toka"). */
   note?: string | null;
+  /** A lineup game over before tonight (lane 7 part 10, bench-left at the end): each seat's season on the bench, in the ladder's order
+   *  (lib/game/lineup-night.ts seasonBench: what scored there that didn't count, and the episode it cost most). */
+  bench?: { playerId: string; points: number; most: { episode: number; points: number; faces: { name: string; points: number }[] } | null }[] | null;
   /** The server's own: each row's extras for the door (never sent). */
   row?: (r: TableRow) => Pick<LiveGameRow, "shown" | "out" | "side">;
 }
@@ -69,6 +73,9 @@ export interface LiveGameFace {
   sub: string;
   /** What scored most for them tonight (its event id): the card names it by its segment ("Reward"). */
   event?: string;
+  /** Lane 7 part 10 (a lineup's night on the watch along): every moment that counted for them tonight, in the show's words, with its
+   *  points from the game's own table (0 too), so the door can split it for, none and against (lib/game/lineup-night.ts). */
+  moments?: { label: string; points: number; type?: string }[];
 }
 
 /**
@@ -187,7 +194,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
         const b = teamEpisodeBreakdown(draft, ep.id, r.playerId);
         const face = (l: (typeof b.started)[number]) => {
           const why = [...l.items].filter((i) => i.points !== 0).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))[0];
-          return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}) };
+          return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}), moments: l.items.map((i) => ({ label: i.label, points: i.points, ...(i.type ? { type: i.type } : {}) })) };
         };
         return { playerId: r.playerId, total: b.total, faces: b.started.map(face), bench: b.benched.map(face) };
       }),
@@ -511,6 +518,11 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // A game over before tonight (a short game; lane 7 part 5) has no tonight: no picks, answers or calls, only how it ended (co-op
     // keeps the couch's hearts with its result).
     const over = life?.state === "end";
+    // A lineup game over (lane 7 part 10): the season's bench for each seat, for the door (its tonight is gone).
+    if (over && StateLogic.piecesOf(view).hasActiveRoster) {
+      const nameOf = (id: string) => view.castaways.find((c) => c.id === id)?.name ?? "";
+      door.bench = season.map((r) => ({ playerId: r.playerId, ...seasonBench(weeksOf(view, r.playerId).map((w) => ({ episode: w.episode, bench: w.bench.map((b) => ({ name: nameOf(b.id), points: b.points })) }))) }));
+    }
     const pictured: LiveGamePicture | null = over ? (picture?.kind === "picks" && picture.coop ? { ...picture, coop: { ...picture.coop, result: coop?.result ?? null }, picks: [] } : null) : picture;
     const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total, ...doorRow(extras?.(r)) });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),

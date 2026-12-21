@@ -8,6 +8,8 @@ import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, 
 import { FoldMark, gameMark } from "../ui/fold";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
+import { signed } from "@/lib/game/glance";
+import { benchLeft, splitOf } from "@/lib/game/lineup-night";
 import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, openSheet } from "./questions";
@@ -644,6 +646,8 @@ export function YoursRow({
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
+  /** Pinned at the row's end, outside the people's scroller (lane 7 part 10, A2: a lineup's bench cell, always in view). */
+  let pinned: React.ReactNode = null;
   const [sips] = useSips();
   // Lane 5 (C34): a game of questions reads its sheet for tonight, as its page does.
   const sheetOn = !calls && !!night && game?.picture?.kind === "sheet";
@@ -729,34 +733,52 @@ export function YoursRow({
         const i = sc.cast.findIndex((c) => c.name === name);
         return i < 0 ? 999 : i;
       };
-      people = [...(mine?.faces ?? [])].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
-        <Person
-          key={f.name}
-          name={f.name}
-          sc={sc}
-          second={<b className={`type-num text-detail font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
-          onOpen={() => onFace(f.name)}
-          label={`${f.name}, your starter, ${num(f.points)} points tonight. Opens their page.`}
-        />
-      ));
-      if (mine?.bench.length)
-        people.push(
-          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 type-label text-muted-foreground">
-            Bench
-          </span>,
-          ...[...mine.bench].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
-            <span key={`b:${f.name}`} className="opacity-60">
-              <Person
-                name={f.name}
-                sc={sc}
-                tone="gone"
-                second={<b className="type-num text-detail font-normal text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
-                onOpen={() => onFace(f.name)}
-                label={`${f.name}, on your bench, ${num(f.points)} points tonight. Opens their page.`}
-              />
-            </span>
-          ))
+      // Each starter's night in numbers, signed (l7-p10-wa-shape.md A1): a mixed night shows each sign's part, the plus in the ink, the
+      // minus muted ("+1 −0.5"); the why is the door's.
+      people = [...(mine?.faces ?? [])].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => {
+        const s = splitOf(f.moments);
+        const mixed = s.up > 0 && s.down < 0;
+        return (
+          <Person
+            key={f.name}
+            name={f.name}
+            sc={sc}
+            second={
+              mixed ? (
+                <span className="flex gap-1">
+                  <b className="type-num text-detail">{signed(s.up)}</b>
+                  <b className="type-num text-detail text-muted-foreground">{signed(s.down)}</b>
+                </span>
+              ) : (
+                <b className={`type-num text-detail ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</b>
+              )
+            }
+            onOpen={() => onFace(f.name)}
+            label={`${f.name}, your starter, ${signed(f.points)} tonight${mixed ? `: ${signed(s.up)} and ${signed(s.down)}` : ""}. Opens their page.`}
+          />
         );
+      });
+      // Your bench, one cell pinned in view (A2): its signed sum (A11); a tap opens the door at "On the bench tonight".
+      if (mine?.bench.length) {
+        const b = benchLeft(mine);
+        const said = [...b.faces.map((f) => `${f.name} ${signed(f.points)}`), ...b.rest.map((x) => `${x} 0`)].join(", ");
+        pinned = (
+          <button
+            type="button"
+            data-wa-bench={game.leagueId}
+            aria-label={`Your bench: ${said}. Opens ${game.name}.`}
+            onClick={() => {
+              onDoor();
+              setTimeout(() => document.querySelector(`[data-game-card="${game.leagueId}"] [data-bench-tonight]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 450);
+            }}
+            className="nd-press my-auto flex h-11 flex-none flex-col items-start justify-center border-l border-border pl-2 pr-1"
+          >
+            <span className="type-label text-muted-foreground">Bench</span>
+            {/* Always muted (the cold read: in the ink it read as points you'd earned; a bench never counts). */}
+            <b className="type-num text-num-row text-muted-foreground">{signed(b.net)}</b>
+          </button>
+        );
+      }
     } else if (sc && me && pic?.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       const best = mine?.best ?? null;
@@ -868,11 +890,12 @@ export function YoursRow({
           <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
         </small>
         {people.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className={`-mb-1.5 -mt-0.5 flex min-w-0 ${pinned ? "gap-1.5" : "gap-2"} overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} style={pinned && people.length <= 3 ? undefined : { maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {people}
           </div>
         )}
       </div>
+      {pinned}
       <button type="button" data-wa-door={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
