@@ -5,7 +5,7 @@ import { useOnce } from "./night-once";
 import { EpisodeGames } from "./game-week";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
@@ -642,6 +642,9 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
   const theirs = t?.couch ?? [];
   const playedTrivia = !!t?.played;
   const last = t?.last?.questions.length ? t.last : null;
+  // Once this week's is played, last week's lists only what this week didn't ask again (a season airing can ask who left first each
+  // week): the same question twice reads as one quiz shown twice (the step's check, PFD 1).
+  const lastAsked = last ? last.questions.filter((q) => !(playedTrivia && t!.questions.some((x) => x.id === q.id))) : [];
   const tally = t?.tally ?? null;
   // Trivia is always on (the gallery pass, part 4): the row shows whenever the round has questions, or there's a round to read back.
   const hasTrivia = !!t && (t.questions.length > 0 || !!last || !!tally);
@@ -657,7 +660,7 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
   const triviaWords = playedTrivia
     ? `You got ${t!.played!.score} of ${t!.played!.of}${best ? ` · ${first(best.name)} ${best.score}` : ""}`
     : canPlay
-      ? `${t!.questions.length} ${t!.questions.length === 1 ? "question" : "questions"}${best ? ` · ${first(best.name)} got ${best.score}` : ""}`
+      ? `${t!.questions.length} ${t!.questions.length === 1 ? "question" : "questions"} to play${best ? ` · ${first(best.name)} got ${best.score}` : ""}`
       : last
         ? `Last time you got ${last.score} of ${last.of}`
         : null;
@@ -684,13 +687,20 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
             </b>
             {q.got.length > 0 && (
               <span className="flex flex-none items-center gap-1" aria-label={`Also right: ${q.got.map((x) => first(x.name)).join(", ")}`}>
+                <Check className="size-3.5 text-good" aria-hidden />
                 {q.got.slice(0, 4).map((x) => (
                   <Avatar key={x.userId} id={x.userId} name={x.name} size={20} />
                 ))}
               </span>
             )}
           </p>
-          {!q.right && <small className="mt-0.5 block text-detail text-muted-foreground">{q.yours ? `You said ${q.yours}` : "You skipped it"}</small>}
+          {/* A miss said in words, never red (a quiz, not a failure): the bold name is the right answer, this line is yours. */}
+          {!q.right && (
+            <small className="mt-0.5 flex items-center gap-1 text-detail text-muted-foreground">
+              <X className="size-3.5 flex-none" aria-hidden />
+              {q.yours ? `Not your answer: you said ${q.yours}` : "You skipped it"}
+            </small>
+          )}
         </li>
       ))}
     </ol>
@@ -781,17 +791,18 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
           )}
           {last && (
             <section data-trivia-last>
-              {label(last.episode ? `${epName(show.words, last.episode, "tag")}'s answers` : "Last week's answers")}
-              <p className="mb-2.5 text-body-small" data-trivia-last-score>
+              {label(lastAsked.length ? (last.episode ? `${epName(show.words, last.episode, "tag")}'s answers` : "Last week's answers") : last.episode ? `${epName(show.words, last.episode, "tag")}'s round` : "Last week")}
+              <p className={`text-body-small ${lastAsked.length ? "mb-2.5" : ""}`} data-trivia-last-score>
                 <b className="font-semibold">
                   You got {last.score} of {last.of}
                 </b>
                 {last.couch.length > 0 && <span className="text-muted-foreground"> · {last.couch.map((p) => `${first(p.name)} ${p.score}`).join(" · ")}</span>}
               </p>
-              {answers(
-                last.questions.map((q) => ({ ...q, got: couchOf(q.couch) })),
-                "data-trivia-last-question"
-              )}
+              {lastAsked.length > 0 &&
+                answers(
+                  lastAsked.map((q) => ({ ...q, got: couchOf(q.couch) })),
+                  "data-trivia-last-question"
+                )}
             </section>
           )}
           {tally && (

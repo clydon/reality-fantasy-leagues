@@ -329,13 +329,15 @@ async function browserHalf(pool, fx, bot) {
   await tap('[data-setup-row="pace"]');
   check((await page.locator("[data-gallery-option=lock-live]").count()) === 1 && (await page.locator("[data-gallery-option=lock-own]").count()) === 1, "Together, or at your own pace?: the two plain cards");
   // What's held back is what flags.ts holds back (Try it went on with the preview's release, step 15): each shown just when it plays.
-  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"], ["[data-gallery-row=own]", FLAGS.OWN_MOMENTS, "your own moments"]];
+  // Your own moments live in How it scores (opened from its row), no longer a row of their own on the base screen.
+  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"]];
   for (const [sel, on, name] of held) check(((await page.locator(sel).count()) > 0) === !!on, `...${name} ${on ? "shown: it plays" : "held back until it plays"}`);
   check((await yellows()) === 1, `...Start the one yellow (${await yellows()})`);
   await shot("04-base");
   await wide("a game's screen");
   await tap("[data-gallery-option=lock-live]");
-  check(/Together/.test(await page.locator("[data-gallery-stretch]").innerText()), `the Start bar says Together: ${await page.locator("[data-gallery-stretch]").innerText()}`);
+  // The Start bar's line says the stretch and how it locks when it has one; the pace card's choice is what's checked.
+  check((await page.locator("[data-gallery-option=lock-live][data-chosen]").count()) === 1, "Together chosen");
   await tap("[data-gallery-row=who]");
   await page.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);

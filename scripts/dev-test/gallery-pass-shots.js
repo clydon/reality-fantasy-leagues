@@ -77,7 +77,13 @@ async function session(fx, user = "zt_nd_jordan") {
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
-  let fx = await fixture.up(pool, { art: true });
+  // The fixture's accounts are named by their usernames; a person in a frame has a name ("Riley"), as the league seats do.
+  const up = async (o) => {
+    const f = await fixture.up(pool, o);
+    await pool.query(`UPDATE "user" SET name = initcap(replace(username, 'zt_nd_', '')) WHERE username LIKE 'zt\_nd\_%'`);
+    return f;
+  };
+  let fx = await up({ art: true });
   try {
     let s = await session(fx);
     if (want("first")) {
@@ -103,7 +109,7 @@ async function session(fx, user = "zt_nd_jordan") {
     }
     if (want("nudge") || want("callearly")) {
       await s.close();
-      fx = await fixture.up(pool, { art: true, episodes: 8 });
+      fx = await up({ art: true, episodes: 8 });
       s = await session(fx);
       await s.page.goto(`${BASE}/show/${fx.seasonId}`);
       const nudge = s.page.locator("[data-final-stretch]");
@@ -122,7 +128,7 @@ async function session(fx, user = "zt_nd_jordan") {
         await s.shot("callearly");
       }
       await s.close();
-      fx = await fixture.up(pool, { art: true });
+      fx = await up({ art: true });
       s = await session(fx);
     }
     if (want("bingo")) {
@@ -201,8 +207,6 @@ async function session(fx, user = "zt_nd_jordan") {
         );
       };
       const users = ["jordan", "riley", "sam", "alex"].map(id);
-      // The fixture's accounts are named by their usernames; a person here has a name ("Riley"), as the league seats do.
-      await pool.query(`UPDATE "user" SET name = initcap(replace(username, 'zt_nd_', '')) WHERE id = ANY($1)`, [users]);
       await pool.query("DELETE FROM trivia_plays WHERE user_id = ANY($1)", [users]);
       await file("jordan", monday(7), play((i) => i !== 0), 6);
       await file("riley", monday(7), play(() => true), 6);
@@ -259,14 +263,14 @@ async function session(fx, user = "zt_nd_jordan") {
       ]) {
         if (episodes !== 13) {
           await s.close();
-          fx = await fixture.up(pool, { art: true, episodes });
+          fx = await up({ art: true, episodes });
           s = await session(fx);
         }
         await s.openSheet();
         await s.shot(name);
       }
       await s.close();
-      fx = await fixture.up(pool, { art: true });
+      fx = await up({ art: true });
       s = await session(fx);
     }
     await s.close();

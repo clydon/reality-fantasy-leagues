@@ -18,6 +18,10 @@ export function everyCount(o: Pick<MenuOpts, "bases" | "state">): number;
 export const TILE_GROUPS: { id: string; name: string; tiles: string[] }[];
 export const TILES: string[];
 export const FOLDS: Record<string, { into: string; as: string }>;
+/** A tile's one plain line on the first view. */
+export const TILE_LINES: Record<string, string>;
+/** The name a game made from an option carries (its option's, less a leading "A"/"An"); null for a base that isn't one. */
+export function wayName(id: string): string | null;
 export const MOVED: Record<string, "watch" | "tonight" | "dropped">;
 export function tileGroups(o: Pick<MenuOpts, "bases" | "state">): { id: string; name: string; bases: Base[] }[];
 export function foldsOf(tileId: string, o: Pick<MenuOpts, "bases" | "state">): { base: Base; as: string }[];

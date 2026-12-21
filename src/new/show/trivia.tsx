@@ -71,7 +71,11 @@ function seasonLine(people: NonNullable<TriviaRound["tally"]>["people"]): string
   if (!you) return `This season: ${top.name} leads with ${top.right} right`;
   const mine = `This season: you ${you.right} of ${you.of} right`;
   if (people.length < 2) return mine;
-  return top.you ? `${mine}, the most on the couch` : `${mine} · ${top.name} leads with ${top.right}`;
+  if (top.you || top.right === you.right) {
+    const level = people.filter((p) => !p.you && p.right === you.right);
+    return level.length ? `${mine}, level with ${level[0].name} at the top` : `${mine}, the most on the couch`;
+  }
+  return `${mine} · ${top.name} leads with ${top.right}`;
 }
 
 function TriviaSheet({ target, onOpenChange }: { target: TriviaTarget | null; onOpenChange: (open: boolean) => void }) {
@@ -134,7 +138,7 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
     return (
       <div data-trivia-sheet data-trivia-done className="pb-2">
         <div className="nd-beat py-2 text-center">
-          <b data-trivia-score className="type-num block text-[96px] leading-none text-chyron-line">
+          <b data-trivia-score className="type-num block text-[96px] leading-none">
             {score}/{of}
           </b>
           <p className="mt-1.5 text-[17px] font-semibold" data-trivia-against>

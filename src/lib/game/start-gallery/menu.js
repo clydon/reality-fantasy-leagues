@@ -47,39 +47,41 @@ const TILES = TILE_GROUPS.flatMap((g) => g.tiles);
 
 /** The 35 that became options (G3): each one's tile, and its name there. Its recipe is its own base's spec, unchanged, so typing it
  *  still makes it and a tap in its tile's Ways to play it makes the same game. */
+// One name end to end (the step's check, the main session's note 1): an option's name is the game's name once it's chosen, so each
+// reads as a game's name too ("Knockouts", "No repeats"), never only as a setting ("Never the same one twice").
 const FOLDS = {
   auction: { into: 'fantasy', as: 'An auction draft' },
   guillotine: { into: 'fantasy', as: 'Knockouts' },
   keeper: { into: 'fantasy', as: 'Keepers' },
-  teams: { into: 'fantasy', as: 'In teams' },
+  teams: { into: 'fantasy', as: 'Team battle' },
   race: { into: 'fantasy', as: 'Race to a target' },
   twovone: { into: 'fantasy', as: 'Two against one' },
   minis: { into: 'fantasy', as: 'A season of mini-games' },
   halves: { into: 'fantasy', as: 'Two halves' },
   redraft: { into: 'fantasy', as: 'A redraft on a shake-up' },
-  twoshows: { into: 'fantasy', as: 'Then another show' },
+  twoshows: { into: 'fantasy', as: 'Two shows' },
   market: { into: 'cap', as: 'Buy and sell' },
-  reverse: { into: 'outlast', as: 'Reverse' },
+  reverse: { into: 'outlast', as: 'Reverse draft' },
   spread: { into: 'outlast', as: 'One from each' },
-  onemoment: { into: 'outlast', as: 'Only one moment scores' },
-  bounty: { into: 'outlast', as: 'Bounties on the vote' },
-  lives: { into: 'pool', as: 'Lives' },
-  norepeat: { into: 'pool', as: 'Never the same one twice' },
-  picks: { into: 'pool', as: 'Score their points' },
-  objectives: { into: 'pool', as: "The week's goals" },
-  h2hpicks: { into: 'pool', as: 'Head to head' },
+  onemoment: { into: 'outlast', as: 'One moment only' },
+  bounty: { into: 'outlast', as: 'Bounties' },
+  lives: { into: 'pool', as: 'Last one standing' },
+  norepeat: { into: 'pool', as: 'No repeats' },
+  picks: { into: 'pool', as: 'Picks for points' },
+  objectives: { into: 'pool', as: 'Weekly goals' },
+  h2hpicks: { into: 'pool', as: 'Head-to-head picks' },
   calls: { into: 'sheet', as: "The show's calls" },
   overunder: { into: 'sheet', as: 'Over or under' },
   majority: { into: 'sheet', as: 'Match the majority' },
-  solo: { into: 'sheet', as: 'Just me' },
+  solo: { into: 'sheet', as: 'Solo predictions' },
   beatbot: { into: 'sheet', as: 'Beat the bot' },
   bootorder: { into: 'seasonpred', as: 'The order they go' },
   most: { into: 'seasonpred', as: 'Who does it most' },
   pairs: { into: 'seasonpred', as: 'Who outlasts whom' },
   split: { into: 'seasonpred', as: 'The final vote' },
-  seal: { into: 'seasonpred', as: 'Worth more early' },
+  seal: { into: 'seasonpred', as: 'Seal your winner' },
   callearly: { into: 'seasonpred', as: 'Call the finale early' },
-  props: { into: 'bank', as: 'A new sheet each week' },
+  props: { into: 'bank', as: 'Weekly bets' },
   parlay: { into: 'bank', as: 'Parlay' },
   pot: { into: 'bank', as: 'Split the pot' },
   double: { into: 'bank', as: 'Double or nothing' },
@@ -105,6 +107,34 @@ function foldsOf(tileId, { bases, state }) {
 }
 
 /** The tile a game is shown under: its own id for a tile, its tile's for an option; null for one that moved out. */
+/** The name a game made from an option carries: the option's own, less a leading "A"/"An" ("An auction draft" is "Auction draft");
+ *  null for a base that isn't an option. */
+const wayName = (id) => {
+  const as = FOLDS[id] && FOLDS[id].as;
+  if (!as) return null;
+  const bare = as.replace(/^(A|An) /, '');
+  return bare.charAt(0).toUpperCase() + bare.slice(1);
+};
+
+/** Each tile's one plain line on the first view (the main session's note 2): what you do, whole on one line at 390, so the tiles
+ *  tell apart at a glance; the counts and the questions wait in the tile's own screen. */
+const TILE_LINES = {
+  fantasy: 'Set a lineup each week',
+  h2h: 'Vs a friend each week',
+  outlast: 'Cheer them to last',
+  bestball: 'No lineups to set',
+  cap: 'A team on a budget',
+  hat: 'Dealt at random',
+  pool: 'Pick 1 who stays',
+  sheet: 'A few guesses a week',
+  confidence: 'Rank who goes home',
+  bank: 'Bet on your guesses',
+  host: 'Take turns asking',
+  seasonpred: 'Guess who wins it all',
+  coop: 'All of you vs the show',
+  traitors: '2 of you are traitors',
+};
+
 const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : null);
 
 /** A sport's chips, by how long a game runs (its `len` in sports.json): one game, this week, or the season. */
@@ -189,4 +219,4 @@ function everyCount({ bases, state }) {
   return bases.filter((b) => ['plays', 'small', 'needs', 'coming'].includes(state(b.id))).length;
 }
 
-module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, FOLDS, MOVED, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };
+module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, TILE_LINES, FOLDS, MOVED, wayName, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };

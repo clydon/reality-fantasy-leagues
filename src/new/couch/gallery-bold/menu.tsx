@@ -184,12 +184,14 @@ const Blocks = ({ words }: { words: string[] }) => (
   </span>
 );
 
+// A sheet of questions drawn, not quoted: a question cut to "Who goes …" reads as broken (the step's check, note 4), so each row is
+// its "?" and a rule, and the questions themselves wait in the tile's own screen.
 const QLines = ({ asks }: { asks: string[] }) => (
   <span className="flex min-w-0 flex-col gap-0.5" aria-hidden>
-    {asks.slice(0, 3).map((a, i) => (
-      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px] text-detail font-semibold text-muted-foreground">
+    {asks.slice(0, 3).map((_, i) => (
+      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px]">
         <b className="grid size-[22px] flex-none place-items-center rounded-[6px] bg-foreground/[0.08] text-detail text-foreground">?</b>
-        <span className="truncate">{a.replace(/\?$/, "")}</span>
+        <i className={`h-1.5 rounded-full bg-foreground/[0.12] ${["w-16", "w-12", "w-14"][i]}`} />
       </span>
     ))}
   </span>
@@ -307,10 +309,38 @@ export const HowMark = ({ name, onHow, className = "" }: { name: string; onHow: 
   </button>
 );
 
-export function MenuSquare({ id, name, d, onOpen, onHow, lead = false, off = null }: { id: string; name: string; d: Drawn; onOpen: () => void; onHow?: () => void; lead?: boolean; off?: string | null }) {
+/** A tile's name, upright or wide (one size for every tile, Your own too). */
+const TILE_NAME = "text-[17px] font-extrabold leading-[1.15]";
+
+/** `wide`: a group's last tile alone in its row spans it, drawn sideways (the step's check, note 5: no orphan). */
+export function MenuSquare({ id, name, d, onOpen, onHow, lead = false, off = null, wide = false }: { id: string; name: string; d: Drawn; onOpen: () => void; onHow?: () => void; lead?: boolean; off?: string | null; wide?: boolean }) {
   const hold = useHold(onHow);
+  if (wide)
+    return (
+      <div className="relative col-span-2 min-w-0">
+        <button
+          type="button"
+          data-gallery-base={id}
+          data-wide
+          onClick={onOpen}
+          {...hold}
+          {...(off ? { "data-off": off } : {})}
+          aria-label={off ? `${name}: ${off}` : d.line ? `${name}: ${d.line}` : name}
+          className={`nd-press flex min-h-[96px] w-full min-w-0 items-center gap-3.5 rounded-[16px] p-3.5 pr-12 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
+        >
+          <span className={`flex h-[60px] flex-none items-center ${off ? "opacity-50" : ""}`} aria-hidden>
+            {d.art}
+          </span>
+          <span className="min-w-0">
+            <b className={`block ${TILE_NAME}`}>{name}</b>
+            {(off ?? d.line) && <span className="mt-[3px] block text-detail leading-[1.3] text-muted-foreground">{off ?? d.line}</span>}
+          </span>
+        </button>
+        {onHow && <HowMark name={name} onHow={onHow} />}
+      </div>
+    );
   return (
-    <div className="relative min-w-0">
+    <div className="relative h-full min-w-0">
       <button
         type="button"
         data-gallery-base={id}
@@ -319,13 +349,13 @@ export function MenuSquare({ id, name, d, onOpen, onHow, lead = false, off = nul
         {...hold}
         {...(off ? { "data-off": off } : {})}
         aria-label={off ? `${name}: ${off}` : d.line ? `${name}: ${d.line}` : name}
-        className={`nd-press flex min-h-[164px] w-full min-w-0 flex-col rounded-[16px] p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
+        className={`nd-press flex h-full min-h-[164px] w-full min-w-0 flex-col rounded-[16px] p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
       >
         {/* The drawing leaves the mark its corner (PFD's caveat: one fixed place on every square). */}
         <span className={`flex h-[60px] min-w-0 items-center gap-1.5 ${onHow ? "pr-9" : ""} ${off ? "opacity-50" : ""}`} aria-hidden>
           {d.art}
         </span>
-        <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
+        <b className={`mt-2.5 ${TILE_NAME}`}>{name}</b>
         {/* The gallery pass (G2): a tile that can't run on the chosen length says why, dashed, and opens on its own length. */}
         {(off ?? d.line) && <span className="mt-[3px] line-clamp-2 text-detail leading-[1.3] text-muted-foreground">{off ?? d.line}</span>}
         {!off && d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
@@ -386,7 +416,7 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
       data-gallery-own
       onClick={onOpen}
       aria-label={`${name}: ${line}`}
-      className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
+      className={`nd-press flex h-full min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
     >
       <span className="flex h-[60px] items-center gap-2" aria-hidden>
         {art ?? (
@@ -395,7 +425,7 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
           </span>
         )}
       </span>
-      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
+      <b className={`mt-2.5 ${TILE_NAME}`}>{name}</b>
       <span className="mt-[3px] text-detail leading-[1.3] text-muted-foreground">{line}</span>
     </button>
   );
@@ -591,7 +621,13 @@ export function MenuBody(p: MenuProps) {
               {g.bases.map((b, i) => {
                 const t = tileOf(b);
                 const name = say(b.name, input.nouns, true);
-                return <MenuSquare key={b.id} id={b.id} lead={gi === 0} name={name} off={t.off} d={drawn(gm, b, t.spec, input, people)} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
+                // The first view tells the games apart (the step's check, notes 2 and 3): the drawing, the name, one plain whole line;
+                // the counts ("5 each", "3 play") and the questions wait in the tile's own screen.
+                const d = drawn(gm, b, t.spec, input, people);
+                const line = Menu.TILE_LINES[b.id] ? say(Menu.TILE_LINES[b.id], input.nouns, true) : d.line;
+                const count = g.bases.length + (gi === groups.length - 1 ? 1 : 0);
+                const wide = count % 2 === 1 && i === g.bases.length - 1 && gi !== groups.length - 1;
+                return <MenuSquare key={b.id} id={b.id} lead={gi === 0} wide={wide} name={name} off={t.off} d={{ ...d, line, slots: [] }} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
               })}
               {gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
             </div>

@@ -206,6 +206,17 @@ export function withSpan(spec: Spec, span: Span): Spec {
   }
   return { ...spec, span: { from: span.from, to: span.to } };
 }
+/** Call the finale early on a run of no more than N + 1 episodes to the finale: its lock would be the game's first anyway
+ *  (AnswerLogic.closesAt never locks before it), so it's a call made before the game starts, said so ("Before it starts: Who
+ *  wins?", never "Before the last three episodes" on a game of three; BACKLOG 617). `early` and `closes` go; the finale settles it. */
+export function earlyFits(spec: Spec, span: Span, total: number | null | undefined): Spec {
+  const ask = (spec as { ask?: { early?: unknown; closes?: unknown }[] }).ask;
+  if (span.to !== null || typeof span.from !== "number" || typeof total !== "number" || !Array.isArray(ask)) return spec;
+  const left = total - span.from + 1;
+  const first = (q: { early?: unknown }) => Number.isInteger(q.early) && (q.early as number) + 1 >= left;
+  if (!ask.some(first)) return spec;
+  return { ...spec, ask: ask.map((q) => (first(q) ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== "early" && k !== "closes")) : q)) } as Spec;
+}
 /** The engine's reason, shortened for a chip: its first clause. */
 export function shortWhy(why: string): string {
   const s = why.replace(/\s*\(.*?\)\s*/g, " ").split(/[:;.]/)[0].trim();
@@ -311,7 +322,7 @@ export function stripOf(input: Input, span: Span): { cells: Cell[]; stages: { id
 /** How long, up front (the gallery pass, gallery-pass-shape.md G2): the first view's runs, from where the season is. */
 export interface HowLong {
   id: "next" | "few" | "rest";
-  /** The segment's word: "Ep 6", "Next 3", "Whole season", "Last 3", "To the finale". */
+  /** The segment's word: "Just Ep 6", "Next 3", "Whole season", "Last 3", "To the finale". */
   label: string;
   span: Span;
   /** The line under the segment: "Ep 6 to the finale · 9 episodes". */
@@ -329,7 +340,8 @@ export function howLongOf(input: Pick<Input, "from" | "total" | "ep" | "eps" | "
     const one: HowLong = { id: "next", label: "The finale", span: { from, to: from }, line: `Just the finale${day ? ` · ${day}` : ""}` };
     return { options: [one], preset: "next" };
   }
-  const options: HowLong[] = [{ id: "next", label: epOf(input, from, "tag"), span: { from, to: from }, line: `Just ${epOf(input, from)}${day ? ` · ${day}` : ""}` }];
+  // "Just Ep 6", never a bare "Ep 6": a bare episode reads as when, not as one episode (the step's cold read).
+  const options: HowLong[] = [{ id: "next", label: `Just ${epOf(input, from, "tag")}`, span: { from, to: from }, line: `Just ${epOf(input, from)}${day ? ` · ${day}` : ""}` }];
   if (left === null || left > 4) options.push({ id: "few", label: "Next 3", span: { from, to: from + 2 }, line: `${epOf(input, from)} to ${epOf(input, from + 2)} · 3 ${input.eps}` });
   const rest = left !== null && left <= 4 ? `Last ${left}` : from <= 1 ? "Whole season" : "To the finale";
   options.push({ id: "rest", label: rest, span: { from, to: null }, line: `${epOf(input, from)} to the finale${left ? ` · ${eps(left)}` : ""}` });

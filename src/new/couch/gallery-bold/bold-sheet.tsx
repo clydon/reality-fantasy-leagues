@@ -38,7 +38,7 @@ import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
+import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
@@ -566,7 +566,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const reg = !next && sp.to === null ? regularTo(input, s) : null;
     if (reg !== null) sp = { from: input.from, to: reg };
     const fitted = (s as unknown as { __fitted?: Game["fitted"] }).__fitted ?? null;
-    return { base: b, spec: withSpan(s, sp), span: sp, pace: null, before: {}, asked: false, from, name: name ?? b.name, moment: null, fitted, own: [], bots };
+    return { base: b, spec: earlyFits(withSpan(s, sp), sp, input.total), span: sp, pace: null, before: {}, asked: false, from, name: name ?? Menu.wayName(b.id) ?? b.name, moment: null, fitted, own: [], bots };
   };
   /** The gallery pass (G3): a show's game's tile and the options folded into it, each a tap that swaps the game for that recipe on
    *  the same run, said with Undo. Null for a game outside the fourteen, or a tile with no options here. */
@@ -583,7 +583,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         const next = gameFor(b, undefined, g.span, "base", undefined, g.bots);
         if (!next) return;
         setGame(next);
-        toast(`${as}: the game is ${say(b.name, input.nouns, true)} now`, { undo: () => setGame(g) });
+        // One name end to end: the game is called what you chose (its title says so), so the toast only carries Undo.
+        toast(`${say(next.name, input.nouns, true)} chosen`, { undo: () => setGame(g) });
       },
     };
   };
