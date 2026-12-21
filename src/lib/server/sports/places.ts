@@ -2,6 +2,7 @@
 // place.ts) and your clock on the game, so every device you sign in on says "You're at the half" and asks Welcome back. A row a game,
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
+import { behindAt } from "@/lib/sports/moment-table";
 
 export interface PlaceRow {
   game: string;
@@ -57,4 +58,23 @@ export async function setPlace(userId: string, body: { game?: unknown; league?: 
     [userId, game, league, JSON.stringify(place), JSON.stringify(clockOf(body.clock))]
   );
   if (Math.random() < 0.02) await pool.query(`DELETE FROM sports_places WHERE updated_at < now() - interval '${KEEP}'`).catch(() => {});
+}
+
+/**
+ * Of `events`, the games you're behind live on with your own clock (lane 6 part 33, the NFL live test's bug 3: the bell told a final
+ * to someone a quarter behind): a place kept with a synced clock whose moment now hasn't reached the game's final. The final's moment
+ * isn't kept, so its final_at stands for it (the end came before the job marked it final: an upper bound); the app forgets the place
+ * and shows the score as your clock reaches the end (live-view.tsx endedOnClock), sooner. A game not final yet: behind while the
+ * clock's yours.
+ */
+export async function behindOn(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Set<string>> {
+  if (!events.length) return new Set();
+  const { rows } = await db.query(
+    `SELECT p.game_id, p.place, p.clock, (SELECT max(f.final_at) FROM sports_events f WHERE f.event_id = p.game_id AND f.final) AS final_at
+       FROM sports_places p WHERE p.user_id = $1 AND p.game_id = ANY($2::text[]) AND p.updated_at > now() - interval '${KEEP}'`,
+    [userId, events]
+  );
+  const out = new Set<string>();
+  for (const r of rows) if (behindAt(clockOf(r.clock) as never, placeOf(r.place), r.final_at ? new Date(r.final_at).getTime() : null, now)) out.add(String(r.game_id));
+  return out;
 }

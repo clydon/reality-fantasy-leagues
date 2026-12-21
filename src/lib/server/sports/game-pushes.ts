@@ -13,6 +13,7 @@ import { sportGlance } from "@/lib/sports/game-glance";
 import { surname } from "@/lib/sports/matchup-game";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
+import { behindOn } from "./places";
 import { gameOf, resultForGame, type ResultGame, type SportResult } from "./results";
 import type { SportsProvider } from "./types";
 
@@ -27,6 +28,13 @@ import type { SportsProvider } from "./types";
 // so a job that was down tells that day's games and never an old one.
 
 const LOOK_MS = 12 * 3_600_000;
+
+/** A result's held words, kept with every notice so the bell can hold it (notify-prefs.ts readNotes, `safe.events`), and said by the
+ *  push to someone hiding scores (`sees` false) or behind live on their own clock on one of its games (lane 6 part 33, the NFL live
+ *  test's bug 3: a seer a quarter behind heard the final): the bell turns it into the result once their clock has passed the final. */
+async function heldOn(userId: string, ids: string[], sees: boolean, words: { title: string; body: string }, db: Queryable): Promise<{ safe: { title: string; body: string; events: string[] }; pushSafe: boolean }> {
+  return { safe: { ...words, events: ids }, pushSafe: !sees || (await behindOn(userId, ids, Date.now(), db)).size > 0 };
+}
 
 type Queryable = { query: typeof pool.query };
 
@@ -150,7 +158,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         if (!said) continue;
         const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
         const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
-        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
         continue;
       }
       // A bracket (lane 6 part 24) is told as a week's picks are, by its event: "You won the US Open bracket · 61 of 127 right".
@@ -160,7 +168,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         if (!said) continue;
         const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
         const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
-        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
         continue;
       }
       const shape: FinalPushIn["shape"] = result.events.length <= 1 ? "call" : "week";
@@ -189,7 +197,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         key,
         seasonId: r.season_id,
         // Held: the push says the held line and the bell keeps the result behind it until every game it rests on is shown.
-        ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }),
+        ...(await heldOn(m.user_id, ids, sees, said.held, db)),
       });
     }
     if (!words.size) continue;
@@ -271,7 +279,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     }
     const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
     const sees = (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
-    words.set(m.user_id, { ...base, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+    words.set(m.user_id, { ...base, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
   }
   if (!words.size) return { games: 0, told: 0 };
   const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
@@ -341,7 +349,7 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
       const top = seatsNow.find((s) => s.place === 1 && !s.you) ?? null;
       // The game's own name ("Squares"), its league name's head ("Squares · Bills at Chiefs, Week 12" says the matchup again).
       const said = squaresEndPush({ game, name: got.result.name.split(" · ")[0] || "Squares", won, leader: top ? { name: top.name, points: top.points } : null });
-      words.set(m.user_id, { ...said.result, ...base, tag: `sportssq-${r.league_id}-${ep}`, key, ...((await sees()) ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+      words.set(m.user_id, { ...said.result, ...base, tag: `sportssq-${r.league_id}-${ep}`, key, ...(await heldOn(m.user_id, ids, await sees(), said.held, db)) });
       continue;
     }
     // While it's on: the latest pay of theirs not told yet, and only while they see the score.
