@@ -89,8 +89,10 @@ function airedWords(t: number, now: number): string {
   return `Aired ${new Date(t).toLocaleString("en-US", { month: "short", day: "numeric" })}`;
 }
 
-/** The card and your games under it. */
-export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
+/** The card and your games under it. `bare` (Tonight A 2.0, docs/PLAN-tonight-a2.md part 1): its Before you watch first (Due: the
+ *  strip stays off under a Start card, as today), then its actions alone: the header's answer says the episode and when, and the
+ *  season strip what's left to watch. */
+export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: StartSit; bare?: boolean }) {
   const header = show.header!;
   const arriving = useArrival(header.seasonId, true);
   const couchId = show.couch?.id ?? null;
@@ -143,11 +145,14 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   const yellow = plate?.tone !== "due" && !asked;
   // A show you only watch has recaps, not results: the question alone.
   const alt = !action || !behind || asked ? null : sit.kind === "several" ? `Watched some already?${action.play ? " Show results" : ""}` : sit.kind === "one" ? `Already watched it?${action.play ? " Show the results" : ""}` : null;
+  const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
-      <section data-start-card={sit.kind} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
+      {bare && before}
+      <section data-start-card={sit.kind} data-start-bare={bare || undefined} className={bare ? "px-4 pt-3" : "mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5"}>
         {/* Led by the timeline's mark for its episode (docs/PLAN-tonight-e.md): outlined, ringed red while it's on. "Tonight" only
             when it airs tonight; otherwise it's what's up next for you. */}
+        {!bare && (
         <div className="flex items-center gap-[13px]">
           <Mark kind="next" n={sit.n} live={sit.kind === "live"} arriving={arriving} />
           <div className="min-w-0">
@@ -161,13 +166,14 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
             <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, sit.n)}</h2>
           </div>
         </div>
-        {sit.kind === "several" && <EpisodeDots from={sit.n} to={sit.latest} />}
+        )}
+        {sit.kind === "several" && !bare && <EpisodeDots from={sit.n} to={sit.latest} />}
         <button
           type="button"
           data-start-go={sit.n}
           onClick={() => openWatch(sit.n)}
           data-start-yellow={yellow || undefined}
-          className={`nd-press mt-3 flex h-14 w-full items-center gap-2.5 rounded-[10px] px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
+          className={`nd-press ${bare ? "" : "mt-3"} flex h-14 w-full items-center gap-2.5 rounded-[10px] px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
         >
           <span className={`grid size-[30px] flex-none place-items-center rounded-full ${yellow ? "bg-chyron-foreground text-chyron" : "bg-background text-foreground"}`}>
             <svg viewBox="0 0 24 24" className="ml-0.5 size-[15px] fill-current" aria-hidden>
@@ -221,7 +227,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
           </button>
         )}
       </section>
-      {plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />}
+      {!bare && before}
       {action && behind && (
         <StepGuard
           open={guard != null}

@@ -87,6 +87,43 @@ draws A 2.0's art header in place of the tall ShowBar and its ProgressControl.
 - Loading paints the header's frame, never blank (memory: hub speed standard).
 - A sport's tab keeps today's frame.
 
+**Part 1, as built (2026-12-21, branch tonight-motion).** The homes are docs/design-round/tonight-a2/frame-shape.md (Impeccable shape).
+- The lab's modules are `src/new/show/tonight/`: motion, data, parts, strip, pager, sections, plus:
+  - `words.ts`: the answer, a strip box's kind, a moment's short form, the couch sentence (pure; tests/tonight-a2-words.test.js);
+  - `header.tsx`: TonightHeader and useTonightLab;
+  - `action.tsx`: TonightAction.
+  The lab's A2 direction draws TonightHeader, so the lab and the route can't drift; a-couch, b-wall, c-cover, d-rundown, recap-pager
+  and a2-games stay in the lab.
+- show-space.tsx SpaceFrame: on a show's Tonight (`a2`: not a sport), TonightHeader takes the tall ShowBar's place:
+  - Back (Home or Desk), the real ShowMenu or ReadOnlyMenu, ReadyChip in the title's place and ReadyLine under the bar.
+  - Its frame paints at once from the cached show. The answer and the strip hold their shapes until the page is whole (`known`).
+  - "Still loading what's next · Try again" goes in the answer's place.
+  - The strip and the pager share one EpisodeFocus around the frame, ready for part 2.
+- First view, in order: the answer → the strip → the couch in words → Due (MovesStrip, `night={!sit}` as today) → TonightAction:
+  - SeenItCard `play`, and a watcher's SeenItCard (moved out of tonight.tsx for a show);
+  - then StartCard `bare` (its Before you watch first, then Start watching or Catch up, the couch's calls, Make a game, Already
+    watched it?), or ProgressControl `actionsOnly`: the step lines on the night's plate, Reveal or I watched on the ground, Watch
+    along as A 2.0's quiet row;
+  - then LeftRevealRow.
+  UpNextCard isn't drawn on a show's Tonight (the answer and the Watch along row say it). NextEpisode keeps only its plans and rows.
+- The couch in words: by episode ("Alex, Riley, Jordan and Casey · Ep 7 · 2 ahead", one line, faces overlapped), "N not sharing",
+  "Watching solo", the Streaming and Not a game yet tags, read-only's "<couch> · <game>". The whole is the door to where everyone is.
+- Fixes:
+  - **Fix 1:** the art band is its content plus whatever room is left over (capped at 560 px); under 700 px tall the boxes are 96 px.
+    At 390x667 alex's first view holds the answer, the strip, the couch, Due and Watch along above the tab bar.
+  - **Fix 2:** Avatar since release 1.3: the live animals, robots, a quiet tile on a cold load.
+  - **Fix 3:** the stats read carries a moment's `short` (cast-stats.ts StatDef.short, from rulebook-moments' shortOf); a box's
+    second line is whole words that fit (words.ts boxMoment: "Accompanied", "Received praise"), and its label keeps the moment whole.
+- Frames: `tonight-a2-film.js --route [--who=] [--show=] [--name=]` shoots the real route beside the lab at 390x844 and 390x667, and
+  prints where each part sits against the tab bar (.ui-atlas/ti/a2-route/).
+- Noticed, left for later parts:
+  - (part 2) NextEpisode's Watch it together and bingo rows sit right under Watch along until the body's order is built.
+  - (part 5 harden) A right edge pill sits over a peeking box's own faces (Sam: Ep 8 half on screen).
+  - (part 5 harden) Behind with results in (Sam), the Seen it? card's per-game waiver lines push Due and the Start card below the
+    first view. That's today's card, whole; part 5 judges it.
+  - (part 5) The early (an hour before airtime) and live Start cards weren't shot: no stage's clock lands in that hour. A clock in
+    that window is part 5's states.
+
 **Part 2: Tonight's body.**
 - Last time is the A 2.0 pager. It keeps, beside it:
   - AfterEpisode (the wait for results) and FillItIn;

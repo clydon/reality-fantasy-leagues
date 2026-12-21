@@ -26,6 +26,8 @@ import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
 import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
+import { WatchRow } from "./tonight/parts";
+import { clock } from "./tonight/words";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -100,9 +102,13 @@ export function ProgressControl({
   startCard = null,
   upCard = false,
   pageKnown,
+  actionsOnly = false,
 }: {
   show: ShowData;
   compact?: boolean;
+  /** Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): the control's watching action alone, on the page's ground under Due (the header
+   *  says your mark and the season), with Watch along as A 2.0's quiet row. */
+  actionsOnly?: boolean;
   startCard?: StartSit | null;
   upCard?: boolean;
   /** The page's own "known" (show-space.tsx): on Tonight it waits for the page to be whole too, so the buttons come with it. */
@@ -251,6 +257,60 @@ export function ProgressControl({
       </div>
     );
   }
+  if (actionsOnly) {
+    // Watch along goes with the action as on the tall control; with none, for the next airing still to come (the old up-next card's
+    // and NextEpisode's row), never before a drop or read-only.
+    const dropping = show.dropAt != null && show.dropAt > now;
+    const watchN = action ? action.n : up && !up.live && !dropping && !show.readOnly ? up.number : null;
+    const opens = action?.kind === "live" ? "On now" : up && !up.live && up.number === watchN && t != null ? `Opens at ${clock(t)}` : "Opens when you start";
+    const sub = `${opens}${show.solo ? "" : ", with the couch"}`;
+    const reveal =
+      action && !behind && action.kind !== "live" ? (
+        action.kind === "pace" && pace ? (
+          <GroundButton primary={action.primary} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start}>
+            {paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}
+            {!paced.busy && (pace.ahead || pace.games.length > 1) && (
+              <small data-progress-ahead className="text-detail font-semibold opacity-75">
+                {pace.ahead ?? `${pace.games.length} games`}
+              </small>
+            )}
+          </GroundButton>
+        ) : action.kind === "reveal" ? (
+          <GroundButton primary={action.primary} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
+            Reveal {epName(show.words, action.n, "short")}
+            <small className="font-semibold opacity-75">every game</small>
+          </GroundButton>
+        ) : action.kind === "watched" ? (
+          <GroundButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
+            I watched {epName(show.words, action.n, "short")}
+          </GroundButton>
+        ) : null
+      ) : null;
+    return (
+      <div data-progress data-progress-ground className="px-4 pt-3">
+        {/* Behind, the question about the next one (its styles are the art's, so on the ground it sits on the night's plate). */}
+        {(asking || (behind && later)) && (
+          <div className="dark rounded-[4px] bg-plate px-3 py-2.5 text-white">
+            {asking ? (
+              <StepLine show={show} seen={seen!} latest={latest} primary={action!.primary} onYes={() => setGuard(true)} onLater={setLater} />
+            ) : (
+              <StepLaterLine show={show} seen={seen!} play={action!.kind === "reveal"} primary={action!.primary} onYes={() => setGuard(true)} onWatch={() => openWatch(seen! + 1)} />
+            )}
+          </div>
+        )}
+        {reveal}
+        {watchN != null && !behind && ready && <WatchRow n={watchN} sub={sub} onClick={() => startWatch(watchN)} />}
+        {behind && seasonId && (
+          <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={openReveal} />
+        )}
+        {paced.node}
+        {watchLock}
+        {action && !behind && (action.kind === "reveal" || action.kind === "watched") && seasonId && (
+          <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={seasonId} n={action.n} play={action.kind === "reveal"} onReveal={() => openReveal(action.n)} />
+        )}
+      </div>
+    );
+  }
   return (
     <div data-progress className="relative mx-2 mt-auto px-2 pt-3">
       {asking ? (
@@ -346,6 +406,19 @@ export function ProgressControl({
         <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={seasonId} n={action.n} play={action.kind === "reveal"} onReveal={() => openReveal(action.n)} />
       )}
     </div>
+  );
+}
+
+/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate; either theme. */
+function GroundButton({ primary, className = "", children, ...props }: React.ComponentProps<"button"> & { primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`nd-press flex min-h-12 w-full items-center justify-center gap-2 rounded-[4px] px-4 py-1.5 text-row font-bold disabled:opacity-60 ${primary ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"} ${className}`}
+    >
+      {children}
+    </button>
   );
 }
 

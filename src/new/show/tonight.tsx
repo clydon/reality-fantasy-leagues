@@ -74,7 +74,8 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
     <>
       <BingoLink show={show} />
       <DropPlate show={show} />
-      {!playing && <SeenItCard show={show} />}
+      {/* A show's Seen it? is the frame's one action (A 2.0, show/tonight/action.tsx); a sport's stays here. */}
+      {!playing && show.header?.show.kind === "sport" && <SeenItCard show={show} />}
       {!playing && <Following show={show} />}
       {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
       {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
@@ -665,7 +666,8 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
   // In the part about the episode up next (docs/PLAN-tonight-e.md), so no heading: its card above (the Start card an hour before
   // airtime, else the caught-up card) names it and holds Watch along. Catching up, the card is an earlier episode's: a small label
   // says this is the next airing's.
-  const covered = sit ? sit.n === up.number : !!upNextCardFor(show, null, now);
+  // A show's Tonight (A 2.0): the header's answer names the next airing and the one action holds Watch along, so only the plans stay.
+  const covered = show.header.show.kind !== "sport" || (sit ? sit.n === up.number : !!upNextCardFor(show, null, now));
   return (
     <section data-next-episode={up.number} className="mt-3.5 px-4">
       {!covered && (

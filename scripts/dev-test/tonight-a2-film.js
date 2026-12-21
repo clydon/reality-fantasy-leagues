@@ -7,11 +7,15 @@
 //   stills   settled (?look=settled): -first.png, -whole.png (the page without the tab bar), -ep1.png (the strip swiped to Ep 1),
 //            -box.png (the box score open), -trivia.png (last week's answers open), -games.png and -games-whole.png (the Games tab)
 //   probe    <stage>.json: what moved while the clip played (inline style properties and WAAPI/CSS animations), console errors
+//   route    with --route (PLAN-tonight-a2.md part 1, build to the mock): the real Tonight (/show/<id>) beside the lab's approved frame, each
+//            at 390x844 and 390x667: <name>-route-first.png, -route-first-667.png, -lab-first.png, -lab-first-667.png, -route-whole.png;
+//            the route's frames go to --out (default .ui-atlas/ti/a2-route), and prints what the first view holds above the tab bar
 // Frames for review go in <out>/frames. Needs the app at BASE with its fake clock (fake-clock.cjs); the browser's clock is set from
 // the same file. Reads only (the swipes are the rails' own scroll; the taps open nothing that writes). zt people only; the clips carry
 // real show pictures, so they stay in .ui-atlas (ignored) and are never committed.
 //
 //   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --stage=after [--who=alex] [--reduce] [--no-clip] [--out=.ui-atlas/ti/a2]
+//   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --route [--who=casey] [--show=<seasonId>] [--name=<label>]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -23,10 +27,13 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "ti", "world.json")), "utf8"));
 const STAGE = arg("stage", WORLD.stage);
 const WHO = arg("who", "alex");
-const NAME = WHO === "alex" ? STAGE : `${STAGE}-${WHO}`;
-const OUT = path.resolve(arg("out", path.join(".ui-atlas", "ti", "a2")));
+const ROUTE = args.includes("--route");
+const NAME = arg("name", WHO === "alex" ? STAGE : `${STAGE}-${WHO}`);
+const OUT = path.resolve(arg("out", path.join(".ui-atlas", "ti", ROUTE ? "a2-route" : "a2")));
+// A season other than the world's Survivor (the stage's copied show: Below Deck, The Traitors).
+const SEASON = arg("show", WORLD.seasonId);
 const W = 390, H = 844;
-const lab = (q) => `${BASE}/show/${WORLD.seasonId}/tonight-lab?d=A2&${q}`;
+const lab = (q) => `${BASE}/show/${SEASON}/tonight-lab?d=A2&${q}`;
 const clockAt = () => {
   try {
     const c = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
@@ -185,8 +192,56 @@ async function stills() {
   await b.close();
 }
 
+/** The real Tonight beside the lab's frame, first views at 844 and 667 (build to the mock), and the route's whole page. */
+async function route() {
+  const b = await phone({ motion: "on" });
+  const { page } = b;
+  const shot = (s) => page.screenshot({ path: path.join(OUT, `${NAME}-${s}.png`) });
+  const go = async (url, ready, h) => {
+    await page.setViewportSize({ width: W, height: h });
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await page.locator(ready).first().waitFor({ timeout: 60000 });
+    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1800);
+  };
+  // What the first view holds: each part's top and bottom against the tab bar's top.
+  const holds = () =>
+    page.evaluate(() => {
+      const bar = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed")?.getBoundingClientRect().top ?? innerHeight;
+      const at = (sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect();
+        return r && r.height ? `${Math.round(r.top)}-${Math.round(r.bottom)}${r.bottom <= bar ? "" : " (below)"}` : "none";
+      };
+      return { bar: Math.round(bar), answer: at("[data-a2-answer]"), strip: at("[data-season-strip]"), couch: at("[data-a2-couch]"), due: at("[data-strip], [data-night-plate]"), action: at("[data-tonight-action] > *") };
+    });
+  for (const h of [844, 667]) {
+    const tag = h === 844 ? "" : `-${h}`;
+    await go(`${BASE}/show/${SEASON}`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
+    await shot(`route-first${tag}`);
+    console.log(`[a2-film] ${NAME} route ${W}x${h}:`, JSON.stringify(await holds()));
+    if (h === 844) {
+      const full = await page.evaluate(() => {
+        document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none"));
+        return document.documentElement.scrollHeight;
+      });
+      await page.setViewportSize({ width: W, height: Math.min(full, 12000) });
+      await page.waitForTimeout(900);
+      await shot("route-whole");
+    }
+    await go(lab("look=settled"), "[data-lab]", h);
+    await shot(`lab-first${tag}`);
+  }
+  if (b.errors.length) console.log(`[a2-film] ${NAME} errors: ${b.errors.join(" | ").slice(0, 600)}`);
+  await b.close();
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  if (ROUTE) {
+    await route();
+    console.log(`[a2-film] ${NAME}: route frames in ${OUT}`);
+    return;
+  }
   const warm = await phone({ motion: "on" });
   for (const q of ["look=settled", "look=settled&tab=games"]) {
     await warm.page.goto(lab(q), { waitUntil: "load" });
