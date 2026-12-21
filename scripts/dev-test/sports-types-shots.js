@@ -15,7 +15,8 @@
 //   live        Eagles at Jets' watch along (the sports live view)
 //   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
 //               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
-//               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>)
+//               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>; --at=<period>:<clock>:
+//               your own clock set there, behind live, through Where are you?, a read only: lane 6 part 32)
 //   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
@@ -222,6 +223,19 @@ async function watch(p, event) {
     }
   } else await tap(p.getByText(/^Watch from kickoff$/i).first());
   await settle(p, 5000);
+  // --at=<period>:<clock> (lane 6 part 32): your own clock set there through "Where are you?" (a read only: nothing is shown on the
+  // account), so a holder on a delay is shot before and after a pay (--at=1:1:00, --at=3:14:00).
+  const at = /^(\d+):(\d{1,2}:\d{2})$/.exec(arg("at", ""));
+  if (at && (await tap(p.locator("[data-sport-sync]").first()))) {
+    await settle(p, 800);
+    await tap(p.locator(`[data-sport-period="${at[1]}"]`).first());
+    await p.locator("[data-sport-clock-input]").first().fill(at[2].replace(":", "")).catch(() => {});
+    await tap(p.locator("[data-sport-clock-set]").first());
+    await settle(p, 1500);
+    // The sheet shut if it's still up (its own Done, else Escape), so the chips under it take the tap.
+    if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
+    await settle(p, 2500);
+  }
 }
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */

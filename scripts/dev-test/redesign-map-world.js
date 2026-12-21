@@ -414,7 +414,10 @@ async function up(pool, o = {}) {
     const kick = Date.parse(ej.at);
     const plays = [[1, E, "Passing Touchdown", 0, 7], [1, J, "Field Goal Good", 3, 7], [2, J, "Rushing Touchdown", 10, 7], [3, E, "Passing Touchdown", 10, 14], [3, J, "Passing Touchdown", 17, 14], [4, E, "Field Goal Good", 17, 17]].filter(([q]) => q <= o.quarter);
     const last = plays[plays.length - 1];
-    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    // Each play its game clock too, as ESPN's has it (lane 6 part 32: "Where are you?" places your own clock by it, so a holder on a
+    // delay is shot before and after a pay): a quarter's first scoring play at 9:12, its second at 2:47.
+    const clockOf = (q, i) => (plays.slice(0, i).some(([x]) => x === q) ? "2:47" : "9:12");
+    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, clock: { displayValue: clockOf(q, i) }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }

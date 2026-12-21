@@ -5,7 +5,8 @@
 // score (held there as the score is). Pure but for the engine.
 import StateLogic from "../game/state-logic.js";
 import type { LeagueState } from "../game/types";
-import type { SquaresDigits, SquaresPay } from "../game/sequence/squares";
+import { squaresPays, type SquaresDigits, type SquaresPay } from "../game/sequence/squares";
+import type { SquaresParts } from "../game/game-spec";
 import { sportOf } from ".";
 
 export interface SquaresView {
@@ -29,6 +30,9 @@ export interface SquaresView {
   /** Whether you can take (or change) squares now, and until when (the game's start). */
   open: boolean;
   locksAt: string | null;
+  /** The pays' rule (the spec's: when each pays and what, a square nobody holds, a period's end unread): nobody's spoiler, so the watch
+   *  along can pay the board at your own moment from the plays you've reached (lane 6 part 32: squaresAtMoment). */
+  rule: Pick<SquaresParts, "pays" | "empty" | "unread">;
 }
 
 /** The square of two scores on a drawn grid (sequence/squares.js cellOf's, which the sequence's index doesn't carry). */
@@ -72,7 +76,9 @@ export function squaresOf(view: LeagueState, full: LeagueState, playerId: string
   // The pays off the seat's copy (nothing past their mark); its episode as the copy has it.
   const seen = (view.episodes ?? []).find((e) => e.number === ep.number) as (Ep & Parameters<typeof L.pays>[1]) | undefined;
   const { pays } = seen ? L.pays(view, seen) : { pays: [] };
-  const sides = seen?.gameScore?.sides?.length === 2 ? seen.gameScore.sides : null;
+  // Which side runs down the board and which across is nobody's spoiler (its ids only, from the game as it stands when the seat's copy
+  // has no score yet: lane 6 part 32, so the watch along pays a held board at your own moment).
+  const sides = seen?.gameScore?.sides?.length === 2 ? seen.gameScore.sides : ep.gameScore?.sides?.length === 2 ? ep.gameScore.sides : null;
   const mine = playerId ? L.mine(full, playerId) : [];
   const seated = !!playerId && (full.players ?? []).some((p) => p.id === playerId);
   // Open while the game hasn't locked, or after it for a seat with none while a game's still open (the engine's own rule: takeProblem).
@@ -90,11 +96,41 @@ export function squaresOf(view: LeagueState, full: LeagueState, playerId: string
     pays,
     open,
     locksAt: (next ?? ep).airsAt ?? null,
+    rule: { pays: parts.pays, empty: parts.empty, unread: parts.unread },
   };
+}
+
+/**
+ * The board's pays at your own moment (lane 6 part 32, the NFL live test's bug 3: a holder watching on a delay saw "–" after their
+ * clock passed the half their square won): the engine's own pays (sequence/squares.js squaresPays) over the game as far as you've
+ * reached it, `ends` each period's end you've passed (its two sides' scores), `score` the score at your moment, `over` the final
+ * reached. Nothing past your moment: a period you haven't seen end waits. Pure.
+ */
+export function squaresAtMoment(
+  v: Pick<SquaresView, "rule" | "digits" | "holders" | "rows" | "cols">,
+  at: { started: boolean; over: boolean; score: Record<string, number>; ends: Record<string, number>[] },
+  regulation: number,
+  sides: [string, string] | null = null
+): { pays: SquaresPay[]; totals: Record<string, number> } {
+  // The sides down and across: the view's, else the caller's (a live game's episode has no score stamped yet: the home side down, as
+  // the board draws it).
+  const [rows, cols] = v.rows && v.cols ? [v.rows, v.cols] : (sides ?? [null, null]);
+  if (!v.rule || !rows || !cols) return { pays: [], totals: {} };
+  const facts = {
+    status: at.over ? "final" : at.started ? "in" : "pre",
+    sides: [rows, cols].map((id) => ({ id, score: at.score[id] ?? 0 })),
+    periods: at.ends,
+  };
+  return squaresPays({ grid: 10, take: "pick", each: null, ...v.rule } as SquaresParts, facts as unknown as Parameters<typeof squaresPays>[1], { digits: v.digits, holders: v.holders, regulation });
 }
 
 type PayAt = SquaresPay["at"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The sport's regulation periods (halftime's: half of them), 4 where it doesn't say. */
+export function regulationOf(league: string): number {
+  return (sportOf(league) as unknown as { periods?: { regulation?: number } } | null)?.periods?.regulation ?? 4;
+}
 
 /** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
 export function payNames(league: string): (at: PayAt) => { tag: string; words: string; when: string } {

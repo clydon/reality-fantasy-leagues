@@ -514,6 +514,21 @@ test("a squares game's page read (lane 6 S5, squares-view.ts): the board and dig
   const held = squaresOf(S.SpoilerLogic.viewThrough(s, 0), s, "ann");
   assert.deepEqual([held.open, held.digits, held.mine], [false, PLAIN, [46, 85]]);
   assert.ok(held.pays.every((p) => p.state === "waiting" && p.cell === null), "no score past the mark");
+  // Lane 6 part 32 (the NFL live test's bug 3): held, the watch along pays the board at your own moment, with the engine's own rule
+  // over the period ends you've passed (squaresAtMoment): nothing past it, and the whole game once you reach the final.
+  const { squaresAtMoment } = jiti("../src/lib/sports/squares-view.ts");
+  assert.deepEqual(held.rule.pays.map((p) => p.at), shown.pays.map((p) => p.at), "the rule held or not: when each pays (nobody's spoiler)");
+  const score = (end) => Object.fromEntries(OPENER_SCORE.sides.map((x) => [x.id, end[x.id]]));
+  const half = squaresAtMoment(held, { started: true, over: false, score: score(OPENER_SCORE.periods[1]), ends: OPENER_SCORE.periods.slice(0, 2) }, 4);
+  assert.deepEqual(half.pays.map((p) => [p.at, p.state, p.seat]), [[1, "paid", "ann"], [2, "paid", "bo"], [3, "waiting", null], ["final", "waiting", null]], "through the half: two pays, the rest to come");
+  assert.deepEqual(half.totals, { ann: shown.pays[0].points, bo: shown.pays[1].points });
+  // A live game's episode has no score stamped yet (no sides on the view): the board's sides from the caller pay it the same.
+  const unstamped = { ...held, rows: null, cols: null };
+  const half2 = squaresAtMoment(unstamped, { started: true, over: false, score: score(OPENER_SCORE.periods[1]), ends: OPENER_SCORE.periods.slice(0, 2) }, 4, [held.rows, held.cols]);
+  assert.deepEqual(half2.pays, half.pays, "the caller's sides when the view has none");
+  const end = squaresAtMoment(held, { started: true, over: true, score: Object.fromEntries(OPENER_SCORE.sides.map((x) => [x.id, x.score])), ends: OPENER_SCORE.periods }, 4);
+  assert.deepEqual(end.pays, shown.pays, "at the final, the pays the shown page has");
+  assert.deepEqual(squaresAtMoment(held, { started: false, over: false, score: {}, ends: [] }, 4).pays.map((p) => p.state), ["waiting", "waiting", "waiting", "waiting"]);
 });
 
 test("squares dealt at the first lock: evenly from the first game's id, kept at the next write so a later seat moves nobody's", () => {

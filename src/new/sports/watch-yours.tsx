@@ -12,7 +12,7 @@ import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
-import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
+import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -283,29 +283,56 @@ export function pickedSides(model: MatchupModel): Set<string> {
   return new Set(model.games.flatMap((g) => (g.you.playing && g.you.pick ? [g.you.pick] : [])));
 }
 
+/** Each period's end you've passed at your moment, with its score (lane 6 part 32): the half's break ends the 2nd, the final every
+ *  period played. */
+export function endsAt(at: Pick<AtMoment, "plays" | "sides" | "period" | "halftime" | "over">): Record<string, number>[] {
+  const n = at.over ? Math.max(0, ...at.plays.map((p) => p.period)) : at.period == null ? 0 : at.halftime ? at.period : at.period - 1;
+  return Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
+}
+
+/** A squares game's pays at your moment, for a seat behind live on their own clock (`held`: the server's are live's); null live. */
+export function squaresMoment(g: Pick<Game, "squares" | "held">, at: AtMoment, league: string): (ReturnType<typeof squaresAtMoment> & { score: Record<string, number>; started: boolean; over: boolean }) | null {
+  const v = g.squares;
+  if (!v || !g.held) return null;
+  // Down the side the board's: the view's side, else the home side (squares.tsx Board's fallback), across the other.
+  const down = at.sides.find((s) => s.id === v.rows) ?? at.sides.find((s) => s.home) ?? null;
+  const across = at.sides.find((s) => s.id === v.cols) ?? at.sides.find((s) => s !== down) ?? null;
+  const sides: [string, string] | null = down && across ? [down.id, across.id] : null;
+  return { ...squaresAtMoment(v, { started: at.started, over: at.over, score: at.score, ends: endsAt(at) }, regulationOf(league), sides), score: at.score, started: at.started, over: at.over };
+}
+
 /**
  * A squares game in the row (lane 6 part 31): the board's lead at your moment ("On Sam's square · 7–3", "You won the half · 1 point"),
- * never "Nothing scored yet" under a board that says whose square the score is on; behind live on your own clock its points wait, as
- * the board's do ("Your 22 squares"). The chip keeps the place but for one fact worth the glance: the score on your square ("Yours").
+ * never "Nothing scored yet" under a board that says whose square the score is on. Behind live on your own clock the pays are your
+ * moment's (lane 6 part 32, the NFL live test's bug 3: a holder on a delay read "–" after his square won the half), and so is the
+ * chip's place. The chip keeps the place but for one fact worth the glance: the score on your square ("Yours").
  */
 export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, at: AtMoment, league: string): { kicker: string; chip: string | null } | null {
   const v = g.squares;
   if (!v) return null;
   const down = at.sides.find((s) => s.id === v.rows) ?? at.sides.find((s) => s.home) ?? null;
   const across = at.sides.find((s) => s.id === v.cols) ?? at.sides.find((s) => s !== down) ?? null;
+  const moment = squaresMoment(g, at, league);
   let now: { score: [number, number]; seat: string | null } | null = null;
-  if (!g.held && at.started && !at.over && v.digits && down && across) {
+  if (at.started && !at.over && v.digits && down && across) {
     const score: [number, number] = [at.score[down.id] ?? 0, at.score[across.id] ?? 0];
     now = { score, seat: v.holders[cellOf(v.digits, score[0], score[1])] ?? null };
   }
-  const over = at.over && !g.held;
+  const over = at.over;
   const finalLine = over && down && across ? `Final · ${across.short} ${at.score[across.id] ?? 0}, ${down.short} ${at.score[down.id] ?? 0}` : null;
   const first = (name: string) => name.split(/\s+/)[0] ?? name;
-  const top = [...g.rows].sort((a, b) => b.total - a.total)[0];
-  const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: top.total } : null;
+  const total = (id: string) => (moment ? (moment.totals[id] ?? 0) : (g.rows.find((r) => r.playerId === id)?.total ?? 0));
+  const top = [...g.rows].sort((a, b) => total(b.playerId) - total(a.playerId))[0];
+  const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: total(top.playerId) } : null;
   const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
-  const { lead } = squaresLead({ v, me: g.me, picked: v.mine.length, held: g.held, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine });
-  return { kicker: lead, chip: now && g.me && now.seat === g.me ? "Yours" : null };
+  const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine });
+  // Your moment's place once anything's paid (the server's would be live's): ranked by points, ties sharing a place.
+  let place: string | null = null;
+  if (moment && g.me && g.rows.some((r) => total(r.playerId) > 0)) {
+    const seats = g.rows.map((r) => ({ name: r.name, place: 1 + g.rows.filter((x) => total(x.playerId) > total(r.playerId)).length, value: total(r.playerId), you: r.playerId === g.me, lives: null, record: null }));
+    place = leadWords({ lead: "points-race", seats }).chip;
+  }
+  return { kicker: lead, chip: now && g.me && now.seat === g.me ? "Yours" : place };
 }
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With

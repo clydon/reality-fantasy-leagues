@@ -42,7 +42,7 @@ import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
-import { callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresWords, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 
@@ -1603,7 +1603,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
             {/* Squares' door is its board (lane 6 part 30): the faces on their squares, the score's square ringed, the pays; never a
                 table of everyone at 0. Behind live it holds itself as the page's does (useGameScore). */}
             {g.squares && seasonOf(g.leagueId) ? (
-              <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset />
+              // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
+              <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
             ) : (
             <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} otherwise={<>
             {held ? (

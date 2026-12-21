@@ -87,7 +87,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 18: a tour's season (lane 6 part 25): an event with no teams named by its own name ("TOUR Championship", never "Game 1"), and an
 // athlete's line led by the place that scored ("Won · 21 BIR").
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
-export const CARDS_FORMAT = 19;
+// 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
+export const CARDS_FORMAT = 20;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
