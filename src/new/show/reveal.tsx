@@ -35,6 +35,7 @@ import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
+import { nightsHead } from "@/lib/game/night-words";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -1137,16 +1138,8 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
  *  its winners' faces and the result in words, your place at the right (teal when you came first), rising in one after another. */
 function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const nights = r.nights ?? [];
-  const firsts = nights.filter((a) => !!a.you && a.you.place === 1 && !a.level && !a.nobody);
-  const outright = firsts.filter((a) => a.winners.length === 1).length;
-  const shared = firsts.length - outright;
-  const sum = outright
-    ? `You won ${outright} of ${nights.length}${shared ? `, and shared ${shared}` : ""}`
-    : shared
-      ? `You shared ${shared} of ${nights.length}`
-      : nights.some((a) => !a.nobody && !a.level)
-        ? `No wins for you in ${nights.length}`
-        : "Nobody won outright";
+  // One game alone says its own outcome by name (lane 6 part 54: night-words.ts).
+  const sum = nightsHead(nights);
   return (
     <div data-reveal-nights>
       {/* A sport's own word for its week (lane 6 part 52: "Episode 12's games" on a football week). */}

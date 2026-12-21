@@ -166,7 +166,7 @@ function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>[
             {a.photo ? (
               <Face src={a.photo} name={a.said} className={`size-14 rounded-[3px] ${a.mark === "wrong" ? "grayscale" : ""}`} />
             ) : (
-              <b className="type-row grid size-14 place-items-center rounded-[3px] bg-secondary">{a.said}</b>
+              <b className="type-row grid size-14 place-items-center rounded-[3px] bg-secondary">{a.short ?? a.said}</b>
             )}
             {(a.mark === "right" || a.mark === "wrong") && (
               <i

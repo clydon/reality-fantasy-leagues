@@ -346,7 +346,7 @@ async function sheetWhole(p, file) {
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), Number(arg("slides", 0)) && (await q.getByText(/^Skip$/).first().waitFor({ timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
               : v.startsWith("bar-") && game(v.slice(4))
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
               : v.startsWith("lineup-") && game(v.slice(7))
@@ -389,6 +389,7 @@ async function sheetWhole(p, file) {
             }),
           );
         // --slides=N (lane 6 part 46): a show-<key>'s reveal, a tap on to each of its next N slides (<view>-s2.png, ...), while one is up.
+        // Its first slide waited for (lane 6 part 54: on a first compile the reveal came up after the shot, and no slide was taken).
         if (v.startsWith("show-")) {
           for (let n = 2; n <= Number(arg("slides", 0)) + 1; n++) {
             if (!(await p.getByText(/^Skip$/).count())) break;

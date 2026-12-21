@@ -435,6 +435,31 @@ test("a head-to-head pick'em's door (lane 6 part 54): a settled game says what i
   assert.equal(recordStarts("Week 12", "Yesterday", true), "Your record starts with Week 12's results");
 });
 
+test("head to head on the watch along races the watched game's own week (lane 6 part 54: Week 12's game said \"Down 1 to Jordan\", Week 13's opponent)", () => {
+  const { weekOpponent } = jiti("../src/lib/sports/game-glance.ts");
+  const m = { next: { episode: 13, opponent: "jordan" }, schedule: [{ episode: 12, opponent: "sam" }, { episode: 13, opponent: "jordan" }, { episode: 14, opponent: null }] };
+  assert.equal(weekOpponent(m, 12), "sam");
+  assert.equal(weekOpponent(m, 13), "jordan");
+  assert.equal(weekOpponent(m, 14), null); // a bye
+  // A week not on the schedule (the playoffs) or no week known: the next matchup's.
+  assert.equal(weekOpponent(m, 17), "jordan");
+  assert.equal(weekOpponent(m, null), "jordan");
+  assert.equal(weekOpponent(null, 12), null);
+});
+
+test("the reveal's night slide (lane 6 part 54): one game alone says its own outcome by name, never \"No wins for you in 1\"", () => {
+  const { nightsHead } = jiti("../src/lib/game/night-words.ts");
+  const g = (place, winners = 1, o = {}) => ({ kind: "Pick'em", you: { place, rank: o.rank ?? String(place) }, winners: Array(winners).fill("x"), ...o });
+  assert.equal(nightsHead([g(2)]), "2nd in the Pick'em");
+  assert.equal(nightsHead([g(2, 1, { rank: "T2" })]), "T2 in the Pick'em");
+  assert.equal(nightsHead([g(1)]), "You won the Pick'em");
+  assert.equal(nightsHead([g(1, 2)]), "You shared the Pick'em");
+  assert.equal(nightsHead([g(1, 1, { nobody: true })]), "Nobody won outright");
+  // Several: as before.
+  assert.equal(nightsHead([g(2), g(3)]), "No wins for you in 2");
+  assert.equal(nightsHead([g(1), g(3), g(1, 2)]), "You won 1 of 3, and shared 1");
+});
+
 test("head to head held (lane 6 part 48): the matchup and season through your mark stand, the week's points so far never show", () => {
   const { matchNow, matchLead } = jiti("../src/lib/sports/game-glance.ts");
   const table = [

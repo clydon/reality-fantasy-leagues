@@ -21,7 +21,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead, chipLines, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weeksLead } from "@/lib/sports/game-glance";
+import { catsLead, chipLines, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -111,13 +111,14 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // weeks ("2nd" · "1 week won · 2 behind Ann"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v) };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
   });
 }
 
-/** Head to head: this week's opponent from the view (its next matchup), by name (null: none, a bye, or not head to head). */
-function againstOf(v: Pick<GameView, "matchups" | "table"> | undefined): Game["against"] {
-  const id = v?.matchups?.next?.opponent ?? null;
+/** Head to head: the opponent in this game's week (game-glance.ts weekOpponent: its week on your schedule, else your next matchup), by
+ *  name (null: none, a bye, or not head to head). */
+function againstOf(v: Pick<GameView, "matchups" | "table"> | undefined, episode: number): Game["against"] {
+  const id = weekOpponent(v?.matchups, episode);
   const r = id ? v?.table.find((x) => x.playerId === id) : null;
   return r ? { id: r.playerId, name: r.name } : null;
 }

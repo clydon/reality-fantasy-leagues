@@ -123,6 +123,15 @@ export function raceEnd(you: number, them: number, who: string): { line: string;
   return { line, chip: you > them ? "Won" : you < them ? "Lost" : "Tied", fact: line };
 }
 
+/** Whom you play in the week a game is in (lane 6 part 54): its week's matchup on your schedule, else your next. A week already decided
+ *  is watched against its own opponent: after Week 12's results, a Week 12 game on the watch along said "Down 1 to Jordan", Week 13's
+ *  opponent, over Week 12's picks. A bye's week has none (null). */
+export function weekOpponent(m: { next: { episode: number; opponent: string | null } | null; schedule?: { episode: number; opponent: string | null }[] } | null | undefined, episode: number | null): string | null {
+  if (!m) return null;
+  const w = episode == null ? null : (m.schedule ?? []).find((x) => x.episode === episode);
+  return w ? w.opponent : (m.next?.opponent ?? null);
+}
+
 /** What one settled game did to a head-to-head pick'em's race (lane 6 part 54, the main session: "Wrong" didn't say who it cost):
  *  "You +1", "Sam +1", "Both +1", "Neither". A missed pick is a pick that didn't come true. */
 export function swingWords(mine: boolean, theirs: boolean, who: string): string {

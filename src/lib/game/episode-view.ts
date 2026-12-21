@@ -306,6 +306,8 @@ export interface RevealStarter {
 export interface RevealAnswer {
   ask: string;
   said: string;
+  /** The box's word where `said` won't fit its 56 px (a week's picks: "6/8"; lane 6 part 54). */
+  short?: string;
   photo: string | null;
   mark: "right" | "wrong" | "off" | "open";
   payoff: string;

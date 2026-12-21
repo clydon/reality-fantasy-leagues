@@ -27,7 +27,7 @@ import { tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
-import { picked as hasPick } from "@/lib/sports/week-pick";
+import { picked as hasPick, picksRight } from "@/lib/sports/week-pick";
 import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
@@ -1392,6 +1392,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
           : q.answer === "person" || q.answer === "group"
             ? ids(pick).map((id) => nameOf(id).split(" ")[0]).join(" or ")
             : typeof pick === "number" || typeof pick === "string" ? String(pick) : "Answered";
+    // A week's picks (lane 6 part 54): how many came true, never "Answered" (week-pick.ts picksRight).
+    const week = q.each === "game" ? picksRight(me.answer, r.facts.slate?.get(n)) : null;
     const off = v?.state === "off";
     const mark: RevealAnswer["mark"] = off ? "off" : me.right === true ? "right" : me.right === false ? "wrong" : "open";
     const offWhy = off ? (v as { why?: string }).why ?? "" : "";
@@ -1404,7 +1406,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
           : me.earned
             ? q.share === "only" ? `Only you · +${n0(me.earned)}` : `+${n0(me.earned)}`
             : mark === "right" && q.share === "only" ? "Not alone · no points" : "No points";
-    out.push({ ask: q.ask, said, photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null, mark, payoff });
+    out.push({ ask: q.ask, said: week ? `${week.right} of ${week.of} right` : said, ...(week ? { short: `${week.right}/${week.of}` } : {}), photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null, mark, payoff });
   }
   if (out.length) return out;
   // Season calls: where each of yours stands once this episode is seen.
