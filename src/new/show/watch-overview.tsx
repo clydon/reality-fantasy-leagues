@@ -373,7 +373,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
   // The move while it's open and nothing of yours is in: the calls' answer button (the needs-you dot, the move's own words: C37).
   const move = (words: string) => [
     <button key="move" type="button" data-wa-move onClick={onMove} className="nd-press relative flex h-11 flex-none items-center">
-      <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[12.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+      <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-detail font-bold outline-1 -outline-offset-1 outline-edge">
         <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
         {words}
       </span>
@@ -473,7 +473,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
         const name = nameOf(id);
         if (!name) continue;
         const out = goneNames.has(name);
-        people.push(face(`${q.id}:${id}`, name, out ? <b className="text-[12px] font-bold text-live">Out</b> : <span className="text-muted-foreground">{label}</span>, null, `${name}, your ${label.toLowerCase()} call${out ? ", out" : ""}`, out));
+        people.push(face(`${q.id}:${id}`, name, out ? <b className="font-bold text-live">Out</b> : <span className="text-muted-foreground">{label}</span>, null, `${name}, your ${label.toLowerCase()} call${out ? ", out" : ""}`, out));
       }
     }
     return { kicker: next ? `You said ${next.split(" ")[0]} goes next` : "Your calls", people: people.length ? people : note("No calls from you") };
@@ -547,7 +547,7 @@ export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onA
     people = [
       ...waiting.map((w) => (
         <button key={`answer:${w.id}`} type="button" data-wa-answer={w.id} onClick={() => onAnswer(w.id)} aria-label={`Answer: ${w.question}`} className="nd-press relative flex h-11 flex-none items-center">
-          <span className="flex h-8 max-w-[170px] items-center gap-1.5 rounded-[2px] px-2.5 text-[12.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <span className="flex h-8 max-w-[170px] items-center gap-1.5 rounded-[2px] px-2.5 text-detail font-bold outline-1 -outline-offset-1 outline-edge">
             <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
             <span className="truncate">Answer: {w.question.replace(/\?$/, "")}</span>
           </span>

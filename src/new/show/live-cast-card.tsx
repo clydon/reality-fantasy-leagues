@@ -132,7 +132,8 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           <b className={`type-caption grid size-full place-items-center text-muted-foreground ${rail ? "text-[20px]" : "text-[26px]"}`}>{first[0]}</b>
         )}
       </span>
-      <b className={`block truncate leading-tight ${rail ? "text-[12.5px]" : "text-body-small"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
+      {/* The name may use the gap beside its face (lane 5's end: "Sharo…" on the rail; a first name whole up to about nine letters). */}
+      <b className={`-mx-1.5 block truncate leading-tight ${rail ? "text-[12.5px]" : "text-body-small"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
       {rail ? (
         <i aria-hidden className="mx-auto -mt-0.5 block h-[3px] w-6 rounded-full" style={{ background: out ? "var(--border)" : (p.color ?? "var(--border)") }} />
       ) : out ? (

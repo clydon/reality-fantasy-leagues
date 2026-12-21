@@ -907,10 +907,11 @@ function BootSlots({ mine, cast }: { mine: string[]; cast: CallCast[] }) {
   const boots = bootsOf(cast);
   const n = Math.max(0, cast.length - 1);
   return (
-    <span aria-hidden className="flex flex-wrap gap-0.5" data-boot-slots>
+    // One row whatever the cast's size (a 17th slot wrapped alone at 390): the slots share the row, 20 px at most.
+    <span aria-hidden className="grid w-full max-w-[calc(22px*var(--n))] gap-0.5" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, ["--n" as string]: n }} data-boot-slots>
       {Array.from({ length: n }, (_, i) => {
         const b = boots[i];
-        return <i key={i} className={`size-5 rounded-[2px] ${b ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"} ${b && mine[i] === b.id ? "shadow-[inset_0_-2px_0_var(--good)]" : ""}`} />;
+        return <i key={i} className={`aspect-square rounded-[2px] ${b ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"} ${b && mine[i] === b.id ? "shadow-[inset_0_-2px_0_var(--good)]" : ""}`} />;
       })}
     </span>
   );
@@ -1140,6 +1141,8 @@ export function StillInPlay({ d, cast, people }: { d: GameQuestions; cast: CallC
   return (
     <section data-still-in-play className="rounded-[4px] bg-card p-3.5">
       <b className="type-label block text-muted-foreground">Still in play</b>
+      {/* When it scores, once (the check's cold read: "up to 44" with no score and no place said nothing of when). */}
+      <small className="type-small block text-muted-foreground">Points at the finale · the most each can still get</small>
       <ul className="mt-1">
         {rows.map((p) => (
           <li key={p.playerId} className={`flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${p.you ? "font-semibold" : ""}`}>
@@ -1621,8 +1624,9 @@ export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: n
   const ep = `Ep ${target.episode}`;
   const tonight = d.questions.filter((q) => q.episode === target.episode && !q.ticket);
   const open = (q: QuestionView) => q.status === "open";
+  // Quiet in the door: the watch along's one yellow is Score it, and the row over the door already offers the move with its dot.
   const move = (words: string) => (
-    <Btn tone="must" wide className="mt-2" onClick={() => openSheet({ ...target, episode: null })}>
+    <Btn wide className="mt-2" onClick={() => openSheet({ ...target, episode: null })}>
       {words}
     </Btn>
   );
@@ -1869,7 +1873,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
         Rank who goes home · surest first
       </b>
       <p className="mt-1 flex items-center gap-2">
-        <span className="type-small text-muted-foreground">{open ? `${value.length} of ${faces.length} ranked` : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
+        <span className="type-small text-muted-foreground">{open ? (mine.length ? `${value.length} of ${faces.length} ranked` : "Filled in · not saved yet") : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">

@@ -428,7 +428,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             ? "Bank empty"
             : ""
           : !staked
-            ? `${whole(B.each)} bonus bets for ${ep}`
+            ? // The gap, never the bonus bets again (lane 5's end: My bets' head says them a line below, and "Ep 6" wrapped alone).
+              gl.goal || `${whole(B.each)} bonus bets for ${ep}`
             : bankV.fromBank > 0
               ? `Bets placed · ${whole(bankV.fromBank)} of your bank on ${ep}`
               : B.left > 0
@@ -3090,7 +3091,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           <RaceChart
             race={race.race}
             caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : gl.design.value === "calls" ? "Right calls after each episode" : gl.design.value === "lines" ? "Lines after each episode" : "Points after each episode"}
-            unit={race.h2h ? "Wins" : gl.design.value === "calls" ? "Right calls" : gl.design.value === "lines" ? "Lines" : "Points"}
+            unit={race.h2h ? "Wins" : banked ? "Bank" : gl.design.value === "calls" ? "Right calls" : gl.design.value === "lines" ? "Lines" : "Points"}
             top={race.top}
             floor={raceFloor}
             xLabels={race.labels.map((l, i) => (l ? epName(show.words, firstEp + i, "short") : null))}

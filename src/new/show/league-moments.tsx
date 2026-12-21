@@ -570,7 +570,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const flat = banked && mine.every((v) => !v);
   return (
     <section data-your-season className={box}>
-      {head(N === 1 ? `${whose} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}`, story)}
+      {head(N === 1 ? `${whose} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}`, story)}
       {/* Everyone's line behind yours (the user, 2026-12-20: "having some faded lines of other players ... could help the user track
           there strength and compare at the same time"): the sports lane's race graph, one component for both sides (decisions.md "Lane
           1, part 6"): yours the white line, the field grey, the leader a step stronger, a line's end its face and total, a face lighting

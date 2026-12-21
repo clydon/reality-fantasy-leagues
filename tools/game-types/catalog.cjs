@@ -297,7 +297,7 @@ const MODULES = [
       'dial:ask.asked=each', 'dial:ask.asked=every', 'dial:ask.asked=phase', 'dial:ask.each=person', 'dial:ask.each=game', 'auxiliary:weeklyCard'],
     G: '"4 of 6 right · 2 waiting"', C: 'Your answers with ticks, crosses and what\'s waiting', E: 'Each question: your answer, the answer, the couch\'s split', F: 'My answers and Answers',
     grandma: 'Ticks and crosses.', lover: 'Hit rate, the couch\'s split, the hardest questions.',
-    s: V('B-BBBP', 'M-PPP-', 'M-MMM-', 'M-PPM-', 'P-PPPP', 'B-BBM-', 'P-PPM-', '--PPM-'),
+    s: V('B-BBBP', 'M-BPP-', 'M-BMM-', 'M-BPM-', 'P-BPPP', 'B-BBM-', 'P-BPM-', '--PPM-'),
     notes: ['The watch along\'s row says "N playing" for a question sheet.'],
   },
   {
@@ -305,14 +305,14 @@ const MODULES = [
     on: ['base:calls', 'family:weekly-calls', 'dial:ask.answer=calls', 'dial:ask.settle=calls'],
     G: '"3 right tonight · 1 waiting"', C: 'Your calls ticked or faded; Answer leading while one waits', E: 'Every call tonight, everyone\'s answer', F: 'The season\'s calls',
     grandma: 'Answer, then a tick.', lover: 'Who calls best, each call\'s split.',
-    s: V('--PPMM', '--PP--', '--BBM-', '--BBM-', '--PP--', '--PP--', '--PP--', '--PP--'),
+    s: V('--PPMM', '--BP--', '--BBM-', '--BBM-', '--BP--', '--PP--', '--PP--', '--BP--'),
   },
   {
     id: 'stakes', group: 'answers', name: 'Stakes (confidence, chips)',
     on: ['dial:ask.answer=confidence', 'dial:ask.answer=chips', 'dial:ask.answer=split', 'twist:spread', 'dial:ask.odds=even', 'dial:ask.odds=pool'],
     G: '"Won 12 of 21 confidence points"', C: 'The stake beside each answer', E: 'Stakes won and lost', F: 'The sheet ordered by stake',
     grandma: 'Big ones first.', lover: 'Points left on the table by stake.',
-    s: V('M-PPMM', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--'),
+    s: V('M-BPMM', '--BM--', '--BM--', '--BM--', '--BM--', '--MM--', '--BM--', '--MM--'),
   },
   {
     id: 'bracket', group: 'answers', name: 'Bracket',
@@ -343,7 +343,7 @@ const MODULES = [
     on: ['twist:bank', 'twist:parlay', 'twist:double-or-nothing', 'dial:ask.answer=ticket', 'dial:multiply.on=legs'],
     G: '"Bank 640 · 2 bets open"', C: 'Open bets with what each pays', E: 'Settled bets', F: 'My bets and Bets',
     grandma: 'Money now, bets waiting.', lover: 'Return on each kind of bet.',
-    s: V('B-BBPM', '--PP--', '--MM--', '--MM--', '--PP--', '--PP--', '--MM--', '--BB--'),
+    s: V('B-BBPM', '--BP--', '--BM--', '--BM--', '--BP--', '--PP--', '--BM--', '--BB--'),
   },
   {
     id: 'payoff', group: 'answers', name: 'Payoff rules',
@@ -357,7 +357,7 @@ const MODULES = [
     on: ['twist:finale-picks', 'twist:boot-call', 'dial:ask.asked=once', 'dial:ask.closes=finale'],
     G: '"Your winner: Jenna · still in"', C: 'The call, alive or busted', E: 'Everyone\'s calls', F: 'Season picks',
     grandma: 'Your winner, still in.', lover: 'Every call\'s odds as the season narrows.',
-    s: V('B-BBBM', '--MB--', '--MB--', '--MM--', '--MP--', 'B-PB--', 'P-MP--', '--MB--'),
+    s: V('B-BBBM', '--BB--', '--BB--', '--BM--', '--BP--', 'B-PB--', 'P-BP--', '--MB--'),
   },
   {
     id: 'trivia', group: 'answers', name: 'Trivia',
@@ -373,7 +373,7 @@ const MODULES = [
     on: ['base:bingo', 'main:card', 'family:weekly-bingo', 'dial:get.by=card', 'dial:score.by=lines', 'dial:card.from=moments', 'dial:card.from=bot', 'dial:card.from=host'],
     G: '"1 bingo · 2 squares from the next"', C: 'A mini card, the marked squares lit', E: 'The card with each marked moment', F: 'My card',
     grandma: 'A card you mark as it happens.', lover: 'Which moments hit, who got bingo first.',
-    s: V('B-BBPM', '--PP--', '--MM--', '--PP--', '--PPPP', '--PP--', '--MM--', '--MM--'),
+    s: V('B-BBPM', '--BP--', '--BM--', '--BP--', '--BPPP', '--PP--', '--BM--', '--MM--'),
     notes: ['Tonight shows only a muted "+1"; the watch along says "N playing" though bingo is played during it.'],
   },
   {
@@ -632,6 +632,22 @@ const FRAMES = [
   { file: 'game-types/l4-after-pairwise/mid-alex/door-W16.png', view: 'door', state: 'mid', module: 'co-op', game: `Together's door`, say: `The question with the hearts, everyone's answer sealed until the lock.` },
   { file: 'game-types/l4-after-pairwise/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'co-op', game: `The bell`, say: `"Together: the couch kept its lives · Saved by Riley and Sam".` },
   { file: 'game-types/l4-after-pairwise/mid-held-alex/beats-15.png', view: 'reveal', state: 'mid', module: 'co-op', game: `The reveal, Together`, say: `The hearts, "Saved by Riley and Sam", "2 lives left".` },
+  // Lane 5 (questions, calls, bingo, bets, a ranking), the lane's end: game-types-world.js --predict, game-types-shots.js --label=l5-after.
+  { file: 'game-types/l5-after/mid-alex/page-W8.png', view: 'page', state: 'mid', module: 'answers', game: `Called It (Prediction sheet)`, say: `My answers a row a question: "Ep 6 · answer 4 questions", a yes/no answered in its row, the rest "Answer"; last episode's marks.` },
+  { file: 'game-types/l5-after/mid-alex/tabs-W9-answers.png', view: 'page', state: 'mid', module: 'season-calls', game: `Long Game (season calls)`, say: `Calls grouped by pick ("Sharonda: You, Riley"), full names, the boot order with what went home first and a face that says who on a tap.` },
+  { file: 'game-types/l5-after/mid-alex/tabs-W9-standings.png', view: 'page', state: 'mid', module: 'season-calls', game: `Long Game`, say: `"Still in play" a row a person, "up to 44 points", no ladder of zeros before a point.` },
+  { file: 'game-types/l5-after/mid-alex/tabs-W10-mine.png', view: 'page', state: 'mid', module: 'live-calls', game: `Weekly Calls`, say: `My calls a row a call with Undo; right calls as the unit.` },
+  { file: 'game-types/l5-after/mid-alex/page-W11.png', view: 'page', state: 'mid', module: 'bingo', game: `Bingo Night`, say: `My card as its mini, "Plays on the watch along"; the plate in lines.` },
+  { file: 'game-types/l5-after/mid-alex/page-W12.png', view: 'page', state: 'mid', module: 'bank', game: `Bank Night (Betting pool)`, say: `Your bank, a slip, the pot and what's on offer, each bet its own sheet; whole numbers.` },
+  { file: 'game-types/l5-after/mid-alex/tabs-W12-standings.png', view: 'page', state: 'mid', module: 'bank', game: `Bank Night`, say: `"Bank after each episode", the list and table in whole numbers under "Bank".` },
+  { file: 'game-types/l5-after/mid-alex/page-W13.png', view: 'page', state: 'mid', module: 'stakes', game: `Sure Thing (Confidence picks)`, say: `The ranking filled in with the likely order, "Filled in · not saved yet" until you save.` },
+  { file: 'game-types/l5-after/mid-alex/board.png', view: 'tonight', state: 'mid', module: 'answers', game: `Tonight's cards as alex`, say: `A game of questions' card shows the sheet's marks, the bets or the calls; bingo its mini.` },
+  { file: 'game-types/l5-after/mid-alex/games.png', view: 'games', state: 'mid', module: 'season-calls', game: `The Games sheet`, say: `Each move in its verb and count ("Answer 4 questions", "Place your bets"); Long Game without a place before a point.` },
+  { file: 'game-types/l5-after/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'stakes', game: `The bell at alex's reveal`, say: `"Sure Thing: Carter, your 1st · +18 points", "Bank Night: +180 · Bank 1,047", "Called It: 2 right · +3 points".` },
+  { file: 'game-types/l5-after/mid-alex/door-W12.png', view: 'door', state: 'mid', module: 'bank', game: `Bank Night's door`, say: `"Your bets for Ep 6" with the move quiet (Score it keeps the one yellow); the chips with whole game names.` },
+  { file: 'game-types/l5-after/mid-alex/chip-W9.png', view: 'wa', state: 'mid', module: 'season-calls', game: `Long Game's chip`, say: `"Finale" over the name, never "1st"; the row "Your winner: Sharonda · still in".` },
+  { file: 'game-types/l5-after/mid-alex/door-W8.png', view: 'door', state: 'mid', module: 'answers', game: `Called It's door`, say: `A row a question, your answer with its mark, everyone's after the lock.` },
+  { file: 'game-types/l5-after/mid-alex/chip-W11.png', view: 'wa', state: 'mid', module: 'bingo', game: `Bingo Night's chip`, say: `Your card's mini as the row; lines as the unit.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

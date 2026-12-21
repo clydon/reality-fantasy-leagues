@@ -310,7 +310,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const unitPair: [string, string] =
     design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "calls" ? ["right call", "right calls"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   // A market's worth is in its money (lane 3 part 3, W18: "$74 behind Riley", never a bare "74").
-  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  // A bank's gap is its own number, whole with a comma ("Alex leads by 380", "380 ahead of Riley"), never points (lane 5's end).
+  const banked = g.page?.facts.bank != null;
+  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : banked ? Math.round(n).toLocaleString("en-US") : plural(n, unitPair[0], unitPair[1]));
   // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
   const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
   const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : design.value === "calls" ? "right" : "pts";

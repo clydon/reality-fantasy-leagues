@@ -1412,7 +1412,10 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
   if (known.length) {
     const right = known.filter((q) => mine(q)!.right).length;
     const got = known.reduce((s, q) => s + (mine(q)!.earned || 0), 0);
-    return { head: `${right} of ${known.length} right`, body: got ? points(got) : "No points this episode" };
+    // "2 of 3 right" only where all it asked is settled; else the page's own "2 right" ("2 of 2 right" read as two questions where the
+    // sheet asked four: lane 5's end).
+    const asked = d.questions.filter((q) => q.episode === seen && !q.ticket).length;
+    return { head: known.length === asked ? `${right} of ${known.length} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
   }
   // Season calls: only a call that went home this episode is news.
   for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person" && mine(x))) {
