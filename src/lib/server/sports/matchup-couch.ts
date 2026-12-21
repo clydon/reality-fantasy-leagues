@@ -2,7 +2,7 @@ import { gameQuestions, type QuestionFace, type QuestionView } from "../answers"
 import type { SessionUser } from "../auth-helpers";
 import { couchGamesFor, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
-import { couchAsks, type CouchAsk } from "./asks";
+import { couchAsks, providerIdsOf, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
 import { pickersIn } from "@/lib/sports/week-pick";
 
@@ -80,6 +80,10 @@ export interface MatchupNamed {
   right: string[] | null;
   /** Everyone's picks you may see (the game's rule: at the lock), by player id: the watch along's places at your moment (lane 6 part 33). */
   picks: { playerId: string; ids: string[] }[];
+  /** Each picked castaway's provider id (`espn:4241478`), by castaway id: a game's lines at your moment are the provider's people, so
+   *  the watch along reads each pick's line through it (lane 6 part 34: every pick read "0 yds" and the place "–" while the plays said
+   *  "D. Smith · 27 yds"). */
+  lines: Record<string, string>;
 }
 
 const SIDE = /^[\w.-]{1,40}$/;
@@ -98,7 +102,7 @@ function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): Mat
   const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
   const idsOf = (a: unknown) => (Array.isArray(a) ? a : a != null ? [a] : []).filter((x): x is string => typeof x === "string");
   const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
-  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks };
+  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
 }
 
 const sideOf = (v: unknown): string | null => {
@@ -173,6 +177,11 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       const q = view ? sideQuestion(view.questions, event) : null;
       if (!q) {
         const named = view ? namedOf(view) : null;
+        if (named) {
+          const ids = [...new Set([...named.mine.map((x) => x.id), ...named.picks.flatMap((x) => x.ids)])];
+          const state = (await pool.query("SELECT state FROM leagues WHERE id = $1", [c.leagueId])).rows[0]?.state;
+          if (state) named.lines = Object.fromEntries(await providerIdsOf(state, c.seasonId!, ids).catch(() => new Map<string, string>()));
+        }
         return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null, week: null };
       }
       if (q.each === "game") {

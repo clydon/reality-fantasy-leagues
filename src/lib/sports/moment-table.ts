@@ -115,3 +115,17 @@ export function weekAtMoment(
   if (counted) return at.started ? weekShare({ games: [], picks: week.picks }, points, event, here, () => false) : null;
   return at.started || week.games.some((g) => g.id !== event && g.winner && seen(g.id)) ? weekShare(week, points, event, here, seen) : null;
 }
+
+/** Pick a few's share if it ended at your moment (lane 6 part 33): each seat's picks among the stat's leaders in the lines at your
+ *  moment, `points` each; null before anyone has any of it, or for a question not taken by the most. A pick's line is by its provider
+ *  id (`lines`: a castaway's, lane 6 part 34: read by the castaway's own id every pick was 0), else its own. */
+export function namedShareAt(
+  n: { take: string; stat: string; points: number; picks?: { playerId: string; ids: string[] }[]; lines?: Record<string, string> },
+  lines: Record<string, Record<string, number>>
+): Record<string, number> | null {
+  if (n.take !== "most" || !Object.keys(lines).length) return null;
+  const v = (id: string) => lines[(n.lines?.[id] ?? id).replace(/^[a-z]+:/, "")]?.[n.stat] ?? 0;
+  const best = Math.max(0, ...Object.values(lines).map((l) => l[n.stat] ?? 0));
+  if (!best) return null;
+  return Object.fromEntries((n.picks ?? []).map((p) => [p.playerId, p.ids.filter((id) => v(id) === best).length * n.points]));
+}

@@ -67,7 +67,7 @@ export interface CouchAsk {
 type CastRow = { id: string; name: string; provider_ids: Record<string, string> | null };
 
 /** Each of these castaways' provider ids (`espn:930291`): their season_cast row (castaway.seasonCastId), else the row of their name. */
-async function providerIdsOf(state: LeagueState, seasonId: string, ids: string[]): Promise<Map<string, string>> {
+export async function providerIdsOf(state: LeagueState, seasonId: string, ids: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const want = (state.castaways ?? []).filter((c) => ids.includes(c.id));
   if (!want.length) return out;

@@ -136,3 +136,16 @@ test("the watch along's week share (weekAtMoment): the tally before the engine c
   // Level at your final: void, nobody.
   assert.deepEqual(momentShare({ ...m, counted: { ann: 1, bo: 0 } }, [], at(true, { KC: 10, PHI: 10 }, true), () => true, "g3"), { ann: 0, bo: 0 });
 });
+
+test("Pick a few's share at your moment reads each pick's line by its provider id (lane 6 part 34: by the castaway's own id every pick was 0)", () => {
+  const { namedShareAt } = jiti("../src/lib/sports/moment-table.ts");
+  const n = { take: "most", stat: "RECYDS", points: 3, picks: [{ playerId: "sam", ids: ["c_smith", "c_hall"] }, { playerId: "riley", ids: ["c_wilson"] }], lines: { c_smith: "espn:4241478", c_hall: "espn:4427366", c_wilson: "espn:4569618" } };
+  const lines = { 4241478: { RECYDS: 45 }, 4569618: { RECYDS: 12 } };
+  assert.deepEqual(namedShareAt(n, lines), { sam: 3, riley: 0 });
+  // Without the map (an older read), a castaway's id finds no line: nobody leads (the gap part 34 closed).
+  assert.deepEqual(namedShareAt({ ...n, lines: undefined }, lines), { sam: 0, riley: 0 });
+  // Nothing read at your moment, or nobody with any of the stat: no share.
+  assert.equal(namedShareAt(n, {}), null);
+  assert.equal(namedShareAt(n, { 4241478: { RECYDS: 0 } }), null);
+  assert.equal(namedShareAt({ ...n, take: "least" }, lines), null);
+});
