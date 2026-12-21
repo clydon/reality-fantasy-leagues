@@ -28,7 +28,7 @@
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
-//   night        with --night (lane 6 part 21, S6): the Game-night draft on Eagles at Jets (drafted, live) and Cowboys at Giants
+//   night        with --night (lane 6 part 21, S6): the Game-night draft on Bills at Chiefs (drafted, played), Eagles at Jets (drafted, live) and Cowboys at Giants
 //                (alex on the clock; another not started); one on Eagles at Jets its kickoff closed mid-draft (part 22, rule 2)
 //   few          with --few (lane 6 part 22, S7): Pick a few (three players by receiving yards) on Bills at Chiefs (played), Eagles at
 //                Jets (on) and Cowboys at Giants (to come: alex's move)
@@ -275,6 +275,8 @@ async function up(pool, o = {}) {
   // game's route, its draft through the draft route (Start, then each turn's pick: the first player left in the pool's own order):
   //   nightEJ   Eagles at Jets: alex's, riley and sam in, drafted before kickoff, on once the game's begun (its live view's chip, row
   //             and door; the page mid-game)
+  //   nightBK   Bills at Chiefs (played): alex's, riley and sam in, drafted before kickoff (lane 6 part 32: a finished draft's reveal,
+  //             show-nightBK)
   //   nightCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in, the draft started and on alex's turn (on the clock)
   //   nightCGb  Cowboys at Giants: jordan's, alex and sam in, the draft not started (before)
   //   nightEJs  Eagles at Jets: riley's, alex and sam in, started and stopped on sam's turn (lane 6 part 22, rule 2 for a draft): the
@@ -283,6 +285,7 @@ async function up(pool, o = {}) {
   if (o.night) {
     for (const [key, event, home, maker, others, stop] of [
       ["nightEJ", EJ, J, "alex", ["riley", "sam"], null],
+      ["nightBK", BK, KC, "alex", ["riley", "sam"], null],
       ["nightEJs", EJ, J, "riley", ["alex", "sam"], "sam"],
       ["nightCG", CG, G, "alex", ["jordan", "sam"], "alex"],
       ["nightCGb", CG, G, "jordan", ["alex", "sam"], "start"],

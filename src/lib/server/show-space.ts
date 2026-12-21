@@ -6,6 +6,7 @@ import { sharingOf, visibleFollows, type FollowShare } from "./guard";
 import type { LeagueRole } from "./roles";
 import { viewAsFor } from "./view-as";
 import { sportsGameNames } from "./sports/game-names";
+import type { SportsProvider } from "./sports/types";
 import { artOf } from "@/lib/sports/league-art";
 import { cadenceWord } from "@/lib/sports/slate";
 import type { GameLabel } from "@/lib/game/show-words";
@@ -61,8 +62,10 @@ export interface SeasonHeader {
   sportsSlate?: true;
 }
 
-/** Each season's header (show, number, status, art), by season id. */
-export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, SeasonHeader>> {
+/** Each season's header (show, number, status, art), by season id. `providers`: a request's own (a check's stand-in), for a team's
+ *  games' names (lane 6 part 32: the stand-in league's calendar read from ESPN found nothing, so Bills at Chiefs was "Week 3" on its
+ *  pages and "Week 12" on its Call it). */
+export async function seasonHeaders(seasonIds: string[], providers?: SportsProvider[]): Promise<Map<string, SeasonHeader>> {
   const out = new Map<string, SeasonHeader>();
   const ids = [...new Set(seasonIds)];
   if (!ids.length) return out;
@@ -121,7 +124,7 @@ export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, Se
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
   // (sportsGameNames takes only a team's season, by its key: a league's slate and a matchup keep their own names.)
   const teams = rows.filter((r) => r.kind === "sport").map((r) => r.id as string);
-  if (teams.length) for (const [id, names] of await sportsGameNames(teams)) out.get(id)!.gameNames = names;
+  if (teams.length) for (const [id, names] of await sportsGameNames(teams, providers)) out.get(id)!.gameNames = names;
   return out;
 }
 

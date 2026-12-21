@@ -24,7 +24,7 @@ import { signed } from "./lineup-sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { Face } from "./parts";
 import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide } from "./this-week";
-import { recordWords as recordSaid } from "@/lib/game/glance";
+import { num, recordWords as recordSaid } from "@/lib/game/glance";
 
 // The parts a game's own page leads with (the design round's step 2: docs/design-round/step2-game-page-spec.md): This week (the
 // matchup: you and who you play, each with a record, the starters, the one state line and the move), the side bets row and its
@@ -344,7 +344,8 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           })}
         </ul>
       )}
-      {/* Lane 6 part 22 (S7): a question of several picks, your picks as named faces; once settled, each one's points or a dash. */}
+      {/* Lane 6 part 22 (S7): a question of several picks, your picks as named faces; once settled, each one's points or a dash. A
+          one-game draft's team the same way (part 32), each one's points as they count (`scored`; nothing under them while held). */}
       {!!w.picks?.length && (
         <ul className="mt-3 flex gap-3" data-week-picks="answers" aria-label="Your picks">
           {w.picks.map((p) => {
@@ -353,7 +354,11 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
               <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex w-16 flex-col items-center gap-1 text-center ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
                 <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
-                {p.right !== null && <b className={`type-num text-num-row leading-none ${p.right ? "text-good" : "text-muted-foreground"}`}>{p.right ? `+${p.points}` : "–"}</b>}
+                {p.scored !== undefined ? (
+                  p.scored !== null && <b className="type-num text-num-row leading-none" data-pick-scored={p.scored}>{num(p.scored)}</b>
+                ) : (
+                  p.right !== null && <b className={`type-num text-num-row leading-none ${p.right ? "text-good" : "text-muted-foreground"}`}>{p.right ? `+${p.points}` : "–"}</b>
+                )}
               </li>
             );
           })}
@@ -851,7 +856,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className={`flex min-w-0 items-center gap-1.5 text-row font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
-                    <span className="truncate">{c.name}</span>
+                    {/* An athlete by surname (athlete-last-name-number; lane 6 part 32: "Gardner Minshew II" here, "Minshew II" in the card). */}
+                    <span className="truncate">{league ? castName(c, g) : c.name}</span>
                     {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
                     {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
                     {isCap && cap && (

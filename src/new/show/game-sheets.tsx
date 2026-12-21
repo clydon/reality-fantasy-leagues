@@ -969,7 +969,8 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
   const d = q.data;
   if (q.isPending) return <div aria-busy className="mt-4 h-24 animate-pulse rounded-[3px] bg-background" />;
   if (!d) return <p className="mt-3 text-sm text-muted-foreground">Couldn&apos;t load the answers. Try again in a moment.</p>;
-  const cast = new Map<string, QuestionFace>([...d.cast, ...d.groups].map((c) => [c.id, c]));
+  // An athlete's number from the game's cast (lane 6 part 32: a closed question has no pick stats, and "Travis" stood for Kelce #87).
+  const cast = new Map<string, QuestionFace>([...d.cast, ...d.groups].map((c) => [c.id, { ...c, number: g.cast.find((x) => x.id === c.id)?.number ?? null }]));
   const asked = d.questions.filter((x) => x.episode === n);
   if (!asked.length) return <p className="mt-3 text-sm text-muted-foreground">Nothing was asked that episode.</p>;
   return (
@@ -985,7 +986,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
           <div key={x.id} data-answer={x.id} className="border-t border-border py-2.5">
             <p className="mb-1.5 flex justify-between gap-2.5 text-detail text-foreground/85">
               <span className="min-w-0">{x.ask}</span>
-              <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "pt" : "pts"}</span>
+              <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "point" : "points"}</span>
             </p>
             <div className="flex items-center gap-2.5">
               <span className="min-w-0 flex-1">

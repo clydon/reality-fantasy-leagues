@@ -1,3 +1,4 @@
+import { num } from "../game/glance";
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
@@ -430,6 +431,30 @@ export function moveWords(text: string): string {
 }
 
 /**
+ * A one-game sports game at its final, as its page's plate says it once shown (lane 6 part 32: the draft's and Pick a few's reveal,
+ * the slate's and Squares' pattern): what your picks did first (`outcome`: "1 of 3 right", "24.8 points"), then the lead ("Tied 1st
+ * with Alex", "Won by 6.2 over Riley", "2nd of 3 · 6.2 behind Alex"). The tie is said once (the main session, part 32). Pure.
+ */
+export function oneGameFinal(g: { table: { place: number; name: string; total: number; you?: boolean }[]; players: number }, outcome: string | null): string {
+  const you = g.table.find((r) => r.you);
+  const names = (rs: { name: string }[]) => {
+    const n = rs.map((r) => r.name.split(" ")[0]);
+    return n.length > 2 ? `${n.slice(0, 2).join(", ")} and ${n.length - 2} more` : n.join(" and ");
+  };
+  const gap = (a: number, b: number) => num(Math.round((a - b) * 10) / 10);
+  let lead: string | null = null;
+  if (you && g.players > 1) {
+    const top = g.table.filter((r) => r.place === 1 && !r.you);
+    if (you.place === 1 && top.length) lead = `Tied 1st with ${names(top)}`;
+    else if (you.place === 1) {
+      const next = g.table.filter((r) => !r.you).sort((a, b) => b.total - a.total)[0];
+      lead = next ? `Won by ${gap(you.total, next.total)} over ${names([next])}` : "You won";
+    } else if (top.length) lead = `${ordinal(you.place)} of ${g.players} · ${gap(top[0].total, you.total)} behind ${names(top)}`;
+  }
+  return [outcome, lead].filter(Boolean).join(" · ") || "Final";
+}
+
+/**
  * A game of yours in the watch along's recap (watch-from.tsx Recap: "Your games on it"): who's on top and your place. The table is the
  * server's, every settled game counted, so while any game it counts is held from you (a week's Pick'em whose other games you hide: lane
  * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it (no badge beside it: the line says it).
@@ -441,9 +466,10 @@ export function recapStanding(
   if (heldCount > 0) return { sub: `${heldCount} ${heldCount === 1 ? "result" : "results"} hidden`, badge: null, won: false };
   const top = g.table.find((r) => r.place === 1) ?? null;
   const won = !!g.you && g.you.place === 1;
-  // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners).
+  // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners), the tie said once, by the badge
+  // (the main session, part 32: "Tied 1st · Tied with Alex" said it twice): "Top: you and Alex" beside "Tied 1st".
   const level = won ? g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]) : [];
-  const sub = level.length ? `Tied with ${level.length > 2 ? `${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.join(" and ")}` : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
+  const sub = level.length ? `Top: you and ${level.length > 2 ? `${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.join(" and ")}` : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
   const badge = g.you ? (won ? (level.length ? "Tied 1st" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`) : null;
   return { sub, badge, won };
 }

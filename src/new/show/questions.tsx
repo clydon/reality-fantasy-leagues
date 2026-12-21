@@ -280,14 +280,7 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   }
   if (q.answer === "group") return idsOf(v).map((id) => cast.get(id)?.name ?? "a group").join(", ");
   if (q.answer === "person") {
-    // An athlete by surname and number ("Robinson #17", the user's standing rule: lane 6 part 27), never by first name ("Patrick"); a
-    // cast member by first name.
-    const athlete = (id: string) => {
-      const name = cast.get(id)?.name ?? "someone";
-      const n = q.stats?.rows[id]?.number;
-      return `${surname(name)}${n ? ` #${n}` : ""}`;
-    };
-    const names = idsOf(v).map((id) => (q.stats ? athlete(id) : first(cast.get(id)?.name ?? "someone")));
+    const names = idsOf(v).map((id) => personWords(q, id, cast, "someone"));
     return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   }
   if (q.answer === "yesNo") return v === "yes" ? "Yes" : "No";
@@ -297,6 +290,16 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   // A kind with no words of its own here (a trivia round, a bracket): that it's in, never how it's stored.
   if (typeof v === "object") return "Answered";
   return String(v);
+}
+
+/** A person an answer names: an athlete by surname and number ("Robinson #17", the user's standing rule: lane 6 part 27), never by
+ *  first name ("Patrick"), whether the number comes from the open question's pick stats or the game's cast (part 32: a closed one's);
+ *  a cast member by first name. */
+function personWords(q: QuestionView, id: string, cast: Map<string, QuestionFace>, nobody: string): string {
+  const f = cast.get(id);
+  const n = q.stats?.rows[id]?.number ?? f?.number ?? null;
+  if (!q.stats && !n) return first(f?.name ?? nobody);
+  return `${surname(f?.name ?? nobody)}${n ? ` #${n}` : ""}`;
 }
 
 /** The settle as "by:take" ("results:out"). */
@@ -321,7 +324,7 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "order") return v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" › ");
   if (q.each) return "Settled for each one";
   if (q.answer === "group") return (v.groups ?? []).map((id) => cast.get(id)?.name ?? "A group").join(", ");
-  const names = v.right.map((id) => first(cast.get(id)?.name ?? "Someone"));
+  const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : first(cast.get(id)?.name ?? "Someone")));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
   if (q.answer === "person") {
     if (how(q) === "results:out") return `${list} went home${ep === null ? " first" : ""}`;
