@@ -58,9 +58,10 @@ test("a week's Pick'em: picked, then right of settled, then a place in words, th
   const seats = [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }, { name: "Riley", points: 1, place: 2, you: false }];
   const shown = sportGlance(week(games, picks, { seats, you: { points: 1, place: 2 } }));
   assert.equal(shown.line, "Tied 2nd · 1 point behind Jordan");
-  assert.equal(shown.chip, "2nd");
+  // Lane 6 part 35: a shared place's chip says so, and its fact names who without "tied" again.
+  assert.equal(shown.chip, "Tied 2nd");
   // Lane 1 part 5 (decisions.md): a glance row's fact fits one line at 390, the gap first, then the tie.
-  assert.equal(shown.fact, "1 point behind Jordan · tied with Riley", "beside the chip, the gap and the tie");
+  assert.equal(shown.fact, "1 point behind Jordan · with Riley", "beside the chip, the gap and who shares the place");
   assert.doesNotMatch(shown.line, /\bT\d|pts/);
 });
 
