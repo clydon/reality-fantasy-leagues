@@ -63,6 +63,20 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**623. Release 1.1's checks: what they noticed and left (release prep, 2026-12-21; docs/RELEASE-1.1.md).** Fixed on the cut: a part
+game's final kept without its plays now heals at its read again (a28f838f), and three checks (311ebf85, a28f838f). Left:
+- **The sports lane's backfill header needs a28f838f's words** when redesign-sports takes this branch in: scripts/backfill-part-plays.js
+  (5567bb65) says "the hourly job heals a final it reads again (within 25 hours of keeping it)". Before a28f838f no read again healed
+  one, and after it the daily job heals any final of the last 30 days at its next read again. [the sports lane]
+- **redesign-map-world.js's `down` leaves riley on Sports scores: Straight away** after `sports-push-check.js --calls`, though the
+  check's header says the world's down takes it away (zt_nd_riley is new-fixture's, which stays). Release prep put it back through
+  the profile route. [the sports lane]
+- **check-sports-tape.js never reaches saveFinals' read again:** its finals are kept on today's clock, so none is due. A step with
+  `now` past RECHECK_MS would cover the branch a28f838f changed (check-part-settle.js covers it today). [the sports lane]
+- **Two old lint errors in src,** unchanged since 2026-11-15: src/components/ui/use-sheet-swipe.ts:40 (react-hooks: "This value cannot
+  be modified") and src/lib/game/formats/format-timeline.js:22 (a `require()` in the engine's CommonJS). [S · whoever next touches them]
+[S · release 1.1's leftovers]
+
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
 - **Score it reads "<someone> won immunity" as one person's moment while there are tribes,** and offers the yellow Score it; the
   server refuses it with 400 "Name the group that won it" (src/lib/server/live-results-write.ts:93). The phone's read is
