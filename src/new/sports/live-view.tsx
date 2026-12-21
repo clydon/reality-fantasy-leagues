@@ -40,7 +40,7 @@ import { dayOf } from "@/lib/sports/hide";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
-import { noteSeen, showScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
+import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
@@ -1858,9 +1858,13 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
   const mv = g.matchups;
   // A head-to-head pick'em's week (WeekHere's own read, shared): its last game's day is when the first week ends (part 54).
   const pickem = g.table.some((r) => r.team?.length) ? null : seasonId;
-  const slate = slateQuestion(useGameQuestions(pickem, g.leagueId, null, !!pickem).data?.questions);
+  const week = mv?.next?.episode ?? null;
+  const slate = slateQuestion(useGameQuestions(pickem, g.leagueId, week, !!pickem).data?.questions);
+  const now = useNow();
   if (!me || !mv) return null;
   const lastStart = (slate?.games ?? []).map((x) => x.startsAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
+  // Its last game begun before today: the week is over and its results wait (held at your mark), so no day to say.
+  const ended = !!lastStart && dayOf(lastStart, now) !== "Today" && Date.parse(lastStart) < now;
   const rec = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}` : "");
   const them = mv.next?.opponent ? (g.table.find((r) => r.playerId === mv.next!.opponent) ?? null) : null;
   const round = m.match?.round === "Final" ? "The championship" : (m.match?.round ?? (mv.next ? `Week ${mv.next.episode}` : null));
@@ -1877,7 +1881,7 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
             <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordOf(me)}
           </>
         ) : (
-          recordStarts(round ?? "the first week", lastStart ? dayOf(lastStart) : null)
+          recordStarts(round ?? "the first week", lastStart ? dayOf(lastStart, now) : null, ended)
         )}
       </p>
       {m.match?.out ? (
@@ -1890,7 +1894,7 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
           <p className="mt-3 type-label text-muted-foreground">{round}</p>
           {/* A head-to-head pick'em (lane 6 part 51): the week's games against this week's opponent, their pick on each (WeekHere), never
               each side's record where the week's score goes ("You 0-0 · Sam 0-0"). A game with a team (a lineup's) draws the two sides. */}
-          <WeekHere seasonId={pickem} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }} otherwise={<>
+          <WeekHere seasonId={pickem} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }} episode={week} otherwise={<>
           <ol className="mt-1">
             {[
               { r: me, pts: m.live?.you ?? null },

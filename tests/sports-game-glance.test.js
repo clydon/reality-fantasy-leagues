@@ -431,6 +431,8 @@ test("a head-to-head pick'em's door (lane 6 part 54): a settled game says what i
   assert.equal(recordStarts("Week 12", "Tomorrow"), "Your record starts when Week 12 ends tomorrow");
   assert.equal(recordStarts("Week 12", "Mon, Dec 28"), "Your record starts when Week 12 ends, Mon, Dec 28");
   assert.equal(recordStarts("Week 12", null), "Your record starts when Week 12 ends");
+  // Its games over but none decided at your mark (held): never a day gone by.
+  assert.equal(recordStarts("Week 12", "Yesterday", true), "Your record starts with Week 12's results");
 });
 
 test("head to head held (lane 6 part 48): the matchup and season through your mark stand, the week's points so far never show", () => {

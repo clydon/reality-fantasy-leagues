@@ -25,9 +25,10 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
  *  corner of the team they picked (faded once it's wrong), so the list keeps its height. Their picks show from each game's start.
  *  `you` (lane 6 part 54, the main session: an underline read as decoration): your pick is your face the same way, on the same corner
  *  (a face on the home side's left corner met theirs on the away side's right); a team you both picked carries both, yours just left
- *  of theirs. A settled game says what it did to the race ("Sam +1"). */
-export function WeekHere({ seasonId, leagueId, otherwise, watching = null, against = null, you = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null }) {
-  const q = slateQuestion(useGameQuestions(seasonId, leagueId, null, !!seasonId).data?.questions);
+ *  of theirs. A settled game says what it did to the race ("Sam +1"). `episode`: the week the matchup is on at your mark (part 54: held
+ *  at Week 11 after Week 12's finals, the door said "Week 12" over Week 13's games), else this week's. */
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null, against = null, you = null, episode = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null }) {
+  const q = slateQuestion(useGameQuestions(seasonId, leagueId, episode, !!seasonId).data?.questions);
   const theirs = against ? ((q as { people?: { playerId: string; answer?: unknown }[] } | null)?.people?.find((p) => p.playerId === against.id)?.answer ?? null) : null;
   const theirsOf = (id: string) => (theirs && typeof theirs === "object" && !Array.isArray(theirs) ? sideOf((theirs as Record<string, unknown>)[id]) : null);
   const games = q?.games ?? null;

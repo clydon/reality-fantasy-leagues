@@ -131,8 +131,10 @@ export function swingWords(mine: boolean, theirs: boolean, who: string): string 
 
 /** Before any head-to-head week is decided (lane 6 part 54): no record to say, so when it starts, the first week's last game's day as
  *  hide.ts dayOf says it ("Your record starts when Week 12 ends, Mon"; "ends today", "ends tomorrow"), never "No week decided yet" over
- *  the week's race. No day known, the week alone. */
-export function recordStarts(week: string, day: string | null): string {
+ *  the week's race. No day known, the week alone. `ended`: its games are over but no week decided at your mark (held), so it starts
+ *  with that week's results ("Your record starts with Week 12's results"), never a day gone by. */
+export function recordStarts(week: string, day: string | null, ended = false): string {
+  if (ended) return `Your record starts with ${week}'s results`;
   const at = !day ? "" : day === "Today" || day === "Tomorrow" ? ` ${day.toLowerCase()}` : `, ${day}`;
   return `Your record starts when ${week} ends${at}`;
 }
