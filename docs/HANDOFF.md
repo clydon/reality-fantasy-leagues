@@ -699,6 +699,14 @@ pick game's head says the move while it's due ("Pick 2 for Ep 6").
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 39, 2026-12-20: lane 5, part 1: side bets dropped** (0e28b457; BACKLOG 607 closed, 610 and 611 added). Nobody posts or calls
+  a new one (410s), no game starts with them, the page's row and sheet and Your moves' tab go; each earlier bet's points stay, said as
+  "Side bets +2" under the episode's Scores rows (week-view.ts sideBetHistory, the table's own lines). decisions.md "Lane 5, part 1";
+  frames .ui-atlas/stories/game-types/l5-607-before/ and l5-607-after/. tsc, eslint on the touched files, the full unit suite (3,294 of
+  3,295: the one the local round trip in game-spec, as before), scoring shapes (every read the same),
+  check-side-bets (new), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h and the walker's g and h pass;
+  check-mini-stages fails two bingo lines with these changes set aside too (BACKLOG 611). No long checks yet: the engine is untouched
+  and they run once at lane 5's end (golden must show every total the same).
   **Session 38, 2026-12-20: lane 4, part 5, its last** (04906ab6 and the hand-off; BACKLOG 608 closed, 609 its leftovers; lane 4
   done). The after frames on every state as alex, casey and sam (.ui-atlas/stories/game-types/l4-after/; W16 at mid under
   l4-after-pairwise/; the pre-batch set l4-check/); the check (Impeccable critique 23/40 with the detector as its own sub-agent, clean

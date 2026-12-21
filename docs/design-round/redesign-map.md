@@ -258,6 +258,9 @@ need a small pass on that to make sure the look is homogeneous."):
    the detector, PFD 66/100, a cold read) and its batch (a lives pool's place the engine's, two picks two faces, keys in words, the lives
    plate, the move said while due, "a miss", fresh picks' reveal slide the table's change), the catalog's letters and FRAMES, the grid
    (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks. Lane 4 done; lane 5 next.
+   **Lane 5, part 1** (session 39; 0e28b457; decisions.md "Lane 5, part 1"; BACKLOG 607 closed): side bets dropped, their points kept
+   as history ("Side bets +2" in an episode's Scores); the game page loses its Side bets row and sheet, Your moves its Predictions tab.
+   Next: the explorer's adapters and witnesses W8 to W12, W13, W19, then the round (l5-intent, -pfd, -shape).
    **Lane 2, part 2** (4e2b8471, 7188d3fe; decisions.md "Lane 2, part 2"): head to head on every glance view and the reveal, Your
    season's race, waivers' three questions on the page. Part 3: BACKLOG 577 (d) to (k).
    **Lane 2 (lineups and head to head), part 1** (db54d43f, b8635515; decisions.md "Lane 2, part 1"; BACKLOG 577): the round
