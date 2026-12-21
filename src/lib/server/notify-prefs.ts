@@ -5,7 +5,8 @@ import { immediateOn, seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
-import { behindOn } from "./sports/places";
+import { behindOn, momentsOn } from "./sports/places";
+import { shownAt } from "@/lib/sports/moment-table";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 
@@ -350,42 +351,48 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn).
   const sportsHeld = rows.filter((r) => Array.isArray((r.safe as { events?: unknown } | null)?.events));
-  const [shown, sees, behind] = sportsHeld.length
+  const [shownEvents, sees, behind] = sportsHeld.length
     ? await Promise.all([
         pool.query("SELECT event_id FROM sports_shown WHERE user_id = $1", [userId]).then((x) => new Set(x.rows.map((y) => String(y.event_id)))),
         Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
         behindOn(userId, [...new Set(sportsHeld.flatMap((r) => (r.safe as { events: unknown[] }).events.map(String)))]),
       ])
     : [new Set<string>(), new Map<string, boolean>(), new Set<string>()];
+  // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
+  // then, and new from when your clock got there.
+  const shown = await heldShown(userId, rows);
   const heldNow = (r: (typeof rows)[number]) => {
     const events = (r.safe as { events?: string[] } | null)?.events;
     if (!Array.isArray(events)) return false;
-    const open = events.filter((e) => !shown.has(String(e)));
+    const open = events.filter((e) => !shownEvents.has(String(e)));
     return (!sees.get(r.season_id) && open.length > 0) || open.some((e) => behind.has(String(e)));
   };
   return {
     readAt: readAt ? readAt.toISOString() : null,
-    notes: rows.filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key)).map((r) => {
-      const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
-      const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
-      return {
-        id: r.id,
-        moment: momentOf(r.type),
-        title: words.title,
-        body: words.body,
-        link: r.link,
-        at: new Date(r.created_at).toISOString(),
-        unread: !readAt || new Date(r.created_at) > readAt,
-        seasonId: r.season_id,
-        art: r.art_url ?? null,
-        // A sports game's end (game-pushes.ts) says right or wrong: its icon carries no verdict (part 4's check: a trophy on "You were
-        // wrong"), so it reads as its own type here, the push's switch unchanged.
-        // Lane 6 part 15: a season game's week and Squares' results too (a trophy sat on a lost week).
-        type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
-        needs: NEEDS.has(r.type),
-        ...(past ? { held: true } : {}),
-      };
-    }),
+    notes: rows
+      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && shown(r) !== null)
+      .sort((a, b) => shown(b)! - shown(a)!)
+      .map((r) => {
+        const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
+        const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
+        return {
+          id: r.id,
+          moment: momentOf(r.type),
+          title: words.title,
+          body: words.body,
+          link: r.link,
+          at: new Date(shown(r)!).toISOString(),
+          unread: !readAt || shown(r)! > readAt.getTime(),
+          seasonId: r.season_id,
+          art: r.art_url ?? null,
+          // A sports game's end (game-pushes.ts) says right or wrong: its icon carries no verdict (part 4's check: a trophy on "You were
+          // wrong"), so it reads as its own type here, the push's switch unchanged.
+          // Lane 6 part 15: a season game's week and Squares' results too (a trophy sat on a lost week).
+          type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
+          needs: NEEDS.has(r.type),
+          ...(past ? { held: true } : {}),
+        };
+      }),
   };
 }
 
@@ -398,14 +405,34 @@ export async function markNotesRead(userId: string): Promise<void> {
   );
 }
 
-/** How many notices are newer than when you last looked (the home read's `notes`). */
+/** When each notice shows in the bell (ms), or null while it's kept till your own clock reaches a moment (lane 6 part 34, Squares'
+ *  pays: `safe.until`; moment-table.ts shownAt). */
+async function heldShown(userId: string, rows: { created_at: Date | string; safe: unknown }[]): Promise<(r: { created_at: Date | string; safe: unknown }) => number | null> {
+  const untilOf = (r: { safe: unknown }) => {
+    const u = (r.safe as { until?: { event?: unknown; at?: unknown } } | null)?.until;
+    return u && typeof u.event === "string" && typeof u.at === "number" ? { event: u.event, at: u.at } : null;
+  };
+  const events = [...new Set(rows.map(untilOf).filter((u) => !!u).map((u) => u!.event))];
+  const moments = events.length ? await momentsOn(userId, events) : new Map<string, { moment: number; reached: (m: number) => number }>();
+  return (r) => {
+    const u = untilOf(r);
+    return shownAt(new Date(r.created_at).getTime(), u, u ? moments.get(u.event) : undefined);
+  };
+}
+
+/** How many notices are newer than when you last looked (the home read's `notes`); a pay kept till your clock reaches it, once it's
+ *  shown (lane 6 part 34). */
 export async function unreadNotes(userId: string): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM notifications
-      WHERE user_id = $1 AND created_at > GREATEST(now() - interval '${NOTES_KEPT_DAYS} days', COALESCE((SELECT notes_read_at FROM user_settings WHERE user_id = $1), '-infinity'))`,
-    [userId]
-  );
-  return rows[0]?.n ?? 0;
+  const since = `GREATEST(now() - interval '${NOTES_KEPT_DAYS} days', COALESCE((SELECT notes_read_at FROM user_settings WHERE user_id = $1), '-infinity'))`;
+  const [{ rows }, { rows: kept }, { rows: read }] = await Promise.all([
+    pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT COALESCE(safe ? 'until', false) AND created_at > ${since}`, [userId]),
+    pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ? 'until' AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
+    pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
+  ]);
+  if (!kept.length) return rows[0]?.n ?? 0;
+  const shown = await heldShown(userId, kept);
+  const readAt = read[0]?.notes_read_at ? new Date(read[0].notes_read_at).getTime() : -Infinity;
+  return (rows[0]?.n ?? 0) + kept.filter((r) => (shown(r) ?? -Infinity) > readAt).length;
 }
 
 // ---------- your time zone ----------

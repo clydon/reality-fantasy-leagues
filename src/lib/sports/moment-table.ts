@@ -5,6 +5,8 @@
 // places. Before it's settled live nothing of it is counted anywhere, so the server's table is already your moment's. Pure: the watch
 // along (src/new/sports/watch-yours.tsx, live-view.tsx) and tests/sports-moment-table.test.js share it.
 
+import { tally } from "./slate-standings";
+
 export interface MomentSeat {
   playerId: string;
   total: number;
@@ -25,21 +27,105 @@ export function tableAtMoment<T extends MomentSeat>(rows: T[], counted: Record<s
   });
 }
 
+/** Your moment on a game's own clock now, on your own clock (lane 6 part 33): a synced clock's, running on from when it was kept (clock.ts
+ *  momentOf), else the place's when you left it on your own clock; null live, or with no moment kept. */
+export function ownMoment(
+  clock: { mode: string; at?: number; wall?: number; running?: boolean } | null,
+  place: { mode: "live" | "synced"; moment: number | null; wall: number; running: boolean } | null,
+  now: number
+): number | null {
+  if (clock?.mode === "synced" && typeof clock.at === "number" && typeof clock.wall === "number") return Math.min(clock.running ? clock.at + (now - clock.wall) : clock.at, now);
+  if (place?.mode === "synced" && place.moment !== null) return Math.min(place.running ? place.moment + (now - place.wall) : place.moment, now);
+  return null;
+}
+
 /** Whether your own clock on a game is short of its final now (lane 6 part 33: the bell holds its result till then; sports/places.ts
- *  behindOn). Your moment: a synced clock's, running on from when it was kept (clock.ts momentOf), else the place's when you left it
- *  on your own clock; live, or no moment: not behind. `finalAt`: the game's final as kept (null: not final yet, so behind). */
+ *  behindOn). Live, or no moment: not behind. `finalAt`: the game's final as kept (null: not final yet, so behind). */
 export function behindAt(
   clock: { mode: string; at?: number; wall?: number; running?: boolean } | null,
   place: { mode: "live" | "synced"; moment: number | null; wall: number; running: boolean } | null,
   finalAt: number | null,
   now: number
 ): boolean {
-  const moment =
-    clock?.mode === "synced" && typeof clock.at === "number" && typeof clock.wall === "number"
-      ? Math.min(clock.running ? clock.at + (now - clock.wall) : clock.at, now)
-      : place?.mode === "synced" && place.moment !== null
-        ? Math.min(place.running ? place.moment + (now - place.wall) : place.moment, now)
-        : null;
+  const moment = ownMoment(clock, place, now);
   if (moment === null) return false;
   return finalAt === null || moment < finalAt;
+}
+
+/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
+ *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a
+ *  play's time as ESPN stamps it (ISO) or ms. */
+export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean }[], period: number): number | null {
+  let out: number | null = null;
+  for (const p of plays) {
+    if (p.final || p.period <= period || p.at == null) continue;
+    const ms = typeof p.at === "number" ? p.at : Date.parse(p.at);
+    if (Number.isFinite(ms) && (out === null || ms < out)) out = ms;
+  }
+  return out;
+}
+
+/** When a notice kept till your clock reaches a moment shows in the bell (lane 6 part 34, Squares' pays; notify-prefs.ts readNotes):
+ *  null while your clock on its game is short of `until.at`; else when your clock got there (`yours.reached`), never before it was
+ *  kept. No `until`, or not on your own clock on that game (live, or the place forgotten): when it was kept. */
+export function shownAt(kept: number, until: { event: string; at: number } | null, yours: { moment: number; reached: (m: number) => number } | undefined): number | null {
+  if (!until || !yours) return kept;
+  return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
+}
+
+/**
+ * A week's Pick'em counted as it goes, at your moment (lane 6 part 34, the NFL live test's bug 3: the engine counts the week only at
+ * its last final, so its chip read "–" and its row "Nothing scored yet" all week, live and behind): the slate's tally (slate-standings.ts
+ * tally, the slate page's own count) over the finals you've seen (`seen`: the shield's test, the phone's useGameScores) and this game
+ * as it stands at your moment (`here`: the side ahead, or its winner at your final; "void" level at the final; null before it's
+ * begun or level), each right pick worth `points` (times its confidence where the week ranks). By player id. A display: the engine's
+ * count stands once it's made (the watch along then takes only this game: `counted`).
+ */
+export function weekShare(
+  week: { games: { id: string; winner: string | null }[]; picks: { playerId: string; picks: Record<string, string>; times: Record<string, number> }[] },
+  points: number,
+  event: string,
+  here: string | null,
+  seen: (id: string) => boolean
+): Record<string, number> {
+  const games = week.games.map((g) => ({ id: g.id, sides: ["", ""] as [string, string], result: g.id === event ? here : seen(g.id) ? g.winner : null }));
+  if (!games.some((g) => g.id === event)) games.push({ id: event, sides: ["", ""], result: here });
+  const ranked = week.picks.some((p) => Object.keys(p.times).length);
+  if (!ranked) return Object.fromEntries(tally(week.picks.map((p) => ({ id: p.playerId, name: p.playerId, you: false, picks: p.picks })), games).map((r) => [r.id, r.points * points]));
+  return Object.fromEntries(
+    week.picks.map((p) => [p.playerId, games.reduce((n, g) => n + (g.result && g.result !== "void" && p.picks[g.id] === g.result ? (p.times[g.id] ?? 1) * points : 0), 0)])
+  );
+}
+
+/** A week's Pick'em's share at your moment (the watch along's momentShare): before the engine has counted the week (`counted` null),
+ *  weekShare over the finals you've seen with this game at your moment; once it has, this game's pick alone (the table takes its
+ *  counted points out till your final). This game at your moment: the side ahead, "void" level at your final, else nothing. Null
+ *  while nothing of the week can count yet for you (this game not begun at your moment and no final of it seen). */
+export function weekAtMoment(
+  week: { games: { id: string; winner: string | null }[]; picks: { playerId: string; picks: Record<string, string>; times: Record<string, number> }[] },
+  points: number,
+  counted: Record<string, number> | null,
+  event: string,
+  at: { started: boolean; score: Record<string, number>; over: boolean },
+  seen: (id: string) => boolean
+): Record<string, number> | null {
+  const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
+  const level = sides.length > 1 && sides[0][1] === sides[1][1];
+  const here = !at.started || sides.length < 2 ? null : !level ? sides[0][0] : at.over ? "void" : null;
+  if (counted) return at.started ? weekShare({ games: [], picks: week.picks }, points, event, here, () => false) : null;
+  return at.started || week.games.some((g) => g.id !== event && g.winner && seen(g.id)) ? weekShare(week, points, event, here, seen) : null;
+}
+
+/** Pick a few's share if it ended at your moment (lane 6 part 33): each seat's picks among the stat's leaders in the lines at your
+ *  moment, `points` each; null before anyone has any of it, or for a question not taken by the most. A pick's line is by its provider
+ *  id (`lines`: a castaway's, lane 6 part 34: read by the castaway's own id every pick was 0), else its own. */
+export function namedShareAt(
+  n: { take: string; stat: string; points: number; picks?: { playerId: string; ids: string[] }[]; lines?: Record<string, string> },
+  lines: Record<string, Record<string, number>>
+): Record<string, number> | null {
+  if (n.take !== "most" || !Object.keys(lines).length) return null;
+  const v = (id: string) => lines[(n.lines?.[id] ?? id).replace(/^[a-z]+:/, "")]?.[n.stat] ?? 0;
+  const best = Math.max(0, ...Object.values(lines).map((l) => l[n.stat] ?? 0));
+  if (!best) return null;
+  return Object.fromEntries((n.picks ?? []).map((p) => [p.playerId, p.ids.filter((id) => v(id) === best).length * n.points]));
 }

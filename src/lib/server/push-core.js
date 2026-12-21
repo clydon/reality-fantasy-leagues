@@ -229,7 +229,7 @@ async function sendPush(pool, userIds, type, message, opts) {
         if (!(await keep(pool, reader.userId, type, words, o.seasonId))) continue;
         result.kept++;
       }
-      if (o.push === false) continue;
+      if (o.push === false || words.bellOnly) continue;
       if (!o.ignorePrefs) {
         if (!pushAllowed(type, reader.disabled, reader.showOff, words.anyOf, { muted: reader.muted, chat: type === "chat" ? reader.chat : null })) continue;
         // Something only the new design can open isn't pushed to someone on classic (it's in their bell for later).

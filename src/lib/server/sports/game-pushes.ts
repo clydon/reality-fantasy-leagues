@@ -13,7 +13,9 @@ import { sportGlance } from "@/lib/sports/game-glance";
 import { surname } from "@/lib/sports/matchup-game";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
-import { behindOn } from "./places";
+import { liveLines, keyOf, type LiveRow } from "./live-lines";
+import { behindOn, momentsOn } from "./places";
+import { periodEndAt } from "@/lib/sports/moment-table";
 import { gameOf, resultForGame, type ResultGame, type SportResult } from "./results";
 import type { SportsProvider } from "./types";
 
@@ -315,7 +317,10 @@ function periodsOf(league: string): { word: string; regulation: number } {
 /**
  * Squares (lane 6 part 15, S5). `final`: at its game's final, one line to everyone playing, held as a final is ("You won 3 points in
  * Squares", held "Bills at Chiefs is over"). Else, while it's on: each pay settled, to its winner alone and only while they see the
- * score (told to them alone, a held winner's push would itself say they'd won); the final's pay is the final line's.
+ * score (told to them alone, a held winner's push would itself say they'd won); the final's pay is the final line's. A winner behind
+ * live on their own clock (lane 6 part 34, the NFL live test's bug 3) isn't pushed: the pay goes in their bell kept with its period's
+ * end on the game's clock (the next period's first play: moment-table.ts periodEndAt), which leaves it out till their clock gets
+ * there (notify-prefs.ts readNotes, `safe.until`).
  */
 async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; ep: number; ids: string[]; final: boolean; db: Queryable; send: typeof sendPush; teams: (league: string) => Promise<Teams> }): Promise<{ games: number; told: number }> {
   const { r, state, ep, ids, db, send } = o;
@@ -327,6 +332,21 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
   if (!seats.length) return { games: 0, told: 0 };
   const names = await o.teams(r.league as string);
   const per = periodsOf(r.league as string);
+  // The game's plays so far (live-lines.ts), read once and only for a winner behind on their own clock: when each period's end shows.
+  let plays: Promise<{ at: (n: number) => number | null } | null> | null = null;
+  const playsOf = () =>
+    (plays ??= (async () => {
+      const { rows: evs } = await db.query(
+        `SELECT e.provider, e.league, e.event_id, e.starts_at, f.state, f.final, f.lines FROM season_events e
+           LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+          WHERE e.season_id = $1 AND e.event_id = $2 LIMIT 1`,
+        [r.season_id, ids[0]]
+      );
+      if (!evs[0]) return null;
+      const live = await liveLines(evs as LiveRow[]).catch(() => null);
+      const got = live?.games.get(keyOf(evs[0] as LiveRow))?.plays;
+      return got ? { at: (n: number) => periodEndAt(got, n) } : null;
+    })());
   const words = new Map<string, PushMessage>();
   for (const m of seats) {
     const got = await resultForGame({ id: m.user_id, name: m.name } as SessionUser, r.season_id as string, r.league_id as string).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), null));
@@ -358,7 +378,12 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
     const p = mine[mine.length - 1];
     const key = `sportssq:${r.league_id}:${ep}:${p.at}`;
     if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [m.user_id, key])).rows.length) continue;
-    words.set(m.user_id, { ...squaresPayPush({ game, at: payWords(p.at, per.word, per.regulation), digits: p.digits, points: p.points }), ...base, tag: `sportssq-${r.league_id}-${ep}-${p.at}`, key });
+    const said = squaresPayPush({ game, at: payWords(p.at, per.word, per.regulation), digits: p.digits, points: p.points });
+    // Behind live on your own clock: kept till your clock reaches the period's end (no plays read: now, when it was settled).
+    const yours = (await momentsOn(m.user_id, [ids[0]], Date.now(), db)).get(ids[0]);
+    const until = yours ? ((await playsOf())?.at(p.at === "half" ? per.regulation / 2 : (p.at as number)) ?? Date.now()) : null;
+    const held = yours && until !== null && yours.moment < until ? { safe: { ...said, until: { event: ids[0], at: until } }, bellOnly: true } : {};
+    words.set(m.user_id, { ...said, ...base, tag: `sportssq-${r.league_id}-${ep}-${p.at}`, key, ...held });
   }
   if (!words.size) return { games: 0, told: 0 };
   const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });

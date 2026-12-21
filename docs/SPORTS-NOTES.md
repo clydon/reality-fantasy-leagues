@@ -98,6 +98,10 @@ still can't start a sports game.
   missing from the bell. The results read gives each name its own pick, right when the verdict names them, worth the question's points;
   the matchup read carries the question and your picks as `named` (matchup-couch.ts) for the watch along's chips, which read the
   stat at your moment through the leaders' `personAnswer` (watch-yours.tsx), never the server's live table.
+- **A game's people are its castaways, a play's are the provider's.** A pick, a team or a face carries the game's castaway id
+  (`c_…`); a game's lines at your moment (the phone's plays, live-view.tsx) are keyed by the provider's athlete id. Read one through
+  the other (asks.ts `providerIdsOf`, the matchup read's `named.lines`), never by stripping a prefix: lane 6 part 34 found every Pick
+  a few pick at "0 yds" while the play said 27.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 

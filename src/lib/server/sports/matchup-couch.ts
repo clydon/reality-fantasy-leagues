@@ -2,7 +2,7 @@ import { gameQuestions, type QuestionFace, type QuestionView } from "../answers"
 import type { SessionUser } from "../auth-helpers";
 import { couchGamesFor, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
-import { couchAsks, type CouchAsk } from "./asks";
+import { couchAsks, providerIdsOf, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
 import { pickersIn } from "@/lib/sports/week-pick";
 
@@ -56,6 +56,17 @@ export interface MatchupCouchGame {
    *  pick's, a week's pick of it, Pick a few's earned); null while it counts nothing yet (lane 6 part 33, the NFL live test's bug 3: the
    *  watch along behind live takes it back out until your own clock reaches the final, so the table is your moment's). */
   counted: Record<string, number> | null;
+  /** A week's Pick'em (lane 6 part 34, the NFL live test's bug 3: its chip read "–" till the week's last final, as the engine counts the
+   *  week only then): the week's games, each with its winner once it's final (the phone holds a final as the shield says: useGameScores,
+   *  so only the finals you've seen count), and everyone's picks on the games begun; the watch along's tally at your moment
+   *  (moment-table.ts weekShare). Null for any other game. */
+  week: MatchupWeek | null;
+}
+
+export interface MatchupWeek {
+  games: { id: string; league: string | null; at: string | null; state: "pre" | "in" | "post"; final: boolean; called: string | null; winner: string | "void" | null }[];
+  /** Each seat's picks by game (a side's id), and where it ranks by confidence, each pick's weight. */
+  picks: { playerId: string; picks: Record<string, string>; times: Record<string, number> }[];
 }
 
 export interface MatchupNamed {
@@ -69,6 +80,10 @@ export interface MatchupNamed {
   right: string[] | null;
   /** Everyone's picks you may see (the game's rule: at the lock), by player id: the watch along's places at your moment (lane 6 part 33). */
   picks: { playerId: string; ids: string[] }[];
+  /** Each picked castaway's provider id (`espn:4241478`), by castaway id: a game's lines at your moment are the provider's people, so
+   *  the watch along reads each pick's line through it (lane 6 part 34: every pick read "0 yds" and the place "–" while the plays said
+   *  "D. Smith · 27 yds"). */
+  lines: Record<string, string>;
 }
 
 const SIDE = /^[\w.-]{1,40}$/;
@@ -87,7 +102,7 @@ function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): Mat
   const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
   const idsOf = (a: unknown) => (Array.isArray(a) ? a : a != null ? [a] : []).filter((x): x is string => typeof x === "string");
   const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
-  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks };
+  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
 }
 
 const sideOf = (v: unknown): string | null => {
@@ -154,15 +169,20 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const g = publicPicks.find((x) => x.leagueId === c.leagueId);
         const picks = (g?.picks ?? []).map((p) => ({ userId: p.userId, name: p.name, side: p.side, you: p.userId === user.id }));
         const mine = picks.find((p) => p.you)?.side ?? null;
-        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null, counted: null };
+        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null, counted: null, week: null };
       }
-      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null, counted: null };
+      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null, counted: null, week: null };
       // Yours: the game's own view of its questions, as its page reads it (what you may see of others' answers is its rule).
       const view = await gameQuestions(user, c.seasonId!, c.leagueId, e.episode, now, sports).catch(() => null);
       const q = view ? sideQuestion(view.questions, event) : null;
       if (!q) {
         const named = view ? namedOf(view) : null;
-        return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null };
+        if (named) {
+          const ids = [...new Set([...named.mine.map((x) => x.id), ...named.picks.flatMap((x) => x.ids)])];
+          const state = (await pool.query("SELECT state FROM leagues WHERE id = $1", [c.leagueId])).rows[0]?.state;
+          if (state) named.lines = Object.fromEntries(await providerIdsOf(state, c.seasonId!, ids).catch(() => new Map<string, string>()));
+        }
+        return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null, week: null };
       }
       if (q.each === "game") {
         const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? sideOf((q.mine as Record<string, unknown>)[event]) : null;
@@ -170,7 +190,7 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const byside = pickersIn(q.people, event);
         const picks: MatchupPick[] = [...byside.entries()].flatMap(([side, ps]) => ps.map((p) => ({ userId: q.people.find((x) => x.userId === p.id || x.playerId === p.id)?.userId ?? null, name: p.name, side, you: p.you })));
         if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
-        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event) };
+        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event), week: await weekOf(c.seasonId!, e.episode, q) };
       }
       const mine = sideOf(q.mine);
       const picks: MatchupPick[] = q.people.flatMap((p) => {
@@ -179,9 +199,43 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       });
       if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
       const shown = picks.filter((p) => !p.you).length;
-      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event) };
+      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event), week: null };
     })
   );
+}
+
+/** A week's games as kept (each final's winner as its sides say it: sports_events.teams; a final with none, level: "void", as a
+ *  called game is) and everyone's picks on the games begun that the question shows (answers.ts: a pick shows once its game starts),
+ *  for the watch along's tally (lane 6 part 34). */
+async function weekOf(seasonId: string, episode: number, q: QuestionView): Promise<MatchupWeek> {
+  const { rows } = await pool.query<{ event_id: string; state: string | null; final: boolean | null; teams: { id?: unknown; winner?: unknown }[] | null }>(
+    `SELECT e.event_id, f.state, f.final, f.teams FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+      WHERE e.season_id = $1 AND e.episode = $2`,
+    [seasonId, episode]
+  );
+  const kept = new Map(rows.map((r) => [String(r.event_id), r]));
+  const games = (q.games ?? []).map((g) => {
+    const r = kept.get(g.id);
+    const final = !!r?.final;
+    const won = (Array.isArray(r?.teams) ? r!.teams : []).find((t) => t.winner === true);
+    const winner = g.called ? "void" : final ? (won && typeof won.id === "string" ? won.id : "void") : null;
+    const state: "pre" | "in" | "post" = final || r?.state === "post" ? "post" : r?.state === "in" || g.started ? "in" : "pre";
+    return { id: g.id, league: g.league, at: g.startsAt, state, final, called: g.called, winner };
+  });
+  const picks = q.people.map((p) => {
+    const a = p.answer && typeof p.answer === "object" && !Array.isArray(p.answer) ? (p.answer as Record<string, unknown>) : {};
+    const out: Record<string, string> = {};
+    const times: Record<string, number> = {};
+    for (const [id, x] of Object.entries(a)) {
+      const side = sideOf(x);
+      if (!side) continue;
+      out[id] = side;
+      if (q.confidence) times[id] = Number((x as { confidence?: unknown } | undefined)?.confidence) || 0;
+    }
+    return { playerId: p.playerId, picks: out, times };
+  });
+  return { games, picks };
 }
 
 function sortYouFirst(ps: MatchupPick[]): MatchupPick[] {

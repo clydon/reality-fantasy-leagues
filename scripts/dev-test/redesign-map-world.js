@@ -419,7 +419,15 @@ async function up(pool, o = {}) {
     // Each play its game clock too, as ESPN's has it (lane 6 part 32: "Where are you?" places your own clock by it, so a holder on a
     // delay is shot before and after a pay): a quarter's first scoring play at 9:12, its second at 2:47.
     const clockOf = (q, i) => (plays.slice(0, i).some(([x]) => x === q) ? "2:47" : "9:12");
-    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, clock: { displayValue: clockOf(q, i) }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    // A passing touchdown's sentence names its passer and receiver as ESPN's play-by-play does ("J.Goff pass short right to A.St. Brown
+    // for 24 yards, TOUCHDOWN."), so the reader credits the team's WR their receiving yards on your own clock (lane 6 part 34: Pick a
+    // few's picks have lines at a holder's moment, so its place shows).
+    const short = (team, pos) => {
+      const [first, ...rest] = person(team, pos).name.split(" ");
+      return `${first[0]}.${rest.join(" ")}`;
+    };
+    const textOf = (type, team, i) => (type === "Passing Touchdown" ? `${short(team, "QB")} pass short right to ${short(team, "WR")} for ${18 + i * 3} yards, TOUCHDOWN.` : type);
+    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: textOf(type, team, i), type: { text: type }, period: { number: q }, clock: { displayValue: clockOf(q, i) }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }

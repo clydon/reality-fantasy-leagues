@@ -13,8 +13,9 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { tableAtMoment } from "@/lib/sports/moment-table";
+import { namedShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
+import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -37,13 +38,13 @@ type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
-export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null }[] };
+export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
 
 /** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
 export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
   if (!n || !n.mine.length) return null;
   const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
-  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null }; }) };
+  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
 }
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
@@ -183,12 +184,13 @@ function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): 
 /** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
  *  where it ranks among everyone's lines ("88 yds · 1st"); right or wrong once it's over at your moment, by the engine's verdict where
  *  there is one (`verdict`: who was right), else the lines. Nothing read at your moment: no second line, never "0 yds". */
-function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
+function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null; line?: string }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
   const name = x.name;
   const label = x.jersey ? `${name} #${x.jersey}` : name;
   const value = x.value;
   const unit = /YDS$/.test(stat) ? "yds" : "";
-  const id = value.replace(/^[a-z]+:/, "");
+  // Its line at your moment by the provider's id (a game's castaway's: `line`, lane 6 part 34), else the value's own.
+  const id = (x.line ?? value).replace(/^[a-z]+:/, "");
   const v = at.lines[id]?.[stat] ?? 0;
   const all = Object.values(at.lines).map((l) => l[stat] ?? 0);
   const best = Math.max(0, ...all);
@@ -255,7 +257,7 @@ export function namedAnswers(g: { leagueId: string; named: Named | null }, at: A
     const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
     const side = at.sides.find((x) => x.name === p.team);
     const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
-    return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
+    return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
   });
 }
 
@@ -382,24 +384,38 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
 /**
  * What a game on this matchup alone would give each seat if it ended at your moment, by player id (lane 6 part 33: its chip's place
  * mid-game, live or behind, from everyone's picks): a pick of who wins, its points to each seat on the side ahead (level: nobody); Pick
- * a few, each one's picks among the stat's leaders at your moment, its points each. Null for any other game, before it's begun at your
- * moment, or Pick a few before a line's read. `rows`: the game's seats (a pick is by account).
+ * a few, each one's picks among the stat's leaders at your moment, its points each. A week's Pick'em (lane 6 part 34): before the engine
+ * has counted the week, the slate's tally over the finals you've seen (`seen`: the shield's test) with this game at your moment
+ * (moment-table.ts weekShare); once it has (`counted`), this game's pick alone, as a one-game pick's. Null for any other game, before
+ * it's begun at your moment (a week: with no final of it seen either), or Pick a few before a line's read. `rows`: the game's seats (a
+ * pick is by account).
  */
-export function momentShare(m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named">, rows: { playerId: string; userId: string | null }[], at: Pick<AtMoment, "started" | "score" | "lines">): Record<string, number> | null {
+export function momentShare(
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted">>,
+  rows: { playerId: string; userId: string | null }[],
+  at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
+  seen: (id: string) => boolean = () => false,
+  event: string | null = null
+): Record<string, number> | null {
+  if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
   if (m.kind === "pick") {
     const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
     const ahead = sides.length > 1 && sides[0][1] > sides[1][1] ? sides[0][0] : null;
     return Object.fromEntries(rows.map((r) => [r.playerId, ahead && m.picks.some((p) => p.userId && p.userId === r.userId && p.side === ahead) ? (m.points ?? 1) : 0]));
   }
-  const n = m.named;
-  if (n && n.take === "most" && Object.keys(at.lines).length) {
-    const v = (id: string) => at.lines[id.replace(/^[a-z]+:/, "")]?.[n.stat] ?? 0;
-    const best = Math.max(0, ...Object.values(at.lines).map((l) => l[n.stat] ?? 0));
-    if (!best) return null;
-    return Object.fromEntries((n.picks ?? []).map((p) => [p.playerId, p.ids.filter((id) => v(id) === best).length * n.points]));
-  }
+  if (m.named) return namedShareAt(m.named, at.lines);
   return null;
+}
+
+/** Whether a week's final is one you've seen (lane 6 part 34: momentShare's `seen`): its score not held for you, by the shield's test
+ *  (useGameScores: hiding scores, a recording, behind on its own clock; holding off holds nothing). */
+export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: string) => boolean {
+  const score = useGameScores();
+  return (m) => (id) => {
+    const g = m.week?.games.find((x) => x.id === id);
+    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open;
+  };
 }
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
