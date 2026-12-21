@@ -189,7 +189,7 @@ test("picks each worth a point are counted, never points (lane 6 part 52: the He
   const nm = (id) => id;
   const m = M2.matchOf(view, "ann", nm);
   assert.equal(m.right, true);
-  assert.equal(M2.matchLastWords(m), "You beat di · 1 right to 0");
+  assert.equal(M2.matchLastWords(m), "You beat di 1 right to 0");
   // A week's bell (game-push.ts weekResultPush): the count, never "1 to 0" read as points.
   const { weekResultPush } = jiti("../src/lib/sports/game-push.ts");
   const said1 = weekResultPush({ week: "Week 1", name: "Head-to-head pick'em", over: false, place: 1, tied: true, standing: null, h2h: { against: "di", median: false, round: null, result: "win", points: 6, theirs: 4, right: true } }).result;

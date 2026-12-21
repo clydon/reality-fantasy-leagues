@@ -777,6 +777,20 @@ export function listedAndRecord<T extends { r: { archived?: boolean } }>(every: 
 }
 
 /**
+ * A player's chip on a narrow row (the watch along's pick chips, three across at 390; the main session, 2026-12-21, from the user: "Don't
+ * you feel like the jersey number too consistently cuts off the name?"): the surname alone on line 1, never cut, a size step down for a
+ * long one ("long": 9 letters or more), and the number leading line 2 ahead of what's under it ("#44 · D · WSH", "#17 · 88 yds · 1st").
+ * Past the line's room the team goes first (a 2-4 capital code: the face's colours and the header's marks carry it). Pure.
+ */
+export function chipLines(name: string, number: string | null, second: string | null, room = 16): { name: string; long: boolean; second: string | null } {
+  const parts = [number ? `#${number}` : null, ...(second ? second.split(" · ") : [])].filter((x): x is string => !!x);
+  let line = parts;
+  // The team is the last of "position · team" (a position is capitals too: "LW").
+  if (line.join(" · ").length > room && line.length >= 3 && /^[A-Z]{2,4}$/.test(line[line.length - 1])) line = line.slice(0, -1);
+  return { name, long: name.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 9, second: line.length ? line.join(" · ") : null };
+}
+
+/**
  * A week's picks move as a row says it, short enough for its lock beside it at 390 (lane 6 part 12: "Finish your picks (3 to go) ·
  * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; any other move's words as they are, a bracket's count after a dot.
  */

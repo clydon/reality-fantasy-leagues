@@ -480,3 +480,22 @@ test("a season won by weeks won says weeks: the row, this week's race on the wat
   // Any other game: nothing here.
   assert.equal(weeksLead({ ...live, weeksWon: null }), null);
 });
+
+test("a player's chip never cuts a surname: line 1 the surname alone, the number leading line 2, the team first to go (the main session, 2026-12-21)", () => {
+  const { chipLines } = jiti("../src/lib/sports/game-glance.ts");
+  // The NHL test's three-across: "Huts… #44" read as a cut name.
+  assert.deepEqual(chipLines("Hutson", "44", "D · WSH"), { name: "Hutson", long: false, second: "#44 · D · WSH" });
+  // Line 2 past its room: the team goes first, the number and position stay.
+  assert.deepEqual(chipLines("Stromgren", "17", "LW · TOR", 12), { name: "Stromgren", long: true, second: "#17 · LW" });
+  // A stat line keeps the number first ("#17 · 88 yds · 1st"); a pick with no number reads as before.
+  assert.equal(chipLines("Brown", "14", "88 yds · 1st").second, "#14 · 88 yds · 1st");
+  assert.equal(chipLines("Kelce", null, "TE · KC").second, "TE · KC");
+  // Long surnames of the big 4 step a size down and are never shortened.
+  for (const n of ["Antetokounmpo", "Ekman-Larsson", "Smith-Njigba", "Valdes-Scantling", "Kuroda-Grauer"]) {
+    const c = chipLines(n, "7", null);
+    assert.equal(c.name, n);
+    assert.equal(c.long, true);
+    assert.equal(c.second, "#7");
+  }
+  assert.equal(chipLines("Allen", "17", null).long, false);
+});

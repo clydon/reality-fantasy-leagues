@@ -260,7 +260,7 @@ export function weeksRevealWords(t: { rows: { playerId: string; name: string; yo
 
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
  *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Picks right (lane 6 part 52, the
- *  Head-to-head pick'em) say the count, never a margin read as points: "You beat Sam · 6 right to 4". Null before any game's played. */
+ *  Head-to-head pick'em) say the count, never a margin read as points: "You beat Sam 6 right to 4". Null before any game's played. */
 export function matchLastWords(m: MatchIn | null | undefined): string | null {
   const l = m?.last;
   if (!l || !l.result) return null;
@@ -268,8 +268,9 @@ export function matchLastWords(m: MatchIn | null | undefined): string | null {
   // The margin bare, as Matchup's ink says it ("Riley won by 2").
   const by = n1(l.by);
   const count = m?.right && l.points != null && l.theirs != null ? `${n1(l.points)} right to ${n1(l.theirs)}` : null;
-  const margin = count ? `· ${count}` : l.by === 0 ? "on the tiebreak" : `by ${by}`;
-  const words = l.result === "win" ? `You beat ${who} ${margin}` : l.result === "loss" ? `You lost to ${who} ${margin}` : l.vs ? `You and ${who} tied${count ? ` · ${count}` : ""}` : "You tied the middle";
+  // Said as one phrase, no dot: the reveal sets it big over two lines ("YOU BEAT SAM / 6 RIGHT TO 4"; a dot began line 2).
+  const margin = count ? count : l.by === 0 ? "on the tiebreak" : `by ${by}`;
+  const words = l.result === "win" ? `You beat ${who} ${margin}` : l.result === "loss" ? `You lost to ${who} ${margin}` : l.vs ? `You and ${who} tied${count ? ` ${count}` : ""}` : "You tied the middle";
   return l.round ? `${l.round} · ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;
 }
 

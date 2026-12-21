@@ -21,7 +21,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weeksLead } from "@/lib/sports/game-glance";
+import { catsLead, chipLines, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -331,7 +331,7 @@ export function teamAnswers(g: Game, at: AtMoment, league: string | null = null)
       // Behind live (lane 6 part 33): their best stat at your moment ("88 rec yds"), never live's points.
       const line = g.held ? lineAt(h.id, at.lines, league, 1) : null;
       const second = pts ? (h.counts ? `${pts} · counts` : pts) : (line ?? who);
-      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : line ? `, ${line}` : ""}${h.counts ? ", counts" : ""}` };
+      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", person: { name: short, number: h.number ?? null }, aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : line ? `, ${line}` : ""}${h.counts ? ", counts" : ""}` };
     });
 }
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -582,29 +582,25 @@ export function useHeldInWeek(): (m: Pick<MatchupCouchGame, "week">, event: stri
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
-  // A player's surname and number stay together (athlete-last-name-number; the main session on part 28: "Taylor #" lost its number
-  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number. A chip of a team or a
-  // line keeps its whole words (lane 6 part 30: "BUF to …" and "BUF 1s…" at five calls): only a person's gives way; the rest scroll.
-  const label = a.chip ?? a.label;
-  const num = / (#\S+)$/.exec(label);
-  const name = num ? label.slice(0, num.index) : label;
-  const gives = !!a.person;
+  // A player's surname is never cut (the main session, 2026-12-21, from the user: "Huts… #44" on every NHL pick): line 1 the surname
+  // alone, a named size down for a long one, the number leading line 2 (game-glance.ts chipLines). A chip of a team or a line keeps
+  // its whole words (lane 6 part 30: "BUF to …" at five calls); the chips scroll past the row's room, never cut a name.
+  const p = a.person ? chipLines(a.person.name, a.person.number, a.second) : null;
+  const label = p ? p.name : (a.chip ?? a.label);
+  const second = p ? p.second : a.second;
   return (
-    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 max-w-[150px] items-center gap-1 text-left ${gives ? "min-w-[84px] shrink" : "flex-none"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 flex-none items-center gap-1 text-left ${p ? "" : "max-w-[150px]"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
         <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
         <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="flex min-w-0 text-[12.5px] font-semibold">
-          <span className="truncate">{name}</span>
-          {num && <span className="flex-none whitespace-pre">{` ${num[1]}`}</span>}
-        </b>
-        {(a.second || a.state === "right") && (
+        <b data-wa-answer-name className={`font-semibold ${p ? `whitespace-nowrap ${p.long ? "text-badge" : "text-detail"}` : "truncate text-[12.5px]"}`}>{label}</b>
+        {(second || a.state === "right") && (
           <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
             {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
-            <span className="truncate">{a.second}</span>
+            <span className="truncate">{second}</span>
           </span>
         )}
       </span>
