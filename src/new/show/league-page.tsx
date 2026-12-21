@@ -34,7 +34,7 @@ import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
 import { RaceChart, raceTone } from "../sports/race-chart";
-import { seasonRaceOf } from "@/lib/sports/race";
+import { raceWords, seasonRaceOf } from "@/lib/sports/race";
 import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
@@ -2614,6 +2614,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           episodes: Array.from({ length: Math.max(0, wg.through - firstEp + 1) }, (_, i) => firstEp + i),
           rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
           table: wg.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
+          cats: wg.categories ?? null,
           you: gl.you?.playerId ?? null,
         })
       : null;
@@ -2831,8 +2832,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         <div className="px-3.5 pb-2" data-standings-race>
           <RaceChart
             race={race.race}
-            caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : "Points after each episode"}
-            unit={race.h2h ? "Wins" : "Points"}
+            caption={race.measure === "wins" ? "Wins after each episode · a tie counts half" : race.measure === "categories" || race.measure === "roto" ? `${raceWords(race.measure, "episode", false).unit} after each episode` : banked ? "Bank after each episode" : "Points after each episode"}
+            unit={raceWords(race.measure, "episode", false).unit}
             top={race.top}
             floor={raceFloor}
             xLabels={race.labels.map((l, i) => (l ? epName(show.words, firstEp + i, "short") : null))}

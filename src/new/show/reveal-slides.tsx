@@ -12,7 +12,7 @@ import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
 import { signed } from "@/lib/game/lineup-view";
-import { seasonRaceOf } from "@/lib/sports/race";
+import { raceWords, seasonRaceOf } from "@/lib/sports/race";
 import { recordWords } from "@/lib/game/glance";
 import { RaceChart } from "../sports/race-chart";
 import { CategoryStrip } from "../sports/categories";
@@ -278,6 +278,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number): Podiu
             episodes: Array.from({ length: Math.max(0, g.through - from + 1) }, (_, i) => from + i),
             rows: g.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
             table: g.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
+            cats: g.categories ?? null,
             you: me?.playerId ?? null,
           });
     out.push({
@@ -380,8 +381,8 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
         <div data-reveal-race className="mt-4 motion-reduce:![animation:none]" style={{ animation: `out-wipe ${Math.min(2400, 160 * steps)}ms steps(${Math.max(1, steps)}, jump-end) 350ms both` }}>
           <RaceChart
             race={raced.race.race}
-            caption={`${raced.name} · ${raced.race.h2h ? "wins" : "points"} after each episode`}
-            unit={raced.race.h2h ? "Wins" : "Points"}
+            caption={`${raced.name} · ${raceWords(raced.race.measure, "episode", false).unit.toLowerCase()} after each episode`}
+            unit={raceWords(raced.race.measure, "episode", false).unit}
             top={raced.race.top}
             xLabels={raced.race.labels.map((l, i) => (l ? `Ep ${raced.race!.from + i}` : null))}
             lit={lit}

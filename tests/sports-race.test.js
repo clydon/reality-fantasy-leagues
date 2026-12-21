@@ -62,3 +62,40 @@ test("a season's race: head to head runs wins (a tie a half), else points; two w
   assert.deepEqual(pts.labels, ["Wk 1", "Wk 2"]);
   assert.equal(seasonRaceOf({ episodes: [1], rows: {}, table, you: "p1" }), null);
 });
+
+// Lane 6 part 46 (the main session): a season's graph plots what decides its winner. A categories season ranked by categories runs
+// categories won (a tie a half, as its record counts), so the line on top is the leader; ranked by its record it keeps wins; roto
+// plots roto points; and only a season ranked by its record has the Wins | Points switch.
+test("a season's race measure: categories won where categories decide it, wins by record, roto points", () => {
+  const { raceMeasure, raceWords } = jiti("../src/lib/sports/race.ts");
+  const table = [{ playerId: "ann", userId: "u1", name: "Ann Lee" }, { playerId: "bo", userId: "u2", name: "Bo Diaz" }];
+  // Week 1 Ann beats Bo 5-4; week 2 Ann beats Bo 5-3-1. Bo takes the median weeks big: by categories Bo leads, by wins Ann does.
+  const c = (won) => ({ stat: "PTS", a: 1, b: 1, won });
+  const cats = (a) => [...Array(9)].map((_, i) => c(i < a ? "a" : "b"));
+  const v = {
+    by: "categories",
+    stats: ["PTS"],
+    better: {},
+    rates: [],
+    weeks: [
+      { episode: 1, a: "ann", b: "bo", median: false, round: null, cats: cats(5) },
+      { episode: 2, a: "ann", b: "bo", median: false, round: null, cats: [...cats(5).slice(0, 8), c(null)] },
+      { episode: 3, a: "bo", b: null, median: true, round: null, cats: cats(9) },
+      { episode: 3, a: "ann", b: null, median: true, round: null, cats: cats(0) },
+    ],
+  };
+  const sq = (episode, r) => ({ episode, points: null, total: null, result: { r } });
+  const rows = { ann: [sq(1, "W"), sq(2, "W"), sq(3, "L")], bo: [sq(1, "L"), sq(2, "L"), sq(3, "W")] };
+  const r = seasonRaceOf({ episodes: [1, 2, 3], rows, table, you: "ann", cats: v });
+  assert.equal(r.measure, "categories");
+  assert.deepEqual(r.race.lines.map((l) => [l.name, l.totals]), [["You", [0, 5, 10.5, 10.5]], ["Bo", [0, 4, 7.5, 16.5]]]);
+  assert.equal(r.top, undefined, "no wins ceiling");
+  // Ranked by its record: wins, as before.
+  assert.equal(seasonRaceOf({ episodes: [1, 2, 3], rows, table, you: "ann", cats: { ...v, by: "matchups" } }).measure, "wins");
+  assert.equal(raceMeasure({ h2h: false, by: "roto" }), "roto");
+  assert.equal(raceMeasure({ h2h: true, points: true }), "points");
+  assert.equal(raceMeasure({ h2h: false }), "points");
+  assert.deepEqual(raceWords("categories", "week", false), { caption: "Categories won, week by week", unit: "Categories won" });
+  assert.deepEqual(raceWords("roto", "week", false), { caption: "Roto points, week by week", unit: "Roto points" });
+  assert.deepEqual(raceWords("points", "week", true), { caption: "Your points, week by week", unit: "Points" });
+});
