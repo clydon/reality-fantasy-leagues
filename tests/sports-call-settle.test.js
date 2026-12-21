@@ -64,5 +64,6 @@ test("passedAt: the first play whose total is over the line", () => {
 test("the push: your call came true, the game and how it stands", () => {
   assert.deepEqual(callTruePush({ game: "Eagles at Jets", call: { line: 41.5, total: 45 } }), { title: "Your call came true: Over 41.5", body: "Eagles at Jets · 45 points so far" });
   assert.deepEqual(callTruePush({ game: "Yankees at Red Sox", call: { line: 8.5, total: 9, word: "runs" } }).body, "Yankees at Red Sox · 9 runs so far");
+  assert.equal(callTruePush({ game: "Eagles at Jets", which: "Over/under", call: { line: 41.5, total: 45 } }).body, "Over/under · Eagles at Jets · 45 points so far");
   assert.deepEqual(callTruePush({ game: "Eagles at Jets", call: { side: "Eagles", the: "the 1st half", score: [14, 10] } }), { title: "Your call came true: Eagles won the 1st half", body: "Eagles at Jets · 14 to 10" });
 });

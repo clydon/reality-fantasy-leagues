@@ -10,10 +10,11 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { bankPush, callTruePush, finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { gameAsks } from "@/lib/sports/game-asks";
 import { scoreWord } from "@/lib/sports/make-game";
+import { kindOf } from "@/lib/game/spans";
 import { sportOf } from "@/lib/sports";
 import { athleteWords, sportGlance } from "@/lib/sports/game-glance";
 import { shortOf } from "@/lib/sports/teams";
@@ -118,8 +119,14 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       continue;
     }
     if (!asks) {
-      // Squares (one game): its final line (tellSquares).
-      if (!StateLogic.SquaresLogic.on(state)) continue;
+      // Squares (one game): its final line (tellSquares). Any other game with nothing to pick, a Game-night draft: how it ended, as a
+      // season's last week is told (lane 6 part 59: its bell said nothing at all).
+      if (!StateLogic.SquaresLogic.on(state)) {
+        const w = await tellWeek({ r, state, from, to, now, db, send, names: listed });
+        games += w.games;
+        told += w.told;
+        continue;
+      }
       const { rows: sq } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2", [r.season_id, from]);
       if (!sq.length) continue;
       const w = await tellSquares({ r, state, ep: from, ids: sq.map((e) => e.event_id as string), final: true, db, send, teams: squareTeams });
@@ -205,11 +212,12 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       const g = shape === "call" ? gameAt(pick?.event ?? result.events[0], events) : null;
       const input: FinalPushIn = {
         shape,
+        which: shape === "call" ? kindOf(String(r.league_name ?? "")) : null,
         // The week as the game names it ("Pick'em · Week 12"): a sport's episode word is "Game" (lane 6 part 11: "Jordan won Game 12
         // picks" in the bell).
         week: `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.league_name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
-        pick: pick ? { mine: pick.mine, words: pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
+        pick: pick ? { mine: pick.mine, words: pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, part: /^part\./.test(pick.q), side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,
         of: ids.length,
         seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })),
@@ -248,7 +256,7 @@ export const weekName = (term: unknown, n: number) => `${typeof term === "string
  * box score's; part 16 found Fan and Drive-by told nothing): its read is the whole game's, always held, and its bell turns into the
  * result once its mark passes the week (the notice's `spoils`), whatever it sees elsewhere on the season.
  */
-async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush }): Promise<{ games: number; told: number }> {
+async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush; names?: (league: string) => Promise<Teams> }): Promise<{ games: number; told: number }> {
   const { r, state, from, to, now, db, send } = o;
   const { rows: eps } = await db.query(
     `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids,
@@ -289,7 +297,9 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     const seatsNow = res.seats ?? [];
     const me = seatsNow.find((s) => s.you);
     const glance = sportGlance({ events: res.events, games: [], picks: [], asks: false, over: res.over, players: res.players, you: res.you, seats: seatsNow, winners: res.winners, held: () => false, cats: res.cats });
-    const said = weekResultPush({
+    // One game's (a Game-night draft): the matchup, then the couch's game on it and how it ended.
+    const only = o.names && ids.length === 1 ? gameOf(ids[0], got.events.at.get(ids[0]) ?? null, got.events.raw.get(ids[0]), await o.names(r.league as string)) : null;
+    const said = only ? gameEndPush({ game: only.sides.length === 2 ? `${only.sides[0].short} at ${only.sides[1].short}` : week, which: kindOf(String(r.league_name ?? "")), standing: glance?.line ?? null }) : weekResultPush({
       week,
       name: res.name,
       over: res.over,
@@ -498,13 +508,15 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
     const names = await teams(r.league as string);
     const g = gameOf(String(ev.event_id), null, { final: false, teams: ev.teams }, names);
     const game = g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : (r.league_name as string);
+    // Which of the couch's games on it, by its name there (each its own: start-game.ts gameName).
+    const which = kindOf(String(r.league_name ?? ""));
     // Each call settled so far: a whole game's total (a part's total is a call of its own), a part's winner (its periods from the
     // offer its id names: game-asks.ts). `at`: when it came true on the game's clock (null: not read).
     const settled: { q: string; answer: string; said: ReturnType<typeof callTruePush>; at: number | null }[] = [];
     for (const q of qs) {
       if (q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" && typeof q.line === "number" && !spec.part) {
         const got = settledEarly({ line: q.line }, moment);
-        if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, call: { line: q.line, total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
+        if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { line: q.line, total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
       } else if (q.answer === "side" && q.settle?.take === "winner" && /^part\./.test(q.id)) {
         const offer = gameAsks(r.league as string, { sides: [{ id: sides[0], name: sides[0] }, { id: sides[1], name: sides[1] }] }).find((o) => o.id === q.id);
         if (!offer?.periods) continue;
@@ -512,7 +524,7 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
         const side = got ? g.sides.find((x) => x.id === got.answer) : null;
         if (!got || !side) continue;
         const other = sides.find((x) => x !== got.answer)!;
-        settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, call: { side: side.short, the: offer.make.words.the, score: [got.score[got.answer] ?? 0, got.score[other] ?? 0] } }), at: periodEndAt(plays, offer.periods[1]) });
+        settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { side: side.short, the: offer.make.words.the, score: [got.score[got.answer] ?? 0, got.score[other] ?? 0] } }), at: periodEndAt(plays, offer.periods[1]) });
       }
     }
     if (!settled.length) continue;

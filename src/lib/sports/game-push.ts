@@ -20,12 +20,15 @@ export interface FinalPushIn {
   /** A call's game, away first, each side's final score and whether it won. */
   game?: { sides: { id: string; short: string; score: number | null; winner?: boolean | null }[] } | null;
   /** Your pick on a call: what you named (a team's id, "over", "yes"...), its words as its button said them, how it went. */
-  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean } | null;
+  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean; part?: boolean } | null;
   /** A week's: your right picks, of how many games. */
   right?: number;
   of?: number;
   /** Everyone's place, best first (you among them). */
   seats: { name: string; place: number; you: boolean }[];
+  /** Which of the couch's games on this matchup a call is, by its name there ("Over/under", "More than 44 points?"): two over/unders on one game were
+   *  the same two lines in the bell (lane 6 part 59, the NHL live test). */
+  which?: string | null;
   /** The others' picks on a call (their name and what they named). */
   others?: { name: string; mine: string | null }[];
 }
@@ -41,10 +44,12 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   if (!p || !p.mine || p.outcome === "waiting") return null;
   const g = x.game ?? null;
   const matchup = matchupOf(g);
-  const held = { title: `${matchup} is over`, body: "Your pick's result is hidden" };
+  const held = { title: `${matchup} is over`, body: x.which ? `${x.which} · your pick's result is hidden` : "Your pick's result is hidden" };
   const winner = g?.sides.find((s) => s.winner) ?? null;
   const loser = winner ? g!.sides.find((s) => s.id !== winner.id) ?? null : null;
   const score = winner?.score != null && loser?.score != null ? `${winner.score} to ${loser.score}` : null;
+  // As the matchup reads, away first ("Bills at Chiefs, 27 to 24").
+  const final = g?.sides.length === 2 && g.sides.every((s) => s.score != null) ? `${g.sides[0].score} to ${g.sides[1].score}` : null;
   const level = !!g && g.sides.length === 2 && g.sides[0].score != null && g.sides[0].score === g.sides[1].score;
   if (p.outcome === "off" || level) {
     const s = g?.sides[0]?.score;
@@ -52,8 +57,9 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   }
   const right = p.outcome === "right";
   if (!p.side) {
-    // An over/under, a part's winner, a yes or no: what you said, then the game.
-    return { result: { title: `You were ${right ? "right" : "wrong"}: ${p.words}`, body: [matchup, winner ? `${winner.short} won${score ? ` ${score}` : ""}` : null].filter(Boolean).join(" · ") }, held };
+    // An over/under, a part's winner, a yes or no: what you said, then which question of the couch's on which game, and its score. A part's (the 1st half) says no
+    // score: the game's final isn't the half's ("You were wrong: Chiefs" over "Bills won 27 to 24" read as the game's winner).
+    return { result: { title: `You were ${right ? "right" : "wrong"}: ${p.words}`, body: [x.which, !p.part && final ? `${matchup}, ${final}` : matchup].filter(Boolean).join(" · ") }, held };
   }
   const others = x.others ?? [];
   // Who had the other side (when you were right), or who had it with you (when you were wrong).
@@ -307,12 +313,21 @@ export function squaresPayPush(x: { game: string; at: string; digits: string; po
  * A call on one game that came true before its final (lane 6 part 40: an Over passing its line, a part's winner at its end), to those
  * who made it alone and only while they see the score, as a squares pay is told: "Your call came true: Over 41.5" over "Eagles at
  * Jets · 45 points so far"; "Your call came true: Eagles won the 1st half" over "Eagles at Jets · 14 to 10". One that failed comes
- * with the final's line, never early.
+ * with the final's line, never early. `which`: the couch's game it's in, as finalPush says it.
  */
-export function callTruePush(x: { game: string; call: { line: number; total: number; word?: string } | { side: string; the: string; score: [number, number] } }): PushLine {
+export function callTruePush(x: { game: string; which?: string | null; call: { line: number; total: number; word?: string } | { side: string; the: string; score: [number, number] } }): PushLine {
   const c = x.call;
-  if ("line" in c) return { title: `Your call came true: Over ${c.line}`, body: `${x.game} · ${c.total} ${c.word ?? "points"} so far` };
-  return { title: `Your call came true: ${c.side} won ${c.the}`, body: `${x.game} · ${c.score[0]} to ${c.score[1]}` };
+  const on = [x.which, x.game].filter(Boolean).join(" · ");
+  if ("line" in c) return { title: `Your call came true: Over ${c.line}`, body: `${on} · ${c.total} ${c.word ?? "points"} so far` };
+  return { title: `Your call came true: ${c.side} won ${c.the}`, body: `${on} · ${c.score[0]} to ${c.score[1]}` };
+}
+
+/** A one-game game with nothing to pick at its final (a Game-night draft, lane 6 part 59): "Bills at Chiefs is over" over "A draft · Sam
+ *  won · you were 2nd"; held, "A draft · your result is hidden". Null: no result to say. */
+export function gameEndPush(x: { game: string; which: string; standing: string | null }): { result: PushLine; held: PushLine } | null {
+  if (!x.standing) return null;
+  const title = `${x.game} is over`;
+  return { result: { title, body: `${x.which} · ${x.standing}` }, held: { title, body: `${x.which} · your result is hidden` } };
 }
 
 /**

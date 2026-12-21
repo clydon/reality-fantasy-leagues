@@ -312,6 +312,9 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
   if (rankedOutside(state)) return;
   const end = StateLogic.lastEpisode(state) ?? (StateLogic.seasonEnded(state) ? StateLogic.SpoilerLogic.latestWithResults(state) : null);
   if (!StateLogic.gameOver(state) || end == null || end > seen) return;
+  // A sport's game whose final the bell has already (sports/game-pushes.ts tellWeek: held there until it's shown): said once.
+  const told = await pool.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [userId, `sportsweek:${leagueId}:${end}`]);
+  if (told.rows.length) return;
   const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
   const me = table.find((x) => x.you) ?? null;
   const words = endNotice(
