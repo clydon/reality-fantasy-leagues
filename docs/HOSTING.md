@@ -1141,6 +1141,7 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 5:40 PM ET, released on the user's word (21df5d5f, gys-21df5d5f-x64, no migration): the phone's own ESPN read.** If both of ESPN's addresses refuse the server (403), the server says so and asks nothing for an hour; only then does a phone on a game's page or watch along read that game from ESPN itself, about every 15 s, asking the app again every 10 minutes. Proved from an Android browser on the live site: both addresses answer it. scripts/server/status.sh now says which ESPN address answers the server.
 - **2026-12-21 4:58 PM ET, released on the user's word (f8d6ca00, gys-f8d6ca00-x64, no migration): every sports game's page works again.** From about 4 PM, ESPN's edge (Akamai) refused the server at site.api.espn.com: 403 "Access Denied" on every page and any User-Agent, while home connections and GitHub's machines still got answers. Every game said "That game isn't on the schedule".
   - A refused page is now asked at ESPN's other public address, site.web.api.espn.com (the same pages, already used for search and athletes' stats), which is asked first for an hour after a refusal (src/lib/server/sports/espn-fetch.ts).
   - A game that can't be read says "This game isn't loading right now", with Try again, and asks again every 20 s.
