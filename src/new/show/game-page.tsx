@@ -198,7 +198,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               : `Under way · last game ${when(wg.sheet.games.last)}`
             : `${tour ? "Starts" : "First game"} ${when(wg.sheet.games.first)}`
           : // Round e3x: a sport's game that has kicked off is under way, never "First kickoff" at a time already past.
-            show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt
+            // The show's next is this game's only inside its span (lane 6 part 36: a one-game game never says the season's next).
+            show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt && (wg.to == null || show.upNext.number <= wg.to)
             ? "Under way"
             : null,
     next: show.upNext ? { number: show.upNext.number, when: show.upNext.airAt ? when(show.upNext.airAt) : null } : null,

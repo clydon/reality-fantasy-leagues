@@ -159,9 +159,12 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const champ = g.table.find((r) => r.record?.champion) ?? null;
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
-  const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  // A tour's tournament starts (lane 6 part 25: one event, no first of its games).
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
+  // Never past the game's own span (lane 6 part 36): a one-game draft on the Pacers' season named the season's next game ("IND @ LAL ·
+  // First game Mon", the Lakers on Monday) once its own (at the Clippers) was played; a game's last episode is its plate's.
+  const nextEp0 = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
+  const nextEp = nextEp0 !== null && g.to !== null && g.to !== undefined && nextEp0 > g.to ? g.to : nextEp0;
+  // A tour's tournament starts (lane 6 part 25: one event, no first of its games); so does a team's game (part 36: it is the game).
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" && !/^game$/i.test(W.episode) ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
