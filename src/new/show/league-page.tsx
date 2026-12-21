@@ -32,6 +32,7 @@ import { openMove } from "./moves";
 import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
+import { YourAnswers } from "./your-answers";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
 import { othersWords, predictionsOf, teamSeasonOf } from "@/lib/game/team-season";
@@ -204,12 +205,12 @@ export function LeaguePage(p: LeagueProps) {
           </>
         )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
-        {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? <StandingsTab {...p} gl={gl} atEnd /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
+        {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
         {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
-        {on === "standings" && (before ? <WhoIsInTab show={show} wg={wg} onPerson={(id) => p.drill.open({ kind: "you-them", playerId: id })} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} />)}
+        {on === "standings" && (before ? <WhoIsInTab show={show} wg={wg} onPerson={(id) => p.drill.open({ kind: "you-them", playerId: id })} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
         {on === "castaways" && <CastawaysTab {...p} gl={gl} />}
       </div>
       <div className="h-10" />
@@ -2466,7 +2467,7 @@ function TeamsStanding({ wg, gl }: { wg: GameView; gl: GlanceM }) {
   );
 }
 
-function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the end card (lane 1 part 5): no line repeating who won or your finish. */ atEnd?: boolean }) {
+function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the end card (lane 1 part 5): no line repeating who won or your finish. */ atEnd?: boolean; /** Opens another tab (Your answers' nights open Answers at theirs). */ onTab?: (t: TabKey) => void }) {
   const { show, g, wg, wm, gl, drill } = p;
   const opp = gl.now.opponent ? gl.field.find((x) => x.first === gl.now.opponent) : null;
   // The season grid in standings order (round 1's repaint), the cut where the ladder draws it.
@@ -2575,6 +2576,10 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       {lineupGame && scored && !solo && !has(wg.page, "badge", "counted") && gl.design.value !== "worth" && <BenchSeason show={show} wg={wg} gl={gl} />}
       {!(gl.design.measure === "hearts") && wg.page.main !== "ladder" && !callsOnly && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
+      )}
+      {/* A game of questions' season for you (lane 7 part 9): each question's nights, what its payoff did, the boot order's slots. */}
+      {gl.design.compare === "said" && scored && !solo && gl.you && (
+        <YourAnswers show={show} wg={wg} gl={gl} onNight={p.onTab ? (n) => ((resultsOpenAt = n), p.onTab!("answers")) : undefined} />
       )}
       {/* Once a pick game is over, your picks' season under its chart (lane 7 part 8: the chart said that you stayed, never who). */}
       {(wg.page.get === "pick" || wg.page.main === "ladder") && scored && !solo && p.atEnd && gl.you && <YourPicks show={show} wg={wg} gl={gl} drill={drill} />}
@@ -2781,7 +2786,7 @@ function YourPicks({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: 
                 {!x.picks.length ? "No pick" : pts ? (x.points != null ? signed(x.points) : "") : name(first!.id)}
               </span>
               {/* A doubled night says so under its points, which are already doubled ("+6 ×2" read as 12: the check). */}
-              {pts && x.times === 2 && x.picks.length > 0 && <span className="-mt-1 text-badge text-muted-foreground">doubled</span>}
+              {pts && x.times === 2 && x.picks.length > 0 && <span className="-mt-1 text-detail font-normal normal-case not-italic tracking-normal text-muted-foreground">doubled</span>}
             </button>
           );
         })}
@@ -2829,7 +2834,7 @@ function YourTeamSeason({ show, wg, gl, drill }: { show: ShowData; wg: GameView;
           const gone = !!c?.left && !c?.won && !finalist;
           const finish = c?.won ? "Won" : finalist ? `Finished ${ord(c!.place!)}` : gone && c?.out ? `Out ${epName(show.words, c.out, "short")}` : null;
           // Counted against the episodes they were yours (Jelly, out Ep 10, read "Started 10 of 13").
-          const play = !x.starts ? `On your bench all season${x.bench ? ` · ${plural(x.bench, "point")} there` : ""}` : x.starts === x.held ? `Started every episode${x.held > 1 ? ` (${x.held})` : ""}` : `Started ${x.starts} of ${x.held}`;
+          const play = !x.starts ? `On your bench all season${x.bench ? ` · ${plural(x.bench, "point")} there` : ""}` : `Started ${x.starts} of ${x.held}`;
           const why = x.why ? `${x.why.label}${x.why.times > 1 ? ` ×${x.why.times}` : ""}` : null;
           const others = othersWords(x.others, gl.field.length, nameOf);
           const line = [play, why, others].filter(Boolean).join(" · ");

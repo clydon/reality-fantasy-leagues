@@ -5,7 +5,7 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 381 cells (247 missing, 134 partly, 0 designed). Rerun after every part.
+Open: 368 cells (242 missing, 126 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
@@ -16,7 +16,7 @@ Open: 381 cells (247 missing, 134 partly, 0 designed). Rerun after every part.
 | Watch along: its door | 14 |
 | Games sheet row | 18 |
 | Tonight's card | 28 |
-| Game page | 22 |
+| Game page | 18 |
 
 ## Bell + push
 
@@ -216,10 +216,6 @@ Open: 381 cells (247 missing, 134 partly, 0 designed). Rerun after every part.
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **P**, final **M**, end **M**, archived **M** |  |
 | Survival pool › Weekly goals | Weeks won (`weeks-won`) | before **M**, final **M**, end **P**, archived **P** |  |
 | Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M** | Head-to-head league |
-| Prediction sheet | Your answers against the results (`answers`) | archived **P** | Confidence picks; Betting pool; Rotating host |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | mid **P**, final **P**, end **M**, archived **M** |  |
-| Prediction sheet › Over or under | A line and where it stands (`live-line`) | mid **P**, final **P**, end **P**, archived **M** | Season predictions › The order they go |
-| Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **P**, final **P**, end **M**, archived **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
 | Outlast › One from each | Group slots (`group-slots`) | before **P**, mid **P**, final **P**, end **M**, archived **M** |  |
 | Outlast › Bounties | What changed this season (`events`) | mid **P**, final **P**, end **P**, archived **M** | Secret Traitors |
 | Best ball | Best ball (counted) (`best-ball`) | before **M**, archived **P** |  |

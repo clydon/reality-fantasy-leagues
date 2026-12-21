@@ -2190,6 +2190,19 @@ export function useSheetsQuestions(sheets: { seasonId: string; leagueId: string;
   });
 }
 
+/** Several episodes' calls at once (a Weekly Calls season, lane 7 part 9's Your calls): the same queries the Calls tab reads a night at
+ *  a time, so stepping it costs nothing after. */
+export function useEpisodesCalls(seasonId: string | null, couchId: string | null, episodes: number[], enabled = true) {
+  return useQueries({
+    queries: episodes.map((n) => ({
+      queryKey: ["new-design", "calls", seasonId, couchId, n],
+      queryFn: () => get<EpisodeCalls>(seasonUrl(seasonId!, `/calls/${n}`, couchQuery(couchId))),
+      enabled: enabled && !!seasonId,
+      staleTime: 30_000,
+    })),
+  });
+}
+
 export const answersApi = {
   /** Answer, change or take back (null) yours before each locks. */
   answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>

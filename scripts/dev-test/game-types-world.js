@@ -28,6 +28,7 @@
 // a pot that rolls over) and W13 Sure Thing (Confidence picks); every state but the draft (predictGames).
 // --short (lane 7 part 5; mid only): W4, W5, W6, W8, W10, W12, W13, W15, W16, W18 and W20 end with Ep 5's results (a short game), so
 // Ep 6's watch along reads them over: the end cells of a game that ends before the season does.
+// --real: Survivor 51 as it happened (its cast, exits, finalists and winner) from the Tonight round's local snapshot (realSeason).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -894,6 +895,16 @@ async function down(pool) {
 
 module.exports = { up, down, notices, moves, settle, STATES, WITNESS };
 
+/** `--real` (the main session, 2026-12-21 12:55 PM: real faces get the real season): Survivor 51 as it happened, from the Tonight
+ *  round's local snapshot (tonight-round-world.js snapshot; never committed): its cast, who went home when, the finalists and the
+ *  winner, the episodes and their air dates. The games' own picks, answers and points stay the fixture's. No chat. */
+function realSeason(on) {
+  if (!on) return null;
+  const SNAP = path.join(".ui-atlas", "tonight-round", "real-seasons.json");
+  if (!fs.existsSync(SNAP)) throw new Error(`${SNAP} is missing: run tonight-round-world.js snapshot first`);
+  return { ...JSON.parse(fs.readFileSync(SNAP, "utf8")).s51, chat: [] };
+}
+
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("game-types-world runs against a local database only");
   const args = process.argv.slice(2);
@@ -902,7 +913,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), short: args.includes("--short") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), short: args.includes("--short"), real: realSeason(args.includes("--real")) });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

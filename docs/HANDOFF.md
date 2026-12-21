@@ -737,6 +737,23 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 59, 2026-12-21: lane 7, part 9, a question game's season on its page** (BACKLOG 622; decisions.md "Lane 7, part 9";
+  Intent l7-p9-page-intent.md (intent:wireframe), PFD l7-p9-page-pfd.md (solve), Impeccable shape l7-p9-page-shape.md; the check
+  l7-p9-critique.md 19/32 (Nielsen; error prevention and recovery n/a; its design-review pass 21/36), l7-p9-pfd-eval.md 44 before / 67
+  after, l7-p9-cold-read.md, and one batch; story https://claude.ai/artifact/W4YjUKLwuEM66irs4FirPs; the grid version 17; the list 381 open to 368, the game page 22
+  modules open to 18). Your answers (src/new/show/your-answers.tsx, lib/game/answer-season.ts, data.ts useEpisodesCalls) under the
+  season grid of a game of questions and Weekly Calls, mid-season ("so far") and once over: the verdict as the card's number, a row a
+  question with a mark a night and what its payoff rule did to you, the couch one tap down, a never-came-up line at the foot, bonus
+  bets covered; the boot order as slots against Survivor 51's real exits. Folded in: Your team's "Started 9 of 9", Pick Two's
+  "doubled" in the small line, and part 7 (2)'s and part 8's stories now open with the made-up-season line (the main session, 12:55
+  PM). The world: game-types-world.js `--real` (the Tonight round's local snapshot; every frame of this part is the real season).
+  Frames .ui-atlas/stories/game-types/l7p9-before|after|batch/<state>-<who>/. Passing: tsc; eslint on the touched files (each at
+  HEAD's count); the unit files 3,407 of 3,411 at the check (2 skipped; tests/gameplay-matrix.test.js's two gates time out under the
+  full run's load and pass alone, 7 of 7), tests/answer-season.test.js new (11 cases); scoring-shapes --diff --ref=ac4759ed: every
+  read the same. No long checks: no scoring, rulebook or results read changed (a page's card, a pure reader, a world flag). No
+  migration. The world is left up at the archived state, on the real season (`up --state=<s> --pairwise --pools --predict --real`).
+  Next: the watch along's leftovers (BACKLOG 622's part 4 and 5 lists), then the remaining game-page tiles (Outlast's group-slots and
+  events, Best ball and Confidence picks before the start).
   **Session 58, 2026-12-21: lane 7, part 8, a finished pool's page** (BACKLOG 622; decisions.md "Lane 7, part 8"; Intent
   l7-p8-page-intent.md (intent:wireframe), PFD l7-p8-page-pfd.md (solve), Impeccable shape l7-p8-page-shape.md; the check
   l7-p8-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p8-pfd-eval.md 64 before / 69 after, l7-p8-cold-read.md,

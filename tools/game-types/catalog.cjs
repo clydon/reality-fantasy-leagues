@@ -298,7 +298,7 @@ const MODULES = [
       'dial:ask.asked=each', 'dial:ask.asked=every', 'dial:ask.asked=phase', 'dial:ask.each=person', 'dial:ask.each=game', 'auxiliary:weeklyCard'],
     G: '"4 of 6 right · 2 waiting"', C: 'Your answers with ticks, crosses and what\'s waiting', E: 'Each question: your answer, the answer, the couch\'s split', F: 'My answers and Answers',
     grandma: 'Ticks and crosses.', lover: 'Hit rate, the couch\'s split, the hardest questions.',
-    s: V('B-BBBP', 'M-BPP-', 'B-BBB-', 'B-BBB-', 'B-BPBB', 'B-BBM-', 'P-BPM-', '--PPM-'),
+    s: V('B-BBBB', 'M-BPP-', 'B-BBB-', 'B-BBB-', 'B-BPBB', 'B-BBM-', 'P-BPM-', '--PPM-'),
     notes: ['The watch along\'s row says "N playing" for a question sheet.'],
   },
   {
@@ -306,7 +306,7 @@ const MODULES = [
     on: ['base:calls', 'family:weekly-calls', 'dial:ask.answer=calls', 'dial:ask.settle=calls'],
     G: '"3 right tonight · 1 waiting"', C: 'Your calls ticked or faded; Answer leading while one waits', E: 'Every call tonight, everyone\'s answer', F: 'The season\'s calls',
     grandma: 'Answer, then a tick.', lover: 'Who calls best, each call\'s split.',
-    s: V('--PPMM', '--BP--', '--BBB-', '--BBB-', '--BP--', '--PP--', '--PP--', '--BP--'),
+    s: V('--BBBB', '--BP--', '--BBB-', '--BBB-', '--BP--', '--PP--', '--PP--', '--BP--'),
   },
   {
     id: 'stakes', group: 'answers', name: 'Stakes (confidence, chips)',
@@ -328,7 +328,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--MB--', '--MB--'),
+    s: V('--BBBB', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--MB--', '--MB--'),
     notes: [`Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).`, 'Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -351,7 +351,7 @@ const MODULES = [
     on: ['twist:split-pot', 'twist:only-right', 'twist:rollover', 'twist:majority', 'twist:beat-bot', 'dial:ask.share=split', 'dial:ask.share=only', 'dial:ask.beat.by=bot', 'dial:ask.beat.none=plays', 'dial:ask.beat.none=void', 'dial:ask.shrink.per=episode', 'dial:ask.shrink.per=change'],
     G: '"Only one right: 6 points" · "The pot rolls over: 3 points next week"', C: 'The payoff said beside the answer before and after', E: 'How the pot split', F: 'In each answer\'s row',
     grandma: 'What it pays, before you tap.', lover: 'The split math.',
-    s: V('--PPMM', '--MM--', '--MM--', '--BB--', '------', '--MM--', '------', '--MM--'),
+    s: V('--BBBB', '--MM--', '--MM--', '--BB--', '------', '--MM--', '------', '--MM--'),
   },
   {
     id: 'season-calls', group: 'answers', name: 'Season calls',
@@ -826,6 +826,20 @@ const FRAMES = [
   { file: 'game-types/l7p8-after/end-alex/tabs-W6-mine.png', view: 'page', state: 'end', module: 'fresh-picks', game: `Pick Two's Final (alex)`, say: `Your picks: each night's two faces and its points, "doubled" under Ep 1 and the finale; "56 points from 26 picks · best Ep 10, +12".` },
   { file: 'game-types/l7p8-after/archived-alex/tabs-W6-mine.png', view: 'page', state: 'archived', module: 'fresh-picks', game: `Pick Two archived (alex)`, say: `The season's picks and points kept once archived.` },
   { file: 'game-types/l7p8-after/archived-alex/tabs-W7-mine.png', view: 'page', state: 'archived', module: 'still-in', game: `Nine Lives archived (alex)`, say: `"Last one standing" over the winner (was "Still in"), hearts; the out rows' line only the tie-break, "19 points, the tie-break".` },
+  { file: 'game-types/l7p9-after/end-alex/tabs-W8-mine.png', view: 'page', state: 'end', module: 'answers', game: `Called It's Final (alex; Survivor 51 as it happened)`, say: `Your answers under the grid: a row a question, most points first, "11 of 13 right", a mark a night; the majority's line says how often you matched the couch.` },
+  { file: 'game-types/l7p9-batch/archived-alex/tabs-W8-mine.png', view: 'page', state: 'archived', module: 'answers', game: `Called It archived (alex)`, say: `The verdict as the card's number ("25 of 35 / right · 36 points"); immunity, never settled, a line at the foot ("never came up").` },
+  { file: 'game-types/l7p9-after/mid-alex/tabs-W10-standings.png', view: 'page', state: 'mid', module: 'live-calls', game: `Weekly Calls mid-season (alex)`, say: `Your calls so far under Standings: Who goes home? and the moment call, each night ticked or crossed.` },
+  { file: 'game-types/l7p9-after/final-alex/tabs-W10-standings.png', view: 'page', state: 'final', module: 'live-calls', game: `Weekly Calls before the finale (alex)`, say: `Your calls through Ep 12, "so far".` },
+  { file: 'game-types/l7p9-after/end-alex/tabs-W10-mine.png', view: 'page', state: 'end', module: 'live-calls', game: `Weekly Calls' Final (alex)`, say: `"17 of 26 right": the season's calls, each row opening the couch's counts.` },
+  { file: 'game-types/l7p9-batch/archived-alex/tabs-W10-mine.png', view: 'page', state: 'archived', module: 'live-calls', game: `Weekly Calls archived (alex)`, say: `The season's calls kept once archived.` },
+  { file: 'game-types/l7p9-batch/mid-alex/tabs-W12-standings.png', view: 'page', state: 'mid', module: 'payoff', game: `Bank Night mid-season (alex)`, say: `Your bets so far: the pot's row "Split between everyone right · rolled over … · your shares came to +…", bonus bets covered as their own line.` },
+  { file: 'game-types/l7p9-after/final-alex/tabs-W8-standings.png', view: 'page', state: 'final', module: 'payoff', game: `Called It before the finale (alex)`, say: `The majority question's season: how often you named what most of the couch said, and the nights with no clear pick.` },
+  { file: 'game-types/l7p9-after/end-alex/tabs-W12-mine.png', view: 'page', state: 'end', module: 'payoff', game: `Bank Night's Final (alex)`, say: `Your bets: each question's net, the pot's split and rollovers said as what they did to you.` },
+  { file: 'game-types/l7p9-batch/archived-alex/tabs-W12-mine.png', view: 'page', state: 'archived', module: 'payoff', game: `Bank Night archived (alex)`, say: `The bank as the card's number ("1,952 / bank from 500 · … bets won"), the rows adding up with "Bonus bets covered".` },
+  { file: 'game-types/l7p9-batch/mid-alex/tabs-W9-standings.png', view: 'page', state: 'mid', module: 'live-line', game: `Long Game mid-season (alex)`, say: `The boot order where it stands: each exit's face ticked, your calls still to come faded, "7 of 7 in place so far · 11 still to come".` },
+  { file: 'game-types/l7p9-after/final-alex/tabs-W9-standings.png', view: 'page', state: 'final', module: 'live-line', game: `Long Game before the finale (alex)`, say: `The boot order through Ep 12.` },
+  { file: 'game-types/l7p9-after/end-alex/tabs-W9-mine.png', view: 'page', state: 'end', module: 'live-line', game: `Long Game's Final (alex)`, say: `The boot order as slots, the paragraph of eighteen names gone.` },
+  { file: 'game-types/l7p9-batch/archived-alex/tabs-W9-mine.png', view: 'page', state: 'archived', module: 'live-line', game: `Long Game archived (alex)`, say: `"18 of 18 in place · +36"; the finale's two-out night marked "same night" with your call small in its corner.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

@@ -691,7 +691,8 @@ export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: Show
 export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
   const q = useGameQuestions(show.header?.seasonId ?? "", wg.leagueId, null, true);
   // Settled, yours or not: a call you never made is said too ("No call · Aubry won": round e3o, the Forgetter's Final said nothing).
-  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known");
+  // The boot order (an order question) is Your answers' slots (lane 7 part 9), never a paragraph of names here.
+  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known" && x.answer !== "order");
   if (!settled.length) return null;
   const champ = wg.cast.find((c) => c.won);
   const finalists = new Set(rightOf(settled.find((x) => (x.pick ?? 1) > 1)?.verdict));
