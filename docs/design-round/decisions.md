@@ -4339,3 +4339,42 @@ situations.cjs; story-situations' bet flows removed). Frames: .ui-atlas/stories/
 alex). Noticed, left: the game page's compact bar at 390 runs "LINEUP LEAGUE" together as "LINEUPLEAGUE" when scrolled (BACKLOG 610).
 The classic app (components/overview) still draws its side-bets section; its post and guess now meet the 410 (classic is behind the
 new app for every real account).
+
+
+## 2026-12-20 · Lane 5, part 2: the explorer's adapters, the witnesses, the before frames and the round
+
+What lane 5 builds on, made in this part (863ab4c4, adc52583, 692a44c9, c579ecab, b5e5f764 and the shape and docs commit); the build
+comes in the parts after it (BACKLOG 612).
+
+1. **The explorer runs every predictions, bets and quiz base** (core-runtime-51; docs/GAMEPLAY-EXPLORER.md "Lane 5's bases";
+   tests/gameplay-explorer-lane5.test.js). Of the fourteen bases (Prediction sheet, Season predictions, Boot order, The show's calls,
+   Bingo, Betting pool, Parlay, Double or nothing, Split the pot, Confidence picks, Trivia, Match the majority, Objectives, Bingo &
+   trivia), eleven ran already; GAMEPLAY-BENCH.md's "gaps" line was the v1 pilot's. Three were blocked: the Betting pool (the
+   profile refused a question's `split` and a ticket's `legs` and `pays`: now taken, the engine checks and grades them) and Trivia
+   with Bingo & trivia (no fact provider in a generated world: a world with `context.bank` now carries a trivia round after each
+   aired episode, runtime-data.cjs triviaRound). Decided: no campaign for these (the unit test pins them); the witnesses play on the
+   real routes instead.
+2. **The witnesses** (`game-types-world.js --predict`, every state but the draft): W8 Called It (the Prediction sheet, immunity
+   only-right, "Who will most of us say goes home?" on the boot answers), W9 Long Game (Season predictions and the boot order, asked
+   once), W10 Weekly Calls, W11 Bingo Night, W12 Bank Night (the Betting pool with Split the pot's question rolling over), W13 Sure
+   Thing (Confidence picks). Answers are written as the answers route stores them, each checked first by the engine's
+   `answerProblem` (one it refuses is printed and left out); calls and bingo go through the server's own writers (calls.ts
+   callEpisode, bingo.ts episodeBingo, tickBingo, callBingo) at a clock set to the episode's own time, so the server checks them as
+   it would have. Decided: W11's cards are dealt from new-fixture's season bank of eight (the honour system: only a called line
+   counts, once two ticks agree), as production deals them, not the moments of a card from before the banks. W19 (Bingo then trivia)
+   isn't made: the gallery pass drops it from Start a game and existing games are the only ones left; the explorer runs it.
+3. **BACKLOG 611 fixed**: check-mini-stages moved Episode 6 to 8:00 PM ET today (aired only when the check ran in the evening); five
+   days back now, ALL PASS. Not a code change.
+4. **The before frames** (.ui-atlas/stories/game-types/l5-before/mid-alex/, 43 frames: Home, the Games sheet, Tonight, the board,
+   each witness's page and tabs, the watch along, each chip and door). What they showed is in l5-intent.md "What today's frames
+   show"; the worst: Long Game's page empty of its own calls, Weekly Calls' "2 calls" above "Nothing open right now", the majority
+   question's "It was a tie: it doesn't count either way: it doesn't count", the bank's "1046.7" three times, and no lane 5 game
+   saying what happened to your guess on any glance view.
+5. **The round**, each step its own sub-agent on the before frames: Intent (design-round/l5-intent.md, B1 to B41, with
+   intent:organize, journey and articulate), PFD (l5-pfd.md, solve: P1 to P7), Impeccable shape (l5-shape.md: C1 to C41 in build
+   parts 3 to 7: Called It and the sheet; Long Game's season calls; Weekly Calls and bingo on the watch along; the bank and Sure
+   Thing; every glance view, the bell and the reveal, BACKLOG 609.1 and 609.4 folded in). Decided, the user's to overturn on lane 5's
+   story (l5-shape.md "Named choices"): a yes/no question opens its sheet like the rest (Intent; PFD would answer it in its row: one
+   prop); a ranking starts blank (PFD would fill it "for you"); full game names on the watch along's chips (about four show at
+   once); bingo ticked on the watch along only (the page's My card a preview and the history); someone behind on Bank Night bets
+   from bonus bets only until caught up; several games locking at once is lane 4's choice A again.

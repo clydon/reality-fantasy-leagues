@@ -917,6 +917,19 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
+**612. Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
+2"; the round docs/design-round/l5-intent.md (B1 to B41), l5-pfd.md (P1 to P7), l5-shape.md (C1 to C41); before frames
+.ui-atlas/stories/game-types/l5-before/mid-alex/; witnesses `game-types-world.js up --state=<...> --predict`). Done in part 2: the
+explorer's adapters (core-runtime-51), W8 to W13 on the real routes, BACKLOG 611, the frames, the round. **Left:**
+(a) part 3, Called It and the sheet (C1 to C11; the doubled tie words, `askLine`, `tabsOf`); (b) part 4, Long Game (C12 to C15);
+(c) part 5, Weekly Calls and bingo on the watch along (C16 to C24); (d) part 6, the bank and Sure Thing (C25 to C32); (e) part 7,
+every glance view, the bell and the reveal (C33 to C41, with 609.1 and 609.4); (f) the lane's end: the after frames on every state
+(page and tabs before the watch along's; wa, chip and door last; `notices` before the bell; beats on a --held world), the check
+(Impeccable critique with the detector as an isolated sub-agent, PFD evaluate, a cold read) and one batch, the catalog's letters,
+witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's story at 390 naming part 1's three choices, part
+2's named choices and the witness gaps (W19 not made; objectives have no witness); the long checks once; "Lane 5 complete at
+<hash>" and release 1's notes. [L5 · redesign]
+
 **611. ✅ Fixed 2026-12-20 (lane 5 part 2): the check's own clock, not the code.** `k.airs(4)` moved the season four days back,
 which put Episode 6 at 8:00 PM ET today (the fixture has it about four days off): aired, and counted by bingo's own table
 (leagueBingo's `through`, the latest aired), only when the check ran after 8:00 PM ET. Lane 4 ran it in the evening. Now

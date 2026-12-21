@@ -699,6 +699,16 @@ pick game's head says the move while it's due ("Pick 2 for Ep 6").
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 40, 2026-12-20: lane 5, part 2: the adapters, the witnesses, the frames and the round** (863ab4c4 to the docs; BACKLOG
+  611 closed, 612 the rest). The explorer runs every predictions, bets and quiz base (core-runtime-51: split bets, a ticket's legs
+  and pays, trivia rounds on a world with context.bank; tests/gameplay-explorer-lane5.test.js); W8 Called It, W9 Long Game, W10
+  Weekly Calls, W11 Bingo Night, W12 Bank Night, W13 Sure Thing in game-types-world.js `--predict` (answers checked by the engine,
+  calls and bingo through the server's writers at the episode's time; W19 not made); before frames
+  .ui-atlas/stories/game-types/l5-before/mid-alex/; the round (l5-intent.md B1-B41, l5-pfd.md P1-P7, l5-shape.md C1-C41 in build
+  parts 3 to 7, each step its own sub-agent); BACKLOG 611 was check-mini-stages' clock (ALL PASS now). decisions.md "Lane 5, part
+  2". The explorer, bench-runtime, gameplay-runtime and both sports replay test files pass (228); check-mini-stages passes. No
+  src change, so tsc, eslint, the unit files, the walker and the moves/reveal checks weren't rerun; no long checks (lane 5's end).
+  No migration; release 1's notes unchanged.
   **Session 39, 2026-12-20: lane 5, part 1: side bets dropped** (0e28b457; BACKLOG 607 closed, 610 and 611 added). Nobody posts or calls
   a new one (410s), no game starts with them, the page's row and sheet and Your moves' tab go; each earlier bet's points stay, said as
   "Side bets +2" under the episode's Scores rows (week-view.ts sideBetHistory, the table's own lines). decisions.md "Lane 5, part 1";
