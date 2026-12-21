@@ -164,3 +164,36 @@ test("a Prop sheet's share at your moment counts all three calls, never its winn
   assert.deepEqual(sheetShareAt(s, { ...at, score: { BUF: 10, KC: 10 } }), { alex: 2, riley: 0, jordan: 1 });
   assert.equal(sheetShareAt(s, { ...at, started: false }), null);
 });
+
+test("a head-to-head pick'em's race is this week's alone, in a season's second week as in its first (lane 6 part 57)", () => {
+  const { weekRaceAt, weekAtMoment, sideAhead } = jiti("../src/lib/sports/moment-table.ts");
+  const { raceAt } = jiti("../src/lib/sports/game-glance.ts");
+  // Week 12: one final (Jordan right), one on the screen with Jordan's side ahead. Last week Alex had 3 right to Jordan's 2.
+  const week = {
+    games: [{ id: "done", winner: "BAL" }, { id: "on", winner: null }, { id: "later", winner: null }],
+    picks: [
+      { playerId: "alex", picks: { done: "CIN", on: "NYJ", later: "NYG" }, times: {} },
+      { playerId: "jordan", picks: { done: "BAL", on: "PHI", later: "DAL" }, times: {} },
+    ],
+  };
+  const at = { started: true, score: { PHI: 7, NYJ: 3 }, over: false };
+  const seen = () => true;
+  const said = (r) => raceAt(r.alex ?? 0, r.jordan ?? 0, "Jordan", Object.values(r).some((n) => n > 0)).line;
+  assert.equal(said(weekRaceAt(week, 1, "on", at, seen)), "Down 2 to Jordan");
+  // The season's totals with this week's share, what the race read before: right only with nothing before this week.
+  const season = (last) => {
+    const t = tableAtMoment(Object.entries(last).map(([playerId, total]) => ({ playerId, total })), null, false, weekAtMoment(week, 1, null, "on", at, seen));
+    return said(Object.fromEntries(t.map((r) => [r.playerId, r.total])));
+  };
+  assert.equal(season({ alex: 0, jordan: 0 }), "Down 2 to Jordan");
+  assert.equal(season({ alex: 3, jordan: 2 }), "Down 1 to Jordan", "last week's in it");
+  // Once the engine has counted the week (its last final in), the race is still the week's games, not this game's pick alone.
+  const done = { ...week, games: [{ id: "done", winner: "BAL" }, { id: "on", winner: "PHI" }, { id: "later", winner: "NYG" }] };
+  assert.equal(said(weekRaceAt(done, 1, "on", { started: true, score: { PHI: 20, NYJ: 10 }, over: true }, seen)), "Down 1 to Jordan");
+  // A final you haven't seen counts for nobody; before anything of it counts, whom you play.
+  assert.equal(said(weekRaceAt(week, 1, "on", at, () => false)), "Down 1 to Jordan");
+  assert.equal(said(weekRaceAt(week, 1, "on", { started: false, score: {}, over: false }, () => false)), "Playing Jordan");
+  assert.equal(sideAhead(at), "PHI");
+  assert.equal(sideAhead({ started: true, score: { PHI: 7, NYJ: 7 } }), null);
+  assert.equal(sideAhead({ started: false, score: { PHI: 0, NYJ: 0 } }), null);
+});

@@ -27,7 +27,7 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
  *  (a face on the home side's left corner met theirs on the away side's right); a team you both picked carries both, yours just left
  *  of theirs. A settled game says what it did to the race ("Sam +1"). `episode`: the week the matchup is on at your mark (part 54: held
  *  at Week 11 after Week 12's finals, the door said "Week 12" over Week 13's games), else this week's. */
-export function WeekHere({ seasonId, leagueId, otherwise, watching = null, against = null, you = null, episode = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null }) {
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead = null, against = null, you = null, episode = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; ahead?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null }) {
   const q = slateQuestion(useGameQuestions(seasonId, leagueId, episode, !!seasonId).data?.questions);
   const theirs = against ? ((q as { people?: { playerId: string; answer?: unknown }[] } | null)?.people?.find((p) => p.playerId === against.id)?.answer ?? null) : null;
   const theirsOf = (id: string) => (theirs && typeof theirs === "object" && !Array.isArray(theirs) ? sideOf((theirs as Record<string, unknown>)[id]) : null);
@@ -51,9 +51,13 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, again
   const hidden = rows.filter((r) => r.state === "hidden").length;
   const head = [shown.length ? `${right} of ${shown.length} right` : null, hidden ? `${hidden} hidden` : null, !shown.length && !hidden ? `${rows.filter((r) => r.pick).length} of ${rows.length} picked` : null].filter(Boolean).join(" · ");
   // Head to head: the race over what you've seen, then the count it's read from ("2 right to 1"), and what's held.
-  const theirRight = shown.filter((r) => r.them && r.them === r.won).length;
-  const race = against && shown.length ? raceWords(right, theirRight, against.name.split(" ")[0]) : null;
-  const raceTail = [race ? `${right} right to ${theirRight}` : null, hidden ? `${hidden} hidden` : null].filter(Boolean).join(" · ");
+  // The game on your screen as it stands (`ahead`: the side ahead at your moment; lane 6 part 57), as the chip over the door counts it
+  // ("Down 2" over a door saying "Down 1" was one race told twice). Not while another final is hidden: the chip says no race then.
+  const on = against && ahead && !hidden ? rows.find((r) => r.g.id === watching && (r.state === "live" || r.state === "watching" || r.state === "later")) : undefined;
+  const yoursNow = right + (on?.pick === ahead && on ? 1 : 0);
+  const theirsNow = shown.filter((r) => r.them && r.them === r.won).length + (on?.them === ahead && on ? 1 : 0);
+  const race = against && (shown.length || on) ? raceWords(yoursNow, theirsNow, against.name.split(" ")[0]) : null;
+  const raceTail = [race ? `${yoursNow} right to ${theirsNow}${on ? " as it stands" : ""}` : null, hidden ? `${hidden} hidden` : null].filter(Boolean).join(" · ");
   return (
     <div data-week-here className="pointer-events-none relative">
       {race ? (

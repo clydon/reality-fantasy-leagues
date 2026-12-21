@@ -45,11 +45,11 @@ import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
-import { tableAtMoment } from "@/lib/sports/moment-table";
+import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
-import { atYourMoment, bankSaid, betAnswers, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, bankSaid, betAnswers, catsOn, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { leadLine } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
@@ -679,7 +679,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);
-    const g2 = atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null);
+    const g2 = atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null, m ? momentRace(m, at, seenOf(m), event) : null);
     if (m?.kind !== "week") return g2;
     // The week over at your moment: this game's final reached and every other game of it final (or called off).
     const over = !!at.over && (m.week?.games ?? []).every((x) => x.id === event || x.final || x.state === "post" || !!x.called);
@@ -1695,7 +1695,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 </div>
               </div>
             ) : h2h && you ? (
-              <MatchHere g={g} held={hold} seasonId={seasonOf(g.leagueId)} watching={event} />
+              <MatchHere g={g} held={hold} seasonId={seasonOf(g.leagueId)} watching={event} ahead={sideAhead(atMoment)} />
             ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
@@ -1852,7 +1852,7 @@ const decided = (table: { record?: { wins: number; losses: number; ties: number 
 /** A head to head season's card in the door (lane 6 part 47, S3): your place and record, then this week's matchup under its round
  *  ("The championship"), each side's points as it's played; out of the playoffs, who plays for it; the table by record, never the
  *  season's points (a Season league's door listed "Ann 531.1 · You 449.1" while Bo led the title game). */
-function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; held?: boolean; seasonId?: string | null; watching?: string | null }) {
+function MatchHere({ g, held = false, seasonId = null, watching = null, ahead = null }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; held?: boolean; seasonId?: string | null; watching?: string | null; ahead?: string | null }) {
   const m = matchNow(g, g.table, held);
   const me = g.table.find((r) => r.you);
   const mv = g.matchups;
@@ -1894,7 +1894,7 @@ function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: N
           <p className="mt-3 type-label text-muted-foreground">{round}</p>
           {/* A head-to-head pick'em (lane 6 part 51): the week's games against this week's opponent, their pick on each (WeekHere), never
               each side's record where the week's score goes ("You 0-0 · Sam 0-0"). A game with a team (a lineup's) draws the two sides. */}
-          <WeekHere seasonId={pickem} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }} episode={week} otherwise={<>
+          <WeekHere seasonId={pickem} leagueId={g.leagueId} watching={watching} ahead={ahead} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }} episode={week} otherwise={<>
           <ol className="mt-1">
             {[
               { r: me, pts: m.live?.you ?? null },

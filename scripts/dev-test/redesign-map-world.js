@@ -37,7 +37,9 @@
 //   bank         with --bank (lane 6 part 49): the gallery's Betting pool (500 points a game to bet on the total, the margin, the top
 //                passer) on Bills at Chiefs (played), Eagles at Jets (on) and Cowboys at Giants (to come: alex's move)
 //   h2h          with --h2h (lane 6 part 51): the gallery's Head-to-head pick'em on the week's slate from this week on, the four in it,
-//                each with the same picks as the week's Pick'em (a week against one of the couch, the most right wins it)
+//                each with the same picks as the week's Pick'em (a week against one of the couch, the most right wins it);
+//                --h2h-last: it began a week earlier, three of last week's finals picked (alex 3 right, jordan 2, sam 1, riley 0), so a
+//                season's totals aren't this week's (lane 6 part 57). Those rows alone are written straight: nobody can pick the past
 //   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
@@ -45,7 +47,7 @@
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--bank] [--h2h] [--late] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--bank] [--h2h] [--h2h-last] [--late] [--shown=alex,...]
 //        [--phase=today|live|before|over|tied|archived]   the football week's state (today, the default, is the list above; `live`
 //        is today with nothing final yet but last week's, Eagles at Jets on): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
@@ -610,6 +612,7 @@ async function up(pool, o = {}) {
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }
+  if (o.h2hLast && games.h2h) await h2hLastWeek(pool, games.h2h);
   // The week's episode airs at its first game (as the hourly job keeps a slate's week): playFinals moves a lone game's episode only,
   // so a week played to its end otherwise kept its first kickoff to come, and the couch's lists still offered it to join.
   await pool.query(
@@ -786,7 +789,34 @@ function dressMatchups(events) {
   }
 }
 
-module.exports = { up, dressMatchups, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
+/** --h2h-last: the head-to-head pick'em begun a week earlier, on three of last week's kept finals. The zt- game's own rows only. */
+async function h2hLastWeek(pool, g) {
+  const week = 11;
+  // [event, the winner, the other side]: Bengals over Chiefs, Giants over Cowboys, Lions over Jets (the stand-in's finals).
+  const finals = [["96293", "9313", "9308"], ["96230", "9303", "9302"], ["96232", "9306", "9304"]];
+  await pool.query(
+    `INSERT INTO season_events (season_id, episode, provider, league, event_id, name, starts_at, teams)
+     SELECT $1, $2, f.provider, f.league, f.event_id, 'Last week', f.starts_at, f.teams FROM sports_events f WHERE f.league = $3 AND f.event_id = ANY($4::text[])
+     ON CONFLICT DO NOTHING`,
+    [g.seasonId, week, FB, finals.map(([id]) => id)]
+  );
+  // The stand-in has no box for these, and a winner needs none: kept as read, so the week's questions settle.
+  await pool.query("UPDATE sports_events SET lines = COALESCE(lines, '{}'::jsonb), lines_at = COALESCE(lines_at, now()), read_error = NULL WHERE league = $1 AND event_id = ANY($2::text[]) AND final", [FB, finals.map(([id]) => id)]);
+  const { rows } = await pool.query(`SELECT m.player_id, u.username, u.id FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [g.leagueId]);
+  const right = { zt_nd_alex: 3, zt_nd_jordan: 2, zt_nd_sam: 1, zt_nd_riley: 0 };
+  for (const r of rows)
+    await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by) VALUES ($1, $2, 'winner', $3, $4, $5) ON CONFLICT DO NOTHING", [
+      g.leagueId,
+      r.player_id,
+      week,
+      JSON.stringify(Object.fromEntries(finals.map(([id, won, lost], i) => [id, i < (right[r.username] ?? 0) ? won : lost]))),
+      r.id,
+    ]);
+  // Begun that week, everyone in the round robin from it (matchupSeats: when each seat joined the schedule).
+  await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,startEpisode}', to_jsonb($2::int)), '{matchupSeats}', $3::jsonb) WHERE id = $1", [g.leagueId, week, JSON.stringify(Object.fromEntries(rows.map((r) => [r.player_id, week])))]);
+}
+
+module.exports = { h2hLastWeek, up, dressMatchups, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
 
 if (require.main === module) {
   const { Pool } = require("pg");
@@ -819,7 +849,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h") || args.includes("--h2h-last"), h2hLast: args.includes("--h2h-last"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

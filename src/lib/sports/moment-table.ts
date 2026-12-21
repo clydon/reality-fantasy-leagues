@@ -97,6 +97,12 @@ export function weekShare(
   );
 }
 
+/** The side ahead at your moment; null before the start, or level. */
+export function sideAhead(at: { started: boolean; score: Record<string, number> }): string | null {
+  const s = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
+  return at.started && s.length > 1 && s[0][1] !== s[1][1] ? s[0][0] : null;
+}
+
 /** A week's Pick'em's share at your moment (the watch along's momentShare): before the engine has counted the week (`counted` null),
  *  weekShare over the finals you've seen with this game at your moment; once it has, this game's pick alone (the table takes its
  *  counted points out till your final). This game at your moment: the side ahead, "void" level at your final, else nothing. Null
@@ -115,6 +121,17 @@ export function weekAtMoment(
   if (counted) return at.started ? weekShare({ games: [], picks: week.picks }, points, event, here, () => false) : null;
   return at.started || week.games.some((g) => g.id !== event && g.winner && seen(g.id)) ? weekShare(week, points, event, here, seen) : null;
 }
+
+/** A head-to-head pick'em's week alone at your moment, by player id (lane 6 part 57): the finals of it you've seen and this game as it
+ *  stands, whether or not the engine has counted the week. The race against this week's opponent reads this, never the table, whose
+ *  totals are the whole season's (and this week's too once it's counted). Empty before anything of the week counts for you. */
+export const weekRaceAt = (
+  week: Parameters<typeof weekAtMoment>[0],
+  points: number,
+  event: string,
+  at: Parameters<typeof weekAtMoment>[4],
+  seen: (id: string) => boolean
+): Record<string, number> => weekAtMoment(week, points, null, event, at, seen) ?? {};
 
 /** Pick a few's share if it ended at your moment (lane 6 part 33): each seat's picks among the stat's leaders in the lines at your
  *  moment, `points` each; null before anyone has any of it, or for a question not taken by the most. A pick's line is by its provider

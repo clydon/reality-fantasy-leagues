@@ -8,14 +8,14 @@ import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
 import { castName } from "../show/moves";
-import { leadOf, leadWords } from "@/lib/game/modules";
+import { leadOf, leadWords, type LeadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
+import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
@@ -43,7 +43,12 @@ type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named
   /** What this game put in each seat's total once it's settled (matchup-couch.ts), taken back out behind live (atYourMoment). */
   counted: Record<string, number> | null;
   /** Head to head (lane 6 part 51): this week's opponent, so at your moment the lead is the race against them (atYourMoment). */
-  against?: { id: string; name: string } | null };
+  against?: { id: string; name: string } | null;
+  /** Head to head: the matchup as the server's table has it, what a team game says once your clock reaches the final (lane 6 part 57). */
+  match?: LeadWords | null;
+  /** A head-to-head pick'em's week alone at your moment, picks right by player id (momentRace): the race and its result read it, never
+   *  the season's totals (lane 6 part 57). */
+  race?: Record<string, number> | null };
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
@@ -106,12 +111,13 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // Head to head by points (lane 6 part 47): the matchup ("Ann · up 1.9" under "Up 1.9", "The championship · Ann next"), as Home's row
     // says it (game-glance.ts matchLead), never "Tied 2nd · 2 wins, 1 loss" with nothing of whom you play.
     // On the watch along the week is being played (lane 6 part 51: "Playing Sam", never "Sam next" or "4th" before a week is decided).
-    const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchLead(matchNow(v, v.table), { on: true }) : null;
+    const match = v && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchLead(matchNow(v, v.table), { on: true }) : null;
+    const h2h = hold ? null : match;
     // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
     // weeks ("2nd" · "1 week won · 2 behind Ann"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode), match };
   });
 }
 
@@ -469,7 +475,7 @@ const teamHere = (g: Pick<Game, "team">, sides: Side[]) => {
  * on the phone (the server's are live's lines scored by the game's table; a gap): how many of yours are on it, each one's stat line at
  * your moment in the row. At the final on your clock, the server's table is your moment's. Squares reads its own (squaresWords).
  */
-export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, share: Record<string, number> | null = null): Game {
+export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, share: Record<string, number> | null = null, race: Record<string, number> | null = null): Game {
   if (g.squares || (!g.held && !share)) return g;
   if (g.held && g.team.length && !at.over) {
     const n = teamHere(g, at.sides).length;
@@ -478,11 +484,13 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
   const rows = tableAtMoment(g.rows, g.counted, at.over, share).map((r) => ({ ...r, you: !!g.me && r.playerId === g.me }));
   // Head to head (lane 6 part 51): your week so far against this week's opponent at your moment ("Down 2 to Sam", the chip "Down 2"),
   // never a place by this week's points ("4th"); before anything of it counts at your moment, whom you're playing.
-  if (g.lead.module === "head-to-head" && g.against) {
-    const you = rows.find((r) => r.you)?.total ?? 0;
-    const them = rows.find((r) => r.playerId === g.against!.id)?.total ?? 0;
-    return { ...g, rows, lead: { module: g.lead.module, ...raceAt(you, them, g.against.name.split(" ")[0], rows.some((r) => r.total)) }, held: false };
+  // The week alone (`race`), never the season's totals: right only in a season's first week (lane 6 part 57: three right last week
+  // to Jordan's two read "Down 1" while this week was 0 to 2). A game of points (a lineup) at your final is the server's matchup.
+  if (g.lead.module === "head-to-head" && g.against && race) {
+    const [you, them] = [race[g.me ?? ""] ?? 0, race[g.against.id] ?? 0];
+    return { ...g, rows, race, lead: { module: g.lead.module, ...raceAt(you, them, g.against.name.split(" ")[0], Object.values(race).some((n) => n > 0)) }, held: false };
   }
+  if (g.lead.module === "head-to-head" && g.match) return { ...g, rows, lead: { module: g.lead.module, line: g.match.line, chip: g.match.chip, fact: g.match.fact || g.match.line }, held: false };
   const words = leadWords({ lead: g.lead.module, seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.total, you: r.you, lives: null, record: null })) });
   const lead = rows.some((r) => r.total) ? { module: g.lead.module, line: words.line, chip: words.chip, fact: words.fact } : { module: g.lead.module, line: "", chip: "–", fact: "" };
   return { ...g, rows, lead, held: false };
@@ -526,6 +534,16 @@ export function momentShare(
   return null;
 }
 
+/** A head-to-head pick'em's week alone at your moment (moment-table.ts weekRaceAt); null for any other game. */
+export function momentRace(
+  m: Pick<MatchupCouchGame, "kind" | "points"> & Partial<Pick<MatchupCouchGame, "week">>,
+  at: Pick<AtMoment, "started" | "score"> & Partial<Pick<AtMoment, "over">>,
+  seen: (id: string) => boolean,
+  event: string
+): Record<string, number> | null {
+  return m.kind === "week" && m.week ? weekRaceAt(m.week, m.points ?? 1, event, { started: at.started, score: at.score, over: !!at.over }, seen) : null;
+}
+
 /** Whether a week's final is one you've seen (lane 6 part 34: momentShare's `seen`): its score not held for you, by the shield's test
  *  (useGameScores: hiding scores, a recording, behind on its own clock; holding off holds nothing). */
 export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: string) => boolean {
@@ -566,8 +584,8 @@ export function weekEnded(g: Game, over: boolean): Game {
   if (!over || g.held || !g.rows.some((r) => r.total)) return g;
   // Head to head (lane 6 part 51): the week against your opponent ("You beat Sam · 3 right to 2"), never who topped everyone.
   if (g.lead.module === "head-to-head" && g.against) {
-    const you = g.rows.find((r) => r.you)?.total ?? 0;
-    const them = g.rows.find((r) => r.playerId === g.against!.id)?.total ?? 0;
+    if (!g.race) return g;
+    const [you, them] = [g.race[g.me ?? ""] ?? 0, g.race[g.against.id] ?? 0];
     return { ...g, lead: { module: g.lead.module, ...raceEnd(you, them, g.against.name.split(" ")[0]) } };
   }
   const fact = weekEndFact(g.rows);
