@@ -25,21 +25,48 @@ export function tableAtMoment<T extends MomentSeat>(rows: T[], counted: Record<s
   });
 }
 
+/** Your moment on a game's own clock now, on your own clock (lane 6 part 33): a synced clock's, running on from when it was kept (clock.ts
+ *  momentOf), else the place's when you left it on your own clock; null live, or with no moment kept. */
+export function ownMoment(
+  clock: { mode: string; at?: number; wall?: number; running?: boolean } | null,
+  place: { mode: "live" | "synced"; moment: number | null; wall: number; running: boolean } | null,
+  now: number
+): number | null {
+  if (clock?.mode === "synced" && typeof clock.at === "number" && typeof clock.wall === "number") return Math.min(clock.running ? clock.at + (now - clock.wall) : clock.at, now);
+  if (place?.mode === "synced" && place.moment !== null) return Math.min(place.running ? place.moment + (now - place.wall) : place.moment, now);
+  return null;
+}
+
 /** Whether your own clock on a game is short of its final now (lane 6 part 33: the bell holds its result till then; sports/places.ts
- *  behindOn). Your moment: a synced clock's, running on from when it was kept (clock.ts momentOf), else the place's when you left it
- *  on your own clock; live, or no moment: not behind. `finalAt`: the game's final as kept (null: not final yet, so behind). */
+ *  behindOn). Live, or no moment: not behind. `finalAt`: the game's final as kept (null: not final yet, so behind). */
 export function behindAt(
   clock: { mode: string; at?: number; wall?: number; running?: boolean } | null,
   place: { mode: "live" | "synced"; moment: number | null; wall: number; running: boolean } | null,
   finalAt: number | null,
   now: number
 ): boolean {
-  const moment =
-    clock?.mode === "synced" && typeof clock.at === "number" && typeof clock.wall === "number"
-      ? Math.min(clock.running ? clock.at + (now - clock.wall) : clock.at, now)
-      : place?.mode === "synced" && place.moment !== null
-        ? Math.min(place.running ? place.moment + (now - place.wall) : place.moment, now)
-        : null;
+  const moment = ownMoment(clock, place, now);
   if (moment === null) return false;
   return finalAt === null || moment < finalAt;
+}
+
+/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
+ *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a
+ *  play's time as ESPN stamps it (ISO) or ms. */
+export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean }[], period: number): number | null {
+  let out: number | null = null;
+  for (const p of plays) {
+    if (p.final || p.period <= period || p.at == null) continue;
+    const ms = typeof p.at === "number" ? p.at : Date.parse(p.at);
+    if (Number.isFinite(ms) && (out === null || ms < out)) out = ms;
+  }
+  return out;
+}
+
+/** When a notice kept till your clock reaches a moment shows in the bell (lane 6 part 34, Squares' pays; notify-prefs.ts readNotes):
+ *  null while your clock on its game is short of `until.at`; else when your clock got there (`yours.reached`), never before it was
+ *  kept. No `until`, or not on your own clock on that game (live, or the place forgotten): when it was kept. */
+export function shownAt(kept: number, until: { event: string; at: number } | null, yours: { moment: number; reached: (m: number) => number } | undefined): number | null {
+  if (!until || !yours) return kept;
+  return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
 }

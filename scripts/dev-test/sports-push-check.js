@@ -60,6 +60,11 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
       const w = await message({ userId: id, ui: "new", tz: null, chat: "all" });
       if (!w) continue;
       const pushed = w.pushSafe && w.safe ? w.safe : w;
+      // A pay held for an own clock (lane 6 part 34): no push; the bell shows it once their clock reaches the period's end.
+      if (w.bellOnly) {
+        console.log(`${names.get(id) ?? id} [${type}] no push; bell once their clock reaches ${new Date(w.safe?.until?.at ?? 0).toISOString()}: ${w.title} · ${w.body}   (${w.key})`);
+        continue;
+      }
       console.log(`${names.get(id) ?? id} [${type}] push: ${pushed.title} · ${pushed.body}${w.pushSafe ? `\n    bell once shown: ${w.title} · ${w.body}` : ""}   (${w.key})`);
     }
     return { sent: 0, removed: 0, kept: userIds.length };

@@ -2,7 +2,7 @@
 // place.ts) and your clock on the game, so every device you sign in on says "You're at the half" and asks Welcome back. A row a game,
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
-import { behindAt } from "@/lib/sports/moment-table";
+import { behindAt, ownMoment } from "@/lib/sports/moment-table";
 
 export interface PlaceRow {
   game: string;
@@ -76,5 +76,28 @@ export async function behindOn(userId: string, events: string[], now = Date.now(
   );
   const out = new Set<string>();
   for (const r of rows) if (behindAt(clockOf(r.clock) as never, placeOf(r.place), r.final_at ? new Date(r.final_at).getTime() : null, now)) out.add(String(r.game_id));
+  return out;
+}
+
+/**
+ * Of `events`, your moment now on each game you're watching on your own clock (lane 6 part 34: Squares' pays held till your clock
+ * reaches their period's end), and when your clock reached a moment (`reached`: wall time, for the bell's unread; a paused clock's
+ * kept time stands for it). Games you're live on, or have no place on, aren't in it.
+ */
+export async function momentsOn(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Map<string, { moment: number; reached: (m: number) => number }>> {
+  const out = new Map<string, { moment: number; reached: (m: number) => number }>();
+  if (!events.length) return out;
+  const { rows } = await db.query(
+    `SELECT game_id, place, clock FROM sports_places WHERE user_id = $1 AND game_id = ANY($2::text[]) AND updated_at > now() - interval '${KEEP}'`,
+    [userId, events]
+  );
+  for (const r of rows) {
+    const clock = clockOf(r.clock) as { mode: string; at?: number; wall?: number; running?: boolean } | null;
+    const place = placeOf(r.place);
+    const moment = ownMoment(clock, place, now);
+    if (moment === null) continue;
+    const [at, wall, running] = clock?.mode === "synced" ? [clock.at!, clock.wall!, !!clock.running] : [place!.moment!, place!.wall, place!.running];
+    out.set(String(r.game_id), { moment, reached: (m) => Math.min(now, running ? wall + Math.max(0, m - at) : wall) });
+  }
   return out;
 }

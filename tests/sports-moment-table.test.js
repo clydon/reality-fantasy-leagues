@@ -60,3 +60,34 @@ test("a one-game game's share at your moment (if it ended now) goes in where it 
   // At your final: what's counted stands, the share's not added again.
   assert.deepEqual(brief(tableAtMoment(rows, { ann: 1 }, true, { ann: 1 })), ["1 ann 5", "2 bo 4", "3 cy 3"]);
 });
+
+test("Squares' pay held for your own clock: kept till the next period's first play shows on your clock, new from then (lane 6 part 34)", () => {
+  const { periodEndAt, shownAt } = jiti("../src/lib/sports/moment-table.ts");
+  const t0 = Date.parse("2026-12-21T01:00:00Z");
+  const iso = (min) => new Date(t0 + min * 60_000).toISOString();
+  const plays = [
+    { at: iso(0), period: 1 },
+    { at: iso(40), period: 1 },
+    { at: iso(44), period: 2 },
+    { at: iso(95), period: 2 },
+    { at: iso(120), period: 3 },
+    { at: null, period: 4 },
+    { at: iso(200), period: 4, final: true },
+  ];
+  // The 1st quarter's end shows at the 2nd's first play; the half's (period 2) at the 3rd's; one not begun yet, none.
+  assert.equal(periodEndAt(plays, 1), t0 + 44 * 60_000);
+  assert.equal(periodEndAt(plays, 2), t0 + 120 * 60_000);
+  assert.equal(periodEndAt(plays, 4), null, "the final's correction is no period's start");
+  assert.equal(periodEndAt([...plays].reverse(), 1), t0 + 44 * 60_000, "in any order");
+  const until = { event: "e1", at: t0 + 44 * 60_000 };
+  const kept = t0 + 50 * 60_000;
+  // Your clock running 30 minutes behind: at the 1st quarter's 26th minute now, so the pay waits.
+  const behind = (moment, wall, at) => ({ moment, reached: (m) => wall + (m - at) });
+  assert.equal(shownAt(kept, until, behind(t0 + 26 * 60_000, kept, t0 + 20 * 60_000)), null);
+  // Past it: shown from when your clock got there (a running clock: kept at wall 50 at moment 20, reached 44 at wall 74).
+  assert.equal(shownAt(kept, until, behind(t0 + 50 * 60_000, kept, t0 + 20 * 60_000)), t0 + 74 * 60_000);
+  // Never before it was kept; live or no place (no moment of yours), or no hold: when it was kept.
+  assert.equal(shownAt(kept, until, behind(t0 + 60 * 60_000, t0, t0)), kept);
+  assert.equal(shownAt(kept, until, undefined), kept);
+  assert.equal(shownAt(kept, null, behind(0, 0, 0)), kept);
+});
