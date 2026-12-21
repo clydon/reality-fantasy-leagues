@@ -349,7 +349,10 @@ export function matchupWords(all: SportGlance[]): string {
   const rest = places.map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
   // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); on someone else's
   // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
-  const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
+  // A squares final beside picks says only who won (lane 6 part 38: "0 of 4 right · 2 to go · You won the half · 1 point" ran to two
+  // lines, and its "1 point" beside the picks' tally read as theirs): "You won the half", "Sam won 2 points"; alone it keeps it all.
+  const won = (s: string) => s.replace(/^(.+? won [^·]+?) · .+$/, "$1");
+  const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : won(rest[i] ?? ""))).filter(Boolean);
   if (rest.length || heldPlace) {
     // A missed pick beside your squares leads ("No pick · 22 squares").
     if (!xs.length) {

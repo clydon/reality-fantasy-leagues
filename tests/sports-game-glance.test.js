@@ -317,4 +317,10 @@ test("squares at a final you've seen say the board's lead, never a points race (
     held: none, squares: { mine: 22, drawn: true, paid }, league: "football/nfl" };
   assert.equal(sportGlance(sq).line, "You won the half · 1 point");
   assert.notEqual(sportGlance({ ...sq, held: () => true }).line, "You won the half · 1 point", "held: nothing of the pays");
+  // Beside picks on the matchup (lane 6 part 38: Bills at Chiefs' row ran to two lines), only who won; alone, all of it.
+  const place = (line) => ({ shape: "place", line, chip: "", watcher: line, fact: line, mine: "22 squares" });
+  const pick = (line, outcome) => ({ shape: "call", line, chip: "", watcher: line, fact: line, outcome });
+  assert.equal(matchupWords([pick("Wrong · Bills won by 3", "wrong"), pick("Your pick: Under 47.5", null), place("You won the half · 1 point")]), "0 of 1 right · 1 to go · You won the half");
+  assert.equal(matchupWords([pick("Wrong · Bills won by 3", "wrong"), place("Sam won 2 points · none for you")]), "Wrong · Bills won by 3 · Sam won 2 points");
+  assert.equal(matchupWords([place("You won the half · 1 point")]), "You won the half · 1 point");
 });
