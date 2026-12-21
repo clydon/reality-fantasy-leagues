@@ -25,8 +25,12 @@ their situation labels (Start watching, Watch live, Catch up); a held sports gam
   account (every phone, for good), so it never asks again; a game that begins afterwards, or one that began while you were away, is
   held until you show it.
 - **Held for everyone,** whatever Settings said before. Only the games you show are remembered.
-- Assumed, not yet asked: the hub's Scores strip holds the same games (the walk's first finding was the hub); Settings keeps a way to
-  turn holding off for someone who wants scores live. Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
+- Assumed, not yet asked: the hub's Scores strip holds the same games (the walk's first finding was the hub). Built as parts on branch
+  `design-system-proof` (src/new/sports/shield.tsx, no page yet).
+- **Holding off holds nothing (the user, 2026-12-20: "yes, show finished games too when holding is off"):** Settings' Sports scores
+  "Straight away" shows live games, finals not yet seen and the latest day's or week's games alike, on every surface the hold touches
+  (Home's Scores, the league page, game pages and doors, player sheets, the Pick'em rows, the bell's lines, the reveal). Your own
+  watch along still runs on your clock. Holding on is unchanged. Built on `redesign-sports` (lane 6 part 30: hide.ts gameScoreFor).
 
 **As built (2026-12-07, branch `spoiler-shield`):** src/lib/sports/hold.ts (the window, tested with the clock changes),
 src/lib/server/sports/held.ts and GET /api/sports/held (windows, your shown games, marks moved by age), sports_shown and

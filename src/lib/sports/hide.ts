@@ -3,6 +3,8 @@
 // live or final, its clock, period, overtime, score, winner or a team's record); open (sports live, or Show the score tapped this
 // visit), On now or Final. Pure: the phone's sports screens (src/new/sports/scores.tsx) and the tests share it.
 
+import { agedOut } from "./hold";
+
 export interface GameMoment {
   id: string;
   /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Without it a game is never aged out. */
@@ -52,19 +54,48 @@ export function gameWords(g: GameMoment, hidden: boolean, shownNow: boolean, now
   return { open, started, when: g.state === "post" || g.final ? "Final" : "On now" };
 }
 
-/** How long a final you haven't seen is held (the strip's window: strip.ts FRESH_MS). */
-const HELD_FINAL_MS = 36 * 3600_000;
-
 /**
  * Whether a couch line about a game is held from you (the league page's latest line; BACKLOG 306): said after its kickoff, about a
- * game whose score is held for you: you hide sports scores and haven't shown it, you're watching it as if live, you're behind on your
- * own clock in it, or you haven't seen it and it began in the last 36 hours. A line said before kickoff gives nothing away.
+ * game whose score is held for you: you hide sports scores and haven't shown it, you're watching it as if live, or you're behind on
+ * your own clock in it. Holding off holds nothing else, a final you haven't seen included (the user, 2026-12-20: "yes, show finished
+ * games too when holding is off"). A line said before kickoff gives nothing away.
  */
 export function lineHeld(
   m: { event: string | null; eventAt: string | null; at: string },
-  o: { hidden: boolean; shown: boolean; recorded: boolean; behind: boolean; seen: boolean },
-  now = Date.now()
+  o: { hidden: boolean; shown: boolean; recorded: boolean; behind: boolean }
 ): boolean {
   if (!m.event || !m.eventAt || Date.parse(m.at) < Date.parse(m.eventAt)) return false;
-  return (o.hidden && !o.shown) || o.recorded || o.behind || (!o.seen && now - Date.parse(m.eventAt) < HELD_FINAL_MS);
+  return (o.hidden && !o.shown) || o.recorded || o.behind;
+}
+
+/** A game's words for you and why it's held (src/new/sports/scores.tsx useGameScore's). */
+export interface GameScore<P> {
+  open: boolean;
+  started: boolean;
+  when: string;
+  hidden: boolean;
+  recording: boolean;
+  place: P | null;
+}
+
+/**
+ * The spoiler shield's whole rule for one game (useGameScore's; the tests share it). Holding on (`hidden`, the default): a begun game
+ * is held until you show it, inside its league's hold window (`windowFrom`; one that began before it is seen by its age; a window not
+ * read yet holds every begun game). Holding off holds nothing, live or final, seen or not (the user, 2026-12-20: "yes, show finished
+ * games too when holding is off"). Either way a game you're watching as if live (`recording`), or behind on your own clock in
+ * (`place` synced), waits for your moment: only the hold changes.
+ */
+export function gameScoreFor<P extends { mode: string; words?: string | null }>(
+  g: GameMoment | null,
+  o: { hidden: boolean; shown: boolean; recording: boolean; place: P | null; windowFrom: number | null },
+  now = Date.now()
+): GameScore<P> {
+  const none = { hidden: o.hidden, recording: false, place: null };
+  if (!g) return { open: true, started: false, when: "", ...none };
+  if (o.recording) return { ...gameWords(g, true, false, now), ...none, recording: true };
+  const aged = o.hidden && !!g.league && agedOut(g.at, o.windowFrom);
+  const w = gameWords(g, o.hidden && !aged, o.shown, now);
+  if (!w.open || o.shown || !w.started || g.called) return { ...w, ...none };
+  if (o.place?.mode === "synced") return { open: false, started: true, when: o.place.words ? `You're at ${o.place.words}` : "You're behind live", ...none, place: o.place };
+  return { ...w, ...none };
 }

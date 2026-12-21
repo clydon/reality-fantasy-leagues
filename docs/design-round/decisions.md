@@ -3542,6 +3542,20 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 30: holding off holds nothing
+
+The main session relayed the user's decision ("yes, show finished games too when holding is off"), built first as its own slice;
+impeccable clarify over the switch's words.
+
+- **Holding off holds nothing:** a final you haven't seen shows like any other (the "Final · not seen" hold, BACKLOG 306's answer
+  1, only ever reached people who show scores: with holding on the shield already holds every unshown game). One rule, pure and
+  tested (hide.ts gameScoreFor): Home's Scores, a team's record on Home's league card, the watch along's ask, the results rows and
+  a player's season all read it. The bell already followed the switch (guard.ts immediateOn); its case is in tests now.
+- **Only the hold changes:** a game you're watching as if live, or behind on your own clock in, still waits for your moment.
+- **One concept, one word:** Sports scores reads "After you've watched" / "Straight away" like Episode results above it ("Live"
+  named half the outcome); the ask says the outcome before the tap: "Live games and finished ones you haven't seen, on every phone
+  of yours". A season's own choice: "Straight away · Live and finished games, as soon as they're known".
+
 ## 2026-12-20 · Lane 6 (sports), part 29: Game settings for one game, the chips' numbers, Call it's and the week's doors
 
 Impeccable clarify over Game settings; the doors shaped from the catalog's expander sizes (live-line's "progress toward the line",

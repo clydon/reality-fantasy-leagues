@@ -399,12 +399,12 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
 }
 
 /** A finished matchup's score for its head; held, why in a word and its Show (the one door every held game has: scores.tsx). */
-export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { when: string; unseen: boolean } | null; league?: string }) {
+export function FinalScore({ g, held, league }: { g: ResultGame | null; held: { when: string } | null; league?: string }) {
   if (held)
     return (
       <span className="flex flex-none items-center gap-2">
-        {/* An unseen final says so; a held one, Show alone (one form: scores.tsx ShowButton). */}
-        {(held.unseen || !g) && <small className="text-detail text-muted-foreground">{held.unseen ? "Not seen" : "Hidden"}</small>}
+        {/* A held final, Show alone (one form: scores.tsx ShowButton); "Hidden" where there's no game to show. */}
+        {!g && <small className="text-detail text-muted-foreground">Hidden</small>}
         {g && <ShowButton ids={[g.id]} league={league} name={g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : null} className="-my-1.5" data={{ "data-result-show": g.id }} />}
       </span>
     );
@@ -751,7 +751,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
       </h3>
       {heads.map(({ g, id, rows }) => {
         const s0 = g ? scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
-        const held = s0 && s0.started && !s0.open ? { when: s0.when, unseen: s0.unseen } : null;
+        const held = s0 && s0.started && !s0.open ? { when: s0.when } : null;
         const [a, b] = g?.sides ?? [];
         return (
           <div key={id} data-picks-matchup={id} className="flex flex-col">

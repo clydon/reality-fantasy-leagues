@@ -36,7 +36,7 @@ import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { WeekHere } from "./week-here";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
-import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
+import { noteSeen, showScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
@@ -357,13 +357,12 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const yourGames = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in");
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named }));
-  // The score held for you here (hidden, watching it as if live, or a final you haven't seen): Go live and Skip to the end ask first.
+  // The score held for you here (hidden, or watching it as if live): Go live and Skip to the end ask first.
   // Its start: ESPN's, else its first play's (a summary without a date still says when it began).
   const startedAt = game?.startsAt ?? game?.plays.map(playMoment).find((x): x is number => x != null) ?? null;
-  const sc = useGameScore(game ? { id: event, at: startedAt != null ? new Date(startedAt).toISOString() : null, state: game.status, final: game.final } : null);
-  // Here a final you haven't seen asks first at any age (one tap), not only in its first 36 hours as the cards hold it.
-  const seenIt = useSeenGame(event);
-  const heldAsk = hidden || sc.unseen || (!!game && (game.final || game.status === "post") && !seenIt);
+  // Held here only by the hold (holding on and not shown, or watching it as if live): with holding off a final you haven't seen
+  // opens at its end like any other (the user, 2026-12-20: "yes, show finished games too when holding is off").
+  const heldAsk = hidden;
   // Back after a while away with the clock running (BACKLOG 306): held under Welcome back until you say. Read as the view opens
   // (the app opened again on it) and as the page comes back (below).
   const [away, setAway] = useState<{ ms: number; left: Left } | null>(() => {

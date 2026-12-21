@@ -96,9 +96,9 @@ export function GameCard({
   else if (hidden)
     top = (
       <>
-        {s.unseen || s.place ? (
-          <span data-card-held={s.place ? "place" : "unseen"} className="inline-flex items-center gap-1.5">
-            {s.place && <Pause className="size-3.5 flex-none text-foreground" strokeWidth={3} aria-hidden />}
+        {s.place ? (
+          <span data-card-held="place" className="inline-flex items-center gap-1.5">
+            <Pause className="size-3.5 flex-none text-foreground" strokeWidth={3} aria-hidden />
             <b className="font-semibold text-foreground">{s.when}</b>
           </span>
         ) : (

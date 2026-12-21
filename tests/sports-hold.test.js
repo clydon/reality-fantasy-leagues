@@ -47,3 +47,59 @@ test("a daily league with no game in three days holds nothing older; a tour hold
   assert.equal(eastDay(tour), "2026-07-12");
   assert.equal(agedOut(null, tour), false, "a game with no start is never aged");
 });
+
+const { gameScoreFor } = jiti("../src/lib/sports/hide.ts");
+
+test("holding off shows every game, a final you haven't seen too; holding on holds it (the user, 2026-12-20)", () => {
+  // "yes, show finished games too when holding is off": a fresh final nobody showed or watched, its week's window still open.
+  const now = at("2026-12-20T23:00:00Z");
+  const final = { id: "401", league: "football/nfl", at: "2026-12-20T18:00:00Z", state: "post", final: true };
+  const off = { hidden: false, shown: false, recording: false, place: null, windowFrom: at("2026-12-16T05:00:00Z") };
+  assert.deepEqual([gameScoreFor(final, off, now).open, gameScoreFor(final, off, now).when], [true, "Final"], "holding off: a fresh unseen final shows");
+  assert.equal(gameScoreFor({ ...final, state: "in", final: false }, off, now).when, "On now", "holding off: a live game shows");
+  const on = { ...off, hidden: true };
+  const held = gameScoreFor(final, on, now);
+  assert.equal(held.open, false, "holding on: held");
+  assert.match(held.when, /^Started /, "held, it says only when it started");
+  assert.equal(gameScoreFor(final, { ...on, shown: true }, now).open, true, "holding on, shown: open");
+  assert.equal(gameScoreFor(final, { ...on, windowFrom: at("2026-12-21T05:00:00Z") }, now).open, true, "holding on, before the window: seen by its age");
+  assert.equal(gameScoreFor(final, { ...on, windowFrom: null }, now).open, false, "holding on, the window not read yet: held");
+  // Only the hold changes: your own clock still waits for your moment.
+  assert.equal(gameScoreFor(final, { ...off, place: { mode: "synced", words: "Q3 4:12" } }, now).when, "You're at Q3 4:12", "holding off, behind on your own clock: held at your moment");
+  assert.equal(gameScoreFor(final, { ...off, recording: true }, now).open, false, "holding off, watching it as if live: held");
+  assert.equal(gameScoreFor({ ...final, state: "pre", final: false, at: "2026-12-21T18:00:00Z" }, on, now).open, true, "not begun: its time, either way");
+});
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+const LOCAL = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB);
+
+test("the bell's line at a final, holding off: the result straight away (rolled back)", { skip: !LOCAL && "needs the local database" }, async (t) => {
+  // A sports final's push and the bell's held line both ask guard.ts immediateOn (game-pushes.ts `sees`, notify-prefs.ts heldNow):
+  // true, and the notice is the result itself, never "Results ready: ... · Your result is hidden".
+  const { Pool } = require("pg");
+  const { immediateOn } = jiti("../src/lib/server/guard.ts");
+  const pool = new Pool({ connectionString: DB, max: 1 });
+  let c;
+  try {
+    c = await pool.connect();
+  } catch (e) {
+    await pool.end();
+    return t.skip(`local database not reachable: ${e.code || e.message}`);
+  }
+  try {
+    await c.query("BEGIN");
+    const s = (await c.query(`SELECT x.id FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE sh.kind = 'sport' LIMIT 1`)).rows[0];
+    const u = (await c.query(`SELECT id FROM "user" WHERE username LIKE 'zt\_%' LIMIT 1`)).rows[0];
+    if (!s || !u) return t.skip("no sport season or zt person here");
+    await c.query("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [u.id, s.id]);
+    const hold = (on) => c.query("INSERT INTO user_settings (user_id, hide_sports_scores) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = $2", [u.id, on]);
+    await hold(false);
+    assert.equal(await immediateOn(u.id, s.id, c), true, "holding off: the result straight away");
+    await hold(true);
+    assert.equal(await immediateOn(u.id, s.id, c), false, "holding on: held until shown");
+  } finally {
+    await c.query("ROLLBACK").catch(() => {});
+    c.release();
+    await pool.end();
+  }
+});

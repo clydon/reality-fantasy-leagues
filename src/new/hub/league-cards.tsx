@@ -21,9 +21,8 @@ import { useMemo, type ReactNode } from "react";
 import { useCouchTeams, useLeagueArt, useLeaguesNow, useMySportsGames, useYourTeams, type Couch, type CouchHub, type CouchTeam, type Home, type WeekGame } from "../data";
 import { ordinal } from "../games";
 import { TeamMark } from "../sports/parts";
-import { begun, seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
+import { useHideSports, useNow } from "../sports/scores";
 import { useWeekWithScores } from "../sports/week-scores";
-import { FRESH_MS } from "@/lib/sports/strip";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { ShowArt } from "../ui/show-bar";
@@ -89,7 +88,6 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
   // Nothing of yours is a sport (the home's `sports`): no league bands, and none of their reads asked (BACKLOG 475).
   const on = home.sports !== false;
   const hide = useHideSports(on);
-  const shownNow = useShownScores(on);
   // Each league's art: yours, else the couch's (its owner's, else its first member's to choose), else the league's own.
   const artQ = useLeagueArt(couch?.id ?? null, on);
   const couchTeamsQ = useCouchTeams(on ? (couch?.id ?? null) : null);
@@ -164,10 +162,9 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
     } else if (yours.length > 1) line = `${yours.length} games`;
     const theirs = line ? [] : (couch?.games ?? []).filter((g) => g.seasonId && seasonIds.has(g.seasonId) && !g.archived && !g.yourRole);
     if (!line && theirs.length) line = theirs.length === 1 ? `The couch plays ${theirs[0].name}` : `The couch plays ${theirs.length} games here`;
-    // A record is a result, and the latest game's result is in it: none while a game of theirs from the last 36 hours is unseen
-    // (the strip's final asks before it shows: the 2026-11-15 rule), or one is on.
-    const unseen = leagueGames.some((g) => onCard(g) && g.at && begun(g, now) && now - Date.parse(g.at) < FRESH_MS && !shownNow.has(g.id) && !seenBefore(g.id));
-    if (!line && !hide && !unseen && mine.length) {
+    // A record is a result, and the latest game's result is in it: only for someone who shows scores, and then straight away, a
+    // final they haven't seen included (the user, 2026-12-20: "yes, show finished games too when holding is off").
+    if (!line && !hide && mine.length) {
       // Each team's record from its latest game read (a record is a result: never for anyone hiding scores).
       const rec = new Map<string, string>();
       for (const g of [...leagueGames].sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "")))

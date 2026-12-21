@@ -4,8 +4,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
 import { toast } from "../ui/toast";
-import { agedOut } from "@/lib/sports/hold";
-import { FRESH_MS } from "@/lib/sports/strip";
 import { useLeftPlaces, type Left } from "./place";
 
 // Sports scores too (docs/PLAN-start-a-game-gpt.md, "Sports spoilers: Hide scores" and the user's calls of 2026-11-09): with it
@@ -193,8 +191,6 @@ export function useSeenGame(id: string): boolean {
   const seen = useSeenEarlier();
   return shown.has(id) || seen.has(id);
 }
-/** A game that began in the last 36 hours (the strip's window for a final not yet seen). */
-const fresh = (at: string) => Date.now() - Date.parse(at) < FRESH_MS;
 
 /** The clock the sports screens are drawn at, moved on each minute (a game begins while you look). */
 export function useNow(): number {
@@ -231,13 +227,13 @@ export function useShownScores(enabled = true): Set<string> {
 }
 
 export { begun, clockOf, dayOf, gameWords, type GameMoment } from "@/lib/sports/hide";
-import { gameWords, type GameMoment } from "@/lib/sports/hide";
+import { gameScoreFor, type GameMoment, type GameScore as Score } from "@/lib/sports/hide";
 
 /**
  * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
- * (`recording`); you're behind on your own clock in its watch along (`place`: "You're at Q2 0:00"); or it's a final you haven't seen
- * (`unseen`: not shown, not watched live, from the last 36 hours; BACKLOG 306, the user's answer 1, which reverses "a final shows
- * straight away on a sports page"). Every held game opens the same sheet: Watch along, or Show the score.
+ * (`recording`); or you're behind on your own clock in its watch along (`place`: "You're at Q2 0:00"). With holding off nothing
+ * else is held, a final you haven't seen included (the user, 2026-12-20, ending BACKLOG 306's "Final · not seen" for anyone who
+ * shows scores). Every held game opens the same sheet: Watch along, or Show the score.
  */
 export function useGameScore(g: GameMoment | null): GameScore {
   return gameScoreOf(g, useScoreRules());
@@ -250,11 +246,10 @@ export function useGameScores(enabled = true): (g: GameMoment | null) => GameSco
   return (g) => gameScoreOf(g, rules);
 }
 
-type GameScore = { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null };
+type GameScore = Score<Left>;
 type ScoreRules = {
   hidden: boolean;
   shownSet: Set<string>;
-  seen: Set<string>;
   places: ReturnType<typeof useLeftPlaces>;
   recordings: { game: string }[] | undefined;
   /** Each league's hold window (ISO): a game that began before it counts as seen. Null until read: then every begun game is held. */
@@ -266,7 +261,7 @@ function useScoreRules(enabled = true): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it. `enabled` false (nothing of yours a sport: the hub's league cards): none of its reads asked.
   const held = useSportsHeld(enabled);
-  return { hidden: useHideSports(enabled), shownSet: useShownScores(enabled), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
+  return { hidden: useHideSports(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
 
 /**
@@ -285,22 +280,11 @@ export function useHeldFrom(games: GameMoment[]): { from: string | null; known: 
   return { from, known };
 }
 
-function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, recordings, windows }: ScoreRules): GameScore {
-  const none = { hidden, recording: false, unseen: false, place: null };
-  if (!g) return { open: true, started: false, when: "", ...none };
-  if (recordings?.some((r) => r.game === g.id)) return { ...gameWords(g, true, false), ...none, recording: true };
-  const shown = shownSet.has(g.id);
-  // Held only inside its league's hold window (hold.ts: a weekly league's current week, a daily league's latest day): one that began
-  // before it is seen by its age. A league whose window isn't known yet holds every begun game (the safe side).
-  const aged = hidden && !!g.league && agedOut(g.at, windows?.[g.league] ? Date.parse(windows[g.league]) : null);
-  const w = gameWords(g, hidden && !aged, shown);
-  if (!w.open || shown || !w.started || g.called) return { ...w, ...none };
-  const place = places[g.id];
-  if (place?.mode === "synced") return { open: false, started: true, when: place.words ? `You're at ${place.words}` : "You're behind live", ...none, place };
-  if (aged) return { ...w, ...none };
-  const final = g.state === "post" || g.final;
-  if (final && !seen.has(g.id) && !!g.at && fresh(g.at)) return { open: false, started: true, when: "Final · not seen", ...none, unseen: true };
-  return { ...w, ...none };
+/** The shield's rule (hide.ts gameScoreFor): held only inside its league's hold window (hold.ts: a weekly league's current week, a
+ *  daily league's latest day), and with holding off, nothing held but your own clock's. */
+function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recordings, windows }: ScoreRules): GameScore {
+  const w = g?.league ? windows?.[g.league] : undefined;
+  return gameScoreFor(g, { hidden, shown: !!g && shownSet.has(g.id), recording: !!g && !!recordings?.some((r) => r.game === g.id), place: g ? (places[g.id] ?? null) : null, windowFrom: w ? Date.parse(w) : null });
 }
 
 /**

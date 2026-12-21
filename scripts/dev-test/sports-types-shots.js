@@ -5,6 +5,8 @@
 //   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)
+//   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
+//   spoilers    Your settings' Sports scores, Straight away tapped to its ask (a viewer holding scores; never saved)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
 //   matchup-S3  the Season league's matchup sheet (whole: its own scroll)  matchup-S3-last  last week's (a played week's lens)
 //   page-S1-lit the Pick'em page, a standings row tapped (its race line lit)
@@ -128,6 +130,12 @@ const STEPS = {
   games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
+  // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab
+  // (lane 6 part 30: the spoiler shield with holding off shows finals not yet seen, and a player's season through them).
+  scores: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-scores-open]").first())) ? settle(p, 2500) : "none") },
+  player: { sheet: true, go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), (await tap(p.locator("[data-player-row]").first())) ? settle(p, 3000) : "none") },
+  // Your settings' Spoilers, Sports scores' "Straight away" tapped to its ask (never its Show them: reads only).
+  spoilers: { go: async (p) => (await goto(p, "/settings"), await p.locator("[data-choice-row=sports-scores]").first().scrollIntoViewIfNeeded().catch(() => {}), (await tap(p.locator("[data-choice=sports-live]").first())) ? settle(p, 1200) : "none") },
   league: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/games`) },
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
@@ -281,6 +289,8 @@ async function sheetWhole(p, file) {
               ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
               : v.startsWith("settings-") && game(v.slice(9))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
+              : v.startsWith("player-") && game(v.slice(7))
+              ? { sheet: true, go: async (q) => ((await liveOf(q, v.slice(7), false)) === "none" ? "none" : (await tap(q.locator("[data-players-fold] button").first()), await settle(q, 1500), (await tap(q.locator("[data-player-row]").first())) ? settle(q, 3000) : "none")) }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, "").split("@")[0])
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);

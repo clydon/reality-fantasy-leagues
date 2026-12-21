@@ -420,7 +420,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const doneB = today.map((m) => {
     const g = m.g;
     const sc = g ? scores({ id: g.id, at: g.at, state: g.state, final: g.final }) : null;
-    const held = !res.ready ? { when: "Final", unseen: false } : sc && sc.started && !sc.open ? { when: sc.when, unseen: sc.unseen } : null;
+    const held = !res.ready ? { when: "Final" } : sc && sc.started && !sc.open ? { when: sc.when } : null;
     const fin = res.byId.get(m.event) ?? null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">
