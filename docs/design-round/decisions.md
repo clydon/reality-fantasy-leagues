@@ -5074,6 +5074,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 56: a lineup's reminder only when it needs you; surnames from the roster
+
+Story https://claude.ai/artifact/RtNgvuLF53wLtA1a21xWvp. Impeccable clarify on the reminder's words (and again on its first real bell row: "a spot empty, a spot empty"
+and "first locks" with one lock were wrong).
+- **A sports lineup is reminded only when it needs you**: no lineup at all, an empty starter's slot, a starter on a bye or with no game, a starter ruled out (the bots'
+  rule: O, IR, PUP, a suspension, the IL; questionable plays). A full lineup carried in from last week is set. Never a weekly buzz.
+- **Once a problem, about an hour before its lock, never after**: a ruled-out starter's lock is his own game; anything else, the lineup's next lock (the first game
+  still to start among your own players).
+- **The fact and its lock first, where under it**: "Kelce is on a bye · locks 1:00 PM" over "Couch Cup lineup · Week 14"; several, "3 lineup spots need you · first
+  locks 1:00 PM" ("locks" when they share one), empty slots of one label counted ("2 RB spots empty"). Surname alone in a push (the main session's spec).
+- **No score, no result**: a holder on a delay gets it the same.
+- **A person's pick says surname and number, from the roster's last name** ("Sturdivant #17", never "Michael Sturdivant"; a single pick's number too).
+- **Letters:** none changed; frames p56-*.
+
+Checks: tsc, eslint (style baseline) on touched files; the sports unit set 1,186 pass, 2 skip (0 fail); scoring-shapes --diff every read the same. No long checks:
+nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 55: one yellow on the held page; a call says what it's worth; a lineup's reveal by surname
 
 Story https://claude.ai/artifact/85hzZkdtvatk3tFbfea9nL. Impeccable critique on the held h2h page (two yellows; a bare "+1"; a plate with another week's time) and on
