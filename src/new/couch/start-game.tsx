@@ -564,7 +564,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A move at the row's size (the main session's read: "Make your episode 6 pick · locks Wed 8…" ran past 390): the episode is the
   // lock's to say; the verb and the thing, then when it locks, on one line.
   // A pick says what the game asks (l4-shape.md A1: "Pick who stays", "Pick 2"), its move's own text.
-  const MOVE_SHORT: Record<string, string> = { lineup: "Set your lineup", draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
+  const MOVE_SHORT: Record<string, string> = { draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
   // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
   const dot = <i data-your-due className="mt-[0.45em] size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
   const moveLine = (m: Move) => (

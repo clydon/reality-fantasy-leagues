@@ -1,5 +1,6 @@
 import { surname } from "./matchup-game";
 import type { LineupNeed } from "./lineup-due";
+import { ruledOut } from "./ruled-out";
 
 // A lineup that needs you, in words (lane 6 part 57): one place for Home's hero, Tonight's strip, the league's rows and the game's page,
 // and the reminder's short list (game-push.ts lineupPush), over lineup-due.js's rule. The move first, then why and when it locks:
@@ -17,6 +18,15 @@ export interface LineupProblem {
 export const needName = (n: Pick<LineupNeed, "name" | "last">): string => surname(n.name ?? "A starter", n.last ?? undefined);
 
 export const problemOf = (n: LineupNeed): LineupProblem => ({ kind: n.kind, slot: n.slot, code: n.code, name: n.castawayId ? needName(n) : undefined });
+
+/** A player's roster news on the sheet he's set from (lane 6 part 58: the page said "Hunt out" and the sheet it opened didn't): who
+ *  won't play in the words the page used, and who may not. Null for a code that says neither. */
+export function hurtWord(code: string | null | undefined): { word: string; out: boolean } | null {
+  if (!code) return null;
+  if (ruledOut(code)) return { word: code === "SUSP" ? "Suspended" : "Out", out: true };
+  const word = { Q: "Questionable", D: "Doubtful", DTD: "Day to day" }[code];
+  return word ? { word, out: false } : null;
+}
 
 const problemShort = (p: LineupProblem): string =>
   p.kind === "unset"
@@ -56,6 +66,6 @@ export function lineupDueLock(needs: LineupNeed[], when: (ms: number) => string)
   return `${at.some((t) => t !== at[0]) ? "first locks" : "locks"} ${when(Math.min(...at))}`;
 }
 
-/** Why and when, on one line: "2 empty slots · locks Mon 10:45 AM". */
+/** Why and when, a line of its own: "2 empty slots · locks Mon 10:45 AM", "Nobody in it yet · locks Thu 1:00 PM". */
 export const lineupDueLine = (needs: LineupNeed[], when: (ms: number) => string): string =>
-  [lineupDueWhy(needs), lineupDueLock(needs, when)].filter(Boolean).join(" · ");
+  [lineupDueWhy(needs), lineupDueLock(needs, when)].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase());

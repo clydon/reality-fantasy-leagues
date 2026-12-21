@@ -173,6 +173,7 @@ test("a week's picks move is short enough for its lock: Pick 3 more, Make your 7
   assert.equal(moveWords("Finish your picks (3 to go)"), "Pick 3 more");
   assert.equal(moveWords("Make your picks (7 games)"), "Make your 7 picks");
   assert.equal(moveWords("Set your episode 1 lineup (10 empty slots)"), "Set your lineup");
+  assert.equal(moveWords("Fix your episode 12 lineup (2 to fix)"), "Fix your lineup", "lane 6 part 58: never a sport's episode");
   assert.equal(moveWords("Make your picks (1 game)"), "Make your pick");
   assert.equal(moveWords("Fill in your sheet (4 questions)"), "Fill in your sheet · 4 questions");
 });

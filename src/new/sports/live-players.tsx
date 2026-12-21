@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Users } from "lucide-react";
 import type { LiveGame } from "@/lib/sports/live";
 import { countsOf, noteWords, statusesAt, type PlayerStatus } from "@/lib/sports/live-status";
+import { surname } from "@/lib/sports/matchup-game";
 import type { Play, Stats } from "@/lib/sports/sport";
 import { teamInk } from "@/lib/sports/team-badge";
 import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
@@ -95,10 +96,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .join("")
     .toUpperCase();
-const shortName = (name: string) => {
-  const w = name.split(/\s+/);
-  return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : name;
-};
 
 /** A player's face: their headshot, else their initials on their team's colour (the name always beside it). */
 function PlayerFace({ photo, name, side }: { photo: string | null; name: string; side: Side | null }) {
@@ -168,7 +165,7 @@ export function PlayersCard({
         const p = game.people[id];
         const s = sides.find((x) => x.id === p.team) ?? null;
         const r = byId.get(id);
-        return { id, name: p.name, short: r?.short ?? shortName(p.name), photo: r?.photo ?? null, tag: s ? { label: s.abbr ?? s.short, colour: s.color ? `#${s.color}` : null, name: s.short } : null, sub: p.position ?? r?.sub ?? null, number: r?.number ?? null, team: p.team, games: 1, stats: { ...sport.full(lines[id] ?? {}), GP: 1 } };
+        return { id, name: p.name, short: r?.short ?? surname(p.name), photo: r?.photo ?? null, tag: s ? { label: s.abbr ?? s.short, colour: s.color ? `#${s.color}` : null, name: s.short } : null, sub: p.position ?? r?.sub ?? null, number: r?.number ?? null, team: p.team, games: 1, stats: { ...sport.full(lines[id] ?? {}), GP: 1 } };
       }),
     [now.lined, game.people, sides, byId, sport, lines]
   );
@@ -208,7 +205,7 @@ export function PlayersCard({
     const r = byId.get(x.id);
     const why = st ? (st.play ? whenOf(league, st.play) : st.why) : null;
     const sub = [x.position ?? r?.sub, sd?.abbr ?? sd?.short, why].filter(Boolean).join(" · ");
-    const fallback: TableRow = { id: x.id, name: x.name, short: shortName(x.name), photo: null, tag: sd ? { label: sd.abbr ?? sd.short, colour: sd.color ? `#${sd.color}` : null, name: sd.short } : null, sub: x.position, team: x.team, games: 0, stats: {} };
+    const fallback: TableRow = { id: x.id, name: x.name, short: surname(x.name), photo: null, tag: sd ? { label: sd.abbr ?? sd.short, colour: sd.color ? `#${sd.color}` : null, name: sd.short } : null, sub: x.position, team: x.team, games: 0, stats: {} };
     return (
       <li key={x.id}>
         <button type="button" data-player-row={x.id} data-player-team={x.team ?? ""} data-player-status={st?.kind ?? "active"} onClick={() => open(x.id, fallback)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border py-2 text-left">

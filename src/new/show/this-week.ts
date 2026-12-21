@@ -347,6 +347,10 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     } else if (lock) {
       state = "Lineups locked · results when they're in";
       tone = "locked";
+    } else if (g.lineupDue && g.lineupDue.episode === next?.episode) {
+      // A sport's lineup that needs you: its strip says why, and never "You're set" over "Hunt out" (lane 6 part 58).
+      state = "";
+      tone = "due";
     } else if (g.lineup && !g.lineup.set) {
       state = g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
       tone = due ? "due" : "plain";

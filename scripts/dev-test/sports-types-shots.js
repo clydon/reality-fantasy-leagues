@@ -170,7 +170,8 @@ const STEPS = {
     sheet: true,
     go: async (p) => {
       await goto(p, page("season"));
-      if (!(await tap(p.locator("[data-week-change]:visible, [data-matchup-change]:visible").first()))) return "none";
+      // A due lineup's strip is its way in (lane 6 part 58).
+      if (!(await tap(p.locator('[data-week-change]:visible, [data-matchup-change]:visible, [data-game-strip][data-game-due="yes"] button:visible, button[data-game-strip][data-game-due="yes"]:visible').first()))) return "none";
       await p.locator("[role=dialog] [data-starter]").first().waitFor({ timeout: 8000 }).catch(() => {});
       return settle(p, 1200);
     },

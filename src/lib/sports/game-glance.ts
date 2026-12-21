@@ -841,7 +841,9 @@ export function moveWords(text: string): string {
   // A lineup's move names a show's episode (action-items.js: "Set your episode 1 lineup"); a sport's row says its lock beside it, so
   // the lineup alone (lane 6 part 13: "episode" in a basketball game's row).
   // Its empty count left to the lineup itself, so the lock beside it isn't cut ("Set your lineup · 10 empty slots · locks …").
-  if (/^Set your episode \d+ lineup/.test(text)) return "Set your lineup";
+  // Full, but someone in it won't play: "Fix your lineup" (part 58: the league's row said "Fix your episode 12 lineup · 2 to fix").
+  const lineup = /^(Set|Fix) your episode \d+ lineup/.exec(text);
+  if (lineup) return `${lineup[1]} your lineup`;
   return text.replace(/ \(([^)]+)\)$/, " · $1");
 }
 

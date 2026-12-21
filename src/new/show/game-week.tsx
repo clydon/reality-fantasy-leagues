@@ -410,7 +410,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
       )}
       {w.state && (
         <p className={`mt-3 type-body text-foreground/90 ${weekShow ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
-          {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
+          {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game starts)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
           {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
@@ -741,9 +741,9 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
     // Lane 6 part 9: once it's counted as it's played, the page's own words (clinched, who's on now by name).
     // Who's on now is the sheet's own line under the heads (a tap there finds his pair): the subline keeps the standing.
     const standing = lv ? liveWords(g, lv, m.b ? first(m.b.name) : null).split(" · ").filter((x) => !/ on now$| to come$/.test(x)).join(" · ") : "";
-    subtitle = lv ? `${pair} · ${standing}` : toPlay === ids.length ? `${pair} · each starter locks as his game starts` : toPlay ? `${pair} · ${toPlay} of your ${ids.length} still to play` : `${pair} · final once the box scores are in`;
+    subtitle = lv ? `${pair} · ${standing}` : toPlay === ids.length ? `${pair} · each starter locks as their game starts` : toPlay ? `${pair} · ${toPlay} of your ${ids.length} still to play` : `${pair} · final once the box scores are in`;
   } else if (m.lockA) subtitle = `${pair} · locked, results when they're in`;
-  else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks as his game starts" : "lineups lock when it airs"}`;
+  else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks as their game starts" : "lineups lock when it airs"}`;
   return { title, subtitle };
 }
 
@@ -1497,7 +1497,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
   const side = (l: Line | null, end: boolean, k: "a" | "b") => {
     if (!l)
       return secret && end ? (
-        <span className="flex items-center justify-between gap-1.5 self-center" aria-label="shows as his game starts" data-pair-secret>
+        <span className="flex items-center justify-between gap-1.5 self-center" aria-label="shows as their game starts" data-pair-secret>
           <span className="held-hatch h-2.5 w-14 rounded-[1px]" />
           <span className="held-hatch size-7 flex-none rounded-[2px]" />
         </span>

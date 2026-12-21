@@ -38,6 +38,10 @@ const ctx = { words: { episode: "Week", ep: "Wk" }, next: { number: 10, when: nu
 const players = (z) => ({ x: { state: "final", at: null, points: 20 }, y: { state: "final", at: null, points: 10 }, z, p: { state: "final", at: null, points: 12 } });
 
 test("a week counted as it's played: who leads, by how much, and how many of yours are still to play", () => {
+  // A lineup that needs you says why on its strip, and never "You're set" over it (lane 6 part 58).
+  assert.match(thisWeek(game({}), ctx).state, /^You're set/);
+  const due = thisWeek(game({ lineupDue: { episode: 10, needs: [{ kind: "out", id: "out-x", castawayId: "x", name: "Kareem Hunt", code: "O", lock: 1 }] } }), ctx);
+  assert.deepEqual([due.state, due.tone], ["", "due"]);
   const w = thisWeek(game({ weekLive: { episode: 10, you: 30, them: 12, players: players({ state: "pre", at: "2026-12-22T01:15:00Z", points: null }) } }), ctx);
   // Lane 6 part 9: they've all played and 18 is more than one man of yours could lose: clinched.
   assert.equal(w.state, "You've clinched it · up 18.0 · 1 of yours to come");

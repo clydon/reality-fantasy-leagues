@@ -114,6 +114,14 @@ test("empty slots only as many as the bench could still fill", () => {
   assert.ok(ep);
 });
 
+test("a player's roster news on the lineup sheet (lane 6 part 58): out as the page's words say it, may not play apart", () => {
+  const { hurtWord } = jiti("../src/lib/sports/lineup-words.ts");
+  for (const c of ["O", "IR", "PUP", "IL10"]) assert.deepEqual(hurtWord(c), { word: "Out", out: true }, c);
+  assert.deepEqual(hurtWord("SUSP"), { word: "Suspended", out: true });
+  assert.deepEqual([hurtWord("Q"), hurtWord("D").word, hurtWord("DTD").word], [{ word: "Questionable", out: false }, "Doubtful", "Day to day"]);
+  assert.deepEqual([hurtWord(undefined), hurtWord("A")], [null, null]);
+});
+
 test("a week whose games aren't listed yet: due with no lock to say, and no reminder", () => {
   const { s } = league();
   for (const e of s.episodes) for (const k of ["gameStarts", "holdingGames", "airsAt", "lineups", "lineupsAt"]) delete e[k];
@@ -121,7 +129,7 @@ test("a week whose games aren't listed yet: due with no lock to say, and no remi
   const { needs } = lineupNeeds(s, "ann", now);
   assert.deepEqual(needs, [{ kind: "unset", id: "unset", lock: null }]);
   assert.deepEqual(dueNeeds(needs, now, 90 * 60_000), []);
-  assert.equal(lineupDueLine(needs, String), "nobody in it yet");
+  assert.equal(lineupDueLine(needs, String), "Nobody in it yet");
   const [it] = actionItems(s, "ann", null, { now });
   assert.equal(it.deadline, null);
   assert.equal(it.text, "Set your episode 1 lineup (2 empty slots)");
