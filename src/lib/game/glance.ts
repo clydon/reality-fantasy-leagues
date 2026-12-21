@@ -123,6 +123,44 @@ export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">):
   return `${get.charAt(0).toUpperCase()}${get.slice(1)} · ${win}`;
 }
 
+const WORD_NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const NUMBER_WORDS = ["", "one", "two", "three", "four", "five", "six"];
+
+/** A season call's short name (lane 5, C1: "Winner, final three and boot order"): the winner, the final N, the boot order, else the ask. */
+function callName(q: GamePage["questions"][number]): string {
+  if (q.control === "order") return "boot order";
+  if (q.pick > 1) return `final ${NUMBER_WORDS[q.pick] ?? q.pick}`;
+  if (/\bwin/i.test(q.ask)) return "winner";
+  return q.ask.replace(/\?$/, "");
+}
+
+/**
+ * A game's line under its name, its ask (lane 5, C1; l5-intent.md B1: "Questions · points" said nothing): a game of questions says
+ * what it asks of you ("4 questions an episode", "2 calls an episode", "Winner, final three and boot order, called once", "Rank who
+ * goes home, surest first"), a card game and a bank theirs; every other game keeps its kind in two words (kindOf).
+ */
+export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" | "questions">): string {
+  const f = page.facts;
+  if (page.get === "card") return "A bingo card an episode";
+  if (page.get !== "none") return kindOf(page);
+  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} bonus bets an episode` : "Bet from your bank";
+  const qs = page.questions ?? [];
+  if (!qs.length) return kindOf(page);
+  const calls = qs.find((q) => q.control === "calls");
+  if (calls) {
+    const n = WORD_NUMBERS[(/^(\w+) calls/i.exec(calls.ask)?.[1] ?? "").toLowerCase()] ?? 2;
+    return `${n} ${n === 1 ? "call" : "calls"} an episode`;
+  }
+  if (qs.every((q) => q.section === "once")) {
+    const names = qs.map(callName);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    return `${list.charAt(0).toUpperCase()}${list.slice(1)}, called once`;
+  }
+  const each = qs.filter((q) => q.section !== "once");
+  if (each.length === 1 && (each[0].control === "confidence" || each[0].riders.some((r) => r.kind === "rank"))) return "Rank who goes home, surest first";
+  return `${plural(each.length, "question")} an episode`;
+}
+
 // ---------- the model ----------
 
 export interface GPerson {
@@ -444,7 +482,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     last.tone = lost ? "down" : "up";
   }
 
-  return { main, design, kind: kindOf(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
+  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
 }
 
 /** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
@@ -590,16 +628,21 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 /** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
 const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
-export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> }): TabM[] {
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions">> }): TabM[] {
   const k = gl.design.compare;
   // Round e3b: a bank's answers are bets (a bank of nothing with bonus bets too: its start is 0, never null).
   const bank = g.page?.facts.bank != null;
-  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? (bank ? "My bets" : "My answers") : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
+  // Lane 5, C2: the game's own noun. Calls for a game of season calls (asked once) or scored by calls; a ranking for a game whose one
+  // question is an order of confidence.
+  const qs = g.page?.questions ?? [];
+  const said = bank ? "bets" : qs.length && (qs.every((q) => q.section === "once") || qs.some((q) => q.control === "calls")) ? "calls" : qs.length === 1 && (qs[0].control === "confidence" || qs[0].riders.some((r) => r.kind === "rank")) ? "ranking" : "answers";
+  const Said = said === "ranking" ? "Rankings" : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? `My ${said}` : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
-  if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });
+  if (gl.main === "card") tabs.push({ key: "scores", label: "Cards" }, { key: "standings", label: "Standings" });
   else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
-  else if (k === "said") tabs.push({ key: "answers", label: bank ? "Bets" : "Answers" }, { key: "standings", label: "Standings" });
+  else if (k === "said") tabs.push({ key: "answers", label: Said }, { key: "standings", label: "Standings" });
   else if (k === "called") tabs.push({ key: "couch", label: "The couch" });
   else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   return tabs;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
 import { answersApi, useAfterAnswers, useGameQuestions, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
@@ -126,7 +126,7 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
   const left = Math.max(0, Math.round((b.left - typed + saved) * 10) / 10);
   const cell = (label: string, v: number, strong = false) => (
     <span className="min-w-0 flex-1 px-3 py-2">
-      <small className="type-caption block text-[11.5px] tracking-[0.06em] text-muted-foreground">{label}</small>
+      <small className="type-label block text-muted-foreground">{label}</small>
       <b className={`type-num block text-num leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
     </span>
   );
@@ -311,7 +311,7 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
     if (ep === null && how(q) === "results:out") return "Waiting for the first to go home";
     return ep !== null ? `Waiting for ${epOf(d, ep)}'s results` : "Waiting for the results";
   }
-  if (v.state === "off") return `${v.why}: it doesn't count`;
+  if (v.state === "off") return `${offReason(v.why)} · no points`;
   // A8's: the split as said, an order's names in order, pairs one by one.
   if (q.answer === "split") return v.right[0] ?? "";
   if (q.answer === "pairs") return "Settled pair by pair";
@@ -329,6 +329,52 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "yesNo") return v.right[0] === "yes" ? "It happened" : "It didn't happen";
   if (typeof v.value === "number") return q.answer === "overUnder" && q.line !== null ? `It was ${v.value}: ${v.value > q.line ? "over" : v.value < q.line ? "under" : "right on the line"}` : `It was ${v.value}`;
   return list;
+}
+
+/** An off verdict's reason as the engine says it, said once (lane 5, C8: "It was a tie: it doesn't count either way: it doesn't count"
+ *  read the rule three times): "A tie", "Nobody went home"; the line adds " · no points". */
+export function offReason(why: string): string {
+  const w = why.replace(/:\s*it doesn['’]t count either way\.?$/i, "").trim();
+  return /^it was a tie$/i.test(w) ? "A tie" : w;
+}
+
+/** A question's payoff, the same words before the tap and after it (lane 5, C5; l5-pfd.md P5): "2 points", "6 points · only if you're
+ *  the only one right", "1 point · match the couch", "Pot 20 points · split between everyone right". Any other way
+ *  of scoring keeps its own rule (worth). */
+export function payoffWords(q: QuestionView): string {
+  const p = q.worth ?? q.points;
+  const by = (q.settle as { by?: string; take?: string } | null)?.by;
+  const take = (q.settle as { take?: string } | null)?.take;
+  const plain = (q.answer === "person" || q.answer === "group") ? (q.pick ?? 1) === 1 && !q.each : ["yesNo", "overUnder", "choice", "number"].includes(q.answer);
+  if (q.bot || q.wager !== null || !plain) return worth(q);
+  if (by === "players") return `${pts(p)} · ${take === "minority" ? "say what fewest of the couch say" : "match the couch"}`;
+  if (q.share === "only") return `${pts(p)} · only if you're the only one right`;
+  if (q.share === "split") return `Pot ${pts(p + (q.jackpot ?? 0))} · split between everyone right`;
+  if (q.answer === "number") return `${pts(p)} · closest`;
+  return pts(p);
+}
+
+/** One line a verdict (lane 5, C8), for a question you've seen settle: who called it and what it paid ("You called it: Carter went
+ *  home · +2"), an only-right question's one ("Only one right scores · Riley alone · +6"), a tie said once ("A tie · no points"). */
+export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string, QuestionFace>): string {
+  const v = q.verdict;
+  if (!v || v.state !== "known") return verdictWords(q, d, cast);
+  const fact = verdictWords(q, d, cast);
+  const right = q.people.filter((p) => p.right);
+  const who = (p: { you: boolean; name: string }) => (p.you ? "You" : first(p.name));
+  const tieAll = (q.settle as { tie?: string } | null)?.tie === "all" && v.right.length > 1;
+  if (tieAll) return right.length ? `A tie · all tied score · ${right.map(who).join(" and ")} +${right[0].earned}` : "A tie · all tied score";
+  if (q.share === "only") {
+    const alone = right.filter((p) => p.earned > 0);
+    if (alone.length === 1) return `${fact} · only one right scores · ${alone[0].you ? "you alone" : `${first(alone[0].name)} alone`} · +${alone[0].earned}`;
+    const named = v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" and ");
+    return right.length > 1 ? `${right.length} said ${named} · nobody alone · no points` : `${fact} · nobody right`;
+  }
+  if (!right.length) return `${fact} · nobody called it`;
+  const callers = right.map(who);
+  const list = callers.length > 1 ? `${callers.slice(0, -1).join(", ")} and ${callers[callers.length - 1]}` : callers[0];
+  const paid = right[0].earned;
+  return `${list} called it: ${fact}${paid ? ` · +${paid}` : ""}`;
 }
 
 /** The line under a question: what a right answer earns. */
@@ -570,7 +616,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
   return (
     <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : q.bonusBets ? "py-6" : "py-3.5"}`}>
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
-        <b className="text-[17px] leading-snug">{q.ask}</b>
+        <b className="type-head">{q.ask}</b>
         {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
         {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-detail text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · wins ${q.ticket.pays.length > 1 ? "up to " : ""}${Math.max(...q.ticket.pays)}×` : ""}</span>}
         {/* What a right bet wins, times its stake, said once (the review of 2026-12-12: "pays ×3" beside "wins twice" beside "+100" read
@@ -591,7 +637,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         )}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>}
       </div>
-      <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-detail"}`}>
+      <small className={`block text-muted-foreground ${titled ? "type-sub" : "mt-0.5 text-detail"}`}>
         {worth(q)}
         {q.status === "open" && (q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1 ? ` · ${idsOf(value).length} of ${q.pick} named` : ""}
       </small>
@@ -658,7 +704,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
       {people.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-2" data-question-right>
           {people.slice(0, 4).map((c) => (
-            <Face key={c.id} src={c.photo} name={c.name} out={out} className="size-[64px] rounded-[3px] text-[22px]" />
+            <Face key={c.id} src={c.photo} name={c.name} out={out} className="size-[64px] rounded-[3px] text-num" />
           ))}
         </div>
       )}
@@ -721,31 +767,79 @@ export function SheetRow({ target, move: m, icon }: { target: SheetTarget; move:
   );
 }
 
-/** How an episode's sheet went, for one you've seen: a row that opens it (Tonight's Extras; the episode page, under the game's
- *  name as a `heading`); nothing when nobody answered it. */
-export function SheetResultRow({ target, heading }: { target: SheetTarget & { episode: number }; heading?: boolean }) {
+/** Your answer's face (or its word) wearing its fate (lane 5, C6; l5-pfd.md P1): right, a Win Green disc with a tick at its lower
+ *  right; wrong, a Raised disc with a muted cross and the face at 55%; a void, "No points"; still to settle, the face alone. */
+export function MarkedAnswer({ q, cast, size = 32 }: { q: QuestionView; cast: Map<string, QuestionFace>; size?: number }) {
+  const me = q.people.find((p) => p.you);
+  const v = me ? (Array.isArray(me.answer) ? me.answer[0] : me.answer) : null;
+  const face = typeof v === "string" && (q.answer === "person" || q.answer === "group") ? (cast.get(v) ?? null) : null;
+  const off = q.verdict?.state === "off";
+  const mark = off || !me ? null : me.right;
+  const label = me ? answerWords(q, me.answer, cast) : "No answer";
+  return (
+    <span data-marked={mark === true ? "right" : mark === false ? "wrong" : off ? "void" : "open"} aria-label={`${label}${mark === true ? ", right" : mark === false ? ", wrong" : off ? ", no points" : ""}`} className="relative inline-grid flex-none justify-items-center">
+      {face ? (
+        <Face src={face.photo} name={face.name} className={`rounded-[2px] text-detail ${mark === false ? "opacity-55" : ""}`} style={{ width: size, height: size }} />
+      ) : (
+        <b className={`type-row grid place-items-center rounded-[2px] bg-secondary px-1.5 ${mark === false ? "text-muted-foreground" : ""}`} style={{ minWidth: size, height: size }}>
+          {me ? label : "–"}
+        </b>
+      )}
+      {mark === true && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-good text-good-foreground">
+          <Check className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+      {mark === false && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground">
+          <X className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+      {off && <small className="text-badge text-muted-foreground">No points</small>}
+    </span>
+  );
+}
+
+/** How an episode's sheet went, for one you've seen (lane 5, C6): "Ep 5: 3 of 4 right · +3 points", then your answers, each wearing
+ *  its mark. A row that opens it (`onOpen`: the game page's Answers at that episode; else the sheet). Tonight's Extras; the episode
+ *  page, under the game's name as a `heading`; nothing when nobody answered it. */
+export function SheetResultRow({ target, heading, onOpen, short = false }: { target: SheetTarget & { episode: number }; heading?: boolean; onOpen?: () => void; short?: boolean }) {
   const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
   const d = r.data;
   const each = (d?.questions ?? []).filter((q) => q.asked !== "once" && q.status === "closed");
   if (!d || !each.length || !each.some((q) => q.people.length)) return null;
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   const mine = each.flatMap((q) => q.people.filter((p) => p.you));
   const known = each.filter((q) => q.verdict?.state === "known");
   const earned = mine.reduce((n, p) => n + p.earned, 0);
+  const rightN = each.filter((q) => q.verdict?.state === "known" && q.people.find((p) => p.you)?.right).length;
+  const wrongN = each.filter((q) => q.verdict?.state === "known" && q.people.find((p) => p.you)?.right === false).length;
+  // "2 right, 1 wrong" (a void is neither: its mark says "No points"), never "2 of 2 right" over four answers.
+  const tally = rightN ? `${rightN} right${wrongN ? `, ${wrongN} wrong` : ""}` : wrongN ? "none right" : "no points";
   // Off (nobody went home) is settled too: it just doesn't count.
   const settling = each.some((q) => !q.verdict || q.verdict.state === "waiting");
+  const ep = short ? `Ep ${d.episode}` : epOf(d, d.episode!);
   const row = (
     <button
       type="button"
       data-sheet-result-row={d.episode}
       data-sheet-league={target.leagueId}
-      onClick={() => openSheet(target)}
-      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
+      onClick={() => (onOpen ? onOpen() : openSheet(target))}
+      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">
-          {mine.length ? (known.length ? `${epOf(d, d.episode!)}: your sheet, ${pts(earned)}` : `Your sheet for ${epOf(d, d.episode!)}`) : `${epOf(d, d.episode!)}: the couch's sheets`}
+        <b className="type-row block">
+          {mine.length ? (known.length ? `${ep}: ${tally}${earned ? ` · +${pts(earned)}` : tally === "no points" ? "" : " · no points"}` : `${ep}: still settling`) : `${ep}: the couch's answers`}
         </b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">{settling ? "Still settling · see the couch's answers" : "See the couch's answers"}</small>
+        {mine.length > 0 ? (
+          <span data-sheet-marks className="mt-2 flex flex-wrap items-start gap-2.5">
+            {each.filter((q) => q.people.some((p) => p.you)).map((q) => (
+              <MarkedAnswer key={q.id} q={q} cast={cast} />
+            ))}
+          </span>
+        ) : (
+          <small className="type-small mt-0.5 block text-muted-foreground">{settling ? "Still settling" : "See who said what"}</small>
+        )}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -753,8 +847,197 @@ export function SheetResultRow({ target, heading }: { target: SheetTarget & { ep
   if (!heading) return row;
   return (
     <section className="mt-[26px]" data-episode-sheet={target.leagueId}>
-      <h2 className="type-caption mb-1 text-[24px]">{target.game}</h2>
+      <h2 className="type-section mb-1">{target.game}</h2>
       {row}
     </section>
+  );
+}
+
+// ---------- lane 5, part 3: a game of questions, a row a question (l5-shape.md C3, C4) ----------
+
+/** A question answered with one tap in its row (the main session's choice A, 2026-12-20: PFD's way, Undo after): yes or no, over or
+ *  under, a choice of two. */
+const binaryOf = (q: QuestionView) => q.answer === "yesNo" || q.answer === "overUnder" || (q.answer === "choice" && (q.options?.length ?? 0) === 2);
+/** A question whose sheet saves on the tap (one person, one group, one choice); the rest save with the sheet's own button. */
+const oneTap = (q: QuestionView) => ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) === 1) || q.answer === "choice";
+const pairOf = (q: QuestionView): [string, string][] =>
+  q.answer === "yesNo" ? [["yes", "Yes"], ["no", "No"]] : q.answer === "overUnder" ? [["over", `Over ${q.line ?? ""}`.trim()], ["under", `Under ${q.line ?? ""}`.trim()]] : (q.options ?? []).map((o) => [o, o]);
+
+/** Whether a game's sheet reads as rows (lane 5, C3): this episode's questions, each a person, a group, yes or no, over or under, a
+ *  choice or a number. A bank's bets, a week's picks, a card, trivia, a ticket, beat the bot and the season's own calls keep their
+ *  own forms (their parts come later in the lane). */
+export function rowsFit(d: GameQuestions | null | undefined): boolean {
+  if (!d || d.bank) return false;
+  const live = d.questions.filter((q) => q.status !== "closed");
+  return (
+    live.length > 0 &&
+    live.every((q) => q.asked !== "once" && !q.each && q.wager === null && !q.bot && !q.card && !q.trivia && !q.ticket && ["person", "group", "yesNo", "overUnder", "choice", "number"].includes(q.answer))
+  );
+}
+
+/**
+ * My answers (lane 5, C3): the head ("Ep 6 · answer 4 questions", when it locks, the due dot while any is blank: the page's one
+ * yellow, no button, a tap saves), a pip a question and "3 of 4 answered", then a row a question: the ask, its payoff, and at the
+ * right your answer (a face, a word) or "Answer". A yes or no is answered in its row; any other opens its picker sheet (C4). Every
+ * save says what it saved, with Undo.
+ */
+export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
+  const after = useAfterAnswers();
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  // What's been tapped and not read back yet, over the server's answers.
+  const [over, setOver] = useState<Record<string, unknown>>({});
+  const [picking, setPicking] = useState<string | null>(null);
+  const live = d.questions.filter((q) => q.status !== "closed");
+  const open = live.filter((q) => q.status === "open");
+  const valueOf = (q: QuestionView) => (q.id in over ? over[q.id] : q.mine);
+  const answered = open.filter((q) => isIn(valueOf(q))).length;
+  const ep = d.episode ? `Ep ${d.episode}` : "This episode";
+  const behind = live.find((q) => q.status === "behind");
+  const save = async (q: QuestionView, v: unknown, undo = true) => {
+    const prev = valueOf(q);
+    setOver((x) => ({ ...x, [q.id]: v }));
+    try {
+      after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: isIn(v) ? v : null }), target.seasonId, null);
+      setOver((x) => {
+        const y = { ...x };
+        delete y[q.id];
+        return y;
+      });
+      if (!undo) return toast("Undone");
+      toast(isIn(v) ? `${answerWords(q, v, cast)} · your answer for ${ep}` : `Answer taken back · ${q.ask}`, { undo: () => void save(q, prev, false) });
+    } catch (e) {
+      setOver((x) => ({ ...x, [q.id]: prev }));
+      const why = (e as Error).message || "";
+      toast.quiet(/locked|started/i.test(why) ? why : "Not saved · Try again");
+    }
+  };
+  const picked = picking ? (d.questions.find((q) => q.id === picking) ?? null) : null;
+  return (
+    <div data-sheet-rows={target.leagueId} data-sheet-episode={d.episode ?? ""}>
+      <b className="type-head block">
+        {open.length > answered && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
+        {open.length ? `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}` : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
+      </b>
+      {/* The count and the lock on one line under the head (at 390 the head and the lock beside it wrapped). */}
+      <p data-sheet-pips={`${answered}/${open.length}`} className="mt-1.5 flex items-center gap-2">
+        {open.length > 0 && (
+          <span aria-hidden className="flex gap-1">
+            {open.map((q) => (
+              <i key={q.id} className={`size-2 rounded-full ${isIn(valueOf(q)) ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`} />
+            ))}
+          </span>
+        )}
+        {open.length > 0 && (
+          <span className="type-small text-muted-foreground">
+            {/* Behind (sam): what's open counted, what waits said ("1 answered · 3 after Ep 5"), never "All 1 answered". */}
+            {live.length > open.length ? `${answered} answered · ${live.length - open.length} after Ep ${behind?.catchUp ?? ""}`.trim() : answered === open.length ? `All ${open.length} answered` : `${answered} of ${open.length} answered`}
+          </span>
+        )}
+        {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
+      </p>
+      <ul className="mt-2">
+        {live.map((q) => {
+          const v = valueOf(q);
+          const id = Array.isArray(v) ? v[0] : v;
+          const face = typeof id === "string" && (q.answer === "person" || q.answer === "group") ? (cast.get(id) ?? null) : null;
+          const ask = (
+            <span className="min-w-0 flex-1">
+              <b className="type-row block">{q.ask}</b>
+              <small className="type-small block text-muted-foreground">{payoffWords(q)}</small>
+            </span>
+          );
+          if (q.status !== "open")
+            return (
+              <li key={q.id} data-sheet-row-q={q.id} data-question-status={q.status} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                {ask}
+                <span className="type-small flex-none text-muted-foreground">
+                  {q.status === "behind" ? (q.catchUp ? `See Ep ${q.catchUp} first` : "Catch up first") : q.status === "later" ? `Opens after Ep ${q.opensAfter}` : "Line coming"}
+                </span>
+              </li>
+            );
+          if (binaryOf(q))
+            return (
+              <li key={q.id} data-sheet-row-q={q.id} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                {ask}
+                <span role="group" aria-label={q.ask} className="flex flex-none overflow-hidden rounded-[3px] bg-secondary">
+                  {pairOf(q).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={v === key}
+                      data-answer-option={key}
+                      onClick={() => void save(q, v === key ? null : key)}
+                      className={`nd-press type-row h-11 min-w-14 px-3 ${v === key ? "chosen" : "text-muted-foreground"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
+              </li>
+            );
+          return (
+            <li key={q.id} data-sheet-row-q={q.id} className="border-t border-border first:border-t-0">
+              <button type="button" data-sheet-row-open={q.id} onClick={() => setPicking(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                {ask}
+                {face ? (
+                  <span data-sheet-answer={face.id} className="grid flex-none justify-items-center gap-0.5">
+                    <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
+                    <small className="max-w-14 truncate text-detail font-semibold">{first(face.name)}</small>
+                  </span>
+                ) : isIn(v) ? (
+                  <b data-sheet-answer className="type-row flex-none">{answerWords(q, v, cast)}</b>
+                ) : (
+                  <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
+                    Answer
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {last}
+      <PickerSheet q={picked} value={picked ? valueOf(picked) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => picked && void save(picked, v)} />
+    </div>
+  );
+}
+
+/** A question's picker (lane 5, C4): the question, its payoff, then the faces (the cast's order, nothing under them, Stats a tap
+ *  away). One person, one group or one choice saves on the tap and closes; anything with more to it (several names, a number) saves
+ *  with its button. */
+function PickerSheet({ q, value, others, onPlayer, onClose, onSave }: { q: QuestionView | null; value: unknown; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (v: unknown) => void }) {
+  const [draft, setDraft] = useState<{ id: string; v: unknown } | null>(null);
+  const v = q && draft?.id === q.id ? draft.v : value;
+  const tapped = q ? oneTap(q) : false;
+  const close = () => {
+    setDraft(null);
+    onClose();
+  };
+  return (
+    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q ? payoffWords(q) : undefined}>
+      {q && (
+        <div data-picker-sheet={q.id}>
+          <Answer
+            q={q}
+            value={v}
+            plain
+            others={others}
+            onPlayer={onPlayer}
+            onValue={(nv) => {
+              if (tapped) {
+                onSave(nv);
+                close();
+              } else setDraft({ id: q.id, v: nv });
+            }}
+          />
+          {!tapped && (
+            <Btn tone="must" wide className="mt-4" disabled={same(v, value)} data-picker-save onClick={() => (onSave(isIn(v) ? v : null), close())}>
+              Save
+            </Btn>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }

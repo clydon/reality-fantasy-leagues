@@ -4378,3 +4378,52 @@ comes in the parts after it (BACKLOG 612).
    prop); a ranking starts blank (PFD would fill it "for you"); full game names on the watch along's chips (about four show at
    once); bingo ticked on the watch along only (the page's My card a preview and the history); someone behind on Bank Night bets
    from bonus bets only until caught up; several games locking at once is lane 4's choice A again.
+
+
+## 2026-12-20 · Lane 5, part 3: Called It and the sheet (l5-shape.md C1 to C11)
+
+**The main session decided part 2's six named choices (2026-12-20 ~8:20 PM, .session-loop/notes.md; the user can overturn any):**
+a yes/no question is answered in its row with one tap and Undo (only more than two answers open a sheet); a ranking starts filled
+with the likely order, nothing saved until you save (part 4, C15, and part 6, C31); chips keep full names, about four visible with a
+visible scroll; bingo is ticked on the watch along only; someone behind on Bank Night bets from bonus bets only until caught up, said
+where they bet; several games locking at once keep their own moves (lane 4's choice A). They replace l5-shape.md's "built as
+Intent's" for A and B.
+
+Built (frames .ui-atlas/stories/game-types/l5p3-wip/ and l5p3-wip2/, mid, alex, sam and casey):
+1. **C1, the ask under the name** (glance.ts `askLine`, the glance's `kind`): "4 questions an episode", "2 calls an episode", "Winner,
+   final three and boot order, called once", "Rank who goes home, surest first", "A bingo card an episode", "Bet from your bank · 100
+   bonus bets an episode"; every other game keeps kindOf's two words. tests/glance.test.js takes the ask for a game of questions.
+2. **C2, the game's noun on its tabs** (tabsOf): My answers/Answers, My calls/Calls (asked once or scored by calls), My
+   ranking/Rankings (one question of confidence), My bets/Bets, My card/Cards. Bingo's key stays `scores` (only the label is new).
+3. **C3, My answers as rows** (questions.tsx `SheetRows`, `rowsFit`; league-page.tsx MineTab): the head "Ep 6 · answer 4 questions"
+   with the due dot while any is blank, then the pips, "2 of 4 answered" and the lock on one line (beside the head it wrapped at 390:
+   polish), then a row a question (its ask, its payoff, your face or word, or "Answer ›"). Yes/no, over/under and a choice of two are
+   the pair in the row (choice A as decided). Every save toasts what it saved with Undo; a failed one "Not saved · Try again". Loading:
+   four rows at their height. A game whose sheet isn't plain (a bank, a week's picks, a card, trivia, a ticket, beat the bot, season
+   calls, a parlay) keeps its form until its own part. Behind (sam): "1 answered · 3 after Ep 5", the rest "See Ep 5 first".
+4. **C4, the picker sheet**: the question and its payoff, the faces four across in the cast's order (answer-controls' `plain`: no tick,
+   no stat line; ShowPick's `plain` keeps Pick · Stats with the plates as given). One person, group or choice saves on the tap and
+   closes; several names or a number save with the sheet's button.
+5. **C5, payoffWords** ("2 points", "2 points · only if you're the only one right", "1 point · match the couch": shortened from the
+   shape's "match the couch's most-said boot" so it stays one line at 390; "Pot N points · split between everyone right").
+6. **C6, the last episode under the rows** (SheetResultRow, MarkedAnswer): "Ep 5: 2 right · +3 points" (right and wrong counted, a
+   void neither: polish, "2 of 2 right" over four answers read wrong), your answers as 32 px faces or words with the Win Green tick
+   or the muted cross (the face at 55%), "No points" under a void. On the game page it opens Answers at that episode (league-page's
+   `resultsOpenAt`); elsewhere the sheet, as before. The recap row goes for these games (the row is it).
+7. **C7, Answers opens on the next episode while it's open** (ResultsTab's `ahead` for answers, NextPicks `said`): who has answered,
+   "Answers show at the lock", your "Not yet" opening My answers; the old foot line goes.
+8. **C8, one verdict line**: questions.tsx `offReason` says an off verdict's reason once ("A tie · no points"; "It was a tie: it
+   doesn't count either way: it doesn't count" is gone) and `verdictLine` an only-right or tie-all question's line; a plain call keeps
+   "You called it: Carter went home · +2". **Deviation, the user's to overturn:** the engine's off reasons in game-spec/answers.js keep
+   ": it doesn't count either way" (twelve test files, the capabilities fixture and the sports call card read them); the screen
+   strips it in one place (offReason), so no recorded read moves.
+9. **C9, the couch's tally** under a majority question (SaidBody: "The couch said", each answer's face and count, then "You guessed"):
+   the engine's verdict already carried it (playersVerdict's `tally`, of the boot answers), so no read changed.
+10. **C10, the grid**: a game of questions has no next column and no boxed "Top that episode"; the episode's top is its figure in
+    full ink, the rest muted (game-page-parts.tsx Tile `ink`).
+11. **C11, sizes**: questions.tsx's 17, 14.5, 11.5, 22 and 24 px to named roles (9 hand-typed sizes to 4; the 44, 20 and 56 px wait
+    for C26 and C41).
+
+Impeccable polish (the frames above): the head's lock moved under it, the last episode's count, the tally's names (44 to 64 px so
+"Sharonda" isn't cut), behind's count, the loading rows. Checked: tsc, eslint on the touched files, the unit files (the local round
+trip in game-spec fails before and after), scoring-shapes "every read the same".

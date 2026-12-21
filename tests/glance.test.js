@@ -54,7 +54,9 @@ test("each of the world's games has a glance in words, for the viewer, a friend,
         const at = `${id} as ${watcher ? "a watcher" : who}`;
         const gl = G.glanceOf(g, { watcher, next: w.episodes + 1, asks: asksOf(v) });
         assert.equal(gl.main, g.page.main, at);
-        assert.match(gl.kind, /^[A-Z][a-z]+ · \S/, `${at}: the kind in two words, "${gl.kind}"`);
+        // Lane 5, C1: a game of questions, a card or a bank says its ask ("1 question an episode"); every other its kind in two words.
+        if (g.page.get === "none" || g.page.get === "card") assert.match(gl.kind, /^\S.* (an episode|called once|surest first)$|^Bet from your bank/, `${at}: the ask, "${gl.kind}"`);
+        else assert.match(gl.kind, /^[A-Z][a-z]+ · \S/, `${at}: the kind in two words, "${gl.kind}"`);
         assert.ok(gl.standing.trim(), `${at}: no standing in words`);
         // A goal in words: everyone but the leader of a game whose leader has nobody near (never a blank for anyone chasing).
         if (gl.you && gl.leader && gl.you !== gl.leader && !gl.you.out) assert.ok(gl.goal.trim(), `${at}: no goal in words ("${gl.standing}")`);

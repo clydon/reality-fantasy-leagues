@@ -564,7 +564,10 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // A pool's Every pick on Picks (lane 4, part 3, l4-shape.md A7): the faces alone, names whole, no glyphs; the next episode is the
   // page above it and the streak Standings', so neither column.
   const every = everyPick && tiles && p0.kind === "pick";
-  const p = every ? { ...p0, next: null } : p0;
+  // Lane 5, C10: a game of questions has no next column (who's answered is Answers' next page, C7: a tick means right) and no boxed
+  // "Top that episode": the episode's top is its square's figure in full ink, the rest muted.
+  const said = g.page.get === "none" && p0.kind !== "pick" && p0.kind !== "result";
+  const p = every || said ? { ...p0, next: null } : p0;
   const all = [...m.couch.podium, ...m.couch.rows];
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
@@ -627,7 +630,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // The marks the next column draws (NextCell), named in the key under the tiles.
   const marks = new Set(tiles && p.next ? rows.filter((s) => rowOf.has(s.playerId)).map((s) => (s.you && due && !p.next!.set[s.playerId] ? "due" : p.next!.set[s.playerId] == null ? "" : p.next!.set[s.playerId] ? "set" : "not")).filter(Boolean) : []);
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
-  const lone = new Set(eps.filter((n) => {
+  const lone = new Set(said ? [] : eps.filter((n) => {
     const best = all.filter((s) => p.rows[s.playerId]?.some((x) => x.episode === n && x.best)).length;
     return best > 0 && best * 2 < all.length;
   }));
@@ -685,7 +688,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
                       <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} /> : <Cell g={g} x={x} />}
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} ink={said} /> : <Cell g={g} x={x} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -813,7 +816,7 @@ export function CutRow({ label }: { label?: string }) {
 
 /** One square as a tile (the league page's grid, the mock's sgrid .sc): the night's best in bone, a won week in teal, a loss in muted
  *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
-function Tile({ g, x, lone = true, bare = false, tall = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean; tall?: boolean }) {
+function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean; tall?: boolean; ink?: boolean }) {
   const k = g.plays.kind;
   const frame = `type-num relative grid ${k === "pick" ? (tall ? "h-[58px]" : "h-[44px]") : "h-[30px]"} w-full place-items-center rounded-[2px]`;
   const base = `${frame} text-[12.5px]`;
@@ -873,6 +876,8 @@ function Tile({ g, x, lone = true, bare = false, tall = false }: { g: GameView; 
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
   // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
   if (x.provisional) return <b data-provisional className={`${fit(words)} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
+  // A game of questions (lane 5, C10): the episode's top in full ink, the rest muted, nothing boxed.
+  if (ink) return <b data-top={x.best ? "yes" : undefined} className={`${fit(words)} bg-secondary ${x.best ? "font-black text-foreground" : "text-muted-foreground"}`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
   return <b className={`${fit(words)} ${x.won ? "bg-good text-good-foreground" : x.best && lone ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }

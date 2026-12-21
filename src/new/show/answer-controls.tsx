@@ -23,7 +23,9 @@ import { Plates } from "./people-look";
 // Call it's sheet (calls.tsx), so `calls` is never answered here.
 
 type Value = unknown;
-type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void };
+/** `plain` (lane 5, C4: the picker sheet): the faces in the cast's order with no stat line under them and no tick on the chosen one
+ *  (a tick means right); Stats stays a tap away. */
+type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void; plain?: boolean };
 
 import { ShowPick } from "../stats/show-pick";
 import { TrackRecord } from "../stats/track-record";
@@ -51,24 +53,24 @@ const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : ty
 export const ANSWERED_HERE: QuestionView["answer"][] = ["person", "group", "yesNo", "number", "overUnder", "choice", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "ticket"];
 
 /** One question's control and its riders. A wager wraps the answer as { answer, stake }. */
-export function Answer({ q, value, onValue, others = [], onPlayer }: Props) {
+export function Answer({ q, value, onValue, others = [], onPlayer, plain = false }: Props) {
   if (q.wager !== null && q.answer !== "ticket") return <BetAnswer q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />;
   return (
     <>
-      {q.track && q.seasonId && <TrackRecord seasonId={q.seasonId} col={q.track} />}
-      <Control q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />
+      {q.track && q.seasonId && !plain && <TrackRecord seasonId={q.seasonId} col={q.track} />}
+      <Control q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} plain={plain} />
       <Riders q={q} />
     </>
   );
 }
 
-function Control({ q, value, onValue, others = [], onPlayer }: Props) {
+function Control({ q, value, onValue, others = [], onPlayer, plain = false }: Props) {
   if (q.each === "game") return <EachGame q={q} value={value} onValue={onValue} />;
   if (q.each === "person") return <EachPerson q={q} value={value} onValue={onValue} />;
   switch (q.answer) {
     case "person":
     case "group":
-      return <Faces q={q} value={value} onValue={onValue} onPlayer={onPlayer} />;
+      return <Faces q={q} value={value} onValue={onValue} onPlayer={onPlayer} plain={plain} />;
     case "number":
       return <NumberStep value={typeof value === "number" ? value : null} max={(q.settle as { by?: string } | null)?.by === "outside" ? 10 : 100000} onValue={onValue} />;
     case "order":
@@ -232,7 +234,7 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
 }
 
 /** Someone, or a group (A6): faces. Naming more than one, up to its pick. */
-function Faces({ q, value, onValue, onPlayer }: Props) {
+function Faces({ q, value, onValue, onPlayer, plain = false }: Props) {
   if (q.stats && q.answer === "person") return <StatPicker q={q} value={value} onValue={onValue} onPlayer={onPlayer} />;
   const pick = q.pick ?? 1;
   const short = shortNames(q.faces ?? []);
@@ -246,7 +248,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
   const plates = (
     <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
       {(q.faces ?? []).map((f) => (
-        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
+        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) && !plain ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
       ))}
     </div>
   );
@@ -278,6 +280,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
           onTap={tap}
           pickName={q.ask}
           plates={plates}
+          plain={plain}
         />
       ) : (
         plates

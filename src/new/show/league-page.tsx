@@ -29,7 +29,7 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, verdictWords } from "./questions";
+import { answerWords, offReason, rowsFit, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
@@ -648,6 +648,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const parlay = wg.page.facts.parlays?.[0] ?? null;
   const parlayQ = useGameQuestions(seasonId, wg.leagueId, null, !!parlay);
   const parlayWorth = parlay ? (parlayQ.data?.questions ?? []).filter((q) => parlay.of.includes(q.id)).reduce((s, q) => s + (q.points ?? 0), 0) : 0;
+  // Lane 5, C3: a sheet of plain questions reads as rows (questions.tsx SheetRows), its last episode under them (C6), not the recap.
+  const sheetQ = useGameQuestions(seasonId, wg.leagueId, null, m.inPlace === "questions" && !parlay && !!gl.you);
+  const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
   // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
@@ -673,6 +676,32 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <LineupEntry {...p} />
     ) : n.editor === "pick" && wg.pick ? (
       <PickEntry {...p} />
+    ) : !parlay && n.editor === "answers" && m.inPlace === "questions" && !!gl.you && sheetQ.isPending ? (
+      // The rows' own loading (C3): four rows at their height, so the old form never flashes first.
+      <Panel data="answers">
+        <div aria-busy className="grid gap-1.5">
+          <div className="h-6 w-2/3 rounded-[2px] bg-secondary" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-14 rounded-[2px] bg-secondary/60" />
+          ))}
+        </div>
+      </Panel>
+    ) : rows ? (
+      <Panel due={n.state === "due"} data="answers">
+        <SheetRows
+          target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }}
+          d={rows}
+          lock={lockWords(p).replace(/^Locks/, "locks")}
+          onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })}
+          last={
+            gl.last.ep >= Math.max(1, wg.from ?? 1) ? (
+              <div className="mt-2">
+                <SheetResultRow short target={{ seasonId, leagueId: wg.leagueId, episode: gl.last.ep, game: wg.name }} onOpen={() => ((resultsOpenAt = gl.last.ep), p.onTab(p.second))} />
+              </div>
+            ) : null
+          }
+        />
+      </Panel>
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
         <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank != null ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
@@ -774,7 +803,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         <YourSeason {...p} gl={gl} />
       ) : (
         <>
-      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
+      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
       {wg.you && (wg.you.weeks.length > 0 || wg.you.picks.length > 0) && (
         <button type="button" data-week-by-week onClick={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} className="nd-press mt-2 flex min-h-12 w-full items-center justify-between px-1 text-left text-[14.5px] font-semibold">
           <span>
@@ -1431,11 +1460,18 @@ function Awards({ list }: { list: { tag: string; tone: string; text: string }[] 
 function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "answers"; /** Your own "Not yet" on the next episode's page opens My pick. */ onMine?: () => void }) {
   const { show, wg, gl } = p;
   // A pool's Picks steps one past the last result: the next episode, its own page (piece 6 shape §4, BACKLOG 575.2): who has picked,
-  // sealed until it locks.
-  const ahead = p.kind === "picks" && wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? wg.plays.next.episode : null;
+  // sealed until it locks. Lane 5, C7: a game of questions' Answers too, who has answered.
+  const ahead = (p.kind === "picks" || p.kind === "answers") && wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? wg.plays.next.episode : null;
   const eps = ahead != null ? [...wg.plays.episodes, ahead] : wg.plays.episodes;
-  // While picks are open it opens on the next episode (A3), then on the latest decided one.
-  const [ep, setEp] = useState(ahead != null && (wg.pick ? wg.pick.open : true) ? ahead : gl.through);
+  // While picks are open it opens on the next episode (A3), then on the latest decided one; a row that names an episode (My answers'
+  // last episode, C6) opens on it.
+  const [ep, setEp] = useState(() => {
+    const at = resultsOpenAt;
+    resultsOpenAt = null;
+    if (at != null && eps.includes(at)) return at;
+    const open = p.kind === "answers" ? gl.now.state === "due" || gl.now.state === "set" : wg.pick ? wg.pick.open : true;
+    return ahead != null && open ? ahead : gl.through;
+  });
   const tp = p.kind === "scores" ? p.twist?.played.find((x) => x.episode === ep && x.twist) : null;
   const chip = tp ? `${tp.name ?? "A twist"} · ${tp.by ? `${tp.by.name}'s twist` : "nobody chose"}` : null;
   if (!eps.length || gl.through < 1)
@@ -1448,7 +1484,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
-        {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
+        {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} said={p.kind === "answers"} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
       {/* A pool's every pick, the face grid that was Standings' (lane 4, l4-shape.md A7). */}
       {p.kind === "picks" && wg.page.main === "ladder" && gl.field.length > 1 && (
@@ -1460,6 +1496,10 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
     </div>
   );
 }
+
+/** The episode a row asked Answers or Scores to open on (lane 5, C6: My answers' "Ep 5: 3 of 4 right" opens Ep 5), read once by the
+ *  tab as it opens. */
+let resultsOpenAt: number | null = null;
 
 /** What the results bodies need: the show, the game, its glance, the episode, a way to open a door; `compact` on Tonight's board. */
 type PlaysProps = { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: { open: (d: Door) => void }; compact?: boolean };
@@ -1686,7 +1726,7 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
 
 /** The next episode's own page in a pool's Picks (piece 6 shape §4): who has picked, in the ladder's order, sealed until it locks. Your
  *  own "Not yet" is a door to My pick (no yellow: the tab's dot carries it). */
-function NextPicks({ show, wg, gl, ep, onMine }: PlaysProps & { onMine?: () => void }) {
+function NextPicks({ show, wg, gl, ep, onMine, said = false }: PlaysProps & { onMine?: () => void; said?: boolean }) {
   const set = wg.plays.next?.set ?? {};
   // Nudge beside someone's "Not yet" (A3: moved here from the ladder, where it cut Nine Lives' lines).
   const { nudgeable, nudgeChip } = useNudge(show, wg);
@@ -1694,14 +1734,14 @@ function NextPicks({ show, wg, gl, ep, onMine }: PlaysProps & { onMine?: () => v
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
       {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
-      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? "Locked · picks show as it plays" : "Picks show when it locks"}</p>
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? "answers" : "picks"} show as it plays` : said ? "Answers show at the lock" : "Picks show when it locks"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (
           <>
             <PersonTile id={q.userId ?? q.playerId} name={q.name} size={34} you={q.you} bot={q.bot} />
             <b className="min-w-0 truncate text-body">{q.you ? "You" : q.first}</b>
-            <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? "Picked" : "Not yet"}</span>
+            <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? (said ? "Answered" : "Picked") : "Not yet"}</span>
             {!picked && !q.you && nudgeable(q) && nudgeChip(q)}
           </>
         );
@@ -1722,7 +1762,7 @@ function NextPicks({ show, wg, gl, ep, onMine }: PlaysProps & { onMine?: () => v
 
 /** A game of questions' night: who said what, grouped by answer, the right one marked; who didn't answer. From the answers read, which
  *  holds everyone's answers once a question has locked, as far as you've seen. */
-function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
+function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
   const seasonId = show.header?.seasonId ?? null;
   const q = useGameQuestions(seasonId, wg.leagueId, ep);
   const d = q.data;
@@ -1776,16 +1816,21 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         const callers = right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ");
         const went = answerIds.map((id) => firstName(nameOf(id))).join(" and ");
         // Still to settle (as far as you've seen) or off: nobody has been right or wrong yet, so it says what it waits for.
+        // Lane 5, C8: one line a verdict (an only-right question's one, a tie said once); a plain call keeps "called it".
         const story =
           state !== "known" || many
             ? verdictWords(x, d, faces)
-            : right.length
-              ? `${callers} called it${home && answerIds.length ? `: ${went} went home` : ""}`
-              : !answerIds.length
-                ? "Nobody saw it coming"
-                : x.answer === "person" || x.answer === "group"
-                  ? `Nobody saw ${went} coming`
-                  : `${verdictWords(x, d, faces)}. Nobody called it`;
+            : x.share === "only" || (x.settle as { tie?: string } | null)?.tie === "all"
+              ? verdictLine(x, d, faces)
+              : right.length
+                ? `${callers} called it${home && answerIds.length ? `: ${went} went home` : ""}${right[0].earned ? ` · +${right[0].earned}` : ""}`
+                : !answerIds.length
+                  ? "Nobody saw it coming"
+                  : x.answer === "person" || x.answer === "group"
+                    ? `Nobody saw ${went} coming`
+                    : `${verdictWords(x, d, faces)}. Nobody called it`;
+        // Lane 5, C9: a question the couch's own answers settle shows what settled it, the answers it counted and how many gave each.
+        const tally = (x.settle as { by?: string } | null)?.by === "players" ? ((x.verdict as { tally?: { answer: unknown; n: number }[] } | null)?.tally ?? null) : null;
         // A bank with stakes (slice 5, the mock's state-dials-stakes~answers): a row a person, their answer, their stake and what it did.
         if (x.people.some((pp) => stakeOf(pp.answer) != null))
           return (
@@ -1818,7 +1863,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
               {/* A bet that didn't settle (no one to answer it that episode): said, so its row's 0 has a reason (the review of 2026-12-12). */}
               {!answerIds.length && (x.verdict as { state?: string } | null)?.state === "off" && (
                 <p data-said-off className="mt-2 text-detail text-muted-foreground">
-                  {x.ask} {(x.verdict as { why?: string }).why || "No result"}: it doesn&apos;t count, every stake back.
+                  {x.ask} {offReason((x.verdict as { why?: string }).why || "No result")} · every stake back.
                 </p>
               )}
               {answerIds.length > 0 && (
@@ -1840,6 +1885,25 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
               </p>
             )}
             <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : right.length ? "good" : "bad", text: story }]} />
+            {tally && tally.length > 0 && (
+              <div data-said-tally className="mb-1 mt-1">
+                <b className="type-label text-muted-foreground">The couch said</b>
+                <span className="mt-1.5 flex flex-wrap gap-2.5">
+                  {tally.map((t) => {
+                    const id = typeof t.answer === "string" ? t.answer : "";
+                    const f = faces.get(id);
+                    return (
+                      <span key={id || String(t.answer)} data-tally={id} className="grid w-16 justify-items-center gap-0.5">
+                        {f ? <Face src={f.photo} name={f.name} className="size-8 rounded-[2px] text-detail" /> : <b className="type-row">{said1(t.answer)}</b>}
+                        <small className="max-w-full truncate text-detail font-semibold">{f ? firstName(f.name) : ""}</small>
+                        <b className="type-num text-num-row">{t.n}</b>
+                      </span>
+                    );
+                  })}
+                </span>
+                <b className="type-label mt-2.5 block text-muted-foreground">You guessed</b>
+              </div>
+            )}
             {list.map((grp) => {
               const face = faces.get(grp.key);
               const people = (
@@ -1930,7 +1994,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         </p>
       )}
       {/* Only while something this episode is still open: a settled night has nothing waiting. */}
-      {gl.field.length > 0 && !compact && (d.questions ?? []).some((x) => x.status !== "closed") && <p className="mt-2 text-detail text-muted-foreground">Answers show once their question locks.</p>}
+
     </>
   );
 }
