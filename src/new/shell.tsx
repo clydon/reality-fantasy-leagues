@@ -5,6 +5,7 @@ import { ThemeSync, useAppearance } from "./appearance";
 import { NavMotion } from "./nav";
 import { TuneIn } from "./tune-in";
 import { ToastHost } from "./ui/toast";
+import { PageLock } from "./ui/busy";
 import { WatchReturn } from "./show/watch-return";
 import { ShowAsk } from "./sports/show-ask";
 
@@ -31,6 +32,8 @@ export function NewShell({ children }: { children: ReactNode }) {
     <div className="nd">
       {children}
       <ToastHost />
+      {/* Busy buttons: a waited write holds the page until it settles (ui/busy.tsx). */}
+      <PageLock />
       {/* BACKLOG 471: Show the score asks first where it would lock in a game at your own pace (sports/show-ask.tsx). */}
       <ShowAsk />
       <Suspense fallback={null}>

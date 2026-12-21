@@ -19,6 +19,7 @@ import { Faces } from "../ui/bars";
 import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
+import { BusyBits, useAction } from "../ui/busy";
 
 type View = NonNullable<GameView["squares"]>;
 /** `face`: whose face the seat wears (its account, else the seat: BACKLOG 600); `real`: its first name, for its letter. */
@@ -65,6 +66,8 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
   const after = useAfterSquares();
   const [draft, setDraft] = useState<Set<number> | null>(null);
   const [saving, setSaving] = useState(false);
+  // Take: a waited write (busy buttons, ui/busy.tsx).
+  const taking = useAction();
   const names = payNames(league);
   const seats = seatsOf(g);
   // Everyone's face on their colour, one each on the board (BACKLOG 600: "it makes user's squares more identifiable").
@@ -309,11 +312,15 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
           {changed ? (
             <button
               type="button"
-              disabled={saving}
-              onClick={() => void save()}
-              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-row font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+              data-squares-go
+              data-busy={taking.state === "busy" || undefined}
+              aria-busy={taking.state === "busy" || undefined}
+              disabled={saving && taking.state === "idle"}
+              onClick={() => void taking.run(save)}
+              className={`nd-press relative inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-row font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${taking.state !== "idle" ? "nd-held" : ""}`}
             >
-              {saving ? "Saving…" : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
+              <BusyBits state={taking.state} id={taking.id} />
+              <span className="relative">{draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}</span>
             </button>
           ) : (
             <span className="text-detail text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>

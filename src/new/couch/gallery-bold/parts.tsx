@@ -7,6 +7,7 @@ import { Recommended } from "../../ui/recommended";
 import { Pictogram } from "./icons";
 import { useTitleStep } from "../../ui/title-card";
 import type { Cell } from "./model";
+import { BusyBits, useHeld } from "../../ui/busy";
 
 // The gallery's parts (docs/design-round/wizard-r2-shape.md): one visual grammar across its screens (PFD R3). A square is a
 // choice of game or change; a row is a setting that opens; chips are one pick among a few; a bone fill is "chosen"; a dashed edge
@@ -435,6 +436,8 @@ function Summary({ text, className }: { text: string; className: string }) {
 }
 
 export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, busy, save, warn, summary }: { line: string; label: string; summary?: string; tells: string; asked: string | null; onStart: () => void; onAsk?: (() => void) | null; disabled?: string | null; busy?: boolean; save?: { on: boolean; onToggle: () => void }; warn?: { text: string; fix: { label: string; onClick: () => void } | null; blocks?: boolean } | null }) {
+  // Starting: the busy band on Start and the page held until the game is made (busy buttons, ui/busy.tsx).
+  const held = useHeld(!!busy);
   return (
     // A toast rises above the Start bar, never over Start (data-toast-floor: ui/toast.tsx floorOf).
     <div data-gallery-startbar data-toast-floor>
@@ -459,8 +462,9 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
       )}
       <div className="flex gap-2">
         {save && <SaveHeart on={save.on} onToggle={save.onToggle} />}
-        <button type="button" data-gallery-start onClick={onStart} disabled={!!disabled || busy || !!warn?.blocks} className="nd-press type-caption flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110 disabled:bg-secondary disabled:text-muted-foreground">
-          <span className="truncate">{busy ? "Starting…" : label}</span>
+        <button type="button" data-gallery-start data-busy={busy || undefined} aria-busy={busy || undefined} onClick={() => !busy && onStart()} disabled={!busy && (!!disabled || !!warn?.blocks)} className={`nd-press type-caption relative flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110 disabled:bg-secondary disabled:text-muted-foreground ${busy ? "nd-held" : ""}`}>
+          <BusyBits {...held} />
+          <span className="relative truncate">{busy ? "Starting…" : label}</span>
         </button>
       </div>
       {asked ? (

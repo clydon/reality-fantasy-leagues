@@ -1371,7 +1371,8 @@ export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTar
   const used = b.bonus ? Math.min(b.bonus.each, shareOf(stakesNow(d, picked), b.bonus.one)) : 0;
   const bonusLeft = b.bonus ? Math.max(0, b.bonus.each - used) : 0;
   const ep = d.episode ? `Ep ${d.episode}` : "this episode";
-  const save = async (q: QuestionView, v: unknown, words: string, undo = true) => {
+  /** True once it's saved; a failure is said (and the bet put back) here, so a sheet's Place it stays open on false. */
+  const save = async (q: QuestionView, v: unknown, words: string, undo = true): Promise<boolean> => {
     const prev = valueOf(q);
     setOver((x) => ({ ...x, [q.id]: v }));
     try {
@@ -1381,12 +1382,14 @@ export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTar
         delete y[q.id];
         return y;
       });
-      if (!undo) return toast("Undone");
-      toast(words, { undo: () => void save(q, prev, "", false) });
+      if (!undo) toast("Undone");
+      else toast(words, { undo: () => void save(q, prev, "", false) });
+      return true;
     } catch (e) {
       setOver((x) => ({ ...x, [q.id]: prev }));
       const why = (e as Error).message || "";
       toast.quiet(/locked|started|more than|bank/i.test(why) ? why : "Not saved · Try again");
+      return false;
     }
   };
   const bet = betting ? (bets.find((q) => q.id === betting) ?? null) : null;
@@ -1505,12 +1508,12 @@ export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTar
         cast={cast}
         onPlayer={onPlayer}
         onClose={() => setBetting(null)}
-        onSave={(q, v) => void save(q, v, "Bet placed")}
+        onSave={(q, v) => save(q, v, "Bet placed")}
       />
       <PickerSheet q={pickQ} value={pickQ ? valueOf(pickQ) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => pickQ && void save(pickQ, v, isIn(v) ? `${answerWords(pickQ, v, cast)} · your answer` : "Answer taken back")} />
       {ticketQ && (
         <Sheet open={ticketing} onOpenChange={(o) => !o && setTicketing(false)} title="A ticket" subtitle="All must hit">
-          {ticketing && <TicketSheet q={ticketQ} legs={slip.filter((x) => ticketQ.ticket!.of.includes(x.id)).slice(0, ticketQ.ticket!.max)} d={d} picked={picked} cast={cast} onSave={(v) => (setTicketing(false), void save(ticketQ, v, "Ticket placed"))} />}
+          {ticketing && <TicketSheet q={ticketQ} legs={slip.filter((x) => ticketQ.ticket!.of.includes(x.id)).slice(0, ticketQ.ticket!.max)} d={d} picked={picked} cast={cast} onSave={async (v) => (await save(ticketQ, v, "Ticket placed")) && setTicketing(false)} />}
         </Sheet>
       )}
     </div>
@@ -1520,7 +1523,7 @@ export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTar
 /** A bet's sheet (C27): the question and what it wins, the faces (or Yes and No), then the stake as chips preset to the bonus bets
  *  this bet can take, the outcome in words above the button, "Place it" (the sheet's one yellow). Over what you have: said, the button
  *  off. */
-function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, onSave }: { q: QuestionView | null; d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; bonusLeft: number; cast: Map<string, QuestionFace>; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (q: QuestionView, v: unknown) => void }) {
+function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, onSave }: { q: QuestionView | null; d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; bonusLeft: number; cast: Map<string, QuestionFace>; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (q: QuestionView, v: unknown) => Promise<boolean> }) {
   const [draft, setDraft] = useState<{ id: string; answer: unknown; stake: number | null; two: boolean } | null>(null);
   const roomy = q ? withRoom(q, d.questions, { ...picked, [q.id]: null }, d, bankOn) : null;
   const most = Math.floor((roomy?.stakeMost ?? 0) / 5) * 5;
@@ -1555,7 +1558,7 @@ function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, on
           </p>
           {overBy > 0 && <small className="type-small block text-muted-foreground">{n0(overBy)} more than you have</small>}
           {!bankOn && <small className="type-small block text-muted-foreground">Bonus bets only until you&apos;ve caught up</small>}
-          <Btn tone="must" wide className="mt-3" disabled={!value || overBy > 0 || same(value, mine)} data-bet-place onClick={() => (onSave(q, value), close())}>
+          <Btn tone="must" wide className="mt-3" disabled={!value || overBy > 0 || same(value, mine)} data-bet-place action={async () => value && (await onSave(q, value)) && close()} busyLabel="Placing…">
             Place it
           </Btn>
         </div>
@@ -1565,7 +1568,7 @@ function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, on
 }
 
 /** A ticket from the slip (C29): its legs as they're on the slip, "All must hit · wins …" with its stake's chips, Place it. */
-function TicketSheet({ q, legs, d, picked, cast, onSave }: { q: QuestionView; legs: QuestionView[]; d: GameQuestions; picked: Record<string, unknown>; cast: Map<string, QuestionFace>; onSave: (v: unknown) => void }) {
+function TicketSheet({ q, legs, d, picked, cast, onSave }: { q: QuestionView; legs: QuestionView[]; d: GameQuestions; picked: Record<string, unknown>; cast: Map<string, QuestionFace>; onSave: (v: unknown) => Promise<unknown> }) {
   const t = q.ticket!;
   const most = Math.floor((withRoom(q, d.questions, { ...picked, [q.id]: null }, d, true).stakeMost ?? 0) / 5) * 5;
   const [stake, setStake] = useState(Math.min(20, most));
@@ -1583,7 +1586,7 @@ function TicketSheet({ q, legs, d, picked, cast, onSave }: { q: QuestionView; le
       <p data-ticket-outcome className="type-row mt-3">
         {n0(stake)} · wins {n0(stake * pays)} if all {legs.length} hit
       </p>
-      <Btn tone="must" wide className="mt-3" disabled={!stake || stake > most} data-ticket-place onClick={() => onSave({ legs: legs.map((x) => x.id), stake })}>
+      <Btn tone="must" wide className="mt-3" disabled={!stake || stake > most} data-ticket-place action={() => onSave({ legs: legs.map((x) => x.id), stake })} busyLabel="Placing…">
         Place it
       </Btn>
     </div>
@@ -1843,7 +1846,6 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
   const q = rankingOf(d)!;
   const likely = useLikelyOrder(q);
   const [draft, setDraft] = useState<string[] | null>(null);
-  const [saving, setSaving] = useState(false);
   const mine = idsOf(q.mine);
   const value = draft ?? (mine.length ? mine : likely);
   const prefilled = !draft && !mine.length && likely.length > 0;
@@ -1853,7 +1855,6 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
   const open = q.status === "open";
   const save = async (v: string[] | null, undo = true) => {
     const prev = mine;
-    setSaving(true);
     try {
       after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: v && v.length ? v : null }), target.seasonId, null);
       setDraft(null);
@@ -1862,8 +1863,6 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
     } catch (e) {
       const why = (e as Error).message || "";
       toast.quiet(/locked|started/i.test(why) ? why : "Not saved · Try again");
-    } finally {
-      setSaving(false);
     }
   };
   return (
@@ -1889,7 +1888,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
                 Start blank
               </button>
             )}
-            <Btn tone="must" className="flex-1" disabled={saving || !value.length || same(value, mine)} data-ranking-save onClick={() => void save(value)}>
+            <Btn tone="must" className="flex-1" disabled={!value.length || same(value, mine)} data-ranking-save action={() => save(value)} busyLabel="Saving…">
               Save my ranking
             </Btn>
           </div>

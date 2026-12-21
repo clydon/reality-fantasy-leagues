@@ -52,6 +52,7 @@ import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, who
 import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
+import { failWords } from "../../ui/busy";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -460,12 +461,15 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
 
   // ---------- starting it ----------
   const [busy, setBusy] = useState(false);
+  // One Start, however fast the second tap (human guards: a ref, not only state).
+  const starting = useRef(false);
   // The tour's practice: Start makes nothing; its finish says so.
   const [practiced, setPracticed] = useState<string | null>(null);
   /** Start: the spec to the server (checked again there), the couch told after the 10-second Undo, then the game's own page. */
   const startGame = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"]; pace: Pace | null; before?: Record<string, Spec>; own?: unknown[]; bots?: Bots | null }, extra: Record<string, unknown> = {}, another = false) => {
     if (start.practice) return setPracticed(say(g.name, input.nouns, true));
-    if (busy) return;
+    if (busy || starting.current) return;
+    starting.current = true;
     const lock0 = lockOf(g.spec, g.span, input, g.pace);
     const pace: Pace = lock0.value === "strict" ? "live" : lock0.value;
     // The setup card's sentence goes with the game, so its page's card says what its maker read (b1-title-card-critique.md P1); a
@@ -521,8 +525,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       onOpenChange(false);
       nav.push(paths.gamePage(input.seasonId, r.leagueId));
     } catch (e) {
-      toast.quiet((e as Error).message);
+      toast.quiet(failWords(e));
     } finally {
+      starting.current = false;
       setBusy(false);
     }
   };

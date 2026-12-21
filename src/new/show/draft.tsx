@@ -901,7 +901,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           return live && acting ? (
             <SheetFoot>
               {star}
-              <Btn tone="must" data-sheet-draft disabled={busy} onClick={() => void draft(c)} className="h-12 flex-[2]">
+              <Btn tone="must" data-sheet-draft disabled={busy} action={() => draft(c)} className="h-12 flex-[2]">
                 {forWho ? `Draft for ${first(onClock)}` : `Draft ${nm.name(c.name)}`}
               </Btn>
             </SheetFoot>
@@ -963,7 +963,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 <small className="block text-xs text-muted-foreground">{forWho ? `For ${onClock} · round ${clock.round}` : `Your round ${clock.round} pick`}</small>
                 <b className="type-caption block truncate text-[22px]">{nm.name(selected.name)}</b>
               </span>
-              <Btn tone="must" data-draft-go disabled={busy} onClick={() => void draft()} className="h-12">
+              <Btn tone="must" data-draft-go disabled={busy} action={() => draft()} className="h-12">
                 Draft {nm.name(selected.name)}
               </Btn>
             </>
@@ -1337,7 +1337,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 </small>
                 <b className="type-caption block truncate text-[22px]">{team.length < need ? `Pick ${need - team.length} more` : "Ready"}</b>
               </span>
-              <Btn tone={team.length === need ? "must" : "optional"} data-lock disabled={busy || team.length !== need} onClick={lockIn} className="h-12">
+              <Btn tone={team.length === need ? "must" : "optional"} data-lock disabled={busy || team.length !== need} action={lockIn} className="h-12">
                 <Lock className="size-4" aria-hidden />
                 {forName ? `Lock in for ${first(forName)}` : "Lock in"}
               </Btn>

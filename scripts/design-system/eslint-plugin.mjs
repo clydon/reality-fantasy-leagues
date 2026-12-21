@@ -47,5 +47,62 @@ const noHandTypedSize = {
   },
 };
 
-const designSystem = { meta: { name: "design-system" }, rules: { "no-hand-typed-size": noHandTypedSize } };
+// The busy ratchet (docs/design-round/busy-buttons-shape.md; the user, 2026-12-20: every action button shows it was pressed and blocks
+// more taps until it settles). A write started from a tap without the shared control is flagged: an onClick whose own body awaits,
+// fetches, chains .then or fires `void someWrite(…)`, and a busy flag made by hand (`const [saving, setSaving] = useState`). The way:
+// `<Btn action={…}>` for a waited write, or useAction()/BusyBits for a raw <button> (src/new/ui/busy.tsx). A one-tap pick that's
+// optimistic with Undo is allowed with its reason:
+//   // eslint-disable-next-line design-system/waited-write -- a one-tap pick: shown at once, Undo in the toast
+// Today's count per file is in the same baseline as the sizes (style-baseline.json); a file's count may only go down.
+const BUSY_NAME = /^(busy|saving|pending|sending|working|posting|submitting|joining|placing|claiming|starting|revealing|locking|creating|deleting|removing|making)$/i;
+// The control's own runner, and navigation (not a write).
+const CONTROLLED = /^(run|push|replace|prefetch|back|forward|refresh|go)$/;
+const calleeName = (c) => (c.type === "Identifier" ? c.name : c.type === "MemberExpression" && !c.computed ? c.property.name : "");
+const writes = (node, seen = new Set()) => {
+  if (!node || typeof node !== "object" || seen.has(node)) return false;
+  seen.add(node);
+  if (node.type === "AwaitExpression") return true;
+  if (node.type === "UnaryExpression" && node.operator === "void" && node.argument?.type === "CallExpression" && !CONTROLLED.test(calleeName(node.argument.callee))) return true;
+  if (node.type === "CallExpression") {
+    const c = node.callee;
+    if (c.type === "Identifier" && c.name === "fetch") return true;
+    if (c.type === "MemberExpression" && !c.computed && c.property.name === "then") return true;
+  }
+  // A function defined inside the handler isn't the tap's own write.
+  for (const k of Object.keys(node)) {
+    if (k === "parent" || k === "loc" || k === "range") continue;
+    const v = node[k];
+    if (Array.isArray(v) ? v.some((x) => writes(x, seen)) : v && typeof v.type === "string" && writes(v, seen)) return true;
+  }
+  return false;
+};
+const waitedWrite = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "A write from a tap goes through the busy control (Btn action, useAction)" },
+    schema: [],
+    messages: {
+      tap: "This tap writes without the busy control: use <Btn action={…}> (or useAction/BusyBits on a raw button) so it shows it was pressed and holds the page until it settles.",
+      flag: "A busy flag made by hand ({{name}}): Btn action / useAction carries it (pressed at once, the band, the page held, failure said).",
+    },
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (node.name?.name !== "onClick" || node.value?.type !== "JSXExpressionContainer") return;
+        const fn = node.value.expression;
+        if (fn.type !== "ArrowFunctionExpression" && fn.type !== "FunctionExpression") return;
+        if (writes(fn.body)) context.report({ node, messageId: "tap" });
+      },
+      VariableDeclarator(node) {
+        const first = node.id?.type === "ArrayPattern" ? node.id.elements[0] : null;
+        const init = node.init;
+        const isState = init?.type === "CallExpression" && ((init.callee.type === "Identifier" && init.callee.name === "useState") || (init.callee.type === "MemberExpression" && init.callee.property.name === "useState"));
+        if (first?.type === "Identifier" && isState && BUSY_NAME.test(first.name)) context.report({ node, messageId: "flag", data: { name: first.name } });
+      },
+    };
+  },
+};
+
+const designSystem = { meta: { name: "design-system" }, rules: { "no-hand-typed-size": noHandTypedSize, "waited-write": waitedWrite } };
 export default designSystem;

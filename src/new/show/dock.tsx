@@ -8,6 +8,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
+import { BusyBits, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
@@ -608,8 +609,8 @@ function MovesBody({
       {!(gated || lockedIn || !editable) && place === "sheet" && (
       <div data-moves-save data-toast-floor className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
       {tabs.some((t) => t.kind !== "outlast" || (t.leagueId && pickup(t.leagueId))) && (
-        <Btn tone="must" wide disabled={saving} onClick={save}>
-          {saving ? "Saving…" : (() => {
+        <Btn tone="must" wide disabled={saving} action={save} busyLabel="Saving…" data-moves-save-go>
+          {(() => {
             // A running count when a spot someone could fill is empty (E3: solo saved 2 of 3 with nothing saying a slot was empty).
             const lg = play.filter((x) => x.lineup && !x.lineup.locked);
             const g1 = lg.length === 1 ? lg[0] : null;
@@ -653,7 +654,9 @@ const tapSaves = (g: GameView) => !!g.pick && g.pick.each === 1 && !g.pick.blind
 
 /** A pick made in place: its button says the move ("Pick Linnea", "Pick Linnea and Rob"), lit once there's a change to save; nothing
  *  chosen yet, it says what to choose; saved and unchanged, it says so. Saving never locks: airtime does. */
-function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[]; picks: Record<string, string[]>; seconds: Record<string, string | null>; saving: boolean; onSave: () => void }) {
+function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[]; picks: Record<string, string[]>; seconds: Record<string, string | null>; saving: boolean; onSave: () => Promise<unknown> }) {
+  const act = useAction();
+  const held = act.state !== "idle";
   const g = play[0];
   const p = g?.pick;
   if (!g || !p) return null;
@@ -674,11 +677,14 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
     <button
       type="button"
       data-pick-save
-      disabled={saving || short}
-      onClick={onSave}
-      className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${short ? "bg-secondary text-muted-foreground" : "bg-chyron text-chyron-foreground"}`}
+      data-busy={act.state === "busy" || undefined}
+      aria-busy={act.state === "busy" || undefined}
+      disabled={((saving && !held) || short)}
+      onClick={() => !held && void act.run(onSave)}
+      className={`nd-press relative mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${held ? "nd-held" : ""} ${short ? "bg-secondary text-muted-foreground" : "bg-chyron text-chyron-foreground"}`}
     >
-      {saving ? "Saving…" : short ? empty : `Pick ${words}`}
+      <BusyBits state={act.state} id={act.id} />
+      <span className="relative">{short ? empty : `Pick ${words}`}</span>
     </button>
   );
 }

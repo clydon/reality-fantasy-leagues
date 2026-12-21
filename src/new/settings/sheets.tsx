@@ -252,7 +252,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           <Btn className="h-11" data-face-keep onClick={() => setTrying(undefined)}>
             Keep mine
           </Btn>
-          <Btn tone="ink" className="h-11" data-face-wear disabled={busy === "face"} onClick={() => void wearFace()}>
+          <Btn tone="ink" className="h-11" data-face-wear disabled={busy === "face"} action={wearFace}>
             {busy === "face" ? "Saving…" : "Wear it"}
           </Btn>
         </div>
@@ -317,7 +317,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             </p>
           )}
           {changed && (
-            <Btn tone="ink" wide className="mt-3" data-profile-save disabled={busy === "name" || !name.trim()} onClick={saveName}>
+            <Btn tone="ink" wide className="mt-3" data-profile-save disabled={busy === "name" || !name.trim()} action={saveName}>
               {busy === "name" ? "Saving…" : `Save · you'll sign in as ${name.trim().toLowerCase()}`}
             </Btn>
           )}
