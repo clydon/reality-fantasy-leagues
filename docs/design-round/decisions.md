@@ -4484,3 +4484,28 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 35: release 1.1's NBA list
+
+The NBA live test's list (notes.md, 2026-12-21 1:00 AM; story https://claude.ai/artifact/SYJB2wLXwR9jiuAJBidewE).
+- **One start word a sport:** tip-off, puck drop, the first pitch, kickoff, from make-game.ts startWord (the live test's, so there's
+  one); a verb says "starts" for every sport ("each player locks when his game starts", "Starts in 6 min"). A test reads every string
+  under src/ with TypeScript's parser and fails on a typed kickoff; a football-only line says "start-word: football".
+- **A locked square answers:** the cells stay one grid of buttons (a board reads as one control), a square nobody holds says
+  "nobody's" after the lock, and a tap says why ("Nobody's square · locked at tip-off"), yours "Your square". Impeccable (harden):
+  every tap answers.
+- **A team's game from a league page has a way forward:** Pick a few is a This game square beside Squares; in Every kind of game a
+  game made for a team's games plays, its button "Set it up on Hornets games", never a dashed dead end.
+- **Words pay as the game does:** Pick a few's gallery says "three points for each one who tops the game (a tie pays each)", as its page
+  and the engine do.
+- **The sheet names the game's week** on This game (Sunday's game is Week 9, not the next week's start); the other chips keep the next
+  week to play.
+- **A count is the whole count:** a week's Pick'em says all 53 when the pack lists 16 (the pack carries each episode's count).
+- **A percentage reads as one:** FG% 40.9%, never 0.409 (impeccable clarify). Baseball's AVG stays a rate (left as it is).
+- **A tie said once** (the main session's "Tied 1st with Alex"): the chip says "Tied 1st" (a small muted Tied), the fact names who
+  ("With Alex", "1 point behind Jordan · with Riley"), one line joins them "Tied 1st with Alex". This replaces l1-views-shape's
+  "never tied above the chip": the chip said "1st" over a row naming who shares it.
+- **Left as it is:** How it plays for a team's game opened from a league page keeps the league's week words; the tie isn't shot.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,015 pass, 1 skip (1,009 at 1faa8663 + 6 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed.
