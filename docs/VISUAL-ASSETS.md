@@ -13,6 +13,20 @@ Generated study images are saved as versioned project assets so implementation r
 
 All four are 1024 × 1024 PNGs, generated through Nano Banana MCP using `gemini-2.5-flash-image` on 2026-11-10. They remain candidates until the user selects a direction; saving them does not approve every proposed layout. The first three images were copied byte for byte from the successful study generation, without another provider call or image transformation. The TV companion was generated separately for a distinct decorative role and saved directly into this library; it does not replace functional vector icons.
 
+## Everyone's faces: Fluent Emoji Flat animals (release 1.3)
+
+People's default faces (src/lib/faces.ts) are 50 animals and a robot from Microsoft's
+[Fluent Emoji](https://github.com/microsoft/fluentui-emoji), **Flat** style. They're **source assets, not generated**: each SVG is
+the repo's `assets/<Name>/Flat/<name>_flat.svg` from its `main` branch, fetched 2026-12-21, with its bytes unchanged and only the file
+renamed (`Dog face` is `dog.svg`, `Front-facing baby chick` is `chick.svg`, `Spouting whale` is `whale.svg`, `Tropical fish` is
+`fish.svg`, `Lady beetle` is `ladybug.svg`, `Honeybee` is `bee.svg`, `Polar bear` is `polar-bear.svg`; the others keep their names).
+- **Licence:** MIT, Copyright (c) Microsoft Corporation. The full text is beside them in
+  [public/art/faces/animals-v1/LICENSE.txt](../public/art/faces/animals-v1/LICENSE.txt).
+- **Where:** `public/art/faces/animals-v1/`, served with a year's immutable cache (next.config.ts). A new set is a new folder.
+- **The robot** is a computer player's face only. No person can wear it.
+- **Left out:** the side-on and thin ones that don't read at 30 px (lizard, swan, kangaroo, camel, deer, goat and the like). The user's
+  words: "go with Fluent Flat animals. If there's only a set number of options make sure the UI doesn't repeat them".
+
 ## League art (band crops)
 
 A league's band in Your shows and its page's bar wear a 16:9 crop of a generated photo (docs/design-round/league-art-spec.md;

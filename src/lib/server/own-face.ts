@@ -1,0 +1,57 @@
+import { resolveFaces } from "@/lib/faces";
+import { pool } from "./db";
+
+// Your own face, read by the signed-in layout with your session (release 1.3; the user, 2026-12-21: "on first load my face flashes as
+// one of those generated faces, but I set mine to a picture"), so the header's avatar is drawn right in the page's first paint, before
+// the home read that carries everyone's. The same three things the home read keeps for you (api/me/home): your colour, your face
+// (as drawn: lib/faces.ts resolveFaces over everyone on your couches, as the home read resolves them) and your picture's version. Null
+// where it couldn't be read: the screens then draw a quiet tile, never a face that guesses.
+
+export interface OwnFace {
+  colour: string | null;
+  /** As drawn: "animal:<name>" or "initial". */
+  face: string | null;
+  picture: number | null;
+}
+
+/**
+ * Everyone on your couches (and you), each one's face as drawn, and their first names: one animal each, as the home read draws them
+ * (src/new/data.ts facesOf: the same people, the same rule).
+ */
+export async function facesNear(userId: string): Promise<{ drawn: Map<string, string>; names: Map<string, string>; raw: Map<string, string | null> }> {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT b.user_id, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+       FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
+       JOIN couch_members b ON b.couch_id = a.couch_id JOIN "user" u ON u.id = b.user_id
+       LEFT JOIN user_settings s ON s.user_id = b.user_id
+      WHERE a.user_id = $1
+     UNION
+     SELECT u.id, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)
+       FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = $1`,
+    [userId]
+  );
+  const raw = new Map(rows.map((r) => [r.user_id as string, (r.face as string | null) ?? null]));
+  return {
+    drawn: resolveFaces([...raw].map(([id, face]) => ({ id, face }))),
+    names: new Map(rows.map((r) => [r.user_id as string, r.name as string])),
+    raw,
+  };
+}
+
+export async function readOwnFace(userId: string): Promise<OwnFace | null> {
+  try {
+    const [{ rows }, near] = await Promise.all([
+      pool.query(
+        `SELECT s.colour, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture
+           FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
+        [userId]
+      ),
+      facesNear(userId),
+    ]);
+    const r = rows[0];
+    if (!r) return null;
+    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null };
+  } catch {
+    return null;
+  }
+}

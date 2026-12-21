@@ -1,5 +1,6 @@
 "use client";
 
+import { startWord } from "@/lib/sports/make-game";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
 import { statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
@@ -276,7 +277,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
   const begunHeld = paired && g.weekBegun && g.weekBegun.episode === w.episode && (!live || Object.values(live.players).some((x) => x.state === "held")) ? g.weekBegun : null;
   // The part 10 check: in a week that counts, the Show names whose score it shows ("Show Broncos D/ST"), never the whole week.
   const heldNames = live ? (w.mine ?? []).filter((id) => live.players[id]?.state === "held").map((id) => castName(faceIn(g, id), g)) : [];
-  const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next kickoff ${airTime(nextKick)}` : null;
+  const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next game ${airTime(nextKick)}` : null;
   const [tag, ...rest0] = w.label.split(" · ");
   const rest = sportTag ? [sportTag] : rest0;
   const label = w.them ? `Open the matchup: you, ${w.you.record ?? ""}, against ${w.them.name}, ${w.them.record ?? ""}` : "Open your week";
@@ -350,9 +351,15 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {w.picks.map((p) => {
             const c = faceIn(g, p.id);
             return (
-              <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex w-16 flex-col items-center gap-1 text-center ${p.right === false ? "opacity-60" : ""}`}>
+              <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex flex-col items-center gap-1 text-center ${w.picks!.some((x) => x.stat) ? "w-[76px]" : "w-16"} ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
                 <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
+                {/* The stat the game is about, so far (the main session, 12-21: the data lover's biggest gap); open scores only. */}
+                {p.stat && (
+                  <span className={`whitespace-nowrap text-detail tabular-nums leading-none ${p.stat.lead ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-pick-stat={p.stat.line}>
+                    {p.stat.line}
+                  </span>
+                )}
                 {p.scored !== undefined ? (
                   p.scored !== null && <b className="type-num text-num-row leading-none" data-pick-scored={p.scored}>{num(p.scored)}</b>
                 ) : (
@@ -370,7 +377,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {!!w.theirsHidden && w.them && (
             <span className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-detail text-muted-foreground" data-week-secret={w.theirsHidden}>
               <Lock className="size-3.5 flex-none" aria-hidden />
-              {`${w.them.name}'s other ${w.theirsHidden} show as each kicks off`}
+              {`${w.them.name}'s other ${w.theirsHidden} show as each game starts`}
             </span>
           )}
           {/* The table opens the sheet, said (the check's P1: it read as static beside last week's chevron). */}
@@ -394,7 +401,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           ) : w.them && (
             <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground" data-week-theirs>
               {w.theirs === "hidden" ? <Lock className="size-3.5 flex-none" aria-hidden /> : null}
-              {w.theirs === "hidden" ? (w.tone === "behind" && w.episode != null ? `${w.them.name}'s lineup shows with ${epName(words, w.episode, "short")}'s results` : g.lineup?.games ? `${w.them.name}'s starters show as each game kicks off` : `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks`) : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}
+              {w.theirs === "hidden" ? (w.tone === "behind" && w.episode != null ? `${w.them.name}'s lineup shows with ${epName(words, w.episode, "short")}'s results` : g.lineup?.games ? `${w.them.name}'s starters show as each game starts` : `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks`) : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}
             </p>
           )}
         </div>
@@ -540,7 +547,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
       {cap && (
         <p className="-mt-1 mb-1 text-detail text-muted-foreground" data-team-key>
-          {cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until kickoff.` : `Your captain scores ${timesSay(cap.times)}×.`}
+          {cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until ${startWord(league)}.` : `Your captain scores ${timesSay(cap.times)}×.`}
         </p>
       )}
       {(lineup || benchCol) && !held && !cats && (
@@ -732,9 +739,9 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
     // Lane 6 part 9: once it's counted as it's played, the page's own words (clinched, who's on now by name).
     // Who's on now is the sheet's own line under the heads (a tap there finds his pair): the subline keeps the standing.
     const standing = lv ? liveWords(g, lv, m.b ? first(m.b.name) : null).split(" · ").filter((x) => !/ on now$| to come$/.test(x)).join(" · ") : "";
-    subtitle = lv ? `${pair} · ${standing}` : toPlay === ids.length ? `${pair} · each starter locks at his game's kickoff` : toPlay ? `${pair} · ${toPlay} of your ${ids.length} still to play` : `${pair} · final once the box scores are in`;
+    subtitle = lv ? `${pair} · ${standing}` : toPlay === ids.length ? `${pair} · each starter locks as his game starts` : toPlay ? `${pair} · ${toPlay} of your ${ids.length} still to play` : `${pair} · final once the box scores are in`;
   } else if (m.lockA) subtitle = `${pair} · locked, results when they're in`;
-  else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks at his kickoff" : "lineups lock when it airs"}`;
+  else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks as his game starts" : "lineups lock when it airs"}`;
   return { title, subtitle };
 }
 
@@ -920,7 +927,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       {!m.played && m.a?.you && m.b && g.locked?.episode === n && !!g.locked.hidden && (
         <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground" data-matchup-secret={g.locked.hidden}>
           <Lock className="size-3.5 flex-none" aria-hidden />
-          {`${first(m.b.name)}'s other ${g.locked.hidden} show as each kicks off`}
+          {`${first(m.b.name)}'s other ${g.locked.hidden} show as each game starts`}
         </p>
       )}
       {(A.team || B.team) && (
@@ -1488,7 +1495,7 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
   const side = (l: Line | null, end: boolean, k: "a" | "b") => {
     if (!l)
       return secret && end ? (
-        <span className="flex items-center justify-between gap-1.5 self-center" aria-label="shows at his kickoff" data-pair-secret>
+        <span className="flex items-center justify-between gap-1.5 self-center" aria-label="shows as his game starts" data-pair-secret>
           <span className="held-hatch h-2.5 w-14 rounded-[1px]" />
           <span className="held-hatch size-7 flex-none rounded-[2px]" />
         </span>

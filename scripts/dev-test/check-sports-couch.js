@@ -145,6 +145,8 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
   await pool.query("DELETE FROM sports_events WHERE league = ANY($1::text[])", [LEAGUES_]);
+  // A final's kept plays (a part game's: kept since lane 6 part 41), or the next world's part reads them and closes at once.
+  await pool.query("DELETE FROM sports_plays WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM team_follows WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM league_follows WHERE league = ANY($1::text[])", [LEAGUES_]);
   await pool.query("DELETE FROM sports_recordings WHERE league = ANY($1::text[])", [LEAGUES_]);
@@ -418,7 +420,10 @@ async function apiChecks(pool, me, couch, started) {
   check(on.status === 200 && on.body.hideSportsScores === true, "Sports scores too saves", on.body.hideSportsScores);
   check((await seenThrough(uid, sq.body.seasonId)) === 0, "with it on, a sport's season goes by the mark (none yet)");
   const shown = await me.call("POST", "/api/sports/shown", { league: FB, event: "93104" });
-  check(shown.status === 200 && shown.body.moved >= 1 && (await seenThrough(uid, sq.body.seasonId)) === nextEp, "Show the score moves the mark to that game", shown.body);
+  // Lane 6 part 43 (held.ts markShown): toward that game, never past a week with a game still held: the Eagles at the Jets, on now
+  // and not shown, holds the mark the week before it.
+  const liveEp = (await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = '93103'", [sq.body.seasonId])).rows[0]?.episode;
+  check(shown.status === 200 && shown.body.moved >= 1 && (await seenThrough(uid, sq.body.seasonId)) === Math.min(nextEp, liveEp - 1), "Show the score moves the mark toward that game, never past a game still held", shown.body);
   await me.call("PUT", "/api/me/profile", { hideSportsScores: false });
 
   // It plays: alex picks the Eagles in the season's first game, the game goes final in the stand-in, the daily refresh keeps the

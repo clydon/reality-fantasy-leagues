@@ -29,8 +29,8 @@ const { Pool } = require("pg");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
 const OUT = arg("out", ".ui-atlas/sports-cats/world.json");
 const GAMES = {
-  h2h: { league: "basketball/nba", game: "categories" },
-  roto: { league: "baseball/mlb", game: "roto" },
+  h2h: { league: "basketball/nba", game: "categories", name: "Categories" },
+  roto: { league: "baseball/mlb", game: "roto", name: "Roto" },
   // S6 (lane 6 part 20): NFL best ball (a 15-man snake draft, each week's best nine count, no lineup to set) on a slate of four games
   // a week; and the game-night draft (the league's "short" game: three each, a snake, every one scores) on one game.
   bb: { league: "football/nfl", game: "bestBall", slate: 4, name: "Best Ball" },

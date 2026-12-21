@@ -3,6 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { pickedKindOfGame, type CallGame } from "@/lib/sports/fan-call";
 import { scheduleOf } from "@/lib/sports/teams";
+import { startWord } from "@/lib/sports/make-game";
 import type { SessionUser } from "../auth-helpers";
 import { HttpError, pool } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
@@ -162,7 +163,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
       const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
       game = { event, kind: "call", leagueId: started.leagueId, seasonId: started.seasonId, at, begun: false, picks: [], winner: null, teams: pair };
     }
-    if (game.begun) throw new HttpError(409, "It's started: calls closed at kickoff");
+    if (game.begun) throw new HttpError(409, `It's started: calls closed at ${startWord(league)}`);
     const caller = game.picks[0] ?? null;
     if (!anyone && caller && caller.userId === user.id && game.picks.length > 1 && side !== caller.side) throw new HttpError(409, "It's been backed: your call stands");
     if (!caller && !fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");

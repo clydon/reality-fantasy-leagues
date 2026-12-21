@@ -43,6 +43,7 @@ import { moveCard } from "../show/moves";
 import { TeamMark } from "../sports/parts";
 import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { chipAndFact } from "@/lib/game/modules";
 
 // The hub's sections (the mock's index.html hub, refine.js wireHub, hubplus.js, watching.js, fresh.js), in the order
 // screens/home.tsx lays them out. Real (step 8): the status line and Up next (results to reveal first, then what's due,
@@ -517,7 +518,8 @@ export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" 
   const rows = games.map((g) => {
     const fact = (g.fact ?? "").replace(/^Finale next(?: · )?/, "");
     const chip = g.chip ?? "";
-    const glance = (chip && fact.toLowerCase().includes(chip.toLowerCase()) ? fact : [chip, fact].filter(Boolean).join(" · ")) || (g.line ?? "");
+    // A shared place runs on into who shares it ("Tied 1st with Alex": modules.ts chipAndFact, lane 6 part 35), any other fact after a dot.
+    const glance = (chip && fact.toLowerCase().includes(chip.toLowerCase()) ? fact : chipAndFact(chip, fact)) || (g.line ?? "");
     // Danger: what can still be lost, below the next cut or down to the last life (a pool's or the couch's). A game you're out of has
     // nothing left to lose: quiet, and last.
     // A game that hasn't started has no standing yet ("Starts Ep 6 · 4 playing"): after the ones that do.

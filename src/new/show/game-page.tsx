@@ -15,7 +15,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
-import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
+import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -83,6 +83,9 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   const g = useWithRoles(fresh ?? (bridging ? kept : null), seasonId, show.header?.show.kind === "sport");
   // A call (BACKLOG 308) is a moment of a game's watch along, not a season's game: its page is the call (sports/call-page.tsx).
   const couchCalls = useCouchGames(show.couch?.id ?? null, !!show.couch && show.header?.show.kind === "sport", { calls: true });
+  // A sport's game's questions beside its game's read (the body reads them from the cache): a Call it's forward to the matchup
+  // waits on them (release 1.1, the NBA live test: a skeleton for seconds).
+  useGameQuestions(seasonId, leagueId, null, !!sportLeague);
   const asCall = (couchCalls.data?.games ?? []).find((x) => x.leagueId === leagueId && x.call !== undefined) ?? null;
   // BACKLOG 320: a game on another of your couches, opened by its own link (a reminder, a push) while another couch is picked: open it
   // on its couch, said once, never "This game isn't one of yours here".
@@ -196,7 +199,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               : `Under way · last game ${when(wg.sheet.games.last)}`
             : `${tour ? "Starts" : "First game"} ${when(wg.sheet.games.first)}`
           : // Round e3x: a sport's game that has kicked off is under way, never "First kickoff" at a time already past.
-            show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt
+            // The show's next is this game's only inside its span (lane 6 part 36: a one-game game never says the season's next).
+            show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt && (wg.to == null || show.upNext.number <= wg.to)
             ? "Under way"
             : null,
     next: show.upNext ? { number: show.upNext.number, when: show.upNext.airAt ? when(show.upNext.airAt) : null } : null,
@@ -260,6 +264,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const singleGame = oneGame(g);
   const leagueNow = useLeaguesNow(sportLeague ? [sportLeague] : [])[0]?.data;
   const asksQ = useGameQuestions(seasonId, g.leagueId, null, !!sportLeague && singleGame);
+  // Its game's read beside its questions, not after them: a Call it forwards to the matchup on both (ToMatchup reads it from the
+  // cache), one wait fewer (release 1.1, the NBA live test: a skeleton for seconds before the matchup).
+  useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
   const asks = asksQ.data?.questions;
   const sportTitle = sportLeague && show.header
     ? sportsTitle({
@@ -276,7 +283,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     : null;
   // Lane 6 part 22 (S7): a question of several picks under the kind's title says what each is worth, once (never the rules' "Everyone
   // answers one question: ... (pick 3)").
-  // Its own picks as named faces in the card, right or not once settled as far as you've seen (fresh picks' card size).
+  // Its own picks as named faces in the card, right or not once settled as far as you've seen (fresh picks' card size); each one's stat
+  // so far once the score is open to you (PickStatsOf, mounted below only then).
+  const [pickStats, setPickStats] = useState<PickStats | null>(null);
   const picksRow = (() => {
     const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
     const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
@@ -284,7 +293,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     const known = q.verdict?.state === "known" ? q.verdict.right : null;
     return ids.map((id) => {
       const f = q.faces?.find((x) => x.id === id);
-      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points };
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, stat: pickStats?.[id] ?? null };
     });
   })();
   const severalPicks =
@@ -377,8 +386,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
-  const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.` : liveHeld;
+  // Shown (or never held), a game whose points come only at its final (Pick a few: who tops the stat) says so, never "Hidden" over a
+  // score you're looking at (lane 6 part 36).
+  const oneOpen = useOneGameOpen(seasonId, sportOne ? (g.from ?? null) : null, sportLeague);
+  const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
+  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : null;
+  const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
+  // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
   // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
   const teamRow =
@@ -443,9 +458,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       <div className="mt-3" data-week-reveal>
         {/* Lane 6 part 7 (the main session: no white plates): the reveal's own button, the yellow unless your move comes first. */}
         <Btn tone={moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
-          {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
+          {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : sportLeague ? `Show ${epShort}'s results` : `Reveal ${epShort}`}
         </Btn>
-        {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
+        {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : sportLeague ? `It shows for every game you play on ${show.header?.show.name ?? "this league"}.` : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
   // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.
@@ -611,7 +626,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
                       : plateFaces
                         ? { ...week, picks: plateFaces }
                         : week
@@ -637,6 +652,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ) : (
             // A bracket still open has no one game to draw either: its picker is the move above.
             sportOne && sportLeague && !asks?.some((a) => a.answer === "bracket") && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />
+          )}
+          {/* Pick a few's stat by pick (the main session, 12-21): read live only while the score is open to you, never while held. */}
+          {sportOne && sportLeague && begunOne && oneOpen === true && asks?.length === 1 && (asks[0].pick ?? 1) > 1 && (
+            <PickStatsOf seasonId={seasonId} episode={g.from} league={sportLeague} couchId={couchId} g={wg} onStats={setPickStats} />
           )}
         </div>
         )}

@@ -194,11 +194,11 @@
       "effort": "3 picks a game", "len": "Their games",
       "spec": { "standard": "pickAFew" },
       "by": {
-        "football": { "plain": "Pick 3: who gets the most receiving yards?", "about": "Before each of their games, pick three players. Three points if one of them has the most receiving yards in the game, and the most points wins." },
-        "basketball": { "plain": "Pick 3: who scores the most?", "about": "Before each of their games, pick three players. Three points if one of them is the game's top scorer, and the most points wins." },
-        "baseball": { "plain": "Pick 3: who gets the most total bases?", "about": "Before each of their games, pick three players. Three points if one of them has the most total bases in the game, and the most points wins." },
-        "hockey": { "plain": "Pick 3: who gets the most points?", "about": "Before each of their games, pick three players. Three points if one of them has the most points (goals and assists) in the game, and the most points wins." },
-        "soccer": { "plain": "Pick 3: who scores the most?", "about": "Before each of their matches, pick three players. Three points if one of them scores the most goals in it, and the most points wins." }
+        "football": { "plain": "Pick 3: who gets the most receiving yards?", "about": "Before each of their games, pick three players. Three points for each one with the most receiving yards in the game (a tie pays each), and the most points wins." },
+        "basketball": { "plain": "Pick 3: who scores the most?", "about": "Before each of their games, pick three players. Three points for each one who's the game's top scorer (a tie pays each), and the most points wins." },
+        "baseball": { "plain": "Pick 3: who gets the most total bases?", "about": "Before each of their games, pick three players. Three points for each one with the most total bases in the game (a tie pays each), and the most points wins." },
+        "hockey": { "plain": "Pick 3: who gets the most points?", "about": "Before each of their games, pick three players. Three points for each one with the most points (goals and assists) in the game (a tie pays each), and the most points wins." },
+        "soccer": { "plain": "Pick 3: who scores the most?", "about": "Before each of their matches, pick three players. Three points for each one who scores the most goals in it (a tie pays each), and the most points wins." }
       }
     },
     {

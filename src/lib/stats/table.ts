@@ -20,8 +20,11 @@ export interface TableCol {
   /** "game": over the games (or episodes) counted; a record: over those keys added up (a rate: yards a carry); none: the total. */
   per?: "game" | Record<string, number>;
   better: "higher" | "lower";
-  /** Decimal places (a per-game number 1, a total 0, a completion rate 1). */
+  /** Decimal places (a per-game number 1, a total 0, a completion rate 1); a percentage's, of its percent. */
   digits: number;
+  /** A share said the sport's way (its StatDef's `shows`): a percentage ("40.9%", never 0.409: release 1.1, the NBA live test's
+   *  FG%), or an average with no leading zero (".300", baseball's AVG: lane 6 part 36). */
+  shows?: "percent" | "average";
   /** Set apart below the ranked rows when its divisor is under this (a rate needs 3 games: one lucky game isn't a rate). */
   min?: number;
 }
@@ -51,7 +54,7 @@ export interface TableRow {
   /** The source's id (an athlete's, a season cast row's): rows open a person by it. */
   id: string;
   name: string;
-  /** A sport's "J. Coleman"; a show's first name. */
+  /** A sport's surname ("Coleman", "St. Brown": the surname-and-number rule, never an initial); a show's first name. */
   short: string;
   photo: string | null;
   tag: TableTag | null;
@@ -142,7 +145,7 @@ export function exactOf(col: TableCol, row: Pick<TableRow, "games" | "stats">): 
 /** A row's value in a column, rounded as it shows; null when it can't be said (a rate over nothing). */
 export function valueOf(col: TableCol, row: Pick<TableRow, "games" | "stats">): number | null {
   const v = exactOf(col, row);
-  return v === null ? null : round(v, col.digits);
+  return v === null ? null : round(v, col.digits + (col.shows === "percent" ? 2 : 0));
 }
 
 function round(v: number, digits: number): number {
@@ -153,7 +156,15 @@ function round(v: number, digits: number): number {
 /** A value as a column says it: its decimals always (0.3, 1.0), a missing one as "–". */
 export function shown(col: TableCol, v: number | null): string {
   if (v === null) return "–";
-  return v.toLocaleString("en-US", { minimumFractionDigits: col.digits, maximumFractionDigits: col.digits });
+  return rateShown(v, col.shows, col.digits);
+}
+
+/** A number as its stat says it (StatDef `shows`): "40.9%" a percentage to `digits` of its percent; ".300" an average (1.000 whole);
+ *  else its digits always ("2.31", 0.3). One format a stat, for every place a value shows (the Players tab, a categories week). */
+export function rateShown(v: number, shows: "percent" | "average" | undefined, digits: number): string {
+  if (shows === "percent") return `${(v * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+  const s = v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return shows === "average" ? s.replace(/^(-?)0\./, "$1.") : s;
 }
 
 /** Whether a row is ranked under a chip and column: counted enough (the chip's qualifier, the column's minimum), and not out. */

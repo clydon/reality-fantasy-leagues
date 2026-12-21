@@ -34,6 +34,7 @@ import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
+import { exitTag } from "@/lib/game/exits";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -241,7 +242,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // The couch's GIFs for it (yours alone, solo): every reveal offers yours (the user, 2026-11-02). Read once the reveal has moved
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo };
+  // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, show.couch?.id ?? null, n, !!r);
   // The couch's GIFs are a beat once someone has added one (yours, on a replay, counts); an empty slide is no beat (the end offers yours).
   const hasGifs = !!gifRead.data && (gifRead.data.people.length > 0 || !!gifRead.data.mine);
@@ -311,6 +313,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         name={name}
         season={show.header?.seasonNumber ?? null}
         n={n}
+        episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
+        league={show.header?.sportsLeague ?? null}
         r={r}
         error={error}
         replay={replay}
@@ -433,6 +437,8 @@ function Beats({
   toPlay = {},
   endings = [],
   podiums = [],
+  episodeName = null,
+  league = null,
   end,
   onClose,
   onLeftEarly,
@@ -455,6 +461,10 @@ function Beats({
   endings?: Ending[];
   /** The same games as the winner's slides draw them (reveal-slides.tsx podiumsOf). */
   podiums?: Podium[];
+  /** A sport's own name for the episode ("Week 4"), for the opener's kicker in place of "Episode 4". */
+  episodeName?: string | null;
+  /** A sport's league ("basketball/nba"), for its slides' words (a categories strip's names). */
+  league?: string | null;
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -470,13 +480,14 @@ function Beats({
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const beats: { key: string; node: ReactNode; action?: ReactNode }[] = r
     ? [
-        { key: "open", node: <Opener r={r} name={name} season={season} replay={replay} /> },
+        { key: "open", node: <Opener r={r} name={name} season={season} replay={replay} episode={episodeName} /> },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
         ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
         ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
-        ...(r.out.length || r.lineup || r.games.length || r.predictions.length || r.table ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
+        // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
+        ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
         ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
         ...(gifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []),
         ...(hasSlides(r)
@@ -489,7 +500,7 @@ function Beats({
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
-                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} /> };
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} /> };
               }),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
@@ -750,7 +761,8 @@ export function gamesIn(r: SeasonReveal): string[] {
 
 /** The first beat, over the show's art: "Last time on" the show, the episode, and every game it covers, named before the first
  *  result (Phase 0's R5: the consequence said, not small print). An early reveal's final scores: "Final scores are in". */
-function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; season: number | null; replay?: boolean }) {
+/** `episode`: a sport's own name for it ("Week 4", "Bills at Chiefs, Week 12"), never "Episode 4"; a show's is its number. */
+function Opener({ r, name, season, replay, episode = null }: { r: SeasonReveal; name: string; season: number | null; replay?: boolean; episode?: string | null }) {
   const finalWords = useFinalLine(r.stage, r.finalAt);
   const games = gamesIn(r);
   return (
@@ -758,7 +770,7 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
       {/* On the art: white, not the muted kicker (it fell under 4.5:1 on a bright poster). */}
       <span className="type-caption mb-3 block text-row tracking-[0.06em] text-white/90">
         {season ? `Season ${season} · ` : ""}
-        {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
+        {episode ?? (r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`)}
       </span>
       {r.again && r.stage === "final" && !replay ? (
         <h2 className="type-caption text-[56px] italic leading-[.92]">
@@ -977,7 +989,8 @@ function VoteCards({ r }: { r: SeasonReveal }) {
   }
   // The finale (round e3r §6; E3: the show's winner was cropped off the slide): the winner first, as the hero card, everyone else
   // under it in smaller cards, all of it inside the phone's screen.
-  const winner = r.out.length > 2 ? r.out.find((c) => c.place === 1) : undefined;
+  // The winner by the format's end (lib/game/exits.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
+  const winner = r.out.find((c) => exitTag(c).tone === "won");
   if (winner) {
     const rest = r.out.filter((c) => c !== winner).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
     // "On your team" marks something only when some aren't (round e3r check: all five said it).
@@ -1025,8 +1038,9 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
           <div className="relative">
             <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            <span className="type-caption absolute bottom-0 left-0 bg-live py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-              {c.method ?? "Out"}
+            {/* Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag. */}
+            <span className={`type-caption absolute bottom-0 left-0 py-1.5 pl-3 pr-6 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+              {c.method ?? exitTag(c).word}
             </span>
           </div>
           <div className="relative px-3 pb-3 pr-9 pt-2">
@@ -1296,13 +1310,14 @@ function TeamBeat({ g }: { g: FacedGame }) {
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       <div className={`mt-4 grid gap-2 ${faces.length > 8 ? "grid-cols-5" : "grid-cols-4"}`}>
         {shown.map((f, i) => (
-          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs.
+          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs. A finalist
+          // is the format's (lib/game/exits.ts: `final`), not a place of 3rd or better.
           <PlateTile
             key={f.id}
             f={f}
             i={i}
             dense={faces.length > 8}
-            fate={f.fate === "out" && f.place != null && f.place <= 3 ? "in" : f.fate}
+            fate={f.fate === "final" ? "in" : f.fate}
             tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
           />
         ))}

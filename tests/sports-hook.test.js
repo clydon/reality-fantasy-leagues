@@ -903,6 +903,25 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   // The lock and the draw in the sport's start word (the live test's fix, b7ae637b, kept through the move to squaresLead).
   const open = { ...v, open: true, digits: null, pays: [] };
   assert.equal(squaresLead({ ...base, v: open, picked: 0, kick: "Sun 8:20 PM", start: "tip-off" }).when, "Locks at tip-off, Sun 8:20 PM");
-  assert.equal(squaresLead({ ...base, v: open, picked: 0 }).when, "Locks at kickoff");
+  // None given: "the start", never a borrowed kickoff (part 35: make-game.ts startWord is the one source; every caller passes it).
+  assert.equal(squaresLead({ ...base, v: open, picked: 0 }).when, "Locks at the start");
   assert.equal(squaresLead({ ...base, v: { ...v, pays: [] }, begun: false, kick: "Sun 8:20 PM", start: "tip-off" }).when, "Digits drawn · tip-off Sun 8:20 PM");
+});
+
+test("a square after the lock (lane 6 part 35, squares-view.ts cellSays; the NBA live test): never 'open', and every tap answers", () => {
+  const { cellSays, squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const start = "tip-off";
+  // Open: an empty square is open and a tap takes it (no words); someone else's says whose.
+  assert.deepEqual(cellSays({ open: true, yours: false, holder: null, start }), { who: "open", tap: null });
+  assert.deepEqual(cellSays({ open: true, yours: true, holder: null, start }), { who: "yours", tap: null });
+  assert.deepEqual(cellSays({ open: true, yours: false, holder: "Sam", start }), { who: "Sam's", tap: "Sam's square" });
+  // Locked: nobody's, and the tap says why it can't be taken, in the sport's word; yours says so.
+  assert.deepEqual(cellSays({ open: false, yours: false, holder: null, start }), { who: "nobody's", tap: "Nobody's square · locked at tip-off" });
+  assert.deepEqual(cellSays({ open: false, yours: true, holder: null, start }), { who: "yours", tap: "Your square" });
+  assert.deepEqual(cellSays({ open: false, yours: false, holder: "Sam", start }), { who: "Sam's", tap: "Sam's square" });
+  // The lead's lock in the sport's word.
+  const v = { open: true, mine: [], digits: null, pays: [] };
+  const base = { v, me: "p1", picked: 0, held: false, now: null, over: false, begun: false, seatName: () => "Sam", leader: null, names: payNames("basketball/nba"), kick: "Tue 10:00 PM", finalLine: null };
+  assert.equal(squaresLead({ ...base, start }).when, "Locks at tip-off, Tue 10:00 PM");
+  assert.equal(squaresLead({ ...base, kick: null, start: "puck drop" }).when, "Locks at puck drop");
 });

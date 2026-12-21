@@ -9,6 +9,7 @@ import { projects, sleeperWeek } from "./projections";
 import { leadersBefore } from "./cache";
 import { saveFinals, type EventRef } from "./finals";
 import { storeEvents } from "./matchup";
+import { surname } from "@/lib/sports/matchup-game";
 import { SportsUnavailable, type LeagueLeaders, type LoggedLine, type SportsProvider } from "./types";
 
 // A league's players by the numbers (docs/PLAN-player-stats.md 1.1, 1.2, 1.5): every player's regular season from the provider's
@@ -249,7 +250,7 @@ export async function leagueTable(
     const rows: TableRow[] = got.people.filter((x) => matched.has(x.id)).map((x) => ({
       id: x.id,
       name: x.name,
-      short: x.short,
+      short: surname(x.name),
       photo: x.headshot,
       tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
       sub: x.position,
@@ -277,6 +278,7 @@ export async function leagueTable(
     if (!win) return { ...base, chips, rows: [], through: range ? "Nothing in those games yet" : "No full week yet", held, span };
     const counted = await spanCounts(p, league, win, o.onMissing);
     const who = new Map(got.people.map((x) => [x.id, x]));
+    const numbers = await jerseysOf(p.id, league);
     const rows: TableRow[] = [];
     for (const [id, c] of counted.people) {
       const x = who.get(id);
@@ -285,10 +287,11 @@ export async function leagueTable(
       rows.push({
         id,
         name: x.name,
-        short: x.short,
+        short: surname(x.name),
         photo: x.headshot,
         tag: team ? { label: abbr.get(team) ?? x.abbr ?? "", colour: colour.get(team) ?? null, name: named.get(team) ?? null } : null,
         sub: x.position,
+        number: numbers.get(id) ?? null,
         team,
         games: c.games,
         stats: { ...sport.full(c.stats), GP: c.games },
@@ -323,7 +326,7 @@ export async function leagueTable(
   const rows: TableRow[] = got.people.map((x) => ({
     id: x.id,
     name: x.name,
-    short: x.short,
+    short: surname(x.name),
     photo: x.headshot,
     tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
     sub: x.position,

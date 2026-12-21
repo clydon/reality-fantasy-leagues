@@ -379,6 +379,13 @@ export function kinOf(gm: GM, input: Input, bases: Base[], verdicts: Map<string,
   });
 }
 
+/** A league's input turned to one game (a matchup's game made for a team's games): its words say the game, never the league's week
+ *  ("Before the game", "until the game starts"), its stretch the one game. */
+export function gameInput(input: Input): Input {
+  const part = { singular: "game", plural: "games" };
+  return { ...input, ep: "game", eps: "games", names: null, total: 1, from: 1, pg: { ...input.pg, from: 1, left: 1, ctx: { ...input.pg.ctx, part, total: 1 } } };
+}
+
 /** A catalog game's How it plays: the glance and the read from the spec its square opens (else the base's), on the page's words. */
 export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { state: string; why: string | null } | undefined, kin: Kin[], sport: SportView | null, setUp: { label: string; go: () => void } | null): HowItem {
   const state = v?.state ?? "coming";
@@ -504,7 +511,10 @@ export interface ThisGame {
 
 /** The catalog's one-game games This game shows beside Make a game's: five and Your own, as b-menu draws it (the rest are a tap away in
  *  Every kind of game). */
-const THIS_GAME_CATALOG = ["sp-squares"];
+const THIS_GAME_CATALOG = ["sp-squares", "sp-pick-a-few"];
+
+/** Your own's example on This game, in the sport's world (the NBA live test: "A fan runs on the field?" on a basketball game). */
+const OWN_EXAMPLE: Record<string, string> = { football: "A fan runs on the field?", basketball: "A half-court shot goes in?", hockey: "A fight breaks out?", baseball: "A fan catches a foul ball?", soccer: "A fan runs on the pitch?" };
 
 /** The spec a square draws and a tap opens: the base's, on its usual length; a sport's ready one, on the next game for This game;
  *  the over/under on the season's own per-episode line (the first over/under kind the season counts beyond the plain one). */
@@ -565,7 +575,7 @@ export function MenuBody(p: MenuProps) {
   const g = sport && chip === "game" && !tg ? nextGame(sport.pack) : null;
   const short = (name: string, id?: string) => (id && p.marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
   const every = Menu.everyCount({ bases: p.bases, state });
-  const ownLine = sport ? (chip === "game" ? "A fan runs on the field?" : "Your question, on any game") : "Your question, in your words";
+  const ownLine = sport ? (chip === "game" ? (OWN_EXAMPLE[sport.family ?? ""] ?? "Your question, on this game") : "Your question, on any game") : "Your question, in your words";
   // Round e3y: the Game-night draft first on This game, wide, its Draft from up front (DraftLead).
   const draftV = tg && chip === "game" ? p.verdicts.get("sp-game-draft") : undefined;
   const draftLead =
@@ -696,12 +706,13 @@ export function MenuBody(p: MenuProps) {
               const b = p.bases.find((x) => x.id === id);
               const v = p.verdicts.get(id);
               if (!b || !v || (v.state !== "plays" && v.state !== "needs")) return [];
-              const spec = v.state === "plays" ? squareSpec(gm, b, input, sport, chip, tg.chosen) : (sport?.specs.get(id) ?? null);
+              const spec = v.state === "plays" ? squareSpec(gm, b, input, sport, chip, tg.chosen) : (sport?.specs.get(id) ?? sport?.away.get(id) ?? null);
               const name = say(b.name, input.nouns, true);
               const d = drawn(gm, b, spec, input, people, sportIcon(b.id));
               const onOpen = () => (v.state === "plays" ? p.onGame(b, spec) : tg.onTeamGame(id));
-              // A game that plays on the team's games says where Set it up goes (the page spec's "Set it up on Patriots games").
-              const how = () => howOf(gm, input, b, spec ?? sport?.specs.get(id) ?? sport?.away.get(id) ?? null, { state: "plays", why: null }, [], sport, { label: v.state === "plays" || !tg.homeShort ? "Set it up" : `Set it up on ${tg.homeShort} games`, go: onOpen });
+              // A game that plays on the team's games says where Set it up goes (the page spec's "Set it up on Patriots games"); every
+              // one of This game's is the one game, said so (lane 6 part 36: never "Just Week 1", "Before the week").
+              const how = () => ({ ...howOf(gm, gameInput(input), b, spec ?? sport?.specs.get(id) ?? sport?.away.get(id) ?? null, { state: "plays", why: null }, [], sport, { label: v.state === "plays" || !tg.homeShort ? "Set it up" : `Set it up on ${tg.homeShort} games`, go: onOpen }), span: "Just this game" });
               return [{ id, name, d: id === "sp-squares" ? { ...d, art: <MiniSquares />, line: "A grid on the score" } : d, onOpen, how }];
             })}
           />
@@ -755,6 +766,9 @@ export interface EveryProps {
   opened: string[];
   setOpened: (ids: string[]) => void;
   onBase: (b: Base, o?: { bots?: number }) => void;
+  /** On a matchup: a game made for a team's games (Squares, Pick a few) set up on its home team's games, this one first (release
+   *  1.1: "Made for a team's games" was a dead end on the game's own sheet). */
+  teamGame?: { short: string; open: (baseId: string) => void } | null;
   onSay: (words: string) => void;
   onSurprise: () => void;
   /** B5b (decision 46, way E): a tile's tap explains its game; its Set it up is onBase. A dashed tile explains why, in place of a toast. */
@@ -768,7 +782,8 @@ const PER = 6;
  *  onBase); two games of one name told apart by their line. */
 export function EveryBody(p: EveryProps) {
   const { gm, input, sport } = p;
-  const state = (id: string) => p.verdicts.get(id)?.state as Menu.GameState | undefined;
+  // On a matchup a game made for a team's games plays (on the home team's games: teamGame), so its tile isn't dashed.
+  const state = (id: string) => (p.teamGame && sport?.away.has(id) ? "plays" : (p.verdicts.get(id)?.state as Menu.GameState | undefined));
   // The gallery pass (G4): a show's list is its fourteen tiles by group; a search finds them and the 35 options, each option saying
   // its tile ("Knockouts · in Fantasy league") and opening as itself, its tile's Ways to play it showing it chosen.
   const cats = sport ? Menu.everyKind({ bases: p.bases, cats: sport.cats, state, story: p.story }) : Menu.tileGroups({ bases: p.bases, state });
@@ -790,6 +805,10 @@ export function EveryBody(p: EveryProps) {
     const kin = kinOf(gm, input, p.bases, p.verdicts, sport);
     const items = bs.map((x) => {
       const v = p.verdicts.get(x.id);
+      // Made for a team's games, on a matchup: it plays there, on the home team's games (as This game's square opens it).
+      const team = p.teamGame && sport?.away.has(x.id) ? p.teamGame : null;
+      // In the game's words, not the league's week (lane 6 part 36: "Just Week 1", "Before the week" on a matchup's Pick a few).
+      if (team) return { ...howOf(gm, gameInput(input), x, sport!.away.get(x.id) ?? null, { state: "plays", why: null }, kin, sport, { label: `Set it up on ${team.short} games`, go: () => team.open(x.id) }), span: "Just this game" };
       // Too small a couch: computer players make up the count where they play it, else the setup isn't offered (its why says it).
       const way = v?.state === "small" ? (v.bots ? { label: `Play it with ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}`, go: () => p.onBase(x, { bots: v.bots }) } : null) : { label: "Set it up", go: () => p.onBase(x) };
       return howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, v, kin, sport, way);

@@ -271,6 +271,11 @@ export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
 }
 /** "Tied 2nd" / "2nd": a place in words (never "T2"). */
 export const placeWords = (place: number, tied: boolean) => `${tied ? "Tied " : ""}${ordinal(place)}`;
+
+/** A chip and its fact as one line ("Tied 1st with Alex", "2nd · 1 point behind Jordan"): a fact that names who shares the place
+ *  ("With Alex") runs on from it, any other after a dot. */
+export const chipAndFact = (chip: string | null | undefined, fact: string | null | undefined): string =>
+  !chip ? (fact ?? "") : !fact ? chip : /^With /.test(fact) ? `${chip} ${fact.charAt(0).toLowerCase()}${fact.slice(1)}` : `${chip} · ${fact}`;
 const record = (r: Seat["record"]) => {
   if (!r) return "no games yet";
   const w = `${r.wins} ${r.wins === 1 ? "win" : "wins"}, ${r.losses} ${r.losses === 1 ? "loss" : "losses"}`;
@@ -280,11 +285,13 @@ export const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.leng
 
 /** The most letters a glance row's fact holds on one line at 390 beside its chip (13.5 px, Inter). */
 export const FACT_ROOM = 40;
-/** "<lead> · tied with Riley" / "· tied with Riley and Sam" while it keeps to FACT_ROOM, else the lead alone: a tie is said with names
- *  or not at all (lane 7 part 6: "tied with 2 others" named nobody). With no lead, the tie is the fact ("Tied with Riley and 2 more"). */
+/** "<lead> · with Riley" / "· with Riley and Sam" while it keeps to FACT_ROOM, else the lead alone: a tie is said with names or not at
+ *  all (lane 7 part 6: "tied with 2 others" named nobody). With no lead, the tie is the fact ("With Riley and 2 more"). The chip beside
+ *  it says the shared place ("Tied 1st"), so the fact names who, never "tied" again (the main session, 2026-12-20: "Tied 1st · Tied
+ *  with Alex" says tied twice; part 34: a chip said "1st" over a row saying the place is shared). */
 function tieAfter(lead: string | null, names: string[]): string {
   if (!names.length) return lead ?? "";
-  const named = `tied with ${andList(names)}`;
+  const named = `with ${andList(names)}`;
   if (!lead) return named.charAt(0).toUpperCase() + named.slice(1);
   return `${lead} · ${named}`.length <= FACT_ROOM ? `${lead} · ${named}` : lead;
 }
@@ -342,8 +349,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     return down ? `${head} · ${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : head;
   };
   // Beside a chip that says the place: one fact (lane 7 part 6, PFD R3). The gap to the seat just above; with nobody above, the tie
-  // with whom ("Tied with Riley and Sam", "Tied with Riley and 2 more"), else the gap to the seat below. A tie beside a gap was a second
-  // fact ("1 point behind Jordan · tied with 2 others") and named nobody.
+  // with whom ("With Riley and Sam", "With Riley and 2 more": the chip says "Tied 1st", lane 6 part 35), else the gap to the seat below.
+  // A tie beside a gap was a second fact ("1 point behind Jordan · tied with 2 others") and named nobody.
   const gapFact = (s: Seat, gapUnit: (n: number) => string) => {
     const ties = tiedWith(s);
     const up = next(s);
@@ -352,7 +359,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const words = gap ?? tieAfter(null, ties.map((t) => first(t.name)));
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
   };
-  const chipPlace = (s: Seat) => ordinal(s.place);
+  // A shared place says so on its chip ("Tied 1st"), as the line does: never "1st" over a row naming who shares it.
+  const chipPlace = (s: Seat) => placeWords(s.place, tiedWith(s).length > 0);
   const watcherGap = (gapUnit: (n: number) => string) => {
     if (!leader) return leads(null);
     if (tiedWith(leader).length) return `${leads(leader)} on ${gapUnit(leader.value)}`;

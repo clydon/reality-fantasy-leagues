@@ -41,9 +41,9 @@ const STATS: StatDef[] = [
   count("SH", "Sacrifice bunts", "SH", "sacrifice bunt", BATTING),
   count("GIDP", "Grounded into double plays", "GIDP", "double play grounded into", BATTING, "lower"),
   count("NP", "Pitches seen", "#P", "pitch seen", BATTING),
-  { key: "AVG", label: "Batting average", short: "AVG", noun: "batting average", group: BATTING, better: "higher", kind: "rate", ...per({ H: 1 }, { AB: 1 }) },
-  { key: "OBP", label: "On-base percentage", short: "OBP", noun: "on-base percentage", group: BATTING, better: "higher", kind: "rate", ...per({ H: 1, BB: 1, HBP: 1 }, { AB: 1, BB: 1, HBP: 1, SF: 1 }) },
-  { key: "SLG", label: "Slugging percentage", short: "SLG", noun: "slugging percentage", group: BATTING, better: "higher", kind: "rate", ...per({ H: 1, "2B": 1, "3B": 2, HR: 3 }, { AB: 1 }) },
+  { key: "AVG", label: "Batting average", short: "AVG", noun: "batting average", group: BATTING, better: "higher", kind: "rate", shows: "average", ...per({ H: 1 }, { AB: 1 }) },
+  { key: "OBP", label: "On-base percentage", short: "OBP", noun: "on-base percentage", group: BATTING, better: "higher", kind: "rate", shows: "average", ...per({ H: 1, BB: 1, HBP: 1 }, { AB: 1, BB: 1, HBP: 1, SF: 1 }) },
+  { key: "SLG", label: "Slugging percentage", short: "SLG", noun: "slugging percentage", group: BATTING, better: "higher", kind: "rate", shows: "average", ...per({ H: 1, "2B": 1, "3B": 2, HR: 3 }, { AB: 1 }) },
 
   count("GS", "Games started", "GS", "start", PITCHING),
   count("OUTS", "Outs recorded", "Outs", "out recorded", PITCHING),

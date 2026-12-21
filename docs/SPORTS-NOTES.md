@@ -139,3 +139,7 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
 - **`tests/game-spec.test.js` "every league in the local database round-trips through its spec"** fails on any league made
   through Start a game (settings `about`, `aboutOf`, `benchFill`, which game-spec/settings.js doesn't list): BACKLOG's known item,
   not a regression.
+- **A game's start is said in its sport's word** (lane 6 part 35): `startWord(league)` in `src/lib/sports/make-game.ts` (tip-off,
+  puck drop, the first pitch, kickoff; `StartWord` for a line's first word). Never type "kickoff": `tests/sports-start-word.test.js`
+  fails on it anywhere under src/ (a football-only line says `start-word: football`). An NBA game for frames:
+  `scripts/dev-test/real-game-world.js up --event=<ESPN id> --league=basketball/nba` (a real game, made before its stored start).

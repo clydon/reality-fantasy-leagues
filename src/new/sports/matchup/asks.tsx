@@ -167,7 +167,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     if (a.id === "total" && proj?.total != null) {
       const sofar = g.sides.every((s) => s.score != null) ? (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) : null;
       // Live, one forecast word as the stats panel says it (stats-panel-pfd.md A2, the check's P0): where it's heading, then kickoff's.
-      return played !== null && sofar !== null ? `Projected ${onPace(proj.total, sofar, played)} · ${totalWords(proj.total, a.line)} at kickoff` : `Projected ${totalWords(proj.total, a.line)}`;
+      return played !== null && sofar !== null ? `Projected ${onPace(proj.total, sofar, played)} · ${totalWords(proj.total, a.line)} at ${startWord(league)}` : `Projected ${totalWords(proj.total, a.line)}`;
     }
     if (a.shape === "side" && a.periods && proj?.score) {
       const part = partShare(league, a.periods, a.toEnd, played);
@@ -349,7 +349,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : (moment === "live" || due) && !held ? <span data-more-locked className="text-detail text-muted-foreground">Locked at {startWord(league)}</span> : null}
+        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : (moment === "live" || due) && !held ? <span data-more-locked className="text-detail text-muted-foreground">{`Locked at ${startWord(league)}`}</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (

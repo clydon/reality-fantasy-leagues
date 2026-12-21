@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/server/auth-helpers";
 import { botFor } from "@/lib/server/ask-bot";
 import { startGame, startOptions } from "@/lib/server/start-game";
 import { startFromSpec, undoStart, wizardOptions } from "@/lib/server/start-spec";
+import { providersFor, sportsFor } from "@/lib/server/sports";
 
 // Start a game that fits (docs/PLAN-new-design.md step 10 part 2b; start-game.ts), on a couch (`?couch=`).
 //   GET ?again=<leagueId>&late=1&start=<n>   what can start here (late: from the episode on now, Include it; start: from a later
@@ -46,6 +47,6 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
   const user = await requireAuth(req);
   const body = (await req.json().catch(() => ({}))) as { game?: unknown; tell?: unknown; again?: unknown; from?: unknown; phase?: unknown; to?: unknown; bots?: unknown; level?: unknown; late?: unknown; spec?: unknown; name?: unknown; made?: unknown; undo?: unknown };
   if (body.undo !== undefined) return NextResponse.json(await undoStart(user, seasonId, body.undo));
-  if (body.spec !== undefined) return NextResponse.json(await startFromSpec(user, seasonId, new URL(req.url).searchParams.get("couch"), body, new Date(), { origin: new URL(req.url).origin, bot: botFor(req) }));
+  if (body.spec !== undefined) return NextResponse.json(await startFromSpec(user, seasonId, new URL(req.url).searchParams.get("couch"), body, new Date(), { origin: new URL(req.url).origin, bot: botFor(req), providers: providersFor(sportsFor(req)) }));
   return NextResponse.json(await startGame(user, seasonId, new URL(req.url).searchParams.get("couch"), body, new Date(), new URL(req.url).origin, botFor(req)));
 });

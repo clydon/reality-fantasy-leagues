@@ -162,3 +162,22 @@ test("a week's episode is seen by its age only once every game of it began befor
     await pool.end();
   }
 });
+
+const { shownMark } = jiti("../src/lib/sports/hold.ts");
+
+test("showing a game moves the season's mark to its week, never past a week with a game still held (lane 6 part 43)", () => {
+  const now = at("2026-12-21T20:00:00Z");
+  const windows = { "football/nfl": "2026-12-16T05:00:00.000Z", "baseball/mlb": "2026-12-21T17:00:00.000Z" };
+  const g = (episode, league, start, shown = false) => ({ episode, league, at: start, shown });
+  // Last week's game, before the window: seen by its age; this week's shown: the mark moves through both.
+  assert.equal(shownMark(3, 5, [g(4, "football/nfl", "2026-12-14T18:00:00Z"), g(5, "football/nfl", "2026-12-21T18:00:00Z", true)], windows, now), 5);
+  // Thursday's game of the week held, Sunday's shown (one week, a slate): not moved into the week.
+  assert.equal(shownMark(4, 5, [g(5, "football/nfl", "2026-12-18T01:15:00Z"), g(5, "football/nfl", "2026-12-21T18:00:00Z", true)], windows, now), 4);
+  // A doubleheader's first game held, its second shown: the mark stops before the first.
+  assert.equal(shownMark(6, 8, [g(7, "baseball/mlb", "2026-12-21T17:05:00Z"), g(8, "baseball/mlb", "2026-12-21T19:40:00Z", true)], windows, now), 6);
+  // A game not begun holds nothing; a league with no window read holds every game begun (the safe side).
+  assert.equal(shownMark(4, 5, [g(5, "football/nfl", "2026-12-22T01:15:00Z"), g(5, "football/nfl", "2026-12-21T18:00:00Z", true)], windows, now), 5);
+  assert.equal(shownMark(3, 5, [g(4, "hockey/nhl", "2026-12-10T00:00:00Z"), g(5, "hockey/nhl", "2026-12-21T18:00:00Z", true)], windows, now), 3);
+  // Never back: a target behind the mark leaves it.
+  assert.equal(shownMark(6, 5, [], windows, now), 6);
+});

@@ -2,7 +2,7 @@ import { pool } from "../db";
 import { leagueNow } from "./league-now";
 import { proLeagues } from "./week";
 import type { SportsProvider } from "./types";
-import { eastDay, holdFrom } from "@/lib/sports/hold";
+import { eastDay, holdFrom, shownMark } from "@/lib/sports/hold";
 
 // The spoiler shield's server half (BACKLOG 427; docs/design-round/spoiler-shield-journey.md, "What's held"; db/migrations/0470):
 //   holdWindows  each league's hold window (src/lib/sports/hold.ts), from its calendar and, for a league cut by days, the recent days'
@@ -11,6 +11,7 @@ import { eastDay, holdFrom } from "@/lib/sports/hold";
 //   ageMarks     a game before its window counts as seen: each sport season you follow moves its mark (show_follows.seen_through,
 //                forward only) through its last game before the window, so its results come in when the screens stop holding it.
 //   remember / forget   a game shown, or taken back (Hide again: the screens hold it again; the season's mark never goes back).
+//   markShown    a game shown moves each sport season's mark you follow toward its week, never past a week with a game still held.
 
 type Queryable = { query: typeof pool.query };
 
@@ -86,6 +87,49 @@ export async function remember(userId: string, league: string, event: string, db
      ON CONFLICT (user_id, league, event_id) DO UPDATE SET shown_at = now()`,
     [userId, league, event]
   );
+}
+
+/**
+ * A game shown (POST /api/sports/shown): each sport season you follow that has it, its mark (show_follows.seen_through) moved toward
+ * that game's week, through the weeks whose every begun game is shown or seen by its age, never past one with a game still held
+ * (hold.ts shownMark; lane 6 part 43: it went straight to the shown game's week, so a doubleheader's first game, or Thursday's when
+ * Sunday's is shown, came into every standing while the screens held it). Forward only. Answers how many marks moved.
+ */
+export async function markShown(userId: string, league: string, event: string, o: { providers?: SportsProvider[]; tag?: string; now?: number; db?: Queryable } = {}): Promise<number> {
+  const db = o.db ?? pool;
+  const now = o.now ?? Date.now();
+  const { rows: follows } = await db.query(
+    `SELECT f.season_id, f.seen_through AS mark, e.episode AS target
+       FROM show_follows f
+       JOIN (SELECT season_id, max(episode) AS episode FROM season_events WHERE league = $2 AND event_id = $3 GROUP BY season_id) e ON e.season_id = f.season_id
+      WHERE f.user_id = $1 AND f.seen_through < e.episode`,
+    [userId, league, event]
+  );
+  if (!follows.length) return 0;
+  const games = new Map<string, { episode: number; league: string; at: string | null; shown: boolean }[]>();
+  for (const f of follows as { season_id: string; mark: number; target: number }[]) {
+    const { rows } = await db.query(
+      `SELECT e.episode, e.league, e.starts_at,
+              EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id) AS shown
+         FROM season_events e WHERE e.season_id = $2 AND e.episode > $3 AND e.episode <= $4`,
+      [userId, f.season_id, f.mark, f.target]
+    );
+    games.set(
+      f.season_id,
+      (rows as { episode: number; league: string; starts_at: Date | null; shown: boolean }[]).map((r) => ({ episode: Number(r.episode), league: r.league, at: r.starts_at ? new Date(r.starts_at).toISOString() : null, shown: r.shown }))
+    );
+  }
+  // Each league's window, read once (none read: its begun games held, the safe side).
+  const leagues = [...new Set([...games.values()].flat().map((g) => g.league))];
+  const windows = await holdWindows(leagues, { providers: o.providers, tag: o.tag, now }).catch(() => ({}) as Record<string, string>);
+  let moved = 0;
+  for (const f of follows as { season_id: string; mark: number; target: number }[]) {
+    const to = shownMark(Number(f.mark), Number(f.target), games.get(f.season_id) ?? [], windows, now);
+    if (to <= Number(f.mark)) continue;
+    const { rowCount } = await db.query("UPDATE show_follows SET seen_through = $3, updated_at = now() WHERE user_id = $1 AND season_id = $2 AND seen_through < $3", [userId, f.season_id, to]);
+    moved += rowCount ?? 0;
+  }
+  return moved;
 }
 
 /** A game taken back (Hide again): held on the screens again. */

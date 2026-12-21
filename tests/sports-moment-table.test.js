@@ -149,3 +149,18 @@ test("Pick a few's share at your moment reads each pick's line by its provider i
   assert.equal(namedShareAt(n, { 4241478: { RECYDS: 0 } }), null);
   assert.equal(namedShareAt({ ...n, take: "least" }, lines), null);
 });
+
+test("a Prop sheet's share at your moment counts all three calls, never its winner's alone (lane 6 part 38)", () => {
+  const { sheetShareAt } = jiti("../src/lib/sports/moment-table.ts");
+  // Bills at Chiefs, 27-24 to the Bills at the final, 51 in all over a 47.5 line, the Chiefs' QB with the most passing yards.
+  const s = {
+    side: { points: 1, picks: [{ playerId: "alex", side: "KC" }, { playerId: "riley", side: "BUF" }, { playerId: "jordan", side: "KC" }] },
+    named: { take: "most", stat: "PYDS", points: 1, picks: [{ playerId: "alex", ids: ["c_qbkc"] }, { playerId: "riley", ids: ["c_qbbuf"] }, { playerId: "jordan", ids: ["c_qbkc"] }], lines: { c_qbkc: "espn:91", c_qbbuf: "espn:92" } },
+    totals: [{ line: 47.5, points: 1, picks: [{ playerId: "alex", answer: "under" }, { playerId: "riley", answer: "over" }, { playerId: "jordan", answer: "over" }] }],
+  };
+  const at = { started: true, score: { BUF: 27, KC: 24 }, lines: { 91: { PYDS: 223 }, 92: { PYDS: 198 } } };
+  assert.deepEqual(sheetShareAt(s, at), { alex: 1, riley: 2, jordan: 2 });
+  // Mid-game, level and under the line: the side counts nobody, the under counts as if it ended now.
+  assert.deepEqual(sheetShareAt(s, { ...at, score: { BUF: 10, KC: 10 } }), { alex: 2, riley: 0, jordan: 1 });
+  assert.equal(sheetShareAt(s, { ...at, started: false }), null);
+});

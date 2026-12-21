@@ -4,6 +4,8 @@ import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClien
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
+import { useMeMaybe } from "./session";
+import { resolveFaces } from "@/lib/faces";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
@@ -1518,32 +1520,55 @@ export function useLeagueArtActions(couchId: string | null) {
   }, [qc, couchId]);
 }
 
-/** A face as the home read has it: you, or someone on one of your couches. Only watches the home that's been read. */
+/** A face as the home read has it: you, or someone on one of your couches. Only watches the home that's been read. Before it's in,
+ *  yours as the signed-in layout read it (release 1.3: never the face your id makes while your own choice is on its way). */
 export function usePerson(userId: string): PersonFace | null {
+  const me = useMeMaybe();
   const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: (h: Home) => faceIn(h, userId) });
+  if (data === undefined && me?.face && me.id === userId) return { userId, name: me.name, ...me.face };
   return data ?? null;
 }
 
-/** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
- *  league page (show/people-look.tsx). */
-export function useFaces(): Map<string, HomeFace> {
-  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
-  return data ?? NO_FACES;
+/** Whether the faces' read (the home read) is in, so a face not in it is a stranger's, not one still on its way (release 1.3: until
+ *  then a face that isn't known draws a quiet tile, never a guess: ui/bars.tsx Avatar, show/people-look.tsx). */
+export function useFacesRead(): boolean {
+  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: () => true });
+  return data === true;
 }
+
+/** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
+ *  league page (show/people-look.tsx). Before it's in, yours alone, as the signed-in layout read it. */
+export function useFaces(): Map<string, HomeFace> {
+  const me = useMeMaybe();
+  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
+  const mine = me?.face ?? null;
+  const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
+  return data ?? early;
+}
+/** `face`: as drawn (an animal or "initial", resolved across your couches: facesOf). */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
+// Each one's face as drawn (release 1.3: one animal each across everyone on your couches, lib/faces.ts resolveFaces; the server's
+// own-face and profile reads resolve the same people the same way), kept per home read.
+const DRAWN = new WeakMap<Home, Map<string, HomeFace>>();
 function facesOf(h: Home): Map<string, HomeFace> {
+  const kept = DRAWN.get(h);
+  if (kept) return kept;
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
+  const drawn = resolveFaces([...m].map(([id, f]) => ({ id, face: f.face })));
+  for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
+  DRAWN.set(h, m);
   return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
-  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null };
+  const face = facesOf(h).get(userId)?.face ?? null;
+  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face };
   for (const c of h.couches) {
     const m = c.members.find((x) => x.userId === userId);
-    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face: m.face ?? null };
+    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face };
   }
   return null;
 }

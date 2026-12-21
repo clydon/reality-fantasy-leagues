@@ -61,6 +61,21 @@ export interface MatchupCouchGame {
    *  so only the finals you've seen count), and everyone's picks on the games begun; the watch along's tally at your moment
    *  (moment-table.ts weekShare). Null for any other game. */
   week: MatchupWeek | null;
+  /** A game of several questions on this one (a Prop sheet: who wins, the top passer, the total; lane 6 part 38): yours across them,
+   *  as the answers glance counts them ("2 of 3 right · 1 waiting", "Your 3 calls in"): how many it asks, how many you answered, how
+   *  many of those are settled and how many came right (the server's; the watch along counts the settled only once your own clock
+   *  reaches the final, since each settles there). Null for a game of one question (its pick says it) and any other game. */
+  tally: MatchupTally | null;
+  /** A sheet's over/unders on the game's total that you answered (a Prop sheet's "Total points: over or under?"), each with its line,
+   *  so the watch along's row has a chip for it beside the side and the top player (lane 6 part 38). Absent elsewhere. */
+  totals?: { id: string; ask: string; mine: "over" | "under"; line: number; points: number; picks: { playerId: string; answer: "over" | "under" }[] }[];
+}
+
+export interface MatchupTally {
+  asked: number;
+  answered: number;
+  settled: number;
+  right: number;
 }
 
 export interface MatchupWeek {
@@ -103,6 +118,37 @@ function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): Mat
   const idsOf = (a: unknown) => (Array.isArray(a) ? a : a != null ? [a] : []).filter((x): x is string => typeof x === "string");
   const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
   return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
+}
+
+/** A sheet's over/unders on the game's total that you answered, with their lines (a line not out yet: left out). */
+function totalsOf(qs: QuestionView[]): NonNullable<MatchupCouchGame["totals"]> {
+  return qs.flatMap((q) =>
+    q.each == null && q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" && (q.mine === "over" || q.mine === "under") && typeof q.line === "number"
+      ? [{ id: q.id, ask: q.ask, mine: q.mine, line: q.line, points: q.points, picks: q.people.flatMap((p) => (p.answer === "over" || p.answer === "under" ? [{ playerId: p.playerId, answer: p.answer as "over" | "under" }] : [])) }]
+      : []
+  );
+}
+
+/** What a sheet of questions put in each seat's total on this game, its settled questions' earned summed (lane 6 part 38: a Prop
+ *  sheet's three, never its winner's alone); null while none is settled as far as you've seen. */
+function sheetCounted(qs: QuestionView[]): Record<string, number> | null {
+  const known = qs.filter((q) => q.each == null && q.verdict?.state === "known");
+  if (!known.length) return null;
+  const out: Record<string, number> = {};
+  for (const q of known) for (const p of q.people) out[p.playerId] = (out[p.playerId] ?? 0) + p.earned;
+  return out;
+}
+
+/** Yours across a game's own questions on this game, where it asks two or more (lane 6 part 38): a question answered is one with
+ *  something of yours in it; settled, one known (a question called off counts neither way: it's out of the tally); right, yours in it. */
+function tallyOf(qs: QuestionView[]): MatchupTally | null {
+  const own = qs.filter((q) => q.each == null);
+  if (own.length < 2) return null;
+  const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v != null && v !== "");
+  const mine = own.filter((q) => has(q.mine) && q.verdict?.state !== "off");
+  const settled = mine.filter((q) => q.verdict?.state === "known");
+  const right = settled.filter((q) => q.people.find((p) => p.you)?.right === true).length;
+  return { asked: own.length, answered: mine.length, settled: settled.length, right };
 }
 
 const sideOf = (v: unknown): string | null => {
@@ -169,20 +215,25 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const g = publicPicks.find((x) => x.leagueId === c.leagueId);
         const picks = (g?.picks ?? []).map((p) => ({ userId: p.userId, name: p.name, side: p.side, you: p.userId === user.id }));
         const mine = picks.find((p) => p.you)?.side ?? null;
-        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null, counted: null, week: null };
+        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null, counted: null, week: null, tally: null };
       }
-      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null, counted: null, week: null };
+      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null, counted: null, week: null, tally: null };
       // Yours: the game's own view of its questions, as its page reads it (what you may see of others' answers is its rule).
       const view = await gameQuestions(user, c.seasonId!, c.leagueId, e.episode, now, sports).catch(() => null);
       const q = view ? sideQuestion(view.questions, event) : null;
-      if (!q) {
+      // Its question naming players a stat settles, each pick's provider id read for its line at your moment.
+      const namedLined = async () => {
         const named = view ? namedOf(view) : null;
         if (named) {
           const ids = [...new Set([...named.mine.map((x) => x.id), ...named.picks.flatMap((x) => x.ids)])];
           const state = (await pool.query("SELECT state FROM leagues WHERE id = $1", [c.leagueId])).rows[0]?.state;
           if (state) named.lines = Object.fromEntries(await providerIdsOf(state, c.seasonId!, ids).catch(() => new Map<string, string>()));
         }
-        return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null, week: null };
+        return named;
+      };
+      if (!q) {
+        const named = await namedLined();
+        return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null, week: null, tally: view ? tallyOf(view.questions) : null };
       }
       if (q.each === "game") {
         const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? sideOf((q.mine as Record<string, unknown>)[event]) : null;
@@ -190,7 +241,7 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const byside = pickersIn(q.people, event);
         const picks: MatchupPick[] = [...byside.entries()].flatMap(([side, ps]) => ps.map((p) => ({ userId: q.people.find((x) => x.userId === p.id || x.playerId === p.id)?.userId ?? null, name: p.name, side, you: p.you })));
         if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
-        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event), week: await weekOf(c.seasonId!, e.episode, q) };
+        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event), week: await weekOf(c.seasonId!, e.episode, q), tally: null };
       }
       const mine = sideOf(q.mine);
       const picks: MatchupPick[] = q.people.flatMap((p) => {
@@ -199,7 +250,11 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       });
       if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
       const shown = picks.filter((p) => !p.you).length;
-      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event), week: null };
+      // A sheet of several questions (a Prop sheet): its top player's pick and its total ride along for the row's chips, and what it
+      // counted is the sheet's, not its winner's alone.
+      const tally = tallyOf(view!.questions);
+      const named = tally ? await namedLined() : null;
+      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named, counted: tally ? sheetCounted(view!.questions) : countedOf(q, event), week: null, tally, ...(tally ? { totals: totalsOf(view!.questions) } : {}) };
     })
   );
 }

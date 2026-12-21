@@ -12,6 +12,7 @@ import { addGames, regularOf, seasonGames } from "./find";
 import { sportsProviders } from "./index";
 import { scopeTeams } from "./scope";
 import { startSport } from "./start";
+import { startWord } from "@/lib/sports/make-game";
 import { yourFollows } from "./team-follows";
 import type { SportsProvider } from "./types";
 
@@ -186,7 +187,7 @@ export async function pickOwn(user: SessionUser, body: Record<string, unknown>, 
       if (side !== null && !pair.includes(side)) throw new HttpError(400, "Pick one of the game's two teams");
       const g = s.season.find((x) => x.id === event);
       const at = g?.at ?? null;
-      if (g?.result || (at && Date.parse(at) <= now.getTime())) throw new HttpError(409, "It's started: calls closed at kickoff");
+      if (g?.result || (at && Date.parse(at) <= now.getTime())) throw new HttpError(409, `It's started: calls closed at ${startWord(league)}`);
       const { seasonId, short } = await teamSeason(user, league, team, opts);
       const { byEvent } = await eventsOf(seasonId);
       const episode = byEvent.get(event);
