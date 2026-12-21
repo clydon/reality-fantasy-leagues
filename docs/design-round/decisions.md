@@ -4665,6 +4665,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 52: a head-to-head pick'em counts picks right everywhere; a chip never cuts a surname
+
+Story https://claude.ai/artifact/LSmHiHfLCBLZntSiZ8eX3e. Impeccable critique on the frames (one context, words and hierarchy on existing components; the detector
+clean on game-week, reveal-slides and start-game): the reveal's big words lost their dot; the row's fact took "right"; shape on the chip (line 1 the surname, line 2 the number).
+- **Head to head on picks each worth a point says picks right, never points**: "You beat Sam 6 right to 4", "1–0 · 6 right", "more picks right
+  that week wins it". One engine flag (MatchupLogic.byRight) every view reads.
+- **Its week is told at its end** as a lineup's is: "Week 12 · You beat Sam" over the count and your place; held, the result waits.
+- **The first week decided says a place, not a move**: nobody had a place before it (part 51's rule), so never "Down to 2nd".
+- **Between weeks the glance reads the next week's games**: "2nd · Jordan next", never "under way" from last week's finals.
+- **A game with no lineup draws no lineup slots**; **a sports row keeps its place beside a due move**, as a show's does.
+- **A player's chip** (the main session, from the user): the surname alone on line 1, never cut, a named size down from 9 letters;
+  the number leads line 2; the team goes first when line 2 runs out of room; the chips scroll rather than cut a name.
+- **Letters:** none changed; frames p52-*.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,140 pass, 1 skip (0 fail); scoring-shapes --diff every read
+the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 51: a head-to-head pick'em says the matchup; a seat joining by code plays
 
 Story https://claude.ai/artifact/T3CrDU2Tjg6Tqe4gt2ejwJ. Impeccable shape on the door (no new component: WeekHere takes this week's opponent; their face on the team they picked
