@@ -450,6 +450,17 @@ export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: Re
  *  watch along's row say it the same (lane 6 part 44). */
 export const resultsHidden = (n: number) => `${n} ${n === 1 ? "result" : "results"} hidden`;
 
+/** A week's row once its last final is in and seen (lane 6 part 44, the watch along's Pick'em row at the end): who won, beside a chip
+ *  that says your place: "You won the week", "Jordan won", "Alex and Jordan tied for 1st" (recapStanding's words); null when you
+ *  share 1st (the chip says "Tied 1st" and the row names who, as before). */
+export function weekEndFact(table: { place: number; name: string; you?: boolean }[]): string | null {
+  const me = table.find((r) => r.you) ?? null;
+  const tops = table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]);
+  if (me?.place === 1) return tops.length ? null : "You won the week";
+  if (!tops.length) return null;
+  return tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`;
+}
+
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (x.bracket) return bracketRow(x, x.bracket);

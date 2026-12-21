@@ -20,7 +20,7 @@ import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead, resultsHidden } from "@/lib/sports/game-glance";
+import { catsLead, resultsHidden, weekEndFact } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -163,7 +163,8 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
   const other = at.sides.find((s) => s.id !== side.id);
   const d = (at.score[side.id] ?? 0) - (other ? (at.score[other.id] ?? 0) : 0);
   const state = at.over && d !== 0 ? (d > 0 ? "right" : "wrong") : null;
-  const second = at.started ? lead(d) : null;
+  // At the final, how it ended ("Won by 7"), never "Up 7" under a tick as if it's still on (lane 6 part 44).
+  const second = at.over ? (d > 0 ? `Won by ${d}` : d < 0 ? `Lost by ${-d}` : "Tied") : at.started ? lead(d) : null;
   return { key, label: `${side.abbr ?? side.short} to win`, chip: side.abbr ?? side.short, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
 }
 
@@ -472,6 +473,13 @@ export function gameKicker(g: Game, week = false): string {
 export function weekHeld(g: Game, held: number): Game {
   if (held <= 0) return g;
   return { ...g, rows: g.rows.map((r) => ({ ...r, you: false })), lead: { module: g.lead.module, line: "", chip: "–", fact: resultsHidden(held) }, held: true };
+}
+
+/** A week whose every game is over at your moment and seen (lane 6 part 44): the row says who won (game-glance.ts weekEndFact). */
+export function weekEnded(g: Game, over: boolean): Game {
+  if (!over || g.held || !g.rows.some((r) => r.total)) return g;
+  const fact = weekEndFact(g.rows);
+  return fact ? { ...g, lead: { ...g.lead, fact } } : g;
 }
 
 /** How many of a week's finals other than the one being watched are hidden from you (the shield's test, useGameScores), as the door's

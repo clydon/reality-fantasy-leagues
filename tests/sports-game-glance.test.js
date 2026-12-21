@@ -338,3 +338,19 @@ test("squares at a final you've seen say the board's lead, never a points race (
   assert.equal(matchupWords([pick("Wrong · Bills won by 3", "wrong"), place("Sam won 2 points · none for you")]), "Wrong · Bills won by 3 · Sam won 2 points");
   assert.equal(matchupWords([place("You won the half · 1 point")]), "You won the half · 1 point");
 });
+
+const { weekEndFact, resultsHidden } = jiti("../src/lib/sports/game-glance.ts");
+
+test("a week's row at its end says who won beside your place (lane 6 part 44: the watch along's Pick'em)", () => {
+  const t = (places) => places.map(([name, place, you]) => ({ name, place, you }));
+  assert.equal(weekEndFact(t([["Jordan Lee", 1], ["Alex", 2, true], ["Riley", 3]])), "Jordan won");
+  assert.equal(weekEndFact(t([["Alex", 1, true], ["Jordan", 2]])), "You won the week");
+  assert.equal(weekEndFact(t([["Alex", 1], ["Jordan", 1], ["Riley", 3, true]])), "Alex and Jordan tied for 1st");
+  // Sharing 1st: the chip says "Tied 1st" and the row names who as before.
+  assert.equal(weekEndFact(t([["Alex", 1, true], ["Jordan", 1]])), null);
+});
+
+test("results hidden, the shield's count", () => {
+  assert.equal(resultsHidden(1), "1 result hidden");
+  assert.equal(resultsHidden(2), "2 results hidden");
+});
