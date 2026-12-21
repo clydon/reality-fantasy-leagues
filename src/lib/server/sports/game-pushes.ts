@@ -139,6 +139,30 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     const words = new Map<string, PushMessage>();
     for (const { m, got } of read) {
       const { result, events } = got!;
+      // Several people named on one question (Pick a few, lane 6 part 23) is told as a week's picks are, its game named: "Sam won Pick
+      // a few on Bills at Chiefs · 1 of 3 right" (a Call it's "You were right: Kelce" would name one of three).
+      const several = result.picks.filter((p) => p.answer === "person" && p.mine);
+      if (result.events.length <= 1 && several.length > 1 && new Set(several.map((p) => p.q)).size === 1) {
+        const g = gameAt(result.events[0], events);
+        const matchup = g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "your game";
+        const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Your picks";
+        const said = finalPush({ shape: "week", week: `${kind} on ${matchup}`, right: several.filter((p) => p.outcome === "right").length, of: several.length, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
+        if (!said) continue;
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        continue;
+      }
+      // A bracket (lane 6 part 24) is told as a week's picks are, by its event: "You won the US Open bracket · 61 of 127 right".
+      if (result.bracket) {
+        const on = /·\s*(.+)$/.exec(String(r.league_name ?? ""))?.[1]?.trim();
+        const said = finalPush({ shape: "week", week: on ? `the ${on} bracket` : "your bracket", right: result.bracket.right, of: result.bracket.decided, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
+        if (!said) continue;
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(sees ? {} : { safe: { ...said.held, events: ids }, pushSafe: true }) });
+        continue;
+      }
       const shape: FinalPushIn["shape"] = result.events.length <= 1 ? "call" : "week";
       const pick = shape === "call" ? callPick(result) : null;
       const g = shape === "call" ? gameAt(pick?.event ?? result.events[0], events) : null;
@@ -190,7 +214,9 @@ const weekName = (term: unknown, n: number) => `${typeof term === "string" && te
 async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush }): Promise<{ games: number; told: number }> {
   const { r, state, from, to, now, db, send } = o;
   const { rows: eps } = await db.query(
-    `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids FROM season_events e
+    `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids,
+            count(*)::int AS n, min(e.name) FILTER (WHERE e.teams IS NULL OR jsonb_typeof(e.teams) <> 'array' OR jsonb_array_length(e.teams) = 0) AS event
+       FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
       WHERE e.season_id = $1 AND e.episode >= $2 AND ($3::int IS NULL OR e.episode <= $3)
       GROUP BY e.episode ORDER BY e.episode DESC`,
@@ -213,7 +239,8 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
   const seats = members.filter((m) => behind(m.player_id) || !leftOutOfBroadcasts(state, m.player_id));
   if (!seats.length) return { games: 0, told: 0 };
   const words = new Map<string, PushMessage>();
-  const week = weekName(r.episode_term, ep);
+  // A tour's week is its one tournament, by its name (lane 6 part 25: "Cedar Ridge Invitational · You're 1st", never "Tournament 3").
+  const week = done.n === 1 && typeof done.event === "string" && done.event.trim() ? done.event.trim() : weekName(r.episode_term, ep);
   for (const m of seats) {
     const got = await resultForGame({ id: m.user_id, name: m.name } as SessionUser, r.season_id as string, r.league_id as string).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), null));
     if (!got) continue;

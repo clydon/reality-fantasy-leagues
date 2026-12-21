@@ -39,7 +39,7 @@ type Go = { open: (d: Door) => void };
 // A game by its own name (round e3r §8: "Weekly Lineup" was the base kind's), its kind's where it has none.
 export const gameName = (g: GameView) => g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A game that counts people week by week, with results (a lineup, best ball): a lens a person can be counted by. */

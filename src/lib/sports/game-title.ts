@@ -21,6 +21,10 @@ export interface SportsTitleIn {
   league: string | null;
   /** The game's one question ("Who wins?"), when it has exactly one. */
   ask: string | null;
+  /** How many it asks you to name (Pick a few's 3): a question of several picks is an instruction, not a headline. */
+  pick?: number | null;
+  /** The question's kind of answer: a bracket ("Who wins each round of the men's singles?") is an instruction too (lane 6 part 24). */
+  answer?: string | null;
 }
 
 export interface SportsTitle {
@@ -51,6 +55,9 @@ export function sportsTitle(o: SportsTitleIn): SportsTitle {
   }
   if (!builtName(o.name)) return { kicker, title: o.name, label: null };
   const kind = kindOf(o.name);
+  // Lane 6 part 22 (S7): a question of several picks ("Pick three: who has the most receiving yards?") is how you play, a sentence
+  // too long for a headline in caps: the kind titles it ("Pick a few") and the question goes under it.
+  if (one && o.ask && ((o.pick ?? 1) > 1 || o.answer === "bracket")) return { kicker, title: kind, label: o.ask };
   if (one && o.ask) return { kicker, title: o.ask, label: kind };
   return { kicker, title: kind, label: null };
 }
@@ -86,4 +93,22 @@ export function sportsOn(o: { from: number | null; to: number | null; names?: Sp
 /** A sports game's name in a list: "Pick'em" (or the name given it), on what. */
 export function sportsListName(name: string, on: SportsOn | null): string {
   return on ? `${kindOf(name)} · ${on.what}` : name;
+}
+
+/** A sport's games by the matchup they're on (memory: organize by the game), each by its kind: "Eagles at Jets · Call it, More than
+ *  41 points?, A draft" (lane 6 part 29: Game settings' rules line said the matchup once a game); a name someone gave a game, and a
+ *  game on a season, as itself. At most three rows, then how many more. Pure. */
+export function byMatchup(names: string[]): string[] {
+  const groups = new Map<string, string[]>();
+  for (const n of names) {
+    const kind = builtName(n) ? kindOf(n) : null;
+    const on = kind ? n.trim().slice(kind.length).replace(/^\s*·\s*/, "").replace(/,\s*(Week|Wk)\s*\d+$/i, "").trim() : "";
+    const key = kind && on ? on : "";
+    groups.set(key, [...(groups.get(key) ?? []), kind && on ? kind : n]);
+  }
+  const sorted = [...groups].sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1));
+  const rows = sorted.map(([on, kinds]) => (on ? `${on} · ${kinds.join(", ")}` : kinds.join(", ")));
+  if (rows.length <= 3) return rows;
+  const more = sorted.slice(3).reduce((n, [, k]) => n + k.length, 0);
+  return [...rows.slice(0, 3), `and ${more} more ${more === 1 ? "game" : "games"}`];
 }

@@ -554,7 +554,13 @@ function againParts(kept: Readonly<GameSpec>, mine: GameSpec): Partial<GameSpec>
  * someone typed keeps their words, the episode added only when the couch already uses it. Held to 60 characters with the suffix whole.
  * Then a name the couch doesn't use (freeName).
  */
-export function gameName(want: string, here: Game[], one: { episode: number; word: string; label?: string | null } | null, typed: boolean): string {
+export function gameName(
+  want: string,
+  here: Pick<Game, "name" | "madeBy">[],
+  one: { episode: number; word: string; label?: string | null } | null,
+  typed: boolean,
+  maker?: { userId: string; name: string } | null
+): string {
   if (!one) return freeName(want, here);
   // Run it back brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
   // (the branch review, 2026-11-19), as the archive reads a kind (spans.ts kindOf).
@@ -562,11 +568,28 @@ export function gameName(want: string, here: Game[], one: { episode: number; wor
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
   const suffix = ` · ${one.label ?? `${one.word} ${one.episode}`}`;
   const taken = here.some((g) => g.name.toLowerCase() === want.toLowerCase());
-  return typed && !taken ? freeName(want, here) : freeName(`${want.slice(0, Math.max(1, 60 - suffix.length)).trim()}${suffix}`, here);
+  if (typed && !taken) return freeName(want, here);
+  // A second of its kind on the same episode carries its maker's name ("Jordan's draft · Eagles at Jets, Week 12": the main session,
+  // lane 6 part 28, over part 26's "A draft 2", which read as a sequel); only when the same person made both, or nobody's known, is it
+  // numbered ("Jordan's draft 2", "A draft 2"), never after the episode ("…, Week 12 2"), so the kind says which.
+  const used = new Set(here.map((g) => g.name.toLowerCase()));
+  const named = (kind: string) => `${kind.slice(0, Math.max(1, 60 - suffix.length)).trim()}${suffix}`;
+  if (!used.has(named(want).toLowerCase())) return named(want);
+  const theirs = maker?.name ? `${maker.name}'s ${want.replace(/^(?:a|an|the)\s+/i, "")}` : null;
+  const same = (g: Pick<Game, "name" | "madeBy">) => g.name.toLowerCase().endsWith(suffix.toLowerCase()) && sameKind(kindOf(g.name), want, theirs);
+  const base = theirs ?? want;
+  if (theirs && !here.some((g) => g.madeBy === maker!.userId && same(g)) && !used.has(named(theirs).toLowerCase())) return named(theirs);
+  for (let n = 2; ; n++) if (!used.has(named(`${base} ${n}`).toLowerCase())) return named(`${base} ${n}`);
+}
+
+/** One kind of game, numbered or a maker's ("A draft", "A draft 2", "Jordan's draft 2" are all one draft). */
+function sameKind(kind: string, want: string, theirs: string | null): boolean {
+  const k = kind.replace(/\s+\d+$/, "").toLowerCase();
+  return k === want.toLowerCase() || (!!theirs && k === theirs.toLowerCase());
 }
 
 /** A name the couch doesn't use for another of its games here ("Weekly Lineup 2"). */
-export function freeName(want: string, here: Game[]): string {
+export function freeName(want: string, here: Pick<Game, "name">[]): string {
   const taken = new Set(here.map((g) => g.name.toLowerCase()));
   if (!taken.has(want.toLowerCase())) return want;
   for (let n = 2; ; n++) if (!taken.has(`${want} ${n}`.toLowerCase())) return `${want} ${n}`;
@@ -664,8 +687,8 @@ export async function startGame(
   const here = await couchGamesOn(user, couch, seasonId);
   const part = opts.part.singular.replace(/^./, (c) => c.toUpperCase());
   const label = to !== null && to === opts.from ? ((await sportsGameNames([seasonId])).get(seasonId)?.[opts.from]?.long ?? null) : null;
-  const name = gameName(opts.again && opts.again.key === choice.key ? opts.again.name : choice.name, here, to !== null && to === opts.from ? { episode: opts.from, word: part, label } : null, false);
   const starter = personName(user);
+  const name = gameName(opts.again && opts.again.key === choice.key ? opts.again.name : choice.name, here, to !== null && to === opts.from ? { episode: opts.from, word: part, label } : null, false, { userId: user.id, name: starter });
   const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
   // The couch's own rules (Make it ours), when its games here play by them.

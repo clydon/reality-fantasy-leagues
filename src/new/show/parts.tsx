@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { SectionHead } from "../ui/parts";
 import { isTeamBadge, TeamPicture } from "../ui/team-pictures";
@@ -19,7 +19,10 @@ export function Block({ title, aside, id, className = "", children }: { title?: 
 
 /** A cast member's photo, cropped to the face; greyed once they're out. No photo: their initial on a tile. */
 export function Face({ src, name, out, className = "", ...props }: { src: string | null; name?: string; out?: boolean } & Omit<ComponentProps<"img">, "src">) {
-  if (!src) {
+  // A photo that doesn't load (a provider with no headshot for someone: lane 6 part 24's tennis draw) is their initial, never a
+  // broken image.
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!src || broken === src) {
     return (
       <span aria-hidden className={`type-caption grid place-items-center bg-secondary text-muted-foreground ${out ? "opacity-70" : ""} ${className}`}>
         {(name ?? "?").slice(0, 1)}
@@ -31,7 +34,7 @@ export function Face({ src, name, out, className = "", ...props }: { src: string
   if (isTeamBadge(src)) return <TeamPicture src={src} {...props} className={cls} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- cast photos come from anywhere a show's cast was imported from
-    <img src={src} alt="" {...props} className={cls} />
+    <img src={src} alt="" {...props} onError={() => setBroken(src)} className={cls} />
   );
 }
 

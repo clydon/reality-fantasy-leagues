@@ -41,12 +41,12 @@ function whoJoins(g: JoinGame): string {
   // Its own teams at its own pace (BACKLOG 68; StateLogic.GhostLogic.joinMode, sync point 1): open until its draft starts, then
   // nobody new. That's the game's rule, not whoever runs it closing it, so it says why.
   const ownTeams = g.ownPace && !g.shared && g.teamSize > 0;
-  if (g.mode === "locked" && ownTeams && g.draftStarted) return "Players own their castaways and play at their own pace, so nobody joins once the draft has started.";
+  if (g.mode === "locked" && ownTeams && g.draftStarted) return "Everyone keeps their own team and plays at their own pace, so nobody joins once the draft has started.";
   if (g.mode === "open" && ownTeams) return "Anyone on the couch can join until the draft starts. You'll draft with everyone.";
   if (g.mode === "locked") return `Nobody new this season${g.runners[0] ? `: ${g.runners[0]} closed it` : ""}.`;
   if (g.mode === "ask") {
     if (g.you?.letIn) return `${runner} let you in. Pick where you start.`;
-    return g.shared ? `${runner} lets new players in.` : `Players own their castaways, so ${runner} lets new players in.`;
+    return g.shared ? `${runner} lets new players in.` : `Everyone keeps their own team, so ${runner} lets new players in.`;
   }
   if (g.ownPace) return "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
   if (!g.underway) return g.teamSize ? "Anyone on the couch can join. You'll draft with everyone." : "Anyone on the couch can join.";

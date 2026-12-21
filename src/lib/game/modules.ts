@@ -2,7 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
@@ -255,7 +255,7 @@ export function matchLastWords(m: MatchIn | null | undefined): string | null {
 
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
-const n1 = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
+const n1 = num;
 const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {

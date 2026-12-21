@@ -840,10 +840,13 @@ function whenWords(q, w, each) {
 function questionRule(q, w, each, ask, bank, s) {
   // C6 part 2: a ticket, its own rule.
   if (isTicket(q)) return `${whenWords(q, w, each)}${ticketRule(q, ask, bank, s)}`;
-  const when = whenWords(q, w, each);
+  // A game of one part (a tournament's bracket) asks before that one, never "before each" (lane 6 part 27).
+  const one = q.asked === 'each' && ((isObj(s) && isObj(s.span) && isNum(s.span.from) && s.span.to === s.span.from) || w.total === 1);
+  const when = one ? `Before the ${w.part}: ` : whenWords(q, w, each);
   const pts = typeof q.points === 'number' ? q.points : null;
   let earn = pts === null ? '' : ` ${cap(pointsWord(pts))} if you're right.`;
-  if (NAMES.includes(q.answer) && q.pick > 1 && pts !== null) earn = ` Name ${say(q.pick)}: ${pointsWord(pts)} for each one right.`;
+  // Lane 6 part 27: a question that already says how many ("Pick three: who has the most receiving yards?") isn't told it twice.
+  if (NAMES.includes(q.answer) && q.pick > 1 && pts !== null) earn = new RegExp(`^(?:pick|name) (?:${say(q.pick)}|${q.pick})\\b`, 'i').test(askOf(q)) ? ` ${cap(pointsWord(pts))} for each one right.` : ` Name ${say(q.pick)}: ${pointsWord(pts)} for each one right.`;
   if (q.answer === 'number' && pts !== null) earn = Number.isInteger(q.within) ? ` ${cap(pointsWord(pts))} if you're ${q.within ? `within ${say(q.within)} of it` : 'exactly right'}.` : ` The closest wins ${pointsWord(pts)}.`;
   // A8's answers.
   if (pts !== null) {
@@ -856,7 +859,8 @@ function questionRule(q, w, each, ask, bank, s) {
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
-      const of = isObj(q.settle) && typeof q.settle.of === 'string' ? w.draws.get(q.settle.of) || q.settle.of : null;
+      // A draw by its label ("Men's singles"); one the words don't carry is "the draw", never its key ("the mS draw": lane 6 part 27).
+      const of = isObj(q.settle) && typeof q.settle.of === 'string' ? w.draws.get(q.settle.of) || null : null;
       const draw = of ? `the ${of.charAt(0).toLowerCase()}${of.slice(1)} draw` : 'the draw';
       // L8 part 1's engine items, part 2: a league's playoffs, each round's series (or the NFL's games), picked before they start.
       const playoffs = isObj(q.settle) && q.settle.of === PLAYOFFS;
@@ -935,7 +939,9 @@ function questionRule(q, w, each, ask, bank, s) {
       : Array.isArray(st.ways) && st.take === 'out' && q.asked === 'each' && q.each === undefined ? ` ${cap(article(w.part))} ${w.part} nobody is ${waysWord(st.ways, w)} doesn't count either way.` : '';
   // B0: the couch's word (couch-word.js: the couch's own moments' rule, the user's of 2026-12-07).
   const couch = st.by === 'couch' ? " The couch says what happened: whoever runs the game settles it, or two of you agreeing." : '';
-  return `${when}${askOf(q)}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
+  // A question that has its own colon ("Pick three: who ...?") follows its when after a comma, never two colons (lane 6 part 27).
+  const lead = /: $/.test(when) && askOf(q).includes(':') ? `${when.slice(0, -2)}, ${lowerFirst(askOf(q))}` : `${when}${askOf(q)}`;
+  return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or
  *  to the question it's about (`of`, among the game's `ask`), and when it doesn't count. */
@@ -1778,12 +1784,16 @@ function rulesOf(s, w) {
   }
   if (s.score.by === 'answers' && !callsAsk(s.ask)) {
     const each = s.ask.some((q) => q.asked !== 'once');
+    // A game of one part (a tournament's bracket) changes until that one starts: "the", never "its" (lane 6 part 27).
+    const its = (isNum(s.span.from) && s.span.to === s.span.from) || w.total === 1 ? 'the' : 'its';
     // C6 part 2: a ticket is built from the questions, not one of them (its rule says so).
     // C7: each line of the card a question, the card said first.
     const card = cardOf(s);
     const asked = s.ask.filter((q) => !isTicket(q)).reduce((n, q) => n + questionLines(q, s), 0);
     at(each ? 'each' : 'start');
-    rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}${each ? '' : ' before it starts'}:`);
+    // A bracket alone is filled in, not answered (lane 6 part 27).
+    const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
+    rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} ${bracketOnly ? 'Fill in a bracket' : `Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}`}${each ? '' : ' before it starts'}:`);
     if (card && card.of.length && Number.isInteger(card.each) && s.ask.some(isCardQuestion)) rules.push(cardSentence(card, w), ...hostRules(card, w));
     const bank = bankOf(s);
     for (const q of s.ask) {
@@ -1807,8 +1817,8 @@ function rulesOf(s, w) {
     // Picks asked `shown: 'picked'` (every sports pick game's since 2026-12-19: "Don't hide picks until kickoff") show as they're made.
     const shownAsMade = s.ask.length > 0 && s.ask.every((q) => q.shown === 'picked');
     if (s.ask.some((q) => q.each === 'game')) rules.push(shownAsMade ? `Change a game's pick until that game starts: each locks on its own. Everyone's picks show as they're made.` : `Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
-    else if (shownAsMade) rules.push(each ? `Change an answer until its ${w.part} starts. Everyone's answers show as they're made.` : "Change your answers until it starts. Everyone's answers show as they're made.");
-    else rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
+    else if (shownAsMade) rules.push(each ? `Change an answer until ${its} ${w.part} starts. Everyone's answers show as they're made.` : "Change your answers until it starts. Everyone's answers show as they're made.");
+    else rules.push(each ? `Change an answer until ${its} ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);
     at('win');
@@ -2065,6 +2075,10 @@ function holdShort(s, w) {
   if (g.by === 'squares') return 'Squares';
   const asks = Array.isArray(s.ask) ? s.ask.filter(isObj) : [];
   if (asks.some((q) => q.answer === 'calls')) return '2 calls';
+  // Lane 6 part 27: a bracket alone is said as what you do ("Pick every round"), never "1 question".
+  if (asks.length === 1 && asks[0].answer === 'bracket') return 'Pick every round';
+  // A question naming a few people (Pick a few) is said as what you do too: "Pick 3".
+  if (asks.length === 1 && NAMES.includes(asks[0].answer) && isInt(asks[0].pick, 2) && !asks[0].each) return `Pick ${asks[0].pick}`;
   return !asks.length ? 'Questions' : asks.length === 1 ? '1 question' : `${asks.length} questions`;
 }
 
@@ -2167,7 +2181,8 @@ function titleShort(s, name) {
     else if (g.by === 'pick') t = sc.by === 'survive' ? 'Survival Pool' : 'Weekly Picks';
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';
-    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : 'Predictions';
+    // Lane 6 part 24: a game of one bracket is a Bracket.
+    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : 'Predictions';
   } else if (name === 'Outlast' && sc.reverse) t = 'Reverse Outlast';
   return capTo(t, SHORT_TITLE);
 }

@@ -1,4 +1,4 @@
-import { gameQuestions, type QuestionView } from "../answers";
+import { gameQuestions, type QuestionFace, type QuestionView } from "../answers";
 import type { SessionUser } from "../auth-helpers";
 import { couchGamesFor, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
@@ -48,6 +48,21 @@ export interface MatchupCouchGame {
   question: string | null;
   /** Your points in it so far, as far as you've seen (null where you're not in it, or it counts none). */
   yours: number | null;
+  /** Its question naming players a stat settles, where it asks one of you (Pick a few: "Pick three: who has the most receiving
+   *  yards?"; lane 6 part 23): the stat and how it's taken, what each right one is worth, your picks (ids as the game's cast has them,
+   *  each name and face), and once it's settled as far as you've seen, who was right. Null for any other game. */
+  named: MatchupNamed | null;
+}
+
+export interface MatchupNamed {
+  question: string;
+  ask: string;
+  stat: string;
+  take: string;
+  points: number;
+  mine: { id: string; name: string; photo: string | null }[];
+  /** Who was right, once it's settled as far as you've seen; null while it isn't. */
+  right: string[] | null;
 }
 
 const SIDE = /^[\w.-]{1,40}$/;
@@ -55,6 +70,16 @@ const SIDE = /^[\w.-]{1,40}$/;
 /** The question in a game that asks who wins this one, if it asks. */
 function sideQuestion(qs: QuestionView[], event: string): QuestionView | null {
   return qs.find((q) => q.answer === "side" && (q.each === "game" ? (q.games ?? []).some((g) => g.id === event) : q.each == null)) ?? null;
+}
+
+/** The game's question naming players a stat settles (Pick a few), with your picks in it, if it asks one. */
+function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): MatchupNamed | null {
+  const q = view.questions.find((x) => x.answer === "person" && x.each == null && x.settle?.by === "stat");
+  if (!q || q.settle?.by !== "stat") return null;
+  const ids = (Array.isArray(q.mine) ? q.mine : q.mine != null ? [q.mine] : []).filter((x): x is string => typeof x === "string");
+  const face = (id: string) => view.cast.find((c) => c.id === id) ?? (q.faces ?? []).find((c) => c.id === id) ?? null;
+  const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
+  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null };
 }
 
 const sideOf = (v: unknown): string | null => {
@@ -103,20 +128,20 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const g = publicPicks.find((x) => x.leagueId === c.leagueId);
         const picks = (g?.picks ?? []).map((p) => ({ userId: p.userId, name: p.name, side: p.side, you: p.userId === user.id }));
         const mine = picks.find((p) => p.you)?.side ?? null;
-        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null };
+        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null };
       }
-      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null };
+      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null };
       // Yours: the game's own view of its questions, as its page reads it (what you may see of others' answers is its rule).
       const view = await gameQuestions(user, c.seasonId!, c.leagueId, e.episode, now, sports).catch(() => null);
       const q = view ? sideQuestion(view.questions, event) : null;
-      if (!q) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null };
+      if (!q) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named: view ? namedOf(view) : null };
       if (q.each === "game") {
         const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? sideOf((q.mine as Record<string, unknown>)[event]) : null;
         const started = (q.games ?? []).find((g) => g.id === event)?.started ?? begun;
         const byside = pickersIn(q.people, event);
         const picks: MatchupPick[] = [...byside.entries()].flatMap(([side, ps]) => ps.map((p) => ({ userId: q.people.find((x) => x.userId === p.id || x.playerId === p.id)?.userId ?? null, name: p.name, side, you: p.you })));
         if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
-        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points };
+        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null };
       }
       const mine = sideOf(q.mine);
       const picks: MatchupPick[] = q.people.flatMap((p) => {
@@ -125,7 +150,7 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       });
       if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
       const shown = picks.filter((p) => !p.you).length;
-      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points };
+      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null };
     })
   );
 }

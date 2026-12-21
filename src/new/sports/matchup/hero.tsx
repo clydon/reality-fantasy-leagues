@@ -53,7 +53,7 @@ export function pickPlan(games: MatchupCouchGame[], couchId: string | null) {
 
 /** "Call it", "Week 12 Pick'em", "Riley's Pick'em": a game here by what people call it. */
 export function gameName(g: MatchupCouchGame, week: string | null): string {
-  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, Build a team; a week's sheet by its lock.
+  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, a draft by its kind; a week's sheet by its lock.
   if (g.kind === "week" && !g.join.on && week) return playName({ ...g.join, on: { what: week }, kickoff: g.locksAt });
   return playName(g.kind === "week" ? { ...g.join, kickoff: g.locksAt ?? g.join.kickoff } : g.join);
 }

@@ -68,7 +68,7 @@ export function latestSeen(show: ShowData): number | null {
   return n >= 1 ? n : null;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "−");
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US").replace("-", "−");
 const placeWord = (r: Pick<TableRow, "rank" | "place">) => (r.rank.startsWith("T") ? r.rank : ordinal(r.place));
 /** A one-episode game's name in plain words: its kind, without the episode it was named for ("Who survives? Ep 7" → "Who survives?"). */
 export const quickName = (name: string) => kindOf(name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "");

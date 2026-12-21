@@ -31,6 +31,8 @@ export interface PickStatRow {
   position: string | null;
   /** The roster's injury code now ("Q", "O", "IR"), else null. */
   injury: string | null;
+  /** Their jersey number from their roster ("17"), else null: said with their name wherever a player shows (lane 6 part 27). */
+  number: string | null;
   /** On one of this game's two teams (false: they play other weeks); null when the game's teams aren't known. */
   inGame: boolean | null;
   /** Games they've a line in this season, as far as you've seen. */
@@ -125,6 +127,7 @@ export async function pickStats(seasonId: string, state: LeagueState, q: Questio
       teamName: team,
       position: stamped.castProps?.[id]?.position ?? null,
       injury: stamped.castInjuries?.[id]?.code ?? null,
+      number: (stamped as { castNumbers?: Record<string, string> }).castNumbers?.[id] ?? null,
       inGame: sides.size && team ? sides.has(team) : null,
       games: n,
       per: n ? Math.round((season / n) * 10) / 10 : null,

@@ -139,7 +139,7 @@ export function ShowSettingsPage({ seasonId, show }: { seasonId: string; show: S
   // Your account's choice, in this kind's words; then this season's own, if it has one.
   const defaultNow = sport ? !p?.hideSportsScores : p ? !p.hideScores : false;
   const resultsNow = show.results ? show.results === "now" : defaultNow;
-  const defaultWords = sport ? (defaultNow ? "live" : "after you've watched") : defaultNow ? "straight away" : "after you've watched";
+  const defaultWords = defaultNow ? "straight away" : "after you've watched";
   const sportLive = sport && resultsNow;
   const onCouch = !!show.couch && !show.solo;
   const canFollowSet = show.following && !show.plays && !finished && !sportLive;
@@ -283,9 +283,9 @@ export function ShowSettingsPage({ seasonId, show }: { seasonId: string; show: S
                 <Choice
                   data="results-now"
                   on={show.results === "now"}
-                  title={sport ? "Live" : "Straight away"}
-                  line={sport ? "Scores as they happen" : "As soon as they're known, even the week you watch late"}
-                  onPick={() => (sport ? save({ results: "now" }, `${name}: scores show live`, { results: show.results }) : setAsking("now"))}
+                  title="Straight away"
+                  line={sport ? "Live and finished games, as soon as they're known" : "As soon as they're known, even the week you watch late"}
+                  onPick={() => (sport ? save({ results: "now" }, `${name}: scores show straight away`, { results: show.results }) : setAsking("now"))}
                 />
                 {asking === "now" && show.results !== "now" && (
                   <Ask

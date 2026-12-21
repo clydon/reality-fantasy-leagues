@@ -166,7 +166,7 @@ export const draftPickLine = (game: string, pick: number | null, of: number | nu
   pick ? `${game} · ${of && of >= pick ? `pick ${pick} of ${of}` : `round ${pick}`}` : game;
 
 /** Whoever runs the game nudged the player on the clock (the draft room's Nudge): one push to them. False: no account. */
-export async function notifyDraftNudge(leagueId: string, playerId: string, byName: string): Promise<boolean> {
+export async function notifyDraftNudge(leagueId: string, playerId: string, byName: string, pick: number | null = null): Promise<boolean> {
   const userIds = await userIdsForPlayers(leagueId, [playerId]);
   if (!userIds.length) return false;
   const ls = await leagueSeason(leagueId);
@@ -179,6 +179,8 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
       url: link("/draft", leagueId),
       next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
       tag: `draft-${leagueId}`,
+      // Its pick, as the turn's (lane 6 part 26): the bell drops the nudge once that pick is made (notify-prefs.ts readNotes).
+      ...(pick ? { key: `dturn:${leagueId}:${pick}:nudge` } : {}),
       seasonId: ls.seasonId,
     },
   }));

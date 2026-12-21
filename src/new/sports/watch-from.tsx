@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
@@ -341,6 +341,8 @@ export function Recap(p: {
   stoppedAt: number | null;
   text: (t: string) => string;
   onWatchFrom: (at: number) => void;
+  /** Your calls on it, how each came out (lane 6 part 30: the Calls row's door had no card at the final), after your games. */
+  yours?: ReactNode;
 }) {
   const plays = p.plays.filter((x) => !x.final);
   const [a, b] = p.sides;
@@ -395,6 +397,8 @@ export function Recap(p: {
           {games.map((g) => {
             const top = g.table.find((r) => r.place === 1) ?? null;
             const won = !!g.you && g.you.place === 1;
+            // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners).
+            const level = won ? g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]) : [];
             return (
               <div key={g.leagueId} data-recap-game={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
                 <span className="grid size-9 flex-none place-items-center rounded-[6px] bg-secondary">
@@ -402,9 +406,9 @@ export function Recap(p: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-row">{g.name}</b>
-                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{level.length ? `Tied with ${level.length > 2 ? `${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.join(" and ")}` : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
                 </span>
-                {g.you && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? "You're 1st" : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
+                {g.you && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? (level.length ? "Tied 1st" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
               </div>
             );
           })}
@@ -432,6 +436,7 @@ export function Recap(p: {
           ))}
         </div>
       )}
+      {p.yours}
       <div role="radiogroup" aria-label="Show" className="mx-4 mt-4 flex gap-1.5">
         {(
           [

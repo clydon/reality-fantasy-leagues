@@ -1,6 +1,7 @@
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { raceStep } from "@/lib/sports/race";
 import { recordWords as recordInWords } from "@/lib/game/glance";
 import { castName } from "./moves";
 
@@ -41,6 +42,11 @@ export interface WeekCard {
   /** Theirs kept secret till each kicks off (lane 6 part 9: hideStartersUntilLock), by count: drawn hatched. */
   theirsHidden?: number;
   /** Last week in a line, once it's in and you've seen it: "Ep 3 · Lost to Bo · 0–3". */
+  /** A second line under the state, said once (lane 6 part 22: "You drafted 2 of 3 by kickoff"). */
+  note?: string;
+  /** Lane 6 part 22 (S7, fresh picks): a question of several picks' own picks, each its face and, once it's settled as far as you've
+   *  seen, right (its points) or not; null while it isn't (held, or still to play). */
+  picks?: { id: string; name: string; photo: string | null; right: boolean | null; points: number }[];
   last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;
@@ -66,7 +72,7 @@ export interface WeekContext {
    *  game's copy at your mark, so what's waiting is the show's to say (season-episodes.ts). */
   reveal: { episode: number; stage: "early" | "final" } | null;
   aired: number;
-  /** A row's total in the game's own measure ("19 pts", "3 weeks won", "4 lines": game-sheets.tsx totalWords); points without it. */
+  /** A row's total in the game's own measure ("19 points", "3 weeks won", "4 lines": game-sheets.tsx totalWords); points without it. */
   total?: (r: TableRow) => string;
   /** A week of games locking at each one's start, once its first has begun: "Under way · all locked by Sun 4:25 PM" (BACKLOG 80),
    *  said in place of an air time already past; a week's questions, its own when ("First game Thu 8:15 PM", "Under way · last game
@@ -76,7 +82,7 @@ export interface WeekContext {
   sport?: boolean;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "\u2212");
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US").replace("-", "\u2212");
 
 /** A score: "6–2"; "−3 to 0" when either side is below zero (a dash between a minus and a number reads as one). */
 /** A week being played, in words (lane 6 part 8's live state lines, part 9's): who leads and by how much, who's on now (one by
@@ -154,7 +160,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
   const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First game" : "Airs"} ${c.next.when}` : null);
+  // A tour's tournament starts (lane 6 part 25: one event, no first of its games).
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
@@ -174,6 +181,13 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const state = !picked.length ? "Your team comes from the draft" : picked.length === 1 ? `Your 1st pick: ${names[0]}` : `Your picks so far: ${names.join(", ")}`;
     return { kind: "standing", label: "The draft", you, them: null, stand: null, state, tone: "due", score: null, mine: picked.length ? picked : null, theirs: null, last: null, champion: null, episode: null };
   }
+  // Rule 2 for a draft (lane 6 part 22): its game's kickoff closed it with picks unmade, said once: nobody's team (it never got going),
+  // or how many of yours it made (a full team says nothing).
+  const shut = g.draftShut;
+  if (shut && !shut.made) {
+    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "Kickoff closed the draft before anyone picked", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
+  }
+  const shutWords = shut && shut.mine < shut.of ? `You drafted ${shut.mine} of ${shut.of} by kickoff` : null;
 
   // ---- head to head ----
   const m = g.matchups;
@@ -359,7 +373,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   }
 
   // ---- solo, and every other game: your place and the gap ----
-  const total = g.plays.kind === "result" ? recordWords(me.record) : c.total ? c.total(me) : `${fmt(me.total)} pts`;
+  const total = g.plays.kind === "result" ? recordWords(me.record) : c.total ? c.total(me) : `${fmt(me.total)} ${me.total === 1 ? "point" : "points"}`;
   if (solo) {
     const best = me.weeks.length ? Math.max(...me.weeks.map((w) => w.total)) : null;
     return {
@@ -399,6 +413,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       g.from === null || (g.through < g.from && !(g.early != null && g.early >= g.from))
         ? `${g.players} playing · nothing counted yet`
         : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? (below ? ` · ${gapWords(count(me) - count(below))} ahead of ${first(below.name)}` : " · in front") : ""}`,
+    ...(shutWords ? { note: shutWords } : {}),
     tone: g.over ? "over" : due ? "due" : behind ? "behind" : "plain",
     score: null,
     mine: g.lineup?.starters ?? null,

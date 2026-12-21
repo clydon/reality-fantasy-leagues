@@ -239,9 +239,9 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
         <b className="block text-row">{g.joining.mode === "open" ? "Anyone on the couch, until the draft starts" : "Nobody new"}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           {g.joining.mode === "open"
-            ? "After that, nobody: players own their castaways and play at their own pace."
+            ? "After that, nobody: everyone keeps their own team and plays at their own pace."
             : g.draftStarted
-              ? "Since the draft started. Players own their castaways and play at their own pace."
+              ? "Since the draft started. Everyone keeps their own team and plays at their own pace."
               : "Closed to new players."}
         </small>
       </div>
@@ -349,7 +349,8 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
             {unusual && <em data-lock-by-hand className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">By hand</em>}
           </span>
           <b className="block text-row font-semibold leading-snug">{value}</b>
-          {!final && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
+          {/* Said once: a sport's "Locked at kickoff" was its value and its line both (lane 6 part 26). */}
+          {!final && now.short.toLowerCase() !== value.toLowerCase() && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
         </span>
         {!final && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
       </button>
@@ -369,7 +370,9 @@ export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string
   // A sport's week locks at kickoff, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings).
   if (sport) {
     const kick = (t: string) => t.replace(/\bwhen it starts\b/g, "at kickoff").replace(/\bbefore it airs\b/g, "before kickoff").replace(/\buntil it airs\b/g, "until kickoff").replace(/\bwhen it airs\b/g, "at kickoff").replace(/\bwhen it aired\b/g, "at kickoff").replace(/\bairtime\b/g, "kickoff").replace(/\bairs\b/g, "kicks off");
-    return lockStates(lock, word, at).map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
+    // Rule 2: once it's kicked off nobody moves, watched or not, so there's no opening it again (no honor system).
+    const states = lockStates(lock, word, at).filter((x) => !lock.aired || x.state !== "open");
+    return states.map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
   }
   const next = `the next ${word.toLowerCase() === "ep" ? "episode" : word.toLowerCase()}`;
   if (!lock.aired)

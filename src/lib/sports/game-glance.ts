@@ -1,4 +1,5 @@
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
+import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
@@ -47,6 +48,15 @@ export interface GlanceSquares {
   paid?: { at: number | "half" | "final"; points: number; who: string | null; digits: string }[];
 }
 
+/** A bracket (lane 6 part 24, S8; results.ts): your champion and how your picks stand on the draw as it's been played. */
+export interface GlanceBracket {
+  champion: string | null;
+  right: number;
+  decided: number;
+  out: boolean;
+  over: boolean;
+}
+
 export interface SportGlanceIn {
   /** Its games, in the order they start. */
   events: string[];
@@ -64,6 +74,7 @@ export interface SportGlanceIn {
   held: (event: string) => boolean;
   cats?: GlanceCats;
   squares?: GlanceSquares;
+  bracket?: GlanceBracket;
   /** Head to head by points: the latest week of yours its standing is read through (results' `h2h.episode`); a categories game's is
    *  `cats.week`. */
   week?: number | null;
@@ -75,6 +86,9 @@ export interface SportGlance extends LeadWords {
   outcome?: "right" | "wrong" | null;
   /** Squares: how many are yours ("22 squares"), for a matchup's row beside picks while the score is on someone else's square. */
   mine?: string;
+  /** Several picks on one question (Pick a few's three): how many, and how many came right once they're settled as far as you've seen
+   *  (null till then), so a matchup's row counts each ("7 picks", "4 of 7 right"), not the game as one. */
+  count?: { picks: number; right: number | null };
 }
 
 /** What a game is played on: one game with your side on it, a week of games, or places only. */
@@ -128,6 +142,8 @@ function missed(x: SportGlanceIn, g: GlanceGame | undefined): SportGlance | null
 /** A one-game pick: your side, then how it stands at your moment, then the result. Null with no pick of yours before kickoff (the move
  *  says it); after it, "No pick" (missed). */
 function callWords(x: SportGlanceIn): SportGlance | null {
+  const several = x.picks.filter((p) => p.answer === "person" && p.mine);
+  if (several.length > 1 && new Set(several.map((p) => p.q)).size === 1) return severalWords(x, several);
   const pick = x.picks.find((p) => p.answer === "side" && p.mine) ?? x.picks.find((p) => p.mine) ?? null;
   const event = pick?.event ?? x.events[0] ?? null;
   const g = x.games.find((y) => y.id === event);
@@ -171,6 +187,34 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   const d = mine.score - them.score;
   const line = d > 0 ? `You're winning · ${team} up ${d}` : d < 0 ? `You're losing · ${them.short} up ${-d}` : `Tied at ${mine.score}`;
   return { ...same(line), chip: d > 0 ? "Winning" : d < 0 ? "Losing" : "Tied" };
+}
+
+/** Several people named on one question (Pick a few, lane 6 part 23): your picks by surname before it begins ("Your picks: Kelce,
+ *  Cook, Shakir"), how many while it's on or hidden ("3 picks · under way", "3 picks · game score hidden"), and once each is settled
+ *  as far as you've seen, how many were right and who ("1 of 3 right · Kelce"). */
+function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance {
+  const g = x.games.find((y) => y.id === x.events[0]);
+  const n = ps.length;
+  const picks = `${n} picks`;
+  const count = { picks: n, right: null };
+  if (!g || !(g.final || g.live)) return { ...same(`Your picks: ${ps.map((p) => (p.name ? surname(p.name) : "?")).join(", ")}`), chip: picks, count };
+  if (x.held(g.id)) return { ...same(`${picks} · game score hidden`), chip: picks, count };
+  if (ps.some((p) => p.outcome === "waiting")) return { ...same(`${picks} · ${g.final ? "settling" : "under way"}`), chip: picks, count };
+  const right = ps.filter((p) => p.outcome === "right");
+  const line = `${right.length} of ${n} right${right.length ? ` · ${right.map((p) => (p.name ? surname(p.name) : "")).filter(Boolean).join(", ")}` : ""}`;
+  return { ...same(line), chip: `${right.length} of ${n}`, outcome: right.length ? "right" : "wrong", count: { picks: n, right: right.length } };
+}
+
+/** A bracket's row (lane 6 part 24): the glance, the page's plate line (bracket-words.ts); held, your champion and nothing more. */
+function bracketRow(x: SportGlanceIn, b: GlanceBracket): SportGlance {
+  const held = x.events.some((e) => x.held(e));
+  const line = bracketGlance({
+    champion: b.champion,
+    held,
+    tally: b,
+  });
+  const chip = held ? "Hidden" : `${b.right} of ${b.decided}`;
+  return { shape: "place", line, chip, watcher: line, fact: line, outcome: held || !b.decided ? null : b.out ? "wrong" : "right" };
 }
 
 /** A place race's words from everyone's totals, or the end grammar once it's over. */
@@ -267,29 +311,38 @@ export function matchupWords(all: SportGlance[]): string {
   // A missed pick (rule 2: "No pick") isn't one either: said alone when there's nothing else.
   const xs = all.filter((x) => x.shape !== "place" && x.chip !== "No pick");
   if (!xs.length && !all.some((x) => x.shape === "place")) return all[0]?.line ?? "";
-  const places = all.filter((x) => x.shape === "place");
+  // A game by place you hold (a draft's "Score hidden") says nothing of its own: the row's one "game score hidden" covers it (lane 6
+  // part 26: "8 picks · Score hidden · Score hidden", a draft's each).
+  const heldPlace = all.some((x) => x.shape === "place" && /^score hidden$/i.test(x.line));
+  const places = all.filter((x) => x.shape === "place" && !/^score hidden$/i.test(x.line));
   const rest = places.map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
   // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); on someone else's
   // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
   const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
-  if (rest.length) {
+  if (rest.length || heldPlace) {
     // A missed pick beside your squares leads ("No pick · 22 squares").
-    if (!xs.length) return [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest].join(" · ");
+    if (!xs.length) {
+      const said = [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest];
+      return said.length ? [...said, ...(heldPlace ? ["game score hidden"] : [])].join(" · ") : "Game score hidden";
+    }
     // Held, "game score hidden" stays last (Home drops it beside its Show).
     const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
-    const hidden = / · game score hidden$/.test(picks);
+    const hidden = heldPlace || / · game score hidden$/.test(picks);
     return [picks.replace(/ · game score hidden$/, ""), ...beside, ...(hidden ? ["game score hidden"] : [])].join(" · ");
   }
   if (xs.length === 1) return xs[0].line;
-  const picks = `${xs.length} picks`;
+  // Several picks on one question count as each (Pick a few's three: "7 picks", "4 of 7 right").
+  const many = xs.reduce((n, x) => n + (x.count?.picks ?? 1), 0);
+  const picks = `${many} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
   const settled = xs.filter((x) => x.outcome);
   // On and shown: the game as your whole-game pick reads it ("Eagles lead by 4", "Tied at 7"), else that it's under way. Not "up 4"
   // beside "5 picks": the cold read took it for 4 of the 5 winning.
   const stands = xs.map((x) => /^You're (?:winning|losing) · (.+) up (\d+)$/.exec(x.line)?.slice(1).join(" lead by ") ?? /^(Tied at \d+)$/.exec(x.line)?.[1]).find(Boolean);
   if (!settled.length) return stands ? `${picks} · ${stands}` : xs.some((x) => /under way$/i.test(x.line)) ? `${picks} · under way` : `${picks} in`;
-  const right = settled.filter((x) => x.outcome === "right").length;
-  return `${right} of ${settled.length} right${settled.length < xs.length ? ` · ${xs.length - settled.length} to go` : ""}`;
+  const right = settled.reduce((n, x) => n + (x.count ? (x.count.right ?? 0) : x.outcome === "right" ? 1 : 0), 0);
+  const done = settled.reduce((n, x) => n + (x.count?.picks ?? 1), 0);
+  return `${right} of ${done} right${done < many ? ` · ${many - done} to go` : ""}`;
 }
 
 /** The square a live game's score is on: "On your square · 7–3", "On Sam's square · 7–3", "On an open square · 7–3" (the page's lead;
@@ -311,6 +364,7 @@ function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undef
 
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
+  if (x.bracket) return bracketRow(x, x.bracket);
   const shape = shapeOf(x);
   if (shape === "call") return callWords(x);
   if (shape === "week") return weekWords(x);

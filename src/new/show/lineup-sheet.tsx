@@ -24,7 +24,7 @@ import { groupShort } from "./dock";
 type Words = ShowData["words"];
 type Item = { n: number; w: LineupWeek | null };
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 /** The quiet marker (docs/PLAN-own-pace-games.md): someone playing at their own pace set that episode's move after it aired, before
  *  they'd watched it. A small clock in the square's corner; the grid's foot says what it means. */
 export const LATE_SET = "Set after it aired, before they watched";

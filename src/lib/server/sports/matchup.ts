@@ -1,6 +1,6 @@
 import { easternDay } from "@/lib/game/tv-listings";
 import { slugOf } from "@/lib/game/listing";
-import { factsOf, leagueName, matchupKey, matchupName, matchupStatus, pickMatchup, type MatchupAsk } from "@/lib/sports/matchup";
+import { eventWord, factsOf, leagueName, matchupKey, matchupName, matchupStatus, pickMatchup, type MatchupAsk } from "@/lib/sports/matchup";
 import { TeamSport, sportOf } from "@/lib/sports";
 import { pool } from "../db";
 import { castFromEvents, refreshRosters } from "./cast";
@@ -167,12 +167,13 @@ export async function leagueShow(db: Queryable, provider: string, league: string
   let slug = base;
   let n = 2;
   for (; slugs.has(slug); n++) slug = `${base}-${n}`;
+  // Its episode word: a game, else a tour's tournament or a series' race (eventWord: "Tournament", never "Game 1" for the US Open).
   // Two leagues of one name added at once can both choose the same free slug: the one that loses it takes the next (a few tries).
   for (let tries = 0; tries < 5; tries++) {
     const { rows: made } = await db.query(
       `INSERT INTO shows (slug, name, castaway_term, tribe_term, episode_term, kind, created_by, set_up_at, sports_league)
-       VALUES ($1, $2, 'Player', 'Team', 'Game', 'sport', $3, NULL, $4) ON CONFLICT DO NOTHING RETURNING id`,
-      [slug, name, userId, tag]
+       VALUES ($1, $2, 'Player', 'Team', $5, 'sport', $3, NULL, $4) ON CONFLICT DO NOTHING RETURNING id`,
+      [slug, name, userId, tag, eventWord(league) ?? "Game"]
     );
     if (made[0]) return made[0].id as string;
     const { rows: again } = await db.query("SELECT id FROM shows WHERE sports_league = $1", [tag]);

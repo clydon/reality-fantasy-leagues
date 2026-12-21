@@ -226,3 +226,21 @@ test("a one-game pick missed at kickoff is no pick (rule 2, lane 6 part 19): sai
   assert.equal(matchupWords([live]), "No pick");
   assert.equal(matchupWords([live, { shape: "place", line: "22 squares · digits drawn", chip: "", watcher: "", fact: "" }]), "No pick · 22 squares");
 });
+
+test("Pick a few (lane 6 part 23): your picks by surname, held, then how many were right and whom; a matchup counts each pick", () => {
+  const few = (game, outcomes, more = {}) => ({
+    events: ["bk"], games: [game], asks: true, over: false, players: 3, you: { points: 0, place: null }, seats: [], winners: [], held: none,
+    picks: [["espn:1", "Travis Kelce"], ["espn:2", "James Cook III"], ["espn:3", "Khalil Shakir"]].map(([mine, name], i) => ({ q: "few", answer: "person", event: null, mine, name, outcome: outcomes[i] ?? "waiting" })),
+    ...more,
+  });
+  assert.equal(sportGlance(few(BK, [])).line, "Your picks: Kelce, Cook III, Shakir", "before kickoff: the three, not one of them");
+  assert.equal(sportGlance(few({ ...BK, live: true }, [], { held: () => true })).line, "3 picks · game score hidden");
+  assert.equal(sportGlance(few({ ...BK, live: true }, [])).line, "3 picks · under way");
+  const done = sportGlance(few(finalBK, ["right", "wrong", "wrong"]));
+  assert.deepEqual([done.line, done.chip, done.outcome], ["1 of 3 right · Kelce", "1 of 3", "right"]);
+  assert.equal(sportGlance(few(finalBK, ["right", "wrong", "wrong"], { held: () => true })).line, "3 picks · game score hidden", "held at the final: nothing of it");
+  // Beside a Call it on the same matchup: each of the three counts as a pick, settled or not.
+  const call = { shape: "call", line: "You were right · Chiefs won by 3", chip: "Right", watcher: "", fact: "", outcome: "right" };
+  assert.equal(matchupWords([call, done]), "2 of 4 right");
+  assert.equal(matchupWords([{ ...call, line: "Your pick: Chiefs · under way", outcome: null }, sportGlance(few({ ...BK, live: true }, []))]), "4 picks · under way");
+});

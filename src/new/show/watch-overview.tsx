@@ -1,5 +1,6 @@
 "use client";
 
+import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
@@ -66,7 +67,7 @@ export function useChipChanges(games: Game[], sc: ScoreIt | null) {
   return { fresh: was.fresh, line: was.line };
 }
 
-const num = (x: number) => String(Math.round(x * 10) / 10);
+const num = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 
 /** The chosen chip as kept on this phone per season (a league's id or "calls"); `lensOf` reads it against the chips there are. */
 export function useLens(seasonId: string | null): [string | null, (id: string) => void] {
@@ -93,21 +94,30 @@ function readLens(key: string | null): string | null {
 /** The chosen chip: the kept one while it's still there, else your first game. Nothing ever chooses for you. */
 export const lensOf = (kept: string | null, ids: string[]): string | null => (kept && ids.includes(kept) ? kept : (ids[0] ?? null));
 
+// A game's word for its chip (in a plain module so its cases run: tests/game-name.test.js).
+export { chipWord };
+
+/** The words on a game's chip: its whole name (lane 5, C33: never a first word, "CALLED" or "LONG" said nothing); a game built on one
+ *  matchup or episode ("Riley's draft · Eagles at Jets, Week 12") by its kind as sports' chips say it ("RILEY'S DRAFT", "DRAFT 2",
+ *  "PICK A FEW": chipWord, lane 6 parts 23, 26 and 28), the matchup said once above it, never on each chip. (Release 1's merge.) */
+const chipName = (name: string): string => (name.includes(" · ") ? chipWord(name) : name);
+
 /** The chip's name tag: the game's whole name in condensed caps (lane 5, C33; the main session's decision 3: "chips keep full game
- *  names", never a first word: "CALLED" or "LONG" said nothing). The chip is sized to it, so it never cuts. `square`: the game's
- *  colour before the name. `wrap`: a narrow column (the champion plate's) takes the name on two lines, centred. */
+ *  names", never a first word: "CALLED" or "LONG" said nothing), a matchup's game by its kind (`chipName`). The chip is sized to it,
+ *  so it never cuts. `square`: the game's colour before the name. `wrap`: a narrow column (the champion plate's) takes the name on two
+ *  lines, centred. */
 export function Tag({ id, name, on = false, square = false, wrap = false }: { id: string; name: string; on?: boolean; square?: boolean; wrap?: boolean }) {
   const { color } = gameMark(id, name);
   return (
     <span aria-hidden className="flex min-w-0 max-w-full items-center justify-center gap-1 px-0.5">
       {square && <i className="size-[7px] flex-none rounded-[1px]" style={{ background: color }} />}
-      <span className={`type-caption min-w-0 text-badge ${wrap ? "text-center leading-[1.05]" : "whitespace-nowrap"} ${on ? "text-foreground" : "text-muted-foreground"}`}>{name}</span>
+      <span className={`type-caption min-w-0 text-badge ${wrap ? "text-center leading-[1.05]" : "whitespace-nowrap"} ${on ? "text-foreground" : "text-muted-foreground"}`}>{chipName(name)}</span>
     </span>
   );
 }
 
 /** About how wide a chip is with its whole name (condensed caps at 11 px, about 5.6 px a letter, plus its padding; at least 72 px). */
-const chipWidth = (name: string) => Math.max(72, Math.round(name.length * 5.6 + 28));
+const chipWidth = (name: string) => Math.max(72, Math.round(chipName(name).length * 5.6 + 28));
 
 /**
  * Row 1: your games as chips, one connected strip (a tablist): the game's tag over your place, the chosen one lifted. One game is

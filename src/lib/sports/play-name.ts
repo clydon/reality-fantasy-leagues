@@ -32,7 +32,8 @@ export function playName(g: Nameable, now = Date.now()): string {
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
-  if (/draft/i.test(kind)) return "Build a team";
+  // A draft by its kind as its page titles it ("A draft", "Riley's draft"), never piece 3's "Build a team": two drafts on one game
+  // read as two of the same, and the bell's "joined Build a team" named no game the page has (lane 6 part 28).
   if (/squares/i.test(kind)) return "Squares";
   if (/pick'?em/i.test(kind) && what && /^Every /.test(what)) return what;
   return kind;

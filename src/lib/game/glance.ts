@@ -75,8 +75,9 @@ export const glanceDesignOf = (main: string | null | undefined): GlanceDesign =>
 // ---------- words ----------
 
 /** A number as the page says it (Lane B round 3's pass on every frame): a true minus, and quarter points exact (a halved episode's
- *  cells add up to its total), anything finer to one place. */
-export const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
+ *  cells add up to its total), anything finer to one place; thousands grouped ("1,113.8", as the race says "1,114"). */
+export const num = (n: number) =>
+  (Number.isInteger(n) || Number.isInteger(n * 4) ? n : Math.round(n * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/^-/, "−");
 /** "+2", "−1.5", "0" (a true minus). */
 export const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");
 export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;

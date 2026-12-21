@@ -269,6 +269,10 @@ declare const StateLogic: {
     waits(state: LeagueState): string | null;
     /** Anyone is on a team from the draft. */
     begun(state: LeagueState): boolean;
+    /** Rule 2 for a draft (lane 6 part 22): the kickoff a sport's game whose every move closes at its start shuts its draft at, else null. */
+    shutsAt(state: LeagueState): string | null;
+    /** That kickoff has come: the draft takes no pick (currentTurn reads it over). */
+    shut(state: LeagueState, now?: number): boolean;
   };
   LEAGUE_TYPES: Record<string, LeagueType>;
   SHOWS: Record<string, Show>;

@@ -5,6 +5,8 @@
 //   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)
+//   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
+//   spoilers    Your settings' Sports scores, Straight away tapped to its ask (a viewer holding scores; never saved)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
 //   matchup-S3  the Season league's matchup sheet (whole: its own scroll)  matchup-S3-last  last week's (a played week's lens)
 //   page-S1-lit the Pick'em page, a standings row tapped (its race line lit)
@@ -12,10 +14,14 @@
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
 //   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
-//               (--clock=live: jumped to live instead of watched from kickoff)
-//   show-<key>  a world game's page with its Show the score tapped (the sports reveal: it shows on the account, so shoot it last)
+//               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
+//               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>)
+//   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
+//               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
+//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
+//   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
@@ -74,6 +80,11 @@ async function tap(loc) {
   if (!(await loc.count())) return false;
   return loc.click({ timeout: 4000 }).then(() => true, () => false);
 }
+/** The first of several matches that takes a click (lane 6 part 27: the page's gear has a twin in an inert layer behind it). */
+async function tapAny(loc) {
+  for (let i = 0, n = await loc.count(); i < n; i++) if (await loc.nth(i).click({ timeout: 2500 }).then(() => true, () => false)) return true;
+  return false;
+}
 const firstView = (p) =>
   p.evaluate(() => {
     const out = [];
@@ -104,6 +115,14 @@ const toRace = (p) =>
 const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
 const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
 
+// lineup-<key> (lane 6 part 27): any world game's lineup sheet (its number head says what its numbers are), as `lineup` the Season's.
+async function lineupOf(p, key) {
+  await goto(p, page(key));
+  if (!(await tapAny(p.locator("[data-week-change], [data-matchup-change]")))) return "none";
+  await p.locator("[role=dialog] [data-starter]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  return settle(p, 1200);
+}
+
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
@@ -111,6 +130,12 @@ const STEPS = {
   games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
+  // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab
+  // (lane 6 part 30: the spoiler shield with holding off shows finals not yet seen, and a player's season through them).
+  scores: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-scores-open]").first())) ? settle(p, 2500) : "none") },
+  player: { sheet: true, go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), (await tap(p.locator("[data-player-row]").first())) ? settle(p, 3000) : "none") },
+  // Your settings' Spoilers, Sports scores' "Straight away" tapped to its ask (never its Show them: reads only).
+  spoilers: { go: async (p) => (await goto(p, "/settings"), await p.locator("[data-choice-row=sports-scores]").first().scrollIntoViewIfNeeded().catch(() => {}), (await tap(p.locator("[data-choice=sports-live]").first())) ? settle(p, 1200) : "none") },
   league: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/games`) },
   schedule: { whole: true, go: (p) => goto(p, `/league/${LEAGUE}/schedule`) },
   "page-S1": { whole: true, go: (p) => (page("week") ? goto(p, page("week")) : "none") },
@@ -176,29 +201,45 @@ const STEPS = {
 /** A matchup's watch along (the sports live view), from its matchup screen's Watch. */
 async function watch(p, event) {
   await goto(p, `/league/${LEAGUE}/game/${event}`);
-  if (!(await tap(p.locator("[data-matchup-watch]").first()))) return "none";
+  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final).
+  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first()))) return "none";
   await settle(p, 3000);
   // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else), or
   // with --clock=live jump to live (Show it: the score shown on this phone only for the visit).
   if (arg("clock", "kickoff") === "live") {
-    await tap(p.locator('[data-watch-other="live"]').first());
+    // A held final's other way is Skip to the result (end), a game on's Jump to live.
+    await tap(p.locator('[data-watch-other="live"], [data-watch-other="end"]').first());
     await settle(p, 800);
     await tap(p.locator("[data-watch-show]").first());
+    await settle(p, 1500);
+    // A clock kept from an earlier visit skips Watch from (lane 6 part 26: the view opened behind, from kickoff): the clock's own Skip
+    // to live then, and its ask's Skip to live while the score's hidden.
+    if ((await p.locator('[data-sport-clock="synced"]').count()) > 0 && (await tap(p.locator("[data-sport-sync]").first()))) {
+      await settle(p, 800);
+      await tap(p.locator("[data-sport-live]").first());
+      await settle(p, 500);
+      await tap(p.locator("[data-sport-live-go]").first());
+    }
   } else await tap(p.getByText(/^Watch from kickoff$/i).first());
   await settle(p, 5000);
 }
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
 async function liveOf(p, k, door) {
-  const g = game(k);
-  if (!g?.event) return "none";
-  if ((await watch(p, g.event)) === "none") return "none";
+  // A game on no one matchup (a week's Pick'em) is watched on another's (lane 6 part 29: live-week@callEJ, the week's chip on Eagles
+  // at Jets); a Call it's chip is the matchup's shared "calls" chip.
+  const [key, on] = k.split("@");
+  const g = game(key);
+  const ev = on ? game(on)?.event : g?.event;
+  if (!g || !ev) return "none";
+  if ((await watch(p, ev)) === "none") return "none";
   // Your games' chips come with the matchup's read, after the overview.
-  await p.locator(`[data-wa-chip="${g.leagueId}"]`).first().waitFor({ timeout: 20000 }).catch(() => {});
-  if (!(await tap(p.locator(`[data-wa-chip="${g.leagueId}"]`).first()))) return "none";
+  await p.locator(`[data-wa-chip="${g.leagueId}"], [data-wa-chip="calls"]`).first().waitFor({ timeout: 20000 }).catch(() => {});
+  const id = (await p.locator(`[data-wa-chip="${g.leagueId}"]`).count()) ? g.leagueId : "calls";
+  if (!(await tap(p.locator(`[data-wa-chip="${id}"]`).first()))) return "none";
   await settle(p, 1500);
   if (door) {
-    if (!(await tap(p.locator(`[data-wa-door="${g.leagueId}"]`).first()))) return "none";
+    if (!(await tap(p.locator(`[data-wa-door="${id}"]`).first()))) return "none";
     await settle(p, 2500);
   }
 }
@@ -243,8 +284,16 @@ async function sheetWhole(p, file) {
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score]").first())) ? settle(q, 3000) : "none") }
-              : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask]").first())) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), settle(q, 3000)) : "none") }
+              : v.startsWith("bar-") && game(v.slice(4))
+              ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
+              : v.startsWith("lineup-") && game(v.slice(7))
+              ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
+              : v.startsWith("settings-") && game(v.slice(9))
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
+              : v.startsWith("player-") && game(v.slice(7))
+              ? { sheet: true, go: async (q) => ((await liveOf(q, v.slice(7), false)) === "none" ? "none" : (await tap(q.locator("[data-players-fold] button").first()), await settle(q, 1500), (await tap(q.locator("[data-player-row]").first())) ? settle(q, 3000) : "none")) }
+              : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, "").split("@")[0])
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);
         if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);

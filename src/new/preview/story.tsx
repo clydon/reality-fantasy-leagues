@@ -43,7 +43,7 @@ export interface Preview {
 const WORDS = showWords(null);
 const EP = WORDS.episode;
 const SW = 390, SH = 844; // the shots: the phone's viewport, CSS px
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const byTotal = (t: TableRow[]) => [...t].sort((a, b) => b.total - a.total);
 const names = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0] ?? "");
 const nameOf = (m: Moment) => (m.kind === "after" ? `After ${EP} ${m.episode}` : MOMENT_NAMES[m.kind]);

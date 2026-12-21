@@ -4,7 +4,7 @@ import type { GameView, TableRow } from "../data";
 // Tonight's finished card, the Final tab, the standings, the reveal's end). E3's review: "nothing says how the champion won", and a
 // solo season had nothing to measure against ("1st of 1"). Pure, for the tests.
 
-const num = (n: number) => String(Math.round(n * 10) / 10);
+const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const plural = (n: number, one: string) => `${num(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
 
 /** Each player's running total after each episode, from the game's plays (game-plays.ts rows), 1..through. */

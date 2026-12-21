@@ -389,7 +389,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     const x = res.ready ? res.seen.find((y) => y.r.leagueId === r.leagueId) : null;
     if (!x || x.r.asks || x.r.over) return null;
     if (x.held) return "Hidden";
-    return x.r.you.place != null ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far` : null;
+    return x.r.you.place != null ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${(Math.round(x.r.you.points * 10) / 10).toLocaleString("en-US")} so far` : null;
   };
   const block = (ms: typeof live) =>
     ms
@@ -420,7 +420,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const doneB = today.map((m) => {
     const g = m.g;
     const sc = g ? scores({ id: g.id, at: g.at, state: g.state, final: g.final }) : null;
-    const held = !res.ready ? { when: "Final", unseen: false } : sc && sc.started && !sc.open ? { when: sc.when, unseen: sc.unseen } : null;
+    const held = !res.ready ? { when: "Final" } : sc && sc.started && !sc.open ? { when: sc.when } : null;
     const fin = res.byId.get(m.event) ?? null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">

@@ -5,7 +5,8 @@ import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { moveMoment } from "./air-times";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
-import type { BracketField } from "@/lib/game/sequence/bracket";
+import type { BracketField, BracketStanding } from "@/lib/game/sequence/bracket";
+import Bracket from "@/lib/game/sequence/bracket.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import type { LeagueState } from "@/lib/game/types";
 import type { CallBook } from "@/lib/game/calls";
@@ -203,6 +204,13 @@ export interface QuestionView {
    *  it, each with the round they enter in (a seed with a bye later). Null for any other question, a draw not listed yet, or while
    *  you're behind. */
   draw: { first: number; matches: [QuestionFace, QuestionFace][]; entrants: (QuestionFace & { enters: number })[] } | null;
+  /** Lane 6 part 24 (S8): a bracket once it's locked, how yours stands on the draw as it's been played (sequence/bracket.js
+   *  bracketStanding), with a face for everyone it names; your champion always (your own pick spoils nothing), the standing only once
+   *  you've seen the event (your mark past it: the spoiler shield's Show, or your pace), else `held`. Null for any other question or
+   *  before the lock. */
+  /** A bracket's worth by round: each round worth double the one before ("double", the default), or the same. */
+  rounds?: "double" | "same";
+  bracket?: { champion: QuestionFace | null; held: boolean; standing: BracketStanding | null; faces: Record<string, QuestionFace> } | null;
   /** F3 part 2: why a group question has nothing to pick this episode on a season played in pairs (who is with whom going in
    *  isn't sure, or nobody is in a group): it doesn't count either way. A13: why a trivia round has none (yet). Null otherwise. */
   offWhy: string | null;
@@ -479,6 +487,29 @@ async function drawView(view: LeagueState, state: LeagueState, q: Question, epis
     matches: (field.matches[first] ?? []).map(([a, b]) => [face(a), face(b)] as [QuestionFace, QuestionFace]),
     entrants: Object.entries(field.entrants).map(([id, enters]) => ({ ...face(id), enters })).sort((a, b) => b.enters - a.enters || a.name.localeCompare(b.name)),
   };
+}
+
+/** Lane 6 part 24 (S8): a locked bracket's read (QuestionView.bracket): your champion, and once your mark is past its event, how
+ *  your bracket stands on the draw as played (the kept final's once it's final, else the provider's as it stands: drawNow). */
+async function bracketRead(view: LeagueState, state: LeagueState, q: Question, episode: number, mine: unknown, mark: number, facts: Pick<AnswerFacts, "games" | "playoffs">): Promise<QuestionView["bracket"]> {
+  const of = (q.settle as { of?: string }).of;
+  const answer = mine && typeof mine === "object" && !Array.isArray(mine) ? (mine as Record<string, string[]>) : null;
+  const champ = answer && Array.isArray(answer[1]) && typeof answer[1][0] === "string" ? answer[1][0] : null;
+  const playoffs = of === PLAYOFFS ? (facts.playoffs ?? null) : null;
+  const teams = new Map((playoffs?.listing?.sides ?? []).map((t) => [t.id, t.name]));
+  const face = (id: string): QuestionFace => (playoffs ? { id, name: teams.get(id) ?? "A team", photo: null } : castFace(view, id));
+  const held = mark < episode;
+  const field = !held && of && answer ? await drawNow(state, episode, of, { games: facts.games, playoffs }).catch(() => null) : null;
+  const standing = field ? Bracket.bracketStanding(q as { points?: number; rounds?: "double" | "same" }, field, answer) : null;
+  const ids = new Set<string>(champ ? [champ] : []);
+  for (const r of standing?.rounds ?? []) {
+    for (const m of r.matches) {
+      ids.add(m.a);
+      ids.add(m.b);
+    }
+    for (const p of r.picks) ids.add(p.id);
+  }
+  return { champion: champ ? face(champ) : null, held, standing, faces: Object.fromEntries([...ids].map((id) => [id, face(id)])) };
 }
 
 /** One of your games on a season, by league: 404 when you don't play it. */
@@ -797,6 +828,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
             : null,
       stats: null,
       draw: q.answer === "bracket" && !behind ? await drawView(view, h.state, q, ep || (StateLogic.startEpisode(h.state) ?? 1), facts) : null,
+      ...(q.answer === "bracket" ? { rounds: (q as { rounds?: "double" | "same" }).rounds === "same" ? ("same" as const) : ("double" as const) } : {}),
+      bracket: q.answer === "bracket" && closed ? await bracketRead(view, h.state, q, ep || (StateLogic.startEpisode(h.state) ?? 1), mine, mark, facts) : null,
       offWhy: !behind ? (triviaOff ?? offWhy(q, facts.formatGroups?.get(ep))) : null,
       trivia: round,
       mine,

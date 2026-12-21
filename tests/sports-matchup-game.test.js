@@ -54,9 +54,9 @@ test("before kickoff: no stats, the season's leaders and the predictor's split",
   assert.deepEqual(g.predictor, [39, 61]);
 });
 
-test("surnames keep a two-word surname and drop a suffix", () => {
+test("surnames keep a two-word surname and a suffix, as the page's castName does (lane 6 part 26)", () => {
   assert.equal(M.surname("Amon-Ra St. Brown"), "St. Brown");
-  assert.equal(M.surname("Kenneth Walker III"), "Walker");
+  assert.equal(M.surname("Kenneth Walker III"), "Walker III");
   assert.equal(M.surname("Saquon Barkley"), "Barkley");
 });
 

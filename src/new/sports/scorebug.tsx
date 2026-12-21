@@ -129,9 +129,9 @@ export function Scorebug({
   }, [known, live, s.open, s.recording, g.id]);
   const situation = on && on.status === "in" ? on : null;
   const final = bucket === "final";
-  // A final shows its score once you've chosen (Show the score, or seen it live), or straight away on a sports page; a hidden game
-  // never.
-  const scored = (live || (final && (finalsOpen || shownNow.has(g.id)))) && s.open && !s.recording;
+  // A final shows its score once you've chosen (Show the score, or seen it live), straight away on a sports page, and straight away
+  // for anyone not holding scores (the user, 2026-12-20: "yes, show finished games too when holding is off"); a hidden game never.
+  const scored = (live || (final && (finalsOpen || !hide || shownNow.has(g.id)))) && s.open && !s.recording;
   const ask = !pending && (bucket === "started" || (final && !scored));
   const scoreOf = (i: number) => (situation ? String(situation.scores[g.sides[i].id] ?? g.sides[i].score ?? 0) : (g.sides[i].score ?? "0"));
   const nums = scored ? [Number(scoreOf(0)), Number(scoreOf(1))] : null;

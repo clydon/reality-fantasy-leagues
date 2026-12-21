@@ -10,6 +10,7 @@ import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
+import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -27,7 +28,18 @@ export type Holding = { id: string; name: string; role: string | null; number: s
 
 /** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
-type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean };
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null };
+
+/** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
+ *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
+export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null }[] };
+
+/** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
+export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
+  if (!n || !n.mine.length) return null;
+  const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
+  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null }; }) };
+}
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
  *  counts the season's (it is that game), a longer one that week's lines (statWeeksOf: who counted, who just missed). */
@@ -61,8 +73,10 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
-    const lead = held ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held };
+    // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
+    const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
+    const lead = held || none ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v) };
   });
 }
 
@@ -92,6 +106,18 @@ export type Answer = {
   aria: string;
   /** What a tap opens: the plays, or the stats (a leader's numbers). */
   opens: "plays" | "stats";
+  /** A person's place among the game's lines at your moment (1: the most), once they've any of it; absent otherwise. */
+  rank?: number;
+  /** A person's surname and number apart (the label has them as one: "Kelce #87"). */
+  person?: { name: string; number: string | null };
+  /** What it answers, for the door's card where the chip's label alone doesn't say ("Total points", "Most passing yards"). */
+  about?: string;
+  /** A total's progress toward its line at your moment (the door's bar: lane 6 part 29, live-line's expander); an Under's is the room
+   *  it has left (lane 6 part 30). */
+  toward?: { now: number; line: number; under?: boolean };
+  /** The chip's words where the row's kicker already says the rest (lane 6 part 30: a side to win is its team, "BUF", never cut to
+   *  "BUF to …" at five calls); the door's card keeps the label whole. */
+  chip?: string;
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -113,7 +139,7 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
   const d = (at.score[side.id] ?? 0) - (other ? (at.score[other.id] ?? 0) : 0);
   const state = at.over && d !== 0 ? (d > 0 ? "right" : "wrong") : null;
   const second = at.started ? lead(d) : null;
-  return { key, label: `${side.abbr ?? side.short} to win`, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
+  return { key, label: `${side.abbr ?? side.short} to win`, chip: side.abbr ?? side.short, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
 }
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
@@ -122,7 +148,7 @@ function totalAnswer(key: string, answer: string, line: number, at: AtMoment): A
   const over = answer === "over";
   const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
-  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
@@ -147,9 +173,16 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  const name = x?.label ?? "";
-  const label = x?.jersey ? `${name} #${x.jersey}` : name;
-  const stat = a.make.stat;
+  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at);
+}
+
+/** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
+ *  where it ranks among everyone's lines ("88 yds · 1st"); right or wrong once it's over at your moment, by the engine's verdict where
+ *  there is one (`verdict`: who was right), else the lines. Nothing read at your moment: no second line, never "0 yds". */
+function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
+  const name = x.name;
+  const label = x.jersey ? `${name} #${x.jersey}` : name;
+  const value = x.value;
   const unit = /YDS$/.test(stat) ? "yds" : "";
   const id = value.replace(/^[a-z]+:/, "");
   const v = at.lines[id]?.[stat] ?? 0;
@@ -159,10 +192,10 @@ function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): 
   const tied = all.filter((n) => n === v).length > 1;
   // No stat line read at your moment at all (the plays you've reached carry none): unknown, never "0 yds".
   const read = Object.keys(at.lines).length > 0;
-  const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : null;
-  const verdict = a.game?.result?.right ?? null;
+  // Before it begins, or nothing read at your moment: who they are ("WR · PHI") where that's known, so a face still says who it is.
+  const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : who;
   const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
-  return { key, label, second, state, mark: { photo: x?.photo ?? null, name }, opens: "stats", aria: `${a.ask.replace(/\?$/, "")}: ${name}${x?.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label, second, state, mark: { photo: x.photo, name }, opens: "stats", about: ask.replace(/\?$/, ""), rank: at.started && read && v > 0 ? rank : undefined, person: { name, number: x.jersey }, aria: `${ask.replace(/\?$/, "")}: ${name}${x.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** Your answers in a game on this matchup: its pick of who wins, where it asks (a week's Pick'em, a pick). */
@@ -192,6 +225,36 @@ export function teamAnswers(g: Game, at: AtMoment): Answer[] {
     });
 }
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Your picks in a game asking you to name players a stat settles (Pick a few), a chip each: face, surname and number, their stat so
+ *  far at your moment and its rank among the game's lines ("88 yds · 1st"), ticked once right and faded once not (the leaders' chips:
+ *  personAnswer). Read at your moment, so behind live they're your moment's, never the live game's; before a line's read, who they
+ *  are ("WR · PHI"). */
+export function namedAnswers(g: { leagueId: string; named: Named | null }, at: AtMoment): Answer[] {
+  const n = g.named;
+  if (!n) return [];
+  return n.mine.map((p) => {
+    const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+    const side = at.sides.find((x) => x.name === p.team);
+    const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+    return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
+  });
+}
+
+/** How your picks stand at your moment, for the row's kicker and the door's folded line: settled, how many were right ("2 of 3
+ *  right"); else one leading ("Kelce leads"), several ("2 of yours lead"), or the best placed ("Best: Wilson, 2nd"); read but none on
+ *  the board yet, "Your 3 picks · nothing yet". Null before it begins (nothing read at your moment). */
+export function namedWords(answers: Answer[]): string | null {
+  if (!answers.length) return null;
+  if (answers.every((a) => a.state)) return `${answers.filter((a) => a.state === "right").length} of ${answers.length} right`;
+  const placed = answers.filter((a) => a.rank != null).sort((x, y) => x.rank! - y.rank!);
+  if (!placed.length) return answers.some((a) => a.second && /\d/.test(a.second)) ? `Your ${answers.length} picks · nothing yet` : null;
+  const name = (a: Answer) => a.person?.name ?? a.label;
+  const leads = placed.filter((a) => a.rank === 1);
+  if (leads.length === 1) return `${name(leads[0])} leads`;
+  if (leads.length > 1) return `${leads.length} of yours lead`;
+  return `Best: ${name(placed[0])}, ${ord(placed[0].rank!)}`;
+}
 
 /** Your calls on this game: the couch's Call it (or a rivalry's side), then each question on it you answered (the total, a part, a
  *  leader), in the matchup screen's order. */
@@ -223,21 +286,33 @@ export function pickedSides(model: MatchupModel): Set<string> {
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
  *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
 export function gameKicker(g: Game): string {
-  if (g.held) return "The table waits for your moment";
+  // A label, not a sentence in caps (lane 6 part 26's critique: "THE TABLE WAITS FOR YOUR MOMENT").
+  if (g.held) return "Table hidden";
+  if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
   const gap = gapWords(g) || g.lead?.fact || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
+  // A player's surname and number stay together (athlete-last-name-number; the main session on part 28: "Taylor #" lost its number
+  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number. A chip of a team or a
+  // line keeps its whole words (lane 6 part 30: "BUF to …" and "BUF 1s…" at five calls): only a person's gives way; the rest scroll.
+  const label = a.chip ?? a.label;
+  const num = / (#\S+)$/.exec(label);
+  const name = num ? label.slice(0, num.index) : label;
+  const gives = !!a.person;
   return (
-    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 min-w-[104px] max-w-[150px] flex-none items-center gap-1.5 pr-1 text-left ${a.state === "wrong" ? "opacity-55" : ""}`}>
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 max-w-[150px] items-center gap-1 text-left ${gives ? "min-w-[84px] shrink" : "flex-none"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
-        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-7" />
+        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
-        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-7 flex-none rounded-full bg-secondary text-[12px]" />
+        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="block truncate text-[12.5px] font-semibold">{a.label}</b>
+        <b className="flex min-w-0 text-[12.5px] font-semibold">
+          <span className="truncate">{name}</span>
+          {num && <span className="flex-none whitespace-pre">{` ${num[1]}`}</span>}
+        </b>
         {(a.second || a.state === "right") && (
           <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
             {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
@@ -272,7 +347,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         <small className="type-label block truncate text-muted-foreground">{kicker}</small>
         {items.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-1.5 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {items}
           </div>
         )}

@@ -105,9 +105,10 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           <SportRowMarks league={league} leagueIds={m.ids} fallback={<ShowArt seasonId={`home-s-${m.event}`} artUrl={art} name={m.title ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-row font-semibold">{m.title}</b>
-            <small className={`block truncate text-detail ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
+            <small className={`line-clamp-2 text-detail leading-snug ${/hidden$/.test(m.words) ? "text-muted-foreground" : "text-foreground"}`}>
               {m.live && ON_WORDS.test(m.words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
-              {/* Held, Show score beside it says so: the line keeps its room for the picks. */}
+              {/* Held, Show score beside it says so: the line keeps its room for the picks. Two lines before a cut (lane 6 part 26: "126.9
+                  points ahe…" beside Show). */}
               {m.held ? m.words.replace(/ · game score hidden$/, "") : m.words}
             </small>
           </span>
@@ -124,7 +125,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           : x.r.over
             ? (placeWords(x.r) ?? "Over")
             : x.r.you.place != null
-              ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far`
+              ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${(Math.round(x.r.you.points * 10) / 10).toLocaleString("en-US")} so far`
               : "On now · nothing scored yet";
         const won = gl ? gl.outcome === "right" || (gl.chip === "Won") : !x.held && x.r.over && x.r.winners.some((w) => w.you) && !x.r.level;
         return (
@@ -137,7 +138,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
             <SportRowMarks league={league} leagueIds={[x.r.leagueId]} fallback={<ShowArt seasonId={`home-s-${x.r.leagueId}`} artUrl={art} name={x.name ?? ""} bare className="size-11 flex-none rounded-[3px]" />} />
             <span className="min-w-0 flex-1">
               <b className="block truncate text-row font-semibold">{x.name}</b>
-              <small className={`block truncate text-detail ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
+              <small className={`line-clamp-2 text-detail leading-snug ${won ? "font-semibold text-good" : x.held ? "text-muted-foreground" : "text-foreground"}`}>
                 {!x.r.over && !x.held && ON_WORDS.test(words) && <i aria-hidden className="mr-1.5 inline-block size-[7px] rounded-full bg-live align-middle" />}
                 {words}
               </small>
