@@ -1611,13 +1611,15 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     // Roto (lane 6 part 41): its roto points, never a bare total ("22 roto points").
     const roto = cats?.by === "roto" ? rotoMine(g) : null;
     // Head to head by points (lane 6 part 47): the matchup ("Playing Ann · The championship"), never the season's points.
-    const h2h = !hold && !cats && g.matchups && !g.over ? matchLead(matchNow(g, g.table)) : null;
+    // Held (lane 6 part 48): its matchup and season through your mark are yours ("Out of the playoffs"), the week's points aren't.
+    const h2h = !g.categories && g.matchups && !g.over ? matchLead(matchNow(g, g.table, hold)) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
       fact: tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
-      place: you && !hold && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
+      // Head to head's place is its record through your mark, so it stands held too (lane 6 part 48).
+      place: you && (!hold || h2h) && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1655,7 +1657,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 </div>
               </div>
             ) : h2h && you ? (
-              <MatchHere g={g} />
+              <MatchHere g={g} held={hold} />
             ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
@@ -1765,8 +1767,8 @@ function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<type
 /** A head to head season's card in the door (lane 6 part 47, S3): your place and record, then this week's matchup under its round
  *  ("The championship"), each side's points as it's played; out of the playoffs, who plays for it; the table by record, never the
  *  season's points (a Season league's door listed "Ann 531.1 · You 449.1" while Bo led the title game). */
-function MatchHere({ g }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number] }) {
-  const m = matchNow(g, g.table);
+function MatchHere({ g, held = false }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; held?: boolean }) {
+  const m = matchNow(g, g.table, held);
   const me = g.table.find((r) => r.you);
   const mv = g.matchups;
   if (!me || !mv) return null;
@@ -1801,6 +1803,8 @@ function MatchHere({ g }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[nu
               </li>
             ))}
           </ol>
+          {/* Held, the two sides by record, and when the week's points come (lane 6 part 48). */}
+          {held && <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">Points show when your clock reaches the final.</p>}
         </>
       ) : null}
       <p className="mt-3 type-label text-muted-foreground">The season</p>

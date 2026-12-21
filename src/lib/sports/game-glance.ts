@@ -88,11 +88,13 @@ export function matchLead(m: GlanceMatch): LeadWords {
   return { ...words, line, fact: line };
 }
 
-/** Head to head by points as the seat stands (lane 6 part 47): its view's matchup for the glance (results.ts, watch-yours.tsx). */
-export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">, table: GameView["table"]): GlanceMatch {
+/** Head to head by points as the seat stands (lane 6 part 47): its view's matchup for the glance (results.ts, watch-yours.tsx).
+ *  `held` (lane 6 part 48: a seat holding this week's scores, or behind live on its own clock): the matchup and the season through
+ *  its mark, which are its own ("Out of the playoffs", the round, each side's record), never the week's points so far. */
+export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">, table: GameView["table"], held = false): GlanceMatch {
   const name = (id: string) => table.find((r) => r.playerId === id)?.name ?? null;
   const match = matchOf(g.matchups, g.playerId ?? null, name);
-  const lv = g.weekLive && g.matchups?.next && g.weekLive.episode === g.matchups.next.episode ? g.weekLive : null;
+  const lv = !held && g.weekLive && g.matchups?.next && g.weekLive.episode === g.matchups.next.episode ? g.weekLive : null;
   return {
     match,
     live: lv ? { you: lv.you, them: lv.them ?? 0 } : null,

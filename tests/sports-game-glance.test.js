@@ -375,3 +375,23 @@ test("head to head by points (lane 6 part 47): the matchup, never a points race;
   // Over: who won the season, as before.
   assert.doesNotMatch(sportGlance({ ...live, over: true }).line, /up 1\.9/);
 });
+
+test("head to head held (lane 6 part 48): the matchup and season through your mark stand, the week's points so far never show", () => {
+  const { matchNow, matchLead } = jiti("../src/lib/sports/game-glance.ts");
+  const table = [
+    { playerId: "ann", name: "Ann", place: 1, record: { wins: 2, losses: 1, ties: 0 } },
+    { playerId: "bo", name: "Bo", place: 2, record: { wins: 2, losses: 1, ties: 0 } },
+    { playerId: "cy", name: "Cy", place: 3, record: { wins: 0, losses: 3, ties: 0 }, you: true },
+  ];
+  const po = { rounds: 1, seeds: ["ann", "bo"], champion: null };
+  // Cy, out of the title game, holding the week: out of the playoffs is his (settled by weeks he's seen).
+  const cy = { playerId: "cy", matchups: { playoffs: po, next: null, last: { result: "loss", opponent: "bo", points: 90, against: 101, episode: 3, round: null } }, weekLive: null };
+  assert.match(matchLead(matchNow(cy, table, true)).fact, /out of the playoffs/i);
+  // Bo, in it and holding: the championship and Ann, never "up 1.9 on Ann".
+  const bo = { playerId: "bo", matchups: { playoffs: po, next: { episode: 4, opponent: "ann", round: 1 }, last: null }, weekLive: { episode: 4, you: 52.4, them: 50.5 } };
+  const t = table.map((r) => ({ ...r, you: r.playerId === "bo" }));
+  assert.equal(matchNow(bo, t, true).live, null);
+  assert.doesNotMatch(matchLead(matchNow(bo, t, true)).fact, /up|down|level/);
+  // Shown, the week as it's played.
+  assert.match(matchLead(matchNow(bo, t)).fact, /up 1\.9 on Ann/);
+});
