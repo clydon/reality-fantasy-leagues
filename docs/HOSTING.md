@@ -1134,6 +1134,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 4:36 PM ET, released on the user's word (41086fc6, gys-41086fc6-x64, migration 0490): release 1.4** ("yes, release 1.4"). docs/RELEASE-1.4.md has what changed:
+  - every AI ask leaves one row in `ai_usage` (sizes, counts, seconds and an estimated cost, never the text), one insert an ask;
+  - the desk's Find › AI use reads it (site admin only);
+  - nothing else changes for anyone.
+  - Hosting: one more table, small (a few rows an episode). The bot still runs on subscriptions, so no new spend. After the start: /welcome 200 in 1.46 s, 190 MB, 614 MB free, 18 cards warmed in 11.2 s, 0 failed. The last hour's 3 app errors were a scanner's malformed server-action ids, before the release.
 - **2026-12-21 12:25 PM ET, released on the user's word (e81752ad, gys-e81752ad-x64, no migration): release 1.3** ("yes, release 1.3"). docs/RELEASE-1.3.md has what changed:
   - no face ever guesses on first paint (a quiet placeholder in the person's colour until their choice is known);
   - default faces are Microsoft's Fluent Emoji Flat animals (MIT, bundled with the licence), each once in the picker and unique on a couch; computer players wear the robot;
