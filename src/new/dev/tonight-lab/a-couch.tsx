@@ -5,14 +5,9 @@
 // each person's face standing on the episode they're up to (the signature: the couch as a course over the season's terrain). Then
 // what's yours to do, then the last episode as the couch had it (their words, their GIFs) before what happened in it.
 import { useLayoutEffect, useRef, useState } from "react";
-import { MessageCircle } from "lucide-react";
 import { m } from "@/components/motion";
-import { useCouchChat } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
-import { NavLink } from "../../nav";
-import { paths } from "../../routes";
-import { EpisodeGifStrip, showLabel } from "../../show/react";
 import { EpisodeExtras } from "../../show/night";
 import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import type { ShowData } from "../../screens/show-space";
@@ -222,43 +217,9 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
 
 /** The last episode as the couch had it: their newest words about it (never past your mark: the chat folds what isn't yours yet),
  *  the GIFs, and the door into the talk. */
-export function LastOnTheCouch({ show, lab }: { show: ShowData; lab: Lab }) {
-  const seasonId = show.header!.seasonId;
-  const couchId = show.couch?.id ?? null;
-  const me = useMe();
-  const chat = useCouchChat(seasonId, couchId, null);
-  const n = lab.last!.number;
-  const lines = (chat.data && "messages" in chat.data ? chat.data.messages : []).filter((m) => m.type === "message" && m.text && !m.folded).slice(-3);
-  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
-  return (
-    <section className="mt-7 px-4">
-      <Head aside={lab.stage === "after" ? "Last night" : lab.stage === "complete" ? "The finale" : undefined}>{`Episode ${n} on the couch`}</Head>
-      {!lines.length && <p className="mt-2 type-small text-muted-foreground">{show.solo ? "Just you on this one so far." : "Nobody's said anything about it yet."}</p>}
-      {lines.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2">
-          {lines.map((m) => (
-            <li key={m.id} className="flex items-start gap-2.5">
-              {m.userId && <Avatar id={m.userId} name={m.name} size={28} />}
-              <span className="min-w-0 rounded-[3px] bg-card px-3 py-2">
-                <b className="block text-detail font-semibold text-muted-foreground">{m.userId === me.id ? "You" : first(m.name)}</b>
-                <span className="block type-body leading-snug">{m.text}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-3">
-        <EpisodeGifStrip target={target} ep={show.words.ep} />
-      </div>
-      {!show.solo && (
-        <NavLink href={paths.show(seasonId, "chat")} className="nd-press mt-3 flex h-12 items-center justify-center gap-2 rounded-[4px] font-bold outline-1 -outline-offset-1 outline-edge">
-          <MessageCircle className="size-[18px]" aria-hidden />
-          Talk about Episode {n}
-        </NavLink>
-      )}
-    </section>
-  );
-}
+// Episode N on the couch moved to the real Tonight (show/tonight/couch.tsx): direction A draws the same.
+import { OnTheCouch as LastOnTheCouch } from "../../show/tonight/couch";
+export { LastOnTheCouch };
 
 /** The season's end: the winner, crowned, on the couch's own page. */
 function Crowned({ lab, open }: { lab: Lab; open: (name: string) => void }) {

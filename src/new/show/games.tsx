@@ -37,7 +37,8 @@ import { nextWeek, signed } from "./lineup-sheet";
 import { opensSheet, useGameDrill } from "./game-sheets";
 import { oneGame } from "./this-week";
 import { LaunchRow, WhatsOn } from "./whats-on";
-import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
+import { countedYet, CouchGames, latestSeen, lengthOf, lineFor, YourNight, yourLine } from "./night";
+import { OwnPacePlates } from "./pace-plate";
 import { nightRowOf } from "@/lib/game/night-rows";
 
 // Games (the mock's show.js tabStandings, gamestab.js, rulebook.js rbHowRow): the way into games since 2026-11-21
@@ -175,8 +176,13 @@ function YourGamesHere({ show }: { show: ShowData }) {
   const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
   const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
   const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
+  // What left a show's Tonight for Games with A 2.0 (docs/design-round/tonight-a2/body-shape.md), until part 3 folds each into its
+  // game's card: the own-pace plates first (a draft, a team, the finish), and the night's boards under the list. The next episode's
+  // quick games and the couch's to join are WhatsOn's already. A sport's stay on its Tonight.
+  const fromTonight = show.header?.show.kind !== "sport";
   return (
     <LookProvider look={look}>
+      {fromTonight && playing && <OwnPacePlates show={show} />}
       {launcher ? (
         show.play || !playing ? (
           <WhatsOn
@@ -204,6 +210,12 @@ function YourGamesHere({ show }: { show: ShowData }) {
         )
       ) : (
         <PlayIt show={show} />
+      )}
+      {fromTonight && (
+        <>
+          <YourNight show={show} open={people.open} />
+          <CouchGames show={show} open={people.open} />
+        </>
       )}
       {/* On your own (step 9 part 3): the season's public pool and your practice couch, when you're solo. */}
       {show.solo && <SoloGames show={show} />}

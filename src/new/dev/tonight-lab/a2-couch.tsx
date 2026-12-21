@@ -5,16 +5,13 @@
 // this A's season strip (now zoomed in and swiped, 11:50), recap cards that say who went out with the box score one tap down, the
 // couch's talk, trivia always on, B's roster and Gone (small greyed faces) and Best on the night, B's final order at the end, and the
 // season's stats with whole names. Dev only (the lab).
-import { useSeasonStats } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "../../show/tonight/data";
-import { Due, Head, WatchRow } from "../../show/tonight/parts";
-import { LastOnTheCouch } from "./a-couch";
+import { Due, WatchRow } from "../../show/tonight/parts";
 import { EpisodeFocus } from "../../show/tonight/strip";
-import { A2Pager } from "../../show/tonight/pager";
-import { BestOnTheNight, FinalOrder, Roster, StatsBoard, Trivia } from "../../show/tonight/sections";
+import { TonightBody } from "../../show/tonight/body";
 import { TonightHeader } from "../../show/tonight/header";
 import { answerOf as answerWords } from "../../show/tonight/words";
 
@@ -22,9 +19,7 @@ import { answerOf as answerWords } from "../../show/tonight/words";
 export const answerOf = (lab: Lab, now: number) => answerWords({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next }, now);
 
 export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
-  const seasonId = show.header!.seasonId;
   const nav = useNav();
-  const stats = useSeasonStats(seasonId, show.couch?.id ?? null, null, show.known);
   const complete = lab.stage === "complete";
   const night = lab.next?.at ? new Date(lab.next.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "") : null;
   return (
@@ -41,20 +36,8 @@ export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab;
           <WatchRow n={lab.next.n} sub={lab.next.live ? "On now, with the couch" : night ? `Opens at ${night}, with the couch` : "Opens at airtime"} />
         </div>
       )}
-      {complete && <FinalOrder lab={lab} open={open} seasonId={seasonId} />}
-      {lab.last && (
-        <section className="mt-8">
-          <Head className="px-4" aside={lab.seen.length > 1 ? `${lab.seen.length} episodes · swipe back` : undefined}>
-            Last time
-          </Head>
-          <A2Pager lab={lab} open={open} className="mt-3" />
-        </section>
-      )}
-      {lab.last && <LastOnTheCouch show={show} lab={lab} />}
-      <Trivia show={show} lab={lab} />
-      {!complete && <Roster show={show} lab={lab} open={open} />}
-      {lab.last && <BestOnTheNight lab={lab} open={open} />}
-      <StatsBoard d={stats.data ?? null} lab={lab} open={open} complete={complete} />
+      {/* The real Tonight's body (show/tonight/body.tsx), without the route's plates and asks. */}
+      <TonightBody show={show} lab={lab} open={open} />
     </EpisodeFocus>
   );
 }

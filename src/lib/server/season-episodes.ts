@@ -197,6 +197,8 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
   const schedule = schedules.get(seasonId);
   const airAt = (n: number) => schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
   const finalAt = finalAtOf(schedule);
+  // Its title from the listings: only on an episode you've seen (a title can give one away), so Tonight's recap cards can say it.
+  const titleOf = (n: number) => schedule?.episodes.find((e) => e.number === n)?.title ?? null;
   const now = Date.now();
   const finished = (n: number) => {
     const ep = schedule?.episodes.find((e) => e.number === n);
@@ -234,7 +236,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
 
   // An episode you've seen carries its write-up too (Tonight's Last time, the episode's page: docs/design-round/tonight-writeup-spec.md),
   // not only a show's with no results: a competition's says how the vote went, which its Out plate can't.
-  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
+  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, title: titleOf(ep.number), summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
   // A show you only watch (step 10): every episode that's aired is listed, with results or not, seen by you or not yet.
   if (!here.length) {
     for (const e of schedule?.episodes ?? []) {

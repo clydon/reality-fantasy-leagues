@@ -625,16 +625,17 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
  * named). Trivia: once you've played this week's round, each question, its answer and who got it right (never anyone's wrong
  * answer); before, only the way to play it, so nothing's spoiled. Nothing when nobody played either.
  */
-export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
+/** `part="bingo"`: only the night's bingo (Tonight A 2.0 draws trivia as its own plate: show/tonight/sections.tsx Trivia). */
+export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; part?: "bingo" }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const seasonId = show.header?.seasonId ?? null;
   const couchId = show.couch?.id ?? null;
   const on = !!seasonId && n > 0 && !show.readOnly;
   const bingo = useEpisodeBingo(seasonId, couchId, n, on);
-  const trivia = useTrivia(seasonId, show.solo ? null : couchId, on);
+  const trivia = useTrivia(seasonId, show.solo ? null : couchId, on && part !== "bingo");
   const b = bingo.data;
-  const t = trivia.data;
+  const t = part === "bingo" ? undefined : trivia.data;
   const cards = (b?.people ?? []).filter((p) => p.ticked > 0);
   // Who got bingo: a line that counts, or one still settling (a square waiting on the couch's say), as the closed row's "first" counts.
   const lines = cards.filter((p) => p.lines > 0 || p.waiting > 0);

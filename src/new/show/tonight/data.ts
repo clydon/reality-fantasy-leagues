@@ -35,7 +35,7 @@ export interface Lab {
   watcher: boolean;
   /** The episode you've seen through (0 before the premiere). */
   mark: number;
-  /** Seen episodes' titles from the listings (the lab's page reads them; only those up to your mark are kept). */
+  /** Seen episodes' titles from the listings (the episodes read's, or the lab's page's; only those up to your mark are kept). */
   titles: Record<number, string>;
   /** Each seen episode's moments, from the season's stats (what the results recorded, by the rulebook's names): the rarest first,
    *  so a show with nobody leaving (Below Deck) still has its night's story. Never past your mark (the stats read stops there). */
@@ -85,7 +85,8 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   // A season whose length isn't listed (Below Deck 13) runs at least to the next episode.
   const total = h?.episodeCount ?? Math.max(show.latestAired, show.upNext?.number ?? 0);
   const eps = show.episodes?.episodes ?? [];
-  const seen = eps.filter((e) => e.status === "seen").sort((a, b) => a.number - b.number);
+  // Every episode you've seen: with results ("seen"), or aired and watched on a show nobody plays yet (its write-up and its ask).
+  const seen = eps.filter((e) => e.status === "seen" || (e.status === "aired" && e.watched)).sort((a, b) => a.number - b.number);
   const n = latestSeen(show);
   const last = (n && seen.find((e) => e.number === n)) || seen[seen.length - 1] || null;
   // A tribe's colour, from any face that carries it (a watcher's cast has the names only).
@@ -123,7 +124,8 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     finals,
     watcher: games.length === 0,
     mark: n ?? 0,
-    titles: Object.fromEntries(Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))),
+    // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
+    titles: Object.fromEntries([...seen.flatMap((e) => (e.title ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
     moments: momentsOf(extra.book ?? null, n ?? 0),
     short: calledBy(extra.book?.cast ?? extra.stats ?? [], seen),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),

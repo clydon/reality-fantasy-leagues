@@ -9,6 +9,7 @@
 //   probe    <stage>.json: what moved while the clip played (inline style properties and WAAPI/CSS animations), console errors
 //   route    with --route (PLAN-tonight-a2.md part 1, build to the mock): the real Tonight (/show/<id>) beside the lab's approved frame, each
 //            at 390x844 and 390x667: <name>-route-first.png, -route-first-667.png, -lab-first.png, -lab-first-667.png, -route-whole.png;
+//            -route-box.png and -route-trivia.png (part 2: the last card's box score and trivia's answers, opened);
 //            the route's frames go to --out (default .ui-atlas/ti/a2-route), and prints what the first view holds above the tab bar
 // Frames for review go in <out>/frames. Needs the app at BASE with its fake clock (fake-clock.cjs); the browser's clock is set from
 // the same file. Reads only (the swipes are the rails' own scroll; the taps open nothing that writes). zt people only; the clips carry
@@ -220,13 +221,21 @@ async function route() {
     await shot(`route-first${tag}`);
     console.log(`[a2-film] ${NAME} route ${W}x${h}:`, JSON.stringify(await holds()));
     if (h === 844) {
-      const full = await page.evaluate(() => {
-        document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none"));
-        return document.documentElement.scrollHeight;
-      });
-      await page.setViewportSize({ width: W, height: Math.min(full, 12000) });
-      await page.waitForTimeout(900);
-      await shot("route-whole");
+      // The whole page at the phone's own height (a viewport the page's height would stretch the art band, sized by the screen),
+      // the tab bar hidden; then the opened lists (part 2): the last card's box score and trivia's answers, each as its section.
+      await page.evaluate(() => document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none")));
+      await page.screenshot({ path: path.join(OUT, `${NAME}-route-whole.png`), fullPage: true });
+      const opened = async (toggle, section, s) => {
+        const t = page.locator(toggle).last();
+        if (!(await t.count())) return console.log(`[a2-film] ${NAME}: no ${s} to open`);
+        await t.scrollIntoViewIfNeeded();
+        await t.click();
+        await page.waitForTimeout(700);
+        await page.locator(section).last().screenshot({ path: path.join(OUT, `${NAME}-route-${s}.png`) });
+      };
+      await opened("[data-recap-pager] article button:has-text('Box score')", "[data-a2-last-time]", "box");
+      await opened("[data-trivia-answers]", "[data-a2-trivia]", "trivia");
+      await page.evaluate(() => document.querySelectorAll("nav").forEach((n) => (n.style.display = "")));
     }
     await go(lab("look=settled"), "[data-lab]", h);
     await shot(`lab-first${tag}`);

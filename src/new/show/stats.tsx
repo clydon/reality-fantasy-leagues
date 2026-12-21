@@ -86,7 +86,7 @@ export function StatRows({ d, statKey, max = 3, onCast }: { d: SeasonStats; stat
  * episode (cast-stats.ts featured: a stat with one clear leader that moved in it), so it's part of what happened last time, for
  * everyone who follows the show. A plate: the leader's face, the stat, how many; it opens the stats page at that stat.
  */
-export function StatOfTheWeek({ seasonId, show }: { seasonId: string; show: ShowData }) {
+export function StatOfTheWeek({ seasonId, show, className = "" }: { seasonId: string; show: ShowData; className?: string }) {
   const { data: d } = useSeasonStats(seasonId, show.couch?.id ?? null);
   const page = useStatsPage();
   if (!d || !d.through || !d.featured.length) return null;
@@ -94,7 +94,7 @@ export function StatOfTheWeek({ seasonId, show }: { seasonId: string; show: Show
   const top = statBoard(d, lead.key)[0];
   if (!top) return null;
   return (
-        <button type="button" data-stat-week={lead.key} onClick={() => page.openAt(lead.key)} className="nd-press flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground">
+        <button type="button" data-stat-week={lead.key} onClick={() => page.openAt(lead.key)} className={`nd-press flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground ${className}`}>
           <Face src={top.c.photo} name={top.c.first} className="size-14 flex-none rounded-[3px]" />
           <span className="min-w-0">
             <span className="type-kicker inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">

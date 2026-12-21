@@ -46,6 +46,8 @@ import { openStartGame } from "../couch/start-game";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
+import { useTonightLab } from "./tonight/header";
+import { TonightBody } from "./tonight/body";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -59,6 +61,70 @@ import { ExitTag } from "./exit-tag";
 // a streaming season's drop, and a show you don't follow's Add to my shows.
 
 export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  // A sport's Tonight keeps its own design (docs/PLAN-tonight-a2.md: unchanged); a show's is A 2.0's.
+  return show.header?.show.kind === "sport" ? <SportTonight seasonId={seasonId} show={show} /> : <ShowTonight seasonId={seasonId} show={show} />;
+}
+
+/**
+ * A show's Tonight under A 2.0's first view (docs/PLAN-tonight-a2.md part 2; the order: docs/design-round/tonight-a2/body-shape.md).
+ * First what's yours to act on this week, today's plates as they were: a streaming drop, Add to my shows, waivers, swap windows,
+ * catching up, the reminder, the live bingo row, the next episode's plans, the final stretch. Then the body (show/tonight/body.tsx):
+ * the final order once it's over, Last time with the wait for results at its head and Fill it in and the couch's calls under it, the
+ * couch's talk, trivia, the roster and Gone, Best on the night, the stats; then Play it for a watcher. The game boards (Your night, the
+ * couch's games, the own-pace plates, the next episode's quick games) are the Games tab's now.
+ */
+function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  const playing = show.games.some((g) => g.yourRole);
+  const [catchUp, setCatchUp] = useState<GameView | null>(null);
+  const drill = useGameDrill(show);
+  const sit = useStartSituation(show);
+  const lab = useTonightLab(show);
+  const seen = latestSeen(show);
+  const open = (name: string) => drill.open({ kind: "cast", name });
+  const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  return (
+    <>
+      <BingoLink show={show} />
+      <DropPlate show={show} />
+      {!playing && <Following show={show} />}
+      {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
+      {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
+      {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
+      <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />
+      {playing && <RemindRow seasonId={seasonId} show={show} />}
+      <OnTonight show={show} />
+      <NextEpisode seasonId={seasonId} show={show} sit={sit} games={false} />
+      <FinalStretch show={show} />
+      {lab ? (
+        <TonightBody
+          show={show}
+          lab={lab}
+          open={open}
+          before={<AfterEpisode show={show} />}
+          under={
+            <>
+              {playing && <FillItIn seasonId={seasonId} show={show} />}
+              {calls}
+            </>
+          }
+          ask={(n) => <NoRecap n={n} inCard />}
+          recap={(n) => `${paths.show(seasonId, "episodes")}?page=ep${n}`}
+          bingo
+        />
+      ) : (
+        <>
+          <AfterEpisode show={show} />
+          {playing && <FillItIn seasonId={seasonId} show={show} />}
+        </>
+      )}
+      {!playing && (!show.solo || !show.ready) && <PlayIt show={show} />}
+      {drill.sheets}
+    </>
+  );
+}
+
+/** A sport's Tonight, as it was before A 2.0 (step 3's; its own design: memory, sports aren't shows to users). */
+function SportTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const playing = show.games.some((g) => g.yourRole);
   const [catchUp, setCatchUp] = useState<GameView | null>(null);
   // A castaway on Tonight opens their sheet over it (the drill pass, 2026-11-17), through the one drill.
@@ -643,7 +709,8 @@ function toCall(show: ShowData): number | null {
  * rows (predictions, Call it, finales, polls, how your calls went) stay off until a session on extras brings them back (the user,
  * 2026-11-09).
  */
-function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData; sit: StartSit | null }) {
+/** `games`: its quick games and the couch's to join, drawn here on a sport's Tonight; a show's are the Games tab's (A 2.0). */
+function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; show: ShowData; sit: StartSit | null; games?: boolean }) {
   const me = useMe();
   const up = show.upNext;
   const openWatch = useOpenWatch();
@@ -701,8 +768,8 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
         )}
         {bingo && <BingoRow target={bingoTarget(show, bingo)} title={bingo === up.number ? "Your bingo card" : undefined} />}
         {/* Its quick games (tonight-night-spec.md block 5): yours with your move's state, then the couch's you could join. */}
-        <TonightNights show={show} part="next" />
-        <JoinRows show={show} ep={up.number} />
+        {games && <TonightNights show={show} part="next" />}
+        {games && <JoinRows show={show} ep={up.number} />}
         {more && call && <CallRow target={{ seasonId, couchId, episode: call, label: showLabel(show), solo: show.solo }} />}
         {more && finales.map((g) => <SheetRow key={g.leagueId} move={g.sheet!} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.name, finale: true }} />)}
         {more && couchId && (polls.data?.polls ?? []).filter((p) => p.open).map((p) => <PollRow key={p.id} p={p} couchId={couchId} />)}

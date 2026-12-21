@@ -539,9 +539,10 @@ function GameLine({ l, href }: { l: GameNight; href: string }) {
 }
 
 /** No write-up yet, on an episode you've seen: the way to get one, in the place it will stand. */
-export function NoRecap({ n }: { n: number }) {
+/** `inCard`: inside a card (Tonight A 2.0's recap card), raised off it rather than another card. */
+export function NoRecap({ n, inCard }: { n: number; inCard?: boolean }) {
   return (
-    <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className="nd-press mb-3 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3.5 text-left">
+    <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 text-left ${inCard ? "bg-secondary" : "mb-3 bg-card"}`}>
       <span className="min-w-0 flex-1">
         <b className="block text-body">No recap yet</b>
         <small className="block text-detail text-muted-foreground">Anyone here can get one. About a minute.</small>

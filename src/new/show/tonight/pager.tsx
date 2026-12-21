@@ -4,8 +4,9 @@
 // moving with the season strip above it (EpisodeFocus: a tap on the strip opens its card here; a swipe here moves the strip's ring).
 // A card leads with a short caps headline that says who left ("Kristin and Kilby out"; nobody: the episode's title), the episode's
 // own sentence under it in sentence case (never a whole sentence in caps: the main session's call), then the write-up, who left by
-// place (the finale's winner first), and the box score one tap down. Dev only (the lab).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// place (the finale's winner first), the box score one tap down, and the door to the episode's page. The write-up keeps today's rules
+// (words.ts writeUpOf); with none, the card holds the ask for one (`ask`) or nothing. The real Tonight's Last time and the lab's A2.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { m } from "@/components/motion";
@@ -13,6 +14,8 @@ import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder, useEpisodeFocus } from "./strip";
+import { writeUpOf } from "./words";
+import { NavLink } from "../../nav";
 
 const DEPTH = `
 @supports (animation-timeline: view()) {
@@ -42,16 +45,29 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   return lab.titles[e.number] ?? `Episode ${e.number}`;
 }
 
-export function A2Pager({ lab, open, className = "" }: { lab: Lab; open: (name: string) => void; className?: string }) {
+/** `ask`: what stands where a write-up would, when an episode has none (the real Tonight's NoRecap); `recap`: its page's address. */
+export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; open: (name: string) => void; className?: string; ask?: (n: number) => ReactNode; recap?: (n: number) => string }) {
   const cards = lab.seen;
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(cards.length - 1);
   const { active, reduced } = useLook();
   const focus = useEpisodeFocus();
   const [arrived, setArrived] = useState<Set<number>>(() => new Set());
+  // Open on your last episode, once the rail has a width: the real Tonight mounts hidden until the page is whole, and a scroll set
+  // on a rail with none is lost (it opened on Ep 2).
   useLayoutEffect(() => {
     const el = rail.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    if (!el) return;
+    const end = () => {
+      if (!el.clientWidth) return false;
+      el.scrollLeft = el.scrollWidth;
+      setAt(cards.length - 1);
+      return true;
+    };
+    if (end()) return;
+    const watch = new ResizeObserver(() => end() && watch.disconnect());
+    watch.observe(el);
+    return () => watch.disconnect();
   }, [cards.length]);
   const indexOf = (el: HTMLDivElement) => {
     const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
@@ -77,11 +93,20 @@ export function A2Pager({ lab, open, className = "" }: { lab: Lab; open: (name: 
       el.removeEventListener("scrollend", onEnd);
     };
   }, [cards.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The rail is as tall as the card in view, and follows it as it grows (its box score or write-up opening) or shrinks: the card's
+  // own state, which never renders the pager again.
   useLayoutEffect(() => {
     const el = rail.current;
     const card = el?.children[at] as HTMLElement | undefined;
-    if (el && card) el.style.height = `${card.offsetHeight + 4}px`;
-  });
+    if (!el || !card) return;
+    const fit = () => {
+      el.style.height = `${card.offsetHeight + 4}px`;
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(card);
+    return () => watch.disconnect();
+  }, [at, cards.length]);
   const go = (i: number) => {
     const el = rail.current;
     const card = el?.children[i] as HTMLElement | undefined;
@@ -99,7 +124,7 @@ export function A2Pager({ lab, open, className = "" }: { lab: Lab; open: (name: 
       {active && <style>{DEPTH}</style>}
       <div ref={rail} data-a2-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
         {cards.map((e, i) => (
-          <Card key={e.number} e={e} lab={lab} open={open} arrive={active && !reduced && arrived.has(i)} />
+          <Card key={e.number} e={e} lab={lab} open={open} arrive={active && !reduced && arrived.has(i)} ask={ask} recap={recap} />
         ))}
         <span aria-hidden className="w-3 flex-none" />
       </div>
@@ -133,7 +158,7 @@ export function A2Pager({ lab, open, className = "" }: { lab: Lab; open: (name: 
   );
 }
 
-function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: string) => void; arrive: boolean }) {
+function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; open: (name: string) => void; arrive: boolean; ask?: (n: number) => ReactNode; recap?: (n: number) => string }) {
   const [more, setMore] = useState(false);
   const [box, setBox] = useState(false);
   const short = (n: string) => lab.short[n] ?? first(n);
@@ -143,23 +168,27 @@ function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: 
   const highs = (e.happened ?? []).filter((h) => h.winners.length);
   const moments = lab.moments[e.number] ?? [];
   const caps = capsHeadline(e, lab);
-  // The sentence under the caps: the episode's own headline; without one, nothing (the write-up follows).
-  const sentence = e.headline && e.headline !== caps ? e.headline : null;
+  // The sentence under the caps: the episode's own headline, where it agrees with the write-up; without one, nothing (the write-up follows).
+  const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps);
   return (
     <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
       {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
-      <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", "")].filter(Boolean).join(" · ")}</p>
-      {e.summary && (
+      <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>
+      {summary ? (
         <div className="mt-2.5">
-          <p className={`type-body leading-[1.5] text-foreground/90 ${more ? "" : "line-clamp-4"}`}>{e.summary}</p>
-          {!more && e.summary.length > 200 && (
+          <p className={`type-body leading-[1.5] text-foreground/90 ${more ? "" : "line-clamp-4"}`}>{summary}</p>
+          {!more && summary.length > 200 && (
             <button type="button" onClick={() => setMore(true)} className="nd-press -ml-1 h-11 px-1 type-row underline decoration-1 underline-offset-4">
               Read it all
             </button>
           )}
         </div>
+      ) : (
+        !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
       )}
+      {/* Who left; nobody, only where the results say so (an episode with none yet says nothing). */}
+      {(outs.length > 0 || e.out) && (
       <div className="mt-3 border-t border-border pt-3">
         {outs.length ? (
           <ul className="flex flex-col gap-2">
@@ -183,6 +212,7 @@ function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: 
           <p className="type-row text-muted-foreground">Nobody left this episode</p>
         )}
       </div>
+      )}
       {(highs.length > 0 || moments.length > 0) && (
         <div className="mt-2 border-t border-border">
           <button type="button" onClick={() => setBox((b) => !b)} aria-expanded={box} className="nd-press flex h-12 w-full items-center justify-between text-left type-row font-semibold">
@@ -209,6 +239,12 @@ function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: 
             </dl>
           )}
         </div>
+      )}
+      {recap && (
+        <NavLink href={recap(e.number)} data-last-recap={e.number} className="nd-press flex h-12 items-center justify-between border-t border-border type-row font-semibold">
+          Ep {e.number} recap
+          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+        </NavLink>
       )}
     </article>
   );

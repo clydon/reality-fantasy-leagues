@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -126,4 +126,59 @@ test("until says time in words, never a bare clock", () => {
   assert.equal(until(3 * 3600_000 + 2 * 60_000, now), "in 3 hr 2 min");
   assert.equal(until(45 * 60_000, now), "in 45 min");
   assert.equal(until(6 * 86_400_000, now), "in 6 days");
+});
+
+// Part 2: Last time's card keeps today's write-up rules (tonight.tsx WriteUp), and trivia's answers fold in EpisodeExtras'.
+test("a card's write-up shows only where it names someone who left, its sentence only where it agrees", () => {
+  const e = { summary: "Kristin and Kilby were voted out together, 8–3.", headline: "Kristin and Kilby were voted out together" };
+  const w = writeUpOf(e, ["Kristin Flickinger", "Danny Kilby"], "Kristin and Kilby out");
+  assert.equal(w.sentence, "Kristin and Kilby were voted out together");
+  // The vote count never breaks at its dash.
+  assert.equal(w.summary, "Kristin and Kilby were voted out together, 8⁠–⁠3.");
+  // Another episode's write-up never sits under who left: nothing, never "No write-up yet".
+  assert.deepEqual(writeUpOf({ summary: "Brady went home.", headline: "Brady out" }, ["Kristin Flickinger"], "Kristin out"), { sentence: null, summary: null });
+  // A sentence whose count isn't the write-up's is left out; the write-up stays.
+  const off = writeUpOf({ summary: "Kristin was voted out 6–4.", headline: "Kristin out 7–3" }, ["Kristin Flickinger"], "Kristin out");
+  assert.equal(off.sentence, null);
+  assert.ok(off.summary);
+  // Nobody left: any write-up; the sentence never repeats the caps headline.
+  const quiet = writeUpOf({ summary: "A charter guest praised the crew.", headline: "Charter Chaos" }, [], "Charter Chaos");
+  assert.equal(quiet.sentence, null);
+  assert.equal(quiet.summary, "A charter guest praised the crew.");
+  assert.deepEqual(writeUpOf({ summary: null, headline: "Anything" }, [], "Episode 3"), { sentence: null, summary: null });
+});
+
+test("trivia's answers: this week's once played (yours said, a skip said), last round's without what this week asked again", () => {
+  const opt = (key, label) => ({ key, label, photo: null });
+  const t = {
+    questions: [
+      { id: "q1", lead: "Who left first?", what: null, answer: "a", options: [opt("a", "Jelly"), opt("b", "Brady")] },
+      { id: "q2", lead: "Who won Reward?", what: null, answer: "b", options: [opt("a", "Jelly"), opt("b", "Brady")] },
+      { id: "q3", lead: "Most votes?", what: null, answer: "a", options: [opt("a", "Jelly"), opt("b", "Brady")] },
+    ],
+    played: { answers: { q1: "a", q2: "a" } },
+    couch: [{ userId: "riley", right: ["q1", "q3"] }, { userId: "jordan", right: [] }],
+    last: {
+      questions: [
+        { id: "q1", lead: "Who left first?", what: null, answer: { label: "Jelly", photo: null }, yours: null, right: true, couch: ["riley"] },
+        { id: "q9", lead: "Who found an idol?", what: null, answer: { label: "Devin", photo: null }, yours: "Carter", right: false, couch: [] },
+        { id: "q8", lead: "Who quit?", what: null, answer: { label: "Kyle", photo: null }, yours: null, right: false, couch: ["jordan"] },
+      ],
+    },
+  };
+  const a = triviaAnswers(t);
+  assert.deepEqual(a.week.map((q) => [q.id, q.right, q.yours, q.skipped, q.got]), [
+    ["q1", true, null, false, ["riley"]],
+    ["q2", false, "Jelly", false, []],
+    ["q3", false, null, true, ["riley"]],
+  ]);
+  // q1 was asked again this week: once, not twice.
+  assert.deepEqual(a.last.map((q) => [q.id, q.yours, q.skipped, q.got]), [
+    ["q9", "Carter", false, []],
+    ["q8", null, true, ["jordan"]],
+  ]);
+  // Not played yet: no week's list, and last round's whole.
+  const fresh = triviaAnswers({ ...t, played: null });
+  assert.equal(fresh.week, null);
+  assert.equal(fresh.last.length, 3);
 });

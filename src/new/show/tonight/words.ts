@@ -1,6 +1,7 @@
 // Tonight A 2.0's words (docs/design-round/tonight-a2/: spec.md, first-view.md), pure so the unit cases read them without a screen
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
+import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -162,4 +163,66 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
     return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
   });
   return { together, elsewhere, quiet: quiet > 0 ? `${quiet} not sharing` : null };
+}
+
+/**
+ * A recap card's write-up (body-shape.md, 3; today's WriteUp's rules, tonight.tsx): the episode's summary only where it names someone
+ * who left (another episode's write-up never sits under them; nobody left: any), the episode's own sentence only where it agrees with
+ * it (names someone who left, its vote count the summary's), and never the caps headline said twice. Vote counts keep their dashes
+ * whole. Nothing to show: both null, and the card leaves nothing in their place (or the ask for one).
+ */
+export function writeUpOf(e: { summary?: string | null; headline?: string | null }, out: string[], caps: string): { sentence: string | null; summary: string | null } {
+  const summary = e.summary && namesAnyone(e.summary, out) ? e.summary : null;
+  const sentence = summary && e.headline && e.headline !== caps && headlineAgrees(e.headline, summary, out) ? keepCounts(e.headline) : null;
+  return { sentence, summary: summary ? keepCounts(summary) : null };
+}
+
+/** One answered trivia question as the plate reads it back: the right answer with its face, yours ("you said X"; null: skipped or
+ *  right), and who on the couch got it (never anyone's wrong answer). */
+export interface Answered {
+  id: string;
+  lead: string;
+  what: string | null;
+  answer: { label: string; photo: string | null };
+  right: boolean;
+  yours: string | null;
+  skipped: boolean;
+  got: string[];
+}
+
+type Option = { key: string; label: string; photo?: string | null };
+type Round = {
+  questions: { id: string; lead: string; what: string | null; answer: string; options: Option[] }[];
+  played: { answers: Record<string, string> } | null;
+  couch: { userId: string; right?: string[] }[];
+  last: { questions: { id: string; lead: string; what: string | null; answer: { label: string; photo: string | null }; yours: string | null; right: boolean; couch: string[] }[] } | null;
+};
+
+/**
+ * The trivia plate's answers (body-shape.md, 5; EpisodeExtras' trivia folded in): this week's, once you've played it, and the round
+ * before, leaving out what this week asked again (a season airing can ask who left first each week: the same question twice reads as
+ * one quiz shown twice).
+ */
+export function triviaAnswers(t: Round): { week: Answered[] | null; last: Answered[] } {
+  const week = t.played
+    ? t.questions.map((q) => {
+        const yours = t.played!.answers[q.id];
+        const right = yours === q.answer;
+        const answer = q.options.find((o) => o.key === q.answer);
+        return {
+          id: q.id,
+          lead: q.lead,
+          what: q.what,
+          answer: { label: answer?.label ?? q.answer, photo: answer?.photo ?? null },
+          right,
+          yours: right || yours == null ? null : (q.options.find((o) => o.key === yours)?.label ?? yours),
+          skipped: yours == null,
+          got: t.couch.filter((p) => p.right?.includes(q.id)).map((p) => p.userId),
+        };
+      })
+    : null;
+  const last = (t.last?.questions ?? [])
+    .filter((q) => !(week && t.questions.some((x) => x.id === q.id)))
+    .map((q) => ({ id: q.id, lead: q.lead, what: q.what, answer: q.answer, right: q.right, yours: q.right ? null : q.yours, skipped: !q.right && !q.yours, got: q.couch }));
+  return { week, last };
 }
