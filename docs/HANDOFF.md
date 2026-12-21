@@ -368,6 +368,15 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
+  results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
+  said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left
+  (survivoR: Thien An voted out 4–2, five left). `scripts/fix-episode-text.js` (unit case tests/fix-episode-text.test.js), tested
+  end to end on a zt copy of restore_finale; production through the main folder's `.session-loop/fix-s51-writeups.ps1` (its
+  fixes in `fix-s51-writeups.json` beside it, pinned to fingerprint cb16f424ae50a2fa: production's 12-20 text). Shown with the
+  tallies stripped as every show's write-up is (recap-text.ts withoutTallies); both now pass namesAnyone and headlineAgrees, so
+  Tonight shows Ep 12's panel and headline where it hid them.
+
 - **Release 1: the final cut is `release-prep`, checked and waiting on the user's go-ahead** (2026-12-21, release prep step 3; [RELEASE-1.md](RELEASE-1.md) has every check's result). The redesign, redesign-sports to part 34 (all of the live tests' bug 3), both live tests' fixes, the busy buttons and release prep's fixes: two spoiler holes closed (a past week's final on the Games tab, a day-held league's week aged whole), the chips' whole names, the double-tap gate (check-double-taps.js, ALL PASS) and check-new-notify brought to the page (185/185). Migrations 0483 to 0487; the Neon rehearsal (e32efa9b) stands. The release is the main session's `release.sh` on the user's word; not on a Wednesday.
 
 **Lane R (Reddit in the watch along)** (folder rfl-reddit, branch `redesign-reddit` from `redesign`, port 3031, database rfl_rfl_reddit;

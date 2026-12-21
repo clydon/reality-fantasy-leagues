@@ -1426,7 +1426,9 @@ waivers page's "Needs: 1 Deck · Out · Ep 5" is seen once at 390. [S · cast]
 names nobody who left, or a headline whose vote count isn't in the write-up (recap-text.ts namesAnyone, headlineAgrees), but a
 wrong count or a wrong twist with the right names still shows. Add an edit and a clear on the desk's season page, a re-ask when
 an episode's results go final, and a "Something wrong?" on the panel, in line with "the AI settles, a person overrides" (memory
-ai-settles-by-default). [M · tonight]
+ai-settles-by-default). Until then, by hand: `scripts/fix-episode-text.js` (2026-12-21: a JSON of { show, season, episode,
+headline?, summary? }, dry by default, `--apply --expect=<fingerprint>` writes only those fields in one transaction and refuses
+text changed since the dry run; production through a clipboard window). First used for Survivor 51's Ep 1 and 12. [M · tonight]
 
 **260. "In this episode", what the round left open** (docs/design-round/tonight-writeup-bolder.md, "Open"):
 - The headline on the episode's own page: Episodes' "What happened", which "Ep N recap" opens, shows the write-up but not the
