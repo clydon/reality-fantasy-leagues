@@ -4410,3 +4410,25 @@ user's to overturn:
 Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean but for Next's generated route types, which this
 folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
 engine code changed.
+
+## 2026-12-20 · Lane 6 (sports), part 31: Squares at your moment
+
+Impeccable clarify and shape over the Squares row, its chip, its door at the final and its reveal (phone first at 390).
+
+- **The recap holds a week you hide:** the watch along's recap read a week's Pick'em table at one matchup's end; the table counts the
+  week's other games, so a seat holding one read "Tied 1st". While any game a table counts is held, the row says only how many wait
+  ("1 result hidden", the Games tab's rule), with no badge beside it (game-glance.ts recapStanding, tested).
+- **One sentence for Squares:** the board's lead moved to squares-view.ts squaresLead (pure, tested), read by the board and by the
+  watch along's row at your moment ("On your square · 4–7"; "Riley won 3 points · none for you" at the final; "Your 22 squares"
+  behind live, as the board holds). Decided: the chips compare games, so Squares' chip keeps the place, but for one fact worth the
+  glance: "Yours", green, while the score is on your square.
+- **A finished game stays in the watch along:** a game over as far as you've seen leaves the running read (it's the archive's), so at
+  the final every chip read "–" and the row "Nothing scored yet". Such a game is now read alone, as its page reads it (data.ts
+  useGameViews). The recap lists your games from the matchup (the sports list of yours carries only games with a pick: Squares and
+  Pick a few were missing), and a game's door at the final opens its row there (data-sport-card); Squares' row opens to its board.
+- **Squares' reveal at the final** is the page lifted in place, its lead first (riley, show-squaresBK): marked B on that frame, as
+  part 30 marked the slate's. The reveal while a game is on stays M.
+
+Grid: squares wa mid/final B, door final B, reveal final B. Story: https://claude.ai/artifact/5tBxQG1qebtbb7va5vNcgT.
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,018 pass, 0 fail, 1 skip (sports-hold's database case).
+No long checks: no scoring, rulebook or result read changed (squaresLead is the board's words moved, not the pays).
