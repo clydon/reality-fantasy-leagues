@@ -2,6 +2,7 @@ import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { raceStep } from "@/lib/sports/race";
+import { surname as surnameOf } from "@/lib/sports/matchup-game";
 import { recordWords as recordInWords } from "@/lib/game/glance";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
@@ -107,9 +108,11 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   const d1 = (x: number) => x.toFixed(1).replace("-", "−");
   const who = themName ?? "They";
   const lead1 = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
+  // By the roster's last name where the read stamps it (castLast: "St. Brown", never a two-word first name's second word).
   const surname = (id: string) => {
-    const name = g.cast.find((x) => x.id === id)?.name ?? "";
-    return /D\/ST$/.test(name) ? name.split(" ").slice(-2).join(" ") : name.split(" ").slice(1).join(" ") || "1 of yours";
+    const c = g.cast.find((x) => x.id === id);
+    const name = c?.name ?? "";
+    return /D\/ST$/.test(name) ? name.split(" ").slice(-2).join(" ") : (name.includes(" ") ? surnameOf(name, c?.last) : "") || "1 of yours";
   };
   // Several on and several to come in one part ("6 of yours on now, 2 to come": the part 9 check's long line).
   const both = on.length > 1 && comers.length > 1;

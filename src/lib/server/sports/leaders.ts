@@ -187,18 +187,22 @@ export function throughWords(from: string, cal: LeagueCalendar | null): string |
  * rosters (season_cast.jersey, migration 0476; a season's newest first); none for a league nobody has a season of. A read that fails
  * gives none: the table shows without them.
  */
-async function jerseysOf(provider: string, league: string): Promise<Map<string, string>> {
+async function jerseysOf(provider: string, league: string): Promise<Map<string, string> & { lasts: Map<string, string> }> {
+  const none = Object.assign(new Map<string, string>(), { lasts: new Map<string, string>() });
   try {
     const { rows } = await pool.query(
-      `SELECT DISTINCT ON (c.provider_ids->>$1) c.provider_ids->>$1 AS id, c.jersey
+      `SELECT DISTINCT ON (c.provider_ids->>$1) c.provider_ids->>$1 AS id, c.jersey, c.last_name
          FROM season_cast c JOIN show_seasons ss ON ss.id = c.season_id JOIN shows s ON s.id = ss.show_id
-        WHERE s.sports_league LIKE '%' || $1 || ':' || $2 AND c.jersey IS NOT NULL AND c.provider_ids ? $1
+        WHERE s.sports_league LIKE '%' || $1 || ':' || $2 AND (c.jersey IS NOT NULL OR c.last_name IS NOT NULL) AND c.provider_ids ? $1
         ORDER BY c.provider_ids->>$1, ss.created_at DESC`,
       [provider, league]
     );
-    return new Map(rows.map((r) => [String(r.id), String(r.jersey)]));
+    // Each one's number, and (lane 6 part 56) the roster's last name for the row's surname (matchup-game.ts surname).
+    return Object.assign(new Map(rows.filter((r) => r.jersey).map((r) => [String(r.id), String(r.jersey)])), {
+      lasts: new Map(rows.filter((r) => r.last_name).map((r) => [String(r.id), String(r.last_name)])),
+    });
   } catch {
-    return new Map();
+    return none;
   }
 }
 
@@ -250,7 +254,7 @@ export async function leagueTable(
     const rows: TableRow[] = got.people.filter((x) => matched.has(x.id)).map((x) => ({
       id: x.id,
       name: x.name,
-      short: surname(x.name),
+      short: surname(x.name, numbers.lasts.get(x.id)),
       photo: x.headshot,
       tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
       sub: x.position,
@@ -287,7 +291,7 @@ export async function leagueTable(
       rows.push({
         id,
         name: x.name,
-        short: surname(x.name),
+        short: surname(x.name, numbers.lasts.get(id)),
         photo: x.headshot,
         tag: team ? { label: abbr.get(team) ?? x.abbr ?? "", colour: colour.get(team) ?? null, name: named.get(team) ?? null } : null,
         sub: x.position,
@@ -326,7 +330,7 @@ export async function leagueTable(
   const rows: TableRow[] = got.people.map((x) => ({
     id: x.id,
     name: x.name,
-    short: surname(x.name),
+    short: surname(x.name, numbers.lasts.get(x.id)),
     photo: x.headshot,
     tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
     sub: x.position,

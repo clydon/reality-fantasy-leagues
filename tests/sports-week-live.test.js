@@ -56,6 +56,14 @@ test("every starter's game over before the week's final: the score so far, final
   assert.equal(w.state, "You're up 36.5 to 12.0 · final once the box scores are in");
 });
 
+test("a starter named in the line is the roster's last name where the read carries it (lane 6 part 56)", () => {
+  const live = { state: "live", at: "2026-12-22T01:15:00Z", points: 4 };
+  const cast = [{ id: "z", name: "J. Michael Sturdivant", photo: null, tribe: null, last: "Sturdivant" }];
+  assert.match(thisWeek(game({ cast, weekLive: { episode: 10, you: 34, them: 40, players: players(live) } }), ctx).state, /· Sturdivant on now$/);
+  // Without it, everything after the first name, as before.
+  assert.match(thisWeek(game({ cast: [{ ...cast[0], last: undefined }], weekLive: { episode: 10, you: 34, them: 40, players: players(live) } }), ctx).state, /· Michael Sturdivant on now$/);
+});
+
 test("held for you: under way, how many still to kick off, never a score", () => {
   const w = thisWeek(game({ weekBegun: { episode: 10, events: ["e1"] } }), ctx);
   assert.equal(w.state, "Under way · 1 of your 3 still to play · Wk 10's scores hidden");

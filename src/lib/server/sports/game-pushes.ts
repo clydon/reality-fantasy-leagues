@@ -47,7 +47,7 @@ type Queryable = { query: typeof pool.query };
 function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): string | null {
   const team = g?.sides.find((s) => s.id === p.mine)?.short;
   if (team) return team;
-  if (p.name) return athleteWords(p.name, p.number);
+  if (p.name) return athleteWords(p.name, p.number, p.last);
   if (p.mine === "over" || p.mine === "under") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
   if (p.mine === "yes" || p.mine === "no") return p.mine === "yes" ? "Yes" : "No";
   return p.mine;

@@ -44,6 +44,8 @@ export interface SportPick {
   name: string | null;
   /** That person's jersey number, where the roster has one (lane 6 part 49: a row names an athlete by surname and number). */
   number?: string | null;
+  /** That person's last name as the roster gives it (cast-props.ts castLast), for their surname (matchup-game.ts surname). */
+  last?: string | null;
   /** An over/under's line, as it played. */
   line: number | null;
   /** Right or wrong once known; off (a push, called off, a voided pick); waiting (not played or not settled yet). */
@@ -236,6 +238,8 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
     // Each athlete's number (stamped per read: cast-props.ts castNumbers; the view's cast as a fallback).
     const stamped = (w.view as { castNumbers?: Record<string, string> }).castNumbers ?? (h.state as { castNumbers?: Record<string, string> }).castNumbers ?? {};
     const numberOf = (id: string | null) => (id ? (stamped[id] ?? g.cast.find((c) => c.id === id)?.number ?? null) : null);
+    const lasts = (w.view as { castLast?: Record<string, string> }).castLast ?? (h.state as { castLast?: Record<string, string> }).castLast ?? {};
+    const lastOf = (id: string | null) => (id ? (lasts[id] ?? g.cast.find((c) => c.id === id)?.last ?? null) : null);
     for (const a of w.rows.filter((r) => r.playerId === h.playerId)) {
       const q = qs.get(a.question);
       if (!q) continue;
@@ -285,14 +289,14 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
           const id = named(x);
           if (!id) continue;
           const each = !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : v.right.includes(id) ? "right" : "wrong";
-          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
+          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), last: lastOf(id), line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
         }
         continue;
       }
       const it = named(a.answer);
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it) } : {}), line: lineOf(v), outcome, points, episode: a.episode });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), line: lineOf(v), outcome, points, episode: a.episode });
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).

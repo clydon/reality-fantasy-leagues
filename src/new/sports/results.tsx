@@ -252,7 +252,7 @@ export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   if (p.answer === "overUnder") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
   if (p.answer === "yesNo") return p.mine === "yes" ? "Yes" : "No";
   // An athlete by surname and number ("Mahomes #15"; athlete-last-name-number), never the full name.
-  if (p.answer === "person" && p.name) return athleteWords(p.name, p.number);
+  if (p.answer === "person" && p.name) return athleteWords(p.name, p.number, p.last);
   return p.name ?? p.mine;
 }
 

@@ -213,7 +213,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; name?: string | null; number?: string | null }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; name?: string | null; number?: string | null; last?: string | null }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -275,8 +275,8 @@ const wholeGame = (q: string | undefined) => !q || !/^(part\.|most\.|total)/.tes
 function answerOf(p: SportGlanceIn["picks"][number], g: GlanceGame | undefined): string | null {
   const team = teamOf(g, p.mine);
   if (team) return team;
-  // An athlete by surname (the app's rule: last name and number; the pick carries no number).
-  if (p.name) return surname(p.name);
+  // An athlete by surname and number (the app's rule; lane 6 part 56: a person's pick carries both now), the roster's last name where it has one.
+  if (p.name) return athleteWords(p.name, p.number, p.last);
   if (p.mine === "over" || p.mine === "under") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
   if (p.mine === "yes" || p.mine === "no") return p.mine === "yes" ? "Yes" : "No";
   return null;
@@ -388,7 +388,7 @@ function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance
   const n = ps.length;
   const picks = `${n} picks`;
   const count = { picks: n, right: null };
-  const said = (p: SportGlanceIn["picks"][number]) => (p.name ? athleteWords(p.name, p.number) : "?");
+  const said = (p: SportGlanceIn["picks"][number]) => (p.name ? athleteWords(p.name, p.number, p.last) : "?");
   if (!g || !(g.final || g.live)) return { ...same(`Your picks: ${ps.map(said).join(", ")}`), chip: picks, count };
   if (x.held(g.id)) return { ...same(`${picks} · game score hidden`), chip: picks, count };
   if (ps.some((p) => p.outcome === "waiting")) return { ...same(`${picks} · ${g.final ? "settling" : "under way"}`), chip: picks, count };
@@ -429,8 +429,8 @@ export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null 
 
 /** An athlete named in a row: surname and number where the roster has it ("Mahomes #15", "Cook III #4"; athlete-last-name-number),
  *  never the full name (lane 6 part 49: the results rows said "Patrick Mahomes"). */
-export function athleteWords(name: string, number?: string | null): string {
-  return `${surname(name)}${number ? ` #${number}` : ""}`;
+export function athleteWords(name: string, number?: string | null, last?: string | null): string {
+  return `${surname(name, last)}${number ? ` #${number}` : ""}`;
 }
 
 /** A bracket's row (lane 6 part 24): the glance, the page's plate line (bracket-words.ts); held, your champion and nothing more. */

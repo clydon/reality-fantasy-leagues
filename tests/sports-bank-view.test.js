@@ -114,3 +114,12 @@ test("an athlete in a row is surname and number, never the full name", () => {
   const few = { events: ["bk"], games: [{ id: "bk", final: false, live: false, sides: [] }], asks: true, over: false, players: 3, you: { points: 0, place: null }, winners: [], held: () => false, picks: [["a", "Travis Kelce", "87"], ["b", "James Cook III", "4"]].map(([mine, name, number]) => ({ q: "few", answer: "person", event: null, mine, name, number, outcome: "waiting" })) };
   assert.equal(sportGlance(few).line, "Your picks: Kelce #87, Cook III #4");
 });
+
+test("an athlete's surname is the roster's last name where the read carries it (lane 6 part 56: the string-only sites)", () => {
+  // A two-word first name: without the roster's last name the surname would start at its second word.
+  assert.equal(athleteWords("J. Michael Sturdivant", "17"), "Michael Sturdivant #17", "the string alone can't tell");
+  assert.equal(athleteWords("J. Michael Sturdivant", "17", "Sturdivant"), "Sturdivant #17");
+  assert.equal(athleteWords("Amon-Ra St. Brown", "14", "St. Brown"), "St. Brown #14");
+  const few = { events: ["bk"], games: [{ id: "bk", final: false, live: false, sides: [] }], asks: true, over: false, players: 3, you: { points: 0, place: null }, winners: [], held: () => false, picks: [{ q: "few", answer: "person", event: null, mine: "a", name: "J. Michael Sturdivant", number: "17", last: "Sturdivant", outcome: "waiting" }] };
+  assert.equal(sportGlance(few).line, "Your pick: Sturdivant #17");
+});
