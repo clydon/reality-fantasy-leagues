@@ -17,6 +17,7 @@ import { carriedTo, lateMarkOf } from "./late-join";
 import { leagueStates } from "./league-states";
 import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
+import { heldWeek } from "./sport-pace";
 import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
 import { defaultNewMoments } from "@db/rulebooks.js";
@@ -139,9 +140,8 @@ export function markOver(late: LateJoin | null, seat: Pick<Seat, "marked">, seen
 
 /**
  * Whether a read of this game may count its games being played, their lines so far (docs/PLAN-sports-ready.md step 1.1, part 3):
- * only when the season shows this viewer everything (no mark: sports live, nobody hiding sports scores), the game isn't played at
- * its own pace (a seat there waits for its reveal, caught up or not: its mark never takes in a week still being played) and their
- * seat isn't a late joiner's. Anyone else's copy is built from the finals alone, and cut at their mark besides.
+ * only when the season shows this viewer everything (no mark: sports live, nobody hiding sports scores) and their seat isn't still
+ * catching up (at its own pace, one whose people show scores keeps up with the week as it's played: sport-pace.ts). Anyone else's copy is built from the finals alone, and cut at their mark besides.
  */
 function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
   return liveAt(state, seat.playerId, markFor(state, seat, seen));
@@ -206,8 +206,8 @@ export function liveAt(state: LeagueState, playerId: string, mark: number | null
   const lj = StateLogic.GhostLogic.lateJoinOf(state, playerId) as { catchingUp?: boolean } | null;
   // BACKLOG 471 (the user, 2026-12-13): at your own pace, a seat watching live (no mark of its own yet) or locked in by showing the
   // score (caught up through it: GhostLogic.watchedLive) counts the game as it goes too; one catching up never does.
-  if (StateLogic.GhostLogic.ownPace(state)) return mark === null && (!lj || !lj.catchingUp);
-  return mark === null && !lj;
+  // Lane 6 part 59: so does a late joiner who's caught up in a live game (holding off waits for nothing).
+  return mark === null && !lj?.catchingUp;
 }
 
 /**
@@ -317,7 +317,7 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
   if (ids.length) {
     const before = await leagueStates(ids);
     for (const [id, st] of before) {
-      if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.StatsLogic.on(st)) continue;
+      if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.GhostLogic.kicksOff(st)) continue;
       await readyLeague(id, st).catch((e) => console.error(`[season-games] league ${id}:`, e));
     }
   }
@@ -346,10 +346,12 @@ async function readHere(
       try {
         // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
         // Lane 6 part 18: a Squares game whose game you've shown reads as everything, its game counted as it goes (shownSquares).
+        // Lane 6 part 59: showing scores, but watching the week's game behind live: at its own pace the week waits for them (heldWeek).
+        const held = g.seasonId && seen === EVERYTHING ? await heldWeek(user.id, g.seasonId, state) : null;
         const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
         // Lane 6 part 43: read at your moment behind live on its game (`moment`), when you may be (momentMark), its mark there.
-        const atMark = moment && g.seasonId ? await momentMark(user.id, g.seasonId, state, seat, seen, moment) : undefined;
-        const live = shown || liveFor(state, seat, seen) || atMark !== undefined;
+        const atMark = moment && g.seasonId && held === null ? await momentMark(user.id, g.seasonId, state, seat, seen, moment) : undefined;
+        const live = held === null && (shown || liveFor(state, seat, seen) || atMark !== undefined);
         const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}${atMark !== undefined ? `@${moment!.at}` : ""}`, async () => {
           const ready = await readyLeague(g.leagueId, state, { live, ...(atMark !== undefined ? { at: moment!.at } : {}) });
           return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
@@ -357,9 +359,9 @@ async function readHere(
         return {
           game: g,
           ref: refOf(g),
-          state: walked,
+          state: held === null ? walked : StateLogic.GhostLogic.heldAt(walked, seat.playerId, held),
           playerId: seat.playerId,
-          mark: shown ? null : atMark !== undefined ? atMark : markFor(ready, seat, seen),
+          mark: held !== null ? held : shown ? null : atMark !== undefined ? atMark : markFor(ready, seat, seen),
           userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
           marks: marks.get(g.leagueId),
           marked: seat.marked,

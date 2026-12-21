@@ -167,7 +167,7 @@ test("the settings fields a spec can write are exactly what the games are made o
 // survive every write Game settings and the desk make: a whole spec (setGame, which writes only OWNED fields and drops the ones it doesn't write), and
 // each field Game settings changes one at a time (updateSettings). benchFill dropped would move a week already played.
 test("a game's settings outside its spec survive every settings write", () => {
-  const kept = { about: "Pick a lineup each week.", aboutOf: "abc123", benchFill: 4, recommended: { activeSlots: 3, benchSlots: 2 }, make: { base: "weekly-lineup" } };
+  const kept = { about: "Pick a lineup each week.", aboutOf: "abc123", benchFill: 4, recommended: { activeSlots: 3, benchSlots: 2 }, make: { base: "weekly-lineup" }, askPeople: [{ id: "espn:1", name: "A Person" }] };
   const s = made("active-roster", (st) => Object.assign(st.settings, JSON.parse(JSON.stringify(kept))));
   const spec = G.specOf(s.settings);
   const writes = [

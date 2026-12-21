@@ -30,6 +30,7 @@
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
 //   night        with --night (lane 6 part 21, S6): the Game-night draft on Bills at Chiefs (drafted, played), Eagles at Jets (drafted, live) and Cowboys at Giants
 //                (alex on the clock; another not started); one on Eagles at Jets its kickoff closed mid-draft (part 22, rule 2)
+//                --own (lane 6 part 59): these drafts each at its own pace; --off=alex: alex shows sports scores (nothing holds)
 //   few          with --few (lane 6 part 22, S7): Pick a few (three players by receiving yards) on Bills at Chiefs (played), Eagles at
 //                Jets (on) and Cowboys at Giants (to come: alex's move)
 //   props        with --props (lane 6 part 38): the gallery's Prop sheet (who wins, the most passing yards, the total) on Bills at
@@ -341,7 +342,7 @@ async function up(pool, o = {}) {
       ["nightCG", CG, G, "alex", ["jordan", "sam"], "alex"],
       ["nightCGb", CG, G, "jordan", ["alex", "sam"], "start"],
     ]) {
-      const r = await (await w.call(maker)).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, team: home, games: [event], game: "short", tell: false, another: true });
+      const r = await (await w.call(maker)).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, team: home, games: [event], game: "short", tell: false, another: true, ...(o.own ? { pace: "own" } : {}) });
       if (r.status !== 200) {
         notes.push(`${key} didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
         continue;
@@ -664,6 +665,14 @@ async function up(pool, o = {}) {
     }
   }
 
+  // --off=alex,jordan (lane 6 part 59): these people show sports scores (the account's own switch), so nothing holds for them.
+  for (const who of o.off ?? [])
+    await pool.query(
+      `INSERT INTO user_settings (user_id, hide_sports_scores) SELECT id, false FROM "user" WHERE username = $1
+       ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = false`,
+      [`zt_nd_${who}`]
+    );
+
   const downAll = w.down;
   return {
     ...w,
@@ -849,7 +858,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h") || args.includes("--h2h-last"), h2hLast: args.includes("--h2h-last"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h") || args.includes("--h2h-last"), h2hLast: args.includes("--h2h-last"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), off: arg("off", "").split(",").filter(Boolean), own: args.includes("--own"), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

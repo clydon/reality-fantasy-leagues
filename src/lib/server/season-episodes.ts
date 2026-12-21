@@ -15,6 +15,7 @@ import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { lateMark } from "./late-join";
 import { markRevealed, paceRefusal } from "./reveal";
+import { weekShown } from "./sport-pace";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
@@ -718,6 +719,7 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
     refuseHole([h], n);
     await markRevealed(user, h.game.leagueId, h.playerId, n);
   } else if (view < n) await showCatchesUp(user, seasonId, n);
+  await weekShown(user.id, seasonId, n);
   const after = (await gamesHere(user, seasonId, couchId)).here.find((x) => x.game.leagueId === h.game.leagueId);
   if (!after) throw new HttpError(404, "You don't play that game here");
   // Its view still short of it, someone on your seat behind: said, never a success the control then offers again. Short of it for
@@ -800,6 +802,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it", retry: !(e instanceof HttpError) });
     }
   }
+  if (ids.some((id) => !failed.some((f) => f.leagueId === id))) await weekShown(user.id, seasonId, n);
   const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
   for (const id of ids) {

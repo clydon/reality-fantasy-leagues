@@ -1,9 +1,11 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
+import { copyState } from "@/lib/game/copy-state.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
 import { immediateOn } from "../guard";
+import { readyLeague } from "../league-read";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
@@ -42,6 +44,14 @@ async function heldOn(userId: string, ids: string[], sees: boolean, words: { tit
 }
 
 type Queryable = { query: typeof pool.query };
+
+/** A game's state for the seats' words: at its own pace, readied first (league-read.ts), so whose seat is behind is where the final left
+ *  them, as their page reads it, never a read behind (lane 6 part 59: the bell and the page tell one story). */
+async function readied(r: Record<string, unknown>): Promise<LeagueState> {
+  const state = r.state as LeagueState;
+  if (!StateLogic.GhostLogic.ownPace(state)) return state;
+  return readyLeague(r.league_id as string, copyState(state)).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), state));
+}
 
 /** A team's, a line's or a yes-or-no's words as its button said them ("Eagles", "Over 41.5", "Yes"); a person by surname and number. */
 function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): string | null {
@@ -94,7 +104,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     return teams.get(league)!;
   };
   for (const r of rows) {
-    const state = r.state as LeagueState;
+    const state = await readied(r);
     const from = StateLogic.startEpisode(state) ?? 1;
     const to = StateLogic.endEpisode(state);
     const asks = keepsAnswers(state) && !!StateLogic.piecesOf(state).hasQuestions;
@@ -429,7 +439,7 @@ export async function pushSquaresPays(opts: { now?: Date; only?: string[]; provi
   let games = 0;
   let told = 0;
   for (const r of rows) {
-    const state = r.state as LeagueState;
+    const state = await readied(r);
     if (!StateLogic.SquaresLogic.on(state)) continue;
     const ep = StateLogic.startEpisode(state) ?? 1;
     const { rows: evs } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2", [r.season_id, ep]);
@@ -466,7 +476,7 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
   let games = 0;
   let told = 0;
   for (const r of rows) {
-    const state = r.state as LeagueState;
+    const state = await readied(r);
     if (!keepsAnswers(state) || !StateLogic.piecesOf(state).hasQuestions) continue;
     const ep = StateLogic.startEpisode(state) ?? 1;
     if (StateLogic.endEpisode(state) !== ep) continue;

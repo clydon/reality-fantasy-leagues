@@ -9,6 +9,7 @@ import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
+import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
 
 // What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
@@ -150,8 +151,10 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   // A game at its own pace whose results arrive with no write (a sport's finals, stamped: stampStats), with a seat they leave behind:
   // withLeagueLock's settlePace makes it catch up (step 2.6 found a sport's own-pace seat shown a week it hadn't watched, as live).
   // Worked out on the finals alone, and only for a game at its own pace that's scored by stats.
+  // And one whose week has begun with a seat that shows scores short of it (lane 6 part 59: sport-pace.ts seatsShowing).
   const paceDue =
     StateLogic.GhostLogic.paceDue(state) ||
+    (await seatsShowing(pool, leagueId, state)).length > 0 ||
     (StateLogic.GhostLogic.ownPace(state) && StateLogic.StatsLogic.on(state) && StateLogic.GhostLogic.settlePace(await stampStats(copyState(state))));
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>

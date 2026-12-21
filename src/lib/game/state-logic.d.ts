@@ -539,6 +539,12 @@ declare const StateLogic: {
     paceBehind(state: LeagueState): LeagueState["players"];
     paceDue(state: LeagueState): boolean;
     keepPace(state: LeagueState): { playerId: string; from: number; to: number }[];
+    /** Holding off waits for nothing (lane 6 part 59): the week a sport's own-pace game is on (state.paceBegun, within its span), the
+     *  people's seats short of it, moving those whose people show scores there, and the copy of someone watching it behind live. */
+    shownTarget(state: LeagueState): number | null;
+    shownShort(state: LeagueState): string[];
+    showLive(state: LeagueState, ids: string[]): string[];
+    heldAt(state: LeagueState, playerId: string, mark: number): LeagueState;
     /** Sets a game at its own pace before its first episode airs: made and drafted as a live one (settings.startedTogether). */
     paceTogether(state: LeagueState): void;
     /** Shared teams at your own pace where each seat picks its own (a game made on an aired episode): no draft room. */

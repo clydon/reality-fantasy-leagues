@@ -4342,7 +4342,7 @@ class StatsLogic {
   // season's properties, read from the season's cast on every read, never saved.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'castLast', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'castLast', 'byeTeams', 'playingTeams', 'paceFloor', 'paceBegun', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){
@@ -10960,6 +10960,46 @@ class GhostLogic {
       GhostLogic.markCaughtUp(state, p.id, t);
       return { playerId: p.id, from, to: t };
     });
+  }
+  // ---- Holding off waits for nothing (the user, 2026-12-20: holding off shows everything, finals too; lane 6 part 59) ----
+  // A sport's game at its own pace, for a seat whose people all show sports scores and are watching none of the week behind live: the
+  // week its games have begun (state.paceBegun, stamped with the floor, never past the game's end) counts as watched as it's played,
+  // as showing its score does (watchedLive), so its table moves live and its final opens by itself. Its moves lock at the real
+  // starts anyway (kicksOff). Who shows and who's on a delay is the server's to say (sport-pace.ts seatsShowing).
+  static shownTarget(state){
+    if(!GhostLogic.ownPace(state) || !GhostLogic.kicksOff(state) || !Number.isInteger(state.paceBegun)) return null;
+    const start = startEpisode(state), end = lastEpisode(state);
+    const n = end === null ? state.paceBegun : Math.min(state.paceBegun, end);
+    return start !== null && n >= start ? n : null;
+  }
+  // The people's seats not there yet, whoever shows: a seat with no mark of its own (before the first results) or one short of it.
+  // Never one still choosing where to start or its team, nor one that starts later.
+  static shownShort(state){
+    const n = GhostLogic.shownTarget(state);
+    if(n === null) return [];
+    return (state.players || []).filter(p => {
+      if(p.disabled || p.automated || isGhost(p) || p.active === false) return false;
+      if(GhostLogic.needsStart(state, p.id) || GhostLogic.needsTeam(state, p.id) || GhostLogic.startFor(state, p.id) > n) return false;
+      const lj = p.lateJoin;
+      return !lj || lj.catchingUp || (Number.isInteger(lj.seenThrough) ? lj.seenThrough : lj.startEpisode - 1) < n;
+    }).map(p => p.id);
+  }
+  // Moves these seats (seatsShowing's) there. The ids moved.
+  static showLive(state, ids){
+    const n = GhostLogic.shownTarget(state);
+    const short = new Set(GhostLogic.shownShort(state));
+    return ids.filter(id => short.has(id) && GhostLogic.watchedLive(state, id, n));
+  }
+  // The game for someone who shows scores but is watching the week's game behind live (their own clock, or as if live): the week waits,
+  // whatever their seat had counted before they fell behind. A copy with the seat at `mark`, the state itself when it has no mark.
+  static heldAt(state, playerId, mark){
+    const p = Core.getPlayer(state, playerId);
+    if(!p || !p.lateJoin) return state;
+    const s = copyJson(state);
+    const me = Core.getPlayer(s, playerId);
+    const seen = Number.isInteger(me.lateJoin.seenThrough) ? Math.min(me.lateJoin.seenThrough, mark) : mark;
+    me.lateJoin = { ...me.lateJoin, seenThrough: seen, catchingUp: SpoilerLogic.latestWithResults(s) > seen };
+    return s;
   }
   // A seat at your own pace in a game with teams that has none yet (the starter and its computer players: paceAll set their
   // start; a joiner picks theirs as they join, begin). Never while a private draft is still to be revealed (a game made before it

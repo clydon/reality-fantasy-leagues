@@ -65,7 +65,8 @@ export async function setPlace(userId: string, body: { game?: unknown; league?: 
  * to someone a quarter behind): a place kept with a synced clock whose moment now hasn't reached the game's final. The final's moment
  * isn't kept, so its final_at stands for it (the end came before the job marked it final: an upper bound); the app forgets the place
  * and shows the score as your clock reaches the end (live-view.tsx endedOnClock), sooner. A game not final yet: behind while the
- * clock's yours.
+ * clock's yours. One you're watching as if live (recordings.ts) waits until you've watched it, a clock kept or not (lane 6 part 59: the
+ * phone holds its score, so the bell and your game's page do).
  */
 export async function behindOn(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Set<string>> {
   if (!events.length) return new Set();
@@ -74,7 +75,8 @@ export async function behindOn(userId: string, events: string[], now = Date.now(
        FROM sports_places p WHERE p.user_id = $1 AND p.game_id = ANY($2::text[]) AND p.updated_at > now() - interval '${KEEP}'`,
     [userId, events]
   );
-  const out = new Set<string>();
+  const { rows: taped } = await db.query("SELECT game_id FROM sports_recordings WHERE user_id = $1 AND game_id = ANY($2::text[])", [userId, events]);
+  const out = new Set<string>(taped.map((r) => String(r.game_id)));
   for (const r of rows) if (behindAt(clockOf(r.clock) as never, placeOf(r.place), r.final_at ? new Date(r.final_at).getTime() : null, now)) out.add(String(r.game_id));
   return out;
 }
