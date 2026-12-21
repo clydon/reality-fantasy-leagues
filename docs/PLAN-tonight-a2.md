@@ -142,6 +142,50 @@ draws A 2.0's art header in place of the tall ShowBar and its ProgressControl.
 - Every screen that reaches Tonight's rows (`src/lib/game/night-rows.ts`, docs/UI-REVIEW-MAP.md) is reviewed, and the map is
   updated.
 
+**Part 2, as built (2026-12-21, branch tonight-motion).** The order: docs/design-round/tonight-a2/body-shape.md (Impeccable shape).
+- `show/tonight.tsx`: `Tonight` draws `ShowTonight` for a show and `SportTonight` (today's body, untouched) for a sport.
+- ShowTonight, under the first view: the plates in the spec's order (DropPlate, Following, WaiversRanPlate, SwapWindowRows,
+  CatchUpStrips, RemindRow, OnTonight, NextEpisode's plans with `games={false}`, FinalStretch), then `show/tonight/body.tsx`
+  TonightBody, then Play it for a watcher, last (**A**: an invitation, not something due; above Last time it pushed the recap down for
+  every watcher).
+- TonightBody (the lab's A2 draws it too, so the two can't drift): the final order once the season's over; AfterEpisode at Last time's
+  head (it's about results you haven't seen); the pager; Fill it in and CallsAfter under it; `show/tonight/couch.tsx` OnTheCouch (the
+  lines, the GIF strip, Talk about Episode N, and the night's bingo: EpisodeExtras `part="bingo"`); trivia; the roster and Gone (not
+  once it's over); Best on the night (players only); Stats with the stat of the week first.
+- The recap card (pager.tsx):
+  - today's write-up rules as words.ts `writeUpOf` (namesAnyone, headlineAgrees, keepCounts);
+  - "Early results" on its date line;
+  - NoRecap's ask (`inCard`) in the write-up's place, nothing where there's no ask;
+  - "Nobody left" only where the results say so;
+  - its last row "Ep N recap ›" (the old chapter head's door).
+- The pager's rail follows the card in view as it grows (the box score opened clipped) and keeps that card in place when its width
+  changes.
+- Titles: the episodes read carries a seen episode's `title` (season-episodes.ts, up to your mark only); data.ts reads it. A watched
+  episode with no results (a show nobody plays) gets a card.
+- Trivia folds in EpisodeExtras' (words.ts `triviaAnswers`):
+  - this week's answers once played, then last round's with the couch's scores;
+  - "you said X" and "you skipped it";
+  - nothing asked twice;
+  - fix 4's "only from episodes you've seen".
+  Once played, the plate drops its button: the answers are its expander, and the sheet only showed the score.
+- **Games until part 3:** OwnPacePlates (above the list), YourNight and CouchGames (under it) mount on the Games tab for a show
+  (`games.tsx` `fromTonight`). TonightNights `next` and JoinRows aren't mounted again: WhatsOn on Games lists the next episode's quick
+  games, yours and the couch's to join, already.
+- Unit cases: tests/tonight-a2-words.test.js (writeUpOf, triviaAnswers).
+- Frames: `tonight-a2-film.js --route` adds `-route-box.png` and `-route-trivia.png`. Its whole page is shot at a tall viewport with
+  the art band pinned (Chromium's full-page capture re-snapped the pager mid-capture). Shot on after (alex, casey), complete, Below
+  Deck, The Traitors, the premiere and pre (alex, sam): .ui-atlas/ti/a2-route/p2.
+- docs/UI-REVIEW-MAP.md: a show's Tonight row, the night's boards' new home, the one-episode games' home.
+- Noticed, left for later parts:
+  - (part 3) On Games, the night's boards sit under the cards that already say each game's place: a game is drawn twice until its
+    card holds its night (casey's five games show twice).
+  - (part 3) The pre evening's four "Add/drop window open" rows, one per game, sit between Watch along and Watch it together. Each
+    could be its game's card's line, with one row on Tonight.
+  - (part 4, known) A watcher's roster splits Toka and Savu after the merge; Kristin and Kilby's places differ between alex and casey.
+  - (part 5 harden) At 390x667 on the pre evening, Due's two rows (a move and "You run Couch Cup · Waivers close") push Watch along
+    below the first view. Sam's Seen it? card does the same (part 1's note).
+  - (part 5) Research headlines' title case ("Kristin and Kilby Were Voted Out Together") reads loud under the caps headline.
+
 **Part 3: the Games tab, one card a game.**
 - `src/new/show/games.tsx` keeps everything a game row does today, one card a game:
   - your place and the gap in words, your team as faces with whole names;
@@ -263,8 +307,9 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
 - NextEpisode: its "Ep N airs …" label **→ the answer**; its Watch along row **→ the one action**; PlanPlates (Open, I'm in, Can't make
   it) and Watch it together **→ under the one action**; BingoRow **→ with the watch along** (EpisodeExtras' bingo half too);
   TonightNights `next` (quick games waiting on your reveal, Answer/Change/Pick) **→ the Games tab** (part 3), Due for what's due;
-  JoinRows **→ the Games tab** (part 3).
+  JoinRows **→ the Games tab** (part 3; until then WhatsOn's quick games there, yours and the couch's to join).
 - FinalStretch (short games with N left, three starters, Not now) **→ under the first view**.
+- PlayIt for a watcher **→ Tonight, last** (part 2: after Stats, as today).
 - The You last watched chapter's sticky head (the episode, its air date, a door to its page) **→ Last time's head and each card's
   "Ep N recap ›"**.
 - FillItIn (Full scores need one paste, Fill it in) **→ beside Last time**.
@@ -273,10 +318,11 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
   ask**, and with nothing to ask nothing in its place; "Nobody left in Ep N" **→ the card**; StatOfTheWeek **→ Stats** (its leader
   first); EpisodeGifStrip **→ On the couch** (Add your GIF); Discuss Ep N **→ On the couch** (Talk about Episode N).
 - EpisodeExtras' trivia (this week's questions, right answers and who got them, your answer, last round, the tally "N right of M")
-  **→ A 2.0's trivia plate** (Play, your score, the couch's bars, last week's answers one tap); its bingo half **→ with the watch
-  along**.
+  **→ A 2.0's trivia plate** (Play, your score, the couch's bars, this week's and last week's answers one tap); its bingo half (the
+  night's: who got bingo, the moments that hit, the couch's cards) **→ a quiet row under Episode N on the couch** (part 2: the couch's
+  night; your own card for the next episode stays with the watch along's plans).
 - YourNight (QuickCard results; GameBoard: place, the night's points, who set, standings, plays, Open the game) **→ the Games tab**,
-  one card a game, the night's points one tap open (part 3).
+  one card a game, the night's points one tap open (part 3; until then whole, under the Games tab's list: part 2).
 - CouchGames (a watcher's view of the couch's games, Join chips) **→ the Games tab** (part 3); PlayIt for a watcher stays **on Tonight**.
 - CallsAfter (calls on the episode: say, carry it, let go) **→ beside Last time**.
 - StatsCard (two top-3 boards, All N stats) **→ Stats** (A 2.0's board, names whole).
