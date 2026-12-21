@@ -4526,3 +4526,20 @@ Part 35's noticed items and the main session's 2:40 AM note (story https://claud
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,017 pass, 1 skip (1,015 at d52856ad + 2 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed (display and words only; scoring-shapes the same).
+
+## 2026-12-21 · Lane 6 (sports), part 37: a player by surname and number everywhere, the stat a pick is about, how a call stands
+
+Part 36's left items and the main session's 3:15 AM note (story https://claude.ai/artifact/VVVecTeUtnChDLaqgNfSSQ).
+- **The Players tab is a list of players** (the main session): rows by surname and number ("Doncic #77"), no initial, searchable by
+  the full name; a long single surname steps down a size rather than break mid-word.
+- **A pick shows the stat the game is about** (impeccable shape): one line under the pick's name and number, "87 yds · 1st", upright
+  figures (the italic face is for points scored), the leader bold, columns 76px so it never wraps; at the final above the +3 or dash;
+  only while the score is open to you, never while held. Rank shows: a pick is right by topping the stat.
+- **How a call stands is said one way:** the glance's words ("You're winning · Eagles up 4", "Your pick: Over 41.5 · 10 so far") on the
+  Games row, the matchup hero and the one-question page, from one function.
+- **A final says its own result:** squares by its board ("You won the half · 1 point"), a finished game's recap card by its winner
+  ("Jordan won"); held, "score hidden" (the shield's word), never a stale "digits drawn"; nothing settled at a final, "settling".
+- **Grid letters moved only with frames:** live-line reveal mid B; squares games and home final B; slate door final B.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,019 pass, 1 skip (1,017 at 25afdc97 + 2 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed (display and words only).
