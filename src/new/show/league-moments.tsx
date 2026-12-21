@@ -156,7 +156,7 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
   }
   const list = gl.byPlace.filter((p) => p.place === gl.byPlace[0]?.place);
   const groups: [number, GPerson[], string][] = [];
-  const unit = gl.design.value === "streak" ? "in a row" : gl.design.value === "weeks" ? "won" : "pts";
+  const unit = gl.design.value === "streak" ? "in a row" : gl.design.value === "weeks" ? "won" : "points";
   // Last one standing (round e3p): each place by when it went out (or still in), never a streak as its score.
   const exit = (p: GPerson) => {
     const r = wg.table.find((x) => x.playerId === p.playerId);
@@ -208,7 +208,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
       <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-          <b className="text-row text-foreground">Final · {num(you.value)} pts</b> · {solo}
+          <b className="text-row text-foreground">Final · {num(you.value)} points</b> · {solo}
         </span>
       </div>
     );
@@ -570,7 +570,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const flat = banked && mine.every((v) => !v);
   return (
     <section data-your-season className={box}>
-      {head(N === 1 ? `${whose} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}`, story)}
+      {head(N === 1 ? `${whose} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}`, story)}
       {/* Everyone's line behind yours (the user, 2026-12-20: "having some faded lines of other players ... could help the user track
           there strength and compare at the same time"): the sports lane's race graph, one component for both sides (decisions.md "Lane
           1, part 6"): yours the white line, the field grey, the leader a step stronger, a line's end its face and total, a face lighting

@@ -761,6 +761,14 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   const qs = view.page?.questions ?? [];
   if (rows && h.playerId && qs.length && qs.every((q) => q.section === "once"))
     view.calls = Object.fromEntries(rows.filter((r) => r.playerId === h.playerId && r.episode === 0).map((r) => [r.question, r.answer]));
+  // Who the couch picked to win, once the calls have locked (a result counted: they lock before the game's first episode), for a
+  // watcher's plate ("Sharonda and Mike picked to win · 2 each").
+  const winQ = qs.length && qs.every((q) => q.section === "once") ? qs.find((q) => q.control === "person" && q.pick <= 1 && /\bwin/i.test(q.ask)) : null;
+  if (rows && winQ && view.through >= Math.max(1, view.from ?? 1)) {
+    const n = new Map<string, number>();
+    for (const r of rows) if (r.question === winQ.id && r.episode === 0 && typeof r.answer === "string") n.set(r.answer, (n.get(r.answer) ?? 0) + 1);
+    view.winners = [...n].map(([id, k]) => ({ id, name: view.cast.find((c) => c.id === id)?.name ?? "Someone", n: k })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  }
   return view;
 }
 

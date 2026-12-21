@@ -48,6 +48,13 @@ const seasonId = draft ? WORLD.draft.seasonId : WORLD.seasonId;
 const show = `/show/${seasonId}`;
 const league = (w) => (draft ? { W1: WORLD.draft.leagues.lineup, W3: WORLD.draft.leagues.outlast }[w] : WORLD.leagues[w]);
 
+/** Waits until an open sheet has nothing loading (no aria-busy or pulsing skeleton), at most 10 s. */
+const loaded = (p) =>
+  p
+    .waitForFunction(() => !document.querySelector("[role=dialog] [aria-busy=true], [role=dialog] [aria-busy=''], [role=dialog] .animate-pulse"), null, { timeout: 10000 })
+    .catch(() => {})
+    .then(() => p.waitForTimeout(400));
+
 async function goto(p, url) {
   await p.goto(BASE + url, { waitUntil: "load" });
   await p.locator("main, [data-game-page], [data-top-start]").first().waitFor({ timeout: 8000 }).catch(() => {});
@@ -116,7 +123,8 @@ async function tap(loc) {
 /** Each view: how to get there from a fresh page; `whole` also shoots the page scrolled through. */
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
+  // Shot once its rows have loaded (lane 5's end: a frame caught the sheet as skeletons).
+  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? (await settle(p, 1500), await loaded(p)) : "none") },
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {

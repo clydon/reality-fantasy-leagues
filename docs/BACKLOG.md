@@ -949,31 +949,74 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**612. Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
+**612. ✅ Done 2026-12-21 (session 44, the lane's end; decisions.md "Lane 5, the lane's end"; what's left is 615). Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
 2"; the round docs/design-round/l5-intent.md (B1 to B41), l5-pfd.md (P1 to P7), l5-shape.md (C1 to C41); before frames
 .ui-atlas/stories/game-types/l5-before/mid-alex/; witnesses `game-types-world.js up --state=<...> --predict`). Done in part 2: the
 explorer's adapters (core-runtime-51), W8 to W13 on the real routes, BACKLOG 611, the frames, the round. Done in session 41: part 3
 (03f6dc1e, C1 to C11) and part 4 (6a855a33, C12 to C15; decisions.md "Lane 5, part 3" and "part 4"), with the main session's six
 decisions on part 2's named choices (.session-loop/notes.md, 2026-12-20 ~8:20 PM). Done in session 42: part 5 (0dc575ef, C16 to
-C24) and part 6 (2d4c7e8a, C25 to C32; decisions.md "Lane 5, part 5" and "part 6"). **Left:** part 4's rest: Standings' "Still in
+C24) and part 6 (2d4c7e8a, C25 to C32; decisions.md "Lane 5, part 5" and "part 6"). Done in session 43: part 7 (2cca4076, C33
+to C41; 39a5cf92, the reveal's tables for calls and bingo; decisions.md "Lane 5, part 7"; its leftovers are 613) and the found
+item's server half (8b7b9de0: the bet route holds a seat behind to its bonus bets, the main session's release-1 item). **Left:** part 4's rest: Standings' "Still in
 play · up to 18 points" a row a person (a read of each seat's live calls' most) and W9's watcher line ("Sharonda and Mike picked to
 win, 2 each"); parts 5 and 6's rest: C20's "Answer: Idol found?" lead for a call opened mid-episode, C21's line stroke (scaleX 300
 ms) and "Counts when two of you tick it", C28's rolled-over pot words (no world has a rollover yet), the Bets tab's ticket as its legs
 with ✓ ✗, C32's tap opening the person's whole order and "Points left" (it toasts the order now), Standings' "Bank after each episode"
-columns "Won" and "Bank" and the board's "Bank 1,047 · 380 ahead of Riley"; **found:** the server lets a seat behind draw on its
-bank (sam's plate "Bets placed · 100 of your bank on Ep 6") while the page's bet sheet holds it to bonus bets (choice 5: the engine's
-rule is a step's), and e2e-play.js's bank driver drags the old sliders, gone from the page (it keeps `[data-bank-bar]`'s attributes);
+columns "Won" and "Bank" and the board's "Bank 1,047 · 380 ahead of Riley"; **found:** ~~the server lets a seat behind draw on its
+bank~~ (fixed 8b7b9de0), and e2e-play.js's bank driver drags the old sliders, gone from the page (it keeps `[data-bank-bar]`'s attributes);
 the main session's notes on parts 3 to 5's shots (2026-12-20, for part 7 or the end check): the Calls tab's names cut ("Shar…") and
 the cast row's "Sharo…" (full names, or wrap), the Winner as four rows of one face (group by pick: "Sharonda: You, Riley · Mike:
 Jordan, Sam"), the boot-order board (the real order so far as a first column with names, faces named or tappable, each green dot on
 its face), the plate's "Tied 1st · still in" before any point on every tab (and "still in" beside your own face reads as you), My
-calls' boot-order caption printed twice and the 17th slot alone, and the Games sheet shot while loading; (e) part 7,
-every glance view, the bell and the reveal (C33 to C41, with 609.1 and 609.4); (f) the lane's end: the after frames on every state
+calls' boot-order caption printed twice and the 17th slot alone, and the Games sheet shot while loading (the main session's
+notes.md entry of 9:00 PM adds: "Nothing open right now…" in two lines ending on one word, say when the next opens or nothing; the
+place hidden before a point on every tab's plate, 013 still "Tied 1st · still in"; the sports lane's show-side leftovers, part 27:
+one yellow a screen on the show plate grid, the lineup sheet's lock rule said twice, "pts" on show screens, Settings' "per window"
+and "The game decides"); ~~(e) part 7~~ (done, session 43); (f) the lane's end: the after frames on every state
 (page and tabs before the watch along's; wa, chip and door last; `notices` before the bell; beats on a --held world), the check
 (Impeccable critique with the detector as an isolated sub-agent, PFD evaluate, a cold read) and one batch, the catalog's letters,
 witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's story at 390 naming part 1's three choices, part
 2's named choices and the witness gaps (W19 not made; objectives have no witness); the long checks once; "Lane 5 complete at
 <hash>" and release 1's notes. [L5 · redesign]
+
+**613. Lane 5 part 7's leftovers** (the redesign lane, session 43, 2026-12-20; decisions.md "Lane 5, part 7"; frames
+.ui-atlas/stories/game-types/l5p7-wip/, l5p7-wip3/, l5p7-wip4/). Each a shape item built short:
+1. **C36's opened card:** Tonight's card for a game of questions opens to Standings and the plays as every card does; the shape's
+   own (each question's split, everyone's cards, everyone's bets and net) waits.
+2. **C38's rest:** the sheet's bell line without the place ("· still 1st": the sheet read has no standings); the day-of bonus bets
+   push ("Bank Night: 100 bonus bets · use by 8:00 PM"); Weekly Calls' night ("2 of 2 right": its calls are the calls store's, not a
+   sheet); the end lines in the game's own words ("You won Called It · 31 of 48 right"); check-new-notify.js wasn't run (this
+   worktree's .env.local has no VAPID private key: the main session's to run, as its expectations changed in session 42).
+3. **C39's motion:** W11's squares lighting in episode order and the line drawing, W10's calls turning, W12's bank counting up
+   (`count-roll`); the slide's marks land, the rest is still.
+4. **The reveal's fact for a lines game** says points ("3 points ahead of Riley" on Bingo Night; Weekly Calls' "2 points behind" are
+   right calls): changeOf's leadWords takes the game's unit.
+5. **C35's verdict at your moment:** the door's marks are the sheet's (at your mark); the row's are at your moment. The door's could
+   read the row's (OwnNight).
+[L5 or the gallery pass · redesign]
+
+**615. Lane 5's leftovers after its end** (the redesign lane, session 44, 2026-12-21; decisions.md "Lane 5, the lane's end"; the check's
+frames .ui-atlas/stories/game-types/l5-check/ and l5-after/). From 612's list, not built: Weekly Calls' "Answer: Idol found?" lead for a
+call opened mid-episode; C21's line stroke and "Counts when two of you tick it"; C28's rolled-over pot words (no world has a
+rollover); the Bets tab's ticket as its legs with ✓ ✗; C32's tap opening a person's whole order and "Points left"; Standings' "Bank
+after each episode" columns "Won" and "Bank"; e2e-play.js's bank driver (it drags the old sliders). From the check (critique 26/40,
+PFD 64/100, the cold read): Sure Thing's grid in rank order with drag to reorder (PFD 3, critique 2: the cast's order with badges
+reads backwards); the boot order's future rows folded ("12 still to go") and its greyed faces said (out, not wrong); a watcher's Join
+on a game called once ("joining now: call a winner…") and on a bank ("starts with a bank of 500"); a seat behind on Bank Night shows
+"20 bonus bets still to place" on its plate and "60 bonus bets for Ep 6" in its head (two counts); the bell's old bingo lines one row
+an episode; the end chart's bank label 1951.7 (league-moments.tsx's season chart); the pot's "Answer" among "Bet"s; Long Game's head
+before the lock says "Ep 6 · your answers" (season calls aren't an episode's); the "Locked in for Episode 6" toast over Score it; the
+lane's own pre-existing lint error in lineup-sheet.tsx:186 (Date.now in render, not lane 5's). [Gallery pass or later · redesign]
+
+**614. The gallery pass and short games: release 2's first step** (the user, 2026-12-20: every verdict on the keep/fold/drop list,
+"take them all", https://claude.ai/artifact/2RMHbsCuq1E6kaFXNEQkUN; and short games, "yes, add short games to that step"; memory
+gallery-keep-fold-drop, redesign-release-plan). Runs on `redesign` after lane 5 (release 1 is cut at lane 5's end); the seed is
+.session-loop/inputs/seed-gallery.md. **What it covers:** Start a game from 56 game types to 14 tiles, the other 35 becoming options
+inside them (typing any still makes it; existing games unchanged); Bingo, Live calls and Title quote into the watch along, with a new
+drinking game (Bingo's card played as Sips, off by default); Trivia always on, on Tonight, with last week's answers beside it; Bingo &
+trivia, Twist of the week and Me vs the bot dropped. Short games: "How long" up front in Start a game (preset to where the season
+is), a once-question that locks N episodes before the finale and is settled by it ("Call the finale early", a general dial value),
+and a late-season nudge on Tonight about three episodes from the end. [Gallery pass · redesign]
 
 **611. ✅ Fixed 2026-12-20 (lane 5 part 2): the check's own clock, not the code.** `k.airs(4)` moved the season four days back,
 which put Episode 6 at 8:00 PM ET today (the fixture has it about four days off): aired, and counted by bingo's own table

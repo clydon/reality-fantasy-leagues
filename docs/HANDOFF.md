@@ -440,6 +440,24 @@ Lane 5, parts 3 and 4: a game of questions says what it asks under its name ("4 
 noun (My calls, My bets, My ranking, Cards); My answers is a row a question, a yes/no answered in its row and every save undoable; a
 tie or a void says "A tie · no points" once (never "it doesn't count either way: it doesn't count"); a season-calls game (Long Game)
 shows no place before a point ("Your winner: Sharonda · still in") and its calls on one board, never under an episode.
+Lane 5, parts 5 to 7: Weekly Calls' My calls a row a call with Undo, and bingo ticked on the watch along only (its row your card's
+mini, its door the card); a bingo line's news held until you've seen it, its push naming the caller by first name; Bank Night's My
+bets as your bank, a slip and what's on offer, each bet its own sheet (stake chips, Place it, Undo), tickets from the slip, whole
+bank numbers everywhere ("1,047"), the "Rollovers" tag gone; a seat behind bets from its bonus bets only, on the page and the
+route ("Bonus bets only until you've seen Ep 5: your bank waits"); Sure Thing's ranking prefilled with the likely order, nothing
+saved until you save; the watch along's chips carry each game's whole name; a game of questions' row, door and Tonight card show
+your answers, bets or calls with their marks; its move says the verb and the count ("Answer 4 questions", "Rank who goes home",
+"Make your 3 season calls"); its night lands in the bell at your reveal ("Called It: 2 of 2 right"); the reveal draws your answers
+on its slide, fresh picks' slide the night's two faces, and a calls or bingo game's slide its real table (it read every seat 0).
+Lane 5's end: a game of season calls (Long Game) shows no place anywhere before a point: its plate wears your winner's face,
+a watcher's says who the couch picked to win ("Mike and Sharonda picked to win · 2 each"), Standings is "Still in play · up to 44
+points", the Games row "No points yet", the watch along's chip "Finale"; Calls groups the couch by pick and starts the boot order with
+what went home, a face named on a tap; a bank is a whole number with a comma everywhere ("Bank 1,047", "Alex leads by 380", the end
+"You won · Bank 1,952"); Sure Thing's prefilled ranking says "Filled in · not saved yet" until saved; the bell says "2 right" while some
+of a night's questions wait; the finale card for a game that holds nobody says who's still in; "points" never "pts" on show screens;
+the lineup sheet's starters quiet (Save the one yellow) and its lock said once; Settings' joining and waivers in plain words; the
+reveal's fact in lines or right calls for bingo and Weekly Calls.
+No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names in Reddit comments) only.
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -703,6 +721,27 @@ shows no place before a point ("Your winner: Sharonda · still in") and its call
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
+  batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
+  notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'
+  words, the reveal's unit), the after frames on every state (.ui-atlas/stories/game-types/l5-after/), the check (critique 26/40 with
+  its detector, PFD 64/100, a cold read) and one batch, the catalog's letters and FRAMES (`game-types-grid.js check` clean), the grid
+  https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (version 7), lane 5's story https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU.
+  Long checks: golden.js against dc719db7, 118 games, 14,140 reads every one the same (Below Deck 11, 12 can't start here); blind.js
+  --bots on The Challenge 41 (124 of 125) and Survivor 49 (165 of 166), the one problem each BACKLOG 571. tsc, eslint on the touched
+  files, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", check-moves-run,
+  check-reveal-wait (pace, airing, steps), check-mini-stages, check-h2h and check-side-bets pass. Not run: check-new-notify (no VAPID
+  private key in this worktree); the rehearsal (the main session's). No migration.
+  **Session 43, 2026-12-20: lane 5, part 7: every glance view, the bell and the reveal** (2cca4076, 8b7b9de0, 39a5cf92, the
+  bingo push's name and the docs; BACKLOG 612 says what's left: the main session's shot notes and the lane's end; 613 part 7's
+  leftovers). Chips with whole names, a game of questions' row and door by game, Tonight's card with the sheet's marks, the bets or
+  the calls and bingo's mini, the move's words, the bell's night a game (notifyGameNight), the reveal's answers, fresh picks'
+  starters and named sizes; the reveal's table for calls and bingo games (every seat read 0); the bet route holding a seat behind to
+  its bonus bets (the main session's release-1 item, confirmed through the route as sam). decisions.md "Lane 5, part 7". tsc, eslint
+  on the touched files, the unit files (the local round trip fails before and after), scoring-shapes "every read the same",
+  check-bingo-bank, check-h2h, check-mini-stages, check-side-bets, the walker's g and h, check-moves-run and check-reveal-wait (pace,
+  airing, steps) all pass. Not run: check-new-notify (no VAPID private key in this
+  worktree's .env.local); no long checks (the lane's end). No migration.
   **Session 42, 2026-12-20: lane 5, parts 5 and 6: Weekly Calls and bingo on the watch along; the bank and Sure Thing** (0dc575ef,
   2d4c7e8a, 22cec1a1, c17a664b; BACKLOG 612 says what's left: part 7 and the lane's end). My calls a row a call with Undo, Calls from
   the calls store, right calls and lines as the unit; the live read ranks calls and bingo games by them (every chip read "1st"), and

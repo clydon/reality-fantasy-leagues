@@ -258,6 +258,15 @@ need a small pass on that to make sure the look is homogeneous."):
    the detector, PFD 66/100, a cold read) and its batch (a lives pool's place the engine's, two picks two faces, keys in words, the lives
    plate, the move said while due, "a miss", fresh picks' reveal slide the table's change), the catalog's letters and FRAMES, the grid
    (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks. Lane 4 done; lane 5 next.
+   **Lane 5, the lane's end** (session 44; dd42bf4d and the batch; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 the
+   rest): the shot notes (Long Game's Calls by pick and its boot order, no place before a point on every surface, one yellow, one lock
+   line, "points", plain Settings), the after frames on every state, the check (critique 26/40 with its detector, PFD 64/100, a cold
+   read) and its batch (a bank whole everywhere, "not saved yet", the bell's count, the finale card), the grid (version 7), lane 5's
+   story https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU, the long checks. Lane 5 done: release 1 is cut here; the gallery pass next.
+   **Lane 5, part 7** (session 43; 2cca4076, 8b7b9de0, 39a5cf92; decisions.md "Lane 5, part 7"; BACKLOG 612 the rest, 613 part 7's):
+   every glance view for the guesses games (whole names on chips, the row and door by game, Tonight's card, the move's words), the
+   bell's night a game, the reveal's answers and fresh picks' starters, the reveal's sizes; the bet route holds a seat behind to its
+   bonus bets (release 1). The 612 shot notes and the lane's end next.
    **Lane 5, parts 5 and 6** (session 42; 0dc575ef, 2d4c7e8a; decisions.md "Lane 5, part 5" and "part 6"; BACKLOG 612 the rest):
    Weekly Calls' calls a row a call and Calls from the calls store, bingo ticked on the watch along (its door the card, its row the
    mini), My card and Cards as minis, a line's news held; the bank as a slip and offers with a bet sheet, tickets, Bets headed by what

@@ -2727,7 +2727,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       }
       if (pic?.kind === "team") {
         const mine = pic.players.find((x) => x.playerId === me.playerId);
-        return { id: g.leagueId, mark, name: g.name, line: `${mine?.in ?? 0} still in · ${me.total} pts`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
+        return { id: g.leagueId, mark, name: g.name, line: `${mine?.in ?? 0} still in · ${me.total} points`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
       }
       return { id: g.leagueId, mark, name: g.name, line: `${me.total} ${g.measure}`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
     })

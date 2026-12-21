@@ -22,6 +22,9 @@ test("a sheet: right answers of those settled, and the episode's points", () => 
   assert.deepEqual(sheetNightWords(d, 5, new Map()), { head: "2 of 3 right", body: "+4 points" });
   assert.deepEqual(sheetNightWords(read([q({ people: [me("c2", false, 0)] })]), 5, new Map()), { head: "0 of 1 right", body: "No points this episode" });
   assert.equal(sheetNightWords(read([q({ people: [] })]), 5, new Map()), null, "nothing of yours: nothing said");
+  // Lane 5's end: two of four settled, the others waiting or void, says the page's "2 right", never "2 of 2 right".
+  const part = read([q({ id: "boot", people: [me("c1", true, 2)] }), q({ id: "imm", people: [me("c1", true, 1)] }), q({ id: "idol", answer: "yesNo", verdict: { state: "waiting" }, people: [me("yes", null, 0)] }), q({ id: "fire", verdict: { state: "off" }, people: [me("c2", null, 0)] })]);
+  assert.deepEqual(sheetNightWords(part, 5, new Map()), { head: "2 right", body: "+3 points" });
 });
 
 test("a ranking: the boot as you ranked them", () => {

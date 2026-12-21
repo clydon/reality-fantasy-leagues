@@ -437,6 +437,9 @@ export interface GameView extends GameRefIn {
   sheet: SheetMove | null;
   /** Lane 5, C13: a game of season calls only, your own calls by question id (season-games.ts); absent elsewhere. */
   calls?: Record<string, unknown> | null;
+  /** Lane 5's end: a game of season calls past its lock, who the couch picked to win and how many each, the most first (season-games.ts),
+   *  for a watcher's plate before a point. */
+  winners?: { id: string; name: string; n: number }[] | null;
   /** Round 3's night row: the seats that have answered the sheet's episode (season-games.ts), never what they answered. */
   sheetIn?: string[] | null;
   progress: WeekProgress | null;

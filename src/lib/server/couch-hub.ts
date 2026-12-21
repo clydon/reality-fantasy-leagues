@@ -180,9 +180,12 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
   });
-  // Before anything's scored, nobody has a place (no "Best 1st").
-  const placed = me && g.from != null && g.through >= g.from ? me : null;
-  const w = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
+  // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
+  const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
+  const placed = me && g.from != null && g.through >= g.from && !scoreless ? me : null;
+  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  const w = scoreless && life === "mid" ? { ...w0, fact: "No points yet" } : w0;
   const over = life === "end" || life === "archived";
   return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
 }

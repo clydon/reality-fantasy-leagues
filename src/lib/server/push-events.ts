@@ -19,8 +19,8 @@ import { sportsGameNames } from "./sports/game-names";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
+import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, leadWords, matchOf } from "@/lib/game/modules";
-import { PERSON_NAME_SQL } from "./person-name";
 import { leadOfState } from "./hub-standing";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
@@ -1166,14 +1166,15 @@ export function notifyBingoCall(o: { seasonId: string; episode: number; couchId:
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
     const { rows } = await pool.query(
-      `SELECT m.user_id, (SELECT COALESCE(username, name) FROM "user" WHERE id = $3) AS caller
+      `SELECT m.user_id, (SELECT name FROM "user" WHERE id = $3) AS caller_name, (SELECT username FROM "user" WHERE id = $3) AS caller_username
          FROM couch_members m JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $1 AND f.following
         WHERE m.couch_id = $2 AND m.user_id <> $3
           AND f.seen_through >= $4`,
       [o.seasonId, o.couchId, o.caller, o.episode]
     );
     if (!rows.length) return null;
-    const name = rows[0].caller as string;
+    // The caller as the app names a person (their first name, else their username), never the username first ("zt_nd_sam got a line").
+    const name = personName({ name: rows[0].caller_name as string | null, username: rows[0].caller_username as string | null });
     const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
     const key = `bingo:${o.seasonId}:${o.episode}:${o.caller}`;
     return {

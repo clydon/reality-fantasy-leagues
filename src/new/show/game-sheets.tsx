@@ -974,7 +974,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
           <div key={x.id} data-answer={x.id} className="border-t border-border py-2.5">
             <p className="mb-1.5 flex justify-between gap-2.5 text-detail text-foreground/85">
               <span className="min-w-0">{x.ask}</span>
-              <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "pt" : "pts"}</span>
+              <span className="flex-none text-detail text-muted-foreground">{x.points} {x.points === 1 ? "point" : "points"}</span>
             </p>
             <div className="flex items-center gap-2.5">
               <span className="min-w-0 flex-1">
@@ -1075,7 +1075,7 @@ function SeasonBlock({ g, r, go, words }: { g: GameView; r: TableRow; go: Drill;
     if (g.plays.blocks.includes("team") || !r.team.length) return null;
     return (
       <>
-        <Caption right={`${prices?.spent[r.playerId] !== undefined ? `Spent ${prices.spent[r.playerId]} of ${prices.budget} · ` : ""}${fmt(r.total)} pts`}>The team now</Caption>
+        <Caption right={`${prices?.spent[r.playerId] !== undefined ? `Spent ${prices.spent[r.playerId]} of ${prices.budget} · ` : ""}${fmt(r.total)} points`}>The team now</Caption>
         {r.team.map((id) => {
           const c = faceIn(g, id);
           const paid = prices?.paid[id];

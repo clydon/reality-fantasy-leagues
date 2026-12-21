@@ -183,6 +183,8 @@ function valueOf(g: GameView, page: GamePage, r: TableRow): string {
   // (Head to head by points, or by each of a sport's categories: the record. BACKLOG 77: categories read "0".)
   if ((page.rank === "matchups" || page.rank === "categories") && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}`;
   if (page.rank === "weeks" && g.weeksWon) return String(g.weeksWon[r.playerId] ?? 0);
+  // A bank is whole, with a comma, as its plate says it ("1,047": lane 5's end, the list said 1046.7 under the chart's 1,047).
+  if (page.facts.bank != null) return `${r.total < 0 ? "−" : ""}${Math.round(Math.abs(r.total)).toLocaleString("en-US")}`;
   // A real minus below zero (round 3: never a hyphen).
   return r.total < 0 ? `−${String(-r.total)}` : String(r.total);
 }
@@ -195,6 +197,7 @@ function unitOf(g: GameView, page: GamePage): string {
   if (page.rank === "matchups" || page.rank === "categories") return "W–L";
   if (page.rank === "weeks") return "Weeks";
   if (page.rank === "worth") return "Worth";
+  if (page.facts.bank != null) return "Bank";
   if (has(page, "control", "calls")) return "Right";
   if (page.main === "card") return g.linePoints && g.linePoints > 1 ? "Points" : "Lines";
   return "Points";

@@ -311,7 +311,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const unitPair: [string, string] =
     design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "calls" ? ["right call", "right calls"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   // A market's worth is in its money (lane 3 part 3, W18: "$74 behind Riley", never a bare "74").
-  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  // A bank's gap is its own number, whole with a comma ("Alex leads by 380", "380 ahead of Riley"), never points (lane 5's end).
+  const banked = g.page?.facts.bank != null;
+  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : banked ? Math.round(n).toLocaleString("en-US") : plural(n, unitPair[0], unitPair[1]));
   // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
   const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
   const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : design.value === "calls" ? "right" : "pts";
@@ -369,7 +371,18 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
   const winner = !watcher ? seasonWinnerOf(g) : null;
-  if (winner && !field.some((p) => p.value !== 0)) {
+  const picked = g.winners?.length && !field.some((p) => p.value !== 0) ? g.winners : null;
+  if (!you && picked) {
+    // "Sharonda and Mike picked to win · 2 each"; "All 4 picked Sharonda to win"; "Sharonda picked to win by 3 · Mike 1".
+    const named = picked.slice(0, 2);
+    const firsts = named.map((w) => w.name.split(" ")[0]);
+    const all = picked.reduce((n, w) => n + w.n, 0);
+    if (picked.length === 1) standing = `${all > 1 ? `All ${all}` : "1"} picked ${firsts[0]} to win`;
+    else {
+      standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
+      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${w.name.split(" ")[0]} ${w.n}`).join(", ");
+    }
+  } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.
     standing = `Your winner: ${winner.name.split(" ")[0]}`;

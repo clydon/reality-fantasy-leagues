@@ -271,7 +271,13 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { l
     live,
     coop,
   });
-  const lead = { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+  // No place before a point (lane 5's end: Long Game's chip said "1st" with every call waiting on the finale): a game of season calls
+  // says when it scores; any other points game nobody has scored in yet, that nobody has.
+  const scoreless = leadId === "points-race" && season.length > 1 && season.every((r) => !r.total && !r.record && r.lives == null) && !coop;
+  const seasonOnly = page.questions.length > 0 && page.questions.every((q) => q.section === "once");
+  const lead = scoreless
+    ? { module: leadId, line: seasonOnly ? "Points at the finale" : "No points yet", chip: seasonOnly ? "Finale" : "New", fact: seasonOnly ? "Points at the finale" : "No points yet" }
+    : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const start = StateLogic.GhostLogic.startFor(draft, season.find((r) => r.you)?.playerId ?? "") || 1;
   const last = StateLogic.lastEpisode(draft);
   let state: LifeState = "mid";
