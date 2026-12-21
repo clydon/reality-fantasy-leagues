@@ -8,7 +8,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
 const { thisWeek, scoreWords } = jiti("../src/new/show/this-week.ts");
-const { castName } = jiti("../src/new/show/moves.ts");
+const { castName, faceLines } = jiti("../src/new/show/moves.ts");
 const Sit = require(path.join(root, "tools/gameplay-bench/explorer/situations.cjs"));
 const R = require(path.join(root, "tools/gameplay-bench/explorer/runtime.cjs"));
 
@@ -168,6 +168,16 @@ test("a matchup's plate says its own week's time, never the next week's open pic
   const at = (sheetEp) => thisWeek({ ...g, lineup: null, pick: null, sheet: { episode: sheetEp, of: 1, answered: 0, closesAt: null, behind: null, finale: false } }, { words: { episode: "Week", ep: "Wk" }, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay: "First game Mon 4:25 PM" }).label;
   assert.equal(at(n + 1), `Wk ${n}`, "another week's first game never sits beside this one");
   assert.equal(at(n), `Wk ${n} · First game Mon 4:25 PM`, "its own week's, as before");
+});
+
+test("a face's name in a small cell (the reveal's starters, lane 6 part 55): an athlete's surname over his number, never a first name", () => {
+  assert.deepEqual(faceLines({ name: "Devon Diallo", role: "RB", number: "26" }), { name: "Diallo", long: false, second: "#26" });
+  assert.deepEqual(faceLines({ name: "Yanic Konan Niederhauser", role: "C", number: "3", last: "Niederhauser" }), { name: "Niederhauser", long: true, second: "#3" }, "the roster's last name, a size down, never cut");
+  assert.deepEqual(faceLines({ name: "Avery Alvarez", role: "QB" }), { name: "Alvarez", long: false, second: null }, "no number on the roster: the surname alone");
+  assert.equal(faceLines({ name: "Buffalo Bills D/ST", role: "DEF" }).name, "Bills D/ST");
+  assert.deepEqual(faceLines({ name: "Kristin Flickinger" }), { name: "Kristin", long: false, second: null }, "a show's castaway by first name, as before");
+  const cast = [{ name: "Wes Brooks", role: "RB" }, { name: "Blake Brooks", role: "WR" }];
+  assert.equal(faceLines(cast[0], { cast }).name, "W. Brooks", "two who'd read the same in one cell row get an initial");
 });
 
 test("a score with a negative reads with 'to'", () => {

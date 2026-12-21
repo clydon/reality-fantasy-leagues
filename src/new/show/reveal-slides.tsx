@@ -11,6 +11,9 @@ import { gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
+import { faceLines } from "./moves";
+import { useCastNames } from "../sports/faces";
+import { useParams } from "next/navigation";
 import { num, signed } from "@/lib/game/glance";
 import { raceWords, seasonRaceOf } from "@/lib/sports/race";
 import { recordWords } from "@/lib/game/glance";
@@ -63,6 +66,11 @@ function changeOf(t: NonNullable<RevealSlide["table"]>, fresh = false): { words:
 /** `league` and `episode`: a sport's (its categories' names; its own name for the week, "Week 4", never "Episode 4"). */
 export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSlide; n: number; league?: string | null; episode?: string | null }) {
   const tail = episode ?? `Episode ${n}`;
+  // A sport's starters by surname and number (lane 6 part 55): the read's own stamp where the game's people are linked to the
+  // season's roster, else the roster's by name, as the page's faces are (sports/faces.ts).
+  const seasonId = useParams<{ seasonId?: string }>()?.seasonId ?? "";
+  const names = useCastNames(seasonId, !!league && !!s.lineup?.starters.length, s.lineup?.starters ?? []);
+  const athletes = (s.lineup?.starters ?? []).map((x) => ({ ...x, role: x.role ?? names.role(x.name) ?? undefined, last: x.last ?? names.last(x.name) ?? undefined }));
   const name = s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game";
   const g = s.game;
   // Head to head before any week was decided: no place to move from (part 51's rule: no place before then).
@@ -124,13 +132,20 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
       )}
       {!m?.cats && s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
-          {s.lineup.starters.map((x) => (
-            <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
-              <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
-              <span className="w-full truncate text-center text-detail font-semibold">{first(x.name)}</span>
-              <b className={`type-num text-num-row leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
-            </span>
-          ))}
+          {athletes.map((x) => {
+            // An athlete by surname, never cut, his number under it (lane 6 part 55: "Devon", a first name); a castaway by first name.
+            const n = faceLines(x, { cast: athletes });
+            return (
+              <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
+                <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
+                <span className="flex w-full flex-col items-center leading-tight">
+                  <span className={`text-center font-semibold ${x.role ? `whitespace-nowrap ${n.long ? "text-badge" : "text-detail"}` : "w-full truncate text-detail"}`}>{n.name}</span>
+                  {n.second && <span className="text-badge tabular-nums text-muted-foreground">{n.second}</span>}
+                </span>
+                <b className={`type-num text-num-row leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
+              </span>
+            );
+          })}
         </div>
       )}
       {!s.lineup && g?.answers && g.answers.length > 0 && <Answers list={g.answers} />}

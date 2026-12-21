@@ -7,6 +7,7 @@ import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
 import { surname } from "@/lib/sports/matchup-game";
+import { chipLines } from "@/lib/sports/game-glance";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -135,6 +136,14 @@ export function castName(c: Named | null | undefined, g?: { cast: Named[] } | nu
     clashes.set(g.cast, n);
   }
   return (n.get(short) ?? 0) > 1 ? initialed : short;
+}
+
+/** A face's name in a small cell (the reveal's starters): an athlete by surname, never cut, a named size down when long, his number
+ *  under it (lane 6 part 55: the reveal said "Devon" and "Harper", first names; game-glance.ts chipLines, as a pick chip's); a show's
+ *  castaway by first name. */
+export function faceLines(c: Named & { number?: string | null }, g?: { cast: Named[] } | null): { name: string; long: boolean; second: string | null } {
+  if (!c.role && !/ D\/ST$/.test(c.name.trim())) return { name: c.name.trim().split(/\s+/)[0], long: false, second: null };
+  return chipLines(castName(c, g), c.number ?? null, null);
 }
 
 /** A castaway of this game's, by id. */

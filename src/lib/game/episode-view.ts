@@ -299,6 +299,19 @@ export interface RevealStarter {
   tribe?: FaceTribe | null;
   /** A backup who came in (a lineup set without spoilers, E3): whom for, and the episode they went home in. */
   cameInFor?: { name: string; episode: number | null } | null;
+  /** A sport's player (lane 6 part 55: the slide said "Devon", a first name): his position, jersey number and the roster's last name
+   *  (stamped per read: server/cast-props.ts), for "Diallo" over "#26". Absent on a show's castaway. */
+  role?: string;
+  number?: string;
+  last?: string;
+}
+
+/** A sport's player's position, number and last name as the read stamped them (cast-props.ts), for the reveal's faces. */
+function athleteOf(full: LeagueState, id: string): Pick<RevealStarter, "role" | "number" | "last"> {
+  const st = full as { castProps?: Record<string, Record<string, string>>; castNumbers?: Record<string, string>; castLast?: Record<string, string> };
+  const role = st.castProps?.[id]?.position;
+  if (!role) return {};
+  return { role, ...(st.castNumbers?.[id] ? { number: st.castNumbers[id] } : {}), ...(st.castLast?.[id] ? { last: st.castLast[id] } : {}) };
 }
 
 /** One of your answers on the reveal (lane 5, C39): what it asked, what you said (a person's photo), how it went, what it paid ("Only
@@ -469,7 +482,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const forOf = new Map(came.map((id, i) => [id, left[i] ?? null]));
     lineup = {
       gameName: game.name || game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
+      starters: b.started.map((s) => ({ name: s.c.name, ...athleteOf(full, s.c.id), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
       ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),
@@ -541,7 +554,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           const c = after.castaways.find((x) => x.id === id);
           if (!c) return [];
           const line = score?.lines.find((l) => l.castawayId === id);
-          return [{ name: c.name, photo: publicMediaSrc(c.photoUrl), points: line?.points ?? 0, why: (line?.items ?? []).filter((i) => i.points !== 0).map((i) => i.label).join(" · "), tribe: tribeIn(after, c, n) }];
+          return [{ name: c.name, ...athleteOf(full, c.id), photo: publicMediaSrc(c.photoUrl), points: line?.points ?? 0, why: (line?.items ?? []).filter((i) => i.points !== 0).map((i) => i.label).join(" · "), tribe: tribeIn(after, c, n) }];
         }),
         total: score?.total ?? 0,
         soFar: stage === "early",

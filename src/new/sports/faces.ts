@@ -42,6 +42,7 @@ export function useCastNames(seasonId: string, sport: boolean, cast: { name: str
     const last = (n: string) => lasts.get(n.toLowerCase()) ?? null;
     const g = { cast: cast.map((c) => ({ name: c.name, role: role(c.name), last: last(c.name) })) };
     const name = (n: string | null | undefined) => (!n ? "" : sport ? castName({ name: n, role: role(n), last: last(n) }, g) : first(n));
-    return { name, role };
+    // `last`: the roster's last name for a face drawn by its own words (the reveal's starters: lane 6 part 55).
+    return { name, role, last: (n: string) => (sport ? last(n) : null) };
   }, [sport, roster.data, cast]);
 }
