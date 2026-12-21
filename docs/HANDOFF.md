@@ -737,6 +737,21 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 57, 2026-12-21: lane 7, part 7 (2), a finished lineup game's page** (BACKLOG 622; decisions.md "Lane 7, part 7 (2)";
+  Intent l7-p7-page-intent.md (intent:wireframe), PFD l7-p7-page-pfd.md (solve), Impeccable shape l7-p7-page-shape.md; the check
+  l7-p7-critique.md 21/32 (Nielsen; error prevention and recovery n/a), l7-p7-pfd-eval.md 65 before / 71 after, l7-p7-cold-read.md,
+  and one batch; story https://claude.ai/artifact/WCp5mr4dieq818vhkf4mhq; the grid version 15; the list 397 open to 388, the game
+  page 31 modules open to 25). Final, once over (end and archived): Your team under the ladder (league-page.tsx YourTeamSeason,
+  lib/game/team-season.ts: a row a castaway you held, the finish by the name, "Started 8 of 10", the reason that scored most for
+  you (game-view.ts's started lines carry `whyPts`), "only yours" / "also Jordan's" only where unusual, the points while started,
+  each opening the castaway's split; Your predictions last, so it adds up to your total); Left on the bench kept at the end; Castaways
+  opens on Everyone; waivers once over (waiver-view.ts `over`, `season`; waivers.tsx OverWeek) "Over · no more moves" and every move
+  of the season; head to head's header "a tie is half a win". Frames .ui-atlas/stories/game-types/l7p7-before|after/<state>-<who>/.
+  Passing: tsc; eslint on the touched files (each at HEAD's count); the unit files (3,392 of 3,394 at the batch, 2 skipped, 0
+  failing; tests/team-season.test.js new); scoring-shapes --diff --ref=c640c176: every read the same. No long checks: no scoring,
+  rulebook or results read changed (the page's words and a display field). No migration. The world is left up at the archived state
+  (`up --state=end` to go back). Next: the game page's next tile, Survival pool (W2, and W7 for the folded options), then the watch
+  along's leftovers.
   **Session 56, 2026-12-21: lane 7, part 7 (1), Home's hero names the week under way** (BACKLOG 622; decisions.md "Lane 7, part 7
   (1)"). A sport's week with a game in progress is on now (schedule.ts onNow, the schedule's `underway` from sports_events), never the
   week after: Home's hero said "All set for Wk 4" with the week's game live on the strip (notes.md 10:20 AM). Home and the show's

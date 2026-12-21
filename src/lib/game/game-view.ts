@@ -129,7 +129,8 @@ export interface LineupWeek {
   total: number;
   predictions: number;
   /** Biggest first; `why` names what scored, biggest first (the rulebook's labels, at most three). */
-  started: { id: string; points: number; why: string[] }[];
+  started: { id: string; points: number; why: string[]; /** Each `why` label's points that episode, in `why`'s order (lane 7 part 7 (2): Final's Your team names
+   *  the reason that scored most over the season). */ whyPts?: number[] }[];
   /** What each scored that episode, which didn't count. */
   bench: { id: string; points: number }[];
   /** Round 5 (B2): the captain that episode (one of `started`, their points already multiplied) and by how much; absent without one. */
@@ -994,7 +995,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         episode: ep.number,
         total: b.total,
         predictions: b.predictions,
-        started: b.started.map((l) => ({ id: l.c.id, points: l.points, why: whyOf(l.items) })),
+        started: b.started.map((l) => { const why = whyOf(l.items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => l.items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };

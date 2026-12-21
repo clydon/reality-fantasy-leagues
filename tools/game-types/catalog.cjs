@@ -191,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBB-', 'P-BPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBB-', 'P-BPM-', '--BBB-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -203,7 +203,7 @@ const MODULES = [
     F: 'Scores: everyone\'s bench line under their row; Standings: a season column of points left on the bench, and the best lineup each could have started',
     grandma: 'One line saying who sat out and scored.',
     lover: 'Bench cost for everyone over the season, the optimal lineup a week.',
-    s: V('--BBBP', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--BMM-', '--BMM-'),
+    s: V('--BBBB', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--BMM-', '--BMM-'),
     notes: ['Yours is on Scores (league-page.tsx:1386); everyone\'s only in sheets (game-week.tsx:805, lineup-sheet.tsx:326); "Bench cost" in the person sheet; the "Left on your bench" award is filtered out (league-page.tsx:1334). BACKLOG 575 designs Scores\' everyone\'s bench.'],
   },
   {
@@ -265,7 +265,7 @@ const MODULES = [
     E: 'Who you can pick, shown not explained: exclusive, taken players greyed with their owner\'s face on them; shared, several faces on one player ("anyone can pick anyone"); everyone\'s claims after they run: who got whom',
     F: 'Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result',
     grandma: 'Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read.', lover: 'The order, every claim, what each bid, the window\'s every date.',
-    s: V('--BBPP', '--BB--', '------', '------', '--BB--', '--BB--', '--PP--', '--BM--'),
+    s: V('--BBBB', '--BB--', '------', '------', '--BB--', '--BB--', '--PP--', '--BM--'),
     test: ['Is a window open, and until when?', 'Can I replace someone who went home (how many owed, how many claims left)?', 'Is the pool shared or exclusive (taken players greyed with their owner\'s face; shared: several faces on one player)?'],
     notes: ['Today\'s Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven\'t used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game\'s spec (private claims; a replacement owed to every holder), never one game\'s words. The waiver pages go to L2 and L3.'],
   },
@@ -274,7 +274,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats', 'dial:score.by=answers'],
     G: '"4.5 points · won immunity"', C: 'The points with their reason under a face', E: 'Each player\'s events or stat line with points ("2 TD · 84 yds")', F: 'Castaways / Players: the stat table',
     grandma: 'One reason in words.', lover: 'The full stat line, the scoring table.',
-    s: V('--BBBP', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--BB--'),
+    s: V('--BBBB', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--BB--'),
     notes: [`Lane 6 part 25 (S9, golf by place): the place that scored leads a player's line, said as one ("Cedar Ridge: 3rd · 18 BIR · 49 PAR", "Won · 21 BIR"; box-words.ts statWords, game-view.ts athleteLines keeps it), never "3 POS" after the birdies; the tournament by its tag; no position every player shares ("G"). How it plays says the place scores ("from each player's stats and where they finish") and lists its table.`],
   },
 
@@ -285,7 +285,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats'],
     G: 'On the lineup editor’s row: the last episode’s points split, "+4 · −1"', C: 'A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance', E: 'Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)', F: 'The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name',
     grandma: 'The sign and the number first: green plus, red minus.', lover: 'Every moment and its points, by episode, one tap down; for and against over the season.',
-    s: V('--BBBP', '--MM--', '------', '--MM--', '------', '------', '------', '--PP--'),
+    s: V('--BBBB', '--MM--', '------', '--MM--', '------', '------', '------', '--PP--'),
     notes: ['Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.'],
   },
 
@@ -434,7 +434,7 @@ const MODULES = [
     on: ['dial:get.own=exclusive', 'dial:get.own=shared', 'twist:only'],
     G: '"Only you have Jenna"', C: '—', E: '"Also on Riley\'s and Sam\'s teams"', F: 'Castaways\' holders ("Everyone", "+2 more"); Scores\' "Only Sam started Jenna"',
     grandma: 'Said only when it matters.', lover: 'Ownership rates.',
-    s: V('--BBMM', '--MM--', '--MM--', '--MM--', '------', '------', '------', '--BB--'),
+    s: V('--BBBB', '--MM--', '--MM--', '--MM--', '------', '------', '------', '--BB--'),
   },
   {
     id: 'extras', group: 'marks', name: 'Extras left (mulligan, buyback)',
@@ -810,6 +810,15 @@ const FRAMES = [
   { file: 'game-types/l7p5-end/mid-alex/door-W15.png', view: 'wa', state: 'end', module: 'weeks-won', game: `Weeks Won, over before tonight (its row)`, say: `The row "Jordan won · you were 2nd"; the ladder in episodes won.` },
   { file: 'game-types/l7p5-end/mid-alex/door-W20.png', view: 'wa', state: 'end', module: 'teams', game: `Tribe Lineup, over before tonight (its row)`, say: `The row "Jordan and Sam won · your team was 2nd"; a row a team.` },
   { file: 'game-types/l7p5-end/mid-alex/door-W18.png', view: 'wa', state: 'end', module: 'worth', game: `The Market, over before tonight (its row)`, say: `The row "Riley won · you were 2nd"; the ladder in dollars.` },
+  { file: 'game-types/l7p7-after/end-alex/tabs-W1-mine.png', view: 'page', state: 'end', module: 'lineup', game: `Lineup League's Final, over (alex)`, say: `"Your team · points while you started them" under the ladder: "Ori Finished 2nd / Started 8 of 10 · 2nd in the Immunity challenge ×2 · 22", "Jelly Out Ep 10 / Started every episode (10) · Got an idol or advantage ×2 · 11", "Your predictions · 12": the rows add up to 60.` },
+  { file: 'game-types/l7p7-after/archived-alex/tabs-W1-mine.png', view: 'page', state: 'archived', module: 'lineup', game: `Lineup League archived (alex)`, say: `The same Your team under "Ended Ep 13": who carried you, a row each, opening their sheet.` },
+  { file: 'game-types/l7p7-after/archived-alex/tabs-W1-mine.png', view: 'page', state: 'archived', module: 'bench-left', game: `Lineup League archived (alex)`, say: `Left on the bench kept once it's over: "You · Could have had 29 points more", a row each, opening the episodes.` },
+  { file: 'game-types/l7p7-after/archived-alex/tabs-W1-mine.png', view: 'page', state: 'archived', module: 'point-why', game: `Lineup League archived (alex)`, say: `Each castaway's reason that scored most for you: "Won the Immunity challenge", "Voted out" on a row down on the season.` },
+  { file: 'game-types/l7p7-after/archived-alex/cast-W1.png', view: 'page', state: 'archived', module: 'player-scoring', game: `Ori's sheet from Your team, archived (alex)`, say: `"+35.5 for · −4 against · 31.5 points", each episode For, No points, Against.` },
+  { file: 'game-types/l7p7-after/end-alex/tabs-W1-mine.png', view: 'page', state: 'end', module: 'ownership', game: `Lineup League's Final (alex, shared ownership)`, say: `Said only where unusual: "also Jordan's and Sam's", "also Jordan's", "only yours"; Castaways opens on Everyone with its holder plates.` },
+  { file: 'game-types/l7p7-after/archived-alex/tabs-W1-mine.png', view: 'page', state: 'archived', module: 'ownership', game: `Lineup League archived (alex)`, say: `"also Jordan's" on Cristian, nothing where most had them.` },
+  { file: 'game-types/l7p7-after/end-alex/waivers-W1-whole.png', view: 'page', state: 'end', module: 'claims', game: `Lineup League's waivers, over (alex)`, say: `"Over · no more moves / Lineup League ended Ep 13", "This season's moves · 13 moves": "You got Ori · for Danny · after Ep 3" … (was "Closed for now · Nothing to do this week").` },
+  { file: 'game-types/l7p7-after/archived-alex/waivers-W5-whole.png', view: 'page', state: 'archived', module: 'claims', game: `Best Ball Bash's waivers, archived (alex)`, say: `"Over · no more moves", "This season's moves · 6 moves", each its episode.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

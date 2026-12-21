@@ -5,7 +5,7 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 397 cells (253 missing, 144 partly, 0 designed). Rerun after every part.
+Open: 388 cells (251 missing, 137 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
@@ -16,7 +16,7 @@ Open: 397 cells (253 missing, 144 partly, 0 designed). Rerun after every part.
 | Watch along: its door | 14 |
 | Games sheet row | 18 |
 | Tonight's card | 28 |
-| Game page | 31 |
+| Game page | 25 |
 
 ## Bell + push
 
@@ -206,13 +206,7 @@ Open: 397 cells (253 missing, 144 partly, 0 designed). Rerun after every part.
 
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
-| Fantasy league | Lineup (`lineup`) | end **P**, archived **P** | Head-to-head league; Salary cap |
 | Fantasy league | Points race (`points-race`) | mid **P**, final **P** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
-| Fantasy league | Left on the bench (`bench-left`) | archived **P** | Head-to-head league |
-| Fantasy league | Why it scored (`point-why`) | archived **P** | Outlast; Head-to-head league; Best ball |
-| Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | archived **P** |  |
-| Fantasy league | Who else has them (`ownership`) | end **M**, archived **M** | Salary cap |
-| Fantasy league | Waivers (claims) (`claims`) | end **P**, archived **P** |  |
 | Fantasy league › An auction draft | Budget (auction) (`budget`) | draft **P**, archived **P** | Salary cap |
 | Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | archived **P** | Head-to-head league |
 | Fantasy league › Knockouts | Lives and still in (`still-in`) | before **P**, archived **P** | Survival pool › Last one standing |

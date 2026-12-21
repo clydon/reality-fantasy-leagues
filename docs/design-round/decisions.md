@@ -4991,6 +4991,41 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 7 (2): a finished lineup game's page (the redesign lane, session 57; BACKLOG 622)
+
+The game page's open cells for the most-played tile, Fantasy league, at the end and archived (W1 Lineup League, W4 Rivals). Intent
+l7-p7-page-intent.md (intent:wireframe, a markdown structure spec), PFD l7-p7-page-pfd.md (solve), Impeccable shape l7-p7-page-shape.md;
+the check l7-p7-critique.md (21/32: Nielsen, error prevention and recovery n/a), l7-p7-pfd-eval.md (65 before, 71 after),
+l7-p7-cold-read.md, then one batch. Story https://claude.ai/artifact/WCp5mr4dieq818vhkf4mhq; the grid version 15.
+
+- **Why:** once a game is over My team becomes Final, so who carried you, who you wasted and what the bench cost were nowhere; the
+  bench section hid at the end; Castaways opened on "Still in" (the winner alone); waivers said "Closed for now · Nothing to do this
+  week" of a game that's over.
+- **Your team (Final, end and archived; league-page.tsx YourTeamSeason, lib/game/team-season.ts):** under the ladder, a row a castaway
+  you held, most points for you first, never-started last: the finish beside the name ("Won", "Finished 2nd" in full colour; "Out Ep 9"
+  dimmed), "Started 8 of 10" (against the episodes they were yours; "Started every episode (9)"), the reason that scored most for you
+  in the row's direction ("Voted out" on a row down on the season; the view's started lines carry each reason's points, `whyPts`), who
+  else had them only where unusual ("only yours", "also Jordan's", "also Jordan's and Sam's"; nothing where most did), the points
+  while you started them; each opens the castaway's sheet at the game's split. Your predictions as the last row, so the section adds
+  up to your total (the check: 48 of 60). A watcher sees none.
+- **Left on the bench** is kept at the end and archived (BenchSeason).
+- **Castaways once over** opens on Everyone, Still in second; no Free.
+- **Waivers once over** (waiver-view.ts `over`, `season`; waivers.tsx OverWeek): "Over · no more moves / <game> ended Ep 13", then
+  "This season's moves", every logged move oldest first ("You got Ori · for Danny · after Ep 3"), each face opening its season; no
+  window, order or free pool. How waivers work here stays.
+- **Head to head's record header** says its rule once: "Won · lost · tied · a tie is half a win" (part 4's leftover: 2–1–6 over 3–2–4).
+- **Left (the check's, not taken):** the castaway's sheet leads with their whole season (31.5) where the row says 22 for you (a "22
+  for you · started 8 of 10" line, episodes tagged Started / Bench / Not yours); Castaways' "Season so far" once over ("Whole season")
+  and a finalist's tag there; Waivers' section head is louder than its "Over" head; the season list grouped by episode; points-race's
+  scrub (an episode tapped on the race shows the standings then: Standings already draws the race, so mid and final stay P).
+- **Noticed:** the witness's W1 move log is the demo builder's ("trade" entries naming Danny, whom alex's lineups never held), so the
+  waivers list and Your team disagree on Danny in the fixture only. Rivals' grid labels the cut "Playoffs" in dashes right above a seat
+  that missed them (yours, 5th).
+
+Checks: tsc; eslint on the touched files (each at HEAD's count); the unit files (see the hand-off), tests/team-season.test.js new;
+scoring-shapes --diff --ref=c640c176: every read the same. No long checks: no scoring, rulebook or results read changed (the page's
+words and a display field on the view's lines).
+
 ## 2026-12-21 · Lane 7, part 7 (1): Home's hero names the week under way (the redesign lane, session 56; BACKLOG 622)
 
 From the main session's note (.session-loop/notes.md, 10:20 AM: the sports lane's part 48 saw "Tue 10:11 AM · All set for Wk 4" while

@@ -78,7 +78,7 @@ strip's "3 more" not saying more of what, the finished games' white See the fina
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -161,6 +161,17 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   - Home's plate row for a sport held by the spoiler shield: "Season league · Starts Ep 1" three weeks in (the hub's standing reads a
     held season as before the start, and lifeWords says "Ep" on a sport).
   - The repro's scripts (sports-cats-live.js, sports-cats-world.js `--games=season`) come with the sports merge.
+- **Part 7 (2) done (session 57): a finished lineup game's page** (decisions.md "Lane 7, part 7 (2)"; 397 open to 388; Your team under
+  Final's ladder, the bench kept, Castaways on Everyone, waivers in the past tense). Left from it:
+  - The castaway's sheet from a Your team row leads with their whole season (31.5) where the row says 22 for you: a "22 for you ·
+    started 8 of 10" line, each episode tagged Started / On your bench / Not yours.
+  - Castaways once over: "Season so far" says "Whole season"; a finalist's tag ("Finished 2nd", not the boot's "Ep 13").
+  - Waivers once over: "This season's moves" (broadcast caps) is louder than "Over · no more moves"; group the moves by episode.
+  - Points-race (mid, final P): the scrub, an episode tapped on the race showing the standings then.
+  - Folded options at archived: Knockouts' cut-line and still-in, an auction's budget (W5's kept board), stages, race, teams: not
+    shot this part.
+  - Rivals' grid: the "Playoffs" cut label sits in dashes above a seat that missed them.
+  - The witness's W1 move log (the demo builder's "trade" entries) names Danny, whom alex's lineups never held: a fixture fix.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
