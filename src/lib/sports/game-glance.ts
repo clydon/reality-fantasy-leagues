@@ -37,6 +37,8 @@ export interface GlanceCats {
   by: "categories" | "matchups" | "roto";
   n: number;
   week?: { episode: number; against: string | null; median: boolean; won: number; lost: number; tied: number } | null;
+  /** This week as it stands, while its games are on (lane 6 part 42: categories-view.ts nowFor; its lines so far, never guessed). */
+  now?: { episode: number; against: string | null; median: boolean; won: number; lost: number; tied: number } | null;
   records?: { name: string; place: number; wins: number; losses: number; ties: number; you: boolean; champion?: boolean }[];
 }
 
@@ -312,8 +314,18 @@ function catsWords(x: SportGlanceIn, c: GlanceCats): SportGlance | null {
 }
 
 /** A categories game's place and latest week while it's on (lane 6 part 40: the watch along's chip, its row's fact), catsWords' own
- *  words: "1st", "Beat Cy · took 8 of 9"; null before a week of yours is played. */
+ *  words: "1st", "Beat Cy · took 8 of 9"; null before a week of yours is played. While this week's games are on (lane 6 part 42: S4's
+ *  live line), this week so far in its place, the count yours as "took" is: "Winning 5 of 9 against Bo", "Losing to Bo · taking 3
+ *  of 9", "Level with Bo · taking 4 of 9", and "Level with Bo in all 9" before a category moves. */
 export function catsLead(c: GlanceCats): SportGlance | null {
+  const n = c.now;
+  const you = (c.records ?? []).find((r) => r.you);
+  if (n && you) {
+    const them = n.median || !n.against ? "the middle" : first(n.against);
+    const said = n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them} · taking ${n.won} of ${c.n}` : n.won + n.lost === 0 ? `level with ${them} in all ${c.n}` : `level with ${them} · taking ${n.won} of ${c.n}`;
+    const place = placeWords(you.place, (c.records ?? []).filter((r) => r.place === you.place).length > 1);
+    return { shape: "place", line: `${place} · ${said}`, chip: ordinal(you.place), watcher: `${place} · ${said}`, fact: said.charAt(0).toUpperCase() + said.slice(1) };
+  }
   return catsWords({ over: false, winners: [] } as unknown as SportGlanceIn, c);
 }
 

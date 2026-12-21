@@ -1662,6 +1662,23 @@ class MatchupLogic {
       seatsAt: k => MatchupLogic.seatsAt(state, k),
     });
   }
+  // Lane 6 part 42 (S4's live line, "Winning 5 of 9 against Bo"): head to head by categories' week in progress, as it stands. The
+  // walk never counts one (a week is decided once its last game is final); this reads it apart, for the views alone: nothing
+  // scores, records or seeds from it. Its episode's lines so far (score.ts counts a game being played early, for a viewer it shows
+  // everything to), the walk's own round robin over them, a level start every category tied. { number, games: [{ a, b, cats,
+  // aWins, bWins }] } (a bye's cats null), or null: no categories by head to head, no week in progress, or one of the playoffs.
+  static weekSoFar(state){
+    const parts = StatsLogic.categories(state);
+    if(!parts || parts.by === 'roto') return null;
+    const ep = StatsLogic.played(state).filter(e => EpisodeLogic.inProgress(e)).pop();
+    if(!ep) return null;
+    const from = MatchupLogic.playoffsFrom(state, parts);
+    if((from !== null && ep.number >= from) || ep.number < startEpisode(state)) return null;
+    const sides = (state.players || []).map(p => p.id);
+    const totals = StatsLogic.totals(state, [ep], sides, parts.categories);
+    const week = Cats.categoryWeek(totals, MatchupLogic.seatsAt(state, ep.number), ep.number - startEpisode(state), parts.categories, state.statDefs || {}, { odd: parts.odd, quiet: 'tie' });
+    return { number: ep.number, games: week.games.map(g => ({ a: g.a, b: g.b, cats: g.matchup ? g.matchup.cats : null, aWins: g.matchup ? g.matchup.a.wins : null, bWins: g.matchup ? g.matchup.b.wins : null })) };
+  }
   // The score rows with each one's `matchups` (their record, seed, how far they went), ranked as the game ranks (rankKey), then by
   // their points.
   static apply(state, rows){

@@ -357,6 +357,27 @@ test("head to head on categories: each episode's starters' totals compared categ
   assert.equal(S.StatsLogic.stampedKeys().includes("statDefs"), true);
 });
 
+// Lane 6 part 42 (S4's live line): a week in progress (its games' lines so far, counted early) is read apart as it stands, the walk's
+// own pairs, and never counts: the record is the weeks decided.
+test("head to head on categories: the week in progress as it stands, read apart, never in the record", () => {
+  const s = cats({ by: "categories" });
+  const m = Cats.categoryMatchup(direct(s, SIXERS_THREE.slice(0, 2)), direct(s, CAVS_THREE.slice(0, 2)), CATS, DEFS);
+  assert.equal(S.MatchupLogic.weekSoFar(s), null, "both weeks decided: none in progress");
+  ep(s, 2).statEarly = true;
+  const now = S.MatchupLogic.weekSoFar(s);
+  assert.equal(now.number, 2);
+  assert.equal(now.games.length, 1);
+  const g = now.games[0];
+  const [aWins, bWins] = g.a === "ann" ? [m.a.wins, m.b.wins] : [m.b.wins, m.a.wins];
+  assert.deepEqual([g.aWins, g.bWins], [aWins, bWins]);
+  assert.equal(g.cats.length, CATS.length);
+  assert.equal(S.MatchupLogic.view(s, "ann").record.wins, m.a.wins, "only week 1 counts");
+  // Roto has no weeks.
+  const r = cats({ by: "roto" });
+  ep(r, 2).statEarly = true;
+  assert.equal(S.MatchupLogic.weekSoFar(r), null);
+});
+
 test("roto: each category ranks everyone on the game so far, the row's total its roto points", () => {
   const s = cats({ by: "roto" });
   assert.equal(S.MatchupLogic.on(s), false);

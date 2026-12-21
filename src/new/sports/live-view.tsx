@@ -44,7 +44,7 @@ import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
-import { glanceCats, weekFor } from "@/lib/sports/categories-view";
+import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
@@ -1646,7 +1646,10 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
             ) : (
             <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} otherwise={<>
             {hold ? (
-              <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">Points show when your clock reaches the final.</p>
+              // A categories game has no points (lane 6 part 42): this week's categories, or roto's points, wait for your final.
+              <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">
+                {g.categories?.by === "roto" ? "Roto points show" : g.categories ? "This week's categories show" : "Points show"} when your clock reaches the final.
+              </p>
             ) : (
               // No place before anything counts (part 22): everyone at 0 is never "1st of 3".
               you && table.some((r) => r.total) && (
@@ -1702,12 +1705,14 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
 }
 
 /** A categories game's card in the door (lane 6 part 40, S4): your place and record in categories, then your latest week, whom and how
- *  many you took, over its strip (categories.tsx, the page's: a cell a category, yours lit). This week's categories aren't counted till
- *  its games are in, so the card never guesses them. */
+ *  many you took, over its strip (categories.tsx, the page's: a cell a category, yours lit). While this week's games are on, this week
+ *  so far in its place (lane 6 part 42: the lines so far, the engine's own pairs), never guessed. */
 function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; cats: NonNullable<ReturnType<typeof glanceCats>>; league: string; episode: number | null }) {
   const me = g.table.find((r) => r.you);
   const mine = cats.records?.find((r) => r.you);
-  const w = cats.week && me && g.categories ? weekFor(g.categories, me.playerId, cats.week.episode) : null;
+  // While this week's games are on (lane 6 part 42), this week as it stands, its lines so far; else your latest week played.
+  const now = cats.now && me && g.categories ? nowFor(g.categories, me.playerId) : null;
+  const w = now ?? (cats.week && me && g.categories ? weekFor(g.categories, me.playerId, cats.week.episode) : null);
   const said = catsLead(cats);
   return (
     <div data-sport-card-cats className="pointer-events-none relative">
@@ -1719,7 +1724,7 @@ function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<type
       {w && said ? (
         <>
           <p className="mt-3 text-body-small">
-            <span className="text-muted-foreground">{episode != null && cats.week!.episode === episode - 1 ? "Last week" : "Your latest week"}: </span>
+            <span className="text-muted-foreground">{now ? "This week so far" : episode != null && cats.week!.episode === episode - 1 ? "Last week" : "Your latest week"}: </span>
             <b className="font-semibold">{said.fact}</b>
           </p>
           <div className="mt-2">

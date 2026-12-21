@@ -52,6 +52,7 @@
 //             tbd? (its time isn't set yet: the scoreboard's timeValid false), network? ("FOX": the scoreboard's broadcasts[].names), clock?: { period, display: "6:41", detail?: "6:41 - 3rd",
 //             possession?: teamId, down?: "2nd & 7" } (a game on: the scoreboard's status, and a summary with football's
 //             possession and down and distance even without a box: the scores strip's live read, /api/sports/now),
+//             plays? (a basketball game's play by play, as ESPN writes it: basketballPlays below; its summary's `plays`, box or no box),
 //   //             box?: { [teamId]: { labels: ["D", "G"], rows: [{ id, name, position, stats: ["21", "2"] }] }
 //   //                            or { tables: [{ name: "batting", labels, rows }, { name: "pitching", labels, rows }] } } }]
 //   //          or a field's event (a race): [{ league, id, at, name, state, field: [{ id, name, headshot? }] }] (its order the place)
@@ -376,6 +377,7 @@ async function start(opts = {}) {
         ...(e.leaders ? { leaders: Object.entries(e.leaders).map(([id, cats]) => ({ team: { id }, leaders: cats.map((c) => ({ name: c.name, displayName: c.name, leaders: [{ displayValue: c.displayValue, value: c.value, athlete: { id: c.athlete.id, displayName: c.athlete.name, jersey: c.athlete.jersey, position: { abbreviation: c.athlete.position }, ...(c.athlete.headshot ? { headshot: { href: c.athlete.headshot } } : {}) } }] })) })) } : {}),
         ...(e.predictor ? { predictor: { homeTeam: { id: e.home, gameProjection: String(e.predictor.home) }, awayTeam: { id: e.away, gameProjection: String(e.predictor.away) } } } : {}),
         ...(e.odds ? { pickcenter: [line(e.odds)] } : {}),
+        ...(e.plays ? { plays: e.plays } : {}),
       };
       // A game on: the current drive's last play (football's down and distance: its end, as ESPN writes it).
       const drive = e.clock?.down ? { current: { team: rawTeam(teamOf(e.clock.possession, e.league)), plays: [{ id: `${e.id}1`, text: e.clock.play ?? undefined, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
@@ -441,4 +443,76 @@ async function start(opts = {}) {
   return espn;
 }
 
-module.exports = { start };
+/**
+ * A basketball game's plays so far, as ESPN's summary writes them (lane 6 part 42: S4's live line is the plays added up, basketball.ts
+ * readPlays): each with its type, text, team, people as athlete ids in ESPN's order (the shooter then who assisted or blocked; who
+ * turned it over then who stole it), shootingPlay, scoringPlay, scoreValue, pointsAttempted, its period, clock and wallclock. Seeded,
+ * so a frame is the same every time. `teams`: [{ id, people: [{ id, name }] }] (the first away, as `score`); `score`: the points each
+ * side's made shots add to (the header's), [away, home]; from `from` to `to` (ms), up to `period` at `clock` ("4:12").
+ */
+function basketballPlays({ teams, score, from, to, period = 3, clock = "4:12", seed = 42 }) {
+  let r = seed >>> 0;
+  const rand = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const pick = (xs) => xs[Math.floor(rand() * xs.length)];
+  const [mm, ss] = clock.split(":").map(Number);
+  // Seconds of the game played by the clock: 10-minute quarters (the WNBA's).
+  const played = (period - 1) * 600 + (600 - (mm * 60 + ss));
+  const got = [0, 0];
+  const out = [];
+  const add = (side, play) => {
+    out.push({ id: `${9_760_000 + out.length}`, sequenceNumber: String(out.length + 1), team: { id: teams[side].id }, awayScore: got[0], homeScore: got[1], ...play });
+  };
+  // Possessions turn about until both sides reach their score (a basket at a time, never past it).
+  let side = 0;
+  for (let guard = 0; guard < 2000 && (got[0] < score[0] || got[1] < score[1]); guard++) {
+    if (got[side] >= score[side]) {
+      side = 1 - side;
+      continue;
+    }
+    const us = teams[side].people;
+    const them = teams[1 - side].people;
+    const a = pick(us);
+    const need = score[side] - got[side];
+    const roll = rand();
+    if (roll < 0.1) {
+      const b = pick(them);
+      add(side, { type: { id: "62", text: "Bad Pass\nTurnover" }, text: `${a.name} bad pass (${b.name} steals)`, participants: [{ athlete: { id: a.id } }, { athlete: { id: b.id } }] });
+    } else if (roll < 0.2 || need < 2) {
+      // Two free throws (one when a point is all that's left).
+      const n = need >= 2 ? 2 : 1;
+      for (let k = 1; k <= n; k++) {
+        const made = rand() < 0.8;
+        if (made) got[side] += 1;
+        add(side, { type: { id: "98", text: `Free Throw - ${k} of ${n}` }, text: `${a.name} ${made ? "makes" : "misses"} free throw ${k} of ${n}`, participants: [{ athlete: { id: a.id } }], shootingPlay: true, scoringPlay: made, scoreValue: made ? 1 : 0, pointsAttempted: 1 });
+      }
+    } else {
+      const three = need >= 3 && rand() < 0.35;
+      const made = rand() < (three ? 0.36 : 0.5);
+      const helper = us.filter((x) => x.id !== a.id);
+      const by = made && rand() < 0.6 && helper.length ? pick(helper) : null;
+      const blocked = !made && !three && rand() < 0.15 ? pick(them) : null;
+      const shot = three ? "26-foot three point jumper" : "15-foot jumper";
+      const text = blocked ? `${blocked.name} blocks ${a.name} 's ${shot}` : `${a.name} ${made ? "makes" : "misses"} ${shot}${by ? ` (${by.name} assists)` : ""}`;
+      if (made) got[side] += three ? 3 : 2;
+      const people = [a, ...(by ? [by] : []), ...(blocked ? [blocked] : [])];
+      add(side, { type: { id: three ? "92" : "93", text: three ? "Jump Shot" : "Pullup Jump Shot" }, text, participants: people.map((x) => ({ athlete: { id: x.id } })), shootingPlay: true, scoringPlay: made, scoreValue: made ? (three ? 3 : 2) : 0, pointsAttempted: three ? 3 : 2, coordinate: { x: 10 + Math.floor(rand() * 30), y: 5 + Math.floor(rand() * 20) } });
+      if (!made) {
+        // The rebound: mostly the defense's.
+        const off = rand() < 0.25;
+        const g = off ? pick(us) : pick(them);
+        add(off ? side : 1 - side, { type: { id: off ? "156" : "155", text: off ? "Offensive Rebound" : "Defensive Rebound" }, text: `${g.name} ${off ? "offensive" : "defensive"} rebound`, participants: [{ athlete: { id: g.id } }] });
+        if (off) continue;
+      }
+    }
+    side = 1 - side;
+  }
+  // Each play's moment: spread evenly over the time played, the last at the clock now; its period, clock and wallclock from it.
+  return out.map((p, i) => {
+    const at = Math.round((played * (i + 1)) / out.length);
+    const q = Math.min(period, Math.floor((at - 1) / 600) + 1);
+    const left = q * 600 - at;
+    return { ...p, period: { number: q, displayValue: `${["1st", "2nd", "3rd", "4th"][q - 1] ?? `${q}th`} Quarter` }, clock: { displayValue: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }, wallclock: new Date(from + ((to - from) * at) / Math.max(1, played)).toISOString() };
+  });
+}
+
+module.exports = { start, basketballPlays };

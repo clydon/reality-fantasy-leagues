@@ -4,8 +4,10 @@
 // watch and the couch's games on it are the season's:
 //   - its next week's game (season_events, the first episode not final) relinked to the stand-in's event (espn, its --link league:
 //     the local `nba` show holds espn:basketball/nba, so the world is up on basketball/wnba), begun 40 minutes ago, the 3rd quarter;
-//   - the stand-in serves that game's header and clock only (no box, no plays: a live line is the plays added up, which the stand-in
-//     doesn't write for basketball; the week's categories so far stay unread, so the views say the season's standing and last week's);
+//   - basketball (lane 6 part 42, S4's live line): the stand-in serves the game's plays so far as ESPN writes them (fake-espn.js
+//     basketballPlays, seeded, adding up to the header's score, with a box of who's on each side), on athletes that are the season's castaways: each season_cast row
+//     given an espn provider id (976xxxx; the stand-in's league), half on each side, so a live line is the plays added up and the
+//     week's categories so far are read (MatchupLogic.weekSoFar); `down` takes the espn ids off again. Baseball: header and clock only;
 //   - the two teams real WNBA ones (names, abbreviations, colours, ESPN's logos), for the matchup's header; on a baseball league
 //     (sports-cats-world.js --games=roto: MLB's, on baseball/mlb, which no local show holds) two MLB teams, the 5th inning;
 //   - with --pre (lane 6 part 41, the watch along's empty court): the game not begun, its start in two hours (its summary its header
@@ -76,10 +78,26 @@ async function up() {
   const kind = KINDS[league.split("/")[0]] ?? KINDS.basketball;
   const kick = new Date(Date.now() + (PRE ? 2 * 60 : -40) * 60_000);
   const [away, home] = kind.teams;
+  // Basketball on: the season's castaways are the game's athletes (an espn id each, alternately on each side), the plays theirs.
+  let plays = null;
+  let box = null;
+  if (!PRE && kind === KINDS.basketball) {
+    const { rows: cast } = await db.query("SELECT id, name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [g.seasonId]);
+    const people = cast.map((c, i) => ({ id: `976${String(i + 1).padStart(4, "0")}`, name: c.name, row: c.id }));
+    const sides = kind.teams.map((t, k) => ({ id: t.id, people: people.filter((_, i) => i % 2 === k) }));
+    // Each on their side's team (its name: a game's "yours on it" reads a castaway's team), the bench's own none.
+    for (const [k, t] of sides.entries()) for (const x of t.people) await db.query("UPDATE season_cast SET provider_ids = COALESCE(provider_ids, '{}'::jsonb) || jsonb_build_object('espn', $2::text), tribe_name = $3 WHERE id = $1 AND tribe_name IS NULL", [x.row, x.id, kind.teams[k].name]);
+    plays = fakeEspn.basketballPlays({ teams: sides, score: [kind.score[1], kind.score[0]], from: kick.getTime(), to: Date.now() - 60_000, period: kind.clock.period, clock: kind.clock.display });
+    // Its box score too (who's on each side; the server keeps a live game's lines only with one, as ESPN's always has): each
+    // athlete's points, the plays' own.
+    const pts = new Map();
+    for (const p of plays) if (p.scoringPlay) pts.set(p.participants[0].athlete.id, (pts.get(p.participants[0].athlete.id) ?? 0) + p.scoreValue);
+    box = Object.fromEntries(sides.map((t) => [t.id, { labels: ["PTS"], rows: t.people.map((x) => ({ id: x.id, name: x.name, position: "G", stats: [String(pts.get(x.id) ?? 0)] })) }]));
+  }
   const espn = await fakeEspn.start({
     teams: kind.teams.map((t) => ({ ...t, league, logo: kind.logo(t.abbreviation), roster: [] })),
     leagues: [{ league, name: kind.word, short: kind.word }],
-    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score: kind.score, clock: kind.clock }],
+    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score: kind.score, clock: kind.clock, ...(plays ? { plays, box } : {}) }],
   });
   const teams = [{ id: home.id, name: home.name, home: true }, { id: away.id, name: away.name, home: false }];
   await db.query("UPDATE season_events SET provider = 'espn', league = $3, event_id = $4, starts_at = $5, name = $6, teams = $7 WHERE season_id = $1 AND episode = $2", [g.seasonId, next.episode, league, EVENT, kick, `${away.short} at ${home.short}`, JSON.stringify(teams)]);
@@ -94,7 +112,7 @@ async function up() {
   w.headers = { ...(w.headers ?? {}), "x-gys-sports": espn.url };
   fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));
   await db.end();
-  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : kind.when}, on ${espn.url}. Ctrl+C ends the stand-in.`);
+  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : kind.when}${plays ? `, ${plays.length} plays` : ""}, on ${espn.url}. Ctrl+C ends the stand-in.`);
 }
 
 async function down() {
@@ -107,6 +125,7 @@ async function down() {
     delete g.was;
     delete g.event;
   }
+  if (g?.seasonId) await db.query("UPDATE season_cast SET provider_ids = provider_ids - 'espn', tribe_name = NULL WHERE season_id = $1 AND provider_ids ? 'espn' AND provider_ids->>'espn' LIKE '976%'", [g.seasonId]);
   await db.query("DELETE FROM sports_events WHERE provider = 'espn' AND event_id = $1 AND (name LIKE '%Lynx at %Liberty' OR name LIKE '%Cubs at %Cardinals')", [EVENT]);
   if (w.events) delete w.events.live;
   if (w.headers) delete w.headers["x-gys-sports"];

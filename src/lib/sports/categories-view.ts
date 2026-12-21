@@ -26,6 +26,9 @@ export interface CategoriesView {
   /** Head to head: every week's games with their categories (a: the first seat, b: the second, null with `median` when one played
    *  everyone else's middle), the playoffs' too (`round`). */
   weeks?: { episode: number; a: string; b: string | null; median: boolean; round: number | null; cats: CategoryCell[] }[];
+  /** Head to head: the week in progress as it stands (lane 6 part 42: its games' lines so far, MatchupLogic.weekSoFar), the same
+   *  shape as a week played; absent without one. Nothing counts from it: the week is decided once its last game is final. */
+  now?: { episode: number; a: string; b: string | null; median: boolean; cats: CategoryCell[] }[];
   /** Roto: each seat's total in each category and the points it earned there, best total first. */
   roto?: { playerId: string; total: number; points: Record<string, number>; values: Record<string, number | null> }[];
 }
@@ -65,7 +68,22 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
     if (!rd.played) return;
     for (const g of rd.games) if (g.a && g.b && g.cats) weeks.push({ episode: rd.number, a: g.a, b: g.b, median: false, round: k + 1, cats: g.cats });
   });
-  return { ...base, weeks };
+  let now: NonNullable<CategoriesView["now"]> = [];
+  try {
+    const w = (StateLogic.MatchupLogic as unknown as { weekSoFar(s: LeagueState): { number: number; games: { a: string; b: string | null; cats: CategoryCell[] | null }[] } | null }).weekSoFar(view);
+    if (w) now = w.games.filter((g) => g.cats).map((g) => ({ episode: w.number, a: g.a, b: g.b, median: g.b === null, cats: g.cats! }));
+  } catch {
+    now = [];
+  }
+  return { ...base, weeks, ...(now.length ? { now } : {}) };
+}
+
+/** A seat's week in progress as it stands, turned to them (weekFor's shape), or null without one. */
+export function nowFor(v: CategoriesView, playerId: string): (NonNullable<ReturnType<typeof weekFor>> & { episode: number }) | null {
+  const g = (v.now ?? []).find((x) => x.a === playerId || x.b === playerId);
+  if (!g) return null;
+  const w = weekFor({ ...v, weeks: [{ ...g, round: null }] }, playerId, g.episode);
+  return w ? { ...w, episode: g.episode } : null;
 }
 
 /** A seat's latest week played, turned to them (weekFor), or null before any. */
@@ -107,9 +125,12 @@ export function glanceCats(g: { categories?: CategoriesView; table: { playerId: 
   const me = g.table.find((r) => r.you);
   const w = me ? latestFor(v, me.playerId) : null;
   const week = w ? { episode: w.episode, against: w.against ? (names.get(w.against) ?? null) : null, median: w.median, won: w.won, lost: w.lost, tied: w.tied } : null;
+  // This week as it stands (lane 6 part 42): its games' lines so far, never guessed; absent once it's decided or before it begins.
+  const n0 = me ? nowFor(v, me.playerId) : null;
+  const now = n0 ? { episode: n0.episode, against: n0.against ? (names.get(n0.against) ?? null) : null, median: n0.median, won: n0.won, lost: n0.lost, tied: n0.tied } : null;
   const records = [...g.table]
     .filter((r) => r.record)
     .sort((a, b) => a.place - b.place)
     .map((r) => ({ name: r.name, place: r.place, wins: r.record!.wins, losses: r.record!.losses, ties: r.record!.ties, you: r.you, champion: r.record!.champion }));
-  return { by: v.by, n, week, records };
+  return { by: v.by, n, week, records, ...(now ? { now } : {}) };
 }

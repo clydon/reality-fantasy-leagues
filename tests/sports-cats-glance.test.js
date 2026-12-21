@@ -50,3 +50,23 @@ test("glanceCats: nobody of yours (a watcher), the others' middle, roto", () => 
   assert.deepEqual(glanceCats({ categories: { ...v, by: "roto" }, table }), { by: "roto", n: 9 });
   assert.equal(glanceCats({ table }), undefined);
 });
+
+// Lane 6 part 42 (S4's live line): this week as it stands, while its games are on (categories-view.ts nowFor, the engine's
+// MatchupLogic.weekSoFar), in place of the latest week; the count yours, as "took" is.
+test("catsLead: this week so far while it's on, winning, losing, level, before a category moves", () => {
+  const now = (cats, a = "bo", b = "ann") => ({ ...v, now: [{ episode: 5, a, b, median: false, cats }] });
+  const c = glanceCats({ categories: now(nine(4)), table });
+  assert.deepEqual(c.now, { episode: 5, against: "Bo Diaz", median: false, won: 5, lost: 4, tied: 0 });
+  assert.deepEqual(c.week.episode, 4, "the latest week played stays as it was");
+  const said = catsLead(c);
+  assert.equal(said.fact, "Winning 5 of 9 against Bo");
+  assert.equal(said.line, "1st · winning 5 of 9 against Bo");
+  assert.equal(said.chip, "1st");
+  assert.equal(catsLead(glanceCats({ categories: now(nine(6)), table })).fact, "Losing to Bo · taking 3 of 9");
+  const level = ["FG%", "FT%", "3PM", "PTS", "REB", "AST", "STL", "BLK", "TO"].map((k, i) => cell(k, i < 4 ? "a" : i < 8 ? "b" : null));
+  assert.equal(catsLead(glanceCats({ categories: now(level), table })).fact, "Level with Bo · taking 4 of 9");
+  assert.equal(catsLead(glanceCats({ categories: now(nine(0).map((x) => ({ ...x, won: null }))), table })).fact, "Level with Bo in all 9");
+  for (const x of [said.line, "1st · losing to Bo · taking 3 of 9"]) assert.ok(x.length <= 38, `fits beside its chip at 390: ${x}`);
+  // Nobody of yours this week (a watcher): the latest week's words, as before.
+  assert.equal(glanceCats({ categories: now(nine(4), "bo", "cy"), table }).now, undefined);
+});
