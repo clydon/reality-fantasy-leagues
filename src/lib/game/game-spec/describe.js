@@ -685,7 +685,20 @@ function askWhen(ask, w) {
   if (ask.some((q) => q.asked === 'each')) return `each ${w.part}`;
   if (every) return `every ${say(every.every)} ${w.parts}`;
   if (ask.some((q) => q.asked === 'phase')) return 'each phase';
-  return ask.length && ask.every((q) => q.closes === 'finale') ? 'the finale' : 'it starts';
+  return finaleWhen(ask, w) || 'it starts';
+}
+/** "it starts", "the finale starts", "the last three episodes start": until when answers asked once can change. */
+const untilWords = (ask, w) => {
+  const f = finaleWhen(ask, w);
+  return !f ? 'it starts' : f === 'the finale' ? 'the finale starts' : `${f} start`;
+};
+/** When a game's finale calls lock, or null when they don't all wait for it: "the finale", or, called early (`early: N`, the
+ *  gallery pass), "the last three episodes" (the N before the finale and the finale: it locks as the first of them starts). */
+function finaleWhen(ask, w) {
+  if (!ask.length || !ask.every((q) => q.closes === 'finale')) return null;
+  const n = ask[0].early;
+  if (!Number.isInteger(n) || !ask.every((q) => q.early === n)) return 'the finale';
+  return `the last ${say(n + 1)} ${w.parts}`;
 }
 /**
  * Round e3b (the user's rules, 2026-12-11): whether a game says its bets the new way: a stake at a fixed payout (odds a number), or a
@@ -833,6 +846,8 @@ function whenWords(q, w, each) {
   if (q.asked === 'every') return `Every ${say(q.every)} ${w.parts}, before the first: `;
   if (q.asked === 'phase') return 'Once a phase, as it begins: ';
   // A call that opens late (`opens`): when it opens, the finale one of the episodes left.
+  // Called early (`early`): when it locks ("Before the last three episodes: "), the finale settling it.
+  if (q.closes === 'finale' && Number.isInteger(q.early)) return `Before the last ${say(q.early + 1)} ${w.parts}: `;
   if (q.closes === 'finale' && q.opens) return q.opens.last === 1 ? `Once you've seen the ${w.part} before the finale: ` : `Once ${say(q.opens.last)} ${w.parts} are left, the finale among them: `;
   return q.closes === 'finale' ? 'Before the finale: ' : each ? 'Before it starts: ' : '';
 }
@@ -1654,11 +1669,11 @@ function rulesOf(s, w) {
       // One call at the finale (Outlast's "Who wins?", round e3o: "…added to your team's:" then the question, then "until it starts"
       // read as three rules for one call): one line, its worth, when it opens and closes.
       const one = asks.length === 1 && asks[0].asked === 'once' && asks[0].closes === 'finale' ? asks[0] : null;
-      if (one) rules.push(`${questionRule(one, w, false, s.ask)} Its points go on your team's total; change it until the finale starts. Nobody sees anyone's until then.`);
+      if (one) rules.push(`${questionRule(one, w, false, s.ask)} Its points go on your team's total; change it until ${finaleWhen([one], w)} ${Number.isInteger(one.early) ? 'start' : 'starts'}. Nobody sees anyone's until then.`);
       else {
         rules.push(`Answer ${say(asks.length)} ${asks.length === 1 ? 'question' : 'questions'} too${each ? '' : ' before it starts'}, their points added to your team's:`);
         for (const q of asks) rules.push(questionRule(q, w, each, s.ask));
-        rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
+        rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : `Change your answers until ${untilWords(asks, w)}. Nobody sees them until then.`);
       }
     }
     // A11 part 5: teams of players; C2 part 4b: said first when they're knocked out or race, whose rules say who wins.
@@ -1783,7 +1798,7 @@ function rulesOf(s, w) {
     const card = cardOf(s);
     const asked = s.ask.filter((q) => !isTicket(q)).reduce((n, q) => n + questionLines(q, s), 0);
     at(each ? 'each' : 'start');
-    rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}${each ? '' : ' before it starts'}:`);
+    rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}${each ? '' : ` before ${askWhen(s.ask, w)}`}:`);
     if (card && card.of.length && Number.isInteger(card.each) && s.ask.some(isCardQuestion)) rules.push(cardSentence(card, w), ...hostRules(card, w));
     const bank = bankOf(s);
     for (const q of s.ask) {
@@ -1807,8 +1822,8 @@ function rulesOf(s, w) {
     // Picks asked `shown: 'picked'` (every sports pick game's since 2026-12-19: "Don't hide picks until kickoff") show as they're made.
     const shownAsMade = s.ask.length > 0 && s.ask.every((q) => q.shown === 'picked');
     if (s.ask.some((q) => q.each === 'game')) rules.push(shownAsMade ? `Change a game's pick until that game starts: each locks on its own. Everyone's picks show as they're made.` : `Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
-    else if (shownAsMade) rules.push(each ? `Change an answer until its ${w.part} starts. Everyone's answers show as they're made.` : "Change your answers until it starts. Everyone's answers show as they're made.");
-    else rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
+    else if (shownAsMade) rules.push(each ? `Change an answer until its ${w.part} starts. Everyone's answers show as they're made.` : `Change your answers until ${untilWords(s.ask, w)}. Everyone's answers show as they're made.`);
+    else rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : `Change your answers until ${untilWords(s.ask, w)}. Nobody sees them until then.`);
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);
     at('win');

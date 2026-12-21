@@ -78,6 +78,7 @@ const FOLDS = {
   pairs: { into: 'seasonpred', as: 'Who outlasts whom' },
   split: { into: 'seasonpred', as: 'The final vote' },
   seal: { into: 'seasonpred', as: 'Worth more early' },
+  callearly: { into: 'seasonpred', as: 'Call the finale early' },
   props: { into: 'bank', as: 'A new sheet each week' },
   parlay: { into: 'bank', as: 'Parlay' },
   pot: { into: 'bank', as: 'Split the pot' },

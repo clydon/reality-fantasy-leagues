@@ -319,6 +319,8 @@ export interface SpecQuestion {
   /** Asked once, closing at the finale: open only for the season's last `last` episodes, the finale among them (1: once you've
    *  seen the episode before the finale); left out, open from the start. */
   opens?: { last: number };
+  /** Call the finale early: locks this many episodes before the finale starts, settled by the finale (schema.js). */
+  early?: number;
   /** A right answer's (a right pick's). */
   points: number;
   settle: SpecSettle;

@@ -9744,10 +9744,16 @@ class AnswerLogic {
   }
   // The episode whose start closes a question's answers: its window's first (asked each, every N or by phase: `episode`, the
   // answers' key), the game's first (asked once: null while it waits for its phase), or the season's last (closes at the
-  // finale: `finale`, from its schedule; null when unknown).
+  // finale: `finale`, from its schedule; null when unknown). Called early (`early: N`, the gallery pass): the episode N before the
+  // finale, still settled by it; never before the game's first.
   static closesAt(state, q, episode, finale){
     if(q.asked !== 'once') return episode;
-    if(q.closes === 'finale') return Number.isInteger(finale) ? finale : null;
+    if(q.closes === 'finale'){
+      if(!Number.isInteger(finale)) return null;
+      if(!Number.isInteger(q.early) || q.early < 1) return finale;
+      const first = startEpisode(state);
+      return Math.max(finale - q.early, Number.isInteger(first) ? first : 1);
+    }
     return startEpisode(state);
   }
   // A question open only for the season's last episodes (`opens: { last: n }`, the finale among them: asked once, closing at the

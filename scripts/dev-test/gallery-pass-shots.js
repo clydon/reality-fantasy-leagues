@@ -6,6 +6,8 @@
 //              fixture is brought up again with a shorter season for each, then back to its 13
 //   ways       a tile's Ways to play it (Fantasy league), its N more, an option chosen (Knockouts) with its Undo toast
 //   find       Find a game by name: "guillotine" finds Knockouts, in Fantasy league
+//   nudge      Tonight with three episodes left: the final stretch's nudge and its three starters (the season shortened to 8)
+//   callearly  the nudge's Call the finale early: Start a game on it (Season predictions' way, its lock said)
 // Each frame is a PNG in <outDir>, named <width>-<frame>.png. Prints what it shot; never asserts (the checks do).
 //
 //   npm run dev  (or node scripts/lane.js dev; in another terminal)
@@ -28,7 +30,7 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: gallery-pass-shots.js <outDir> [--width=390] [--frames=first,howlong,ways,find] [--keep]");
 fs.mkdirSync(out, { recursive: true });
 const WIDTH = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
-const FRAMES = (args.find((a) => a.startsWith("--frames=")) || "--frames=first,howlong,ways,find").slice(9).split(",");
+const FRAMES = (args.find((a) => a.startsWith("--frames=")) || "--frames=first,howlong,ways,find,nudge,callearly").slice(9).split(",");
 const KEEP = args.includes("--keep");
 const want = (f) => FRAMES.includes(f);
 
@@ -91,6 +93,30 @@ async function session(fx) {
       await s.tap("[data-gallery-every]");
       await s.page.locator("[data-gallery-find]").fill("guillotine");
       await s.shot("find");
+    }
+    if (want("nudge") || want("callearly")) {
+      await s.close();
+      fx = await fixture.up(pool, { art: true, episodes: 8 });
+      s = await session(fx);
+      await s.page.goto(`${BASE}/show/${fx.seasonId}`);
+      const nudge = s.page.locator("[data-final-stretch]");
+      await nudge.waitFor({ timeout: 60000 });
+      await nudge.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      if (want("nudge")) {
+        // The nudge where it sits on Tonight (under the up-next card's rows), then the nudge whole.
+        await s.page.waitForTimeout(600);
+        await s.shot("nudge-in-place");
+        await nudge.screenshot({ path: path.join(out, `${WIDTH}-nudge.png`) });
+        console.log(`shot ${WIDTH}-nudge.png`);
+      }
+      if (want("callearly")) {
+        await s.tap('[data-final-stretch-start="callearly"]');
+        await s.page.locator("[data-gallery=base]").waitFor({ timeout: 60000 });
+        await s.shot("callearly");
+      }
+      await s.close();
+      fx = await fixture.up(pool, { art: true });
+      s = await session(fx);
     }
     if (want("howlong")) {
       // Three points in the season: 8 left (the fixture's own 13), 3 left, the finale.

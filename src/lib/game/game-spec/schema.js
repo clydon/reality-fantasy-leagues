@@ -459,6 +459,10 @@ const VOCAB = {
 //           once you've seen the one before them (last 1: "who wins?" once you've seen the episode before the finale; no spoiler mark,
 //           once it's aired). Before then it isn't yours to answer and asks nothing of you (AnswerLogic.opensAfter, notOpenYet).
 //           A finale nobody's listed yet leaves it open, as it leaves it unlocked. Never with shrink
+//   early   N (asked once, closing at the finale: "Call the finale early"): its answers lock as the episode N before the finale
+//           starts, not the finale itself; still settled by the finale (AnswerLogic.closesAt). 1 to MAX_WINDOW; with opens, its
+//           last must be more than N (it opens before it locks). A finale nobody's listed yet leaves it open, as it leaves the
+//           finale's lock
 //   points  a right answer's (a right pick's; asked of each person, each right answer's), 0 to MAX_QUESTION_POINTS
 //   asked   once (for the game) | each (every episode it plays, each its own answer) | every (A7: once for each run of
 //           `every` episodes from the game's first, about that run) | phase (A7: once for each phase of the season the game
@@ -3198,6 +3202,13 @@ function questionProblems(q, at, s, ids, league) {
     else if (!(q.asked === 'once' && q.closes === 'finale')) add('opens', 'Only a call that closes at the finale opens late: asked once, closing at the finale');
     else if (q.shrink !== undefined) add('opens', 'A call that opens late can\'t shrink: nobody can make it early');
   }
+  // Call the finale early (the gallery pass, 2026-12-21; the user, 2026-12-20: "a game that results only come from the finale but
+  // locks 2-3 episodes before the finale"): a finale call that locks `early` episodes before the finale starts, settled by it.
+  if (q.early !== undefined) {
+    if (!(isInt(q.early, 1) && q.early <= MAX_WINDOW)) add('early', `Lock 1 to ${MAX_WINDOW} episodes before the finale`);
+    else if (!(q.asked === 'once' && q.closes === 'finale')) add('early', 'Only a call that waits for the finale can lock before it: asked once, closing at the finale');
+    else if (isObj(q.opens) && isInt(q.opens.last, 1) && q.opens.last <= q.early) add('early', 'It has to open before it locks: open for more of the last episodes than it locks before the finale');
+  }
   // F3 part 2: a group question asked each episode about one episode reads its groups from the format's state over time on a
   // season played in groups the league doesn't hold (pairs); `fallback` says what it does when they aren't sure.
   if (q.fallback !== undefined) {
@@ -3320,7 +3331,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways'],
   beat: ['by', 'none'],
 };

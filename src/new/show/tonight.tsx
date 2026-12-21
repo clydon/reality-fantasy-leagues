@@ -42,6 +42,8 @@ import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./ni
 import { PastChapter } from "./chapters";
 import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
+import { openStartGame } from "../couch/start-game";
+import { Pictogram } from "../couch/gallery-bold/icons";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -81,6 +83,7 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
       {!afterIsPast && <AfterEpisode show={show} />}
       <OnTonight show={show} />
       <NextEpisode seasonId={seasonId} show={show} sit={sit} />
+      <FinalStretch show={show} />
       {seen != null && show.header ? (
         <PastChapter show={show} n={seen}>
           {afterIsPast && <AfterEpisode show={show} />}
@@ -97,6 +100,80 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
       {!playing && (!show.solo || !show.ready) && <PlayIt show={show} />}
       {drill.sheets}
     </>
+  );
+}
+
+/** The final stretch's nudge shows with this many episodes left, the next among them (the user, 2026-12-20: "It could come up as
+ *  the show is about to end"). */
+const STRETCH = { most: 4, least: 2 };
+const stretchKey = (seasonId: string) => `gys.stretch.${seasonId}`;
+
+/**
+ * The late-season nudge (the gallery pass, short games; gallery-pass-shape.md): about three episodes from the end, "3 episodes left.
+ * A game for the final stretch?" with three one-tap starters, each Start a game opened on its game and the run that's left: Call the
+ * finale early, a Survival pool on the last episodes, the next episode's Prediction sheet. Anyone who joins one starts even, so a
+ * newcomer late in the season has a game to play. Quiet (one yellow stays the strip's); "Not now" puts it away for the season, on
+ * this device. A show's only: a sport's weeks aren't a season's end.
+ */
+function FinalStretch({ show }: { show: ShowData }) {
+  const seasonId = show.header?.seasonId ?? null;
+  const total = show.header?.episodeCount ?? null;
+  const next = show.upNext?.number ?? null;
+  const [away, setAway] = useState(() => {
+    try {
+      return !!seasonId && localStorage.getItem(stretchKey(seasonId)) === "1";
+    } catch {
+      return false;
+    }
+  });
+  if (!seasonId || !total || !next || away || show.readOnly || show.header?.show.kind === "sport") return null;
+  const left = total - next + 1;
+  if (left > STRETCH.most || left < STRETCH.least) return null;
+  const w = show.words;
+  const couchId = show.couch?.id ?? null;
+  const locks = Math.max(next, total - 2);
+  const starters = [
+    { base: "callearly", name: "Call the finale early", line: `Who wins? Locks as ${epName(w, locks, "short")} starts`, length: null },
+    { base: "pool", name: "Survival pool", line: `The last ${left} · pick one who stays each ${w.episode.toLowerCase()}`, length: null },
+    { base: "sheet", name: "Prediction sheet", line: `Just ${epName(w, next, "short")} · three guesses`, length: "next" as const },
+  ];
+  const putAway = () => {
+    try {
+      localStorage.setItem(stretchKey(seasonId), "1");
+    } catch {
+      // Private mode: put away for this visit only.
+    }
+    setAway(true);
+  };
+  return (
+    <section data-final-stretch={left} aria-labelledby="final-stretch" className="mt-6 px-4">
+      <p className="type-kicker mb-1 text-muted-foreground">Short games</p>
+      <h3 id="final-stretch" className="text-row font-bold">
+        {left} {(left === 1 ? w.episode : w.episodes).toLowerCase()} left. A game for the final stretch?
+      </h3>
+      <p className="mt-0.5 text-detail text-muted-foreground">Anyone who joins starts even.</p>
+      <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border/70">
+        {starters.map((s) => (
+          <button
+            key={s.base}
+            type="button"
+            data-final-stretch-start={s.base}
+            onClick={() => openStartGame({ seasonId, couchId, base: s.base, length: s.length })}
+            className="nd-press flex min-h-14 w-full items-center gap-3 px-3.5 py-1.5 text-left"
+          >
+            <Pictogram id={s.base} className="size-8 flex-none" />
+            <span className="min-w-0 flex-1">
+              <b className="block text-row font-bold leading-snug">{s.name}</b>
+              <small className="mt-px block truncate text-detail text-muted-foreground">{s.line}</small>
+            </span>
+            <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        ))}
+      </div>
+      <button type="button" data-final-stretch-away onClick={putAway} className="nd-press mt-1 flex min-h-11 items-center text-body-small font-semibold text-muted-foreground">
+        Not now
+      </button>
+    </section>
   );
 }
 
