@@ -1,5 +1,7 @@
 # AI access: free, do-it-yourself, and paid (the structure, before the mocks)
 
+> **Status (2026-12-21): replaced by [PLAN-monetization.md](PLAN-monetization.md)** (one payment for a show's season; no monthly plans). Kept for its usage measurements, its cost tables and the ChatGPT link's stages.
+>
 > **Status (2026-11-19): Parked.** TABLED by the user, 2026-11-16. Nothing built. Revisit when charging or ads are on the table, when the bot is blocked or slow, or when the couch count passes a few dozen (BACKLOG 113).
 
 The user, 2026-11-16: "we want the cost to run this website low. That means using the chatgpt bot whenever we can. eventually
