@@ -5,7 +5,7 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 388 cells (251 missing, 137 partly, 0 designed). Rerun after every part.
+Open: 381 cells (247 missing, 134 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
@@ -16,7 +16,7 @@ Open: 388 cells (251 missing, 137 partly, 0 designed). Rerun after every part.
 | Watch along: its door | 14 |
 | Games sheet row | 18 |
 | Tonight's card | 28 |
-| Game page | 25 |
+| Game page | 22 |
 
 ## Bell + push
 
@@ -209,13 +209,10 @@ Open: 388 cells (251 missing, 137 partly, 0 designed). Rerun after every part.
 | Fantasy league | Points race (`points-race`) | mid **P**, final **P** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
 | Fantasy league › An auction draft | Budget (auction) (`budget`) | draft **P**, archived **P** | Salary cap |
 | Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | archived **P** | Head-to-head league |
-| Fantasy league › Knockouts | Lives and still in (`still-in`) | before **P**, archived **P** | Survival pool › Last one standing |
+| Fantasy league › Knockouts | Lives and still in (`still-in`) | before **P** | Survival pool › Last one standing |
 | Fantasy league › Team battle | Couch teams (`teams`) | before **P**, final **M**, end **M**, archived **M** |  |
 | Fantasy league › Race to a target | Race to a target (`race`) | before **M**, end **P**, archived **P** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, archived **P** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool | Used once already (`used`) | end **M**, archived **M** |  |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | end **M**, archived **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | end **P**, archived **P** |  |
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **P**, final **M**, end **M**, archived **M** |  |
 | Survival pool › Weekly goals | Weeks won (`weeks-won`) | before **M**, final **M**, end **P**, archived **P** |  |
 | Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M** | Head-to-head league |

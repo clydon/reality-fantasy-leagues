@@ -220,7 +220,7 @@ async function redraftStages(pool, through) {
 function handPicks(s, through, plan, { more = 0, second = false, ahead = [], scored = false } = {}) {
   const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
   const exit = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
-  const cast = [...s.castaways].sort((a, b) => exit(a) - exit(b) || a.name.localeCompare(b.name));
+  const cast = [...s.castaways].sort((a, b) => exit(a) - exit(b) || (a.placementOrder ?? 0) - (b.placementOrder ?? 0) || a.name.localeCompare(b.name));
   for (const ep of s.episodes) delete ep.picks;
   // `scored` (W6, a picks game scored by moments): each person leans to who scored that night, each from a different place in the
   // list, so the four don't hold the same two and the race isn't flat.
@@ -230,7 +230,9 @@ function handPicks(s, through, plan, { more = 0, second = false, ahead = [], sco
     if (!pid) continue;
     const used = new Set();
     const best = (n, not) => {
+      // The finale sends everyone home (the winner too, by placementOrder), so its picks come from who's in it, the winner first.
       let live = cast.filter((c) => exit(c) > n && !not.includes(c.id)).reverse();
+      if (!live.length) live = cast.filter((c) => exit(c) === n && !not.includes(c.id)).reverse();
       if (scored) {
         live = [...live].sort((a, b) => pts(b.id, n) - pts(a.id, n));
         live = [...live.slice(k % 3), ...live.slice(0, k % 3)];

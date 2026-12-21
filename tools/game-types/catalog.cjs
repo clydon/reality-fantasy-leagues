@@ -85,7 +85,7 @@ const MODULES = [
     F: 'Standings: the ladder with hearts; the timeline for the season; last one standing marked at the end',
     grandma: 'Hearts, not numbers; who\'s out, dimmed.',
     lover: 'Every life lost and the pick or moment behind it; who\'s safest by lives and streak.',
-    s: V('P-BBBP', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPM-', 'M-BBM-', '--BBP-'),
+    s: V('P-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPM-', 'M-BBM-', '--BBP-'),
     notes: ['Hearts are built (league-page.tsx:434); no lives timeline.'],
   },
   {
@@ -226,7 +226,7 @@ const MODULES = [
     on: ['base:picks', 'main:picks', 'dial:get.by=pick', 'dial:count=pick', 'dial:get.repeat=any', 'dial:get.repeat=cycle'],
     G: '"Jenna and Ori · 4 points"', C: 'Your picks\' faces with their points', E: 'Everyone\'s picks this episode (sealed until the lock where the game hides them)', F: 'My picks and the season\'s picks grid',
     grandma: 'The faces you picked and what they got.', lover: 'Each pick\'s points, the couch\'s most-picked, the best pick each week.',
-    s: V('B-BBPP', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'B-BBP-', 'P-PBP-', '--PBP-'),
+    s: V('B-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'B-BBP-', 'P-PBP-', '--PBP-'),
     notes: ['Lane 6 part 32 (sports): the reveal at the final lands in place (the page stays drawn while the shown game is read alone): your picks first ("Kelce +3", the misses faded with a dash), then one line, what they did and the lead ("1 of 3 right · Tied 1st with Alex": game-glance.ts oneGameFinal), the table kept at the final (sam, after Show on the matchup). The reveal while a game is on stays M.', 'The watch along\'s row says "N playing" for picks scored by moments (watch-overview.tsx:403).', 'Lane 6 part 23 (S7 Pick a few, sports only; shows unchanged): the watch along\'s chip "PICK A FEW", its row a chip a pick (surname #number, the stat at your moment and its rank, ticked or faded once settled: watch-yours.tsx namedAnswers, the leaders\' personAnswer) under "Your 3 picks · nothing yet" / "Kelce leads"; the door lists them under the question and its worth; the Games row counts each pick ("Eagles at Jets · 8 picks", "2 of 4 right"); the bell "You and Alex tied for 1st · Pick a few on Bills at Chiefs · 1 of 3 right" (held: "Results ready: … · Your result is hidden"); the reveal is the shield\'s Show the score. Not shot: a chip with yards and a rank (the world\'s clock stays at Q1 behind live), the door\'s card head (scrolled under the overview).'],
   },
   {
@@ -441,14 +441,14 @@ const MODULES = [
     on: ['twist:mulligan', 'twist:buyback', 'twist:second-pick', 'twist:replacements', 'dial:get.second.fallback=void', 'dial:get.second.fallback=counts'],
     G: '"1 mulligan left"', C: 'A tally beside the move', E: 'When each was used', F: 'The tally and its history',
     grandma: 'How many you have left.', lover: 'When each was spent and what it saved.',
-    s: V('--BBMM', '--MM--', '--PP--', '--BB--', '--MM--', '--PP--', '--MM--', '--MM--'),
+    s: V('--BBBB', '--MM--', '--PP--', '--BB--', '--MM--', '--PP--', '--MM--', '--MM--'),
   },
   {
     id: 'used', group: 'marks', name: 'Used once already',
     on: ['twist:never-twice', 'dial:get.repeat=never'],
     G: '—', C: 'Used faces dimmed in place, "Used Ep 3"', E: 'Who you have left', F: 'My pick\'s faces',
     grandma: 'Greyed out, can\'t pick again.', lover: 'Who\'s left by projected safety.',
-    s: V('B-BBMM', '------', '------', '------', '------', '--BB--', '------', '------'),
+    s: V('B-BBBB', '------', '------', '------', '------', '--BB--', '------', '------'),
   },
 
   // ── Lifecycle cards ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -819,6 +819,13 @@ const FRAMES = [
   { file: 'game-types/l7p7-after/archived-alex/tabs-W1-mine.png', view: 'page', state: 'archived', module: 'ownership', game: `Lineup League archived (alex)`, say: `"also Jordan's" on Cristian, nothing where most had them.` },
   { file: 'game-types/l7p7-after/end-alex/waivers-W1-whole.png', view: 'page', state: 'end', module: 'claims', game: `Lineup League's waivers, over (alex)`, say: `"Over · no more moves / Lineup League ended Ep 13", "This season's moves · 13 moves": "You got Ori · for Danny · after Ep 3" … (was "Closed for now · Nothing to do this week").` },
   { file: 'game-types/l7p7-after/archived-alex/waivers-W5-whole.png', view: 'page', state: 'archived', module: 'claims', game: `Best Ball Bash's waivers, archived (alex)`, say: `"Over · no more moves", "This season's moves · 6 moves", each its episode.` },
+  { file: 'game-types/l7p8-after/end-alex/tabs-W2-mine.png', view: 'page', state: 'end', module: 'used', game: `Pool Party's Final (alex)`, say: `Your picks under the chart: a cell a night, the castaway you used with a tick, "13 of 13 stayed"; the ladder "13 in a row, to the end".` },
+  { file: 'game-types/l7p8-after/archived-alex/tabs-W2-mine.png', view: 'page', state: 'archived', module: 'used', game: `Pool Party archived (alex)`, say: `The same season of faces once archived: who you used each night, whole names, five a row.` },
+  { file: 'game-types/l7p8-after/end-alex/tabs-W7-mine.png', view: 'page', state: 'end', module: 'extras', game: `Nine Lives' Final (alex)`, say: `"Mulligan · Ep 4 · Brady went home; it kept your life", "Second pick · 12 of 13 stayed · cost you a life Ep 13 (Ori)", "Buyback · not used"; each night's mark what it cost.` },
+  { file: 'game-types/l7p8-after/archived-riley/tabs-W7-mine.png', view: 'page', state: 'archived', module: 'extras', game: `Nine Lives archived (riley, out Ep 13)`, say: `"Lost a life Ep 5, Ep 9, Ep 11 and Ep 13 · out Ep 13"; "Buyback · bought back in Ep 11 · cost 2 points".` },
+  { file: 'game-types/l7p8-after/end-alex/tabs-W6-mine.png', view: 'page', state: 'end', module: 'fresh-picks', game: `Pick Two's Final (alex)`, say: `Your picks: each night's two faces and its points, "doubled" under Ep 1 and the finale; "56 points from 26 picks · best Ep 10, +12".` },
+  { file: 'game-types/l7p8-after/archived-alex/tabs-W6-mine.png', view: 'page', state: 'archived', module: 'fresh-picks', game: `Pick Two archived (alex)`, say: `The season's picks and points kept once archived.` },
+  { file: 'game-types/l7p8-after/archived-alex/tabs-W7-mine.png', view: 'page', state: 'archived', module: 'still-in', game: `Nine Lives archived (alex)`, say: `"Last one standing" over the winner (was "Still in"), hearts; the out rows' line only the tie-break, "19 points, the tie-break".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

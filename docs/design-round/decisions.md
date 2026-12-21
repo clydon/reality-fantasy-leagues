@@ -4991,6 +4991,41 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 8: a finished pool's page (the redesign lane, session 58; BACKLOG 622)
+
+The game page's open cells for the next tile, Survival pool, at the end and archived (W2 Pool Party; W7 Nine Lives for Last one
+standing's extras and still-in; W6 Pick Two for Picks for points' fresh-picks). Intent l7-p8-page-intent.md (intent:wireframe, a
+markdown structure spec), PFD l7-p8-page-pfd.md (solve), Impeccable shape l7-p8-page-shape.md; the check l7-p8-critique.md (22/32:
+Nielsen, error prevention and recovery n/a), l7-p8-pfd-eval.md (64 before, 69 after), l7-p8-cold-read.md, then one batch. Story https://claude.ai/artifact/UYiK1ibYSRjW8Sth1oRvEX; the grid version 16 (388 open to
+381; the game page 25 modules open to 22).
+
+- **Why:** once a pool is over nothing showed your own picks as a season (Picks steps a night at a time, its Every pick grid five
+  nights; Pick Two's Scores the same), and the extras were a date in a ladder row ("mulligan Ep 4") with no word of what they did.
+- **Your picks (Final, end and archived; league-page.tsx YourPicks, lib/game/pick-season.ts):** under the season chart, a card: the
+  summary in the game's own terms ("13 of 13 stayed"; a pool with no repeats "· 13 used, 5 never picked"; a lives pool "Lost a life
+  Ep 10 and Ep 13 · won with 1 life left"; picks for points "56 points from 26 picks · best Ep 10, +12"), then a cell a night, five a
+  row so a first name fits whole ("Sharonda" was cut at seven), seven for points: the episode, the face that decided the night (who
+  went home, else your first pick; a second pick small on its corner; who went home greyed), the name, and one mark, **what the
+  night cost you** (a cross where a life went or the run broke, a tick where it didn't; a mulligan's night ringed and ticked). Picks
+  for points: the night's faces and points, "doubled" under a doubled night (the points are already doubled: "+6 ×2" read as 12).
+  Then the extras the game has, each with what it did: "Mulligan · Ep 4 · Brady went home; it kept your life", "Second pick · 12 of
+  13 stayed · cost you a life Ep 13 (Ori)", "Buyback · not used" / "bought back in Ep 11 · cost 2 points". A night opens its sheet.
+  A watcher sees none.
+- **The ladder once over:** a lives pool's winner under "Last one standing" (was "Still in"); an out row says its episode once (the
+  chip), its line only the tie-break ("19 points, the tie-break"); a streak "13 in a row, to the end" (was "now"); the others' "Best
+  9 · Ep 1 to 9" without "ended Ep 13" (that was the last run's end beside the best run's span).
+- **Picks:** a night nobody picked says "Nobody picked for Ep 13" (was "Everyone who picked stayed in · No pick for it: you, Sam…").
+- **Castaways:** "Whole season" once over (part 7 (2)'s leftover); a pool where you picked someone twice says "Last Ep 13", not "Used".
+- **The witness:** W6's and W7's finale had no picks (every finalist is out at Ep 13, so handPicks found nobody); it picks from who's
+  in the finale, the winner first (game-types-world.js).
+- **Left (the check's, not taken):** the lives chart's fill can't tell 2 lives from 1 (PoolRuns); Pick Two's faces have no names and
+  a tap opens one pick; nothing on the page says a second pick going home costs a life (Rules does); W7's winner row "Lost a life Ep
+  13 · mulligan Ep 4" beside the summary's two nights. Weekly goals (objectives, weeks-won) and head-to-head picks: no witness.
+
+Checks: tsc; eslint on the touched files (each at HEAD's count); the unit files (see the hand-off), tests/pick-season.test.js new;
+scoring-shapes --diff: every read the same. No long checks: no scoring, rulebook or results read changed (the page's words, a pure
+display reader, a fixture's finale picks).
+
 ## 2026-12-21 · Lane 7, part 7 (2): a finished lineup game's page (the redesign lane, session 57; BACKLOG 622)
 
 The game page's open cells for the most-played tile, Fantasy league, at the end and archived (W1 Lineup League, W4 Rivals). Intent

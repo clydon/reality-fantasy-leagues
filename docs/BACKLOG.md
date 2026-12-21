@@ -78,7 +78,7 @@ strip's "3 more" not saying more of what, the finished games' white See the fina
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -172,6 +172,16 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     shot this part.
   - Rivals' grid: the "Playoffs" cut label sits in dashes above a seat that missed them.
   - The witness's W1 move log (the demo builder's "trade" entries) names Danny, whom alex's lineups never held: a fixture fix.
+- **Part 8 done (session 58): a finished pool's page** (decisions.md "Lane 7, part 8"; 388 open to 381; the game page 25 modules open
+  to 22; Your picks under Final's chart, each night's mark what it cost you, the extras with what they did; Castaways' "Whole season"
+  done). Left from it:
+  - The lives chart (PoolRuns) can't tell 2 lives from 1 by its fill (the cold read).
+  - Pick Two's faces have no names, and a night's tap opens one pick (the critique).
+  - Nothing on the page says a second pick going home costs a life (Rules does), nor what a lives pool's points are for beyond "the
+    tie-break".
+  - W7's winner row keeps "Lost a life Ep 13 · mulligan Ep 4" (the latest) beside Your picks' "Lost a life Ep 10 and Ep 13".
+  - The castaway sheet's "22 for you" line (part 7 (2)'s leftover) not taken: the sheet is shared by every game; its own part.
+  - Weekly goals (objectives, weeks-won) and head-to-head picks: still no witness game (their page cells stay M/P).
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

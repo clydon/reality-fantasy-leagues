@@ -737,6 +737,22 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 58, 2026-12-21: lane 7, part 8, a finished pool's page** (BACKLOG 622; decisions.md "Lane 7, part 8"; Intent
+  l7-p8-page-intent.md (intent:wireframe), PFD l7-p8-page-pfd.md (solve), Impeccable shape l7-p8-page-shape.md; the check
+  l7-p8-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p8-pfd-eval.md 64 before / 69 after, l7-p8-cold-read.md,
+  and one batch; story https://claude.ai/artifact/UYiK1ibYSRjW8Sth1oRvEX; the grid version 16; the list 388 open to 381, the game page
+  25 modules open to 22). Final once a pick game is over (end and archived; W2, W6, W7): Your picks under the chart (league-page.tsx
+  YourPicks, lib/game/pick-season.ts): the summary in the game's terms, a cell a night five a row (the face that decided it, one mark
+  for what the night cost you, a second pick small on its corner, who went home greyed; Pick Two's faces and points, "doubled"), the
+  extras each with what it did. The ladder once over: "Last one standing", an out row's line only its tie-break, "13 in a row, to the
+  end", no "ended Ep N" beside a best run. Picks: "Nobody picked for Ep 13". Castaways: "Whole season" once over, "Last Ep N" where you
+  picked someone twice. The witness: W6's and W7's finale picks (handPicks found nobody: every finalist is out at Ep 13). Frames
+  .ui-atlas/stories/game-types/l7p8-before|after/<state>-<who>/. Passing: tsc; eslint on the touched files (each at HEAD's count); the
+  unit files (3,399 of 3,401 before the batch's test updates, 2 skipped, 0 failing; tests/pick-season.test.js new, 7 cases);
+  scoring-shapes --diff --ref=3c076d38: every read the same. No long checks: no scoring, rulebook or results read changed (the page's
+  words, a pure display reader, a fixture's finale picks). No migration. The world is left up at the archived state. Next: the game
+  page's next tile, Prediction sheet (answers archived; live-calls mid, final, end, archived; payoff at the end and archived), then the
+  watch along's leftovers.
   **Session 57, 2026-12-21: lane 7, part 7 (2), a finished lineup game's page** (BACKLOG 622; decisions.md "Lane 7, part 7 (2)";
   Intent l7-p7-page-intent.md (intent:wireframe), PFD l7-p7-page-pfd.md (solve), Impeccable shape l7-p7-page-shape.md; the check
   l7-p7-critique.md 21/32 (Nielsen; error prevention and recovery n/a), l7-p7-pfd-eval.md 65 before / 71 after, l7-p7-cold-read.md,

@@ -247,13 +247,16 @@ export function StatTable({
         if (pk.second && !pk.second.void) take(pk.second.id, pk.episode);
       }
       if (open) take(open.pick, open.episode);
+      // A pool that lets you pick someone again says when you last did ("Used" is the word for one you can't: lane 7 part 8).
+      const ids = (me?.picks ?? []).flatMap((pk) => [pk.castawayId, pk.second && !pk.second.void ? pk.second.id : null]).filter(Boolean);
+      const repeats = new Set(ids).size < ids.length;
       const count = new Map<string, number>();
       for (const r of game.table) for (const pk of r.picks) if (pk.castawayId && pk.correct !== null) count.set(pk.castawayId, (count.get(pk.castawayId) ?? 0) + 1);
       out.push({
         key: "picks",
         label: "Picks",
         cols: [
-          { id: "yours", short: "Yours", head: "Yours", label: "When you last picked them", digits: 0, better: "higher", get: (r) => (r.id ? (mine.get(r.id) ?? null) : null), text: (v) => (open && v === open.episode ? `For Ep ${v}` : `Used Ep ${v}`), mine: (r) => !!open && r.id === open.pick },
+          { id: "yours", short: "Yours", head: "Yours", label: "When you last picked them", digits: 0, better: "higher", get: (r) => (r.id ? (mine.get(r.id) ?? null) : null), text: (v) => (open && v === open.episode ? `For Ep ${v}` : repeats ? `Last Ep ${v}` : `Used Ep ${v}`), mine: (r) => !!open && r.id === open.pick },
           { id: "picked", short: "Picked", head: "Picked", label: "Times the couch picked them, as far as you've seen", digits: 0, better: "higher", get: (r) => (r.id ? count.get(r.id) || null : null) },
         ],
       });
@@ -330,7 +333,8 @@ export function StatTable({
   const whoLabel = (whoOpts.find((o) => o.id === whoId) ?? whoOpts[0])?.label ?? null;
   const whoWords = grp ? `${grp}${whoLabel ? ` · ${whoLabel.toLowerCase()}` : ""}` : (whoLabel ?? `Every ${groupWord}`);
   const whoNarrowed = !!grp || (whoOpts.length > 1 && whoId !== whoOpts[0].id);
-  const presets = tonightN != null ? calmPresetsOf(top, turns) : presetsOf(seen, turns);
+  // A game that's over counts its whole season (lane 7 part 8, part 7 (2)'s leftover: "Season so far" of a season that ended).
+  const presets = (tonightN != null ? calmPresetsOf(top, turns) : presetsOf(seen, turns)).map(([w, x, y]): [string, number, number] => [game?.over && w === "Season so far" ? "Whole season" : w, x, y]);
   const preset = presets.find(([, x, y]) => x === a && y === b);
   const whenNarrowed = !(a === 1 && b === top);
   const whenWords = preset ? preset[0] : tonightN != null ? tonightWords(a, b, top) : rangeWords(a, b);
