@@ -244,3 +244,14 @@ test("Pick a few (lane 6 part 23): your picks by surname, held, then how many we
   assert.equal(matchupWords([call, done]), "2 of 4 right");
   assert.equal(matchupWords([{ ...call, line: "Your pick: Chiefs · under way", outcome: null }, sportGlance(few({ ...BK, live: true }, []))]), "4 picks · under way");
 });
+
+test("the recap's game: no place and no top while a game its table counts is hidden (lane 6 part 31)", () => {
+  const { recapStanding } = jiti("../src/lib/sports/game-glance.ts");
+  const g = { table: [{ place: 1, name: "Riley Park", you: true }, { place: 1, name: "Alex Moss" }, { place: 3, name: "Sam Lee" }], you: { place: 1 }, players: 3 };
+  assert.deepEqual(recapStanding(g, 0), { sub: "Tied with Alex", badge: "Tied 1st", won: true });
+  // Riley holds Bengals at Ravens, a game the week's table counts: "Tied 1st" would tell it.
+  assert.deepEqual(recapStanding(g, 1), { sub: "1 result hidden", badge: "Hidden", won: false });
+  assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
+  const second = { ...g, table: [{ place: 1, name: "Alex Moss" }, { place: 2, name: "Riley Park", you: true }], you: { place: 2 }, players: 2 };
+  assert.deepEqual(recapStanding(second, 0), { sub: "Top: Alex Moss", badge: "You: 2nd of 2", won: false });
+});
