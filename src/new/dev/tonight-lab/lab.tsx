@@ -27,7 +27,8 @@ import { CouchDirection } from "./a-couch";
 import { WallDirection } from "./b-wall";
 import { CoverDirection } from "./c-cover";
 import { RundownDirection } from "./d-rundown";
-import { CouchDirection2 } from "./a2-couch";
+import { CouchDirection2, answerOf } from "./a2-couch";
+import { MarkDoor } from "./parts";
 import { A2Games } from "./a2-games";
 import { MotionConfig } from "motion/react";
 import { LookProvider } from "./motion";
@@ -91,6 +92,18 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
   );
 }
 
+/** A 2.0's Games tab: where you are in Tonight's own words (the check: the app's progress row ran a bare "3:01:13" countdown). */
+function A2Where({ show, lab }: { show: ShowData; lab: Lab }) {
+  const now = useNow(true);
+  const a = answerOf(lab, now);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 border-b border-border px-4 py-2">
+      <MarkDoor show={show}>{a.door}</MarkDoor>
+      <span className="type-small text-muted-foreground">· {a.big}{a.after ? `, ${a.after}` : ""}</span>
+    </div>
+  );
+}
+
 /**
  * The Games tab with the cards Tonight gives up (the user, 2026-12-21: "the game cards should live in one spot", and nothing of
  * them lost): the frame every other tab has (the compact bar, where you are, the strip), then the last episode's board for your
@@ -106,7 +119,7 @@ function LabGames({ show, lab, open, a2 }: { show: ShowData; lab: Lab; open: Ret
         show={{ seasonId: h.seasonId, name: h.show.name, seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }}
         back={{ label: "Home", onClick: () => nav.back(paths.home) }}
       />
-      <ProgressControl show={show} compact />
+      {a2 ? <A2Where show={show} lab={lab} /> : <ProgressControl show={show} compact />}
       <MovesStrip show={show} tab="games" night />
       {/* A 2.0: one card a game (the blind review: each game was listed twice, the night's board then the season cards). */}
       {a2 ? (

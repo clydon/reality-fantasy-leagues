@@ -21,15 +21,17 @@ function standing(g: GameView): { place: string; gap: string | null } {
   const pool = /pool|survival/i.test(g.gameType);
   const unit = (n: number) => (pool ? `${num(n)} in a row` : `${num(n)} ${n === 1 ? "point" : "points"}`);
   const others = g.table.filter((r) => !r.you);
-  const tied = others.filter((r) => r.place === you.place);
-  const place = g.over ? (you.place === 1 ? "Won" : `${nth(you.place)} · final`) : `${tied.length ? "Tied " : ""}${nth(you.place)}`;
+  // Tied on the total, whatever place the table gives (the check: "3rd · 0 behind Jordan" where the score was level).
+  const tied = others.filter((r) => r.total === you.total);
+  const best = Math.min(you.place, ...tied.map((r) => r.place));
+  const place = g.over ? (best === 1 ? "Won" : `Finished ${nth(best)}`) : `${tied.length ? "Tied " : ""}${nth(best)}`;
   if (tied.length) return { place, gap: `${unit(you.total)} · tied with ${tied.map((r) => first(r.name)).join(" and ")}` };
-  const above = others.filter((r) => r.place < you.place).sort((a, b) => b.place - a.place)[0];
+  const above = others.filter((r) => r.total > you.total).sort((a, b) => a.total - b.total)[0];
   if (above) {
     const d = Math.abs(above.total - you.total);
     return { place, gap: `${unit(you.total)} · ${pool ? `${num(d)} short of` : `${num(d)} behind`} ${first(above.name)}` };
   }
-  const below = others.filter((r) => r.place > you.place).sort((a, b) => a.place - b.place)[0];
+  const below = others.filter((r) => r.total < you.total).sort((a, b) => b.total - a.total)[0];
   if (below) return { place, gap: `${unit(you.total)} · ${num(Math.abs(you.total - below.total))} ahead of ${first(below.name)}` };
   return { place, gap: unit(you.total) };
 }
@@ -41,7 +43,7 @@ export function A2Games({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <section className="mt-6 px-4" data-a2-games>
       <Head aside={games.length ? `${games.length} ${games.length === 1 ? "game" : "games"}` : undefined}>Your games</Head>
-      {!games.length && <p className="mt-2 type-small text-muted-foreground">You&apos;re not in a game on this show. Start one, or join the couch&apos;s.</p>}
+      {!games.length && <p className="mt-2 type-small text-muted-foreground">You&apos;re not in a game on this show yet.</p>}
       <ul className="mt-3 flex flex-col gap-2.5">
         {games.map((g) => {
           const s = standing(g);
@@ -53,7 +55,7 @@ export function A2Games({ show, lab }: { show: ShowData; lab: Lab }) {
               <NavLink href={paths.game(seasonId, g.leagueId)} className="nd-press block rounded-[4px] bg-card px-3.5 pb-3 pt-3 outline-1 -outline-offset-1 outline-border" data-a2-game={g.name}>
                 <span className="flex items-baseline gap-3">
                   <b className="min-w-0 flex-1 type-row font-bold">{g.name}</b>
-                  <span className={`type-score text-num-lead leading-none ${g.over && g.you!.place === 1 ? "text-good" : ""}`}>{s.place}</span>
+                  <span className={`type-num text-num leading-none ${s.place === "Won" ? "text-good" : ""}`}>{s.place}</span>
                   <ChevronRight className="size-4 flex-none self-center text-muted-foreground" aria-hidden />
                 </span>
                 {s.gap && <small className="mt-0.5 block type-small text-muted-foreground">{s.gap}</small>}

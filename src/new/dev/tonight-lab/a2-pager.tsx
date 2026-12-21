@@ -214,10 +214,11 @@ function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: 
   );
 }
 
+/** A box score row arriving: from 35% (never invisible: the check caught a list opening onto nothing), up 6 px, 30 ms apart. */
 function Row({ i, className, children }: { i: number; className?: string; children: React.ReactNode }) {
   const { reduced } = useLook();
   return (
-    <m.div className={className} initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
+    <m.div className={className} initial={reduced ? { opacity: 0.35 } : { opacity: 0.35, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
       {children}
     </m.div>
   );

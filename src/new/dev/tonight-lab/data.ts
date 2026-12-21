@@ -91,7 +91,14 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const tribes = new Map<string, string | null>();
   for (const g of show.play ?? []) for (const c of g.cast ?? []) if (c.tribe) tribes.set(c.tribe.name, c.tribe.colour);
   for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
-  const cast = castOf(show.play, extra.stats ?? null, tribes);
+  let cast = castOf(show.play, extra.stats ?? null, tribes);
+  // A watcher's cast is the stats read's, whose groups can lag a merge (the check: Casey's roster split Toka and Savu under a merged
+  // recap): when the latest person out was on a group none of those still in are on, it's the group everyone left is on now.
+  if (!show.play?.some((g) => g.cast?.length)) {
+    const latest = [...eps].filter((e) => e.status === "seen" && e.out?.some((o) => o.tribe)).sort((a, b) => b.number - a.number)[0];
+    const merged = latest?.out?.find((o) => o.tribe)?.tribe;
+    if (merged && !cast.some((c) => !c.left && c.tribe?.name === merged.name)) cast = cast.map((c) => (c.left ? c : { ...c, tribe: { name: merged.name, colour: merged.colour ?? "#6b778f" } }));
+  }
   const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
@@ -143,17 +150,20 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
 /**
  * What the show calls each person (the defect "names that differ across screens": the strip said "Danny" where the episode's own
  * sentence and the couch said "Kilby"): the stats read's short name (a first name, unless two share it), unless the season's own
- * words up to your mark (its headlines and write-ups) call them by their surname and never by their first name.
+ * words up to your mark (its headlines and write-ups) call them by their surname alone more often than by their first name alone
+ * (a full name, "Danny Kilby", counts for neither: the check found "Danny" kept because the write-up named him in full once).
  */
 function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> {
   const words = seen.map((e) => `${e.headline ?? ""} ${e.summary ?? ""}`).join(" ");
   const count = (w: string) => (w.length > 1 ? (words.match(new RegExp(`\\b${w.replace(/[^\w'-]/g, "")}\\b`, "g")) ?? []).length : 0);
+  const both = (a: string, b: string) => (words.match(new RegExp(`\\b${a.replace(/[^\w'-]/g, "")} ${b.replace(/[^\w'-]/g, "")}\\b`, "g")) ?? []).length;
   const taken = new Set(cast.map((c) => c.first));
   return Object.fromEntries(
     cast.map((c) => {
       const parts = c.name.split(" ");
       const last = parts.length > 1 ? parts[parts.length - 1] : null;
-      const surname = last && count(last) > 0 && count(parts[0]) === 0 && !taken.has(last) ? last : null;
+      const full = last ? both(parts[0], last) : 0;
+      const surname = last && count(last) - full > count(parts[0]) - full && !taken.has(last) ? last : null;
       // A two-word first name ("Thien An Nguyen"), when the season's words use both.
       const two = parts.length > 2 && words.includes(`${parts[0]} ${parts[1]}`) ? `${parts[0]} ${parts[1]}` : null;
       return [c.name, surname ?? two ?? c.first];

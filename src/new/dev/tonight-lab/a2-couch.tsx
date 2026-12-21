@@ -18,7 +18,7 @@ import { BestOnTheNight, FinalOrder, Roster, StatsBoard, Trivia } from "./a2-sec
 import { Enter, Rise } from "./motion";
 
 /** The answer, in two lines: what's next and when (caps, the title's size), then where you are and how long until. */
-function answerOf(lab: Lab, now: number): { big: string; door: string; after: string | null } {
+export function answerOf(lab: Lab, now: number): { big: string; door: string; after: string | null } {
   const total = lab.show.total;
   if (lab.stage === "complete") return { big: "The season's over", door: `Watched all ${total}`, after: null };
   const door = lab.mark ? `Watched Ep ${lab.mark}` : "Not started";
@@ -66,7 +66,9 @@ export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab;
   const night = lab.next?.at ? new Date(lab.next.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "") : null;
   return (
     <EpisodeFocus start={lab.last?.number ?? null}>
-      <ArtField show={show} wash="side" className="pb-3">
+      {/* At least the phone's height less the moves and the tab bar (PFD R5, the check: the recap's headline peeking in the first
+          view said the night's departure a second time), the strip at its foot and the show's art in the room above it. */}
+      <ArtField show={show} wash="side" className={`flex flex-col pb-3 ${show.movesDue > 0 ? "min-h-[calc(100svh-300px)]" : "min-h-[calc(100svh-200px)]"}`}>
         <GlassBar title={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`} />
         <div className="px-4 pt-4" data-a2-answer>
           {/* The answer first, at the title's size (PFD R1): the next episode and when. */}
@@ -80,8 +82,10 @@ export function CouchDirection2({ show, lab, open }: { show: ShowData; lab: Lab;
             </MarkDoor>
           </Enter>
         </div>
-        <SeasonStrip show={show} lab={lab} now={now} />
-        <CouchWords show={show} lab={lab} />
+        <div className="mt-auto">
+          <SeasonStrip show={show} lab={lab} now={now} />
+          <CouchWords show={show} lab={lab} />
+        </div>
       </ArtField>
       <div className="mt-3">
         <Due show={show} />

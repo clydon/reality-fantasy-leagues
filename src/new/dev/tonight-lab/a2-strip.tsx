@@ -67,9 +67,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const { look, ride, priorMark, priorPeople } = useLook();
   const focus = useEpisodeFocus();
   const rail = useRef<HTMLDivElement>(null);
-  // Which episodes are on screen whole (the edge hints are for anyone outside them), and whether you've swiped yet (the cue).
+  // Which episodes are on screen whole (the edge hints are for anyone outside them).
   const [view, setView] = useState<[number, number]>([1, 3]);
-  const [swiped, setSwiped] = useState(false);
   // Open with your episode second from the left (the one before it whole), before the first paint.
   const home = Math.max(0, (mine || lab.next?.n || 1) - 2);
   useLayoutEffect(() => {
@@ -78,10 +77,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
     el.scrollLeft = home * STEP_PX;
     const read = () => setView([Math.floor((el.scrollLeft + 4) / STEP_PX) + 1, Math.floor((el.scrollLeft + el.clientWidth - PAD - BOX + 4) / STEP_PX) + 1]);
     read();
-    const onScroll = () => {
-      read();
-      if (Math.abs(el.scrollLeft - home * STEP_PX) > 20) setSwiped(true);
-    };
+    const onScroll = () => read();
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [home]);
@@ -158,7 +154,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
         <span aria-hidden className="w-[calc(100vw-140px)] flex-none" />
       </div>
       {/* The edges: who's off screen that way, or (before the first swipe, with nobody there) that the season goes on. */}
-      <EdgeHints side="left" people={left} go={(n) => scrollTo(n)} cue={!swiped && !left.length && home > 0 ? "Earlier" : null} />
+      {/* No "Earlier" cue: it sat over the first box's faces, and the box peeking at the left edge already says the season goes on. */}
+      <EdgeHints side="left" people={left} go={(n) => scrollTo(n)} cue={null} />
       <EdgeHints side="right" people={right} go={(n) => scrollTo(n)} cue={null} />
     </div>
   );
@@ -263,7 +260,8 @@ function Plate({ children, sub }: { children: ReactNode; sub?: string | null }) 
   return (
     <span className="absolute inset-x-0 bottom-[3px] flex flex-col bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.92)_38%)] px-1.5 pb-1.5 pt-5">
       <b className="flex items-center gap-1 text-detail font-semibold leading-tight text-white">{children}</b>
-      {sub && <small className="mt-0.5 line-clamp-3 text-badge leading-[1.2] text-white/80">{sub}</small>}
+      {/* The moment whole (the check: a clamped "Was promoted or appointed to a leadership…" read as cut). */}
+      {sub && <small className="mt-0.5 text-badge leading-[1.15] text-white/85">{sub}</small>}
     </span>
   );
 }
@@ -287,7 +285,7 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
             initial={look === "news" ? { x: side === "left" ? -12 : 12, opacity: 0 } : false}
             animate={{ x: 0, opacity: 1 }}
             transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
-            className={`nd-press pointer-events-auto flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
+            className={`nd-press pointer-events-auto relative flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
             aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on Episode ${n}: go there`}
           >
             <Chev className="size-3.5 flex-none text-white/70" aria-hidden />

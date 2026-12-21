@@ -58,7 +58,8 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   const short = (name: string, id: string) => (id === me.id ? "You" : first(name));
   // The couch's season on one scale (right answers), you in white.
   const board = (tally?.people ?? []).slice(0, 5);
-  const top = Math.max(1, ...board.map((p) => p.right));
+  // Bars by rate (right of asked), since people have played different numbers of rounds (the check: "1 of 2" and "1 of 4" drew alike).
+  const rate = (p: { right: number; of: number }) => (p.of ? p.right / p.of : 0);
   const faces = new Map([...(t.couch ?? []), ...(last?.couch ?? [])].map((p) => [p.userId, p.name]));
   return (
     <section className="mt-8 px-4" data-a2-trivia>
@@ -87,7 +88,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
                   <Avatar id={p.userId} name={p.name} size={22} />
                   <span className={`w-16 flex-none type-row ${p.you ? "font-bold" : ""}`}>{short(p.name, p.userId)}</span>
                   <span className="relative h-2 flex-1 overflow-hidden rounded-[1px] bg-secondary">
-                    <Bar pct={(p.right / top) * 100} i={i} className={p.you ? "bg-foreground" : "bg-foreground/45"} />
+                    <Bar pct={rate(p) * 100} i={i} className={p.you ? "bg-foreground" : "bg-foreground/45"} />
                   </span>
                   <span className="w-14 flex-none text-right type-num text-num-row">
                     {p.right}
@@ -112,7 +113,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
             {open && (
               <ol className="flex flex-col gap-3 pb-3" data-a2-trivia-last>
                 {last.questions.map((q, i) => (
-                  <m.li key={q.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
+                  <m.li key={q.id} initial={{ opacity: 0.35, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
                     <p className="type-small text-muted-foreground">
                       {/* The fixture's show is "ZT Survivor": the lab says the show's own name. */}
                       {q.lead.replace(/ZT /g, "")}
