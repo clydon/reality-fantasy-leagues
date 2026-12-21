@@ -1111,7 +1111,12 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
   const answered = open.filter((q) => isIn(valueOf(q))).length;
   const ep = d.episode ? `Ep ${d.episode}` : "This episode";
   const behind = live.find((q) => q.status === "behind");
+  // The questions with a save in flight (release 1's double-tap gate): a second tap on a Yes/No chip read the first's answer back and
+  // took it back, two writes racing; now it waits for the first to land.
+  const going = useRef(new Set<string>());
   const save = async (q: QuestionView, v: unknown, undo = true) => {
+    if (going.current.has(q.id)) return;
+    going.current.add(q.id);
     const prev = valueOf(q);
     setOver((x) => ({ ...x, [q.id]: v }));
     try {
@@ -1127,6 +1132,8 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
       setOver((x) => ({ ...x, [q.id]: prev }));
       const why = (e as Error).message || "";
       toast.quiet(/locked|started/i.test(why) ? why : "Not saved · Try again");
+    } finally {
+      going.current.delete(q.id);
     }
   };
   const picked = picking ? (d.questions.find((q) => q.id === picking) ?? null) : null;

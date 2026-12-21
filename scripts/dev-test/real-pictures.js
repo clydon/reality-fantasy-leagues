@@ -145,7 +145,10 @@ async function load(pool, couch) {
   let list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, "utf8")) : null;
   if (!list) {
     list = await espnTeams("football/nfl").catch(() => []);
-    if (list.length) fs.writeFileSync(listFile, JSON.stringify(list));
+    if (list.length) {
+      fs.mkdirSync(DIR, { recursive: true }); // a fresh folder has no .ui-atlas yet
+      fs.writeFileSync(listFile, JSON.stringify(list));
+    }
   }
   for (const [standIn, abbr] of Object.entries(STANDS_FOR)) {
     const real = tape()[abbr];

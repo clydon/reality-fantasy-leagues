@@ -583,6 +583,15 @@ export function endWithGame(game: string, end: string): string {
   return `${game}: ${end}`;
 }
 
+/** Someone joining a game, as a push and a bell line (release 1, the main session's review of the NFL live test: "zt_nd_sam joined Week
+ *  15 picks." named a username and ended in a full stop, as no other line does): each person by their first name (person-name.ts),
+ *  "Riley and Sam joined Week 15 picks"; one coming back, "Welcome back" / "Riley rejoined Week 15 picks". */
+export function joinedNotice(names: string[], game: string, returning = false): { title: string; body: string } {
+  const who = names.length <= 1 ? (names[0] ?? "Someone") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  if (returning) return { title: "Welcome back", body: `${who} rejoined ${game}` };
+  return { title: names.length > 1 ? "New league members" : "New league member", body: `${who} joined ${game}` };
+}
+
 /** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so the news
  *  leads): "You won Lineup League" / "Final results"; "You and Riley tied" / "for 1st in Pool Party · final results"; "Riley won
  *  Lineup League" / "You were 2nd · final results". */

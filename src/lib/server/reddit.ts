@@ -196,6 +196,7 @@ type Thing = { kind?: string; data?: Comment & { parent_id?: string } };
  * everyone (what's read is kept for all), one reader at a time (a lock a thread: anyone else serves what's kept).
  */
 async function readUpTo(t: RedditThread, to: number, base?: string, pieces = PIECES_A_READ): Promise<void> {
+  if (readFailedLately(t)) return;
   const link = `t3_${t.id}`;
   const client = await pool.connect();
   try {
@@ -231,11 +232,18 @@ async function readUpTo(t: RedditThread, to: number, base?: string, pieces = PIE
       await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`reddit:${t.id}`]).catch(() => undefined);
     }
   } catch (e) {
+    readFailed.set(t.id, Date.now());
     console.error("[reddit] read:", (e as Error).message);
   } finally {
     client.release();
   }
 }
+
+/** A thread whose in-order read failed (a 429, a thread taken down), by id: when. Its reads wait READ_BACKOFF_MS (release 1's review: a
+ *  failed read never moved read_to, so every open watch along asked again every 4 s, each time Reddit again, past its rate limit). */
+const readFailed = new Map<string, number>();
+const READ_BACKOFF_MS = 60_000;
+const readFailedLately = (t: RedditThread) => (readFailed.get(t.id) ?? 0) > Date.now() - READ_BACKOFF_MS;
 
 /** The most comments a window answers with: a busy team thread (r/49ers' was 10,715 comments on 2026-12-06, 50 to 70 a minute and
  *  far more after a score) fills a 6-minute window past 300. */
@@ -293,7 +301,8 @@ export async function historyComments(t: RedditThread, upto: number, pace: "all"
   await readUpTo(t, upto, base, HISTORY_PIECES);
   if (upto > Date.now() - 3 * 3_600_000) await newestComments(t, base);
   const { rows: th } = await pool.query("SELECT backfilled_at, extract(epoch FROM read_to) * 1000 AS read_to FROM reddit_threads WHERE id = $1", [t.id]);
-  const filling = !th[0]?.backfilled_at && (th[0]?.read_to == null || Number(th[0].read_to) < upto);
+  // Not after a failed read: the phone stops asking every 4 s (useRedditHistory), and opening it again later reads on.
+  const filling = !readFailedLately(t) && !th[0]?.backfilled_at && (th[0]?.read_to == null || Number(th[0].read_to) < upto);
   const { rows } = await pool.query(
     `SELECT id, at, score, body, url FROM (
        SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { lockIn as locks, useAfterSave } from "../data";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
@@ -29,15 +29,25 @@ export function lockedInEpisode(show: ShowData): number | null {
  */
 export function useLockIn(seasonId: string) {
   const after = useAfterSave();
+  // A lock in flight (release 1's double-tap gate): a second tap sent a second lock, whose refusal ("Nothing of yours is open") took
+  // the place of "Locked in" and its Undo.
+  const going = useRef(false);
   return useCallback(
     async (n: number, said: string): Promise<boolean> => {
+      if (going.current) return false;
+      going.current = true;
       try {
-        await locks.start(seasonId, n);
-      } catch (e) {
-        toast.quiet(e instanceof Error ? e.message : "Couldn't lock in");
-        return false;
+        try {
+          await locks.start(seasonId, n);
+        } catch (e) {
+          toast.quiet(e instanceof Error ? e.message : "Couldn't lock in");
+          return false;
+        }
+        // Held through the refresh, till the strip shows it locked.
+        await after();
+      } finally {
+        going.current = false;
       }
-      await after();
       toast(said, {
         undo: () => {
           void locks.undo(seasonId, n).then(after, (e) => toast.quiet(e instanceof Error ? e.message : "Couldn't undo"));
