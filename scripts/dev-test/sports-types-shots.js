@@ -207,6 +207,29 @@ async function watch(p, event) {
   }
   await settle(p, 2500);
 }
+/** scrub-<period>-<mmss> (the NBA live test's own-pace viewer): in the watch along, the clock's "Where are you?" sheet set to that
+ *  period and game clock, I'm here (a person skipping ahead to the half: scrub-3-1200). golive: its Go live, asked first while the
+ *  score's held, answered Skip to live. Each frame is the view after the jump: what it passed shows. */
+async function scrub(p, period, clock) {
+  if ((await watch(p, WORLD.events.EJ)) === "none") return "none";
+  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
+  await settle(p, 800);
+  await tap(p.locator(`[data-sport-period="${period}"]`).first());
+  await p.locator("[data-sport-clock-input]").first().fill(clock).catch(() => {});
+  await settle(p, 300);
+  if (!(await tap(p.locator("[data-sport-clock-set]").first()))) return "none";
+  await settle(p, 4000);
+}
+async function goLive(p) {
+  if ((await watch(p, WORLD.events.EJ)) === "none") return "none";
+  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
+  await settle(p, 800);
+  if (!(await tap(p.locator("[data-sport-live]").first()))) return "none";
+  await settle(p, 600);
+  await tap(p.locator("[data-sport-live-go]").first());
+  await settle(p, 4000);
+}
+
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
 async function liveOf(p, k, door) {
@@ -271,6 +294,10 @@ async function sheetWhole(p, file) {
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
               : v.startsWith("settings-") && game(v.slice(9))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tap(q.locator("[data-game-manage]").first())) ? settle(q, 3000) : "none") }
+              : /^scrub-\d+-\d{3,4}$/.test(v)
+              ? { go: (q) => scrub(q, v.split("-")[1], v.split("-")[2]) }
+              : v === "golive"
+              ? { go: (q) => goLive(q) }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);
