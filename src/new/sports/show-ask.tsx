@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
-import { setShowAsker } from "./scores";
+import { setShowAsker, setShownReread } from "./scores";
 
 // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score "spoils it", so it locks you into the games you play
 // on it: "We should warn them however: have you started yet, do you need to edit your lineups or picks". Before any Show the score
@@ -42,14 +42,14 @@ export function ShowAsk() {
           done(v);
           open.current = null;
           setAsk(null);
-          // A game counted as watched reads again: its points, its moves now closed.
-          if (v === "lock") void client.invalidateQueries({ queryKey: ["new-design"] });
         } };
         open.current = a;
         setAsk(a);
       });
     });
-    return () => setShowAsker(null);
+    // A shown score, and a game counted as watched with it, reads again once it's kept: its points, its pays, its moves now closed.
+    setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
+    return () => (setShowAsker(null), setShownReread(null));
   }, [client]);
   if (!ask) return null;
   // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).

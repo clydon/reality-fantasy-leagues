@@ -286,6 +286,16 @@ async function goLive(p) {
   await settle(p, 4000);
 }
 
+/** skip-<key> (lane 6 part 59): door-<key> on your own clock (--at), then Skip to live in the same visit, nothing reloaded. */
+async function skipOn(p) {
+  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
+  await settle(p, 800);
+  if (!(await tap(p.locator("[data-sport-live]").first()))) return "none";
+  await settle(p, 600);
+  await tap(p.locator("[data-sport-live-go]").first());
+  await settle(p, 5000);
+}
+
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
 async function liveOf(p, k, door) {
@@ -363,6 +373,8 @@ async function sheetWhole(p, file) {
               ? { go: (q) => scrub(q, v.split("-")[1], v.split("-")[2]) }
               : v === "golive"
               ? { go: (q) => goLive(q) }
+              : v.startsWith("skip-") && game(v.slice(5).split("@")[0])
+              ? { go: async (q) => ((await liveOf(q, v.slice(5), true)) === "none" ? "none" : skipOn(q)) }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, "").split("@")[0])
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);

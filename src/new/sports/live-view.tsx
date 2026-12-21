@@ -473,7 +473,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const endedOnClock = !!game && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
   useEffect(() => {
     if (!endedOnClock) return;
-    showScore(event, league);
+    void showScore(event, league, { asked: true, lockIn: true });
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
   }, [endedOnClock, event, league, recording, setRecording]);
@@ -574,13 +574,14 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Just before the first play; a game on whose provider has no plays in yet, its own start (lane 6 part 44: Watch from kickoff said
   // "hasn't been played yet" on a game that's on).
   const firstMoment = startMoment(game.plays, started, game.startsAt);
-  const goLive = () => {
-    if (heldAsk) {
-      showScore(event, league);
-      if (recording) void setRecording(event, league, false);
-    }
+  const goLive = async () => {
     // Skipping on from your own clock: where you'd got to marks the recap's "You stopped here".
     const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, Date.now()) } : null;
+    // What a skip passes counts as seen (lane 6 part 59), in every game of yours on it: Skip to live? has asked already. Otherwise
+    // showing it asks where that counts it as watched (show-ask.tsx), and Not yet stays where you are.
+    if (was) void showScore(event, league, { asked: true, lockIn: true });
+    else if (heldAsk && !(await showScore(event, league))) return;
+    if (heldAsk && recording) void setRecording(event, league, false);
     if (was) setStoppedAt(was.at);
     setWaitHalf(null);
     setClock(live());
