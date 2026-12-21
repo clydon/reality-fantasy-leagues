@@ -102,6 +102,9 @@ still can't start a sports game.
   (`c_…`); a game's lines at your moment (the phone's plays, live-view.tsx) are keyed by the provider's athlete id. Read one through
   the other (asks.ts `providerIdsOf`, the matchup read's `named.lines`), never by stripping a prefix: lane 6 part 34 found every Pick
   a few pick at "0 yds" while the play said 27.
+- **A live line needs a box score.** The server keeps a game being played (live-lines.ts) only through final.ts storedGame, which
+  is null without the summary's box (its people), even with every play in: a stand-in game must serve both (lane 6 part 42 found a
+  live week unread with 187 plays served). A week in progress never counts in head to head's walk; MatchupLogic.weekSoFar reads it.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 

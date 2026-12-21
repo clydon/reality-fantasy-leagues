@@ -4623,3 +4623,24 @@ Part 40's left list and the main session's 4:15 and 5:35 AM notes (story https:/
 Checks: tsc, eslint (style baseline, pruned 9 to 6 on live-strip.tsx) on touched src files; the sports unit set 1,041 pass, 1 skip (0
 fail); scoring-shapes --diff --ref=HEAD every read the same at each slice. Long checks once, on d465f850 (golden, blind --bots, the
 rehearsal against e16916cc): passing but for Below Deck's environment and blind's known trivia item.
+
+## 2026-12-21 · Lane 6 (sports), part 42: the header before the start, and categories live
+
+The main session's 7:00 AM note, then part 41's left list (story https://claude.ai/artifact/BgARZYqWeCsF2484rv8Xxk).
+- **Before the start the header says the start, never "Live"**: "TIP-OFF 8:30 AM" over "Not started", for every clock mode (a game
+  not begun is given a live clock; the small word read the mode). One rule, watch-header.ts headerWords, with its unit cases. The
+  empty court's card still says "Tip-off 8:30 AM" too; kept, as part 41 kept it: the header is the one that stays.
+- **A categories game says this week so far while it's on** (impeccable shape, then critique on the frames): the chip keeps the
+  season's place; the row and the door's card say this week, the count always yours as "took" is (part 40's check: a bare count after
+  "lost to" read as lost): "Winning 5 of 9 against Bo", "Losing to Cy · taking 4 of 9", "Level with Bo · taking 4 of 9", and "Level
+  with Bo in all 9" before a category moves. The door: "This week so far:" over this week's strip, in place of last week's.
+- **Read apart, never counted**: the engine's walk still leaves a week in progress out (a week is decided at its last final);
+  MatchupLogic.weekSoFar reads it from the lines so far with the walk's own pairs, for the views alone.
+- **Behind live the door says what waits**: "This week's categories show when your clock reaches the final" (roto: "Roto points
+  show"), never "Points show" for a game with no points. This week at your moment is the next step, not built (the server's lines
+  are live's).
+- **The stand-in writes a basketball game's plays** (fake-espn.js basketballPlays, ESPN's shape) and a box, on the bench's cast, so a
+  live line is the plays added up as on ESPN; the server keeps live lines only with a box score.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,046 pass, 1 skip (0 fail; 5 new cases);
+scoring-shapes --diff --ref=HEAD every read the same at each slice. No long checks: the engine change is a read nothing scores from.
