@@ -127,7 +127,8 @@ const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
+  // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.
+  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab

@@ -770,7 +770,8 @@ export abstract class TeamSport extends Sport {
   /**
    * Each period's end as of a moment (squares' pays: L4 part 2), from ESPN's summary: periodEnds over its timeline up to `at`. Now
    * (no `at`), ESPN's status between periods (halftime, the end of a period) ends the one it's in, so a pay comes when the period
-   * does, not with the next one's first play; as of an earlier moment, only the plays say.
+   * does, not with the next one's first play; and a period under way ends every one before it (the live test, 2026-12-20: at
+   * "15:00 - 2nd" before its first snap, the 1st quarter's pay was still to come). As of an earlier moment, only the plays say.
    */
   periodScores(summary: EspnSummary, at?: string | number | Date | null): Record<string, number>[] {
     const sides = headerTeams(summary).map((t) => t.id);
@@ -779,7 +780,8 @@ export abstract class TeamSport extends Sport {
     if (!now && until == null) return [];
     const plays = this.timeline(summary).filter((p) => now || (msOf(p.at) != null && msOf(p.at)! <= until!));
     const st = summary.header?.competitions?.[0]?.status;
-    const between = now && (st?.type?.name === "STATUS_HALFTIME" || st?.type?.name === "STATUS_END_PERIOD") ? num(st?.period) : null;
+    const period = num(st?.period);
+    const between = !now || period == null ? null : st?.type?.name === "STATUS_HALFTIME" || st?.type?.name === "STATUS_END_PERIOD" ? period : st?.type?.state === "in" ? period - 1 : null;
     return periodEnds(plays, sides, { final: plays.some((p) => p.final), ended: between });
   }
 }

@@ -57,7 +57,10 @@ export function epName(words: { episode: string; ep?: string; names?: Record<num
   // A narrow cell that said "Ep 4" (a week strip, a chart's axis): the opponent for a team's game, else "Ep 4" as it was.
   if (form === "narrow") return g?.col ?? `${words.ep ?? epShort(words.episode)} ${n}`;
   if (g) return g[form];
-  return form === "long" ? `${words.episode} ${n}` : `${words.ep ?? epShort(words.episode)} ${n}`;
+  // A tag or a short name in full where its short form is one letter (a sport's "G"): the narrow cell keeps "G 4", a chip says
+  // "Game 1" (the live test, 2026-12-20: a sport's draft tagged "G 1"; the hub's plate read it in full already).
+  const unit = words.ep ?? epShort(words.episode);
+  return form === "long" ? `${words.episode} ${n}` : `${unit.length > 1 ? unit : words.episode} ${n}`;
 }
 
 const TAB_ROOM = 11;

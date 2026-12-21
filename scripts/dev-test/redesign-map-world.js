@@ -48,6 +48,8 @@
 //        the quarters before (Eagles 7, Jets 3 at the 1st's end; Jets 10-7 at the half; 17-14 after the 3rd), so each quarter's end
 //        is read as a real game's is: sports-push-check.js --pays --games=squaresEJ tells the pay to a winner who sees the score
 //        leaves the stand-in ESPN running until Ctrl+C (the browser's requests carry its x-gys-sports header: the file says it)
+//   node scripts/dev-test/redesign-map-world.js up --real=<ESPN event id> [--league=football/nfl]   a live test on a REAL game instead
+//        (real-game-world.js, its header says what: the couch's games on that event, made as if before kickoff); `down --real=<id>`
 //   node scripts/dev-test/redesign-map-world.js down      the sports world's rows and the Below Deck follows (new-fixture's couch
 //        stays: `node scripts/dev-test/new-fixture.js down` takes it)
 //   const map = require("./redesign-map-world"); const w = await map.up(pool, { season }); ... await w.down();
@@ -599,6 +601,21 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
   (async () => {
+    // --real=<ESPN event id> [--league=football/nfl]: a live test on a real game instead (real-game-world.js: the zt_nd couch cut to
+    // three, the couch's games on that event made as if before kickoff, the refusals rule 2 gives now); `down --real` takes it down.
+    if (arg("real", "")) {
+      const real = require("./real-game-world");
+      if (args[0] === "down") await real.down(pool);
+      else {
+        const w = await real.up(pool, { event: arg("real", ""), league: arg("league", "football/nfl") });
+        const out = arg("out", path.join(".ui-atlas", "real-game", "world.json"));
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, JSON.stringify(w, null, 2));
+        console.log(JSON.stringify({ games: Object.keys(w.games), notes: w.notes, refusals: w.refusals }, null, 2));
+      }
+      await pool.end();
+      return;
+    }
     if (args[0] === "down") {
       await pool.query(
         `DELETE FROM show_follows WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'below-deck')

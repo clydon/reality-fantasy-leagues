@@ -6,6 +6,7 @@ import { answersApi, useEpisodeGames, type GameQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { liveClock } from "./matchup/hero";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
@@ -59,7 +60,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
-  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${game.detail}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
+  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${liveClock(game, league)}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
   return (
     <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">

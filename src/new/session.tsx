@@ -90,3 +90,7 @@ export function useMe(): Me {
   if (!me) throw new Error("useMe outside the signed-in layout");
   return me;
 }
+/** You, where a part is drawn both inside the signed-in layout and outside it (the invite page, /join/<code>): null outside. */
+export function useMeMaybe(): Me | null {
+  return useContext(MeContext);
+}

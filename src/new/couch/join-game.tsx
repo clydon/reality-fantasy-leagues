@@ -9,7 +9,7 @@ import { gameColour, ownName } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { useMe } from "../session";
+import { useMeMaybe } from "../session";
 import { Avatar } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -48,7 +48,8 @@ function whoJoins(g: JoinGame): string {
     if (g.you?.letIn) return `${runner} let you in. Pick where you start.`;
     return g.shared ? `${runner} lets new players in.` : `Everyone keeps their own team, so ${runner} lets new players in.`;
   }
-  if (g.ownPace) return "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
+  // A sport's game is a game, not an episode (BACKLOG 309; the live test found the invite page saying "one episode at a time").
+  if (g.ownPace) return g.sport ? "Anyone on the couch can join, from wherever they are, at their own pace." : "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
   if (!g.underway) return g.teamSize ? "Anyone on the couch can join. You'll draft with everyone." : "Anyone on the couch can join.";
   return g.shared ? `Anyone can join. Catch up on what you missed, or start from Episode ${g.latest + 1}.` : `Anyone can join from Episode ${g.latest + 1}.`;
 }
@@ -321,7 +322,8 @@ function StartButton({ data, label, under, must, tag, disabled, onClick }: { dat
  * which a live join leaves you on.
  */
 export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
-  const me = useMe();
+  // The invite page draws this outside the signed-in layout (the live test, 2026-12-20: its Join threw there): you, when it knows you.
+  const me = useMeMaybe();
   const [start, setStart] = useState<number | null>(null);
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -503,7 +505,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   return (
     <div data-join-start className="flex flex-col gap-4">
       {!noPlaying && <PlayingRow people={people} />}
-      {game.underway && !game.sport && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
+      {game.underway && !game.sport && me && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
       <div className="flex flex-col gap-2">
         {!o.starts ? (
           <StartButton

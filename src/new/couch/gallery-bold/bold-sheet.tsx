@@ -737,7 +737,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
   // The sheet's header (B1, decision 1): Start a game and where you are ("Survivor 51 · 8 episodes left", "ZTWF · Week 12").
   let title: ReactNode = "Start a game";
-  let subtitle: ReactNode = whereLine(input);
+  // On This game, the matchup's own week (the live test, 2026-12-20: Monday night's game, Week 15, under "NFL 2026 · Week 16", the
+  // season's next week to start, while Week 15 was under way).
+  let subtitle: ReactNode = input.sport && chip === "game" && matchup ? `${input.label} · ${epOf(input, matchup.episode, "long")}` : whereLine(input);
   let backTo: { label: string; onClick: () => void } | undefined;
   let body: ReactNode = null;
   let foot: ReactNode = null;
