@@ -311,7 +311,7 @@ async function sheetWhole(p, file) {
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask]").first())) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), settle(q, 3000)) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), settle(q, 3000)) : "none") }
               : v.startsWith("bar-") && game(v.slice(4))
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
               : v.startsWith("lineup-") && game(v.slice(7))

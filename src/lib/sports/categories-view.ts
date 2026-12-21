@@ -77,14 +77,14 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
   } catch {
     now = [];
   }
-  // The season's last week (lane 6 part 45), when nothing is played after it: the regular season's end decides the game. Its length
-  // is stamped only on a game with playoffs (air-times.ts stampSeasonLength), so without them the span's end, else the season's last
-  // week (a slate makes every week's episode when it's made: docs/SPORTS-NOTES.md).
+  // The season's last week (lane 6 part 45), when nothing is played after it: the game's own end (its span's: Start a game sets one,
+  // the NFL's Week 17), else its season's once that's known (state.seasonLast). Never the last episode listed: a league's weeks are
+  // added as they near (a real NFL league held 17 of its 18), so the latest isn't the last.
   let lastWeek: number | null = null;
   try {
     const M = StateLogic.MatchupLogic as unknown as { lastOf(s: LeagueState): number | null; playoffsFrom(s: LeagueState, p?: unknown): number | null };
-    const eps = (view.episodes ?? []).map((e) => e.number).filter((x) => Number.isInteger(x));
-    if (M.playoffsFrom(view) === null) lastWeek = M.lastOf(view) ?? (eps.length ? Math.max(...eps) : null);
+    const sl = (view as unknown as { seasonLast?: unknown }).seasonLast;
+    if (M.playoffsFrom(view) === null) lastWeek = M.lastOf(view) ?? (Number.isInteger(sl) ? (sl as number) : null);
   } catch {
     lastWeek = null;
   }

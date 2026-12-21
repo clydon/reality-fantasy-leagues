@@ -62,6 +62,9 @@ async function up() {
     await db.query("UPDATE shows SET sports_league = $1 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $2) AND slug LIKE 'zt-gb-%'", [`espn:${link}`, ids.seasons.sport.id]);
     // Named as Start a game names it (start-games.ts NAMES), not the bench's kind ("active-roster").
     if (g.name) await db.query("UPDATE leagues SET name = $1 WHERE id = $2", [g.name, ids.leagues.g]);
+    // Its span's end, as Start a game sets one (lane 6 part 45: a real game always has one, the NFL's Week 17; without it the season
+    // never ends here: a finished world showed a week 7 against the others' middle, and the last week couldn't say what it asks).
+    if (events) await db.query("UPDATE leagues SET state = jsonb_set(state, '{settings,endEpisode}', to_jsonb($1::int)) WHERE id = $2", [events, ids.leagues.g]);
     // --shown=bo: these people show sports scores (Hide sports scores off, and every final shown on their account, as Show all does:
     // a fresh final is held as "not seen" otherwise), for a game's shown glances; the rest hold them (the default).
     const shown = arg("shown", "").split(",").filter(Boolean);
