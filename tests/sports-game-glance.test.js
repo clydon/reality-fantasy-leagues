@@ -6,7 +6,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal, tallyWords } = jiti("../src/lib/sports/game-glance.ts");
+
+test("a Prop sheet's calls as the answers glance says them: in, then right of settled once you've seen the final (lane 6 part 38)", () => {
+  assert.equal(tallyWords({ asked: 3, answered: 3, settled: 0, right: 0 }, true), "Your 3 calls in");
+  assert.equal(tallyWords({ asked: 3, answered: 2, settled: 0, right: 0 }, false), "2 of 3 calls in");
+  assert.equal(tallyWords({ asked: 3, answered: 0, settled: 0, right: 0 }, true), "No calls");
+  // Settled on the server, but your clock hasn't reached the final (or the score's held): still in, never a tally.
+  assert.equal(tallyWords({ asked: 3, answered: 3, settled: 3, right: 2 }, false), "Your 3 calls in");
+  assert.equal(tallyWords({ asked: 3, answered: 3, settled: 3, right: 2 }, true), "2 of 3 right");
+  assert.equal(tallyWords({ asked: 3, answered: 3, settled: 2, right: 2 }, true), "2 of 2 right · 1 waiting");
+  assert.equal(tallyWords({ asked: 3, answered: 2, settled: 2, right: 0 }, true), "0 of 2 right");
+});
 
 const BK = { id: "bk", final: false, sides: [{ id: "buf", short: "Bills", score: null }, { id: "kc", short: "Chiefs", score: null }] };
 const finalBK = { ...BK, final: true, sides: [{ id: "buf", short: "Bills", score: 24, winner: false }, { id: "kc", short: "Chiefs", score: 27, winner: true }] };

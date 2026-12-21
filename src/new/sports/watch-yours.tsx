@@ -13,7 +13,7 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { namedShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
+import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { useGameScores } from "./scores";
@@ -215,6 +215,14 @@ export function gameAnswers(model: MatchupModel, leagueId: string, at: AtMoment)
   return side ? [teamAnswer(`g:${leagueId}`, side, at)] : [];
 }
 
+/** A sheet of several questions on this game (a Prop sheet: lane 6 part 38), your calls in its order: who wins, its top player (the
+ *  game's `named`), the total toward its line; the chip row's and the door's, so the two never disagree. */
+export function sheetAnswers(g: Pick<MatchupCouchGame, "leagueId" | "you" | "totals">, named: Named | null, at: AtMoment): Answer[] {
+  const side = g.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
+  const totals = (g.totals ?? []).map((t) => totalAnswer(`t:${g.leagueId}:${t.id}`, t.mine, t.line, at));
+  return [...(side ? [teamAnswer(`g:${g.leagueId}`, side, at)] : []), ...namedAnswers({ leagueId: g.leagueId, named }, at), ...totals];
+}
+
 /** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
  *  scored so far ("12.4 points"; best ball's that count ticked "counts"). Held behind live, the faces alone: the points are the
  *  server's live ones, past your moment. Your team's players on either side here, in the game's order. */
@@ -392,7 +400,7 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
  * pick is by account).
  */
 export function momentShare(
-  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted">>,
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals">>,
   rows: { playerId: string; userId: string | null }[],
   at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
   seen: (id: string) => boolean = () => false,
@@ -400,6 +408,12 @@ export function momentShare(
 ): Record<string, number> | null {
   if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
+  // A sheet of several questions (a Prop sheet: lane 6 part 38): all of them, never its winner's alone (its chip said "Tied 2nd" by
+  // the side while the sheet had you 3rd).
+  if (m.kind === "pick" && m.tally) {
+    const side = m.picks.flatMap((p) => { const r = rows.find((x) => x.userId && x.userId === p.userId); return r ? [{ playerId: r.playerId, side: p.side }] : []; });
+    return sheetShareAt({ side: { points: m.points ?? 1, picks: side }, named: m.named, totals: m.totals ?? [] }, at);
+  }
   if (m.kind === "pick") {
     const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
     const ahead = sides.length > 1 && sides[0][1] > sides[1][1] ? sides[0][0] : null;

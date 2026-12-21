@@ -193,6 +193,19 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   return { ...same(line), chip: d > 0 ? "Winning" : d < 0 ? "Losing" : "Tied" };
 }
 
+/** A game of several questions on one game (a Prop sheet: who wins, the top passer, the total; lane 6 part 38), as the answers glance
+ *  says it (the catalog's answers G: "4 of 6 right · 2 waiting"): before anything's settled as far as you've seen, your calls in ("Your
+ *  3 calls in", "2 of 3 calls in", "No calls"); then right of settled and what's still waiting ("2 of 3 right", "1 of 2 right · 1
+ *  waiting"). `seen`: the settled count is yours to see (your own clock reached the final, the score not held); else the settled are
+ *  still waiting to you. A question called off counts neither way (matchup-couch.ts tallyOf leaves it out). */
+export function tallyWords(t: { asked: number; answered: number; settled: number; right: number }, seen: boolean): string {
+  const settled = seen ? Math.min(t.settled, t.answered) : 0;
+  if (!t.answered) return "No calls";
+  if (!settled) return t.answered >= t.asked ? `Your ${t.answered} calls in` : `${t.answered} of ${t.asked} calls in`;
+  const waiting = t.answered - settled;
+  return `${Math.min(t.right, settled)} of ${settled} right${waiting ? ` · ${waiting} waiting` : ""}`;
+}
+
 /** How a call stands while its game is on and its score is yours to see, one way everywhere (the glance's row, the game's page: lane 6
  *  part 37): a side, "You're winning · PHI up 4", "You're losing · NYJ up 4", "Tied at 7"; the total, "Your pick: Over 41.5 · 10 so
  *  far". `label`: your pick as it's said (the side's, "Over 41.5"). Null where the score isn't read. */

@@ -203,6 +203,8 @@ const STEPS = {
 /** A matchup's watch along (the sports live view), from its matchup screen's Watch. */
 async function watch(p, event) {
   await goto(p, `/league/${LEAGUE}/game/${event}`);
+  // The matchup's own read can land after the page's (a cold server): its Watch waited for, not tapped at once.
+  await p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first().waitFor({ timeout: 20000 }).catch(() => {});
   // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final).
   if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first()))) return "none";
   await settle(p, 3000);
