@@ -4,7 +4,10 @@
 // scrolled through (<name>-whole.png).
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=before [--only=a-ep6,b-ep6] [--who=alex]
-//        [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes/shots] [--height=844]
+//        [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes/shots] [--height=844] [--slow]
+//
+// Each frame's overlapping words are listed (overlaps.js). --slow: the slow filmstrip instead (docs/DESIGN-PROCESS.md): the set's first
+// shot loaded with every read held 12 s, its screen at 1, 4 and 10 s and loaded (slow-<s>.png).
 //
 // The browser's clock is the world's (.ui-atlas/ti/clock.json, fake-clock.cjs). Needs the world up and the app at BASE. Reads only: the
 // lab's fixes are kept in the page, never sent. zt people only (zt_nd_<who>); the frames show real show pictures, so they stay in
@@ -13,6 +16,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
+const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -33,6 +37,23 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
   const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
   await page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
   try {
+    if (args.includes("--slow")) {
+      const s = SHOTS.find((x) => !only || only.includes(x.name));
+      await page.route(/\/api\/seasons\/|\/episodes-lab\/record/, async (r) => {
+        await new Promise((ok) => setTimeout(ok, 12000));
+        await r.continue().catch(() => {});
+      });
+      const t0 = Date.now();
+      await page.goto(BASE + s.at(`/show/${WORLD.seasonId}`), { waitUntil: "commit" });
+      for (const at of [1, 4, 10]) {
+        await new Promise((ok) => setTimeout(ok, Math.max(0, t0 + at * 1000 - Date.now())));
+        await page.screenshot({ path: path.join(OUT, `slow-${at}.png`) });
+      }
+      await page.locator("[data-ready]").waitFor({ timeout: 90000 });
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(OUT, "slow-loaded.png") });
+      return void console.log(`[episodes-shots] slow filmstrip of ${s.name} → ${OUT}`);
+    }
     for (const s of SHOTS) {
       if (only && !only.includes(s.name)) continue;
       if (s.stage && ![].concat(s.stage).includes(WORLD.stage)) continue;
@@ -50,6 +71,8 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
         if (s.scrollTo) await page.locator(s.scrollTo).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 60));
         await page.waitForTimeout(300);
         await page.screenshot({ path: path.join(OUT, `${s.name}.png`) });
+        const hits = await overlapsIn(page, H);
+        if (hits.length) console.log(`OVERLAP ${s.name}: ${hits.map((h) => h.join(" × ")).join("; ")}`);
         if (s.whole) {
           await page.addStyleTag({ content: ".nd-tabbar{display:none!important}" });
           const h = await page.evaluate((sel) => (sel ? document.querySelector(sel).scrollHeight + 60 : document.documentElement.scrollHeight), s.whole === true ? null : s.whole);

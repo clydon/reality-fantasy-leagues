@@ -20,7 +20,7 @@ The third is why the tab is worth having. It has to be reachable from the thing 
 Today's list says who left and your points; an episode's page repeats Tonight's story, then your games, and ends in "Something wrong in
 this episode?". Correcting one result takes six steps: the row, a scroll of about three screens, the button, a person out of 14, one of
 their results, a reason, then a note typed in your own words. "Wrong person" never asks who the right person was. Eleven of the page's
-buttons are one tribe challenge. Two results show their code names (`playedShotInTheDark`, `lostVote`).
+buttons are one tribe challenge.
 
 ## The moment, the thing this tab is made of
 
@@ -51,7 +51,7 @@ Tap a moment. It opens as itself: who, what, who says so, what it was worth. The
 
 And **Add a moment**, for something that isn't there at all: Score it, typed. "idol" with nobody named asks which idol moment, then who.
 
-Three taps from the row to sent: the row, the choice, the face; then the one button. Nobody types unless they're adding.
+Three taps from the row to sent: the row, the choice, the face; then the one button (one more when several people share the row). Nobody types unless they're adding.
 
 **Afterwards,** the row says where it stands, in the same place, to everyone on the couch who has seen the episode:
 - **Being checked**: the result is still the old one. Whoever sent it can take it back.

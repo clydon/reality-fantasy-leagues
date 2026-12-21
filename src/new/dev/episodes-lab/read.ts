@@ -17,9 +17,9 @@ import { games } from "@/lib/server/show-space";
 export interface Fact {
   id: string;
   ep: number;
-  kind: "event" | "elimination";
+  kind: "event" | "elimination" | "group";
   name: string;
-  /** The event's id, or "" for a way out. */
+  /** The event's id, or "" for a way out or a new group (its name is `method`). */
   type: string;
   method: string | null;
   /** The pages that reported it. */
@@ -47,6 +47,8 @@ export interface Change {
 }
 export interface WhatIf {
   games: { id: string; name: string; players: { name: string; you: boolean; delta: number }[] }[];
+  /** Whose place it changes, in any game, said even when it's nobody's. */
+  places: { game: string; name: string; you: boolean; from: number; to: number }[];
 }
 
 const byMoments = (s: LeagueState) => StateLogic.piecesOf(s).scores === "moments";
@@ -69,7 +71,7 @@ export async function seasonRecord(user: SessionUser, seasonId: string, couchId:
   const [{ rows }, { rows: cast }, mine, view] = await Promise.all([
     pool.query(
       `SELECT id, episode_number AS ep, kind, castaway_name AS name, COALESCE(event_type, '') AS type, method, sources FROM season_decisions
-        WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination') AND episode_number <= $2 ORDER BY episode_number, created_at, id`,
+        WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group') AND episode_number <= $2 ORDER BY episode_number, created_at, id`,
       [seasonId, mark]
     ),
     pool.query("SELECT name, photo_url FROM season_cast WHERE season_id = $1", [seasonId]),
@@ -100,38 +102,46 @@ export async function seasonRecord(user: SessionUser, seasonId: string, couchId:
 }
 
 /** What taking results out and putting others in would do to each player's total, in every game of yours here scored by moments. */
-export async function whatIf(user: SessionUser, seasonId: string, couchId: string | null, body: { ep?: unknown; out?: unknown; in?: unknown }): Promise<WhatIf> {
+export async function whatIf(user: SessionUser, seasonId: string, couchId: string | null, body: { ep?: unknown; out?: unknown; in?: unknown; without?: unknown }): Promise<WhatIf> {
   const ep = Number(body.ep);
   if (!Number.isInteger(ep) || ep < 1 || ep > (await seenThrough(user.id, seasonId))) throw new HttpError(403, "You haven't seen that episode");
   const list = (v: unknown): Change[] => (Array.isArray(v) ? v.filter((x) => x && typeof x.name === "string" && typeof x.type === "string") : []);
   const [out, add] = [list(body.out), list(body.in)];
+  // A case that shows an episode as it first was (Ep 6 before Dina's win) is priced from there.
+  const without = list(body.without);
+  const placeOf = (t: Map<string, number>, id: string) => 1 + [...t.values()].filter((v) => v > (t.get(id) ?? 0)).length;
   const totals = (s: LeagueState) => new Map((StateLogic.computeScores(s) as { playerId: string; total: number }[]).map((r) => [r.playerId, Number(r.total)]));
-  return {
-    games: (await couchGames(user, seasonId, couchId))
+  const done = (await couchGames(user, seasonId, couchId))
       .map(({ id, name, state, seat }) => {
-        const was = totals(structuredClone(state));
-        const next = structuredClone(state);
-        const e = next.episodes.find((x) => x.number === ep);
-        const idOf = new Map(next.castaways.map((c) => [c.name, c.id]));
-        if (e) {
-          const events = (e.scoringEvents ?? []) as { id: string; type: string; castawayId: string }[];
-          for (const o of out) {
-            const i = events.findIndex((x) => x.type === o.type && x.castawayId === idOf.get(o.name));
-            if (i >= 0) events.splice(i, 1);
+        const idOf = new Map(state.castaways.map((c) => [c.name, c.id]));
+        const priced = (gone: Change[], put: Change[]) => {
+          const s = structuredClone(state);
+          const e = s.episodes.find((x) => x.number === ep);
+          if (e) {
+            const events = (e.scoringEvents ?? []) as { id: string; type: string; castawayId: string }[];
+            for (const o of gone) {
+              const i = events.findIndex((x) => x.type === o.type && x.castawayId === idOf.get(o.name));
+              if (i >= 0) events.splice(i, 1);
+            }
+            for (const a of put) if (idOf.get(a.name)) events.push({ id: `lab_${a.type}_${idOf.get(a.name)}`, type: a.type, castawayId: idOf.get(a.name)! });
+            e.scoringEvents = events as never;
           }
-          for (const a of add) if (idOf.get(a.name)) events.push({ id: `lab_${a.type}_${idOf.get(a.name)}`, type: a.type, castawayId: idOf.get(a.name)! });
-          e.scoringEvents = events as never;
-        }
-        const now = totals(next);
+          return totals(s);
+        };
+        const was = priced(without, []);
+        const now = priced([...without, ...out], add);
         return {
           id,
           name,
+          places: state.players.map((p) => ({ game: name, name: p.name, you: p.id === seat, from: placeOf(was, p.id), to: placeOf(now, p.id) })).filter((p) => p.from !== p.to),
           players: state.players
             .map((p) => ({ name: p.name, you: p.id === seat, delta: round((now.get(p.id) ?? 0) - (was.get(p.id) ?? 0)) }))
             .filter((p) => p.delta)
             .sort((a, b) => Number(b.you) - Number(a.you) || b.delta - a.delta),
         };
-      })
-      .filter((g) => g.players.length),
+      });
+  return {
+    games: done.filter((g) => g.players.length).map(({ id, name, players }) => ({ id, name, players })),
+    places: done.flatMap((g) => g.places),
   };
 }

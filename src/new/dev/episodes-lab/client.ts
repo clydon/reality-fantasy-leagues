@@ -9,5 +9,5 @@ async function json<T>(res: Response): Promise<T> {
 }
 export const api = {
   record: (seasonId: string, couchId: string | null) => fetch(at(seasonId, couchId)).then((r) => json<SeasonRecord>(r)),
-  whatIf: (seasonId: string, couchId: string | null, body: { ep: number; out: Change[]; in: Change[] }) => fetch(at(seasonId, couchId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => json<WhatIf>(r)),
+  whatIf: (seasonId: string, couchId: string | null, body: { ep: number; out: Change[]; in: Change[]; without?: Change[] }) => fetch(at(seasonId, couchId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => json<WhatIf>(r)),
 };

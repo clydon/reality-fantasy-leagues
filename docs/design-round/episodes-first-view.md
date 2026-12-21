@@ -23,7 +23,7 @@ on the same red Out plate as Tonight, so it reads as Tonight again.
 faces at the left and numbers at the right.** The faces do it before the words.
 **Citations:** Lindgaard et al. (2006) for the 50 ms judgement; Leder et al. (2004) for classification before evaluation.
 
-**L2, fluency.** *Constraint:* what reads easily is believed. *Violation:* code names on two results, "Checked by an admin" said six times
+**L2, fluency.** *Constraint:* what reads easily is believed. *Violation:* "Checked by an admin" said six times
 in one sheet, one moment named two ways.
 **R3. One grammar everywhere: face, words, number, always in that order, on the page, in the opened moment, in the outcome. The show's
 words, never ours. Each status is one word that means one thing: Being checked, Fixed, Kept.** A tick is never used for how sure we

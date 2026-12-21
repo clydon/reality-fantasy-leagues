@@ -16,16 +16,15 @@ export interface Unit {
 export interface Moment {
   key: string;
   ep: number;
-  /** The event's id, or "out:<method>" for a way out. */
+  /** The event's id, "out:<method>" for a way out, "group:<name>" for a new tribe. */
   type: string;
-  kind: "event" | "elimination";
+  kind: "event" | "elimination" | "group";
   label: string;
   units: Unit[];
   part: string;
-  /** Four or more did it (or it's how the vote fell) and it isn't the part's own result: folded into one row (PFD R1). */
+  /** Folded into its part's quiet line (PFD R1): four or more did it, or it's how the vote fell, or it's worth nothing and happens most
+   *  weeks. Never the part's own result. */
   minor: boolean;
-  /** Which of several winners of the same thing this is ("2nd"). */
-  nth: string | null;
   sources: { name: string; url: string }[];
 }
 export interface Part {
@@ -84,7 +83,7 @@ export function unitsOf(people: string[], sc: ScoreIt, satOut: Set<string>): Uni
 }
 
 /** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Round Table". */
-const partName = (seg: string) => seg.replace(/\s+(challenge|competition|ceremony)$/i, "");
+export const partName = (seg: string) => seg.replace(/\s+(challenge|competition|ceremony)$/i, "");
 
 /** An event by its id: its name as the show says it, the part it belongs to, its entry. */
 export function eventOf(sc: ScoreIt, type: string): { label: string; part: { id: string; name: string } | null; entry: Entry | null; outcome: boolean; full: string } {
@@ -102,25 +101,32 @@ export function eventOf(sc: ScoreIt, type: string): { label: string; part: { id:
 }
 
 /** An episode's record: its parts in the show's order, then whatever happened along the way. */
-export function partsOf(facts: Fact[], ep: number, sc: ScoreIt): Part[] {
+export function partsOf(facts: Fact[], ep: number, sc: ScoreIt, game?: LabGame, turn?: string | null): Part[] {
   const here = facts.filter((f) => f.ep === ep);
   const satOut = new Set(here.filter((f) => /satout/i.test(f.type)).map((f) => f.name));
   const stages = stagesOf(sc);
   const parts = new Map<string, Part>(stages.map((s) => [s.id, { id: s.id, name: partName(s.segName), moments: [], gap: null }]));
-  const finish: Part = { id: "finish", name: "How it ended", moments: [], gap: null };
+  // Everyone who left, however they left, in one place at the top (the check: a quit sat under the vote counts).
+  const left: Part = { id: "left", name: here.some((f) => f.kind === "elimination" && WON.test(f.method ?? "")) ? "How it ended" : "Who left", moments: [], gap: null };
+  const moved: Part = { id: "moved", name: turn ?? "Moved", moments: [], gap: null };
   const along: Part = { id: "along", name: stages.length ? "Along the way" : "What happened", moments: [], gap: null };
   const add = (partId: string | null, m: Omit<Moment, "part">) => {
-    const p = partId === "finish" ? finish : (partId && parts.get(partId)) || along;
+    const p = partId === "left" ? left : partId === "moved" ? moved : (partId && parts.get(partId)) || along;
     p.moments.push({ ...m, part: p.id });
   };
-  // Who left, each their own row, in the part whose way out it was (a vote, a murder).
   const outs = here.filter((f) => f.kind === "elimination");
   for (const f of outs) {
-    const way = Object.entries(sc.labels).find(([, l]) => l.toLowerCase() === (f.method ?? "").toLowerCase())?.[0];
-    const part = [...entriesOf(sc).values()].find(({ entry }) => way && entry.wayOut?.includes(way))?.seg ?? sc.shapes.segments.find((s) => !/final/i.test(f.method ?? "") && (f.method ?? "").toLowerCase().includes(s.name.toLowerCase().split(" ")[0]));
-    // A way out no part causes: they left by themselves (a quit), or it's how the season ended (the winner, a finalist).
-    add(part ? part.id : way && !/winner|survivor|finalist/i.test(f.method ?? "") ? null : "finish", { key: `${ep}:out:${f.name}`, ep, type: `out:${f.method ?? ""}`, kind: "elimination", label: f.method || "Out", units: [{ name: f.name, group: false, people: [f.name] }], minor: false, nth: null, sources: pagesOf(f.sources) });
+    const way = Object.values(sc.labels).find((l) => l.toLowerCase() === (f.method ?? "").toLowerCase());
+    add("left", { key: `${ep}:out:${f.name}`, ep, type: `out:${f.method ?? ""}`, kind: "elimination", label: way ?? f.method ?? "Out", units: [{ name: f.name, group: false, people: [f.name] }], minor: false, sources: pagesOf(f.sources) });
   }
+  // Whoever changed tribes: a moment a new tribe, its people in it.
+  const joined = new Map<string, Fact[]>();
+  for (const f of here) if (f.kind === "group" && f.method) joined.set(f.method, [...(joined.get(f.method) ?? []), f]);
+  for (const [g, fs] of joined) add("moved", { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, sources: pagesOf(fs.flatMap((f) => f.sources)) });
+  // How many episodes each kind has happened in: what's worth nothing and happens most weeks isn't news (a mutiny is).
+  const weeks = new Map<string, Set<number>>();
+  for (const f of facts) if (f.kind === "event") weeks.set(f.type, (weeks.get(f.type) ?? new Set()).add(f.ep));
+  const usual = (type: string) => (weeks.get(type)?.size ?? 0) * 3 >= new Set(facts.map((f) => f.ep)).size;
   const by = new Map<string, Fact[]>();
   for (const f of here) if (f.kind === "event" && f.type) by.set(f.type, [...(by.get(f.type) ?? []), f]);
   const outcomes = [...by.keys()].map((t) => eventOf(sc, t)).filter((e) => e.outcome).map((e) => e.part?.id);
@@ -132,39 +138,44 @@ export function partsOf(facts: Fact[], ep: number, sc: ScoreIt): Part[] {
     const base = { ep, type, kind: "event" as const, label: twoKinds ? e.full : e.label };
     // Two winners of a thing one person wins (the finale's two immunities): two moments, never one overwriting the other.
     if (e.outcome && !twoKinds && !sc.groups.length && people.length > 1 && people.length < 4 && e.entry?.type !== "any" && /^individual|^won|Won$|Immunity$/.test(type) && !/^tribe|Group/i.test(type)) {
-      people.forEach((n, i) => add(e.part?.id ?? null, { ...base, key: `${ep}:${type}:${n}`, units: [{ name: n, group: false, people: [n] }], minor: false, nth: nth(i + 1), sources: pagesOf(fs.filter((f) => f.name === n).flatMap((f) => f.sources)) }));
+      people.forEach((n, i) => add(e.part?.id ?? null, { ...base, label: e.label.replace(/^Won /, `Won the ${nth(i + 1)} `), key: `${ep}:${type}:${n}`, units: [{ name: n, group: false, people: [n] }], minor: false, sources: pagesOf(fs.filter((f) => f.name === n).flatMap((f) => f.sources)) }));
       continue;
     }
-    // Something a few people each did on their own (an idol played): each is its own moment, with its own fixes and its own say.
-    if (!e.part && people.length < 4) {
-      for (const n of people) add(null, { ...base, key: `${ep}:${type}:${n}`, units: [{ name: n, group: false, people: [n] }], minor: false, nth: null, sources: pagesOf(fs.filter((f) => f.name === n).flatMap((f) => f.sources)) });
-      continue;
-    }
+    const zero = !!game && !(game.points[ep] ?? []).some(([, t, p]) => t === type && p);
     const units = unitsOf(people, sc, satOut);
-    add(e.part?.id ?? null, { ...base, key: units.length === 1 && !units[0].group ? `${ep}:${type}:${units[0].name}` : `${ep}:${type}`, units, minor: !e.outcome && (people.length > 3 || e.entry?.type === "votes"), nth: null, sources: pagesOf(fs.flatMap((f) => f.sources)) });
+    add(e.part?.id ?? null, { ...base, key: units.length === 1 && !units[0].group ? `${ep}:${type}:${units[0].name}` : `${ep}:${type}`, units, minor: !e.outcome && (people.length > 3 || e.entry?.type === "votes" || (zero && usual(type))), sources: pagesOf(fs.flatMap((f) => f.sources)) });
   }
   for (const s of stages) {
     const p = parts.get(s.id)!;
     // The part's own result first, then the fewest people first.
-    p.moments.sort((a, b) => Number(b.kind === "elimination") - Number(a.kind === "elimination") || Number(eventOf(sc, b.type).outcome) - Number(eventOf(sc, a.type).outcome) || Number(a.minor) - Number(b.minor));
-    const has = p.moments.some((m) => m.kind === "elimination" || eventOf(sc, m.type).outcome);
+    p.moments.sort((a, b) => Number(eventOf(sc, b.type).outcome) - Number(eventOf(sc, a.type).outcome) || Number(a.minor) - Number(b.minor));
+    const has = p.moments.some((m) => eventOf(sc, m.type).outcome);
     if (!has && s.outcome && !s.outcome.wayOut?.length && s.outcome.moments[0]) p.gap = { type: sc.events[s.outcome.moments[0]] ?? s.outcome.moments[0], label: s.name };
   }
-  along.moments.sort((a, b) => Number(a.minor) - Number(b.minor) || a.units.length - b.units.length);
-  finish.moments.sort((a, b) => Number(ended(b)) - Number(ended(a)));
+  const top = (m: Moment) => Math.abs((game?.points[ep] ?? []).find(([n, t]) => t === m.type && m.units[0].people.includes(n))?.[2] ?? 0);
+  along.moments.sort((a, b) => Number(a.minor) - Number(b.minor) || top(b) - top(a) || a.units.length - b.units.length);
+  left.moments.sort((a, b) => Number(ended(b)) - Number(ended(a)) || Number(/final/i.test(b.label)) - Number(/final/i.test(a.label)));
   // A part with nothing in it after the ones with something (a short phone's first view shows a winner, never a gap).
   const run = [...parts.values()];
-  return [finish, ...run.filter((p) => p.moments.length), ...run.filter((p) => !p.moments.length), along].filter((p) => p.moments.length || p.gap);
+  return [left, moved, ...run.filter((p) => p.moments.length), ...run.filter((p) => !p.moments.length), along].filter((p) => p.moments.length || p.gap);
 }
 
 /** The one who won the season. */
-export const ended = (m: Moment) => m.kind === "elimination" && /sole survivor|winner|^won/i.test(m.label);
+const WON = /sole survivor|winner|^won/i;
+export const ended = (m: Moment) => m.kind === "elimination" && WON.test(m.label);
+/** They reached the end without winning it: not someone sent home. */
+export const finalist = (m: Moment) => m.kind === "elimination" && /final tribal|jury|runner|finalist/i.test(m.label);
 /** What a person scored in a game that night: every line of theirs, and the total. */
 export const linesOf = (g: LabGame | undefined, ep: number, name: string) => (g?.points[ep] ?? []).filter(([n]) => n === name);
 export const nightOf = (g: LabGame | undefined, ep: number, name: string) => sum(linesOf(g, ep, name).map(([, , p]) => p));
 export const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 export const startedBy = (g: LabGame | undefined, ep: number, seat = 0) => (g ? (g.lineups[ep]?.[g.seats[seat].id] ?? []) : []);
 
+/** What a moment paid you in your game: its points for everyone in it you started that night. */
+export function paidOf(m: Moment, g: LabGame | undefined, facts: Fact[]): number {
+  const mine = new Set(startedBy(g, m.ep));
+  return g ? sum(m.units.flatMap((u) => u.people).filter((n) => mine.has(n)).flatMap((n) => pointsFor(m, g, n, facts))) : 0;
+}
 /** What a moment is worth in your game, to each person it names (they all score the same for the same moment). */
 export function worthOf(m: Moment, g: LabGame | undefined, facts: Fact[]): number | null {
   const name = m.units[0]?.people[0];
@@ -173,7 +184,7 @@ export function worthOf(m: Moment, g: LabGame | undefined, facts: Fact[]): numbe
 /** What a moment is worth for one person (a way out's points: the lines no recorded event of theirs accounts for). */
 export function pointsFor(m: Moment, g: LabGame, name: string, facts: Fact[]): number[] {
   const lines = linesOf(g, m.ep, name);
-  if (m.kind === "event") return lines.filter(([, t]) => t === m.type).map(([, , p]) => p);
+  if (m.kind !== "elimination") return lines.filter(([, t]) => t === m.type).map(([, , p]) => p);
   const own = new Set(facts.filter((f) => f.ep === m.ep && f.name === name && f.kind === "event").map((f) => f.type));
   return lines.filter(([, t]) => !own.has(t)).map(([, , p]) => p);
 }

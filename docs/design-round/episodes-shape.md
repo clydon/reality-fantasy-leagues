@@ -76,3 +76,43 @@ No chat, no comment thread, no vote counts, no percentages, no badge a row, no w
 - **"Final" on the episode line is enough** to say results are settled; the noon rule isn't explained on screen.
 - **Everyone sees who sent a fix** ("Riley says it was Devin"). It's a couch of friends; an unsigned claim is worth less.
 - **A watcher can fix and add**, the same as a player.
+
+## After the check (2026-12-21)
+
+**The story:** https://claude.ai/artifact/W65XipSPZ4LthrwNZWH9Vb (private). **Recommended: B, with C as its second view.** The check ran once
+([critique](episodes-critique.md) 26/40, [PFD](episodes-pfd-eval.md) 69/100, [cold read](episodes-cold-read.md)), then one batch of
+fixes and one confirming look. The scores are from before the batch.
+
+**What the batch changed from the shape above:**
+- Everyone who left is one part at the top ("Who left"; a finale's is "How it ended", its winner leading), greyed, with a red Out.
+- The same moment is one row for everyone in it, everywhere. What four or more did, how the vote fell, and what's worth nothing most weeks
+  fold into a part's quiet line. An empty part goes after the ones with something in them.
+- A bright number is what the moment paid you, and the bright ones add up to your total over them. A muted one is its worth to
+  whoever had them. The white rule for yours is only in the grid.
+- The points are a table: a column a person, you first, a row a game, then "No places change" or whose place does.
+- Words: It was something else (was Wrong moment), Wrong tribe / Another tribe too, Check it again, Change it only in Lineup League,
+  Kept · It was Jelly, Won the 2nd Immunity. "Final" isn't said; "Early results" is.
+- "Check it again" gives one of the three states. Only a person gives an opinion, and "Fix it" carries on from a no.
+
+**The same mistake twice** (the user's Ep 8 correction, the lead case). When what it really was is already down for that person, only the
+wrong moment goes ("Played a Shot in the Dark · stays"), and anyone else in the row with the same two moments that night is offered once,
+before sending, in one tap ("Cristian too? · The same two moments that night"). Never added by itself. The rule reads the record only, so
+it works for any show. **This correction is the build's acceptance test**, on a copy of production first.
+
+**The tab's name:** keep Episodes, second in the bar (a fresh reader shown only the bar: immunity in Ep 6 → Episodes, sure; Kilby's season →
+Castaways, sure; a wrong result → Chat, guessing, then Episodes). Its icon should be a list, not a calendar. Tonight's boxes open the same page.
+An idea for later: a line in Chat that says a result is wrong offers "Fix it in Episode 8".
+
+**For the build:**
+- The lab is `src/new/dev/episodes-lab/` at `/show/<season>/episodes-lab?d=A|B|C`, dev only. `moments.ts` (results into moments and parts) is
+  the piece worth moving. `read.ts` prices a fix with the real scoring on a copy of each points game; the build should price it as
+  `community-results.ts tryResults` does (every game, who went home too, on the real tables, rolled back).
+- New: a route that takes a fix as what comes out and what goes in (today's POST /disputes takes a reason and a note), its states and history
+  on the result, asking a person, and the bot's look at one moment. Not mocked as real anywhere.
+- Not drawn: the foot's calls, Prediction Sheet, bingo and waivers (unchanged parts), "Changes to this episode" opened, the overrule's own
+  screen, sending with no signal, two people fixing one moment at once.
+- Run it: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck`, the server on its clock
+  (tonight-lab-world.js's header), `episodes-lab-shots.js --set=pair|views|cases|across|other`, then `story-episodes.py`.
+
+**Noticed, left alone:** on Sam's strip two of the couch's faces are the same fox (Tonight's strip; faces should be one each on a couch).
+Cristian is also down for "Played an idol or advantage that cancelled votes" (+2) in Ep 8, which may be the same mistake (told the main session).
