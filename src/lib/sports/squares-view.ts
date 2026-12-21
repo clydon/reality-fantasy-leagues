@@ -188,7 +188,8 @@ export function squaresLead(o: {
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   if (settled.length) {
-    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : "No points for you yet";
+    // Over with every pay on a square nobody took: no "yet" (the NBA live test's final read "No points for you yet"; 7bcc2bf8).
+    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : o.over ? "Nobody's square won" : "No points for you yet";
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: v.digits ? `Digits drawn${o.kick && !o.begun ? ` · ${start} ${o.kick}` : ""}` : null };

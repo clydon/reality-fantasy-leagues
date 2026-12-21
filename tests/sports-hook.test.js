@@ -896,6 +896,10 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
   const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
+  // Over with every pay on a square nobody took: nobody's won, never "yet" (the NBA live test's fix, 7bcc2bf8); still on, "yet".
+  const nobody = { ...v, pays: [pay(1, "empty", null), pay("half", "empty", null), pay(3, "empty", null), pay("final", "empty", null)] };
+  assert.deepEqual(squaresLead({ ...base, v: nobody, over: true, leader: { name: "Sam", points: 0 }, finalLine: "Final · Jets 17, Eagles 24" }), { lead: "Nobody's square won", when: "Final · Jets 17, Eagles 24" });
+  assert.equal(squaresLead({ ...base, v: { ...nobody, pays: nobody.pays.slice(0, 2) } }).lead, "No points for you yet");
   // The lock and the draw in the sport's start word (the live test's fix, b7ae637b, kept through the move to squaresLead).
   const open = { ...v, open: true, digits: null, pays: [] };
   assert.equal(squaresLead({ ...base, v: open, picked: 0, kick: "Sun 8:20 PM", start: "tip-off" }).when, "Locks at tip-off, Sun 8:20 PM");
