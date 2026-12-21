@@ -337,19 +337,10 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           </SettingLine>
         )}
         {L && (
-          <SettingLine id="lineup" icon="team" label="Who scores each week" value={`${L.starters} of your ${L.starters + L.bench} · ${L.bench} on the bench${L.fill !== null ? " · fills an empty slot" : ""}`} changed={L.starters !== L.rec.starters} fixed={frozen} open={open === "lineup"} onToggle={() => toggle("lineup")}>
+          <SettingLine id="lineup" icon="team" label="Who scores each week" value={`${L.starters} of your ${L.starters + L.bench} · ${L.bench} on the bench`} changed={L.starters !== L.rec.starters} fixed={frozen} open={open === "lineup"} onToggle={() => toggle("lineup")}>
+            {/* Release 1 (the user, 2026-12-20): a show's lineup is always full, so an empty slot filling from the bench is no setting
+                (Settings Round 3b's switch is gone); How it plays says the rule. */}
             <LineupControl g={g} can={can} write={write} compact word={E} />
-            {/* Settings Round 3b (BACKLOG 165): an empty slot fills from the bench, from the next episode still open. */}
-            <div data-bench-fill={L.fill !== null ? "on" : "off"} className="pb-2">
-              <SwitchRow
-                data="bench-fill"
-                on={L.fill !== null}
-                disabled={!can}
-                title="Fill an empty slot from the bench"
-                line={`${sport ? "When a starter can't play (out, or on a bye) and nobody changes the lineup" : "When a starter goes home and nobody changes the lineup"}, the first on the bench starts. ${L.fill === null ? `From the next ${E.toLowerCase()} on.` : L.fill > (sp.from ?? 0) ? `Since ${E} ${L.fill}.` : ""}`.trim()}
-                onChange={(to) => void write(g, { set: { benchFill: to }, text: `${g.name}: ${to ? "an empty slot fills from the bench" : "an empty slot stays empty"}` }, to ? "Saved: an empty slot fills from the bench" : "Saved: an empty slot stays empty")}
-              />
-            </div>
             {/* Lane 6 part 5 (classic setup alone had it): the others see that you've set a lineup, not who, till it locks. */}
             {L.hide !== null && (
               <div data-hide-starters={L.hide ? "on" : "off"} className="pb-2">

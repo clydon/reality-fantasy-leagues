@@ -519,8 +519,6 @@ export interface GameSettings {
     bench: number;
     rec: { starters: number; bench: number };
     max: { starters: number; bench: number };
-    /** Settings Round 3b (BACKLOG 165): an empty starting slot fills from the bench, from this episode on; null: off. */
-    fill: number | null;
     /** Others see only whether you've set your lineup until it locks (settings.hideStartersUntilLock; lane 6 part 5: classic setup
      *  alone had it); null where it isn't offered (best ball: nothing to hide, every one counts by the result). `kickoff`: a sport's,
      *  whose lineup locks at each game's start ("until kickoff"), not an episode's. */
@@ -837,7 +835,7 @@ export const FROZEN = "Frozen for the season: the rules don't change. Turn off F
 
 // What Game settings may change, and the limits (the bench and Outlast's team are set at the draft; a game's end only before
 // it's reached, its start only before it airs: an episode, or a phase of the season, step A3).
-const SETTING_FIELDS = ["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "benchFill", "hideStartersUntilLock"];
+const SETTING_FIELDS = ["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "hideStartersUntilLock"];
 
 /** The settings Lock it down freezes: Game settings' and the points (waivers stay the week's business). Undo asks too. */
 export const FROZEN_FIELDS = new Set([...SETTING_FIELDS, "eventPoints"]);
@@ -918,7 +916,6 @@ function lineupOf(s: LeagueState): NonNullable<GameSettings["lineup"]> {
     bench,
     rec: { starters: recommendedOf(s).activeSlots, bench: recommendedOf(s).benchSlots },
     max: { starters: Math.min(drafted ? starters + bench : Infinity, Math.max(MAX_STARTERS, starters)), bench: drafted ? bench : Math.max(MAX_BENCH, bench) },
-    fill: Number.isInteger(s.settings.benchFill) ? (s.settings.benchFill as number) : null,
     hide: s.settings.bestBall === true ? null : s.settings.hideStartersUntilLock === true,
     kickoff: !!(s.settings as { statScoring?: unknown }).statScoring,
   };
@@ -997,18 +994,6 @@ export async function settingsWrite(
           if (typeof v !== "string" || !now.phases.some((p) => p.id === v)) throw new HttpError(400, "Pick a phase of the season still to come");
           refused(StateLogic.updateSettings(s, k, v));
           settleIn(s, phases, schedule);
-          continue;
-        }
-        // Settings Round 3b (BACKLOG 165): an empty starting slot fills from the bench. On from the next episode still open (never one
-        // already played or locked, so no standings move); off at once.
-        if (k === "benchFill") {
-          if (typeof v !== "boolean") throw new HttpError(400, "benchFill is true or false");
-          if (!StateLogic.piecesOf(s).hasActiveRoster) throw new HttpError(409, "Only a game with lineups has a bench to fill from");
-          if (!v) delete s.settings.benchFill;
-          else if (!Number.isInteger(s.settings.benchFill)) {
-            const cur = StateLogic.currentEpisode(s);
-            s.settings.benchFill = !cur ? 1 : StateLogic.closedForPlay(cur) || StateLogic.episodeHasResults(cur) ? cur.number + 1 : cur.number;
-          }
           continue;
         }
         // Lane 6 part 5: starters kept from the others until the lineup locks (week-view.ts), on or off at once: a lineup already

@@ -9,6 +9,10 @@
 //                node scripts/rehearse-migrations.js
 //                Remove-Item Env:REHEARSE_DATABASE_URL
 //
+// Release 1: every league's totals are scored before the migrations (by origin/master's engine, what production shows today) and
+// after them (by this tree's), in memory; it says how many move (none may), and which games migration 0487 gave benchFill to, by show,
+// season and kind only (scripts/dev-test/check-bench-fill.js is the same proof on a local copy of a backup).
+//
 // The user runs it with the branch's string in their own terminal (Claude never handles it). It prints only
 // the host and database.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -38,11 +42,42 @@ if (!production.size && !process.argv.includes("--yes")) {
   throw new Error("no production backup in backups/ to tell production apart: check the host above is the branch's, then add --yes");
 }
 
+/** Each league's totals before the migrations (origin/master's engine) against after (this tree's), and who took benchFill. */
+function totalsMoved(before, after) {
+  const { engineAt, totalsOf, moves } = require("./dev-test/compare-totals.js");
+  const now = require("../src/lib/game/state-logic.js");
+  const was = engineAt("origin/master");
+  const label = (st) => `${st.settings?.showId ?? "?"} ${st.settings?.wikiSeason ?? ""} · ${st.settings?.leagueTypeId ?? "?"}${st.settings?.ownPace ? " · own pace" : ""}`;
+  let moved = 0, scored = 0, failed = 0;
+  try {
+    for (const [id, st] of before) {
+      const late = after.get(id);
+      if (!st || !Array.isArray(st.episodes) || !late) continue;
+      if (st.settings && late.settings && !("benchFill" in st.settings) && "benchFill" in late.settings) console.log(`[rehearse] benchFill: ${label(st)} from Episode ${late.settings.benchFill}`);
+      try {
+        const m = moves(totalsOf(was.S, st), totalsOf(now, late));
+        scored++;
+        if (m.seats.length || m.order) { moved++; console.log(`[rehearse] MOVES ${label(st)}: ${m.seats.length} seats' totals${m.order ? ", the order" : ""}`); }
+      } catch (e) {
+        failed++;
+        console.log(`[rehearse] could not score ${label(st)}: ${e.message}`);
+      }
+    }
+  } finally {
+    was.done();
+  }
+  console.log(`[rehearse] totals: ${scored} leagues scored before the migrations and after: ${moved ? `${moved} move` : "no league's totals move"}${failed ? `, ${failed} could not be scored` : ""}`);
+  return !moved && !failed;
+}
+
 (async () => {
   const pool = new Pool({ connectionString: url });
+  const states = async () => new Map((await pool.query("SELECT id::text AS id, state FROM leagues")).rows.map((r) => [r.id, r.state]));
   try {
+    const before = await states();
     await migrate(pool);
     console.log("[rehearse] migrations applied");
+    if (!totalsMoved(before, await states())) process.exitCode = 1;
   } finally {
     await pool.end();
   }

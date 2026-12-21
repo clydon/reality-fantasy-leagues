@@ -606,6 +606,9 @@ read after the writes outside it), and prove it with a late joiner revealing the
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. The
 tonight lane's copy holds one now (a "Fantasy league" made 2026-12-11), with `benchFill` and `recommended` unknown too (2026-12-18). [S · engine]
+**Done in release prep (2026-12-21):** all four, and Make a game's `make`, are OUTSIDE (game-spec/settings.js), `benchFill` with them as
+`perHolderFrom` is: setGame drops every OWNED field a spec doesn't write, so an owned benchFill would have moved weeks already played. The
+round trip passes on this folder's copy; "a game's settings outside its spec survive every settings write" proves the writes keep them.
 
 **487. Two sports reads come back in whatever order Postgres keeps the rows** (found 2026-12-17, PLAN-settle-once step 1's comparisons;
 the same on production's code). `/api/sports/mine`'s `times` (sports/mine.ts myGameTimes) has no ORDER BY, so any write that moves a row
@@ -2031,7 +2034,7 @@ Start card (Tonight's order, above).
 "every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their
 settings carry `about`, `aboutOf` (the game card's sentence), `benchFill` (Settings Round 3b) and `recommended` (the lineup sizes'
 recommendation), which game-spec/settings.js neither owns nor lists as OUTSIDE. Decide per field: a rule of the game (owned by the spec)
-or the page's own (OUTSIDE); then the test passes on a database with such games. Size S.
+or the page's own (OUTSIDE); then the test passes on a database with such games. Size S. **Done with 486 (release prep, 2026-12-21).**
 
 **449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** **Designed and built as round e3r (2026-12-08), approved by
 the user ("Looks good", 2026-12-08):** docs/design-round/e3r-spec.md (Intent), e3r-first-view.md (PFD), e3r-shape.md (Impeccable), e3r-check.md (the
@@ -3303,6 +3306,7 @@ points not totalled. Left after the one batch:
   pool, 17 weeks.
 - (g) tests/game-spec.test.js "every league in the local database round-trips" fails on any local database holding a Make-a-game
   league: start-spec.ts writes settings `about`/`aboutOf` and the start route `make`, which settings.js's OWNED/OUTSIDE don't list.
+  **Done with 486 (release prep, 2026-12-21): all OUTSIDE.**
 [S–M · sports · after the user's look]
 
 **427. Sports scores held by default on a league's page and the hub: the spoiler shield (2026-12-07, waiting on the user's
