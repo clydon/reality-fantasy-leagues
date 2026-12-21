@@ -17,6 +17,8 @@ import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/s
 import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
+import { glanceCats } from "@/lib/sports/categories-view";
+import { catsLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -82,7 +84,11 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
-    const lead = held || none ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    // A categories game (lane 6 part 40, S4) says its place and your latest week in categories ("1st" · "Beat Cy · took 8 of 9"), the
+    // glances' words (game-glance.ts catsLead), never a points gap it doesn't have.
+    const cats = v && !held ? glanceCats(v) : undefined;
+    const said = cats ? catsLead(cats) : null;
+    const lead = held || (none && !said) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
     return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
   });
 }
@@ -438,6 +444,8 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
 export function gameKicker(g: Game): string {
   // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33).
   if (g.held) return g.lead.fact || "Nothing scored yet";
+  // A categories game: your latest week ("Beat Cy · took 8 of 9"), or none played yet.
+  if (g.lead.module === "categories") return g.lead.fact || "No week played yet";
   if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
   const gap = gapWords(g) || g.lead?.fact || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";

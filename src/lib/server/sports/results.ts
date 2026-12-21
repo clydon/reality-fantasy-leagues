@@ -13,7 +13,7 @@ import { seasonSchedules } from "../schedule";
 import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
-import { latestFor } from "@/lib/sports/categories-view";
+import { glanceCats } from "@/lib/sports/categories-view";
 import type { GlanceBracket, GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
 import { drawNow } from "./score";
@@ -289,24 +289,6 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   return bracket ? { ...part, bracket } : part;
 }
 
-/** A categories game's glance facts (lane 6 S4): how many categories; head to head's latest week of yours and everyone's record in them,
- *  best first (the table's order: by record). Off the view, so nothing past your mark. */
-function catsOf(g: GameView): GlanceCats | undefined {
-  const v = g.categories;
-  if (!v) return undefined;
-  const n = v.stats.length;
-  if (v.by === "roto") return { by: v.by, n };
-  const names = new Map(g.table.map((r) => [r.playerId, r.name]));
-  const me = g.table.find((r) => r.you);
-  const w = me ? latestFor(v, me.playerId) : null;
-  const week = w ? { episode: w.episode, against: w.against ? (names.get(w.against) ?? null) : null, median: w.median, won: w.won, lost: w.lost, tied: w.tied } : null;
-  const records = [...g.table]
-    .filter((r) => r.record)
-    .sort((a, b) => a.place - b.place)
-    .map((r) => ({ name: r.name, place: r.place, wins: r.record!.wins, losses: r.record!.losses, ties: r.record!.ties, you: r.you, champion: r.record!.champion }));
-  return { by: v.by, n, week, records };
-}
-
 /** A squares game's glance facts (lane 6 S5): your squares, and once the digits are drawn the board (each square's holder by first name,
  *  yours "you"; the side whose last digit picks the row), so a row can say the square the live score is on. */
 function squaresOf(g: GameView, v: NonNullable<GameView["squares"]>): GlanceSquares {
@@ -325,7 +307,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
   const champion = table.filter((r) => r.record?.champion);
   const top = champion.length ? champion : table.filter((r) => r.place === 1);
   const you = table.find((r) => r.you) ?? null;
-  const cats = catsOf(g);
+  const cats = glanceCats(g);
   // Head to head by points: the latest week played (a categories game's week is its `cats`).
   const last = !cats && g.matchups ? g.matchups.last : undefined;
   const h2h: WeekGame | null | undefined =

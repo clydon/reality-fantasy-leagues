@@ -1,0 +1,95 @@
+// Dev-only: a categories season on a sport's live watch along (lane 6 part 40, S4's chip and door; tools/game-types/catalog.cjs
+// `categories`). sports-cats-world.js's seasons are the gameplay bench's (provider zt-gb), which no live view reads: this takes one
+// of its worlds and links the season's next week to a stand-in ESPN game under way (fake-espn.js), so the week's game has a matchup to
+// watch and the couch's games on it are the season's:
+//   - its next week's game (season_events, the first episode not final) relinked to the stand-in's event (espn, its --link league:
+//     the local `nba` show holds espn:basketball/nba, so the world is up on basketball/wnba), begun 40 minutes ago, the 3rd quarter;
+//   - the stand-in serves that game's header and clock only (no box, no plays: a live line is the plays added up, which the stand-in
+//     doesn't write for basketball; the week's categories so far stay unread, so the views say the season's standing and last week's);
+//   - the two teams real WNBA ones (names, abbreviations, colours, ESPN's logos), for the matchup's header.
+// world.json gets the stand-in's header (x-gys-sports), `events.live` and the game's `event`, for sports-types-shots.js:
+//
+//   BASE=http://localhost:3028 node scripts/dev-test/sports-cats-world.js up --games=h2h --link=basketball/wnba [--shown=ann]
+//   node scripts/dev-test/sports-cats-live.js up [--world=.ui-atlas/sports-cats/world.json] [--game=h2h]   (runs until stopped)
+//   node scripts/dev-test/sports-types-shots.js --world=.ui-atlas/sports-cats/world.json --league=basketball/wnba --who=ann
+//        --views=live-h2h,door-h2h --clock=live
+//   node scripts/dev-test/sports-cats-live.js down     the week's game put back as the bench made it, the stand-in's row gone
+//   node scripts/dev-test/sports-cats-world.js down    then the world
+//
+// Needs the lane's local database (.env.local); zt-gb seasons only (refuses any other). Waits for its line starting "Up (".
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const { Pool } = require("pg");
+const fakeEspn = require("./fake-espn");
+
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
+const WORLD = arg("world", ".ui-atlas/sports-cats/world.json");
+const KEY = arg("game", "h2h");
+const EVENT = "975001";
+const logo = (abbr) => `https://a.espncdn.com/i/teamlogos/wnba/500/${abbr.toLowerCase()}.png`;
+const TEAMS = [
+  { id: "9751", name: "Minnesota Lynx", short: "Lynx", location: "Minnesota", abbreviation: "MIN", color: "236192", alternateColor: "0c2340" },
+  { id: "9752", name: "New York Liberty", short: "Liberty", location: "New York", abbreviation: "NY", color: "6eceb2", alternateColor: "000000" },
+];
+
+async function up() {
+  const w = JSON.parse(fs.readFileSync(WORLD, "utf8"));
+  const g = w.games[KEY];
+  if (!g) throw new Error(`No game ${KEY} in ${WORLD}`);
+  const league = g.league;
+  const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+  const { rows: zt } = await db.query("SELECT 1 FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.slug LIKE 'zt-gb-%'", [g.seasonId]);
+  if (!zt.length) throw new Error("Not a zt-gb season: refused");
+  // The season's next week: its first game not final.
+  const { rows } = await db.query(
+    `SELECT e.episode, e.provider, e.league, e.event_id, e.starts_at, e.name FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+      WHERE e.season_id = $1 AND NOT COALESCE(f.final, false) ORDER BY e.episode LIMIT 1`,
+    [g.seasonId]
+  );
+  const next = rows[0];
+  if (!next) throw new Error("Every week is played: bring the world up with --completed below its --events");
+  const kick = new Date(Date.now() - 40 * 60_000);
+  const [away, home] = TEAMS;
+  const espn = await fakeEspn.start({
+    teams: TEAMS.map((t) => ({ ...t, league, logo: logo(t.abbreviation), roster: [] })),
+    leagues: [{ league, name: "WNBA", short: "WNBA" }],
+    events: [{ league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score: [58, 61], clock: { period: 3, display: "4:12", detail: "4:12 - 3rd" } }],
+  });
+  const teams = [{ id: home.id, name: home.name, home: true }, { id: away.id, name: away.name, home: false }];
+  await db.query("UPDATE season_events SET provider = 'espn', league = $3, event_id = $4, starts_at = $5, name = $6, teams = $7 WHERE season_id = $1 AND episode = $2", [g.seasonId, next.episode, league, EVENT, kick, `${away.short} at ${home.short}`, JSON.stringify(teams)]);
+  await db.query(
+    `INSERT INTO sports_events (provider, league, event_id, name, starts_at, state, teams) VALUES ('espn', $1, $2, $3, $4, 'in', $5)
+     ON CONFLICT (provider, league, event_id) DO UPDATE SET starts_at = EXCLUDED.starts_at, state = 'in', final = false, teams = EXCLUDED.teams, updated_at = now()`,
+    [league, EVENT, `${away.name} at ${home.name}`, kick, JSON.stringify(teams.map((t) => ({ ...t, score: t.home ? 61 : 58 })))]
+  );
+  g.event = EVENT;
+  g.was = { episode: next.episode, provider: next.provider, league: next.league, event_id: next.event_id, starts_at: next.starts_at, name: next.name };
+  w.events = { ...(w.events ?? {}), live: EVENT };
+  w.headers = { ...(w.headers ?? {}), "x-gys-sports": espn.url };
+  fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));
+  await db.end();
+  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), the 3rd quarter, on ${espn.url}. Ctrl+C ends the stand-in.`);
+}
+
+async function down() {
+  const w = JSON.parse(fs.readFileSync(WORLD, "utf8"));
+  const g = w.games[KEY];
+  const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+  if (g?.was) {
+    const v = g.was;
+    await db.query("UPDATE season_events SET provider = $3, league = $4, event_id = $5, starts_at = $6, name = $7, teams = NULL WHERE season_id = $1 AND episode = $2 AND event_id = $8", [g.seasonId, v.episode, v.provider, v.league, v.event_id, v.starts_at, v.name, EVENT]);
+    delete g.was;
+    delete g.event;
+  }
+  await db.query("DELETE FROM sports_events WHERE provider = 'espn' AND event_id = $1 AND name LIKE '%Lynx at %Liberty'", [EVENT]);
+  if (w.events) delete w.events.live;
+  if (w.headers) delete w.headers["x-gys-sports"];
+  fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));
+  await db.end();
+  console.log("[zt] down: the week's game put back");
+}
+
+if (process.argv[2] === "down") down().then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));
+else up().catch((e) => (console.error(e), process.exit(1)));

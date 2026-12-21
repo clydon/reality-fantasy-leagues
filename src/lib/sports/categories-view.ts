@@ -6,6 +6,7 @@
 import { rateShown } from "@/lib/stats/table";
 import StateLogic from "../game/state-logic.js";
 import type { LeagueState } from "../game/types";
+import type { GlanceCats } from "./game-glance";
 
 export interface CategoryCell {
   stat: string;
@@ -92,4 +93,23 @@ export function catValue(v: number | null | undefined, stat: { rate: boolean; sh
   // One format a stat, the sport's (lane 6 part 36: never a one-off list of keys here); any other rate to two ("2.31", "0.85").
   if (stat.rate) return rateShown(v, stat.shows, stat.shows === "percent" ? 1 : stat.shows === "average" ? 3 : 2);
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+/** A categories game's glance facts (lane 6 S4; game-glance.ts GlanceCats): how many categories; head to head's latest week of yours and
+ *  everyone's record in them, best first (the table's order: by record). Off the view, so nothing past your mark. Home's rows
+ *  (results.ts) and the watch along's chip and door (lane 6 part 40) read it. */
+export function glanceCats(g: { categories?: CategoriesView; table: { playerId: string; name: string; place: number; you: boolean; record?: { wins: number; losses: number; ties: number; champion?: boolean } | null }[] }): GlanceCats | undefined {
+  const v = g.categories;
+  if (!v) return undefined;
+  const n = v.stats.length;
+  if (v.by === "roto") return { by: v.by, n };
+  const names = new Map(g.table.map((r) => [r.playerId, r.name]));
+  const me = g.table.find((r) => r.you);
+  const w = me ? latestFor(v, me.playerId) : null;
+  const week = w ? { episode: w.episode, against: w.against ? (names.get(w.against) ?? null) : null, median: w.median, won: w.won, lost: w.lost, tied: w.tied } : null;
+  const records = [...g.table]
+    .filter((r) => r.record)
+    .sort((a, b) => a.place - b.place)
+    .map((r) => ({ name: r.name, place: r.place, wins: r.record!.wins, losses: r.record!.losses, ties: r.record!.ties, you: r.you, champion: r.record!.champion }));
+  return { by: v.by, n, week, records };
 }

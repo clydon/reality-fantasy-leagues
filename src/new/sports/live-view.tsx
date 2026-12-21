@@ -43,7 +43,9 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { tallyWords } from "@/lib/sports/game-glance";
+import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
+import { glanceCats, weekFor } from "@/lib/sports/categories-view";
+import { CategoryStrip } from "./categories";
 import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
@@ -1601,12 +1603,15 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const sheet = it?.matchup?.tally ? sheetAnswers(it.matchup, named, atMoment) : null;
     // On its own game's live view a game is its kind ("Pick a few", "A draft 2"), never the matchup again (lane 6 part 26).
     const title = kindOf(g.name);
+    // A categories game (lane 6 part 40, S4): its place and latest week in categories, never a points table it doesn't have.
+    const cats = !hold ? glanceCats(g) : undefined;
+    const catsSaid = cats && cats.by !== "roto" ? catsLead(cats) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
-      fact: tally ?? picksLine ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
+      fact: tally ?? picksLine ?? catsSaid?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
-      place: you && !hold && table.some((r) => r.total) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
+      place: you && !hold && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1629,7 +1634,9 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
             {/* A week's Pick'em says its week, a game a line (lane 6 part 29: its table read "1st of 4", "T1" at 0 with results hidden). */}
             {/* Squares' door is its board (lane 6 part 30): the faces on their squares, the score's square ringed, the pays; never a
                 table of everyone at 0. Behind live it holds itself as the page's does (useGameScore). */}
-            {g.squares && seasonOf(g.leagueId) ? (
+            {catsSaid && cats ? (
+              <CatsHere g={g} cats={cats} league={league} episode={episodeOf(g.leagueId)} />
+            ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
             ) : (
@@ -1687,6 +1694,38 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
       {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
       {stack}
     </section>
+  );
+}
+
+/** A categories game's card in the door (lane 6 part 40, S4): your place and record in categories, then your latest week, whom and how
+ *  many you took, over its strip (categories.tsx, the page's: a cell a category, yours lit). This week's categories aren't counted till
+ *  its games are in, so the card never guesses them. */
+function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; cats: NonNullable<ReturnType<typeof glanceCats>>; league: string; episode: number | null }) {
+  const me = g.table.find((r) => r.you);
+  const mine = cats.records?.find((r) => r.you);
+  const w = cats.week && me && g.categories ? weekFor(g.categories, me.playerId, cats.week.episode) : null;
+  const said = catsLead(cats);
+  return (
+    <div data-sport-card-cats className="pointer-events-none relative">
+      {me && mine && (
+        <p className="mt-1 text-detail text-muted-foreground">
+          <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordWords(cats, mine)}
+        </p>
+      )}
+      {w && said ? (
+        <>
+          <p className="mt-3 text-body-small">
+            <span className="text-muted-foreground">{episode != null && cats.week!.episode === episode - 1 ? "Last week" : "Your latest week"}: </span>
+            <b className="font-semibold">{said.fact}</b>
+          </p>
+          <div className="mt-2">
+            <CategoryStrip league={league} cells={w.cats} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-2 text-detail text-muted-foreground">No week played yet.</p>
+      )}
+    </div>
   );
 }
 
