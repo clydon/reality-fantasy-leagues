@@ -229,6 +229,15 @@ async function watch(p, event) {
   await settle(p, 5000);
   // --at=<period>:<clock> (lane 6 part 32): your own clock set there through "Where are you?" (a read only: nothing is shown on the
   // account), so a holder on a delay is shot before and after a pay (--at=1:1:00, --at=3:14:00).
+  // Baseball (lane 6 part 45): --at=<top|bottom>-<inning>, the half-inning on your screen picked, your clock held at its first pitch.
+  const half = /^(top|bottom)-(\d+)$/.exec(arg("at", ""));
+  if (half && (await tap(p.locator("[data-sport-sync]").first()))) {
+    await settle(p, 800);
+    await tap(p.locator(`[data-sport-half="${half[1]}-${half[2]}"]`).first());
+    await settle(p, 1500);
+    if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
+    await settle(p, 2500);
+  }
   const at = /^(\d+):(\d{1,2}:\d{2})$/.exec(arg("at", ""));
   if (at && (await tap(p.locator("[data-sport-sync]").first()))) {
     await settle(p, 800);
