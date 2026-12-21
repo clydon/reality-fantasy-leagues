@@ -47,7 +47,7 @@ One leads every game: the plate, the chip, the card's second line, the Standings
 - **F:** Standings: the ladder with hearts; the timeline for the season; last one standing marked at the end
 - **Grandma:** Hearts, not numbers; who's out, dimmed. **Data lover:** Every life lost and the pick or moment behind it; who's safest by lives and streak.
 - **Turned on by:** `rank:standing`, `dial:rank.by=standing`, `dial:score.by=survive`, `dial:rank.oneLeft=ends`, `dial:rank.oneLeft=plays`, `dial:rank.allOut=points`, `dial:rank.allOut=share`, `dial:rank.allOut=back`
-- **Status** (before, draft, mid, final, end, archived): Game page `P-BBBP`; Tonight's card `M-BBP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BBBB`; Home plate + strip `M-PPM-`; Bell + push `M-BBM-`; Reveal's game slide `--BBP-`
+- **Status** (before, draft, mid, final, end, archived): Game page `P-BBBB`; Tonight's card `M-BBP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BBBB`; Home plate + strip `M-PPM-`; Bell + push `M-BBM-`; Reveal's game slide `--BBP-`
 - Hearts are built (league-page.tsx:434); no lives timeline.
 
 ### Head to head (`head-to-head`)
@@ -215,7 +215,7 @@ Your plays: the card's faces, the watch along's row, the My tab, Scores' rows.
 - **F:** My picks and the season's picks grid
 - **Grandma:** The faces you picked and what they got. **Data lover:** Each pick's points, the couch's most-picked, the best pick each week.
 - **Turned on by:** `base:picks`, `main:picks`, `dial:get.by=pick`, `dial:count=pick`, `dial:get.repeat=any`, `dial:get.repeat=cycle`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPP`; Tonight's card `M-BBP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BBBB`; Home plate + strip `B-BBP-`; Bell + push `P-PBP-`; Reveal's game slide `--PBP-`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBB`; Tonight's card `M-BBP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BBBB`; Home plate + strip `B-BBP-`; Bell + push `P-PBP-`; Reveal's game slide `--PBP-`
 - Lane 6 part 32 (sports): the reveal at the final lands in place (the page stays drawn while the shown game is read alone): your picks first ("Kelce +3", the misses faded with a dash), then one line, what they did and the lead ("1 of 3 right · Tied 1st with Alex": game-glance.ts oneGameFinal), the table kept at the final (sam, after Show on the matchup). The reveal while a game is on stays M.
 - The watch along's row says "N playing" for picks scored by moments (watch-overview.tsx:403).
 - Lane 6 part 23 (S7 Pick a few, sports only; shows unchanged): the watch along's chip "PICK A FEW", its row a chip a pick (surname #number, the stat at your moment and its rank, ticked or faded once settled: watch-yours.tsx namedAnswers, the leaders' personAnswer) under "Your 3 picks · nothing yet" / "Kelce leads"; the door lists them under the question and its worth; the Games row counts each pick ("Eagles at Jets · 8 picks", "2 of 4 right"); the bell "You and Alex tied for 1st · Pick a few on Bills at Chiefs · 1 of 3 right" (held: "Results ready: … · Your result is hidden"); the reveal is the shield's Show the score. Not shot: a chip with yards and a rank (the world's clock stays at Q1 behind live), the door's card head (scrolled under the overview).
@@ -298,7 +298,7 @@ Questions, calls, bets and their payoffs.
 - **F:** My answers and Answers
 - **Grandma:** Ticks and crosses. **Data lover:** Hit rate, the couch's split, the hardest questions.
 - **Turned on by:** `base:questions`, `main:ballot`, `family:questions`, `dial:get.by=none`, `dial:score.hits=every`, `dial:score.hits=pick`, `dial:ask.answer=person`, `dial:ask.answer=group`, `dial:ask.answer=yesNo`, `dial:ask.answer=choice`, `dial:ask.answer=pairs`, `dial:ask.settle=results`, `dial:ask.settle=moment`, `dial:ask.settle=role`, `dial:ask.settle=phase`, `dial:ask.settle=points`, `dial:ask.settle=fact`, `dial:ask.settle=players`, `dial:ask.settle=couch`, `dial:ask.settle=outside`, `dial:ask.settle.source=tvmaze`, `dial:ask.asked=each`, `dial:ask.asked=every`, `dial:ask.asked=phase`, `dial:ask.each=person`, `dial:ask.each=game`, `auxiliary:weeklyCard`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBP`; Tonight's card `M-BPP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BPBB`; Home plate + strip `B-BBM-`; Bell + push `P-BPM-`; Reveal's game slide `--PPM-`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBB`; Tonight's card `M-BPP-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BPBB`; Home plate + strip `B-BBM-`; Bell + push `P-BPM-`; Reveal's game slide `--PPM-`
 - The watch along's row said "N playing" for a question sheet, and a Prop sheet "You picked NYJ". Lane 6 part 38 (sports only; shows unchanged): a sheet on one game says its tally ("Your 3 calls in", "2 of 3 right · 1 waiting": game-glance.ts tallyWords, the settled counted once your clock reaches the final), its chip's row a chip a call and its card a line a call (watch-yours.tsx sheetAnswers), its place from all its calls (moment-table.ts sheetShareAt). A show's question sheet still says "N playing".
 
 ### Calls through the episode (`live-calls`)
@@ -309,7 +309,7 @@ Questions, calls, bets and their payoffs.
 - **F:** The season's calls
 - **Grandma:** Answer, then a tick. **Data lover:** Who calls best, each call's split.
 - **Turned on by:** `base:calls`, `family:weekly-calls`, `dial:ask.answer=calls`, `dial:ask.settle=calls`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPMM`; Tonight's card `--BP--`; Watch along: chip + row `--BBB-`; Watch along: its door `--BBB-`; Games sheet row `--BP--`; Home plate + strip `--PP--`; Bell + push `--PP--`; Reveal's game slide `--BP--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--BP--`; Watch along: chip + row `--BBB-`; Watch along: its door `--BBB-`; Games sheet row `--BP--`; Home plate + strip `--PP--`; Bell + push `--PP--`; Reveal's game slide `--BP--`
 
 ### Stakes (confidence, chips) (`stakes`)
 
@@ -341,7 +341,7 @@ Questions, calls, bets and their payoffs.
 - **F:** Each answer and its settle
 - **Grandma:** Winning or not, so far. **Data lover:** The number against the line, the pace.
 - **Turned on by:** `dial:ask.answer=overUnder`, `dial:ask.answer=number`, `dial:ask.answer=order`, `dial:ask.answer=side`, `dial:ask.settle=final`, `dial:ask.settle=stat`, `dial:ask.settle=legs`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPPM`; Tonight's card `--BM--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BM--`; Home plate + strip `--BM--`; Bell + push `--BB--`; Reveal's game slide `--BB--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--BM--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BM--`; Home plate + strip `--BM--`; Bell + push `--BB--`; Reveal's game slide `--BB--`
 - Lane 6 part 40, the bell mid (built: decisions.md 'Lane 6 (sports), part 40'): a call that came true before its final (an Over past its line, a part's winner at its end: lib/sports/call-settle.ts, the watch along's ticks' rule too) is told from the hourly job to who made it alone, only while they see the score, once a call: "Your call came true: Jets won the 1st half" over "Eagles at Jets · 10 to 7" (game-push.ts callTruePush; came true only: one that failed comes with the final's line); behind live on their own clock, no push, the bell's line kept till their clock reaches the moment it came true (game-pushes.ts pushCallsSettled).
 - Lane 6 part 38, the bell while a call is live (decided, not built: decisions.md 'Lane 6 (sports), part 38'): no push for how a call stands ("You're winning" would buzz every lead change and say the score past the shield); one only where a call settles before the final (an Over passing its line, a part's winner at its end), told only to someone who sees the score, as a squares pay is (game-push.ts squaresPayPush): "Over 41.5 came true · Eagles at Jets", held "A call settled: Eagles at Jets".
 - Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).
@@ -378,7 +378,7 @@ Questions, calls, bets and their payoffs.
 - **F:** In each answer's row
 - **Grandma:** What it pays, before you tap. **Data lover:** The split math.
 - **Turned on by:** `twist:split-pot`, `twist:only-right`, `twist:rollover`, `twist:majority`, `twist:beat-bot`, `dial:ask.share=split`, `dial:ask.share=only`, `dial:ask.beat.by=bot`, `dial:ask.beat.none=plays`, `dial:ask.beat.none=void`, `dial:ask.shrink.per=episode`, `dial:ask.shrink.per=change`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PPMM`; Tonight's card `--MM--`; Watch along: chip + row `--MM--`; Watch along: its door `--BB--`; Games sheet row `------`; Home plate + strip `--MM--`; Bell + push `------`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `--MM--`; Watch along: its door `--BB--`; Games sheet row `------`; Home plate + strip `--MM--`; Bell + push `------`; Reveal's game slide `--MM--`
 
 ### Season calls (`season-calls`)
 
@@ -503,7 +503,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** The tally and its history
 - **Grandma:** How many you have left. **Data lover:** When each was spent and what it saved.
 - **Turned on by:** `twist:mulligan`, `twist:buyback`, `twist:second-pick`, `twist:replacements`, `dial:get.second.fallback=void`, `dial:get.second.fallback=counts`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBMM`; Tonight's card `--MM--`; Watch along: chip + row `--PP--`; Watch along: its door `--BB--`; Games sheet row `--MM--`; Home plate + strip `--PP--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Tonight's card `--MM--`; Watch along: chip + row `--PP--`; Watch along: its door `--BB--`; Games sheet row `--MM--`; Home plate + strip `--PP--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
 
 ### Used once already (`used`)
 
@@ -513,7 +513,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** My pick's faces
 - **Grandma:** Greyed out, can't pick again. **Data lover:** Who's left by projected safety.
 - **Turned on by:** `twist:never-twice`, `dial:get.repeat=never`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBMM`; Tonight's card `------`; Watch along: chip + row `------`; Watch along: its door `------`; Games sheet row `------`; Home plate + strip `--BB--`; Bell + push `------`; Reveal's game slide `------`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBB`; Tonight's card `------`; Watch along: chip + row `------`; Watch along: its door `------`; Games sheet row `------`; Home plate + strip `--BB--`; Bell + push `------`; Reveal's game slide `------`
 
 ## Lifecycle cards
 
@@ -609,7 +609,7 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 
 | View | Before the start | The draft | Mid-season | The final | Won / ended | Archived |
 |---|---|---|---|---|---|---|
-| Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 35 / 8 / 0 / 0 | 29 / 10 / 0 / 5 | 25 / 8 / 0 / 10 | 13 / 10 / 0 / 20 |
+| Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 38 / 5 / 0 / 0 | 32 / 7 / 0 / 5 | 31 / 6 / 0 / 6 | 21 / 7 / 0 / 15 |
 | Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 22 / 5 / 2 / 11 | 15 / 10 / 2 / 14 | 4 / 9 / 0 / 5 | — |
 | Watch along: chip + row | 10 / 0 / 0 / 6 | — | 25 / 4 / 0 / 8 | 23 / 5 / 0 / 10 | 11 / 0 / 0 / 5 | — |
 | Watch along: its door | 10 / 0 / 0 / 6 | — | 27 / 3 / 0 / 8 | 23 / 4 / 0 / 12 | 10 / 0 / 0 / 6 | — |

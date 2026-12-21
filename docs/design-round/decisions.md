@@ -4991,6 +4991,88 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 9: a question game's season on its page (the redesign lane, session 59; BACKLOG 622)
+
+The game page's open cells for the next tile, Prediction sheet, and the question games beside it: W8 Called It (who goes home, who
+wins immunity where only the only one right scores, an idol, "Who will most of us say goes home?" settled by the majority), W9 Long
+Game (the boot order, asked once), W10 Weekly Calls (live-calls), W12 Bank Night (a Betting pool; a pot that splits and rolls over).
+Intent l7-p9-page-intent.md (intent:wireframe, a markdown structure spec), PFD l7-p9-page-pfd.md (solve), Impeccable shape
+l7-p9-page-shape.md; the check l7-p9-critique.md (19/32: Nielsen, error prevention and recovery n/a; its design-review pass scored
+21/36), l7-p9-pfd-eval.md (44 before, 67 after), l7-p9-cold-read.md, then one batch. Story
+https://claude.ai/artifact/W4YjUKLwuEM66irs4FirPs; the grid version 17 (381 open to 368; the game page 22 modules open to 18). The frames are Survivor 51 as it happened (the
+main session's 12:55 PM note): game-types-world.js `--real` runs the world on the Tonight round's local snapshot of the real season.
+
+- **Why:** a question game's page told you who won and, one episode at a time, who said what. Your own answers as a season were
+  nowhere; a payoff rule was said only on the night it settled; Long Game's boot order was a paragraph of eighteen names.
+- **Your answers (Standings mid-season, "so far"; Final once over; src/new/show/your-answers.tsx, lib/game/answer-season.ts):** under
+  the season grid, a card titled in the game's terms (Your answers, Your bets, Your calls). The verdict leads as the card's number
+  ("25 of 35" / "right · 36 points"; a bank "1,952" / "bank from 500 · 34 of 52 bets won", rounded as the grid is). A row a question
+  asked each episode, most points first: the question, "11 of 13 right" (a bank "won 11 of 13"), its points right (a bank's net,
+  signed), a mark a night (right a filled green cell with a tick, wrong the quiet tag's cell with a cross, never red; no answer an
+  outlined cell; "didn't happen" a ring; waiting a dot), thirteen a line, each line's first and last numbered. Under it, only where a
+  rule applies, what the rule did to you: "You were the only one right twice (+6) · right with others once, which paid nothing";
+  "You named what most of the couch said 2 of 9 times · no clear pick 4 times"; "Split between everyone right · rolled over twice ·
+  your shares came to +62". Two questions in the same words each say their rule ("Who goes home? · the pot"). A row opens the couch's
+  counts for it, best first, "The couch's hardest question" where it is, and "Each night on Answers" (the tab at the latest night).
+  A question that never came up is one line at the foot ("Who wins immunity? · never came up"). A bank's bonus bets are their own
+  line, so the rows add up to the bank. Weekly Calls reads its calls (a new `useEpisodesCalls`), the rest the answers read a night at
+  a time (the Answers tab's own cached queries). A watcher, or someone alone, sees none.
+- **The boot order (live-line):** slots six a row: the place, who went (34px), your call small in the corner where it differs, the
+  mark; "same night" under a right slot from a night with two out (they count either way round); as many slots as you were asked
+  (Long Game asks 18 of a cast of 21); "18 of 18 in place · +36", mid-season "7 of 7 in place so far · 11 still to come" with your
+  calls still to come faded; a key line ("Who went, your call small where it differs"). Season picks' paragraph drops the order.
+- **Folded in:** Your team's "Started every episode (9)" is "Started 9 of 9" (the main session, 12:55 PM); Pick Two's "doubled" is
+  the small line's style, never condensed caps (the main session's note on 046-a6). Part 7 (2)'s and part 8's stories now open with
+  "A made-up season with Survivor 51's cast: who goes home when isn't the real season's."
+- **The batch (from the check):** the verdict as the lead number; the never-happened row to a foot line; bonus bets covered; the
+  bank rounded and its share in the bank's number; the majority line as a result; "the couch's hardest" off your own line; the cells
+  marks, not 20px buttons; the order's slots to the number asked, the same-night swap shown and named, its points and a key.
+- **Named choices kept (the check's, the rules don't settle them):** rows by what they earned (the spec), not the game's question
+  order; a cell is a mark and the row the target; a solo player sees no card (as Your picks).
+- **Left:** your own answer in each cell ("Ep 4 · Lewis · right · +2"); a loser's side-by-side with the winner by question (the cold
+  read); the season picks inside the boot order's card; Weekly Calls' rows have no number; the witness's real season never settles
+  W8's immunity (every night "didn't happen"), so no frame shows the only-one-right line (unit cases only); the Answers tab's finale
+  says finalists "went home"; Long Game's grid of zeros.
+
+Checks: tsc; eslint on the touched files (each at HEAD's count; the new files clean but the test file's require()); the unit files
+(see the hand-off), tests/answer-season.test.js new (11 cases); scoring-shapes --diff --ref=ac4759ed: every read the same. No long
+checks: no scoring, rulebook or results read changed (a page's card and its pure reader, a world flag).
+
+## 2026-12-21 · Lane 7, part 8: a finished pool's page (the redesign lane, session 58; BACKLOG 622)
+
+The game page's open cells for the next tile, Survival pool, at the end and archived (W2 Pool Party; W7 Nine Lives for Last one
+standing's extras and still-in; W6 Pick Two for Picks for points' fresh-picks). Intent l7-p8-page-intent.md (intent:wireframe, a
+markdown structure spec), PFD l7-p8-page-pfd.md (solve), Impeccable shape l7-p8-page-shape.md; the check l7-p8-critique.md (22/32:
+Nielsen, error prevention and recovery n/a), l7-p8-pfd-eval.md (64 before, 69 after), l7-p8-cold-read.md, then one batch. Story https://claude.ai/artifact/UYiK1ibYSRjW8Sth1oRvEX; the grid version 16 (388 open to
+381; the game page 25 modules open to 22).
+
+- **Why:** once a pool is over nothing showed your own picks as a season (Picks steps a night at a time, its Every pick grid five
+  nights; Pick Two's Scores the same), and the extras were a date in a ladder row ("mulligan Ep 4") with no word of what they did.
+- **Your picks (Final, end and archived; league-page.tsx YourPicks, lib/game/pick-season.ts):** under the season chart, a card: the
+  summary in the game's own terms ("13 of 13 stayed"; a pool with no repeats "· 13 used, 5 never picked"; a lives pool "Lost a life
+  Ep 10 and Ep 13 · won with 1 life left"; picks for points "56 points from 26 picks · best Ep 10, +12"), then a cell a night, five a
+  row so a first name fits whole ("Sharonda" was cut at seven), seven for points: the episode, the face that decided the night (who
+  went home, else your first pick; a second pick small on its corner; who went home greyed), the name, and one mark, **what the
+  night cost you** (a cross where a life went or the run broke, a tick where it didn't; a mulligan's night ringed and ticked). Picks
+  for points: the night's faces and points, "doubled" under a doubled night (the points are already doubled: "+6 ×2" read as 12).
+  Then the extras the game has, each with what it did: "Mulligan · Ep 4 · Brady went home; it kept your life", "Second pick · 12 of
+  13 stayed · cost you a life Ep 13 (Ori)", "Buyback · not used" / "bought back in Ep 11 · cost 2 points". A night opens its sheet.
+  A watcher sees none.
+- **The ladder once over:** a lives pool's winner under "Last one standing" (was "Still in"); an out row says its episode once (the
+  chip), its line only the tie-break ("19 points, the tie-break"); a streak "13 in a row, to the end" (was "now"); the others' "Best
+  9 · Ep 1 to 9" without "ended Ep 13" (that was the last run's end beside the best run's span).
+- **Picks:** a night nobody picked says "Nobody picked for Ep 13" (was "Everyone who picked stayed in · No pick for it: you, Sam…").
+- **Castaways:** "Whole season" once over (part 7 (2)'s leftover); a pool where you picked someone twice says "Last Ep 13", not "Used".
+- **The witness:** W6's and W7's finale had no picks (every finalist is out at Ep 13, so handPicks found nobody); it picks from who's
+  in the finale, the winner first (game-types-world.js).
+- **Left (the check's, not taken):** the lives chart's fill can't tell 2 lives from 1 (PoolRuns); Pick Two's faces have no names and
+  a tap opens one pick; nothing on the page says a second pick going home costs a life (Rules does); W7's winner row "Lost a life Ep
+  13 · mulligan Ep 4" beside the summary's two nights. Weekly goals (objectives, weeks-won) and head-to-head picks: no witness.
+
+Checks: tsc; eslint on the touched files (each at HEAD's count); the unit files (see the hand-off), tests/pick-season.test.js new;
+scoring-shapes --diff: every read the same. No long checks: no scoring, rulebook or results read changed (the page's words, a pure
+display reader, a fixture's finale picks).
+
 ## 2026-12-21 · Lane 7, part 7 (2): a finished lineup game's page (the redesign lane, session 57; BACKLOG 622)
 
 The game page's open cells for the most-played tile, Fantasy league, at the end and archived (W1 Lineup League, W4 Rivals). Intent

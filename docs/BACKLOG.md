@@ -122,7 +122,7 @@ strip's "3 more" not saying more of what, the finished games' white See the fina
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -216,6 +216,31 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
     shot this part.
   - Rivals' grid: the "Playoffs" cut label sits in dashes above a seat that missed them.
   - The witness's W1 move log (the demo builder's "trade" entries) names Danny, whom alex's lineups never held: a fixture fix.
+- **Part 8 done (session 58): a finished pool's page** (decisions.md "Lane 7, part 8"; 388 open to 381; the game page 25 modules open
+  to 22; Your picks under Final's chart, each night's mark what it cost you, the extras with what they did; Castaways' "Whole season"
+  done). Left from it:
+  - The lives chart (PoolRuns) can't tell 2 lives from 1 by its fill (the cold read).
+  - Pick Two's faces have no names, and a night's tap opens one pick (the critique).
+  - Nothing on the page says a second pick going home costs a life (Rules does), nor what a lives pool's points are for beyond "the
+    tie-break".
+  - W7's winner row keeps "Lost a life Ep 13 · mulligan Ep 4" (the latest) beside Your picks' "Lost a life Ep 10 and Ep 13".
+  - The castaway sheet's "22 for you" line (part 7 (2)'s leftover) not taken: the sheet is shared by every game; its own part.
+  - Weekly goals (objectives, weeks-won) and head-to-head picks: still no witness game (their page cells stay M/P).
+  - Pick Two's "doubled" is now the small line's style (done in part 9); its faces' names stay: a night's tap opening its two picks,
+    each with a first name and its own points (the main session's note on 046-a6).
+- **Part 9 done (session 59): a question game's season on its page** (decisions.md "Lane 7, part 9"; 381 open to 368; the game page
+  22 modules open to 18; Your answers under the season grid on Standings and Final, the payoff rules' season, the boot order as slots;
+  Your team's "Started 9 of 9"; game-types-world.js `--real`, Survivor 51 as it happened). Left from it:
+  - Each night's cell doesn't say your answer ("Ep 4 · Lewis · right · +2"); a cell is a mark and the row opens "Each night on
+    Answers" at the latest night only.
+  - Someone who lost has no side-by-side with the winner by question (the cold read: the reason a loser opens the card).
+  - Season picks (who wins, the final three) stay a paragraph under the boot order's card, not inside it.
+  - Weekly Calls' rows have no number in the number column.
+  - The real season never settles W8's "Who wins immunity?" (every night "didn't happen" in the witness): no frame shows the
+    only-one-right line (unit cases only). Check the S51 rulebook's immunity moment against the witness's settle.
+  - The Answers tab's finale says the finalists "went home" ("Mike and Jelly and Devin and Eric went home").
+  - Long Game's season grid is thirteen columns of 0 (a once-asked game's grid; the grid is shared).
+  - Named choices kept: rows by what they earned (not the game's question order); a solo player sees no card.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
