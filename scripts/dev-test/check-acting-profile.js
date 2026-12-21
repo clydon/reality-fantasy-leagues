@@ -162,11 +162,12 @@ async function actAs(id) {
       await pg.locator("[data-profile-sheet]").waitFor();
       await pg.waitForTimeout(600);
       fs.mkdirSync(out, { recursive: true });
+      await pg.screenshot({ path: path.join(out, "profile-acting.png") });
       const sheetText = (await pg.locator('[role="dialog"]').last().innerText()).replace(/\s+/g, " ");
       check(sheetText.includes("Changes go in their desk History"), "the sheet says where changes go", sheetText.slice(0, 160));
-      check((await pg.locator("[data-profile-name-note]").innerText()).trim() === "Your couch sees it, and you sign in with it.", "the name says it's the sign-in too");
-      await pg.screenshot({ path: path.join(out, "profile-acting.png") });
-      await pg.locator('[data-face-choice="initial"]').click();
+      const note = pg.locator("[data-profile-name-note]");
+      check((await note.count()) === 1 && (await note.innerText()).trim() === "Your couch sees it, and you sign in with it.", "the name says it's the sign-in too");
+      await pg.locator('[data-face-choice^="openPeeps:"]').nth(2).click();
       await pg.locator("[data-face-wear]").click();
       await pg.locator("[data-face-foot]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
       await pg.waitForTimeout(800);
