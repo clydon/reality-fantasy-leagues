@@ -15,6 +15,7 @@
 import { ESPN_CORE, ESPN_WEB } from "@/lib/sports/live-event";
 import { ESPN_SITE } from "@/lib/sports/live";
 import { HttpError } from "../http-error";
+import { espnFetch } from "./espn-fetch";
 
 /** How long the edge keeps a live answer: a phone watching live asks every 5 s (live.ts EVERY_MS), ESPN's own cache is 1-7 s. */
 export const EVERY_MS = 5_000;
@@ -108,7 +109,7 @@ export async function liveAnswer(host: LiveHost, url: string, summary: boolean, 
   let p = asking.get(key);
   if (!p) {
     p = (async () => {
-      const r = await (opts.fetch ?? fetch)((opts.base ?? HOSTS[host]) + url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const r = await espnFetch((opts.base ?? HOSTS[host]) + url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS) }, { fetch: opts.fetch });
       if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, `ESPN answered ${r.status}`);
       const json = (await r.json()) as Record<string, unknown>;
       const body = summary ? trimSummary(json) : json;
