@@ -4559,3 +4559,21 @@ The answers module's sports row and the grid's thin views (story https://claude.
 
 Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,028 pass, 1 skip (by the glob; 0 fail). scoring-shapes --diff
 --ref=HEAD: every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 39: one week, and a sport's reveal in its own words
+
+The main session's week note, then the grid's thin views (story https://claude.ai/artifact/GrnU2Tgrsfv4vZQBLh9VrV).
+- **A game's week has one source, the league's calendar** (league-now.ts weekAt). Every screen reads it. A calendar that can't be read gives
+  the date, never a week counted from a team's first game (that count made "Week 3" beside "Week 12").
+- **A sport's season reveal says the shield's words:** "Show Week 4's results?", "Your games' results for Week 4, just for you.", "Show
+  results" (impeccable clarify: the button names its action, and the question already says nothing shows until you answer). The week is
+  named by its own name, never "Episode 4". A sport has no "Nobody went home" beat.
+- **A categories week is told by its categories:** the result ("You lost to the middle"), how many you took and your record in categories, over
+  the page's strip. It never shows a margin or the starters' points, which a categories game doesn't have.
+- **A squares game's last pay is "the final score"**, in the push and on the screens. "You won the final" read as winning the game.
+- **Early-settle push (built next part): came true only.** A call that came true early is news. One that failed comes with the final's line.
+  Lean, not yet built.
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,030 pass, 1 skip (0 fail). scoring-shapes --diff --ref=HEAD:
+every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
+
