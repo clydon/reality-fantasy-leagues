@@ -4664,3 +4664,23 @@ Part 42's left list, then the main session's find (story https://claude.ai/artif
 Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,064 pass, 1 skip (0 fail; 18 new cases);
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
+
+## 2026-12-21 · Lane 6 (sports), part 44: the week's Pick'em on the watch along, the bell before the locks, Pick a few's door
+
+The grid's thin views on the big 4, most-played first (story https://claude.ai/artifact/SUaXphe8NiTq7npXrMgb82). Impeccable clarify on the words
+(the row's kicker, the push's title, the card's head); the layout unchanged.
+- **A week's Pick'em row on a watch along keeps the glances' rules.** A shared place is said once, by the chip; the row names who
+  ("Tied 1st" over "With Sam"). While another of the week's finals is hidden from you there's no place or gap (either would move when
+  it's shown): the chip "–" over "2 results hidden". The game you're watching isn't counted hidden (you're at your moment in it), and
+  the door's week says "Watching" on it, so the row and the door count the same. A live game of the week held for you isn't counted:
+  it has no result yet.
+- **The week's end says who won** beside your place ("2nd" over "Jordan won"; "You won the week"; "Alex and Jordan tied for 1st"),
+  recapStanding's words, never a gap as if it's still on. A team pick at its final says how it ended ("Won by 7").
+- **The push for picks left says "locks"** as the Games row does ("3 picks left · locks 1:00 PM"); the day only when it isn't today.
+- **Watch from kickoff on a game that's on with no plays in yet starts at the game's own start**, never "hasn't been played yet".
+- **Pick a few's card says a shared place** ("Tied 1st of 3"); a final's recap card names a game by its kind on its own matchup.
+- **Letters:** slate's watch along chip + row mid and final B, its bell before B (frames p44). Pick a few's frames recorded under
+  fresh-picks, whose letters stay the shows'.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,069 pass, 1 skip (0 fail; 5 new cases, one
+push expectation moved on purpose: "1 pick left · locks Sun 1:00 PM"). No long checks: nothing scores differently.
