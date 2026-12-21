@@ -48,7 +48,7 @@ import { catsLead, recordWords, stakeWords, tallyWords } from "@/lib/sports/game
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
-import { statWords } from "@/lib/sports/box-words";
+import { leadLine } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords } from "@/lib/sports/watch-header";
@@ -1782,7 +1782,8 @@ function TeamHere({ g, episode, sides, league, held, lines }: { g: NonNullable<R
                 // (lane 6 part 33: never live's); no line yet, who they are ("RB · NYJ").
                 const side = sides.find((x) => x.name === h.team);
                 const who = [h.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ");
-                const line = held ? (lineAt(h.id, lines, league) ?? who) : [h.counts ? "Counts" : h.counts === false ? "Just missed" : null, h.stats?.length ? statWords(h.stats, league) : null].filter(Boolean).join(" · ") || who;
+                // Live or behind, yards and touchdowns lead (box-words.ts leadLine, lane 6 part 47), so the two read alike.
+                const line = held ? (lineAt(h.id, lines, league) ?? who) : [h.counts ? "Counts" : h.counts === false ? "Just missed" : null, h.stats?.length ? leadLine(h.stats, league) : null].filter(Boolean).join(" · ") || who;
                 return line ? (
                   <span className="flex min-w-0 items-center gap-1 text-detail text-muted-foreground">
                     {!held && h.counts && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-label="Counts" />}

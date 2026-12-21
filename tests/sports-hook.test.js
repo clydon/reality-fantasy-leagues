@@ -173,6 +173,19 @@ test("best ball, everyone drafted, and an episode's multiplier on stats", () => 
   assert.equal(score(timed, "ann"), cents(2 * top2(SIXERS_THREE)));
 });
 
+test("best ball's week still being played: each holding's line has its points so far, the whole line's (lane 6 part 47: '–' beside a TD)", () => {
+  const { castOf } = jiti("../src/lib/game/game-view.ts");
+  const best = league(BEST);
+  S.StatsLogic.stamp(best, { lines: { 2: linesIn(best) } });
+  ep(best, 2).statEarly = true;
+  const cast = castOf(best);
+  for (const name of SIXERS_THREE) {
+    const c = cast.find((x) => x.name === name);
+    assert.equal(c.statsOf, 2, name);
+    assert.equal(c.statsPoints, S.roundPoints(phone(name)), `${name}: the whole line's points, not its three parts'`);
+  }
+});
+
 test("a free agent's points so far are their stat lines' at the table (waivers take the best)", () => {
   const s = league(LINEUP);
   S.StatsLogic.stamp(s, { lines: { 1: linesIn(s), 2: { [cid(s, SIXERS_THREE[2])]: { PTS: 40 } } } });

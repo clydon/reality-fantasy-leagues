@@ -9,6 +9,8 @@
 //     given an espn provider id (976xxxx; the stand-in's league), half on each side, so a live line is the plays added up and the
 //     week's categories so far are read (MatchupLogic.weekSoFar); `down` takes the espn ids off again. Baseball (lane 6 part 45): a
 //     recorded MLB game's plays through the middle of the 5th, on the season's castaways (up() below), so roto reads at your moment;
+//     football (lane 6 part 47: sports-cats-world.js --games=bb, best ball on football/nfl): a recorded NFL game's drives through
+//     5:16 of the 3rd, its box's people the castaways by position, each side's defense a DEF castaway;
 //   - the two teams real WNBA ones (names, abbreviations, colours, ESPN's logos), for the matchup's header; on a baseball league
 //     (sports-cats-world.js --games=roto: MLB's, on baseball/mlb, which no local show holds) two MLB teams, the 5th inning;
 //   - with --pre (lane 6 part 41, the watch along's empty court): the game not begun, its start in two hours (its summary its header
@@ -57,6 +59,19 @@ const KINDS = {
     clock: { period: 5, display: "", detail: "Top 5th" },
     when: "the 5th inning",
   },
+  // Football (lane 6 part 47, best ball's chip and door at the final week): the recorded Bills at Patriots (tests/fixtures/espn/
+  // nfl-401873105.json) cut at 5:16 of the 3rd, the two teams the recording's own, so its text's codes (BUF, NE) are theirs.
+  football: {
+    word: "NFL",
+    logo: (abbr) => `https://a.espncdn.com/i/teamlogos/nfl/500/${abbr.toLowerCase()}.png`,
+    teams: [
+      { id: "9755", name: "Buffalo Bills", short: "Bills", location: "Buffalo", abbreviation: "BUF", color: "00338d", alternateColor: "c60c30" },
+      { id: "9756", name: "New England Patriots", short: "Patriots", location: "New England", abbreviation: "NE", color: "002244", alternateColor: "c60c30" },
+    ],
+    score: [23, 17],
+    clock: { period: 3, display: "5:16", detail: "5:16 - 3rd", possession: "9756", down: "1st & 10" },
+    when: "the 3rd quarter",
+  },
 };
 
 async function up() {
@@ -67,11 +82,11 @@ async function up() {
   const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const { rows: zt } = await db.query("SELECT 1 FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.slug LIKE 'zt-gb-%'", [g.seasonId]);
   if (!zt.length) throw new Error("Not a zt-gb season: refused");
-  // The season's next week: its first game not final.
+  // The season's next week: its first game not final (a slate's week has several: its first, lane 6 part 47).
   const { rows } = await db.query(
     `SELECT e.episode, e.provider, e.league, e.event_id, e.starts_at, e.name FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-      WHERE e.season_id = $1 AND NOT COALESCE(f.final, false) ORDER BY e.episode LIMIT 1`,
+      WHERE e.season_id = $1 AND NOT COALESCE(f.final, false) ORDER BY e.episode, e.starts_at, e.event_id LIMIT 1`,
     [g.seasonId]
   );
   const next = rows[0];
@@ -153,13 +168,101 @@ async function up() {
     const runs = (half) => kept.filter((p) => p.period.type === half).reduce((s, p) => s + (p.scoreValue || 0), 0);
     score = [runs("Bottom"), runs("Top")];
   }
+  // Football on (lane 6 part 47): the recording's drives through BUF's touchdown at 5:16 of the 3rd (17-23), its wallclocks spread
+  // over the 40 minutes since the start, its teams the stand-in's ids. Its box's people the season's castaways, each table's to the
+  // position that fills it (passing a QB, rushing an RB, receiving a WR or TE, kicking a PK), the drafted first a person at a time,
+  // and each side's defense a DEF castaway (football.ts defenseId: def:<team>). The text and the box keep the recording's names (the
+  // football reader finds people by them); the app shows the castaways'. The box is the recording's final (the lines at your moment are
+  // the plays', as baseball's).
+  let drives = null;
+  if (!PRE && kind === KINDS.football) {
+    const rec = JSON.parse(fs.readFileSync("tests/fixtures/espn/nfl-401873105.json", "utf8"));
+    const recSide = Object.fromEntries(rec.header.competitions[0].competitors.map((c) => [c.team.id, c.homeAway === "home" ? home.id : away.id]));
+    const cut = rec.drives.previous.findIndex((d) => d.plays.some((p) => p.period.number === 3 && p.clock.displayValue === "5:16"));
+    const kept = rec.drives.previous.slice(0, cut + 1);
+    const { rows: cast } = await db.query("SELECT id, name, role, tribe_name, jersey, provider_ids->>'zt-gb' AS gb FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [g.seasonId]);
+    const { rows: st } = await db.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId]);
+    const owner = new Map((st[0]?.state?.castaways ?? []).map((c) => [c.id, c.ownerIds?.[0] ?? null]));
+    const spread = (xs) => {
+      const by = new Map();
+      for (const x of xs) by.set(owner.get(x.gb) ?? "~", [...(by.get(owner.get(x.gb) ?? "~") ?? []), x]);
+      const out = [];
+      const lists = [...by.entries()].filter(([k]) => k !== "~").map(([, v]) => v);
+      for (let i = 0; lists.some((l) => l[i]); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+      return [...out, ...(by.get("~") ?? [])];
+    };
+    const of = (...roles) => spread(cast.filter((c) => roles.includes(c.role)));
+    const pools = { passing: of("QB"), rushing: of("RB"), receiving: of("WR", "TE"), kicking: of("PK") };
+    const name = (tid) => (tid === home.id ? home.name : away.name);
+    // The bench's NFL people have teams of their own (made up) and no numbers: each one's team and number kept in world.json, put back
+    // by `down`; each takes the recorded athlete's number (a player shows by surname and number).
+    g.tribes = {};
+    g.jerseys = {};
+    const give = (c, id, tid, jersey = null) => {
+      g.tribes[c.id] = c.tribe_name;
+      g.jerseys[c.id] = c.jersey ?? null;
+      return db.query("UPDATE season_cast SET provider_ids = COALESCE(provider_ids, '{}'::jsonb) || jsonb_build_object('espn', $2::text), tribe_name = $3, jersey = COALESCE($4, jersey) WHERE id = $1", [c.id, id, name(tid), jersey]);
+    };
+    const defs = of("DEF");
+    for (const tid of [away.id, home.id]) if (defs.length) await give(defs.shift(), `def:${tid}`, tid);
+    const idOf = new Map();
+    let n = 0;
+    box = {};
+    for (const side of rec.boxscore.players) {
+      const tid = recSide[side.team.id];
+      const tables = [];
+      for (const t of side.statistics) {
+        const rows = [];
+        for (const a of t.athletes) {
+          if (!idOf.has(a.athlete.id)) {
+            // A castaway's athlete id is its own (the bench's: a real league's castaway is espn:<its id>, and a game's lines at your
+            // moment are looked up by it, watch-yours.tsx lineAt); the rest made up.
+            const c = pools[t.name]?.shift();
+            const id = c ? c.gb : `976${String(++n).padStart(4, "0")}`;
+            idOf.set(a.athlete.id, id);
+            if (c) await give(c, id, tid, a.athlete.jersey ?? null);
+          }
+          rows.push({ id: idOf.get(a.athlete.id), name: a.athlete.displayName, jersey: a.athlete.jersey, position: "", stats: a.stats });
+        }
+        tables.push({ name: t.name, labels: t.labels, rows });
+      }
+      box[tid] = { tables };
+    }
+    // The game's people on its teams in the game's own state too (a team game's view reads a castaway's team from the league's tribes,
+    // which the bench leaves empty: watch-yours.tsx teamHere): each given castaway's tribeId one of the two, the state's before kept.
+    const { rows: ls } = await db.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId]);
+    const state = ls[0].state;
+    g.stateWas = { tribes: state.tribes ?? [], tribeIds: Object.fromEntries((state.castaways ?? []).map((c) => [c.id, c.tribeId ?? null])), linked: Object.fromEntries((state.castaways ?? []).map((c) => [c.id, c.seasonCastId ?? null])) };
+    const tribeOf = Object.fromEntries(kind.teams.map((t) => [t.name, `zt-t-${t.id}`]));
+    state.tribes = [...(state.tribes ?? []).filter((t) => !String(t.id).startsWith("zt-t-")), ...kind.teams.map((t) => ({ id: `zt-t-${t.id}`, name: t.name, color: `#${t.color}` }))];
+    const given = new Map(cast.filter((c) => g.tribes[c.id] !== undefined).map((c) => [c.gb, c.id]));
+    const { rows: now } = await db.query("SELECT id, tribe_name FROM season_cast WHERE season_id = $1", [g.seasonId]);
+    const teamNow = new Map(now.map((r) => [r.id, r.tribe_name]));
+    // Not linked to its season row (seasonCastId), so no number or position on the faces: linking moved the bench world's season
+    // totals (the stamp then reads its people by row, server/sports/score.ts peopleOf), so the frames keep the world's own.
+    for (const c of state.castaways ?? []) if (given.has(c.id)) c.tribeId = tribeOf[teamNow.get(given.get(c.id))] ?? c.tribeId ?? null;
+    await db.query("UPDATE leagues SET state = $2 WHERE id = $1", [g.leagueId, state]);
+    const all = kept.flatMap((d) => d.plays);
+    const t0 = Date.parse(all[0].wallclock);
+    const t1 = Date.parse(all[all.length - 1].wallclock);
+    const from = kick.getTime();
+    const to = Date.now() - 60_000;
+    const team = (x) => (x?.team?.id ? { ...x, team: { ...x.team, id: recSide[x.team.id] ?? x.team.id } } : x);
+    drives = kept.map((d) => ({
+      ...d,
+      team: { ...d.team, id: recSide[d.team.id] ?? d.team.id },
+      plays: d.plays.map((p) => ({ ...p, start: team(p.start), end: team(p.end), wallclock: new Date(from + ((to - from) * (Date.parse(p.wallclock) - t0)) / Math.max(1, t1 - t0)).toISOString() })),
+    }));
+    const last = all[all.length - 1];
+    score = [last.homeScore, last.awayScore];
+  }
   const espn = await fakeEspn.start({
     teams: kind.teams.map((t) => ({ ...t, league, logo: kind.logo(t.abbreviation), roster: [] })),
     leagues: [{ league, name: kind.word, short: kind.word }],
-    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score, clock: plays && kind === KINDS.baseball ? { period: 5, display: "", detail: "Middle 5th" } : kind.clock, ...(plays ? { plays, box } : {}) }],
+    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score, clock: plays && kind === KINDS.baseball ? { period: 5, display: "", detail: "Middle 5th" } : kind.clock, ...(plays ? { plays, box } : {}), ...(drives ? { drives, box } : {}) }],
   });
   const teams = [{ id: home.id, name: home.name, home: true }, { id: away.id, name: away.name, home: false }];
-  await db.query("UPDATE season_events SET provider = 'espn', league = $3, event_id = $4, starts_at = $5, name = $6, teams = $7 WHERE season_id = $1 AND episode = $2", [g.seasonId, next.episode, league, EVENT, kick, `${away.short} at ${home.short}`, JSON.stringify(teams)]);
+  await db.query("UPDATE season_events SET provider = 'espn', league = $3, event_id = $4, starts_at = $5, name = $6, teams = $7 WHERE season_id = $1 AND episode = $2 AND event_id = $8", [g.seasonId, next.episode, league, EVENT, kick, `${away.short} at ${home.short}`, JSON.stringify(teams), next.event_id]);
   await db.query(
     `INSERT INTO sports_events (provider, league, event_id, name, starts_at, state, teams) VALUES ('espn', $1, $2, $3, $4, $6, $5)
      ON CONFLICT (provider, league, event_id) DO UPDATE SET starts_at = EXCLUDED.starts_at, state = EXCLUDED.state, final = false, teams = EXCLUDED.teams, updated_at = now()`,
@@ -171,7 +274,7 @@ async function up() {
   w.headers = { ...(w.headers ?? {}), "x-gys-sports": espn.url };
   fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));
   await db.end();
-  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : kind.when}${plays ? `, ${plays.length} plays` : ""}, on ${espn.url}. Ctrl+C ends the stand-in.`);
+  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : kind.when}${plays ? `, ${plays.length} plays` : ""}${drives ? `, ${drives.length} drives` : ""}, on ${espn.url}. Ctrl+C ends the stand-in.`);
 }
 
 async function down() {
@@ -184,8 +287,19 @@ async function down() {
     delete g.was;
     delete g.event;
   }
-  if (g?.seasonId) await db.query("UPDATE season_cast SET provider_ids = provider_ids - 'espn', tribe_name = NULL WHERE season_id = $1 AND provider_ids ? 'espn' AND provider_ids->>'espn' LIKE '976%'", [g.seasonId]);
-  await db.query("DELETE FROM sports_events WHERE provider = 'espn' AND event_id = $1 AND (name LIKE '%Lynx at %Liberty' OR name LIKE '%Cubs at %Cardinals')", [EVENT]);
+  for (const [id, tribe] of Object.entries(g?.tribes ?? {})) await db.query("UPDATE season_cast SET provider_ids = provider_ids - 'espn', tribe_name = $2, jersey = $3 WHERE id = $1", [id, tribe, g.jerseys?.[id] ?? null]);
+  if (g) delete g.tribes;
+  if (g) delete g.jerseys;
+  if (g?.stateWas) {
+    const { rows: ls } = await db.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId]);
+    const state = ls[0].state;
+    state.tribes = g.stateWas.tribes;
+    for (const c of state.castaways ?? []) if (c.id in g.stateWas.tribeIds) Object.assign(c, { tribeId: g.stateWas.tribeIds[c.id] ?? undefined, seasonCastId: g.stateWas.linked?.[c.id] ?? undefined });
+    await db.query("UPDATE leagues SET state = $2 WHERE id = $1", [g.leagueId, state]);
+    delete g.stateWas;
+  }
+  if (g?.seasonId) await db.query("UPDATE season_cast SET provider_ids = provider_ids - 'espn', tribe_name = NULL WHERE season_id = $1 AND provider_ids ? 'espn' AND (provider_ids->>'espn' LIKE '976%' OR provider_ids->>'espn' LIKE 'def:975%')", [g.seasonId]);
+  await db.query("DELETE FROM sports_events WHERE provider = 'espn' AND event_id = $1 AND (name LIKE '%Lynx at %Liberty' OR name LIKE '%Cubs at %Cardinals' OR name LIKE '%Bills at %Patriots')", [EVENT]);
   if (w.events) delete w.events.live;
   if (w.headers) delete w.headers["x-gys-sports"];
   fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));

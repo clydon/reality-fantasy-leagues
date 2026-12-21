@@ -55,6 +55,8 @@ export interface CastFace {
   stats?: { key: string; value: number; points: number }[];
   /** Lane 6 part 7: the episode `stats` is from. */
   statsOf?: number;
+  /** Lane 6 part 47: that line's points, all of it (`stats` keeps three parts): a week still being played has no week of points yet. */
+  statsPoints?: number;
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
@@ -1136,21 +1138,23 @@ function earlyOf(view: LeagueState): number | null {
 }
 
 /** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
-function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } {
-  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } = new Map();
-  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week).
+function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } {
+  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } = new Map();
+  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week); part 47: its points.
   out.ep = new Map();
+  out.pts = new Map();
   const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
   // A place that scored leads (lane 6 part 25: a golf season by place, "Won · 21 BIR"), whatever the counts beside it scored.
   const byPlace = ((StateLogic.gameOf(view) as { score?: { byPlace?: Record<string, unknown> } } | null)?.score?.byPlace ?? {}) as Record<string, unknown>;
   const placeFirst = (x: { stat: string }) => (Object.prototype.hasOwnProperty.call(byPlace, x.stat) ? 0 : 1);
   for (const c of view.castaways) {
     for (const ep of eps) {
-      const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[] } | null;
+      const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[]; points?: number } | null;
       if (!line) continue;
       const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => placeFirst(a) - placeFirst(b) || Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
       if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
       if (parts.length) out.ep!.set(c.id, ep.number);
+      if (parts.length && typeof line.points === "number") out.pts!.set(c.id, StateLogic.roundPoints(line.points));
       break;
     }
   }
@@ -1201,7 +1205,7 @@ export function castOf(view: LeagueState): CastFace[] {
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
-      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id) } : {}),
+      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id), ...(lines.pts?.has(c.id) ? { statsPoints: lines.pts.get(c.id) } : {}) } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });

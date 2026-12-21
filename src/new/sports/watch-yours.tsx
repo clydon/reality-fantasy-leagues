@@ -16,7 +16,7 @@ import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
 import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
-import { statWords } from "@/lib/sports/box-words";
+import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { glanceCats } from "@/lib/sports/categories-view";
@@ -61,7 +61,12 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
   const cast = new Map(v.cast.map((c) => [c.id, c]));
   const one = v.last != null && v.from === v.last;
   const week = me.weeks.find((w) => w.episode === episode) ?? null;
-  const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : null);
+  // A week still being played (lane 6 part 47: best ball's final week read "–" beside a touchdown): its line's points so far.
+  const sofar = (id: string) => {
+    const c = cast.get(id);
+    return c?.statsOf === episode ? (c.statsPoints ?? null) : null;
+  };
+  const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : sofar(id));
   return me.team.map((id) => {
     const c = cast.get(id);
     return { id, name: c?.name ?? "", role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null };
@@ -265,13 +270,13 @@ export function teamAnswers(g: Game, at: AtMoment, league: string | null = null)
 }
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** A player's stat line at your moment in box words, in the sport's order, the first `most` of what's not 0 ("88 rec yds · 1 rec TD"),
- *  or null before they've any (lane 6 part 33: a team game's faces behind live). `id`: the cast's ("espn:4040"), the lines' key bare. */
+/** A player's stat line at your moment in box words, yards and touchdowns first (box-words.ts leadLine), the first `most` of what's
+ *  not 0 ("88 rec yds · 1 rec TD"), or null before they've any (lane 6 part 33: a team game's faces behind live). `id`: the cast's
+ *  ("espn:4040"), the lines' key bare. */
 export function lineAt(id: string, lines: Record<string, Stats>, league: string | null, most = 3): string | null {
   const l = lines[id.replace(/^[a-z]+:/, "")];
   if (!l) return null;
-  const said = statWords(Object.entries(l).filter(([, v]) => typeof v === "number" && v !== 0).map(([key, value]) => ({ key, value })), league);
-  return said ? said.split(" · ").slice(0, most).join(" · ") : null;
+  return leadLine(Object.entries(l).filter(([, v]) => typeof v === "number").map(([key, value]) => ({ key, value: value as number })), league, most);
 }
 
 /** Your picks in a game asking you to name players a stat settles (Pick a few), a chip each: face, surname and number, their stat so

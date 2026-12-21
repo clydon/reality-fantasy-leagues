@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { statWords } = jiti("../src/lib/sports/box-words.ts");
+const { statWords, leadLine } = jiti("../src/lib/sports/box-words.ts");
 
 const L = "football/nfl";
 
@@ -23,4 +23,14 @@ test("a kicker's distance as a field goal, a fumble recovered by its noun, a def
   assert.equal(statWords([{ key: "FGM40", value: 1 }, { key: "XPM", value: 5 }], L), "1 FG 40-49 · 5 XPM");
   assert.match(statWords([{ key: "FREC", value: 1 }], L), /^1 fumble recovered$/);
   assert.equal(statWords([{ key: "PA14_20", value: 1 }], L), "allowing 14 to 20");
+});
+
+test("a line where there's room for a few (leadLine, lane 6 part 47): yards and touchdowns first, never a QB's '9 CMP'", () => {
+  const qb = [{ key: "CMP", value: 9 }, { key: "PATT", value: 19 }, { key: "PYDS", value: 151 }, { key: "INT", value: 0 }];
+  assert.equal(leadLine(qb, L, 1), "151 pass yds");
+  assert.equal(leadLine(qb, L), "151 pass yds · 9 CMP · 19 ATT");
+  assert.equal(leadLine([{ key: "REC", value: 4 }, { key: "RECYDS", value: 80 }, { key: "RECTD", value: 1 }], L), "80 rec yds · 1 rec TD · 4 rec");
+  assert.equal(leadLine([{ key: "REC", value: 1 }, { key: "TGT", value: 3 }], L), "1 rec · 3 targets", "a target in words, never TGTS");
+  assert.equal(leadLine([{ key: "PTS", value: 12 }, { key: "REB", value: 4 }], "basketball/nba", 1), "12 PTS", "no yards: the sport's order");
+  assert.equal(leadLine([{ key: "PYDS", value: 0 }], L), null);
 });
