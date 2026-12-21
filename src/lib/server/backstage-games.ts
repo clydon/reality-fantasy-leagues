@@ -689,6 +689,8 @@ export async function setQuestions(s: LeagueState, leagueId: string, seasonId: s
 function lockOf(s: LeagueState): GameSettings["lock"] {
   const type = StateLogic.getLeagueType(s);
   if (!type.hasActiveRoster && !type.hasWeeklyPicks) return null;
+  // A team that all counts (a sport's one-game draft: no lineup to set) has no lineups to lock (lane 6 part 28: "Game 12's lineups").
+  if (!type.hasWeeklyPicks && !hasLineup(s)) return null;
   const ep = StateLogic.currentEpisode(s);
   if (!ep) return null;
   const results = StateLogic.episodeHasResults(ep) || (type.hasWeeklyPicks && StateLogic.pickEmDecided(ep, s));
@@ -702,7 +704,8 @@ function lockOf(s: LeagueState): GameSettings["lock"] {
     airsAt: ep.airsAt ?? null,
     state: ep.lineupsLocked ? "locked" : ep.openPastAir ? "open" : "auto",
     aired: StateLogic.hasAired(ep),
-    late: StateLogic.GhostLogic.pace(s) === "live",
+    // Rule 2: a sport's game locks at kickoff for everyone, whatever its pace, so it's never open to whoever hasn't watched.
+    late: StateLogic.GhostLogic.pace(s) === "live" && !StateLogic.GhostLogic.kicksOff(s),
   };
 }
 
@@ -885,7 +888,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         shared: s.settings.ownershipMode === "shared",
         draftStarted: StateLogic.DraftLogic.isStarted(s),
         from: next?.number ?? null,
-        lineup: type.hasActiveRoster ? lineupOf(s) : null,
+        lineup: type.hasActiveRoster && hasLineup(s) ? lineupOf(s) : null,
         team: type.hasRoster && !type.hasActiveRoster ? { size: StateLogic.rosterSize(s), rec: recommendedOf(s).teamSize, max: MAX_TEAM } : null,
         joining: { mode: StateLogic.GhostLogic.joinMode(s), rec: StateLogic.GhostLogic.recommendedJoinMode(s), fixed: StateLogic.GhostLogic.draftsTogether(s) },
         waivers: c ? `${RULE_WORDS[c.replaceRule]} · ${c.waiverWindows.swaps > 0 ? `${c.waiverWindows.swaps} optional swap${c.waiverWindows.swaps === 1 ? "" : "s"} per window` : "no optional swaps"}` : null,
@@ -900,6 +903,9 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
     }),
   };
 }
+
+/** Whether a game has a lineup to set: starters or a bench (a sport's one-game draft has neither; its whole team counts). */
+const hasLineup = (s: LeagueState) => StateLogic.ActiveRosterLogic.activeSlots(s) + StateLogic.ActiveRosterLogic.benchSlots(s) > 0;
 
 /** A Weekly Lineup's sizes for Game settings: once it's drafted the team is fixed, so starters go up to it. A league already
  *  past a limit shows its own size as the most (it can come down, never grow: game-spec specProblems' opts.was). */

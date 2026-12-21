@@ -370,7 +370,9 @@ export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string
   // A sport's week locks at kickoff, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings).
   if (sport) {
     const kick = (t: string) => t.replace(/\bwhen it starts\b/g, "at kickoff").replace(/\bbefore it airs\b/g, "before kickoff").replace(/\buntil it airs\b/g, "until kickoff").replace(/\bwhen it airs\b/g, "at kickoff").replace(/\bwhen it aired\b/g, "at kickoff").replace(/\bairtime\b/g, "kickoff").replace(/\bairs\b/g, "kicks off");
-    return lockStates(lock, word, at).map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
+    // Rule 2: once it's kicked off nobody moves, watched or not, so there's no opening it again (no honor system).
+    const states = lockStates(lock, word, at).filter((x) => !lock.aired || x.state !== "open");
+    return states.map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
   }
   const next = `the next ${word.toLowerCase() === "ep" ? "episode" : word.toLowerCase()}`;
   if (!lock.aired)
