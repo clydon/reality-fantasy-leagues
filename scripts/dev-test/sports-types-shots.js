@@ -197,7 +197,7 @@ async function watch(p, event) {
       await settle(p, 500);
       await tap(p.locator("[data-sport-live-go]").first());
     }
-  } else await tap(p.getByText(/^Watch from kickoff$/i).first());
+  } else await tap(p.getByText(/^Watch from (kickoff|tip-off|puck drop|the first pitch|the start)$/i).first());
   await settle(p, 5000);
 }
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
