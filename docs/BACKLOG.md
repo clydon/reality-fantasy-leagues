@@ -63,6 +63,23 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**624. Release 1.2: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.2.md).**
+- **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
+  `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
+  lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
+- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
+  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
+  its stage didn't hit it. [the redesign lane]
+- **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
+  finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
+  show 2nd and 3rd swapped on the tags. [the engine]
+- **Survivor's fire-making loser stays Out** (finishes 4th): its rulebook's waysOut says `means: 'out'` for Lost Fire-Making. If the
+  user counts fire-making as reaching the end, it's a rulebook change (`finalist`), not code. [the user]
+- **There is no display name apart from the sign-in name:** the couch sees the username (profile.ts: one name). The sheet now says so
+  ("Your couch sees it, and you sign in with it."). A name the couch sees that differs from the sign-in would be a data-model step
+  (seats, chat and every face read the username today). [the user, if wanted]
+[S · release 1.2's leftovers]
+
 **623. Release 1.1's checks: what they noticed and left (release prep, 2026-12-21; docs/RELEASE-1.1.md).** Fixed on the cut: a part
 game's final kept without its plays now heals at its read again (a28f838f), and three checks (311ebf85, a28f838f). Left:
 - **The sports lane's backfill header needs a28f838f's words** when redesign-sports takes this branch in: scripts/backfill-part-plays.js
