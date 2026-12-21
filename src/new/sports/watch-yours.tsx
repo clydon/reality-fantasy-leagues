@@ -16,6 +16,7 @@ import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/
 import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
+import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -150,9 +151,10 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
 function totalAnswer(key: string, answer: string, line: number, at: AtMoment): Answer {
-  const total = at.sides.reduce((n, s) => n + (at.score[s.id] ?? 0), 0);
+  const sides = at.sides.map((s) => s.id);
+  const total = totalOf({ sides, score: at.score });
   const over = answer === "over";
-  const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
+  const state = totalState(answer, line, { sides, score: at.score, over: at.over });
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
   return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
 }
@@ -163,15 +165,13 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
   const [from, to] = a.periods!;
   const label = `${side.abbr ?? side.short} ${a.make.words.label.toLowerCase()}`;
   const begun = at.started && at.period != null && at.period >= from;
-  const ended = a.toEnd
-    ? at.over
-    : at.over || (at.period != null && at.period > to) || (at.halftime && at.period === to) || at.plays.some((p) => !p.final && p.period >= to && /^end/.test(p.kind));
   if (!begun) return { key, label, second: null, state: null, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}` };
-  const base = from > 1 ? scoreThrough(at.plays, at.sides, from - 1) : Object.fromEntries(at.sides.map((s) => [s.id, 0]));
-  const now = ended && !a.toEnd ? scoreThrough(at.plays, at.sides, to) : at.score;
-  const other = at.sides.find((s) => s.id !== side.id);
-  const d = (now[side.id] ?? 0) - (base[side.id] ?? 0) - (other ? (now[other.id] ?? 0) - (base[other.id] ?? 0) : 0);
-  const state = ended ? (d > 0 ? "right" : "wrong") : null;
+  // Each period's end passed at your moment: the half's break ends its period, as does a period's own end play.
+  const n = at.over
+    ? Math.max(0, ...at.plays.map((p) => p.period))
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && /^end/.test(p.kind)).map((p) => p.period));
+  const ends = Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
+  const { margin: d, state } = partState({ periods: [from, to], toEnd: a.toEnd }, side.id, { sides: at.sides.map((s) => s.id), score: at.score, ends, over: at.over });
   return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
 }
 

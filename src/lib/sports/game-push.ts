@@ -214,6 +214,18 @@ export function squaresPayPush(x: { game: string; at: string; digits: string; po
 }
 
 /**
+ * A call on one game that came true before its final (lane 6 part 40: an Over passing its line, a part's winner at its end), to those
+ * who made it alone and only while they see the score, as a squares pay is told: "Your call came true: Over 41.5" over "Eagles at
+ * Jets · 45 points so far"; "Your call came true: Eagles won the 1st half" over "Eagles at Jets · 14 to 10". One that failed comes
+ * with the final's line, never early.
+ */
+export function callTruePush(x: { game: string; call: { line: number; total: number; word?: string } | { side: string; the: string; score: [number, number] } }): PushLine {
+  const c = x.call;
+  if ("line" in c) return { title: `Your call came true: Over ${c.line}`, body: `${x.game} · ${c.total} ${c.word ?? "points"} so far` };
+  return { title: `Your call came true: ${c.side} won ${c.the}`, body: `${x.game} · ${c.score[0]} to ${c.score[1]}` };
+}
+
+/**
  * The final, to everyone playing (held as a final is): "You won 3 points in Squares" over "Bills at Chiefs · the half and the final";
  * "Sam won 3 points in Squares" over "Bills at Chiefs · none for you"; "Squares is over" when no square won. Held: "Bills at Chiefs is
  * over" over "Squares · your result is hidden".
