@@ -703,6 +703,17 @@ shows no place before a point ("Your winner: Sharonda · still in") and its call
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 42, 2026-12-20: lane 5, parts 5 and 6: Weekly Calls and bingo on the watch along; the bank and Sure Thing** (0dc575ef,
+  2d4c7e8a, 22cec1a1, c17a664b; BACKLOG 612 says what's left: part 7 and the lane's end). My calls a row a call with Undo, Calls from
+  the calls store, right calls and lines as the unit; the live read ranks calls and bingo games by them (every chip read "1st"), and
+  the watch along's row and door show your calls and your card; My card and Cards as minis; a line's news held until you've seen it;
+  the bingo read's 500 (an import cycle at load) fixed, so Cards loads. My bets as the bank, a slip, the pot and offers, each bet its
+  own sheet (stake chips, Place it, Undo), tickets from the slip, Bets headed by what happened, whole numbers; My ranking filled with
+  the likely order (the season's lead stat) and saved when you say; Rankings as where each put the boot. decisions.md "Lane 5, part
+  5" and "part 6". tsc, eslint on the touched files, the unit files (the local round trip fails before and after), scoring-shapes
+  "every read the same", the bench runtime and lane 5 explorer tests, check-mini-stages, check-h2h, check-side-bets and the walker's g
+  and h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched: part 7 runs
+  them); no long checks (lane 5's end). No migration.
   **Session 41, 2026-12-20: lane 5, parts 3 and 4: Called It and the sheet, Long Game's season calls** (03f6dc1e, 6a855a33; BACKLOG
   612 says what's left: parts 5 to 7 and the lane's end). The ask under a game's name, the game's noun on its tabs, My answers a row
   a question (yes/no in the row, a picker sheet for the rest, Undo on every save), payoffs said once, the last episode's answers

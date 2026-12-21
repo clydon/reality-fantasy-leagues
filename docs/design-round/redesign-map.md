@@ -258,6 +258,10 @@ need a small pass on that to make sure the look is homogeneous."):
    the detector, PFD 66/100, a cold read) and its batch (a lives pool's place the engine's, two picks two faces, keys in words, the lives
    plate, the move said while due, "a miss", fresh picks' reveal slide the table's change), the catalog's letters and FRAMES, the grid
    (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks. Lane 4 done; lane 5 next.
+   **Lane 5, parts 5 and 6** (session 42; 0dc575ef, 2d4c7e8a; decisions.md "Lane 5, part 5" and "part 6"; BACKLOG 612 the rest):
+   Weekly Calls' calls a row a call and Calls from the calls store, bingo ticked on the watch along (its door the card, its row the
+   mini), My card and Cards as minis, a line's news held; the bank as a slip and offers with a bet sheet, tickets, Bets headed by what
+   happened; Sure Thing's ranking filled with the likely order and Rankings as where each put the boot.
    **Lane 5, parts 3 and 4** (session 41; 03f6dc1e, 6a855a33; decisions.md "Lane 5, part 3" and "part 4"; BACKLOG 612 the rest):
    Called It's rows, picker sheet and marks, one verdict line, the couch's tally; Long Game's calls at your mark and no place before
    a point. Parts 5 to 7 and the lane's end next.
