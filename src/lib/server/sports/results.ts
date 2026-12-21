@@ -14,7 +14,7 @@ import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "..
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { glanceCats } from "@/lib/sports/categories-view";
-import type { GlanceBracket, GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
+import { matchNow, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
 import { drawNow } from "./score";
 import { sportsProviders } from "./index";
@@ -91,6 +91,8 @@ export interface SportResult {
   /** Head to head by points (lane 6 S3): your latest week played (whom, each side's points, how it went; `against` null for the others'
    *  middle or a bye), as far as you've seen; absent for any other game. The week's result push reads it (game-pushes.ts). */
   h2h?: WeekGame | null;
+  /** Head to head by points (lane 6 part 47): the matchup as your seat stands, for the glance's words (game-glance.ts matchLead). */
+  match?: GlanceMatch;
   /** A season game by points with no matchup (lane 6 S6: best ball, a whole team): your latest week scored as far as you've seen, its
    *  points and best ball's n (null: every line counts); absent for any other game. The week's result push reads it. */
   week?: { episode: number; points: number; best: number | null } | null;
@@ -199,6 +201,7 @@ export interface SportPart {
   squares?: GlanceSquares;
   bracket?: GlanceBracket;
   h2h?: WeekGame | null;
+  match?: GlanceMatch;
   week?: SportResult["week"];
 }
 
@@ -324,6 +327,8 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
           points: last.points,
           theirs: last.against,
         };
+  // ...and as your seat stands (lane 6 part 47): next, the round, your week as it's played, everyone's record.
+  const match = h2h !== undefined ? matchNow(g, table) : undefined;
   // A points season with no matchup (best ball, a whole team over weeks): its latest week scored, as far as this seat has seen.
   const weeks = you?.weeks ?? [];
   const lastWeek = !cats && !g.matchups && !g.squares && weeks.length && StateLogic.endEpisode(h.state) !== StateLogic.startEpisode(h.state) ? weeks[weeks.length - 1] : null;
@@ -332,6 +337,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
     ...(week ? { week } : {}),
     ...(cats ? { cats } : {}),
     ...(h2h !== undefined ? { h2h } : {}),
+    ...(match ? { match } : {}),
     ...(g.squares ? { squares: squaresOf(g, g.squares) } : {}),
     from: StateLogic.startEpisode(h.state) ?? 1,
     to: StateLogic.endEpisode(h.state) ?? null,
@@ -371,6 +377,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     ...(p.squares ? { squares: p.squares } : {}),
     ...(p.bracket ? { bracket: p.bracket } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
+    ...(p.match ? { match: p.match } : {}),
     ...(p.week ? { week: p.week } : {}),
   };
 }

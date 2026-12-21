@@ -1,5 +1,7 @@
 import { num } from "../game/glance";
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
+import { matchOf, type MatchIn } from "../game/match-words";
+import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
 import { payNames } from "./squares-view";
@@ -54,6 +56,51 @@ export function stakeWords(stake: { need: number | null; slip: string[] }, n: nu
   return `You can still win it if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
 }
 
+/** Head to head by points as your seat stands (lane 6 part 47; results.ts, watch-yours.tsx): whom you play next and in which round, out
+ *  of the playoffs or not (match-words.ts matchOf), your week as it's played (each side's points so far: GameView.weekLive), your last
+ *  result and everyone's record, so a glance says the matchup ("Ann · up 1.9", "The championship · Ann next"), never a points race. */
+export interface GlanceMatch {
+  match: MatchIn | null;
+  live: { you: number; them: number } | null;
+  result: "win" | "loss" | "tie" | null;
+  seats: { name: string; place: number; you: boolean; record: { wins: number; losses: number; ties: number } | null }[];
+}
+
+/** A head to head season's glance in the head-to-head module's words (modules.ts leadWords, the shows' grammar): live "Ann · up 1.9"
+ *  under the chip "Up 1.9"; between weeks "2nd · Ann next", the last result on the chip; "Out of the playoffs". A sport's last round is
+ *  the championship (the matchup sheet's word), never "Final", which reads as a game's final. */
+export function matchLead(m: GlanceMatch): LeadWords {
+  const match = m.match ? { ...m.match, round: m.match.round === "Final" ? "The championship" : m.match.round } : null;
+  const words = leadWords({
+    lead: "head-to-head",
+    seats: m.seats.map((s) => ({ name: s.name, place: s.place, value: s.record ? s.record.wins + s.record.ties / 2 : 0, you: s.you, lives: null, record: s.record })),
+    next: match?.next ?? null,
+    result: m.result,
+    match,
+  });
+  // While it's played: the chip keeps your place (the chip column asks one question down every row) and the words say the matchup and
+  // its round, one line on every view ("The championship · up 1.9 on Ann"; the module's "Up 1.9" chip read "UP1.9" in the chip's caps).
+  if (!match?.next || !m.live) return words;
+  const d = Math.round((m.live.you - m.live.them) * 10) / 10;
+  const who = match.next.split(" ")[0];
+  const how = d > 0 ? `up ${num(d)} on ${who}` : d < 0 ? `down ${num(-d)} to ${who}` : `level with ${who}`;
+  const line = match.round ? `${match.round} · ${how}` : how.charAt(0).toUpperCase() + how.slice(1);
+  return { ...words, line, fact: line };
+}
+
+/** Head to head by points as the seat stands (lane 6 part 47): its view's matchup for the glance (results.ts, watch-yours.tsx). */
+export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">, table: GameView["table"]): GlanceMatch {
+  const name = (id: string) => table.find((r) => r.playerId === id)?.name ?? null;
+  const match = matchOf(g.matchups, g.playerId ?? null, name);
+  const lv = g.weekLive && g.matchups?.next && g.weekLive.episode === g.matchups.next.episode ? g.weekLive : null;
+  return {
+    match,
+    live: lv ? { you: lv.you, them: lv.them ?? 0 } : null,
+    result: g.matchups?.last?.result ?? null,
+    seats: table.map((r) => ({ name: r.name, place: r.place, you: !!r.you, record: r.record ? { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } : null })),
+  };
+}
+
 /** A squares game's facts (lane 6 S5; results.ts): how many squares are yours, and whether the digits are drawn (the lock). */
 export interface GlanceSquares {
   mine: number;
@@ -91,6 +138,9 @@ export interface SportGlanceIn {
   cats?: GlanceCats;
   squares?: GlanceSquares;
   bracket?: GlanceBracket;
+  /** Head to head by points (lane 6 part 47): the matchup as your seat stands; its words lead while the season's on and nothing of it is
+   *  held on this phone. */
+  match?: GlanceMatch;
   /** Head to head by points: the latest week of yours its standing is read through (results' `h2h.episode`); a categories game's is
    *  `cats.week`. */
   week?: number | null;
@@ -513,6 +563,10 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
     const line = x.events.length > 1 ? resultsHidden(heldNow) : "Score hidden";
     return { shape, line, chip: "Hidden", watcher: line, fact: line };
   }
+  // Head to head by points (lane 6 part 47): the matchup in the head-to-head module's words ("Ann · up 1.9", "The championship · Ann
+  // next"), never a points race ("82 points behind Ann": the season is the record's); a game of it held here keeps the standing through
+  // the week you've seen (throughWeek, below).
+  if (x.match && !x.over && !x.games.some((g) => (g.final || g.live) && x.held(g.id))) return { shape, ...matchLead(x.match) };
   // Head to head by categories while a week is on (lane 6 part 43): this week so far, as the watch along says it (catsLead), when the read
   // has it (a viewer shown everything: their read counts the games being played); else the latest week.
   const words = x.cats && x.cats.by !== "roto" ? (x.cats.now && !x.over ? catsLead(x.cats) : catsWords(x, x.cats)) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);

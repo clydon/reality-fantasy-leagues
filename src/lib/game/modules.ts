@@ -323,7 +323,10 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
   const live = seats.filter((s) => !s.out);
   const leader = seats[0] ?? null;
   const you = seats.find((s) => s.you) ?? null;
-  const tiedWith = (s: Seat) => seats.filter((o) => o !== s && o.value === s.value && !!o.out === !!s.out);
+  // Level on the measure, and in a game whose table breaks a tie by rule (head to head's seeds, categories won) on the table too: a
+  // tie it broke isn't one (lane 6 part 47: a Season league's 2nd seed read "Tied 2nd" on the same record as the 1st).
+  const broken = x.lead === "head-to-head" || x.lead === "categories";
+  const tiedWith = (s: Seat) => seats.filter((o) => o !== s && o.value === s.value && (!broken || o.place === s.place) && !!o.out === !!s.out);
   const next = (s: Seat) => live.filter((o) => o.value > s.value).sort((a, b) => a.value - b.value)[0] ?? null;
   const below = (s: Seat) => live.filter((o) => o.value < s.value).sort((a, b) => b.value - a.value)[0] ?? null;
   const second = leader ? (seats.find((s) => s !== leader && s.value < leader.value) ?? null) : null;

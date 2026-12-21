@@ -142,6 +142,9 @@ export interface WeekPushIn {
   h2h?: { against: string | null; median: boolean; round: number | null; final?: boolean; result: "win" | "loss" | "tie" | null; points: number | null; theirs: number | null } | null;
   /** Head to head by categories: your week's count, of how many. */
   cats?: { against: string | null; median: boolean; won: number; lost: number; n: number } | null;
+  /** Head to head by points (lane 6 part 47): your next matchup as your seat stands after it (match-words.ts matchOf): the playoffs'
+   *  round and whom, or out of them. The week that seeds them says what's next, never a place that's now a seed. */
+  next?: { round: string | null; vs: string | null; out: boolean } | null;
   /** Your place after it (null: alone, or nothing scored), and whether you share it. */
   place: number | null;
   tied: boolean;
@@ -164,10 +167,19 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
   // The game's name leads the body (two season games each have a Week 4); the end's title names it.
   const held = x.over ? { title: `${x.name}'s result is ready`, body: "Your result is hidden" } : { title: `${x.week}'s result is ready`, body: `${x.name} · your result is hidden` };
   const body = (...xs: (string | null)[]) => [x.name, ...xs].filter(Boolean).join(" · ");
+  // The season ended by its championship, to the two who played it (lane 6 part 47: "Ann won · you were 2nd" the week Bo lost the title
+  // game): how it was won, your side's points first.
+  const fin = x.over && x.h2h?.final && x.h2h.result && x.h2h.result !== "tie" && x.h2h.points != null && x.h2h.theirs != null ? x.h2h : null;
+  if (fin) {
+    const them = fin.against?.split(" ")[0] ?? "They";
+    const [a, b] = fin.result === "win" ? [fin.points!, fin.theirs!] : [fin.theirs!, fin.points!];
+    return { result: { title: `${x.name} is over`, body: fin.result === "win" ? `You won the championship · beat ${them} ${pts(a)} to ${pts(b)}` : `${them} won the championship · beat you ${pts(a)} to ${pts(b)}` }, held };
+  }
   if (x.over) return x.standing ? { result: { title: `${x.name} is over`, body: x.standing }, held } : null;
-  // Said as done ("You beat Cy": "Beat Cy" read as an order, part 15's cold read); against the others' middle, the half you finished in.
+  // Said as done ("You beat Cy": "Beat Cy" read as an order, part 15's cold read); against the others' middle, as the glances say it
+  // (lane 6 part 47: "Bottom half" never said what it was the bottom half of).
   const verdict = (r: "win" | "loss" | "tie", g: { against: string | null; median: boolean }) => {
-    if (g.median || !g.against) return r === "win" ? "Top half" : r === "loss" ? "Bottom half" : "Right in the middle";
+    if (g.median || !g.against) return r === "win" ? "You beat the middle" : r === "loss" ? "You lost to the middle" : "You tied the middle";
     const them = g.against.split(" ")[0];
     return r === "win" ? `You beat ${them}` : r === "loss" ? `You lost to ${them}` : `You tied ${them}`;
   };
@@ -185,7 +197,11 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
     const them = h.against?.split(" ")[0] ?? null;
     if (h.final && h.result !== "tie")
       return { result: { title: `${x.week} · You ${h.result === "win" ? "won" : "lost"} the championship`, body: body(them ? `${h.result === "win" ? "beat" : "lost to"} ${them}` : null, score) }, held };
-    return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: h.round != null ? body(`playoffs round ${h.round}`, score) : body(score, place) }, held };
+    // The week that seeds the playoffs (lane 6 part 47: "you're 2nd" the week Bo made the championship): what's next, never the seed.
+    const n = h.round == null ? (x.next ?? null) : null;
+    const vs = n?.vs?.split(" ")[0] ?? null;
+    const next = n?.out ? "out of the playoffs" : n?.round ? (n.round === "Final" ? (vs ? `you play ${vs} for the title` : "you're in the championship") : `${n.round}${vs ? ` against ${vs}` : ""} next`) : null;
+    return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: h.round != null ? body(`playoffs round ${h.round}`, score) : body(score, next ?? place) }, held };
   }
   // Roto (no matchup): the place is the verdict ("Week 4 · You're 3rd" over "Couch Cup · 4 roto points behind Cy").
   if (!x.standing) return null;

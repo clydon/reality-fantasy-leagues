@@ -354,3 +354,24 @@ test("results hidden, the shield's count", () => {
   assert.equal(resultsHidden(1), "1 result hidden");
   assert.equal(resultsHidden(2), "2 results hidden");
 });
+
+test("head to head by points (lane 6 part 47): the matchup, never a points race; the chip your place, a tie the seeds broke not a tie", () => {
+  const rec = (wins, losses) => ({ wins, losses, ties: 0 });
+  const seats = [{ name: "Ann", place: 1, you: false, record: rec(2, 1) }, { name: "Bo", place: 2, you: true, record: rec(2, 1) }, { name: "Cy", place: 3, you: false, record: rec(0, 3) }];
+  const title = { next: "Ann Avery", bye: null, round: "Final", out: false, last: { result: "win", vs: "Cy", by: 12.3, episode: 3, round: null } };
+  const live = cats({ games: [{ id: "w1", final: true, sides: [] }, { id: "w2", final: false, live: true, sides: [] }], cats: undefined, match: { match: title, live: { you: 55.1, them: 53.2 }, result: "win", seats } });
+  const w = sportGlance(live);
+  assert.deepEqual([w.chip, w.line, w.fact], ["2nd", "The championship · up 1.9 on Ann", "The championship · up 1.9 on Ann"], "Seed 2 on the same record: 2nd, never Tied 2nd");
+  assert.doesNotMatch(w.line, /points behind/);
+  assert.equal(sportGlance({ ...live, match: { ...live.match, live: { you: 40, them: 52.5 } } }).line, "The championship · down 12.5 to Ann");
+  assert.equal(sportGlance({ ...live, match: { ...live.match, live: null } }).line, "The championship · Ann next", "before it's played");
+  const out = sportGlance({ ...live, match: { match: { ...title, next: null, round: null, out: true }, live: null, result: "loss", seats: seats.map((s) => ({ ...s, you: s.name === "Cy" })) } });
+  assert.equal(out.chip, "Out");
+  assert.match(out.line, /^Out of the playoffs/);
+  // A regular week as it's played names no round.
+  assert.equal(sportGlance({ ...live, match: { ...live.match, match: { ...title, round: null } } }).line, "Up 1.9 on Ann");
+  // Held here (the shield): the standing through the week you've seen, never the live matchup.
+  assert.doesNotMatch(sportGlance({ ...live, held: (e) => e === "w2" }).line, /up 1\.9/);
+  // Over: who won the season, as before.
+  assert.doesNotMatch(sportGlance({ ...live, over: true }).line, /up 1\.9/);
+});

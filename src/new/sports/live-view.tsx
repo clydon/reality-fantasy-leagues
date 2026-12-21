@@ -44,7 +44,7 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { catsLead, recordWords, stakeWords, tallyWords } from "@/lib/sports/game-glance";
+import { catsLead, matchLead, matchNow, recordWords, stakeWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
@@ -1610,10 +1610,12 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const catsSaid = cats && cats.by !== "roto" ? catsLead(cats) : null;
     // Roto (lane 6 part 41): its roto points, never a bare total ("22 roto points").
     const roto = cats?.by === "roto" ? rotoMine(g) : null;
+    // Head to head by points (lane 6 part 47): the matchup ("Playing Ann · The championship"), never the season's points.
+    const h2h = !hold && !cats && g.matchups && !g.over ? matchLead(matchNow(g, g.table)) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
-      fact: tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
+      fact: tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
       place: you && !hold && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
     };
@@ -1652,6 +1654,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                   <RotoStrip g={g} league={league} />
                 </div>
               </div>
+            ) : h2h && you ? (
+              <MatchHere g={g} />
             ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
@@ -1754,6 +1758,61 @@ function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<type
       ) : (
         <p className="mt-2 text-detail text-muted-foreground">No week played yet.</p>
       )}
+    </div>
+  );
+}
+
+/** A head to head season's card in the door (lane 6 part 47, S3): your place and record, then this week's matchup under its round
+ *  ("The championship"), each side's points as it's played; out of the playoffs, who plays for it; the table by record, never the
+ *  season's points (a Season league's door listed "Ann 531.1 · You 449.1" while Bo led the title game). */
+function MatchHere({ g }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number] }) {
+  const m = matchNow(g, g.table);
+  const me = g.table.find((r) => r.you);
+  const mv = g.matchups;
+  if (!me || !mv) return null;
+  const rec = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}` : "");
+  const them = mv.next?.opponent ? (g.table.find((r) => r.playerId === mv.next!.opponent) ?? null) : null;
+  const round = m.match?.round === "Final" ? "The championship" : (m.match?.round ?? (mv.next ? `Week ${mv.next.episode}` : null));
+  const po = mv.playoffs;
+  const titled = po?.seeds && m.match?.out ? po.seeds.map((id) => g.table.find((r) => r.playerId === id)?.name.split(" ")[0]).filter(Boolean) : [];
+  const recordOf = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins} ${r.record.wins === 1 ? "win" : "wins"}, ${r.record.losses} ${r.record.losses === 1 ? "loss" : "losses"}${r.record.ties ? `, ${r.record.ties} tied` : ""}` : "");
+  return (
+    <div data-sport-card-match className="pointer-events-none relative">
+      <p className="mt-1 text-detail text-muted-foreground">
+        <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordOf(me)}
+      </p>
+      {m.match?.out ? (
+        <p className="mt-3 text-body-small">
+          <span className="text-muted-foreground">Out of the playoffs</span>
+          {po?.rounds === 1 && titled.length === 2 ? <b className="font-semibold"> · {titled.join(" and ")} play for the title</b> : null}
+        </p>
+      ) : them && round ? (
+        <>
+          <p className="mt-3 type-label text-muted-foreground">{round}</p>
+          <ol className="mt-1">
+            {[
+              { r: me, pts: m.live?.you ?? null },
+              { r: them, pts: m.live?.them ?? null },
+            ].map(({ r, pts }) => (
+              <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
+                <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
+                <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
+                <span className="type-num tabular-nums">{pts == null ? rec(r) : fmt(pts)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      <p className="mt-3 type-label text-muted-foreground">The season</p>
+      <ol className="mt-1">
+        {g.table.map((r) => (
+          <li key={r.playerId} className={`flex items-center gap-2.5 py-1 text-detail ${r.you ? "font-bold" : ""}`}>
+            <span className="type-num w-6 text-muted-foreground">{r.place}</span>
+            <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
+            <span className="type-num tabular-nums">{rec(r)}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

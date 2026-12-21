@@ -270,6 +270,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
       name: res.name,
       over: res.over,
       h2h: res.h2h && !res.h2h.bye ? res.h2h : null,
+      next: res.match?.match ? { round: res.match.match.round, vs: res.match.match.next, out: res.match.match.out } : null,
       cats: cw ? { against: cw.against, median: cw.median, won: cw.won, lost: cw.lost, n: res.cats!.n } : null,
       place: me?.place ?? res.you.place,
       tied: !!me && seatsNow.filter((s) => s.place === me.place).length > 1,

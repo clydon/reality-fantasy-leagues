@@ -6,6 +6,7 @@
 //   roto  MLB's ten categories, roto (each category ranks everyone, points by rank, summed)
 //   bb    S6: NFL best ball (a 15-man snake draft, each week's best nine count, nothing to set), four games a week
 //   night S6: the game-night draft (the NFL's short game: three each, a snake, every one scores) on one game (--completed=0: to come)
+//   season S3: the NFL's Season league (lineups of nine, head to head by points each week, two to the playoffs), four games a week
 //
 //   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--out=<world.json>]
 //   node scripts/dev-test/sports-cats-world.js down [--out=<world.json>]
@@ -35,6 +36,9 @@ const GAMES = {
   // a week; and the game-night draft (the league's "short" game: three each, a snake, every one scores) on one game.
   bb: { league: "football/nfl", game: "bestBall", slate: 4, name: "Best Ball" },
   night: { league: "football/nfl", game: "short", events: 1, name: "A draft" },
+  // S3 (lane 6 part 47): the NFL's Season league (a 15-man draft, lineups of nine by position, head to head by points each week, two
+  // to the playoffs) on a slate of four games a week.
+  season: { league: "football/nfl", game: "season", slate: 4, name: "Season league" },
 };
 
 async function up() {

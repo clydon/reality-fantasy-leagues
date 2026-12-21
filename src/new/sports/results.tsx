@@ -190,6 +190,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
       winners: s.r.winners,
       held: (e) => res.heldOf(e),
       cats: s.r.cats,
+      match: s.r.match,
       squares: s.r.squares,
       bracket: s.r.bracket,
       week: s.r.h2h?.episode ?? null,
