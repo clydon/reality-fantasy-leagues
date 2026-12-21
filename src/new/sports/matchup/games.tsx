@@ -85,6 +85,10 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                   <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
                 </>
+              ) : x.kind === "other" ? (
+                // A game this one counts in that isn't a pick of a side (Squares, Pick a few, a draft): you're in it, its page says how
+                // you stand (the live test, 2026-12-20: "Squares · No pick" for someone holding 40 squares).
+                <span>You&rsquo;re in</span>
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}
