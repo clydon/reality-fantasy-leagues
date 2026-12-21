@@ -40,3 +40,17 @@ export function reachedAt(plays: Pick<Play, "at" | "final">[], m: number, start:
   }
   return last ?? start;
 }
+
+/** Where "Watch from the start" begins (lane 6 part 44): just before the first play, else, on a game begun whose provider has no
+ *  plays in yet, its own start (the court then says how it stands: part 41), never "That part of the game hasn't been played yet"
+ *  for a game that's on. Null before the start, or with neither. */
+export function startMoment(plays: Pick<Play, "at" | "final">[], started: boolean, startsAt: string | number | null | undefined): number | null {
+  for (const p of plays) {
+    if (p.final) continue;
+    const t = p.at ? Date.parse(p.at) : NaN;
+    if (Number.isFinite(t)) return t - 1000;
+  }
+  if (!started || startsAt == null) return null;
+  const s = typeof startsAt === "number" ? startsAt : Date.parse(startsAt);
+  return Number.isFinite(s) ? s : null;
+}

@@ -61,3 +61,20 @@ test("before the first play, the start (the week level); with neither, nothing a
 test("the final's correction is never a play reached", () => {
   assert.equal(reachedAt([{ at: "2026-12-21T12:00:10Z", final: true }], Date.parse("2026-12-21T13:00:00Z"), start), start);
 });
+
+const { startMoment } = jiti("../src/lib/sports/moment-read.ts");
+const kick = Date.parse("2026-12-21T18:00:00Z");
+
+test("Watch from the start: just before the first play", () => {
+  assert.equal(startMoment([{ at: "2026-12-21T18:01:00Z" }, { at: "2026-12-21T18:03:00Z" }], true, kick), Date.parse("2026-12-21T18:01:00Z") - 1000);
+});
+
+test("a game on with no plays in yet starts at its own start, never 'not played yet' (lane 6 part 44)", () => {
+  assert.equal(startMoment([], true, kick), kick);
+  assert.equal(startMoment([{ at: "2026-12-21T19:00:00Z", final: true }], true, new Date(kick).toISOString()), kick);
+});
+
+test("before the start, or with no start known: nothing to watch from", () => {
+  assert.equal(startMoment([], false, kick), null);
+  assert.equal(startMoment([], true, null), null);
+});
