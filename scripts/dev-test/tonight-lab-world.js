@@ -1,46 +1,81 @@
 // Dev-only: Tonight's three Survivor stages for its design lab (the Impeccable-only Tonight pass, 2026-12-21; src/new/dev/tonight-lab/),
-// each game-types-world.js's zt_nd couch (ZT Survivor 51's real cast, photos and show art) at a point in the season, its schedule set so
-// the night reads as the stage says:
-//   pre       results through Ep 5, everyone but sam caught up, Ep 6 on TONIGHT at 8 PM Eastern (moves due: the pre-watch evening)
-//   after     results through Ep 8, Ep 8 aired last night and alex has seen it, Ep 9 six days out (the middle, after an episode)
-//   complete  results through Ep 13, the finale aired four days ago, the winner crowned and alex has seen it (the show complete)
-// (pre-watch is tonight only while it's before 8 PM Eastern; run it the same day you shoot.)
+// each game-types-world.js's zt_nd couch playing Survivor 51 as it happened (real-season.js: the real cast, tribes, merge, boots, exits,
+// accepted events, titles, write-ups and Wednesday schedule), at the stage's real moment:
+//   pre       results through Ep 3, Wednesday 14 October 2026 at 4:58 PM Eastern: Ep 4 on tonight at 8 (alex hasn't seen it)
+//   after     results through Ep 8 (merged since Ep 7), Thursday 12 November at 7:30 PM: Ep 8 aired last night and alex has seen it
+//   complete  results through Ep 13, Sunday 20 December at 7:30 PM: the finale aired Wednesday, alex has seen it, Sharonda won
+//   below-deck  Below Deck 13 (nobody leaves), Tuesday 10 November at 7:30 PM: Ep 5 aired last night, the couch has seen it
+// casey only watches in every stage (on the couch, in no game, at the others' mark): shoot as --who=casey for a watcher's Tonight.
+// The moment goes in the clock file (.ui-atlas/ti/clock.json) that fake-clock.cjs moves the dev server's clock to; start the server
+// with it preloaded (below), and tonight-lab-shots.js sets the browser's from the same file.
 //
-//   node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete   (writes .ui-atlas/ti/world.json)
-//   node scripts/dev-test/tonight-lab-world.js down
+//   node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete [--source=restore_finale] [--fill=.ui-atlas/ti/s51-fill.json]
+//   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
+//   node scripts/dev-test/tonight-lab-world.js down     (the couch gone, the clock back to now)
 //
-// Then BASE=http://localhost:3032 node scripts/dev-test/tonight-lab-shots.js --stage=<stage>. Local database and zt rows only; one
-// world at a time on the zt_nd couch (each up takes the last down).
+// The season's research is read from --source, a local database holding Survivor 51's (the show's tables only: real-season.js), and
+// what it lacks from --fill (ignored; real show data is never committed: titles, the finale's exits, the couch's lines). Local
+// database and zt rows only; one world at a time on the zt_nd couch (each up takes the last down). Writes .ui-atlas/ti/world.json.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { Pool } = require("pg");
-const world = require("./game-types-world");
 
 const STAGES = {
-  // new-fixture puts the episode after the results three days out; `shift` days moves the whole schedule back (earlier) by that many.
-  pre: { opts: { state: "mid" }, shift: 3 },
-  after: { opts: { state: "mid", through: 8 }, shift: -3 },
-  complete: { opts: { state: "end" }, shift: 0 },
+  pre: { opts: { state: "mid", through: 3 }, at: "2026-10-14T16:58:00-04:00" },
+  after: { opts: { state: "mid", through: 8 }, at: "2026-11-12T19:30:00-05:00" },
+  complete: { opts: { state: "end" }, at: "2026-12-20T19:30:00-05:00" },
+  // Below Deck 13 (a show where nobody leaves), copied onto a zt show: Ep 5 aired Monday 9 November, the couch has seen it, Ep 6 next
+  // Monday. The Survivor couch underneath is at its own Ep 7 (aired the Wednesday before), so the clock is true to both.
+  "below-deck": { opts: { state: "mid", through: 7 }, at: "2026-11-10T19:30:00-05:00", copy: { show: "below-deck", season: 13, slug: "zt-nd-below-deck", name: "ZT Below Deck", seen: { alex: 5, riley: 5, jordan: 4, casey: 5 } } },
 };
+const CLOCK = path.join(".ui-atlas", "ti", "clock.json");
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+// The world is written on the stage's clock too (the fixture's waiver weeks and locks are set from now), so the clock moves first.
+fs.mkdirSync(path.dirname(CLOCK), { recursive: true });
+if (args[0] === "up") {
+  const s = STAGES[arg("stage", "pre")];
+  if (s) fs.writeFileSync(CLOCK, JSON.stringify({ at: s.at, set: Date.now() }));
+  process.env.GYS_CLOCK_FILE = CLOCK;
+  require("./fake-clock.cjs");
+}
+const { Pool } = require("pg");
+const world = require("./game-types-world");
+const real = require("./real-season");
 
 (async () => {
-  const args = process.argv.slice(2);
-  const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
   const DB = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
   const pool = new Pool({ connectionString: DB });
   try {
-    if (args[0] === "down") return void (await world.down(pool), console.log("[ti-world] down"));
+    if (args[0] === "down") {
+      await world.down(pool);
+      fs.rmSync(CLOCK, { force: true });
+      return void console.log("[ti-world] down; the clock is now");
+    }
     const stage = arg("stage", "pre");
     const s = STAGES[stage];
     if (!s) throw new Error(`--stage is one of ${Object.keys(STAGES).join(", ")}`);
-    const w = await world.up(pool, { ...s.opts, art: true });
-    await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - $2::int WHERE id = $1", [w.seasonId, s.shift]);
+    const season = await real.load({ source: arg("source", "restore_finale"), fill: arg("fill", path.join(".ui-atlas", "ti", "s51-fill.json")) });
+    const w = await world.up(pool, { ...s.opts, art: true, real: season });
+    // casey only watches (the user: Tonight must work for someone who plays nothing): on the couch, out of every game, where the others are.
+    const users = (await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\_nd\_%'`)).rows;
+    const uid = Object.fromEntries(users.map((u) => [u.username.slice(6), u.id]));
+    await pool.query("DELETE FROM league_memberships WHERE user_id = $1", [uid.casey]);
+    await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [w.couchId, uid.casey]);
+    await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [uid.casey, w.seasonId, w.through]);
+    let seasonId = w.seasonId;
+    if (s.copy) {
+      // The other show, as it happened, followed by the couch at its own marks (nobody plays it: everyone here only watches it).
+      const c = await real.copySeason(pool, { source: arg("source", "restore_finale"), ...s.copy, by: uid.alex });
+      await require("./fixture-art").borrow(pool, s.copy.slug, s.copy.show);
+      for (const [who, seen] of Object.entries(s.copy.seen))
+        await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3", [uid[who], c.seasonId, seen]);
+      seasonId = c.seasonId;
+    }
     const out = arg("out", path.join(".ui-atlas", "ti", "world.json"));
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, JSON.stringify({ ...w, stage }, null, 2));
-    console.log(`[ti-world] ${stage} up: results through Ep ${w.through}, schedule moved ${s.shift} days earlier; sign in as zt_nd_alex; ${out}`);
+    fs.writeFileSync(out, JSON.stringify({ ...w, survivorSeasonId: w.seasonId, seasonId, stage, at: s.at }, null, 2));
+    console.log(`[ti-world] ${stage} up: Survivor 51 through Ep ${w.through}, the clock at ${s.at}; sign in as zt_nd_alex; ${out}`);
   } finally {
     await pool.end();
   }

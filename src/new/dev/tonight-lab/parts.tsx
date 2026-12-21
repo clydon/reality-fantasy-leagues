@@ -118,7 +118,7 @@ export function WatchRow({ n, sub }: { n: number; sub: string }) {
       </span>
       <span className="min-w-0 flex-1">
         <b className="block type-row">Watch along</b>
-        <small className="block truncate type-small text-muted-foreground">{sub}</small>
+        <small className="block type-small text-muted-foreground">{sub}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -133,9 +133,8 @@ export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
     <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
       <span className="min-w-0 flex-1">
         <b className="block type-row">{won ? `You won ${won} of your ${lab.finals.length} games` : `Your ${lab.finals.length} games are final`}</b>
-        <small className="block truncate type-small text-muted-foreground">
-          {lab.finals.map((f) => `${f.place ? nth(f.place) : "–"} ${f.name}`).join(" · ")}
-        </small>
+        {/* Every game whole, never cut (the main session, 2026-12-21): the line wraps. */}
+        <small className="block type-small text-muted-foreground">{lab.finals.map((f) => `${f.place ? nth(f.place) : "–"} in ${f.name}`).join(" · ")}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>

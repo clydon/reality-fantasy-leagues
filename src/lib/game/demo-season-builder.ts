@@ -60,6 +60,8 @@ export interface DemoSeasonData {
   episodeCount: number;
   /** Real episode titles, index 0 = episode 1 (0030). Missing entries just show the number. */
   episodeTitles?: string[];
+  /** The episode the tribes merge in, when it's known (a fixture playing a real season); otherwise a plausible point is picked. */
+  mergeEpisode?: number;
   groups?: DemoGroup[];
   players: DemoPlayer[];
   castaways: DemoCastaway[];
@@ -93,6 +95,7 @@ const MERGED_TRIBE_KEY = "__merged";
 // invented bets/picks/events elsewhere in this file.
 function mergeEpisodeFor(data: DemoSeasonData): number | null {
   if (!data.groups || data.groups.length === 0) return null;
+  if (data.mergeEpisode != null) return data.mergeEpisode;
   return Math.max(2, Math.round(data.episodeCount * 0.45));
 }
 

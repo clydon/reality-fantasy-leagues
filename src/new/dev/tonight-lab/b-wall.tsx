@@ -7,7 +7,8 @@
 import { ChevronRight } from "lucide-react";
 import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
+import { countdown, first, nth, tribesOf, whereWords, winnersOf, type Lab, type LabCast } from "./data";
+import { RecapPager } from "./recap-pager";
 import { ArtField, Due, FinalsLine, GlassBar, Head, Name, Photo, Tag, WatchRow } from "./parts";
 
 export function WallDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
@@ -20,50 +21,62 @@ export function WallDirection({ show, lab, open }: { show: ShowData; lab: Lab; o
   for (const w of winnersOf(last)) for (const f of w.faces) news.set(f.name, [...(news.get(f.name) ?? []), { label: w.label === "Immunity" ? "Immune" : w.label, tone: w.label === "Immunity" ? "good" : "quiet" }]);
   const lastOut = new Set((last?.out ?? []).map((c) => c.name));
   const complete = lab.stage === "complete";
-  const line = complete
-    ? `Final · ${lab.cast.length} castaways · ${lab.show.total} episodes`
-    : `${lab.stillIn.length} still in · Episode ${lab.next?.n ?? ""} ${lab.stage === "pre" ? `tonight, ${night?.small ?? ""}` : night ? `${night.small}` : ""}`;
+  const where = whereWords(lab, now);
+  const anyGone = lab.cast.some((c) => c.left);
+  const line = complete ? `Final · ${lab.cast.length} ${show.words.people.toLowerCase()}` : anyGone ? `${lab.stillIn.length} still in` : `${lab.stillIn.length} ${show.words.people.toLowerCase()}`;
   return (
     <>
       <ArtField show={show} className="min-h-[196px] pb-4">
         <GlassBar />
         <div className="px-4 pt-8">
           <h1 className="type-title">{lab.show.name}</h1>
-          <p className="mt-2 type-row text-white/85">
+          <p className="mt-1.5 type-row text-white/85">
             Season {lab.show.season} · {line}
           </p>
+          {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
+          <p className="mt-4 type-row font-bold text-white">
+            {where.watched}
+            {where.next ? <span className="font-normal text-white/85"> · {where.next}</span> : null}
+          </p>
+          {where.when && <p className="type-small text-white/80">{where.when}</p>}
         </div>
       </ArtField>
       <div className="mt-1">
         <Due show={show} />
       </div>
-      {lab.stage === "pre" && lab.next && (
+      {lab.next && !complete && (
         <div className="px-4">
-          <WatchRow n={lab.next.n} sub="Opens at 8:00 PM · the couch's reactions in step with yours" />
+          <WatchRow n={lab.next.n} sub={night ? `Opens at ${night.small} · the couch's reactions in step with yours` : "Opens at airtime"} />
         </div>
       )}
-      {complete ? <FinalOrder lab={lab} open={open} seasonId={seasonId} /> : <Wall lab={lab} news={news} open={open} />}
+      {last && (
+        <section className="mt-6">
+          <Head className="px-4" aside={lab.seen.length > 1 ? `${lab.seen.length} episodes · swipe back` : undefined}>
+            Last time
+          </Head>
+          <RecapPager lab={lab} open={open} className="mt-3" />
+        </section>
+      )}
+      {complete ? <FinalOrder lab={lab} open={open} seasonId={seasonId} /> : <Wall lab={lab} news={news} open={open} people={show.words.people} />}
       {!complete && <Gone lab={lab} lastOut={lastOut} open={open} />}
       {last && !complete && <Scorers lab={lab} />}
-      {lab.next && lab.stage === "after" && (
-        <div className="mt-6 border-t border-border px-4 pt-2">
-          <WatchRow n={lab.next.n} sub={`Episode ${lab.next.n} · ${night?.small ?? ""}`} />
-        </div>
-      )}
     </>
   );
 }
 
 /** Everyone still in, under their tribe: a tribe's colour as the rule over its row and the edge along each photo's foot. */
-function Wall({ lab, news, open }: { lab: Lab; news: Map<string, { label: string; tone: "good" | "quiet" | "live" }[]>; open: (name: string) => void }) {
+function Wall({ lab, news, open, people }: { lab: Lab; news: Map<string, { label: string; tone: "good" | "quiet" | "live" }[]>; open: (name: string) => void; people: string }) {
   const tribes = tribesOf(lab.stillIn);
+  // A show with no groups (a crew) is one wall with no rule over it; a season nobody's left yet says who's on it, not who's left.
+  const grouped = tribes.some((t) => t.name !== "—");
+  const anyGone = lab.cast.some((c) => c.left);
   return (
-    <section className="mt-6 px-4" data-wall>
-      <Head aside={lab.last ? `After Episode ${lab.last.number}` : undefined}>{`${lab.stillIn.length} left`}</Head>
+    <section className="mt-7 px-4" data-wall>
+      <Head aside={lab.last ? `After Episode ${lab.last.number}` : undefined}>{anyGone ? `${lab.stillIn.length} left` : `The ${people.toLowerCase()}`}</Head>
       <div className="mt-3 flex flex-col gap-4">
         {tribes.map((t) => (
           <div key={t.name}>
-            <div className="flex items-center gap-2">
+            <div className={grouped ? "flex items-center gap-2" : "hidden"}>
               <i aria-hidden className="h-[3px] w-5 rounded-[1px]" style={{ background: t.colour ?? "var(--edge)" }} />
               <b className="type-caption text-row tracking-[0.06em]">{t.name}</b>
               <span className="type-small text-muted-foreground">{t.people.length}</span>
@@ -97,7 +110,7 @@ function Gone({ lab, lastOut, open }: { lab: Lab; lastOut: Set<string>; open: (n
   const [lit, rest] = [gone.filter((c) => lastOut.has(c.name)), gone.filter((c) => !lastOut.has(c.name))];
   return (
     <section className="mt-7 px-4">
-      <Head aside={`${gone.length} gone`}>Voted out</Head>
+      <Head aside={`${gone.length} gone`}>Gone</Head>
       {lit.map((c) => (
         <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press mt-3 flex w-full items-center gap-3 rounded-[3px] bg-plate p-2 pr-3 text-left shadow-plate">
           <Photo c={c} size={56} />

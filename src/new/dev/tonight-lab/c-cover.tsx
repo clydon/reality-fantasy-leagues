@@ -7,7 +7,8 @@
 import { Avatar, useNow } from "../../ui/bars";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, winnersOf, type Lab, type LabCast } from "./data";
+import { countdown, first, nth, whereWords, type Lab, type LabCast } from "./data";
+import { RecapPager } from "./recap-pager";
 import { ArtField, Due, FinalsLine, GlassBar, Photo, Tag, WatchRow } from "./parts";
 
 // The cover's one line of display type: past the scale's 48px title on purpose (a proposal; were it chosen, it becomes a named step).
@@ -18,7 +19,11 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
   const now = useNow(true);
   const night = lab.next?.at ? countdown(lab.next.at, now) : null;
   const last = lab.last;
-  const out = last?.out?.[0] ?? null;
+  const where = whereWords(lab, now);
+  // The cover after an episode is who left in it: one face, two side by side, or (nobody left: Below Deck, a quiet week) the episode
+  // itself, its headline over the show's art. The finale's finalists and winner never read as gone (the winner's cover is her own).
+  const outs = (last?.out ?? []).filter((c) => c.knocked);
+  const answer = [where.watched, where.next && where.when ? `${where.next} · ${where.when}` : where.next].filter(Boolean).join(" · ");
   return (
     <>
       {lab.stage === "pre" && lab.next ? (
@@ -35,15 +40,27 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
               <span className="type-caption text-headline-card leading-none">Tonight {night?.small}</span>
               <span className="type-score text-num-lead leading-none tabular-nums">{night?.big}</span>
             </div>
+            <p className="mt-3 type-row text-white/85">{where.watched}</p>
           </div>
         </ArtField>
       ) : lab.stage === "complete" && lab.winner ? (
-        <Portrait c={lab.winner} tag={<Tag tone="good">Sole Survivor</Tag>} name={lab.winner.name} line={`${lab.show.name} ${lab.show.season} · outlasted ${lab.cast.length - 1} · ${lab.show.total} episodes`} onOpen={() => open(lab.winner!.name)} />
-      ) : out ? (
-        <Portrait c={out} tag={<Tag tone="live">Out · Episode {last!.number}</Tag>} name={out.name} line={[out.method, out.place ? `finished ${nth(out.place)}` : null, lab.next ? `next: Episode ${lab.next.n} ${night?.small ?? ""}` : null].filter(Boolean).join(" · ")} onOpen={() => open(out.name)} />
+        <Portrait c={lab.winner} tag={<Tag tone="good">Sole Survivor</Tag>} name={lab.winner.name} line={`${lab.show.name} ${lab.show.season} · outlasted ${lab.cast.length - 1} · ${where.watched}`} onOpen={() => open(lab.winner!.name)} />
+      ) : outs.length === 1 ? (
+        <Portrait c={outs[0]} tag={<Tag tone="live">Out · Episode {last!.number}</Tag>} name={outs[0].name} line={answer} onOpen={() => open(outs[0].name)} />
+      ) : outs.length > 1 ? (
+        <Pair outs={outs} n={last!.number} line={answer} open={open} />
       ) : (
-        <ArtField show={show} className="min-h-[300px]">
+        <ArtField show={show} wash="low" className="flex min-h-[468px] flex-col" position="62% 25%">
           <GlassBar />
+          <div className="mt-auto px-4 pb-5">
+            <p className="type-caption text-row tracking-[0.06em] text-white/85">
+              {lab.show.name} · Episode {last?.number ?? ""}
+            </p>
+            <h1 className="type-title mt-2 [text-wrap:balance]" style={{ fontSize: 46, lineHeight: 0.92 }}>
+              {last?.headline ?? (last ? `Episode ${last.number}` : lab.show.name)}
+            </h1>
+            <p className="mt-3 type-row text-white/85">{answer}</p>
+          </div>
         </ArtField>
       )}
       <CouchLine show={show} lab={lab} />
@@ -55,29 +72,17 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
           <FinalsLine lab={lab} seasonId={seasonId} />
         </div>
       )}
-      <div className="mt-5 px-4">
-        {lab.stage === "pre" && out && (
-          <Line label={`Previously · Episode ${last!.number}`}>
-            <button type="button" onClick={() => open(out.name)} className="nd-press flex min-h-12 w-full items-center gap-3 text-left">
-              <Photo c={out} size={40} gone />
-              <span className="min-w-0 flex-1 type-row">
-                {out.name} <span className="font-normal text-muted-foreground">{out.method?.toLowerCase() ?? "out"}{out.place ? `, ${nth(out.place)}` : ""}</span>
-              </span>
-            </button>
-          </Line>
-        )}
-        {lab.stage !== "complete" && <AlsoLine lab={lab} />}
-        {lab.stage === "pre" && lab.next && (
-          <div className="border-t border-border">
-            <WatchRow n={lab.next.n} sub="Opens at 8:00 PM · the couch's reactions in step with yours" />
-          </div>
-        )}
-        {lab.stage === "after" && lab.next && (
-          <div className="border-t border-border">
-            <WatchRow n={lab.next.n} sub={`Next: Episode ${lab.next.n} · ${night?.small ?? ""}`} />
-          </div>
-        )}
-      </div>
+      {lab.next && lab.stage !== "complete" && (
+        <div className="mt-1 px-4">
+          <WatchRow n={lab.next.n} sub={night ? `Opens at ${night.small} · the couch's reactions in step with yours` : "Opens at airtime"} />
+        </div>
+      )}
+      {last && (
+        <section className="mt-6">
+          <h2 className="px-4 type-section">Previously</h2>
+          <RecapPager lab={lab} open={open} className="mt-3" />
+        </section>
+      )}
       <Ribbon lab={lab} open={open} />
     </>
   );
@@ -109,45 +114,33 @@ function Portrait({ c, tag, name, line, onOpen }: { c: LabCast | NonNullable<Non
   );
 }
 
-/** One quiet group: a label and what it holds, a hairline under. */
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
+/** Two or more who left the same night (a double boot): their faces side by side as the cover, the names stacked in the cover's type. */
+function Pair({ outs, n, line, open }: { outs: NonNullable<NonNullable<Lab["last"]>["out"]>; n: number; line: string; open: (name: string) => void }) {
   return (
-    <div className="border-b border-border pb-2">
-      <span className="type-label text-muted-foreground">{label}</span>
-      <div className="mt-1">{children}</div>
-    </div>
-  );
-}
-
-/** The rest of the episode in a line: who won immunity and reward, who scored most. */
-function AlsoLine({ lab }: { lab: Lab }) {
-  const last = lab.last;
-  if (!last) return null;
-  const ws = winnersOf(last).filter((w) => w.faces.length);
-  const top = last.scorers?.[0];
-  if (!ws.length && !top) return null;
-  return (
-    <div className="flex items-stretch gap-0 border-b border-border py-3 [&>*+*]:border-l [&>*+*]:border-border [&>*+*]:pl-3 [&>*]:pr-3">
-      {ws.map((w) => (
-        <span key={w.label} className="flex min-w-0 flex-1 items-center gap-2">
-          <Photo c={w.faces[0]} size={32} />
-          <span className="min-w-0">
-            <small className="block type-label text-muted-foreground">{w.label}</small>
-            <b className="block truncate text-detail font-semibold">{w.names.map(first).join(", ")}</b>
-          </span>
-        </span>
-      ))}
-      {top && (
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <Photo c={{ name: top.name, photo: top.photo, tribe: null }} size={32} />
-          <span className="min-w-0">
-            <small className="block type-label text-muted-foreground">Most points</small>
-            <b className="block truncate text-detail font-semibold">
-              {first(top.name)} <span className="type-num text-num-row">{top.points}</span>
-            </b>
-          </span>
-        </span>
-      )}
+    <div className="dark relative isolate overflow-hidden text-white">
+      <div className="absolute inset-0 -z-[2] grid" style={{ gridTemplateColumns: `repeat(${Math.min(outs.length, 3)}, 1fr)` }}>
+        {outs.slice(0, 3).map((c) => (
+          <button key={c.id} type="button" onClick={() => open(c.name)} aria-label={`${c.name}: open`} className="relative block overflow-hidden">
+            {c.photo && (
+              // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
+              <img src={c.photo} alt="" className="size-full object-cover object-[50%_20%]" />
+            )}
+          </button>
+        ))}
+      </div>
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-[1]" style={{ background: "linear-gradient(180deg, rgba(11,14,21,.35) 0%, rgba(11,14,21,0) 18%, rgba(11,14,21,0) 40%, rgba(11,14,21,.8) 68%, var(--background) 100%)" }} />
+      <GlassBar />
+      <div className="pointer-events-none px-4 pb-5 pt-[236px]">
+        <Tag tone="live">{`Out · Episode ${n} · ${outs.length} gone`}</Tag>
+        <h1 className="type-title mt-2.5" style={{ fontSize: outs.length > 2 ? 40 : 52, lineHeight: 0.9 }}>
+          {outs.map((c) => (
+            <span key={c.id} className="block">
+              {c.name}
+            </span>
+          ))}
+        </h1>
+        <p className="mt-2.5 type-row text-white/85">{line}</p>
+      </div>
     </div>
   );
 }
@@ -198,7 +191,7 @@ function CouchLine({ show, lab }: { show: ShowData; lab: Lab }) {
           </span>
         ))}
       </span>
-      <span className="min-w-0 truncate type-small text-muted-foreground">
+      <span className="min-w-0 type-small text-muted-foreground">
         {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
       </span>
     </div>

@@ -20,6 +20,7 @@ import { OwnPacePlates } from "../../show/pace-plate";
 import { Games } from "../../show/games";
 import { useNav } from "../../nav";
 import { useNow } from "../../ui/bars";
+import { useSeasonStats } from "../../data";
 import { paths } from "../../routes";
 import { labOf, type Lab, type Stage } from "./data";
 import { CouchDirection } from "./a-couch";
@@ -30,7 +31,7 @@ import { RundownDirection } from "./d-rundown";
 const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection } as const;
 type D = keyof typeof DIRECTIONS;
 
-export function TonightLab({ seasonId }: { seasonId: string }) {
+export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Record<number, string> }) {
   const params = useSearchParams();
   const d = (Object.keys(DIRECTIONS).includes(params.get("d") ?? "") ? params.get("d") : "A") as D;
   const tab = params.get("tab") === "games" ? "games" : "tonight";
@@ -38,7 +39,14 @@ export function TonightLab({ seasonId }: { seasonId: string }) {
   const show = useShow(seasonId);
   const drill = useGameDrill(show);
   const now = useNow(false);
-  const lab = useMemo(() => (show.header && show.known ? labOf(show, now, forced as Stage | null) : null), [show, now, forced]);
+  // Someone who only watches has no game's cast: the season's, at their mark (the Cast tab's read).
+  const watching = show.known && !(show.play ?? []).some((g) => g.cast?.length);
+  // The season's stats at your mark: a watcher's cast, and every episode's moments for the recap cards.
+  const stats = useSeasonStats(seasonId, show.couch?.id ?? null, null, show.known);
+  const lab = useMemo(
+    () => (show.header && show.known && (!watching || stats.data) ? labOf(show, now, forced as Stage | null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles }) : null),
+    [show, now, forced, watching, stats.data, titles]
+  );
   if (!show.header || !lab) return <div aria-busy className="h-[352px] animate-pulse bg-card" />;
   const Direction = DIRECTIONS[d];
   const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;

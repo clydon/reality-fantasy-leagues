@@ -10,14 +10,16 @@ import { useNow } from "../../ui/bars";
 import { useMe } from "../../session";
 import { Avatar } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, tribesOf, winnersOf, type Lab } from "./data";
-import { ArtField, Due, FinalsLine, GlassBar, OutPlate, Photo, Tag, WatchRow } from "./parts";
+import { countdown, first, nth, tribesOf, whereWords, type Lab } from "./data";
+import { ArtField, Due, FinalsLine, GlassBar, Photo, Tag, WatchRow } from "./parts";
+import { RecapPager } from "./recap-pager";
 
 export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;
   const now = useNow(true);
   const night = lab.next?.at ? countdown(lab.next.at, now) : null;
   const last = lab.last;
+  const where = whereWords(lab, now);
   const when = (at: number | null) => (at ? new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
   const segs: { key: string; time: string; title: string; live?: boolean; body: ReactNode }[] = [];
   const nowSeg = { key: "now", time: "Now", title: lab.stage === "complete" ? "The season is over" : "Before you watch", live: show.movesDue > 0, body: <Due show={show} /> };
@@ -28,7 +30,7 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
     body: (
       <>
         <WhoWatches show={show} />
-        <WatchRow n={lab.next.n} sub={lab.stage === "pre" ? `In ${night?.big} · a clock beside your TV, the couch in step` : "Opens at airtime"} />
+        <WatchRow n={lab.next.n} sub={night ? `Opens at ${night.small} · a clock beside your TV, the couch in step` : "Opens at airtime"} />
       </>
     ),
   };
@@ -36,12 +38,17 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
     key: "last",
     time: lab.stage === "after" ? "Last night" : lab.stage === "complete" ? "The finale" : "Previously",
     title: `Episode ${last.number}`,
-    body: <Episode lab={lab} open={open} />,
+    // The episode led by its write-up, earlier ones a swipe back (the pager spans the rail's column and the page's right edge).
+    body: <RecapPager lab={lab} open={open} className="-mx-4" />,
   };
-  const seasonSeg = { key: "season", time: lab.stage === "complete" ? `${lab.show.total} episodes` : `${lab.show.total - (lab.last?.number ?? 0)} to go`, title: "The season", body: <Season lab={lab} open={open} /> };
-  if (lab.stage === "pre") segs.push(nowSeg, ...(nextSeg ? [nextSeg] : []), ...(lastSeg ? [lastSeg] : []), seasonSeg);
+  // How much is left only when the season's length is known (a listing without it says what's been seen).
+  const known = !!show.header?.episodeCount;
+  const seasonSeg = { key: "season", time: lab.stage === "complete" ? `${lab.show.total} episodes` : known ? `${lab.show.total - (lab.last?.number ?? 0)} to go` : `${lab.seen.length} seen`, title: "The season", body: <Season lab={lab} open={open} people={show.words.people} /> };
+  // Now leads whenever something's yours to do; someone who only watches (nothing ever due) starts on the episodes.
+  const lead = show.movesDue > 0 || !lab.watcher ? [nowSeg] : [];
+  if (lab.stage === "pre") segs.push(...lead, ...(nextSeg ? [nextSeg] : []), ...(lastSeg ? [lastSeg] : []), seasonSeg);
   // Now always leads (the critique: an order that flips by stage is a rundown you relearn every week).
-  else if (lab.stage === "after") segs.push(nowSeg, ...(lastSeg ? [lastSeg] : []), ...(nextSeg ? [nextSeg] : []), seasonSeg);
+  else if (lab.stage === "after") segs.push(...lead, ...(lastSeg ? [lastSeg] : []), ...(nextSeg ? [nextSeg] : []), seasonSeg);
   else
     segs.push(
       { key: "winner", time: "The winner", title: lab.winner?.name ?? "The winner", body: <Winner lab={lab} open={open} /> },
@@ -55,9 +62,15 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
         <GlassBar />
         <div className="px-4 pt-6">
           <h1 className="type-title">{lab.show.name}</h1>
-          <p className="mt-1.5 type-row text-white/85">
-            Season {lab.show.season} · {lab.stage === "complete" ? "complete" : `${lab.stillIn.length} still in`}
-          </p>
+          <p className="mt-1.5 type-row text-white/85">Season {lab.show.season}</p>
+          {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
+          <p className="mt-4 type-row font-bold text-white">{where.watched}</p>
+          {where.next && (
+            <p className="type-row text-white/85">
+              {where.next}
+              {where.when ? ` · ${where.when}` : ""}
+            </p>
+          )}
         </div>
       </ArtField>
       <ol className="relative mt-2" data-rundown>
@@ -111,52 +124,11 @@ function WhoWatches({ show }: { show: ShowData }) {
   );
 }
 
-/** An episode in the rundown: who left (the Out plate), then immunity and reward, the night's best, one connected group. */
-function Episode({ lab, open }: { lab: Lab; open: (name: string) => void }) {
-  const e = lab.last!;
-  const ws = winnersOf(e).filter((w) => w.faces.length);
-  const best = e.scorers?.slice(0, 3) ?? [];
-  return (
-    <div className="flex flex-col gap-2.5">
-      {(e.out ?? []).filter((c) => c.place !== 1).map((c) => (
-        <OutPlate key={c.id} c={c} onOpen={() => open(c.name)} narrow />
-      ))}
-      {(ws.length > 0 || best.length > 0) && (
-        <dl className="overflow-hidden rounded-[4px] bg-card [&>*+*]:border-t [&>*+*]:border-border">
-          {ws.map((w) => (
-            <div key={w.label} className="flex min-h-12 items-center gap-3 px-3 py-1.5">
-              <dt className="w-[68px] flex-none type-label text-muted-foreground">{w.label}</dt>
-              <dd className="flex min-w-0 flex-1 items-center gap-2">
-                {w.faces.slice(0, 2).map((f) => (
-                  <Photo key={f.id} c={f} size={28} />
-                ))}
-                <span className="truncate type-row">{w.names.join(", ")}</span>
-              </dd>
-            </div>
-          ))}
-          {best.length > 0 && (
-            <div className="flex min-h-12 items-center gap-3 px-3 py-1.5">
-              <dt className="w-[68px] flex-none type-label text-muted-foreground">Top</dt>
-              <dd className="flex min-w-0 flex-1 items-center gap-3">
-                {best.slice(0, 2).map((x) => (
-                  <span key={x.name} className="flex min-w-0 items-center gap-1.5">
-                    <Photo c={{ name: x.name, photo: x.photo, tribe: null }} size={24} />
-                    <span className="truncate text-detail font-semibold">{first(x.name)}</span>
-                    <span className="type-num text-num-row">{x.points}</span>
-                  </span>
-                ))}
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-    </div>
-  );
-}
 
 /** The season at a glance: each tribe as a share of who's still in (one split bar, the tribes' colours), then the gone in order. */
-function Season({ lab, open }: { lab: Lab; open: (name: string) => void }) {
-  const tribes = tribesOf(lab.stillIn);
+function Season({ lab, open, people }: { lab: Lab; open: (name: string) => void; people: string }) {
+  // A show with no groups (a crew) is one band in the show's own word.
+  const tribes = tribesOf(lab.stillIn).map((t) => (t.name === "—" ? { ...t, name: people } : t));
   const gone = lab.cast.filter((c) => c.left && !c.won).sort((a, b) => (b.place ?? 0) - (a.place ?? 0));
   const total = lab.cast.length || 1;
   return (
@@ -176,7 +148,13 @@ function Season({ lab, open }: { lab: Lab; open: (name: string) => void }) {
               </span>
             ))}
             <span className="type-small text-muted-foreground">
-              Gone <span className="type-num text-num-row">{gone.length}</span> of {total}
+              {gone.length ? (
+                <>
+                  Gone <span className="type-num text-num-row">{gone.length}</span> of {total}
+                </>
+              ) : (
+                "Nobody's gone"
+              )}
             </span>
           </div>
         </>

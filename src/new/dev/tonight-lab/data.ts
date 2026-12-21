@@ -3,7 +3,7 @@
 // The Tonight lab's one read of a show (the Impeccable-only Tonight pass, 2026-12-21; docs/design-round/tonight-impeccable/): what each
 // direction draws, from the same reads Tonight has (useShow: the space, the episodes read, your games), nothing of its own. Dev only.
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import type { CastFace, GameView } from "../../data";
+import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
 
@@ -30,12 +30,36 @@ export interface Lab {
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
   finals: { leagueId: string; name: string; place: number | null; of: number; won: boolean }[];
+  /** You only watch here: no game of yours on the season (every direction must read whole without one). */
+  watcher: boolean;
+  /** The episode you've seen through (0 before the premiere). */
+  mark: number;
+  /** Seen episodes' titles from the listings (the lab's page reads them; only those up to your mark are kept). */
+  titles: Record<number, string>;
+  /** Each seen episode's moments, from the season's stats (what the results recorded, by the rulebook's names): the rarest first,
+   *  so a show with nobody leaving (Below Deck) still has its night's story. Never past your mark (the stats read stops there). */
+  moments: Record<number, { label: string; who: string[] }[]>;
 }
 
-const castOf = (play: GameView[] | null): LabCast[] => {
+const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
   // The game whose cast is the season's whole (every game's is; the longest list wins a game over a span).
   const g = (play ?? []).slice().sort((a, b) => (b.cast?.length ?? 0) - (a.cast?.length ?? 0))[0];
-  return (g?.cast ?? []).slice();
+  if (g?.cast?.length) return g.cast.slice();
+  // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), places from the order they went.
+  const all = stats ?? [];
+  const gone = all.filter((c) => c.out != null).sort((a, b) => (a.out ?? 0) - (b.out ?? 0) || Number(a.finish === "won") - Number(b.finish === "won"));
+  return all.map((c) => ({
+    id: c.name,
+    name: c.name,
+    photo: c.photo,
+    tribe: c.group ? { name: c.group, colour: tribes.get(c.group) ?? "#6b778f" } : null,
+    left: c.out != null,
+    won: c.finish === "won",
+    knocked: c.out != null && !c.finish,
+    out: c.out,
+    place: c.out != null ? all.length - gone.indexOf(c) : null,
+    points: null,
+  }));
 };
 
 export function stageOf(show: ShowData, now = Date.now()): Stage {
@@ -49,14 +73,19 @@ export function stageOf(show: ShowData, now = Date.now()): Stage {
   return seen ? "after" : "pre";
 }
 
-export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null): Lab {
+export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, extra: { stats?: CastStat[] | null; book?: SeasonStats | null; titles?: Record<number, string> } = {}): Lab {
   const h = show.header;
-  const total = h?.episodeCount ?? show.latestAired;
+  // A season whose length isn't listed (Below Deck 13) runs at least to the next episode.
+  const total = h?.episodeCount ?? Math.max(show.latestAired, show.upNext?.number ?? 0);
   const eps = show.episodes?.episodes ?? [];
   const seen = eps.filter((e) => e.status === "seen").sort((a, b) => a.number - b.number);
   const n = latestSeen(show);
   const last = (n && seen.find((e) => e.number === n)) || seen[seen.length - 1] || null;
-  const cast = castOf(show.play);
+  // A tribe's colour, from any face that carries it (a watcher's cast has the names only).
+  const tribes = new Map<string, string | null>();
+  for (const g of show.play ?? []) for (const c of g.cast ?? []) if (c.tribe) tribes.set(c.tribe.name, c.tribe.colour);
+  for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
+  const cast = castOf(show.play, extra.stats ?? null, tribes);
   const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
@@ -76,6 +105,52 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null): 
     winner,
     games,
     finals,
+    watcher: games.length === 0,
+    mark: n ?? 0,
+    titles: Object.fromEntries(Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))),
+    moments: momentsOf(extra.book ?? null, n ?? 0),
+  };
+}
+
+/** The night's moments by episode: each stat anyone had in it, who had it, the rarest first (immunity and reward are the episode's
+ *  own winners already, so they're left to them), up to four an episode. */
+function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
+  if (!book) return {};
+  const name = new Map(book.stats.map((s) => [s.key, s.name]));
+  const by = new Map<number, Map<string, string[]>>();
+  for (const c of book.cast)
+    for (const [ep, key] of c.events ?? []) {
+      if (ep > mark || key === "points" || !name.has(key) || /immunity|reward/i.test(name.get(key)!)) continue;
+      const m = by.get(ep) ?? new Map<string, string[]>();
+      const who = m.get(key) ?? [];
+      if (!who.includes(c.first)) who.push(c.first);
+      m.set(key, who);
+      by.set(ep, m);
+    }
+  return Object.fromEntries(
+    [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 4).map(([key, who]) => ({ label: name.get(key)!, who }))])
+  );
+}
+
+/** Names whole, never cut: up to `max`, then "and 4 more" (a list too long for its line says fewer). */
+export function names(list: string[], max = 2): string {
+  if (list.length <= max) return list.length === 2 ? `${list[0]} and ${list[1]}` : list.join(", ");
+  return `${list.slice(0, max).join(", ")} and ${list.length - max} more`;
+}
+
+/** "Wed, Nov 11": when an episode aired. */
+export const aired = (at: string | null | undefined) => (at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : null);
+
+/** The first answer (the user, 2026-12-21: "what episode you've watched/what's next"): where you are, and what's next and when. */
+export function whereWords(lab: Lab, now: number): { watched: string; next: string | null; when: string | null } {
+  const watched = lab.stage === "complete" ? `You've watched all ${lab.show.total}` : lab.mark ? `You've watched Episode ${lab.mark}` : "You haven't started";
+  if (!lab.next || lab.stage === "complete") return { watched, next: lab.stage === "complete" ? "The season is over" : null, when: null };
+  const t = lab.next.at ? countdown(lab.next.at, now) : null;
+  const tonight = lab.stage === "pre" && t && lab.next.at! - now < 30 * 3600_000;
+  return {
+    watched,
+    next: lab.next.live ? `Episode ${lab.next.n} is on now` : tonight ? `Episode ${lab.next.n} tonight` : `Next: Episode ${lab.next.n}`,
+    when: lab.next.live ? null : t ? (tonight ? `${t.small} · in ${t.big}` : `${t.small} · in ${t.big}`) : "Date to come",
   };
 }
 

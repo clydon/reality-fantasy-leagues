@@ -445,7 +445,7 @@ async function predictGames(pool, made, leagues, through, ended) {
   return out;
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false, through: at = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false, through: at = null, real = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
@@ -453,7 +453,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (at != null && (state !== "mid" || !(at >= 2 && at <= 11))) throw new Error("--through is the mid state's, 2 to 11");
   const through = at ?? THROUGH[state];
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
-  const made = await nf.up(pool, { art, episodes: 13, through, seen });
+  // `real` (real-season.js's load): the couch plays that season as it happened (new-fixture.js's `real`).
+  const made = await nf.up(pool, { art, episodes: 13, through, seen, real });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
   // W4 (lane 2): head to head, five of us (alex, riley, jordan, sam and a computer player, Ada): one sits out each week (a bye), the
   // top four in the playoffs at the season's end (Episodes 12 and 13). A Weekly Lineup made head to head as the engine writes it.
@@ -695,7 +696,9 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (state === "end" || state === "archived") {
     const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W3]);
     const s = rows[0].state;
-    for (const [who, first] of [["alex", "Linnea"], ["riley", "Sharonda"]]) {
+    // (On the real season, two of its last five: alex a finalist who lost, riley the winner.)
+    const calls = real ? [["alex", real.cast.find((c) => c.place === 2)?.name.split(" ")[0]], ["riley", real.cast.find((c) => c.place === 1)?.name.split(" ")[0]]] : [["alex", "Linnea"], ["riley", "Sharonda"]];
+    for (const [who, first] of calls) {
       const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
       const cid = s.castaways.find((c) => c.name.startsWith(`${first} `))?.id;
       if (pid && cid)
