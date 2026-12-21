@@ -283,6 +283,28 @@ test("who plays: a late joiner from their start, someone catching up once caught
   assert.equal(s.matchupSeats.fay, 3);
 });
 
+test("a seat joining by code is in the schedule from the join's own write (lane 6 part 51: every week read 'A bye')", () => {
+  // The maker alone when the game was made (its first write kept them), then three join by code before anything has results: each
+  // is kept on its join (join-league.ts settles the seats as every other write does), so the first episode pairs all four. Left
+  // unkept, a game whose answers live outside its state is never written again and the maker plays nobody all season.
+  const s = league(h2h([BOOT]), ["ann"]);
+  M.settleSeats(s);
+  assert.deepEqual(s.matchupSeats, { ann: 1 });
+  for (const id of ["bo", "cy", "di"]) {
+    s.players.push({ id, name: id, color: "#000" });
+    M.settleSeats(s);
+  }
+  assert.deepEqual(s.matchupSeats, { ann: 1, bo: 1, cy: 1, di: 1 });
+  results(s, 1, [0]);
+  const { v } = walked(s, said(s, "boot", 1, { ann: 0, bo: 1, cy: 0, di: 2 }));
+  const first = M.run(v).weeks[0].games;
+  assert.equal(first.length, 2, "two matchups, nobody on a bye");
+  assert.ok(first.every((g) => g.b !== null));
+  // The join's write is where it's kept.
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "src", "lib", "server", "join-league.ts"), "utf8");
+  assert.match(src, /MatchupLogic\.settleSeats\(state\);\s+await client\.query\("UPDATE leagues SET state/);
+});
+
 test("the playoffs on the answers' points; the game ending with its final; nothing after the season's finale plays", () => {
   // Episodes 1 to 4, the top two in the final at 4.
   const s = league(h2h([BOOT], { playoffs: { teams: 2 } }, { span: { from: 1, to: 4 } }));

@@ -36,6 +36,8 @@
 //                Chiefs (played), Eagles at Jets (on) and Cowboys at Giants (to come: alex's move)
 //   bank         with --bank (lane 6 part 49): the gallery's Betting pool (500 points a game to bet on the total, the margin, the top
 //                passer) on Bills at Chiefs (played), Eagles at Jets (on) and Cowboys at Giants (to come: alex's move)
+//   h2h          with --h2h (lane 6 part 51): the gallery's Head-to-head pick'em on the week's slate from this week on, the four in it,
+//                each with the same picks as the week's Pick'em (a week against one of the couch, the most right wins it)
 //   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
@@ -43,7 +45,7 @@
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--bank] [--late] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--bank] [--h2h] [--late] [--shown=alex,...]
 //        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
@@ -222,6 +224,7 @@ async function up(pool, o = {}) {
     return how === "home" ? home : how === "away" ? away : i % 2 ? home : away;
   };
   const ways = { alex: "home", riley: "away", jordan: "mixed", sam: "home" };
+  const weekPicks = {};
   // --phase (lane 6 part 11, BACKLOG 590's (d)): the week's other states. `before`: nothing of the week begun, alex with 3 picks left
   // ("Pick 3 more"); `over`: every game of the week final, the home side winning each, so each one's right is how many of the first
   // games they picked home, counted from the week's size (lane 6 part 30: the week's linked games are fewer than they were, and a
@@ -236,6 +239,43 @@ async function up(pool, o = {}) {
     );
     if (phase === "before" && who === "alex") for (const g of open.slice(-3)) delete picks[g.id];
     await w.pick(who, picks);
+    weekPicks[who] = picks;
+  }
+
+  // --h2h (lane 6 part 51, the head-to-head module's pick'em): the gallery's Head-to-head pick'em (start-gallery sports.json
+  // sp-h2h-pickem: a pick for every game each week, each week against one of the couch, whoever gets more right wins it) through Start
+  // a game's spec route on the week's slate from this week on, as the gallery starts it; riley, jordan and sam join, and everyone makes
+  // the week's Pick'em picks on it too (so its matchups read what the Pick'em's table reads), all before kickoff.
+  if (o.h2h) {
+    const { sportSpec } = require("../../src/lib/game/start-gallery/sports.js");
+    const gallery = JSON.parse(fs.readFileSync(path.join(__dirname, "../../src/lib/game/start-gallery/sports.json"), "utf8"));
+    const { rows: sp } = await pool.query("SELECT settings FROM leagues WHERE id = $1", [w.game.leagueId]);
+    const from = sp[0]?.settings?.span?.from ?? sp[0]?.settings?.startEpisode ?? sp[0]?.settings?.episode ?? null;
+    const spec = sportSpec(gallery.bases.find((b) => b.id === "sp-h2h-pickem"), "football/nfl", { from, to: null });
+    const r = await (await w.call("alex")).call("POST", `/api/seasons/${w.game.seasonId}/start?couch=${w.couch}`, {
+      spec,
+      name: "Head-to-head pick'em",
+      tell: false,
+      another: true,
+      made: { how: "gallery", base: "sp-h2h-pickem" },
+    });
+    if (r.status !== 200) notes.push(`h2h didn't start (from ${from}): ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    else {
+      const { leagueId } = r.body;
+      games.h2h = { leagueId, seasonId: w.game.seasonId, name: "Head-to-head pick'em" };
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
+      for (const who of ["riley", "jordan", "sam"]) {
+        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        if (j.status !== 200) notes.push(`${who} didn't join h2h: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
+      }
+      const url = `/api/seasons/${w.game.seasonId}/answers?league=${leagueId}`;
+      for (const [who, picks] of Object.entries(weekPicks)) {
+        const me = await w.call(who);
+        const q = ((await me.call("GET", url)).body.questions ?? []).find((x) => x.each === "game");
+        const a = q && (await me.call("POST", url, { answers: { [q.id]: picks } }));
+        if (!q || a.status !== 200) notes.push(`${who}'s h2h picks: ${q ? `${a.status} ${JSON.stringify(a.body).slice(0, 200)}` : "no question"}`);
+      }
+    }
   }
 
   // --squares (lane 6 part 14, S5): Squares on three of the couch's games, alex's start through Start a game's route (football's
@@ -759,7 +799,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {
