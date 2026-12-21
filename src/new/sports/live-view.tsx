@@ -31,6 +31,7 @@ import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, s
 import { FootballLog } from "./play-log";
 import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
+import { espn } from "@/lib/sports/direct";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
@@ -120,7 +121,8 @@ export function SportLiveForEpisode({ seasonId, episode, onClose }: { seasonId: 
   return <SportLive key={`${g.league}:${g.event}`} league={g.league} event={g.event} onClose={onClose} />;
 }
 
-/** The game on the phone: ESPN's summary through our proxy (live-proxy.ts), asked every 15 s while the screen's visible. */
+/** The game on the phone: ESPN's summary through our proxy (live-proxy.ts), asked every 15 s while the screen's visible; from ESPN
+ *  itself while it refuses the server (direct.ts). */
 export function useLiveGame(league: string, event: string): LiveGame | null {
   // A small store over the poller: each answer moves its version, and the view draws again.
   const [hub] = useState(() => {
@@ -129,7 +131,7 @@ export function useLiveGame(league: string, event: string): LiveGame | null {
     const sport = sportOf(league);
     const game =
       sport instanceof TeamSport
-        ? new LiveGame({ sport, league, event, visible: () => document.visibilityState === "visible", onChange: () => (version++, listeners.forEach((l) => l())) })
+        ? new LiveGame({ sport, league, event, fetch: espn.live, visible: () => document.visibilityState === "visible", onChange: () => (version++, listeners.forEach((l) => l())) })
         : null;
     return {
       game,
