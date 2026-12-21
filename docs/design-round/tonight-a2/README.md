@@ -8,6 +8,9 @@ top bar needs to be able to handle multi boots". Then, relayed by the main sessi
 swipable ... showing the air date ... For Shows without eliminations we should figure out something else to fill that box", and "we
 can show a couple just for context of where other couch members are ... swipe to see who was voted out episode 1".
 
+The story: https://claude.ai/artifact/EDjzCVUNCah5L4cXdVSPaa ("Tonight · A 2.0", private): every situation's clip and stills, the
+Games tab, the check's scores, what changed from A, and what's left open.
+
 ## The method
 
 Intent (`spec.md`: the job, the rank order, seven situations, the drill-downs, what's left out) → Perception-First Design solve
