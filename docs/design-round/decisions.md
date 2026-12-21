@@ -4665,6 +4665,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 45: roto at your moment, a categories season's final week
+
+The grid's thin categories views (story https://claude.ai/artifact/7P9KPbjrj8FNZiYKCMqUYX). Impeccable shape on the final week's line (one
+line under the week so far, the door's own pattern "Final week: <b>…</b>", no new component); clarify on its words.
+- **Roto reads at your moment behind live**, as head to head does (part 43): the chip and door move as plays reach you. A seat whose
+  mark is further back is held at its mark, never read at a week ahead.
+- **The final state says what must happen for you to win** (head to head by categories, no playoffs): the fewest of this week's
+  categories that finish you 1st whatever anyone else does ("Take 3 of 9 and you win the season"; "all 9" when it's every one); when
+  no count of yours settles it but 1st is still possible, who must slip ("You can still win it if Cy slips"); "You've won the
+  season, whatever happens"; "1st is out of reach". A record's worth its wins and half its ties; the guarantee assumes your opponent
+  takes every category you don't. Said in the door only; the chip keeps the place, the row the week so far.
+- **The last week is the game's end** (its span's, else the season's known last), never the latest week listed.
+- **Letters:** categories' door at the final B (frames p45-cats-final-after). Roto's behind-live frames recorded under mid (already B).
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,070 pass, 1 skip (0 fail; one new case);
+scoring-shapes --diff --ref=58d84b4c every read the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 44: the week's Pick'em on the watch along, the bell before the locks, Pick a few's door
 
 The grid's thin views on the big 4, most-played first (story https://claude.ai/artifact/SUaXphe8NiTq7npXrMgb82). Impeccable clarify on the words
