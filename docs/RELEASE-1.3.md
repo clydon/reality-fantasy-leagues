@@ -74,3 +74,7 @@ check-holder-moment ran on the first slice only. The animals slice changes which
 data written while 1.3 ran:
 - faces picked while it ran are `animal:<name>`, which 1.2's code doesn't know. 1.2 draws those people the face their id makes, as it
   does for any choice outside its bunch. Its picker would offer the Open Peeps again.
+
+## Added by the main session: Home's hero during a live game week
+
+Lane 7's 1f96e20d, applied here: a sport's week takes its first game's start as its air time, so once a Thursday game's slot ended, Home's Up next said "All set for Wk N" and named the next week while that week's Sunday game was live. The schedule now reads which weeks have a game in progress (schedule.ts onNow): Up next shows that week as on now, with no "All set". Home's hero and the show page's header use it; reminders, the desk and the watch along are unchanged. Unit cases: tests/on-now.test.js. Checks on the cut: tsc 0; the suite 3,400 of 3,402 pass, 0 fail, 2 skipped (one earlier run had one timing failure that didn't repeat: cards.test.js's known flake).
