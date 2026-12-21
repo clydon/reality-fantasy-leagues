@@ -721,8 +721,8 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
-  **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, the batch's commit and
-  the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
+  **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
+  batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
   notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'
   words, the reveal's unit), the after frames on every state (.ui-atlas/stories/game-types/l5-after/), the check (critique 26/40 with
   its detector, PFD 64/100, a cold read) and one batch, the catalog's letters and FRAMES (`game-types-grid.js check` clean), the grid
