@@ -159,10 +159,10 @@ const STEPS = {
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
     go: async (p) => {
-      await goto(p, show);
-      const board = p.locator("[data-game-board]").first();
+      // Your games' (or the couch's) cards, on the Games tab since Tonight A 2.0's part 3.
+      await goto(p, `${show}/games`);
+      const board = p.locator("[data-games-season], [data-games-couch]").first();
       if (!(await board.count())) return "none";
-      // Under the sticky "You last watched" bar (about 84px), with the group's label above the first card.
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
@@ -170,7 +170,7 @@ const STEPS = {
   },
   "open-W1": {
     go: async (p) => {
-      await goto(p, show);
+      await goto(p, `${show}/games`);
       const card = p.locator(`[data-glance-row="${league("W1")}"]`).first();
       if (await card.count()) {
         await card.scrollIntoViewIfNeeded();

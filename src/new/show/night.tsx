@@ -394,9 +394,11 @@ type RowProps = {
   second: ReactNode;
   right: ReactNode;
   children?: ReactNode;
+  /** Its name and line whole, wrapping (a show's Games tab), never cut. */
+  whole?: boolean;
 };
 
-function Row({ attach, data, open, opens, onToggle, name, dot, length, second, right, children }: RowProps) {
+function Row({ attach, data, open, opens, onToggle, name, dot, length, second, right, children, whole = false }: RowProps) {
   return (
     <div ref={attach} {...data} data-night-open={open ? "open" : "closed"} className="border-t border-border first:border-t-0">
       <button type="button" data-night-toggle onClick={onToggle} disabled={!opens} aria-expanded={opens ? open : undefined} className="nd-press flex min-h-16 w-full items-center gap-3 py-2 text-left disabled:cursor-default">
@@ -404,7 +406,7 @@ function Row({ attach, data, open, opens, onToggle, name, dot, length, second, r
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="flex min-w-0 max-w-full items-center gap-2">
               <i className="size-2 flex-none rounded-full" style={{ background: dot }} aria-hidden />
-              <b className="type-head min-w-0 truncate" data-night-name>
+              <b className={`type-head min-w-0 ${whole ? "" : "truncate"}`} data-night-name>
                 {name}
               </b>
             </span>
@@ -593,8 +595,10 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
   // (The faces say who else: "You won" beside three faces is a shared win, and the second line says T1.)
   const words = a.nobody ? "Nobody scored" : a.level ? `All ${a.players} level` : a.winners.some((w) => w.you) ? "You won" : names.length === 1 ? `${names[0]} won` : names.length === 2 ? `${names[0]} and ${names[1]} won` : `${names.length} tied for 1st`;
   const name = quickName(a.kind);
+  const whole = show.header?.show.kind !== "sport";
   return (
     <Row
+      whole={whole}
       data={{ "data-night-quick": a.leagueId }}
       open={open}
       opens={opens}
@@ -602,7 +606,7 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
       name={name}
       dot={gameInk(a.gameName)}
       second={
-        <small className="min-w-0 truncate text-detail text-muted-foreground">
+        <small className={`min-w-0 text-detail text-muted-foreground ${whole ? "" : "truncate"}`}>
           {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "point" : "points"}` : a.you ? `${a.players} played` : "You didn't play"}
         </small>
       }

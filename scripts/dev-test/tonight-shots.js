@@ -40,7 +40,8 @@ const S = w.live.seasonId;
     await p.goto(`${BASE}/show/${S}`, { waitUntil: "load" });
     await p.waitForTimeout(6000);
     await hide();
-    const section = await first(["[data-game-board]", '[data-night-group="longer"]', "[data-your-night]", "[data-couch-games]"]);
+    // (A sport's: a show's nights are its Games tab's cards since Tonight A 2.0's part 3, shot below.)
+    const section = await first(['[data-night-group="longer"]', "[data-your-night]", "[data-couch-games]"]);
     if (section) {
       await section.scrollIntoViewIfNeeded();
       await p.evaluate(() => window.scrollBy(0, -80));
@@ -83,6 +84,14 @@ const S = w.live.seasonId;
       await p.waitForTimeout(600);
     }
     await shot("games");
+    const night = await first(["[data-game-card] [data-board-toggle]"]);
+    if (night) {
+      await night.click();
+      await p.waitForTimeout(1200);
+      await shot("games-open");
+      await night.click();
+      await p.waitForTimeout(400);
+    }
     await p.evaluate(() => window.scrollBy(0, 640));
     await p.waitForTimeout(500);
     await shot("games-more");

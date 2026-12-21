@@ -25,7 +25,7 @@ import { AgainLine, ArchivePage, askOf, LaunchRow, People, QuickRow, RecordRowDo
 import type { YourMove } from "./your-move";
 
 // A show's Games tab (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md, "The tab's order"): your games, one card
-// each (board.tsx GameCard; a one-episode game for the next episode, its row in a card), then last episode's one-episode games, the
+// each (board.tsx GameCard; a one-episode game for the next episode, its row in a card), then the games that ended with the last one, the
 // couch's to join, Start a game, each episode's extras, your finished games. Someone who only watches: the couch's games where yours
 // would be. A sport's tab is whats-on.tsx WhatsOn, as it was.
 
@@ -124,6 +124,8 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const { shown, folded } = foldGames(yours, (x) => dueOf(x.g) || x.id === asked.game, all);
   // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
+  const held = yours.filter((x) => !x.over && !x.archived && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
+  const revealFirst = held.length ? Math.min(...held) : null;
   const stage = seen === null ? null : (show.episodes?.episodes.find((e) => e.number === seen)?.stage ?? null);
   const behind = seen !== null && seen < show.latestAired;
   // Early results (the final ones land at noon the next day), or held at your mark: said once, beside the count.
@@ -132,8 +134,9 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
     <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get((show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0]?.leagueId ?? g.leagueId)} draft={draftOf(g)} open={open} startOpen={asked.game === g.leagueId && asked.ep !== null} />
   );
 
-  // ---- last episode's one-episode games ----
-  const results = (page0?.games ?? []).filter((a) => a.from === a.to && a.ended === seen && !!a.you);
+  // ---- what ended with the last episode ----
+  // Every game that ended with it and has no card above (a short game leaves the running read once it's over).
+  const results = (page0?.games ?? []).filter((a) => a.ended === seen && !!a.you && !yours.some((x) => x.id === a.leagueId));
   const newest = page0?.games.length ? Math.max(...page0.games.map((g) => g.ended)) : null;
   const last = newest === null ? [] : (page0?.games ?? []).filter((g) => g.ended === newest && g.from === g.to);
 
@@ -145,7 +148,13 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const next = (show.seenThrough ?? show.latestAired) + 1;
   const quickTo = openTo.filter((j) => !!j.span && j.span.from === j.span.to && j.span.from >= next && j.span.from <= Math.max(next, airing)).sort((a, b) => a.span!.from - b.span!.from);
   const longTo = openTo.filter((j) => !(j.span && j.span.from === j.span.to));
-  const views = (others.data?.games ?? []).filter((v) => !v.stageOf && !oneGame(v));
+  const views = orderGames(
+    (others.data?.games ?? [])
+      .filter((v) => !v.stageOf && !oneGame(v))
+      .map((g) => ({ id: g.leagueId, g, archived: !!g.archived, over: g.over, quick: false, waits: false, started: g.from !== null && g.from <= airing, from: g.from, end: g.to ?? episodesOf(show) })),
+    // (What you could still join first: nobody here finished anything.)
+    null
+  ).map((x) => x.g);
   // Someone who plays none sees every one of the couch's; someone who plays, the ones they could join.
   const theirs = playing ? views.filter((v) => longTo.some((j) => j.leagueId === v.leagueId)) : views;
   // One the couch's read doesn't have yet keeps its plain row.
@@ -179,7 +188,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         {quickTo.map((j) => joinRow(j, true))}
         {couchShown.shown.map((v) => {
           const j = joinOf.get(v.leagueId);
-          return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher open={open} join={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoinSheet} /> : null} startOpen={asked.game === v.leagueId && asked.ep !== null} />;
+          return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher open={open} among={others.data?.games ?? null} join={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoinSheet} /> : null} startOpen={asked.game === v.leagueId && asked.ep !== null} />;
         })}
         {plain.map((j) => joinRow(j, false))}
         {couchShown.folded.length > 0 && <MoreRow n={couchShown.folded.length} names={couchShown.folded.map((v) => v.name)} data={{ "data-games-couch-fold": couchShown.folded.length }} onClick={() => setAllCouch(true)} />}
@@ -191,6 +200,8 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
     <div data-whats-on="show">
       {yours.length > 0 && (
         <Block title="Your games" aside={aside(yours.length)}>
+          {/* Behind, or at your own pace: no card asks for a move until the next results are seen, so it's said once. */}
+          {revealFirst !== null && <p className="type-small -mt-1 mb-3 text-muted-foreground">{`Your next moves open once you reveal ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}</p>}
           <div data-games-season className="flex flex-col gap-2.5">
             {shown.map((x) =>
               x.quick ? (
@@ -209,7 +220,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         <section className="mt-5 px-4" data-night-results={seen ?? undefined}>
           {results.length > 0 && (
             <>
-              <h3 className="type-label pb-1.5 text-muted-foreground">{`${epName(show.words, seen!, "short")}'s one-episode games`}</h3>
+              <h3 className="type-label pb-1.5 text-muted-foreground">{`Ended with ${epName(show.words, seen!, "short")}`}</h3>
               <QuickResults quick={results} show={show} n={seen!} open={open} />
             </>
           )}

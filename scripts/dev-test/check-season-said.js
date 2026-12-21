@@ -58,14 +58,16 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     ok(!over.length, `${name}: nothing past the card's edge`, over.join(" | "));
     await box.screenshot({ path: path.join(OUT, `${name}-${WIDTH}${SETTLED ? "-settled" : ""}.png`) });
   };
-  await page.goto(`${BASE}/show/${w.live.seasonId}`);
+  await page.goto(`${BASE}/show/${w.live.seasonId}/games`);
+  await page.locator("[data-games-season]").waitFor({ timeout: 90000 }).catch(() => {});
+  if (await page.locator("[data-games-fold]").count()) await page.locator("[data-games-fold]").click();
   const row = page.locator(`[data-glance-row="${league}"]`);
   await row.waitFor({ timeout: 90000 }).catch(() => {});
   if (await row.count()) {
     await row.locator("[data-board-toggle]").click();
     await page.locator("[data-said]").first().waitFor({ timeout: 60000 });
     await look(row, "tonight");
-  } else ok(false, "Tonight has the game's row", (await page.locator("body").innerText()).slice(0, 400));
+  } else ok(false, "Games has the game's card", (await page.locator("body").innerText()).slice(0, 400));
   await page.goto(`${BASE}/show/${w.live.seasonId}/game/${league}?tab=answers`);
   await page.locator("[data-said]").first().waitFor({ timeout: 60000 });
   await look(page.locator("[data-results]").first(), "answers");

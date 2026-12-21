@@ -19,6 +19,7 @@
 //
 //   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --stage=after [--who=alex] [--reduce] [--no-clip] [--out=.ui-atlas/ti/a2]
 //   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --route [--who=casey] [--show=<seasonId>] [--name=<label>] [--only=games|tonight]
+//     another fixture's world: [--world=<json with seasonId>] [--prefix=zt_dr_]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -59,7 +60,7 @@ const PROBE = () => {
 // The motion recorder (watch) only for a clip: it stalls an animation a tap starts, so a still's opened list would sit at its first frame.
 async function phone({ video, motion }) {
   const asked = Date.now();
-  const b = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: W, height: H, motion, watch: !!video, keep: true, ...(video ? { video } : {}) });
+  const b = await open({ user: `${arg("prefix", "zt_nd_")}${WHO}`, pass: "zt-pass-12345", width: W, height: H, motion, watch: !!video, keep: true, ...(video ? { video } : {}) });
   // The video starts with the page: its first document's time origin, read before the page's clock is moved to the stage's.
   const origin = await b.page.evaluate(() => performance.timeOrigin).catch(() => 0);
   b.origin = origin > asked - 60_000 && origin <= Date.now() ? origin : asked;
@@ -232,6 +233,8 @@ async function route() {
       });
       console.log(`[a2-film] ${NAME} games ${W}x${h}:`, JSON.stringify(cards));
     }
+    // The fold opened: every game's card.
+    for (const f of await page.locator("[data-games-fold], [data-games-couch-fold]").all()) await f.click();
     await whole("route-games-whole");
     const nights = page.locator("[data-card-night]:not([disabled]), [data-board-toggle]:not([disabled])");
     for (let i = 0; i < (await nights.count()); i++) await nights.nth(i).click();
@@ -239,8 +242,11 @@ async function route() {
       await page.waitForTimeout(900);
       await whole("route-games-open");
     }
-    await go(lab("look=settled&tab=games"), "[data-lab]", H);
-    await shot("lab-games");
+    // (The lab needs its own world: another fixture's has no frame beside it.)
+    if (!arg("world", null)) {
+      await go(lab("look=settled&tab=games"), "[data-lab]", H);
+      await shot("lab-games");
+    }
   };
   // What the first view holds: each part's top and bottom against the tab bar's top.
   const holds = () =>

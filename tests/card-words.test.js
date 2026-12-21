@@ -64,6 +64,14 @@ test("a pool's night names the pick; lives and lines in words", () => {
   assert.equal(said(W.nightWords(last({ words: "−1 life", best: null, unit: "" }), { kind: "lives" })), "lost 1 life");
   assert.equal(said(W.nightWords(last({ words: "No lives lost", best: null, unit: "" }), { kind: "lives" })), "no lives lost");
   assert.equal(said(W.nightWords(last({ words: "+1 line", best: null, unit: "" }), { kind: "lines" })), "+1 line");
+  // A bingo game's table carries no week: its square says the lines.
+  assert.equal(said(W.nightWords(last({ words: "No lines", best: null, unit: "" }), { kind: "lines", lines: 6 })), "+6 lines");
+  assert.equal(said(W.nightWords(last({ words: "No lines", best: null, unit: "" }), { kind: "lines", lines: 0 })), "no lines");
+});
+
+test("a market's night is money, and nothing moved is said", () => {
+  assert.equal(said(W.nightWords(last({ words: "−4", unit: "", best: { name: "Riley", value: "+16" } }), { kind: "points", money: true })), "−$4 · best: Riley +$16");
+  assert.equal(said(W.nightWords(last({ words: "0", unit: "", best: null }), { kind: "points" })), "no change");
 });
 
 const cast = ["Jelly", "Sharonda", "Danny", "Jenna", "Eric", "Mike", "Devin", "Thien"].map((name, i) => ({ id: `c${i}`, name, left: false, out: null }));
@@ -101,6 +109,15 @@ test("a set lineup says who starts; a due move uses the strip's words", () => {
   assert.deepEqual([due.due, due.set], [true, false]);
 });
 
+test("at your own pace a move waits until you start watching, never a clock; a lineup too few can fill says so", () => {
+  const pick = mv({ kind: "pick", title: "Pick a survivor for Ep 9", line: "Locks Tue 3:34 PM", faces: [], due: true, action: "Pick", go: { tab: "pool" } });
+  assert.equal(moves([pick], now({ state: "due", title: "Pick who stays" }), { own: true })[0].line, "Until you start watching");
+  assert.equal(moves([pick], now({ state: "due", title: "Pick who stays" }))[0].line, "Locks Tue 3:34 PM");
+  assert.equal(moves([mv()], now(), { own: true })[0].line, "Change it until you start watching");
+  const [thin] = moves([mv({ faces: ["c4"] })], now({ state: "set", title: "1 of 3 starting", thin: { still: 1, of: 5 }, editor: "lineup" }));
+  assert.deepEqual([thin.title, thin.line, thin.set], ["1 of 3 starting", "Only 1 of your 5 is still in", false]);
+});
+
 test("what's due leads, then an add/drop window beside the week's own move; a later window only alone", () => {
   const swap = mv({ kind: "swaps", title: "Optional add/drops open", action: "Add/drop", faces: ["c0"], go: { href: "/w" } });
   const later = mv({ kind: "swaps", title: "Add/drops open after Ep 10", action: "How", faces: ["c0"], go: { href: "/w" } });
@@ -114,10 +131,12 @@ test("what's due leads, then an add/drop window beside the week's own move; a la
   assert.deepEqual(moves([]), []);
 });
 
-test("results to reveal first are said, never a second Reveal button", () => {
-  const [m] = moves([mv({ title: "Reveal Ep 7 first", line: "Who went home decides who you can start", action: "Open", faces: [] })]);
-  assert.equal(m.title, "Reveal Ep 7 first");
-  assert.deepEqual([m.action, m.set, m.due], [null, false, false]);
+test("results to reveal first are said once for the list, never on a card", () => {
+  const first = mv({ title: "Reveal Ep 7 first", line: "Who went home decides who you can start", action: "Open", faces: [] });
+  assert.deepEqual(moves([first]), []);
+  assert.deepEqual(moves([first], now({ state: "locked", title: "Lineup locked", editor: "lineup" })), []);
+  const later = mv({ kind: "swaps", title: "Add/drops open after Ep 9", action: "How", go: { href: "/w" } });
+  assert.deepEqual(moves([first, later]).map((m) => m.title), ["Add/drops open after Ep 9"]);
 });
 
 test("a sheet of questions and a card come from the glance; one answer is named", () => {
@@ -126,6 +145,8 @@ test("a sheet of questions and a card come from the glance; one answer is named"
   const [set] = moves([], now({ state: "set", title: "Answered", editor: "answers" }), { said: "Danny Kilby" });
   assert.deepEqual([set.title, set.action, set.set], ["Your answer: Danny Kilby", "Change", true]);
   assert.equal(moves([], now({ state: "due", title: "Tick your card", editor: "tick" }))[0].action, "Open");
+  // A card is ticked as it airs: its airtime is no lock.
+  assert.equal(moves([], now({ state: "due", title: "Tick your card", sub: "Tick a square when it happens", editor: "tick" }), { until: "Locks Wed 8 PM" })[0].line, "Tick a square when it happens");
 });
 
 const pace = (p, over = {}) => ({ archived: false, yourRole: "player", catchUp: { week: 4, latest: 8 }, pace: { others: [], last: 13, team: null, draft: null, gather: null, ...p }, ...over });

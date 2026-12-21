@@ -1,6 +1,6 @@
 import type { GameView } from "../data";
 import type { GLine, LastM, NowM } from "@/lib/game/glance";
-import { firstName, num, plural } from "@/lib/game/glance";
+import { firstName, num, plural, signed } from "@/lib/game/glance";
 import { amountOf, andList, matchLastWords, type LeadIn } from "@/lib/game/modules";
 import type { YourMove } from "./your-move";
 
@@ -64,7 +64,7 @@ export interface NightWords {
 
 /** Your last episode in a game, from its glance (glance.ts LastM): the unit in whole words (never "pts"), a head-to-head's result said
  *  with whom ("tied Sam, 4.5 each": never "T +4.5 to +4.5"), a pool's pick by name. Null before anything's counted. */
-export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean }): NightWords | null {
+export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean; /** Lines that episode, where the table counts them (a bingo game: its rows carry no week). */ lines?: number | null; /** A game ranked by worth: its night is money. */ money?: boolean }): NightWords | null {
   if (last.ep < 1) return null;
   const say = (bold: string, rest: string | null = null, lead = ""): NightWords => ({ lead, bold, rest, moved: last.moved });
   if (x.kind === "result") {
@@ -84,11 +84,13 @@ export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match
     return x.pick ? say(last.words.toLowerCase(), null, `${x.pick} `) : say(last.words.toLowerCase(), null, "your pick ");
   }
   if (x.kind === "lives") return say(last.words.replace(/^−(\d+) life$/, "lost $1 life").toLowerCase());
-  if (x.kind === "lines") return say(last.words.toLowerCase());
+  if (x.kind === "lines") return say(x.lines == null ? last.words.toLowerCase() : x.lines ? `${signed(x.lines)} ${x.lines === 1 ? "line" : "lines"}` : "no lines");
   const unit = last.unit === "pt" ? " point" : last.unit === "pts" ? " points" : "";
+  // A bank's or a market's night has no unit of its own: money says so, and nothing moved is said.
+  const amount = (v: string) => (x.money ? v.replace(/^([+−]?)/, "$1$$") : v);
   // Level with the night's best is the night's best too, shared.
-  const best = !last.best ? null : last.best.name === "You" ? "the night's best" : last.best.value === last.words ? `level with ${last.best.name} for best` : `best: ${last.best.name} ${last.best.value}`;
-  return say(`${last.words === "Won it" ? "you won it" : last.words}${unit}`, last.words === "Won it" ? null : best);
+  const best = !last.best ? null : last.best.name === "You" ? "the night's best" : last.best.value === last.words ? `level with ${last.best.name} for best` : `best: ${last.best.name} ${amount(last.best.value)}`;
+  return say(`${last.words === "Won it" ? "you won it" : !unit && last.words === "0" ? "no change" : amount(last.words)}${unit}`, last.words === "Won it" ? null : best);
 }
 
 // ---------- your people ----------
@@ -152,7 +154,7 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
   if (p.team) return { ...base, key: "pace", kind: "pace-team", title: "Pick your team", line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
   if (p.gather) {
     const lost = list(p.gather.lost.map((l) => `${firstName(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`));
-    if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: waivers", line: `${lost}. Claims run once everyone owed someone has theirs in`, action: "Waivers", go: { href: o.waiversHref } };
+    if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: waivers", line: `${lost}. Claims run once everyone's are in`, action: "Waivers", go: { href: o.waiversHref } };
     return { ...base, key: "pace", kind: "pace-waivers", title: `Waivers after ${ep(p.gather.episode)}`, line: `${lost}. Wait for ${list(p.gather.waiting)} before you watch on, so they're fair`, action: null, due: false, go: { href: o.waiversHref } };
   }
   return null;
@@ -163,7 +165,7 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
  * what movesOf doesn't read: a sheet of questions, a bingo card, picks scored by what they do): what's due, else what's set; then an
  * add/drop window open beside it, optional. Two at most. An add/drop window for a later episode shows only where nothing else does.
  */
-export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null }): CardMove[] {
+export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Played at your own pace: a move waits until you start watching, never a clock (the strip's words). */ own?: boolean; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null }): CardMove[] {
   if (x.pace) return [x.pace];
   const later = (m: YourMove) => m.kind === "swaps" && m.action === "How";
   const of = (m: YourMove, i: number): CardMove => {
@@ -171,20 +173,25 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
     // The week's move in the words the strip and the game's page use ("Pick who stays"; a set lineup by who starts).
     if ((m.kind === "lineup" || m.kind === "pick") && m.due && now.state === "due" && now.title) c.title = now.title;
     if (m.kind === "lineup" && !m.due && m.action === "Edit" && m.faces.length) c.title = m.faces.length > 3 ? `${m.faces.length} starting` : `${list(m.faces.map(x.name))} ${m.faces.length === 1 ? "starts" : "start"}`;
+    if (m.kind === "lineup" || m.kind === "pick") {
+      if (x.own && /^(Locks|Change until) /.test(m.line)) c.line = m.due ? "Until you start watching" : "Change it until you start watching";
+      // Fewer still in than play: said, never a tick ("1 of 3 starting", "Only 1 of your 5 are still in").
+      if (m.kind === "lineup" && !m.due && now.thin) Object.assign(c, { title: now.title, line: `Only ${now.thin.still} of your ${now.thin.of} ${now.thin.still === 1 ? "is" : "are"} still in`, set: false });
+    }
     if (m.kind === "swaps" && !later(m)) {
       c.title = "Add/drop window open";
       c.line = m.line.replace(/swap up to (\d+)/, "optional, up to $1");
     }
-    // Results to reveal first: said, never a button (Reveal is the control's, above every card).
-    if ((m.kind === "lineup" || m.kind === "pick") && m.action === "Open") c.action = null;
     return c;
   };
-  const rows = ms.filter((m) => !later(m)).map(of);
-  const week = rows.some((r) => r.kind === "lineup" || r.kind === "pick" || r.kind === "draft");
+  // Results to reveal first are said once for the whole list (games-list.tsx), never on every card.
+  const held = (m: YourMove) => (m.kind === "lineup" || m.kind === "pick") && m.action === "Open";
+  const rows = ms.filter((m) => !later(m) && !held(m)).map(of);
+  const week = ms.some(held) || rows.some((r) => r.kind === "lineup" || r.kind === "pick" || r.kind === "draft");
   if (!week && now.title && now.editor && (now.state === "due" || now.state === "set" || now.state === "locked")) {
     const due = now.state === "due";
     const word = now.editor === "tick" ? "Open" : due ? (now.editor === "pick" || now.editor === "lineup" ? "Pick" : "Answer") : now.state === "locked" ? "See" : "Change";
-    rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${x.said}` : now.title, line: [now.sub, x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
+    rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${x.said}` : now.title, line: [now.sub, now.editor === "tick" || now.state === "locked" ? null : x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
   }
   const due = rows.filter((r) => r.due);
   const rest = rows.filter((r) => !r.due && !r.optional);

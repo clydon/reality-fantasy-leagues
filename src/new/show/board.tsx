@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
-import { Archive, Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
@@ -92,7 +92,8 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   if (life.life === "before") return none(`Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"} · ${seats}`);
   const over = life.life === "end" || life.life === "archived";
   const lead = glanceLead(gl, g);
-  if (o.watcher) return none(over ? life.line : lead.watcher);
+  if (o.watcher && over) return none(g.coop ? (togetherWords({ coop: g.coop }) ?? life.line) : life.line);
+  if (o.watcher) return none(gl.design.value === "total" && gl.field.every((p) => p.value === 0) ? "Nobody's scored yet" : lead.watcher);
   const you = gl.you;
   const kind = leadOf(g.page);
   const unit: LeadIn["unit"] = g.page.facts.bank != null ? "bank" : (UNIT[gl.design.value] ?? "points");
@@ -167,9 +168,9 @@ function Couch({ gl, g, counted, watcher }: { gl: GlanceM; g: GameView; counted:
     return <small className="type-num text-detail text-muted-foreground">{valueOf(gl, p)}</small>;
   };
   return (
-    <span aria-hidden data-card-couch className="mt-2.5 flex flex-wrap gap-x-2 gap-y-1.5">
+    <span aria-hidden data-card-couch className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5">
       {shown.map((p) => (
-        <Under key={p.playerId} quiet={p.out} name={p.you && !watcher ? "You" : p.first} under={under(p)} face={<PersonTile id={p.userId ?? p.playerId} name={p.name} size={36} you={p.you && !watcher} bot={p.bot} />} />
+        <Under key={p.playerId} quiet={p.out} name={p.you && !watcher ? "You" : p.first} under={under(p)} face={<span className={watcher ? "" : "mb-1"}><PersonTile id={p.userId ?? p.playerId} name={p.name} size={36} you={p.you && !watcher} bot={p.bot} /></span>} />
       ))}
       {all.length > shown.length && <span className="self-center text-body-small text-muted-foreground">and {all.length - shown.length} more</span>}
     </span>
@@ -206,7 +207,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   };
   const busy = state !== "idle";
   return (
-    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
+    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} data-pace-waivers={m.kind === "pace-waivers" && m.due ? g.leagueId : undefined} data-pace-gather={m.kind === "pace-waivers" && !m.due ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
       {m.faces.length > 0 && (
         <span aria-hidden className="flex flex-none gap-1">
           {m.faces.slice(0, 2).map((id) => {
@@ -258,15 +259,16 @@ function Moved({ by }: { by: number }) {
 /**
  * One game, one card (games-shape.md). `moves`: every move the game asks of you (your-move.ts movesOf; a game in stages, the stage being
  * played's); `draft`: its draft while it isn't done. `watcher`: a couch game you don't play: nobody ringed, who leads, everyone at
- * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode.
+ * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode. `among`: the read its
+ * stages are in, where it isn't yours (the couch's).
  */
-export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean }) {
+export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null }) {
   const seasonId = show.header?.seasonId ?? "";
   const [open, setOpen] = useState(startOpen);
   const ctx = { next: show.upNext?.number ?? null, watcher };
   const all = glanceOf(g, ctx);
   // A game in stages: its standing is the overall's; its team and move are the stage being played's, its night the stage's that played it.
-  const stages = g.plays.kind === "staged" ? (show.play ?? []).filter((x) => x.stageOf === g.leagueId) : [];
+  const stages = g.plays.kind === "staged" ? (among ?? show.play ?? []).filter((x) => x.stageOf === g.leagueId) : [];
   const stage = stages.filter((x) => !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0] ?? null;
   const n = g.through;
   const played = stages.find((x) => x.from !== null && x.from <= n && (x.to === null || x.to >= n)) ?? stage ?? g;
@@ -297,7 +299,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
     <span aria-hidden className="mt-2.5 block">
       {main === "card" ? <CardNight target={{ seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id }} /> : <SheetNight seasonId={seasonId} leagueId={played.leagueId} episode={n} out={new Set(played.cast.filter((c) => c.left).map((c) => c.name))} />}
     </span>
-  ) : (watcher || life === "before") && g.solo !== "public" && all.byPlace.length > 1 ? (
+  ) : (watcher || !counted) && g.solo !== "public" && all.byPlace.length > 1 ? (
     <Couch gl={all} g={g} counted={counted} watcher={watcher} />
   ) : null;
 
@@ -307,12 +309,13 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}` }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
   const until = now.ownPace ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
-  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null }) : [];
+  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null }) : [];
 
   // The last episode, one tap open.
   const picked = nightGl.last.pick ? played.cast.find((c) => c.id === nightGl.last.pick) : null;
   const match = matchOf(played.matchups, played.you?.playerId ?? null, (id) => played.table.find((r) => r.playerId === id)?.name ?? null);
-  const night = over || !counted || watcher ? null : nightWords(nightGl.last, { kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive" });
+  const sq = played.plays.rows[nightGl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? null;
+  const night = over || !counted || watcher ? null : nightWords(nightGl.last, { kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth" });
   const opens = (has || over) && g.table.length > 1 && g.solo !== "public";
   const ep = epName(show.words, n, "short");
   const best = nightGl.last.best;
@@ -337,6 +340,8 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
 
   // Everyone still behind, at their own pace: the end is hidden from them.
   const behind = over ? (g.pace?.others ?? []).filter((o) => o.week !== null).map((o) => o.name) : [];
+  // Beside the night: a watcher's way in, or an archived game's way back.
+  const end = join ?? (!watcher && g.archived && g.yourRole === "commissioner" && show.couch ? <BringBack g={g} seasonId={seasonId} couchId={show.couch.id} /> : null);
   const label = [name, w.chip === "Won" ? "You won" : w.chip, w.fact, team?.label].filter(Boolean).join(". ");
   const href = draft ? `${paths.showPage(seasonId, draft.kind === "blind" ? "blind" : "draft")}?game=${draft.leagueId}` : paths.gamePage(seasonId, g.leagueId);
   return (
@@ -348,6 +353,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
       data-game-row={drafting ? "draft" : "standing"}
       data-board-card={drafting ? "draft" : life}
       data-board-open={open ? "open" : "closed"}
+      data-pace-finish={over && !watcher ? g.leagueId : undefined}
       data-due={rows.some((r) => r.due) ? "yes" : undefined}
       className="scroll-mt-28 rounded-[4px] bg-card px-3.5 outline-1 -outline-offset-1 outline-border"
     >
@@ -370,9 +376,8 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
       {rows.map((m) => (
         <MoveRow key={m.key} show={show} g={now} gl={nowGl} m={m} />
       ))}
-      {!watcher && g.archived && g.yourRole === "commissioner" && show.couch && <BringBack g={g} seasonId={seasonId} couchId={show.couch.id} />}
-      {(nightRow || join) && (
-        <div className={`flex items-center gap-2.5 border-t border-border ${join ? "min-h-[60px]" : "min-h-[48px]"}`}>
+      {(nightRow || end) && (
+        <div className={`flex items-center gap-2.5 border-t border-border ${end ? "min-h-[60px]" : "min-h-[48px]"}`}>
           {opens && nightRow ? (
             <button type="button" data-board-toggle data-card-night aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
               <span data-card-last className="min-w-0 flex-1 text-detail text-muted-foreground">
@@ -385,7 +390,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
               {nightRow}
             </span>
           )}
-          {join}
+          {end}
         </div>
       )}
       {open && opens && <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} n={n} over={over} has={has} watcher={watcher} openDoor={openDoor} />}
@@ -451,13 +456,9 @@ function BringBack({ g, seasonId, couchId }: { g: GameView; seasonId: string; co
       });
     });
   return (
-    <div data-archived={g.leagueId} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
-      <Archive className="size-4 flex-none text-muted-foreground" aria-hidden />
-      <small className="min-w-0 flex-1 text-detail text-muted-foreground">It stays on the trophy shelf</small>
-      <button type="button" data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={way(false)}>
-        {state === "idle" ? "Bring it back" : "Bringing it back…"}
-      </button>
-    </div>
+    <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={way(false)}>
+      {state === "idle" ? "Bring it back" : "Bringing it back…"}
+    </button>
   );
 }
 
