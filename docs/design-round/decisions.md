@@ -4495,3 +4495,43 @@ Calls chip already does it); C21's line stroke drawn by scaleX and "Counts when 
 
 Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), scoring-shapes
 "every read the same", the explorer lane 5 and bench runtime tests (60 pass).
+
+## 2026-12-20 · Lane 5, part 6: the bank and Sure Thing (l5-shape.md C25 to C32)
+
+Built (frames .ui-atlas/stories/game-types/l5p6-wip/, l5p6-wip2/, mid, alex; sam's My bets and the Ep 5 Bets and Rankings by hand):
+1. **C25, whole points**: questions.tsx `n0` and league-page.tsx's bank words (`whole`) say "1,047", never "1046.7".
+2. **C26, My bets** (questions.tsx `BankRows`): "Your bank 1,047" and "100 bonus bets for Ep 6 · use by Thu 8:00 PM" (the due dot
+   while any are unplaced); Your slip (each bet "Cristian goes home", "100 · wins 200", Remove with Undo; "No bets yet"); the pot; On
+   offer (each bet and what it wins, opening its sheet). The four grids, sliders, the 44 px "100" and the bank switch go from the page
+   (the old form stays in the sheet opened from elsewhere). **Deviation, the user's to overturn:** "wins what you bet" / "wins twice
+   what you bet" and "100 · wins 200", never the shape's "pays 2×" / "pays 100": a bonus bet's stake isn't won back (the review of
+   2026-12-12), so the figure is the win.
+3. **C27, the bet sheet** (`BetSheet`): the faces (or Yes and No), "Can't decide? Pick two" for a split, the stake as chips 25, 50,
+   "All 100" (one connected choice, preset to the bonus bets this bet can take), "Cristian goes home · 100 · wins 200 if right" above
+   "Place it", "N more than you have" with the button off; toast "Bet placed · Undo". Shot end to end (alex's Ep 6 bet stays in the
+   world: W12's made slip, a witness Intent listed as missing).
+4. **C28, the pot**: "The pot" its own row ("Who goes home? · 10 points · split between everyone right"); the "Rollovers" tag goes
+   (game-page/model.ts). The rolled-over words ("Pot 20 points · rolled over from Ep 5") wait for a world with a rollover.
+5. **C29, a ticket from the slip** (`TicketSheet`): "Put 2 on a ticket" once the slip has its legs, the ticket's stake chips and
+   "20 · wins 60 if all 2 hit"; the slip's ticket row "Ticket: Devin or Eric goes home and Jelly or Jenna wins immunity · 20 · all must
+   hit · wins 60". **Left:** the Bets tab's ticket as its legs with ✓ ✗ (it still reads "2 on a ticket (20 staked)").
+6. **C30, Bets**: each block headed by what happened ("Carter went home", "Is an idol found? No", "Who wins immunity? It didn't
+   happen · every stake back"); a row "Carter · 50", a loss covered "· from bonus bets"; the rule sentence after each block and "Bonus
+   bets covered" go. The ahead page says "Bets show at the lock" and "Bet placed" (rankings, calls the same by the game's noun).
+7. **C31, My ranking** (questions.tsx `RankingRows`, `useLikelyOrder`): "Rank who goes home · surest first", "13 of 13 ranked" and the
+   lock, "1st · 18 points · 2nd · 17 points · 3rd · 16 points … if they go home" (the engine's weight is the spec's pick, 18, from the
+   top: the shape's 13 was the cast left), the faces **filled with the likely order** (the main session's choice 2: the question's lead
+   stat over the season, votes received, most first; "Filled in from the season so far · yours to change"), "Start blank", "Save my
+   ranking" (nothing saved until then). Order's own hint hides when plain. The Ep 5 mark shows the boot's face ("Carter, your 1st"),
+   never the whole order in a line.
+8. **C32, Rankings** (league-page.tsx SaidBody): "Carter went home", a row a person (face 20 and name, a 1-to-N scale, a dot at the
+   boot's place, yours ringed, Win Green where it scored, "+18"); a tap toasts that person's order (the shape's sheet with "Points
+   left" is left). "Right ✓" goes.
+
+**Behind on Bank Night (choice 5):** the page's bet sheet takes bonus bets only while a bet waits on an episode you haven't seen, and
+says so under the head ("Bonus bets only until you've seen Ep 5 · your bank waits"). **Found, not fixed (BACKLOG 612):** the server
+still lets a seat behind draw on its bank (sam's plate "Bets placed · 100 of your bank on Ep 6"); the engine's rule is the step's.
+
+Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), the explorer
+lane 5 and bench runtime tests, scoring-shapes "every read the same". e2e-play.js's bank driver reads `[data-bank-bar]`'s attributes,
+which BankRows keeps; its slider steps on the page are gone (BACKLOG 612).
