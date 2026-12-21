@@ -97,13 +97,13 @@ const STATS: StatDef[] = [
   count("SCA", "Significant strikes attempted in the clinch", "CLINCHA", "significant strike attempted in the clinch", STRIKING),
   count("SGL", "Significant strikes landed on the ground", "GROUND", "significant strike on the ground", STRIKING),
   count("SGA", "Significant strikes attempted on the ground", "GROUNDA", "significant strike attempted on the ground", STRIKING),
-  { key: "SSACC", label: "Significant strike accuracy", short: "SS%", noun: "significant strike accuracy", group: STRIKING, better: "higher", kind: "rate", ...per({ SSL: 1 }, { SSA: 1 }) },
+  { key: "SSACC", label: "Significant strike accuracy", short: "SS%", noun: "significant strike accuracy", group: STRIKING, better: "higher", kind: "rate", shows: "percent", ...per({ SSL: 1 }, { SSA: 1 }) },
 
   // Grappling.
   count("TDL", "Takedowns", "TD", "takedown", GRAPPLING),
   count("TDA", "Takedowns attempted", "TDA", "takedown attempted", GRAPPLING),
   count("SLAM", "Slams", "SLAM", "slam", GRAPPLING),
-  { key: "TDACC", label: "Takedown accuracy", short: "TD%", noun: "takedown accuracy", group: GRAPPLING, better: "higher", kind: "rate", ...per({ TDL: 1 }, { TDA: 1 }) },
+  { key: "TDACC", label: "Takedown accuracy", short: "TD%", noun: "takedown accuracy", group: GRAPPLING, better: "higher", kind: "rate", shows: "percent", ...per({ TDL: 1 }, { TDA: 1 }) },
   count("SUBA", "Submission attempts", "SUBA", "submission attempt", GRAPPLING),
   count("REV", "Reversals", "REV", "reversal", GRAPPLING),
   count("ADV", "Advances", "ADV", "advance", GRAPPLING),

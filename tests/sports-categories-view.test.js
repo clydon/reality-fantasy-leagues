@@ -33,12 +33,15 @@ test("the odd one out plays the others' middle, a tie counted as one", () => {
   assert.equal(weekFor(v, "ann", 2), null);
 });
 
-test("values as a box score says them: a share without its 0, another rate to two places, a middle to a tenth", () => {
-  assert.equal(catValue(0.4557, true, "FG%"), ".456");
-  assert.equal(catValue(0.553, true, "AVG"), ".553");
-  assert.equal(catValue(0.854, true, "WHIP"), "0.85");
-  assert.equal(catValue(1.8954, true, "ERA"), "1.90");
-  assert.equal(catValue(14.5, false, "STL"), "14.5");
-  assert.equal(catValue(226, false, "PTS"), "226");
-  assert.equal(catValue(null, true, "FG%"), "–");
+test("values as a box score says them: a share the sport's way, another rate to two places, a middle to a tenth", () => {
+  // Lane 6 part 36: each stat's format from its sport (StatDef shows): FG% a percent as everywhere, AVG without its 0.
+  const { sportOf } = jiti("../src/lib/sports/index.ts");
+  const stat = (league, key) => ({ rate: true, ...(sportOf(league).stat(key)?.shows ? { shows: sportOf(league).stat(key).shows } : {}) });
+  assert.equal(catValue(0.4557, stat("basketball/nba", "FG%")), "45.6%");
+  assert.equal(catValue(0.553, stat("baseball/mlb", "AVG")), ".553");
+  assert.equal(catValue(0.854, stat("baseball/mlb", "WHIP")), "0.85");
+  assert.equal(catValue(1.8954, stat("baseball/mlb", "ERA")), "1.90");
+  assert.equal(catValue(14.5, { rate: false }), "14.5");
+  assert.equal(catValue(226, { rate: false }), "226");
+  assert.equal(catValue(null, stat("basketball/nba", "FG%")), "–");
 });

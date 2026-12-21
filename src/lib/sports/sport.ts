@@ -48,6 +48,10 @@ export interface StatDef {
    * worked out from counts and never added (AVG, ERA: over several games, from their counts added).
    */
   kind: "count" | "derived" | "rate";
+  /** How a rate that's a share is said, the sport's own way (lane 6 part 36, the main session: each stat's format here, never a
+   *  one-off): "percent" a percentage ("40.9%": FG%, a completion rate, a faceoff share); "average" three places with no leading
+   *  zero (".300": baseball's AVG, OBP, SLG, hockey's SV%). Another rate (ERA, yards a carry) as its digits say. */
+  shows?: "percent" | "average";
   /** "final": known only once the game is over, from the final box score (a pitcher's win or save); else play by play. */
   known?: "final";
   /** Its value is a place (golf's and racing's POS, a qualifying place): 1 the best, scored only by place (a spec's byPlace). */

@@ -18,12 +18,12 @@ import { epName } from "@/lib/game/show-words";
 
 type Words = Parameters<typeof epName>[0];
 
-type Stat = { short: string; label: string; rate: boolean };
+type Stat = { short: string; label: string; rate: boolean; shows?: "percent" | "average" };
 
 /** A category's words as the sport has them ("FG%", "K"), and whether it's a rate (said as ".456" or "2.31"). */
 function statOf(league: string, key: string, v: CategoriesView): Stat {
-  const s = (sportOf(league) as unknown as { stat?: (k: string) => { short?: string; label?: string; kind?: string } | undefined } | null)?.stat?.(key);
-  return { short: s?.short ?? key, label: s?.label ?? key, rate: v.rates?.includes(key) || s?.kind === "rate" };
+  const s = (sportOf(league) as unknown as { stat?: (k: string) => { short?: string; label?: string; kind?: string; shows?: Stat["shows"] } | undefined } | null)?.stat?.(key);
+  return { short: s?.short ?? key, label: s?.label ?? key, rate: v.rates?.includes(key) || s?.kind === "rate", ...(s?.shows ? { shows: s.shows } : {}) };
 }
 
 const pts = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");
@@ -84,7 +84,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
           key: c.stat,
           short: stats[c.stat].short,
           tone: c.won === "us" ? "yours" : c.won === "them" ? "theirs" : "tie",
-          aria: `${stats[c.stat].label}: ${c.won === "us" ? "yours" : c.won === "them" ? `${them}'s` : "tied"}, ${catValue(c.us, stats[c.stat].rate, c.stat)} to ${catValue(c.them, stats[c.stat].rate, c.stat)}`,
+          aria: `${stats[c.stat].label}: ${c.won === "us" ? "yours" : c.won === "them" ? `${them}'s` : "tied"}, ${catValue(c.us, stats[c.stat])} to ${catValue(c.them, stats[c.stat])}`,
         }))}
       />
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
@@ -107,12 +107,12 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
               return (
                 <li key={c.stat} className="border-t border-border py-2" data-cat-row={c.stat}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <b className={`type-num w-14 text-num-row leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s.rate, c.stat)}</b>
+                    <b className={`type-num w-14 text-num-row leading-none ${c.won === "us" ? "" : "text-muted-foreground"}`}>{catValue(c.us, s)}</b>
                     <span className="min-w-0 flex-1 truncate text-center text-detail text-muted-foreground">
                       {s.label}
                       {lower ? " · lower wins" : ""}
                     </span>
-                    <b className={`type-num w-14 text-right text-num-row leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s.rate, c.stat)}</b>
+                    <b className={`type-num w-14 text-right text-num-row leading-none ${c.won === "them" ? "" : "text-muted-foreground"}`}>{catValue(c.them, s)}</b>
                   </div>
                   <div className="mt-1.5 flex h-1.5 gap-[3px]" aria-hidden>
                     <span className="flex flex-1 justify-end">
@@ -164,7 +164,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
           short: stats[k].short,
           top: ordinal(placeIn(k)),
           tone: placeIn(k) === 1 ? "yours" : "theirs",
-          aria: `${stats[k].label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k].rate, k)}`,
+          aria: `${stats[k].label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k])}`,
         }))}
       />
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
@@ -192,7 +192,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
                     </th>
                     {order.map((r) => (
                       <td key={r.playerId} className="px-1.5 py-1.5 text-right">
-                        <b className={`type-num block text-num-row leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k].rate, k)}</b>
+                        <b className={`type-num block text-num-row leading-none ${(r.points[k] ?? 0) === best ? "" : "font-normal text-muted-foreground"}`}>{catValue(r.values[k], stats[k])}</b>
                         <small className="mt-0.5 block text-[12px] leading-none text-muted-foreground">{`${pts(r.points[k] ?? 0)} ${(r.points[k] ?? 0) === 1 ? "point" : "points"}`}</small>
                       </td>
                     ))}

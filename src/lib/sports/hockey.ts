@@ -41,7 +41,7 @@ const STATS: StatDef[] = [
   judged(count("GV", "Giveaways", "GV", "giveaway", SKATING, "lower")),
   count("FW", "Faceoffs won", "FW", "faceoff won", SKATING),
   count("FL", "Faceoffs lost", "FL", "faceoff lost", SKATING, "lower"),
-  { key: "FO%", label: "Faceoff percentage", short: "FO%", noun: "faceoff percentage", group: SKATING, better: "higher", kind: "rate", ...per({ FW: 1 }, { FW: 1, FL: 1 }) },
+  { key: "FO%", label: "Faceoff percentage", short: "FO%", noun: "faceoff percentage", group: SKATING, better: "higher", kind: "rate", shows: "percent", ...per({ FW: 1 }, { FW: 1, FL: 1 }) },
   count("SHFT", "Shifts", "SHFT", "shift", SKATING, "higher", "final"),
   // The shootout's own, from its plays (ESPN's box score leaves them at 0).
   count("SOGOAL", "Shootout goals", "SO G", "shootout goal", SKATING),
@@ -49,7 +49,7 @@ const STATS: StatDef[] = [
   count("GA", "Goals against", "GA", "goal against", GOALTENDING, "lower"),
   judged(count("SA", "Shots against", "SA", "shot against", GOALTENDING)),
   judged(count("SV", "Saves", "SV", "save", GOALTENDING)),
-  { key: "SV%", label: "Save percentage", short: "SV%", noun: "save percentage", group: GOALTENDING, better: "higher", kind: "rate", ...per({ SV: 1 }, { SA: 1 }) },
+  { key: "SV%", label: "Save percentage", short: "SV%", noun: "save percentage", group: GOALTENDING, better: "higher", kind: "rate", shows: "average", ...per({ SV: 1 }, { SA: 1 }) },
   // A full game's worth (60 minutes) of goals against, from the seconds on ice.
   { key: "GAA", label: "Goals against average", short: "GAA", noun: "goals against average", group: GOALTENDING, better: "lower", kind: "rate", ...per({ GA: 3600 }, { TOI: 1 }) },
   judged(count("ESSV", "Even-strength saves", "ESSV", "even-strength save", GOALTENDING)),

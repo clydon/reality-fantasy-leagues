@@ -129,9 +129,24 @@ test("a box score into each player's lines (a two-way player's both tables), and
 test("a percentage column says a percent (release 1.1, the NBA live test: FG% read 0.409)", () => {
   const { rateCol } = jiti("../src/lib/sports/leaders.ts");
   const { shown, valueOf } = jiti("../src/lib/stats/table.ts");
-  const STATS = [{ key: "FGM", label: "FGM", short: "FGM" }, { key: "FGA", label: "FGA", short: "FGA" }, { key: "FG%", label: "Field goal percentage", short: "FG%", parts: { top: { FGM: 1 }, bottom: { FGA: 1 } }, better: "higher" }];
+  const STATS = [{ key: "FGM", label: "FGM", short: "FGM" }, { key: "FGA", label: "FGA", short: "FGA" }, { key: "FG%", label: "Field goal percentage", short: "FG%", parts: { top: { FGM: 1 }, bottom: { FGA: 1 } }, better: "higher", shows: "percent" }];
   const col = rateCol(STATS, "FG%");
   const v = valueOf(col, { games: 24, stats: { FGM: 103, FGA: 252 } });
   assert.equal(shown(col, v), "40.9%");
   assert.equal(shown(col, null), "–");
+});
+
+test("each stat says itself as its sport's source says (lane 6 part 36: AVG .300, FG% 40.9%, ERA 2.31, never a one-off)", () => {
+  const { sportOf } = jiti("../src/lib/sports/index.ts");
+  const { shown, valueOf } = jiti("../src/lib/stats/table.ts");
+  const col = (league, key) => sportOf(league).leaders.chips.flatMap((c) => c.cols).find((c) => c.id === key);
+  const mlb = (key, stats) => shown(col("baseball/mlb", key), valueOf(col("baseball/mlb", key), { games: 40, stats }));
+  assert.equal(mlb("AVG", { H: 45, AB: 150 }), ".300");
+  assert.equal(mlb("SLG", { H: 45, "2B": 10, "3B": 0, HR: 8, AB: 150 }), ".527");
+  assert.equal(mlb("ERA", { ER: 20, OUTS: 234 }), "2.31");
+  const fg = col("basketball/nba", "FG%");
+  assert.equal(shown(fg, valueOf(fg, { games: 24, stats: { FGM: 103, FGA: 252 } })), "40.9%");
+  // Every share of the big 4 says how it's said (a % key, a baseball average): the source, never a guess at the key.
+  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb", "hockey/nhl"])
+    for (const s of sportOf(league).stats) if (s.kind === "rate" && /%$|^(AVG|OBP|SLG)$/.test(s.key)) assert.ok(s.shows, `${league} ${s.key} says how it's shown`);
 });
