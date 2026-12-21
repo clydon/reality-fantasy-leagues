@@ -19,6 +19,7 @@ import { Faces } from "../ui/bars";
 import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
+import { startWord } from "@/lib/sports/make-game";
 
 type View = NonNullable<GameView["squares"]>;
 /** `face`: whose face the seat wears (its account, else the seat: BACKLOG 600); `real`: its first name, for its letter. */
@@ -121,7 +122,7 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
   const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
   if (v.open) {
     lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
-    when = kick ? `Locks at kickoff, ${kick}` : "Locks at kickoff";
+    when = kick ? `Locks at ${startWord(league)}, ${kick}` : `Locks at ${startWord(league)}`;
   } else if (held) {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
     when = "The points show with the score";
@@ -137,7 +138,7 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
     when = over ? finalLine : next ? `Next, ${next}` : null;
   } else {
     lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · kickoff ${kick}` : ""}` : null;
+    when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · ${startWord(league)} ${kick}` : ""}` : null;
   }
 
   const tap = (c: number) => {
@@ -251,7 +252,7 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
           ))
         ) : (
           <div role="columnheader" className="grid h-6 items-center text-detail text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
-            Digits drawn at kickoff
+            Digits drawn at {startWord(league)}
           </div>
         )}
         {Array.from({ length: v.grid }, (_, r) => (

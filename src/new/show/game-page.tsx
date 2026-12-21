@@ -139,7 +139,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const waivers = useSeasonWaivers(seasonId, couchId, !!show.header && playsWaivers(show)).data?.games;
   // A time as far off as it is: "Wed 8:00 PM" within the week, the date too past it (clock.ts lockTime).
   const when = (iso: string) => lockTime(Date.parse(iso));
-  const moveOf = (x: GameView) => yourMove(x, { seasonId, episode: show.words.episode, names: show.words.names, when, draft: x.leagueId === g.leagueId || x.stageOf === g.leagueId ? drafts?.find((d) => d.leagueId === x.leagueId) : undefined, waivers: waivers?.find((w) => w.leagueId === x.leagueId) });
+  const moveOf = (x: GameView) => yourMove(x, { seasonId, episode: show.words.episode, names: show.words.names, sport: show.header?.sportsLeague ?? null, when, draft: x.leagueId === g.leagueId || x.stageOf === g.leagueId ? drafts?.find((d) => d.leagueId === x.leagueId) : undefined, waivers: waivers?.find((w) => w.leagueId === x.leagueId) });
   const move = moveOf(g);
   // Secret roles and the top scorer's twist live on the server (their own routes): read only on a game that has them.
   const roles = useLeagueRoles(g.leagueId, has(g.page, "badge", "role")).data ?? null;

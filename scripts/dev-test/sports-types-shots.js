@@ -221,8 +221,15 @@ async function watch(p, event) {
       await settle(p, 500);
       await tap(p.locator("[data-sport-live-go]").first());
     }
-  } else await tap(p.getByText(/^Watch from kickoff$/i).first());
-  await settle(p, 5000);
+  } else await tap(p.getByText(/^Watch from (kickoff|tip-off|puck drop|the first pitch|the start)$/i).first());
+  await settle(p, 2500);
+  // Back 15 minutes or more after leaving with the clock running, Welcome back asks first: Carry on (the clock kept running: an own-pace
+  // viewer's mark moves on its own between visits), or with --away=back, Back where you left off.
+  if (await p.locator("[data-welcome-back]").count()) {
+    await tap(p.locator(arg("away", "carry") === "back" ? '[data-play="welcome-back"], [data-welcome-back] button' : '[data-more="welcome-carry"]').first());
+    await settle(p, 1500);
+  }
+  await settle(p, 2500);
 }
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
@@ -273,7 +280,10 @@ async function sheetWhole(p, file) {
     CURRENT = who.includes(":") ? who.split(":")[0] : null;
     const dir = path.join(OUT, LABEL, who.replace(":", "-"));
     fs.mkdirSync(dir, { recursive: true });
-    const { page: p, close } = await open({ user: userOf(who), pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers });
+    // --phone=<dir>: each viewer keeps one phone between runs (<dir>/<who>.json: its storage), as a person does.
+    const phone = arg("phone", "") ? path.join(arg("phone", ""), `${who.replace(":", "-")}.json`) : null;
+    if (phone) fs.mkdirSync(path.dirname(phone), { recursive: true });
+    const { page: p, close } = await open({ user: userOf(who), pass: WORLD.password, width: WIDTH, height: 844, headers: WORLD.headers, phone });
     if (RUNJ) await p.addInitScript((c) => localStorage.setItem("gys.couch", c), RUNJ.couchId);
     // next dev's badge isn't the app's: kept out of the frames.
     await p.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));

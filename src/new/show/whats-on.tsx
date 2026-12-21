@@ -840,7 +840,7 @@ export function TonightNights({ show, under = true, part = "all" }: { show: Show
         )}
         {/* The Games tab's one-episode row (BACKLOG 241, the user's yes, 2026-11-21): one game looks the same on both tabs. */}
         {here.map((g) => (
-          <QuickRow key={g.leagueId} show={show} g={g} move={yourMove(g, { seasonId, episode: show.words.episode, names: show.words.names, when: (iso) => airTime(Date.parse(iso)) })} />
+          <QuickRow key={g.leagueId} show={show} g={g} move={yourMove(g, { seasonId, episode: show.words.episode, names: show.words.names, sport: show.header?.sportsLeague ?? null, when: (iso) => airTime(Date.parse(iso)) })} />
         ))}
       </div>
     );

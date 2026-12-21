@@ -171,6 +171,11 @@ export const quickOf = (league: string): Counted[] => QUICK[familyOf(league)] ??
 export const amountsOf = (league: string): Amount[] => AMOUNTS[familyOf(league)] ?? [];
 export const scoreWord = (league: string) => SCORE_WORD[familyOf(league)] ?? "points";
 
+/** A game's start, as its sport says it ("from tip-off"): football's and soccer's kickoff, basketball's tip-off, hockey's puck drop,
+ *  baseball's first pitch; any other sport's start. */
+const START_WORD: Record<string, string> = { football: "kickoff", soccer: "kickoff", basketball: "tip-off", hockey: "puck drop", baseball: "the first pitch" };
+export const startWord = (league: string) => START_WORD[familyOf(league)] ?? "the start";
+
 const teamOf = (league: string): TeamSport | null => {
   const s = sportOf(league);
   return s && "kinds" in s ? (s as TeamSport) : null;
