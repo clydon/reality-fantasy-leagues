@@ -11,6 +11,7 @@ import { leagueCalls } from "./calls";
 import { leaguePhases } from "./phase-starts";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
+import { momentMarkOf } from "@/lib/sports/moment-read";
 import { readyLeague } from "./league-read";
 import { carriedTo, lateMarkOf } from "./late-join";
 import { leagueStates } from "./league-states";
@@ -167,6 +168,39 @@ async function shownSquares(userId: string, seasonId: string, state: LeagueState
   return !!r && r.games > 0 && r.shown === r.games;
 }
 
+/** A viewer's moment behind live on one of the season's games (lane 6 part 43): the moment (ms, the plays' wallclock) and the game. */
+export interface Moment {
+  at: number;
+  event: string;
+}
+
+/**
+ * Whether a game may be read at your moment on a game of its being played (`m`: the watch along's, on your own clock behind live), and
+ * at what mark (null: everything); undefined when not. Its games being played are cut at the moment (live-lines.ts `at`), so nothing
+ * past where you are is read: a categories week so far at your moment (lane 6 part 43). Someone the season shows everything to reads
+ * as ever (their mark none). Someone hiding sports scores, only when that game's week is the one after their mark (every week before
+ * it seen) and every other game of it begun is one they've shown: then at that week. Never at its own pace or for a late joiner (their
+ * mark is their game's), nor for a game of a week ahead.
+ */
+async function momentMark(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number, m: Moment): Promise<number | null | undefined> {
+  if (liveFor(state, seat, seen)) return null;
+  const ownMark = StateLogic.GhostLogic.ownPace(state) || !!lateOf(state, seat.playerId);
+  const mark = markFor(state, seat, seen);
+  if (ownMark || mark === null) return momentMarkOf({ everything: false, ownMark, mark, episode: null, unseen: 0 });
+  const { rows } = await pool.query(
+    `SELECT e.episode,
+            count(o.event_id) FILTER (WHERE o.event_id <> $3 AND o.starts_at IS NOT NULL AND o.starts_at <= now()
+                                        AND NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = o.event_id))::int AS unseen
+       FROM season_events e
+       LEFT JOIN season_events o ON o.season_id = e.season_id AND o.episode = e.episode
+      WHERE e.season_id = $2 AND e.event_id = $3
+      GROUP BY e.episode`,
+    [userId, seasonId, m.event]
+  );
+  const r = rows[0] as { episode: number; unseen: number } | undefined;
+  return momentMarkOf({ everything: false, ownMark, mark, episode: r ? Number(r.episode) : null, unseen: r?.unseen ?? 0 });
+}
+
 /** liveFor at a seat's mark there (null: everything), worked out already: a card's making's too (sports/results.ts sportCard). */
 export function liveAt(state: LeagueState, playerId: string, mark: number | null): boolean {
   const lj = StateLogic.GhostLogic.lateJoinOf(state, playerId) as { catchingUp?: boolean } | null;
@@ -250,7 +284,7 @@ export async function gamesHere(
   couchId: string | null,
   ro: ReadOnly | null = null,
   only?: string | ReadonlySet<string>,
-  o: { over?: "skip" } = {}
+  o: { over?: "skip"; moment?: Moment } = {}
 ): Promise<{ seen: number; here: GameHere[]; unread?: string[] }> {
   if (ro) return readOnlyHere(user, seasonId, ro);
   const listed = await listHere(user, seasonId, couchId, only);
@@ -260,7 +294,7 @@ export async function gamesHere(
   const stages = new Set(listed.list.filter((g) => g.stageOf).map((g) => g.leagueId));
   const skip = (state: LeagueState, mark: number | null, id: string) => o.over === "skip" && !stages.has(id) && StateLogic.endEpisode(state) !== null && overByMark(state, mark) === true;
   const unread: string[] = [];
-  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id), unread);
+  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id), unread, o.moment);
   return { seen: listed.seen, here, unread };
 }
 
@@ -298,7 +332,8 @@ async function readHere(
   user: SessionUser,
   listed: Listed,
   keep: (state: LeagueState, mark: number | null, leagueId: string) => boolean,
-  unread?: string[]
+  unread?: string[],
+  moment?: Moment
 ): Promise<GameHere[]> {
   const { seen, list, states } = listed;
   const { mine, users, marks } = listed.seats;
@@ -312,9 +347,11 @@ async function readHere(
         // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
         // Lane 6 part 18: a Squares game whose game you've shown reads as everything, its game counted as it goes (shownSquares).
         const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
-        const live = shown || liveFor(state, seat, seen);
-        const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}`, async () => {
-          const ready = await readyLeague(g.leagueId, state, { live });
+        // Lane 6 part 43: read at your moment behind live on its game (`moment`), when you may be (momentMark), its mark there.
+        const atMark = moment && g.seasonId ? await momentMark(user.id, g.seasonId, state, seat, seen, moment) : undefined;
+        const live = shown || liveFor(state, seat, seen) || atMark !== undefined;
+        const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}${atMark !== undefined ? `@${moment!.at}` : ""}`, async () => {
+          const ready = await readyLeague(g.leagueId, state, { live, ...(atMark !== undefined ? { at: moment!.at } : {}) });
           return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
         });
         return {
@@ -322,7 +359,7 @@ async function readHere(
           ref: refOf(g),
           state: walked,
           playerId: seat.playerId,
-          mark: shown ? null : markFor(ready, seat, seen),
+          mark: shown ? null : atMark !== undefined ? atMark : markFor(ready, seat, seen),
           userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
           marks: marks.get(g.leagueId),
           marked: seat.marked,
@@ -369,7 +406,7 @@ export async function seasonGames(
   seasonId: string,
   couchId: string | null,
   ro: ReadOnly | null = null,
-  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean } = {}
+  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean; moment?: Moment } = {}
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
   const { seen, out } = await seasonViews(user, seasonId, couchId, ro, o);
   // One game read alone can't say which others its reveal carries (the third review, finding 6: it said none): left out, as unknown.
@@ -383,9 +420,11 @@ async function seasonViews(
   seasonId: string,
   couchId: string | null,
   ro: ReadOnly | null,
-  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean }
+  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean; moment?: Moment }
 ): Promise<{ seen: number; out: { h: GameHere; view: GameView }[] }> {
-  const got = await gamesHere(user, seasonId, couchId, ro, o.only, o.running ? { over: "skip" } : {});
+  // `moment` (lane 6 part 43): one game alone, read at your moment behind live (momentMark), never with `ahead` or read-only.
+  const moment = o.moment && o.only?.size === 1 && !o.ahead && !ro ? o.moment : undefined;
+  const got = await gamesHere(user, seasonId, couchId, ro, o.only, { ...(o.running ? { over: "skip" as const } : {}), ...(moment ? { moment } : {}) });
   const seen = got.seen;
   // `ahead` (E3, BACKLOG 448; the user 2026-12-08): one game at your mark as always, its lineup the one open ahead of the week that's
   // locked for you, on the team as you've seen it (set without spoilers: gameView's aheadBlind). Never past your mark, never read-only.

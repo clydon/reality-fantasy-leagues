@@ -45,7 +45,7 @@ function draftTurn(state: LeagueState) {
  * `live` (docs/PLAN-sports-ready.md step 1.1, part 3): the games being played counted too, their lines so far, for a viewer the
  * season shows everything to (the caller knows: season-games.ts). Off unless asked, so every other read stays at the finals.
  */
-export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: number } = {}): Promise<LeagueState> {
   const sw = stopwatch(`readyLeague ${leagueId}`, 200);
   try {
     return await readyLeagueTimed(leagueId, state, o, sw);
@@ -56,7 +56,7 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
 
 /** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
  *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */
-export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: number } = {}): Promise<LeagueState> {
   const sw = stopwatch(`stampedLeague ${leagueId}`, 200);
   try {
     await stampAirTimes(pool, state, leagueId);
@@ -68,7 +68,7 @@ export async function stampedLeague(leagueId: string, state: LeagueState, o: { l
 }
 
 /** The stamps a read ends with, each timed. */
-async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function stamped(state: LeagueState, o: { live?: boolean; at?: number }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   const a = await stampStats(state, o);
   sw.mark("stats");
   const b = await stampCastProps(a);
@@ -78,7 +78,7 @@ async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType
   return c;
 }
 
-async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean; at?: number }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   await stampAirTimes(pool, state, leagueId);
   sw.mark("air");
   const next = await settleStamped(leagueId, state, sw);

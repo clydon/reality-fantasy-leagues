@@ -138,6 +138,34 @@ export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: 
 }
 
 /**
+ * A team game being played as it stood at `at` (ms, the plays' own wallclock: lane 6 part 43, a viewer behind live on their own
+ * clock): its kept plays up to then, its lines their counts added up (TeamSport.reduce's walk: a play with no time, or a later one,
+ * ends it), its score the last one said, never final. Null without its plays: it can't be cut, so nothing of it is told. Played
+ * through to the end of a final, the final itself (its correction in it).
+ */
+export function gameAt(g: StoredGame, at: number): StoredGame | null {
+  if (!g.plays) return null;
+  const plays: StoredPlay[] = [];
+  for (const p of g.plays) {
+    const t = p.at ? Date.parse(p.at) : NaN;
+    if (!Number.isFinite(t) || t > at) break;
+    plays.push(p);
+  }
+  if (g.final && plays.length === g.plays.length) return g;
+  const score: Record<string, number> = Object.fromEntries(g.sides.map((s) => [s.id, 0]));
+  const lines: Record<string, Stats> = {};
+  for (const p of plays) {
+    if (p.score) Object.assign(score, p.score);
+    for (const [who, d] of Object.entries(p.deltas ?? {})) {
+      const line = (lines[who] ??= {});
+      for (const [k, v] of Object.entries(d)) line[k] = (line[k] ?? 0) + v;
+    }
+  }
+  for (const [who, s] of Object.entries(lines)) if (!Object.keys(s).length) delete lines[who];
+  return { final: false, sides: g.sides.map((s) => ({ id: s.id, score: score[s.id] ?? 0 })), lines, people: g.people, plays };
+}
+
+/**
  * A team game as a part of it scores it (docs/PLAN-make-a-game.md step 1): its lines and its score the part's own, decided once a
  * play past the part's end is in (or the game's over), and when the part began (picks closed then). Null without its plays (a
  * final kept before parts, or a game no part read when it ended): it can't be scored as a part.

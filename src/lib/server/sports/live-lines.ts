@@ -1,4 +1,4 @@
-import { TeamSport, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
+import { TeamSport, gameAt, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
 import { sportsTape } from "./index";
@@ -67,8 +67,10 @@ const PARSED_MAX = 100;
 /**
  * Each of these rows' games being played now, its lines so far, in the provider's ids (score.ts puts them in the league's people);
  * null when none is. A league whose slug starts "zt-" is a check's: asked only of a stand-in, never ESPN. `now` is for checks.
+ * `at` (lane 6 part 43, ms): each as it stood then (final.ts gameAt: its plays up to a viewer's moment behind live), one that can't be
+ * cut left out; begun with nothing in yet, still a game being played (level, every count none).
  */
-export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Promise<LiveLines | null> {
+export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number } = {}): Promise<LiveLines | null> {
   const now = o.now ?? Date.now();
   // A check's request through `next dev` (apiRoute: its stand-in, or none), else what a check in-process set, else a local test
   // server's tape (sportsTape), else ESPN.
@@ -121,8 +123,10 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
       if (parsed.size > PARSED_MAX) parsed.delete(parsed.keys().next().value!);
     }
     if (!hit.game || !Object.keys(hit.game.lines).length) continue;
-    games.set(w.key, hit.game);
-    version.push(`${w.key}@${a.at}`);
+    const game = o.at === undefined ? hit.game : gameAt(hit.game, o.at);
+    if (!game) continue;
+    games.set(w.key, game);
+    version.push(`${w.key}@${a.at}${o.at === undefined ? "" : `<${o.at}`}`);
   }
   return games.size ? { games, version: version.sort().join(",") } : null;
 }

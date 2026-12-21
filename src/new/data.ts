@@ -494,6 +494,22 @@ export function useGameViews(games: { seasonId: string; leagueId: string }[], ev
   return [...running, ...pages.flatMap((q) => q.data?.games ?? [])];
 }
 
+/** Lane 6 part 43: these games read at your moment behind live on `event` (`?only=&at=&event=`: their games being played cut at `at`,
+ *  season-games.ts momentMark; a viewer who may not read that week gets the game at their mark), by game. Asked again only when `at`
+ *  moves (a play reached), the last answer kept meanwhile; nothing while `at` is null. */
+export function useGamesAt(games: { seasonId: string; leagueId: string }[], at: number | null, event: string): Map<string, GameView> {
+  const reads = useQueries({
+    queries: games.map((g) => ({
+      queryKey: ["new-design", "game-at", g.seasonId, g.leagueId, event, at],
+      queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${g.seasonId}/games?only=${encodeURIComponent(g.leagueId)}&at=${at}&event=${encodeURIComponent(event)}`),
+      enabled: at != null && !!event,
+      placeholderData: keepPreviousData,
+      staleTime: Infinity,
+    })),
+  });
+  return new Map(reads.flatMap((r) => r.data?.games ?? []).filter((v) => games.some((g) => g.leagueId === v.leagueId)).map((v) => [v.leagueId, v]));
+}
+
 export type { ArchivedGame, SeasonRecord };
 export interface ArchivePage {
   seenThrough: number | null;

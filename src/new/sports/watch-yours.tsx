@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
-import { useGameViews, type LiveGames } from "../data";
+import { useGameViews, useGamesAt, type LiveGames } from "../data";
+import { reachedAt } from "@/lib/sports/moment-read";
+export { reachedAt };
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
@@ -71,29 +73,39 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
  * counts in that you play, the calls aside (they're the Calls chip). The places are the server's live tables, so behind live on your
  * own clock (`held`) nobody is you and the lead says nothing (lane 6 part 21: "Alex leads · 4 points ahead of Riley" was the live
  * table's, read at a moment the game hadn't reached); atYourMoment then reads each at your moment (lane 6 part 33). `poll`: asked
- * again every 30 s while it's on.
+ * again every 30 s while it's on. A categories game behind live (lane 6 part 43) is read again at your moment (`moment`: the last
+ * play you've reached, reachedAt), so it says this week so far there; it holds until that read is in.
  */
-export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean): Game[] {
+export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean, moment: { at: number | null; event: string } = { at: null, event: "" }): Game[] {
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
   const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), poll ? 30_000 : false);
+  const atViews = useGamesAt(held ? catsOn(mine, views) : [], moment.at, moment.event);
   return mine.map((g) => {
-    const v = views.find((x) => x.leagueId === g.leagueId);
-    const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total }));
+    // Behind live, a categories game's view at your moment (its rows yours again: nothing in it is past where you are).
+    const atV = atViews.get(g.leagueId);
+    const hold = held && !atV;
+    const v = atV ?? views.find((x) => x.leagueId === g.leagueId);
+    const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !hold, rank: r.rank, place: r.place, total: r.total }));
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
-    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })), unit: v?.page.rank === "roto" ? "roto" : undefined });
+    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !hold, lives: r.lives ?? null, record: r.record ?? null })), unit: v?.page.rank === "roto" ? "roto" : undefined });
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
     // A categories game (lane 6 part 40, S4) says its place and your latest week in categories ("1st" · "Beat Cy · took 8 of 9"), the
     // glances' words (game-glance.ts catsLead), never a points gap it doesn't have.
-    const cats = v && !held ? glanceCats(v) : undefined;
+    const cats = v && !hold ? glanceCats(v) : undefined;
     const said = cats ? catsLead(cats) : null;
-    const lead = held || (none && !said) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
+    const lead = hold || (none && !said) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
   });
 }
 
 /** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
+/** The games of these whose views are categories games (lane 6 part 43: read again at your moment behind live). */
+export function catsOn(mine: { seasonId: string; leagueId: string }[], views: Pick<GameView, "leagueId" | "categories">[]): { seasonId: string; leagueId: string }[] {
+  return mine.filter((g) => views.some((v) => v.leagueId === g.leagueId && v.categories)).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }));
+}
+
 export type AtMoment = {
   sides: Side[];
   score: Record<string, number>;

@@ -12,7 +12,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -46,7 +46,7 @@ import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
-import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
@@ -362,8 +362,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
   const clock: GameClock | null = kept ?? (game?.status === "pre" ? live() : null);
-  // Your games on this matchup with your place in each (the overview's chips); behind live, their tables wait for your moment.
-  const yourGamesLive = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in");
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
   // The score held for you here (hidden, or watching it as if live): Go live and Skip to the end ask first.
@@ -385,6 +383,11 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   // Nothing ticks but your own clock while it runs (the game's own clock stops and starts; a play arrives at its broadcast gap).
   const [now, setNow] = useState(() => Date.now());
+  // Behind live on your own clock (lane 6 part 43), the moment of the last play you've reached (before the first, the start): a
+  // categories game's week is read there, asked again as each play reaches you, never each tick.
+  const reached = clock?.mode === "synced" && game ? reachedAt(game.plays, momentOf(clock, now), game.startsAt ?? null) : null;
+  // Your games on this matchup with your place in each (the overview's chips); behind live, their tables wait for your moment.
+  const yourGamesLive = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in", { at: reached, event });
   const setClock = (c: GameClock | null) => {
     // The clock and the time it's read at move together: a clock set at a newer time than the last tick would read as earlier.
     setNow(Date.now());
@@ -601,7 +604,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
+            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -1463,7 +1466,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * moment (lane 6 part 33) and a team game's holds its points, its faces' lines your moment's; a call's card holds what happened until
  * you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   const seenOf = useSeenFinals();
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
@@ -1481,6 +1484,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
   const leagues = new Set(mine.map((g) => g.leagueId));
   // Your games on it leave calls out (sports/mine.ts, BACKLOG 308): the calls come from the couch's, below.
   const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
+  // Behind live, a categories game read at your moment (lane 6 part 43: the chips' read, the same answer), its card this week so far.
+  const atViews = useGamesAt(held ? catsOn(mine, games) : [], reached, event);
   const pickOf = (leagueId: string) => mine.find((g) => g.leagueId === leagueId)?.pick ?? null;
   const live = !Number.isFinite(moment);
   const at = live ? null : Math.round(moment);
@@ -1563,12 +1568,14 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
         <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
       );
     }
-    const g = card.game!;
+    // A categories game behind live: its view at your moment (lane 6 part 43), nothing in it past where you are.
+    const g = atViews.get(card.game!.leagueId) ?? card.game!;
+    const atYours = atViews.has(g.leagueId);
     const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
     // Behind live on your own clock (lane 6 part 33, the NFL live test's bug 3): a game of picks is its table at your moment (this
     // game's points out until your clock reaches the final); a team game holds its points (a gap: they're live's), never its faces.
     const teamGame = !!g.you?.team.length;
-    const hold = held && teamGame;
+    const hold = held && teamGame && !atYours;
     const it = onIt.find((x) => x.leagueId === g.leagueId);
     // A one-game game's places if it ended at your moment (momentShare), live or behind.
     const share = it?.matchup ? momentShare(it.matchup, g.table, atMoment, seenOf(it.matchup), event) : null;

@@ -15,6 +15,8 @@ import { couchOthers, seasonGames, seasonGamesViaCards } from "@/lib/server/seas
 // `&running=1` (E2), only those not over as far as you've seen (the rest are the archive's: /archive; B3: a season-long game or a
 // stage stays in it once over). `&only=<league id>` (B3), that one game: a finished game's page, opened from the archive; with
 // `?couch=`, a couch game you don't play is read as its watcher's (show games slice 3, BACKLOG 319: couchOthers' only, at your mark).
+// `&at=<ms>&event=<id>` with `only` (lane 6 part 43): that game at your moment behind live on that game of its, on your own clock (the
+// watch along's, asked again as each play reaches you): its games being played cut there, nothing past it (season-games.ts momentMark).
 //
 // Cards (docs/PLAN-settle-once.md step 3, the Games tab and the archive): with CARDS_GAMES=on your games are read from their cards
 // (season-games.ts seasonGamesViaCards: each game's view kept in its card), your mark from kept marks (marks.ts); =shadow serves today's
@@ -39,9 +41,12 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   // `&ahead=blind` with `only`: that game with its lineup the one open ahead of a week locked for you, on the team as you've seen it
   // (set without spoilers). Nothing past your mark is read.
   const ahead = !!only && new URL(req.url).searchParams.get("ahead") === "blind";
+  const atAsked = Number(new URL(req.url).searchParams.get("at"));
+  const event = new URL(req.url).searchParams.get("event");
+  const moment = only && !ahead && Number.isFinite(atAsked) && atAsked > 0 && event && /^[\w-]{1,64}$/.test(event) ? { at: Math.floor(atAsked), event } : undefined;
   // A game's page (`only` without `ahead`, for a game of yours: a finished game's, from the archive) through the Games tab's card
   // (CARDS_PAGE, as CARDS_GAMES is read below); a couch game you don't play is read as its watcher's, today's way, either way.
-  if (!readOnly && only && !ahead && !running) {
+  if (!readOnly && only && !ahead && !running && !moment) {
     const acting = isImpersonating(session);
     const flag = await cardsMode("CARDS_PAGE");
     const page = async (got: { seenThrough: number | null; games: unknown[] }) =>
@@ -72,7 +77,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
       return NextResponse.json(today);
     }
   }
-  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only, ahead });
+  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only, ahead, ...(moment ? { moment } : {}) });
   if (one && only && couchId && !readOnly && !mine.games.length) return NextResponse.json(await couchOthers(user, seasonId, couchId, { only: one }));
   return NextResponse.json(mine);
 });

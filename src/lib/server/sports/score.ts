@@ -548,9 +548,10 @@ const readingRows = new Map<string, Promise<SeasonRows>>();
  *
  * Step 1.1, part 3 (docs/PLAN-sports-ready.md): `live`, the games being played counted too, their lines so far (live-lines.ts), as
  * a week in progress. Only for a read whose viewer the season shows everything to (season-games.ts decides): never a write
- * (withLeagueLock), a seat at its own pace or behind, or anyone hiding sports scores.
+ * (withLeagueLock), a seat at its own pace or behind, or anyone hiding sports scores. With `at` (lane 6 part 43, ms), each as it
+ * stood then (live-lines.ts: a viewer behind live on their own clock, at their moment; season-games.ts decides who may ask).
  */
-export async function stampStats(state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function stampStats(state: LeagueState, o: { live?: boolean; at?: number } = {}): Promise<LeagueState> {
   if (!StateLogic.StatsLogic.reads(state)) return state;
   const s = (state.settings ?? {}) as { showId?: string; wikiSeason?: unknown };
   const which = `${s.showId}/${s.wikiSeason}`;
@@ -585,19 +586,21 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
   // Step 1.1, part 3: the games being played, their lines so far, when this read may have them.
   if (o.live) {
     const data = await dataOf();
-    const live = await liveLines(data.rows).catch((e) => {
+    const live = await liveLines(data.rows, o.at === undefined ? {} : { at: o.at }).catch((e) => {
       console.error("[sports] live lines:", e);
       return null;
     });
     if (live) {
       const liveKey = `${key}|${live.version}`;
-      let lhit = liveStamps.get(id);
+      // A read at a moment (`at`) kept apart from the live one, so neither puts the other out.
+      const lid = o.at === undefined ? id : `${id}|at`;
+      let lhit = liveStamps.get(lid);
       if (!lhit || lhit.key !== liveKey) {
         const g = gamesFrom(state, data, { live: live.games });
         if (g) {
           lhit = { key: liveKey, stamp: stampOf(g) };
-          liveStamps.delete(id);
-          liveStamps.set(id, lhit);
+          liveStamps.delete(lid);
+          liveStamps.set(lid, lhit);
           if (liveStamps.size > MAX_STAMPS) liveStamps.delete(liveStamps.keys().next().value!);
         }
       }
