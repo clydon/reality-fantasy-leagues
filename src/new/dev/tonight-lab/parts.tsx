@@ -11,7 +11,10 @@ import { useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
 import { MovesStrip } from "../../show/strip";
 import { useOpenWatch } from "../../show/watch-along";
-import type { ShowData } from "../../screens/show-space";
+import { useOpenReveal } from "../../show/reveal";
+import { openWhere, type ShowData } from "../../screens/show-space";
+import { Avatar } from "../../ui/bars";
+import { useMe } from "../../session";
 import { first, nth, type Lab } from "./data";
 
 /** The show's colour, as its field (rest) and lit: the show owns its art as a team owns its half (DESIGN.md, Prime Time). */
@@ -138,6 +141,45 @@ export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
+  );
+}
+
+/** The first answer, "You've watched Episode 3", as the door to Where you are (where your mark is changed): today's mark is one, and
+ *  a wrong mark is the costliest thing on the page (the critique, 2026-12-21 v2). */
+export function MarkDoor({ show, className = "", children }: { show: ShowData; className?: string; children: ReactNode }) {
+  const openReveal = useOpenReveal();
+  return (
+    <button type="button" data-mark-door onClick={() => openWhere(show, openReveal)} className={`nd-press -mx-1 flex min-h-11 items-center gap-1 px-1 text-left type-row ${className}`}>
+      <span>{children}</span>
+      <ChevronRight className="size-4 flex-none opacity-80" aria-hidden />
+      <span className="sr-only">: change where you are</span>
+    </button>
+  );
+}
+
+/** The couch in one line: their faces where they are, and who's with you (C under its cover; B and D under the answer: the critique,
+ *  2026-12-21 v2, "where the couch is" belongs right under "what you've watched"). */
+export function CouchLine({ show, lab, className = "" }: { show: ShowData; lab: Lab; className?: string }) {
+  const me = useMe();
+  const mine = show.seenThrough ?? 0;
+  const people = (show.people ?? []).filter((p) => p.userId !== me.id && (p.watching || p.playing.length));
+  if (!people.length) return null;
+  const level = people.filter((p) => (p.seen ?? 0) >= mine);
+  const behind = people.filter((p) => (p.seen ?? 0) < mine);
+  const done = lab.stage === "complete";
+  return (
+    <div className={`flex items-center gap-2.5 px-4 pb-1 pt-3 ${className}`}>
+      <span className="flex flex-none">
+        {people.map((p, i) => (
+          <span key={p.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""} ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
+            <Avatar id={p.userId} name={p.name} size={24} />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 type-small text-muted-foreground">
+        {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
+      </span>
+    </div>
   );
 }
 

@@ -9,7 +9,7 @@ import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
 import { countdown, first, nth, tribesOf, whereWords, winnersOf, type Lab, type LabCast } from "./data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, Due, FinalsLine, GlassBar, Head, Name, Photo, Tag, WatchRow } from "./parts";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, Head, MarkDoor, Name, Photo, Tag, WatchRow } from "./parts";
 
 export function WallDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;
@@ -34,13 +34,18 @@ export function WallDirection({ show, lab, open }: { show: ShowData; lab: Lab; o
             Season {lab.show.season} · {line}
           </p>
           {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
-          <p className="mt-4 type-row font-bold text-white">
+          <MarkDoor show={show} className="mt-3 font-bold text-white">
             {where.watched}
-            {where.next ? <span className="font-normal text-white/85"> · {where.next}</span> : null}
-          </p>
-          {where.when && <p className="type-small text-white/80">{where.when}</p>}
+          </MarkDoor>
+          {where.next && (
+            <p className="type-row text-white/85">
+              {where.next}
+              {where.when ? ` · ${where.when}` : ""}
+            </p>
+          )}
         </div>
       </ArtField>
+      <CouchLine show={show} lab={lab} className="pt-1" />
       <div className="mt-1">
         <Due show={show} />
       </div>
@@ -184,7 +189,7 @@ function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) =>
               Sole Survivor
             </Tag>
             <b className="type-caption text-headline-card leading-[.95]">{w.name}</b>
-            <small className="type-small text-plate-muted">{w.tribe ? `${w.tribe.name} · ` : ""}Outlasted {lab.cast.length - 1}</small>
+            <small className="type-small text-plate-muted">Outlasted {lab.cast.length - 1}</small>
           </span>
         </button>
       )}
@@ -194,7 +199,7 @@ function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) =>
             <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press flex items-center gap-2.5 rounded-[3px] bg-card p-2 text-left">
               <Photo c={c} size={48} />
               <span className="min-w-0">
-                <b className="block truncate type-row">{c.name}</b>
+                <b className="block type-row leading-tight">{c.name}</b>
                 <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · finalist` : "Finalist"}</small>
               </span>
             </button>

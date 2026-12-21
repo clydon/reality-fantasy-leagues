@@ -68,12 +68,67 @@ and next airing; D's Now always first, one yellow, quiet time bands; B's and C's
 - Today's Tonight shows the season's winner as a red Out plate in the finale's Last time (the episodes read lists her among the
   finale's outs, place 1). Red Is For Leaving says she's crowned, not out.
 
+## Version 2: the real season, and what Tonight is for (2026-12-21, the re-shoot)
+
+The main session read the first story and kept the four directions, but not the data: the season under the frames was the fixture's
+(an alphabetical boot order, three made-up tribes, Sunday airings), and the user knows Survivor 51 ("Devin, Eric, and Sheronda are
+never 'out'. They were final 3. Sheronda won."). Then the user added what Tonight is for (9:30 AM): "Remember we have text recaps,
+one or more or none can be eliminated (reality shows like Below Deck). And a big usage of tonight is to determine what episode you've
+watched/what's next, where other people are at, recap of the last episode, maybe swipe between recaps you already seen, highlight
+moments/stats, etc".
+
+**The data, as it happened.** The zt couch now plays Survivor 51 from the show's own research (`scripts/dev-test/real-season.js`,
+reading only the show's tables from a local copy that holds the whole season, `restore_finale`): the 21 real castaways as billed, Toka
+and Savu, the merge in Ep 7, every accepted elimination in order (Rob quit and Patt blindsided in Ep 3, Alexis then Linnea in Ep 5,
+Kristin and Kilby on one vote in Ep 8, Lewis's coin flip in Ep 9, Thien An 6th in Ep 12), 354 accepted events, the write-ups and
+headlines, and Wednesdays at 8 from 23 September. What the research hasn't got yet comes from a fill file kept out of the repo
+(`.ui-atlas/ti/s51-fill.json`): the 13 titles (TVMaze's listing, the app's own listing source); the finale's exits (Mike voted out
+3-1, Jelly 4th by fire, Devin and Eric the finalists, Sharonda the unanimous winner: CBS/Paramount+, TVLine and AOL recaps; Eric 2nd
+and Devin 3rd as the brief has them, since no vote split them); and the couch's chat lines, each only reacting to what the research says
+happened. The frames run on each stage's real moment: the dev server's clock and the browser's are moved there
+(`scripts/dev-test/fake-clock.cjs`), so "Episode 4 tonight" is Wednesday 14 October and every date on a screen is the real one.
+
+| Stage | The moment | What alex has seen |
+|---|---|---|
+| Before an episode | Wed 14 Oct 2026, 4:58 PM: Ep 4 tonight at 8 | Ep 3 (Rob quit, Patt blindsided 6-5); 17 left, Toka 9, Savu 8 |
+| Mid-season, after one | Thu 12 Nov, 7:30 PM | Ep 8, "Load the Ark, Two by Two" (Kristin and Kilby voted out together); 10 left, merged |
+| The show complete | Sun 20 Dec, 7:30 PM | the finale (Wed 16 Dec): Sharonda won |
+| Nobody leaves (Below Deck 13) | Tue 10 Nov, 7:30 PM | Ep 5, "Knot So Innocent": no one left (the research says so); Ep 6 Monday |
+| Someone who only watches | the mid-season moment, as casey | casey is on the couch, in no game, at the others' mark |
+
+**What each direction gained** (Impeccable shape, then craft; the brief stood in for the discovery round, no one to ask in the loop):
+
+- **The first answer.** Each says "You've watched Episode N" and what's next and when before anything else, in its own voice (A over
+  the art above the couch's track, B and D in the header, C on the cover), then where the couch is.
+- **The last episode as a recap pager** (`recap-pager.tsx`, one part all four place): a card an episode, oldest to newest, opening on
+  your last with the one before peeking 24 px at the left, arrows and the episode numbers under it; only episodes you've seen. A card
+  leads with its headline (else its title), then the write-up (five lines, Read it all), who left (nobody, one, several; a finalist
+  and the winner never read as out), the episode's winners, its moments from the season's stats (the rarest first: "Received praise
+  from a charter guest: Moe"), and the night's most points where someone plays. Names are whole: "and 4 more", never cut.
+- **Nobody leaving.** B's wall says "The crew members" with no group rule; D's season says "Nobody's gone" and skips "to go" when a
+  season's length isn't listed; C's cover is chosen by how many left: one face, two side by side (Kristin and Kilby), or the episode
+  itself, its headline over the show's art (Below Deck).
+- **A watcher.** The cast comes from the season's stats when no game carries one; D starts on the episodes when nothing is ever due.
+- **The two copy fixes.** A's finale line is one thing or the other; the games' line wraps, every game whole ("1st in Couch Cup").
+
+**The critique on the real season** (Impeccable critique, two isolated assessments, on every v2 frame; out of 36, error recovery n/a):
+today's Tonight 21 (was 23), A 25 (24), B 24 (23), C 22 (23), D 22 (23). The review picked A too: the only direction that answers
+all three (what you've watched, what's next, where the couch is) in the first view and keeps the talk and the stats. The detector found
+nothing in the lab's code; in the browser, the shared bounce easing again and a two-line `type-label` at its documented 1.2 leading.
+One batch after it, one look: "You've watched Episode N ›" is the door to Where you are in all four (as today's mark is); B and D say
+where the couch is right under it; the pager takes the height of the card you're on; three moments a card; A's track marks a seen
+episode nobody left in. Left: the finale has no write-up yet (a data gap, not written up from the results); the track needs another form
+at 20 to 30 episodes; the Games tab's one card a game.
+
+**Recommended, again: A, the couch,** with C's cover when nobody leaves (the episode's headline over the art) and B's final order at the end.
+
 ## Running it
 
 ```
-node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete      # the zt_nd couch at that stage
-npx next dev -p 3032
+node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete|below-deck   # the zt_nd couch on the real season, the clock set
+GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
 BASE=http://localhost:3032 node scripts/dev-test/tonight-lab-shots.js --stage=pre --views=today,games-today,lab-A,lab-B,lab-C,lab-D,games-A
+BASE=http://localhost:3032 node scripts/dev-test/tonight-lab-shots.js --stage=after --who=casey --out=.ui-atlas/ti/shots-casey --views=lab-A,lab-B
 # by hand: /show/<seasonId>/tonight-lab?d=A|B|C|D[&tab=games][&stage=pre|after|complete], signed in as zt_nd_alex
 node scripts/dev-test/tonight-lab-world.js down
 ```
@@ -83,8 +138,21 @@ development on localhost. No production screen changed. The shots carry real sho
 
 ## What's not real yet
 
-- The episode write-ups: the zt season has none, so no direction shows "In this episode"; each would carry it under what happened.
-- Pre-watch is "tonight" only while it's before 8 PM Eastern on the day the world is brought up.
-- The chat lines in A are the fixture's (timed to Episode 5's airing), so they read the same after Episode 8 and at the finale.
-- Tonight's other plates (the reminder ask, Fill it in, Seen it?, catch-up strips, the final-stretch starters, stats) aren't drawn
-  in the lab: each direction has a home for them under its first view, still to be placed.
+- Tonight's other plates (the reminder ask, Fill it in, Seen it?, catch-up strips, the final-stretch starters) aren't drawn in the lab:
+  each direction has a home for them under its first view, still to be placed.
+- The finale has no write-up in the research yet, so its card says "No write-up for this one yet" (the facts on it are the fill's).
+- The swap into three tribes in Ep 4 isn't in the research's cast (only the starting tribes are), so no frame shows a swapped tribe:
+  the before stage is the night of Ep 4, and the others are after the merge. The merged tribe is "Merged Tribe" (no name in the research).
+
+## Noticed in the research, left alone (for the main session)
+
+- Survivor 51's Ep 12 write-up and headline say nobody went home ("Mike Won Immunity, No One Was Voted Out"); the accepted result and
+  the listings say Thien An was voted out 4-2. The frames drop that write-up rather than show it.
+- Ep 1's headline says "Aaliyah Fell 2-1"; the research's votes and another run's write-up say 6-2. The headline is left off.
+- The local app database has Survivor 51 only through Ep 9's headlines and Ep 5's results; the whole season is in `restore_finale`.
+- Below Deck 13 has no episode count, so the app can't say how many are left.
+- Today's Tonight at the finale puts Devin, Eric and Sharonda under red OUT plates (the user: "never 'out'"); on Below Deck it says "You
+  finished it" while Episode 6 is still to come; a finished Rivals card reads "You won · By -2.5 points".
+- On a shared vote (Kristin and Kilby, Ep 8) a player's read and a watcher's read order the two places differently.
+- An episode you've seen carries no title in the episodes read (only an aired, unrevealed row does); the lab's page reads titles
+  itself, up to your mark.

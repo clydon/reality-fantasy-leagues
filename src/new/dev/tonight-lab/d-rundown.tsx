@@ -7,11 +7,9 @@
 // games in one line. The rail's order is the page's order; nothing on it is a card of a game.
 import type { ReactNode } from "react";
 import { useNow } from "../../ui/bars";
-import { useMe } from "../../session";
-import { Avatar } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, tribesOf, whereWords, type Lab } from "./data";
-import { ArtField, Due, FinalsLine, GlassBar, Photo, Tag, WatchRow } from "./parts";
+import { countdown, nth, tribesOf, whereWords, type Lab } from "./data";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, Tag, WatchRow } from "./parts";
 import { RecapPager } from "./recap-pager";
 
 export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
@@ -29,7 +27,6 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
     title: `Episode ${lab.next.n}`,
     body: (
       <>
-        <WhoWatches show={show} />
         <WatchRow n={lab.next.n} sub={night ? `Opens at ${night.small} · a clock beside your TV, the couch in step` : "Opens at airtime"} />
       </>
     ),
@@ -64,7 +61,9 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
           <h1 className="type-title">{lab.show.name}</h1>
           <p className="mt-1.5 type-row text-white/85">Season {lab.show.season}</p>
           {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
-          <p className="mt-4 type-row font-bold text-white">{where.watched}</p>
+          <MarkDoor show={show} className="mt-3 font-bold text-white">
+            {where.watched}
+          </MarkDoor>
           {where.next && (
             <p className="type-row text-white/85">
               {where.next}
@@ -73,6 +72,8 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
           )}
         </div>
       </ArtField>
+      {/* Where the couch is, right under what you've watched (the critique: it sat in the next episode's segment, below the recap). */}
+      <CouchLine show={show} lab={lab} className="pt-1" />
       <ol className="relative mt-2" data-rundown>
         <i aria-hidden className="absolute bottom-6 left-[27px] top-3 w-[2px] bg-border" />
         {segs.map((s, i) => (
@@ -98,32 +99,6 @@ function Band({ time, title, lead }: { time: string; title: string; lead: boolea
     </div>
   );
 }
-
-/** Who's watching the episode with you: the couch's faces at its mark (caught up) and the rest, one line. */
-function WhoWatches({ show }: { show: ShowData }) {
-  const me = useMe();
-  const mine = show.seenThrough ?? 0;
-  const people = (show.people ?? []).filter((p) => p.userId !== me.id && (p.watching || p.playing.length));
-  const ready = people.filter((p) => (p.seen ?? 0) >= mine);
-  const behind = people.filter((p) => (p.seen ?? 0) < mine);
-  if (!people.length) return null;
-  return (
-    <div className="mb-1 flex items-center gap-2.5">
-      <span className="flex">
-        {ready.map((p, i) => (
-          <span key={p.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""}`}>
-            <Avatar id={p.userId} name={p.name} size={26} />
-          </span>
-        ))}
-      </span>
-      <span className="type-small text-muted-foreground">
-        {ready.length ? `${ready.map((p) => first(p.name)).join(", ")} caught up` : ""}
-        {behind.length ? `${ready.length ? " · " : ""}${behind.map((p) => first(p.name)).join(", ")} behind` : ""}
-      </span>
-    </div>
-  );
-}
-
 
 /** The season at a glance: each tribe as a share of who's still in (one split bar, the tribes' colours), then the gone in order. */
 function Season({ lab, open, people }: { lab: Lab; open: (name: string) => void; people: string }) {
@@ -182,7 +157,7 @@ function Winner({ lab, open }: { lab: Lab; open: (name: string) => void }) {
           Sole Survivor
         </Tag>
         <small className="type-small text-plate-muted">
-          {w.tribe ? `${w.tribe.name} · ` : ""}outlasted {lab.cast.length - 1} over {lab.show.total} episodes
+          Outlasted {lab.cast.length - 1} over {lab.show.total} episodes
         </small>
       </span>
     </button>

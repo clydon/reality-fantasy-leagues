@@ -16,7 +16,7 @@ import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import type { ShowData } from "../../screens/show-space";
 import { countdown, first, whereWords, type Lab } from "./data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, Due, FinalsLine, GlassBar, Head, Photo, Tag, WatchRow } from "./parts";
+import { ArtField, Due, FinalsLine, GlassBar, Head, MarkDoor, Photo, Tag, WatchRow } from "./parts";
 
 export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;
@@ -32,8 +32,10 @@ export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
           <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">{lab.show.name}</h1>
           <p className="mt-1.5 type-row text-white/85">Season {lab.show.season}</p>
           {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
-          <p className="mt-5 type-row text-white">{where.watched}</p>
-          {where.next && <b className="mt-1 type-caption block text-headline-card leading-none">{where.next}</b>}
+          <MarkDoor show={show} className="mt-3 text-white">
+            {where.watched}
+          </MarkDoor>
+          {where.next && <b className="type-caption block text-headline-card leading-none">{where.next}</b>}
           {where.when && <small className="mt-1 block type-small text-white/80">{where.when}</small>}
         </div>
         <CouchTrack show={show} lab={lab} />
@@ -114,7 +116,10 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
               {out ? (
                 <Photo c={out} gone className="aspect-[3/4] w-full !rounded-[2px] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-live" />
               ) : (
-                <span className={`aspect-[3/4] w-full rounded-[2px] ${next ? "bg-white/[.16] shadow-[inset_0_2px_0_#fff]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`} />
+                <span className={`grid aspect-[3/4] w-full place-items-center rounded-[2px] ${next ? "bg-white/[.16] shadow-[inset_0_2px_0_#fff]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`}>
+                  {/* Seen, and nobody left in it (Below Deck most weeks): said, so it never reads as still loading. */}
+                  {n <= mine && !next && <i aria-label="Nobody left" className="h-[2px] w-2.5 rounded-[1px] bg-white/70" />}
+                </span>
               )}
               <span className={`mt-1 type-num text-badge ${next ? "text-white" : n <= mine ? "text-white/80" : "text-white/40"}`}>{n}</span>
             </div>

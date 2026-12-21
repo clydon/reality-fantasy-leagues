@@ -35,6 +35,12 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [cards.length]);
+  // The rail stands as tall as the card you're on (a short card leaves no hollow under it; the peeking ones are only their edges).
+  useLayoutEffect(() => {
+    const el = rail.current;
+    const card = el?.children[at] as HTMLElement | undefined;
+    if (el && card) el.style.height = `${card.offsetHeight + 4}px`;
+  });
   const go = (i: number) => {
     const el = rail.current;
     const card = el?.children[i] as HTMLElement | undefined;
@@ -43,7 +49,7 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
   if (!cards.length) return null;
   return (
     <div className={className} data-recap-pager>
-      <div ref={rail} className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
+      <div ref={rail} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
         {cards.map((e) => (
           <RecapCard key={e.number} e={e} title={lab.titles[e.number] ?? null} moments={lab.moments[e.number] ?? []} open={open} />
         ))}
@@ -56,13 +62,18 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <ol className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden">
-            {cards.map((e, i) => (
-              <li key={e.number} className={Math.abs(i - at) > 4 && i !== 0 && i !== cards.length - 1 ? "hidden" : ""}>
+            {cards.map((e, i) => {
+              // The first, the last and the four around where you are; a gap says so (an ellipsis), never a jump in the numbers.
+              const shown = (k: number) => Math.abs(k - at) <= 2 || k === 0 || k === cards.length - 1;
+              if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
+              return (
+              <li key={e.number}>
                 <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
                   <span className={i === at ? "border-b-2 border-foreground pb-0.5" : ""}>{e.number}</span>
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ol>
           <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Episode ${cards[at + 1].number}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
             <ChevronRight className="size-5" aria-hidden />

@@ -4,12 +4,11 @@
 // hierarchy by scale contrast alone). One picture owns the first view, chosen by the stage: before an episode, the show's art and
 // the hour it airs; after one, the face of who left; at the end, the winner. Under the cover, the move, then everything else small:
 // the rest of the episode in a line or two, the season as one ribbon of faces in the order they went.
-import { Avatar, useNow } from "../../ui/bars";
-import { useMe } from "../../session";
+import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, whereWords, type Lab, type LabCast } from "./data";
+import { countdown, nth, whereWords, type Lab, type LabCast } from "./data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, Due, FinalsLine, GlassBar, Photo, Tag, WatchRow } from "./parts";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, Tag, WatchRow } from "./parts";
 
 // The cover's one line of display type: past the scale's 48px title on purpose (a proposal; were it chosen, it becomes a named step).
 const COVER = { fontSize: 76, lineHeight: 0.84 } as const;
@@ -40,7 +39,9 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
               <span className="type-caption text-headline-card leading-none">Tonight {night?.small}</span>
               <span className="type-score text-num-lead leading-none tabular-nums">{night?.big}</span>
             </div>
-            <p className="mt-3 type-row text-white/85">{where.watched}</p>
+            <MarkDoor show={show} className="mt-2 text-white/85">
+              {where.watched}
+            </MarkDoor>
           </div>
         </ArtField>
       ) : lab.stage === "complete" && lab.winner ? (
@@ -170,30 +171,5 @@ function Ribbon({ lab, open }: { lab: Lab; open: (name: string) => void }) {
         ))}
       </div>
     </section>
-  );
-}
-
-/** The couch under the cover, in one line: their faces where they are, and who's with you (the critique: a cover with no couch). */
-function CouchLine({ show, lab }: { show: ShowData; lab: Lab }) {
-  const me = useMe();
-  const mine = show.seenThrough ?? 0;
-  const people = (show.people ?? []).filter((p) => p.userId !== me.id && (p.watching || p.playing.length));
-  if (!people.length) return null;
-  const level = people.filter((p) => (p.seen ?? 0) >= mine);
-  const behind = people.filter((p) => (p.seen ?? 0) < mine);
-  const done = lab.stage === "complete";
-  return (
-    <div className="flex items-center gap-2.5 px-4 pb-1 pt-3">
-      <span className="flex flex-none">
-        {people.map((p, i) => (
-          <span key={p.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""} ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
-            <Avatar id={p.userId} name={p.name} size={24} />
-          </span>
-        ))}
-      </span>
-      <span className="min-w-0 type-small text-muted-foreground">
-        {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
-      </span>
-    </div>
   );
 }

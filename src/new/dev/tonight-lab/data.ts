@@ -113,7 +113,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
 }
 
 /** The night's moments by episode: each stat anyone had in it, who had it, the rarest first (immunity and reward are the episode's
- *  own winners already, so they're left to them), up to four an episode. */
+ *  own winners already, so they're left to them), the three rarest an episode. */
 function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
@@ -128,7 +128,7 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
       by.set(ep, m);
     }
   return Object.fromEntries(
-    [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 4).map(([key, who]) => ({ label: name.get(key)!, who }))])
+    [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 3).map(([key, who]) => ({ label: name.get(key)!, who }))])
   );
 }
 
