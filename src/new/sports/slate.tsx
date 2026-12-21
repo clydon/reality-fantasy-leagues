@@ -137,7 +137,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       if (said) toast(said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : undo ? { undo: () => void (setFilled(null), save(undo, null, null)), quiet: true, ms } : { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
-      toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: picks closed at its kickoff." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
+      toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: its picks are closed." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
       if (!inGame) {
         await afterCouch().catch(() => undefined);

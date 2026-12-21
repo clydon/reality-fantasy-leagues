@@ -26,6 +26,7 @@ import { PlayerRow } from "../stats/pick-list";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
 import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
+import { startWord } from "@/lib/sports/make-game";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -1085,7 +1086,7 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
     <div data-draft-done={shut ? "shut" : ""} className="pb-6">
       <div className="px-4 pb-4 pt-10">
         <span className="type-caption inline-block bg-chyron py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
-          {shut ? "Closed at kickoff" : "Draft complete"}
+          {shut ? `Closed at ${startWord(show.header?.sportsLeague)}` : "Draft complete"}
         </span>
         <h1 className="type-caption mt-3 text-[52px] leading-[.9]">
           {game.name}

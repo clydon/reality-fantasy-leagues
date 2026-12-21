@@ -12,6 +12,7 @@ import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
 import { teamField } from "../team-field";
 import { onPace, partShare, playedFromDetail, totalWords, type GameProjection } from "@/lib/sports/game-line";
 import { projectedYards, type ProjectedPlayer } from "@/lib/sports/projections";
+import { startWord } from "@/lib/sports/make-game";
 
 // More picks (docs/design-round/matchup-r2-spec.md; first view: matchup-r2-first-view.md; the user, 2026-12-19: "more ways to
 // predict/pick/play should be available on the screen..even if some is hidden under a collapsible section"). Beside who wins, the
@@ -163,7 +164,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     if (a.id === "total" && proj?.total != null) {
       const sofar = g.sides.every((s) => s.score != null) ? (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) : null;
       // Live, one forecast word as the stats panel says it (stats-panel-pfd.md A2, the check's P0): where it's heading, then kickoff's.
-      return played !== null && sofar !== null ? `Projected ${onPace(proj.total, sofar, played)} · ${totalWords(proj.total, a.line)} at kickoff` : `Projected ${totalWords(proj.total, a.line)}`;
+      return played !== null && sofar !== null ? `Projected ${onPace(proj.total, sofar, played)} · ${totalWords(proj.total, a.line)} at ${startWord(league)}` : `Projected ${totalWords(proj.total, a.line)}`;
     }
     if (a.shape === "side" && a.periods && proj?.score) {
       const part = partShare(league, a.periods, a.toEnd, played);
@@ -204,7 +205,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
       }
     } catch (e) {
       setPending(null);
-      toast(/start|closed|lock/i.test((e as Error).message || "") ? "Locked at kickoff" : "That didn't go through. Try again.", { quiet: true });
+      toast(/start|closed|lock/i.test((e as Error).message || "") ? `Locked at ${startWord(league)}` : "That didn't go through. Try again.", { quiet: true });
     } finally {
       setSaving(false);
       going.current = false;
@@ -304,7 +305,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
               {body}
             </button>
           ) : locked ? (
-            <button key={x.value} type="button" data-ask-answer={x.value} aria-disabled onClick={() => toast.quiet("Locked at kickoff")} className={cls} style={style}>
+            <button key={x.value} type="button" data-ask-answer={x.value} aria-disabled onClick={() => toast.quiet(`Locked at ${startWord(league)}`)} className={cls} style={style}>
               {body}
             </button>
           ) : (
@@ -341,7 +342,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-detail text-muted-foreground">Locked at kickoff</span> : null}
+        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-detail text-muted-foreground">{`Locked at ${startWord(league)}`}</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (

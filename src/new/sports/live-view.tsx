@@ -46,6 +46,7 @@ import { tableAtMoment } from "@/lib/sports/moment-table";
 import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
+import { StartWord } from "@/lib/sports/make-game";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -743,7 +744,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       />
     ) : null;
   // Before the first play the strip holds its height at rest, its head saying when it starts (A3).
-  const restWords = started ? null : game.startsAt ? `${sportId === "football" ? "Kickoff" : "Starts"} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : null;
+  const restWords = started ? null : game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : null;
 
   return (
     <Layer label={`Live: ${name}`}>

@@ -15,6 +15,7 @@ import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
 import { namedShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
+import { startWord } from "@/lib/sports/make-game";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -345,7 +346,7 @@ export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, 
   const top = [...g.rows].sort((a, b) => total(b.playerId) - total(a.playerId))[0];
   const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: total(top.playerId) } : null;
   const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
-  const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine });
+  const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine, start: startWord(league) });
   // Your moment's place once anything's paid (the server's would be live's): ranked by points, ties sharing a place.
   let place: string | null = null;
   if (moment && g.me && g.rows.some((r) => total(r.playerId) > 0)) {

@@ -24,6 +24,7 @@ import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
+import { startWord } from "@/lib/sports/make-game";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
@@ -164,7 +165,7 @@ export function useLiveScores(league: string, res: Results, now: number): LiveSc
 
 /** glancesOf with the live scores of your games on now. */
 export function useGlances(league: string, res: Results, now: number): Map<string, SportGlance> {
-  return glancesOf(res, now, useLiveScores(league, res, now));
+  return glancesOf(res, now, useLiveScores(league, res, now), league);
 }
 
 /**
@@ -172,7 +173,7 @@ export function useGlances(league: string, res: Results, now: number): Map<strin
  * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
  * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
  */
-export function glancesOf(res: Results, now: number, live?: LiveScores): Map<string, SportGlance> {
+export function glancesOf(res: Results, now: number, live?: LiveScores, league?: string | null): Map<string, SportGlance> {
   const out = new Map<string, SportGlance>();
   if (!res.ready) return out;
   for (const s of res.seen) {
@@ -192,6 +193,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores): Map<str
       squares: s.r.squares,
       bracket: s.r.bracket,
       week: s.r.h2h?.episode ?? null,
+      start: startWord(league),
     });
     if (words) out.set(s.r.leagueId, words);
   }

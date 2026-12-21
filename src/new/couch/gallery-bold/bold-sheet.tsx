@@ -52,6 +52,7 @@ import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, who
 import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
+import { startWord } from "@/lib/sports/make-game";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -199,12 +200,12 @@ function ownTeamsOf(spec: Spec): boolean {
 }
 
 const PLAIN_LOCK: Record<"live" | "own", { title: string; line: (input: Input, ownTeams: boolean) => string }> = {
-  // A sport's moves lock at kickoff at either pace, a lineup each player at his own and a pick at its game's: what the pace changes is
+  // A sport's moves lock at its start at either pace, a lineup each player at his own and a pick at its game's: what the pace changes is
   // when you see results (round e3n; rule 2, lane 6 parts 18 and 19).
-  live: { title: "Together", line: (input) => (input.sport ? "Everyone sees results as the games end. Every move locks at kickoff." : `Everyone's move for each ${input.ep} locks when it airs on TV.`) },
+  live: { title: "Together", line: (input) => (input.sport ? `Everyone sees results as the games end. Every move locks at ${startWord(input.league)}.` : `Everyone's move for each ${input.ep} locks when it airs on TV.`) },
   own: {
     title: "At your own pace",
-    line: (input, ownTeams) => input.sport ? `Results wait until you've caught up; every move still locks at kickoff. Nobody's cut off.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
+    line: (input, ownTeams) => input.sport ? `Results wait until you've caught up; every move still locks at ${startWord(input.league)}. Nobody's cut off.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
   },
 };
 /** The Start bar's who: who Start tells, and the computer players beside you. */
@@ -1855,7 +1856,7 @@ function BaseBody(p: {
                 <SwitchRow
                   data="hide-starters"
                   on={hidden}
-                  title={input.sport ? "Hide starters until kickoff" : `Hide starters until the ${input.ep.toLowerCase()} starts`}
+                  title={input.sport ? `Hide starters until ${startWord(input.league)}` : `Hide starters until the ${input.ep.toLowerCase()} starts`}
                   line={hidden ? "Others see that you've set your lineup, not who's in it." : "Others see your starters as soon as you set them."}
                   onChange={(to) => setDetails({ ...game.spec, extras: { ...(game.spec.extras as object), hideStarters: to } } as Spec)}
                 />

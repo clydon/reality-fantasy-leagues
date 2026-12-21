@@ -108,7 +108,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       : yours.length > 1
       ? `Episodes ${yours.join(" and ")}`
       : yours.length === 1
-        ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when his game kicks off" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
+        ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when his game starts" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
         : up
           ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
@@ -413,7 +413,7 @@ function MovesBody({
       const kicks = (g: GameView) => !!g.lineup?.eachGame || g.lineup?.sportLock === "kickoff";
       const byKickoff = play.some(kicks) && play.filter((g) => g.lineup || g.pick).every(kicks);
       const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.sportLock === "results");
-      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game kicks off") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
+      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game starts") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
       askAfterSave([...kinds]);
     } catch (e) {
@@ -642,7 +642,7 @@ function MovesBody({
           // Catching up, an episode locks when you reveal it, not at its airtime (it's aired already).
           const up = show.upNext?.number ?? Infinity;
           // A lineup that locks game by game: each player's own game does (not airtime, not a reveal).
-          if (play.some((g) => g.lineup?.eachGame || g.lineup?.sportLock === "kickoff")) return "Each player locks when his game kicks off.";
+          if (play.some((g) => g.lineup?.eachGame || g.lineup?.sportLock === "kickoff")) return "Each player locks when his game starts.";
           const eps = play.map((g) => g.lineup?.episode ?? g.pick?.episode).filter((n): n is number => Number.isInteger(n));
           const behind = eps.filter((n) => n < up).length;
           // A live game's episode that aired and you haven't started watching: starting to is what locks it.
@@ -1037,7 +1037,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
         data-slot={slot}
         aria-expanded={on}
-        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has kicked off: he stays where he is`) : setOpen(on ? null : k))}
+        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has started: he stays where he is`) : setOpen(on ? null : k))}
         className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
       >
         <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>

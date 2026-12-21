@@ -93,7 +93,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
           {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="hidden" /> : score(s.id)}</b>}
         </div>
       ))}
-      {/* Before kickoff a quiet way in, as the matchup screen's (it opens at kickoff): the page's one yellow stays on the move due, a
+      {/* Before the start a quiet way in, as the matchup screen's (it opens at the start): the page's one yellow stays on the move due, a
           pick or the draft (lane 6 part 21: the draft's plate and this were two yellows on one screen). */}
       {!sc.started && !over ? (
         <button type="button" data-sport-game-live="pre" onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
@@ -201,7 +201,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
             {open ? (closes ? `Change it until ${closes}` : "Change it until it starts") : right ? null : (
               <>
                 <Lock className="size-[13px]" aria-hidden />
-                Locked at kickoff
+                {`Locked at ${startWord(league)}`}
               </>
             )}
           </span>
@@ -255,7 +255,7 @@ export function SportHowItPlays({ q }: { q: Q }) {
   const closes = q.closesAt ? `${dayOf(q.closesAt)} ${clockOf(q.closesAt)}` : null;
   const lines: [typeof CheckSquare, string][] = [
     [CheckSquare, `Everyone answers: ${q.ask}`],
-    [Lock, `Picks lock at kickoff${closes ? `, ${closes}` : ""}. Nobody sees anyone's until then.`],
+    [Lock, `Picks lock when it starts${closes ? `, ${closes}` : ""}. Nobody sees anyone's until then.`],
     [Star, `${q.points} ${q.points === 1 ? "point" : "points"} if you're right.`],
   ];
   return (

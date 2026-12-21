@@ -12,6 +12,7 @@ import { usePickWriters, type Moment } from "./model";
 import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
 import { HalfLogo } from "../team-half";
+import { startWord } from "@/lib/sports/make-game";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -279,7 +280,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
     } catch (e) {
       setPending(null);
       const why = (e as Error).message || "";
-      toast(/start|kickoff|closed|lock/i.test(why) ? "Locked at kickoff" : "Your pick didn't go through. Try again.", { quiet: true });
+      toast(/start|kickoff|closed|lock/i.test(why) ? `Locked at ${startWord(league)}` : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
       setSaving(false);
       going.current = false;

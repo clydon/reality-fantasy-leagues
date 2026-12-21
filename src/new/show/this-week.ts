@@ -185,9 +185,9 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   // or how many of yours it made (a full team says nothing).
   const shut = g.draftShut;
   if (shut && !shut.made) {
-    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "Kickoff closed the draft before anyone picked", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
+    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "The game started before anyone picked", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
   }
-  const shutWords = shut && shut.mine < shut.of ? `You drafted ${shut.mine} of ${shut.of} by kickoff` : null;
+  const shutWords = shut && shut.mine < shut.of ? `You drafted ${shut.mine} of ${shut.of} before it started` : null;
 
   // ---- head to head ----
   const m = g.matchups;
@@ -332,7 +332,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `${g.lineup.starters.length - byes.length} of ${g.lineup.slots} play · ${byes.join(" and ")} ${byes.length === 1 ? "is" : "are"} on a bye`;
       tone = "due";
     } else if (g.lineup?.set) {
-      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
+      state = opp && !both?.open ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game starts" : "shows when it locks"}` : "You're set";
       tone = "set";
     } else {
       state = "";

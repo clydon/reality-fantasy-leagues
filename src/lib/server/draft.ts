@@ -32,7 +32,7 @@ const first = (name: string | undefined) => (name ?? "someone").split(" ")[0];
 const nameOf = (s: LeagueState, playerId: string) => s.players.find((p) => p.id === playerId)?.name ?? "someone";
 const castName = (s: LeagueState, id: string) => first(s.castaways.find((c) => c.id === id)?.name);
 
-const SHUT = "The game has kicked off: the draft closed then";
+const SHUT = "The game has started: the draft closed then";
 
 function requireCommissioner(a: DraftActor) {
   if (a.membership.role !== "commissioner") throw new HttpError(403, "Only a Commissioner changes the draft's settings");

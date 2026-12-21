@@ -23,6 +23,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import { recordWords, type Fan, type Rivalry, type TeamForm } from "@/lib/sports/couch-table";
 import { MARGIN_MAX, MARGIN_MIN, duelOf, finalOf, sidesOf, typicalMargin, type RivalryPick } from "@/lib/sports/rivalry";
 import type { Team } from "../screens/league-page";
+import { startWord } from "@/lib/sports/make-game";
 
 /** A record between two fans, as the card's foot says it: "Andrew leads Riley 2–0 this season". */
 export type PairRecord = { lead: Fan | null; first: Fan; other: Fan; w: number; l: number; t: number; since: number | null };
@@ -193,12 +194,12 @@ export function RivalryCard(p: {
                     {otherFan.name} called {short(otherCall.side)}. Your call?
                   </p>
                 )}
-                <CallButton yellow={!p.yellowTaken && !pass} onClick={() => setSheet(true)} line={otherCall ? "Margins stay hidden until kickoff" : `${otherFan.name} gets one notification`} />
+                <CallButton yellow={!p.yellowTaken && !pass} onClick={() => setSheet(true)} line={otherCall ? `Margins stay hidden until ${startWord(league)}` : `${otherFan.name} gets one notification`} />
               </>
             )
           ) : (
             <>
-              <p className="mb-2 text-detail text-muted-foreground">Pick a side · everyone sees it · change it until kickoff</p>
+              <p className="mb-2 text-detail text-muted-foreground">{`Pick a side · everyone sees it · change it until ${startWord(league)}`}</p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Pick a side">
                 {([r.away, r.home] as const).map((id, i) => {
                   const on = shownSide === id;
@@ -266,7 +267,7 @@ export function RivalryCard(p: {
           when={r.at ? `${dayOf(r.at)} ${clockOf(r.at)}` : "Time to be set"}
           side={mine?.side ?? (meFan ? (meFan.id === r.fans[0].id ? r.away : r.home) : null)}
           margin={mine?.margin ?? typicalMargin(league)}
-          other={otherFan && otherCall ? `${otherFan.name} called ${short(otherCall.side)} · margin hidden until kickoff` : null}
+          other={otherFan && otherCall ? `${otherFan.name} called ${short(otherCall.side)} · margin hidden until ${startWord(league)}` : null}
           tells={meFan && otherFan && !mine?.side && !otherCall ? otherFan.name : null}
           again={!!mine?.side}
           challenged={!!meFan && !!otherCall && !mine?.side}
@@ -489,7 +490,7 @@ function CallSheet(p: {
             {p.tells ? ` · ${p.tells} gets one notification` : ""}
           </span>
         </button>
-        <p className="mt-2 text-detail text-muted-foreground">{failed ? "Didn’t save · Try again" : "Sides are public; margins stay hidden until kickoff."}</p>
+        <p className="mt-2 text-detail text-muted-foreground">{failed ? "Didn’t save · Try again" : `Sides are public; margins stay hidden until ${startWord(p.league)}.`}</p>
         {p.challenged && (
           <button type="button" data-call-pass onClick={p.onPass} className="nd-press mt-1 inline-flex h-11 items-center text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
             Not this time

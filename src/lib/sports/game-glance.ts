@@ -79,6 +79,8 @@ export interface SportGlanceIn {
   /** Head to head by points: the latest week of yours its standing is read through (results' `h2h.episode`); a categories game's is
    *  `cats.week`. */
   week?: number | null;
+  /** The sport's start in its own word (make-game.ts startWord: "tip-off"), for squares' lock ("6 squares · digits at tip-off"). */
+  start?: string;
 }
 
 export interface SportGlance extends LeadWords {
@@ -378,9 +380,9 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   const sq = x.squares?.board ? squareNow(x.squares.board, x.games.find((g) => g.live && !x.held(g.id))) : null;
   const count = x.squares ? `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"}` : undefined;
   if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq, mine: x.squares!.mine ? count : undefined };
-  // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at kickoff"); none yet is the row's move.
+  // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at tip-off"); none yet is the row's move.
   if (x.squares && !seated && !x.over && x.squares.mine > 0) {
-    const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : "digits at kickoff"}`;
+    const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : `digits at ${x.start ?? "the start"}`}`;
     return { shape, line, chip: "", watcher: line, fact: line };
   }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };

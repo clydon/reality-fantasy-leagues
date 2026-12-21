@@ -4,11 +4,12 @@
 // the board: a lead line that answers the state ("Take your squares", "On Riley's square · 3–7", "You won the half · 1 point"), the
 // pays as tiles (a quarter's end, the half, the final: the score's last digits then, whose square, its points), the grid (your squares
 // lit with the white rule, each paid square its pay's tag, the square the score is on now ringed live) and who has what.
-// Before kickoff the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
+// Before the start the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Eye } from "lucide-react";
 import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
+import { startWord } from "@/lib/sports/make-game";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
@@ -107,7 +108,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
   // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same).
   const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0] ?? null;
-  const { lead, when } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me, picked: picked.size, held, now, over, begun: moment ? moment.started : !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine });
+  const { lead, when } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me, picked: picked.size, held, now, over, begun: moment ? moment.started : !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine, start: startWord(league) });
 
   const tap = (c: number) => {
     const theirs = others(c);
@@ -221,7 +222,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
           ))
         ) : (
           <div role="columnheader" className="grid h-6 items-center text-detail text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
-            Digits drawn at kickoff
+            {`Digits drawn at ${startWord(league)}`}
           </div>
         )}
         {Array.from({ length: v.grid }, (_, r) => (

@@ -91,7 +91,10 @@ test("a game by place only: the standing through your mark, held or not; hidden 
 
 test("squares before a pay: your squares and the lock; none, the row's move; after a pay, the place grammar", () => {
   const x = { events: ["a"], games: [G("a")], picks: [], asks: false, over: false, players: 4, you: { points: 0, place: null }, seats: [], winners: [], held: none, squares: { mine: 6, drawn: false } };
-  assert.equal(sportGlance(x).line, "6 squares · digits at kickoff");
+  assert.equal(sportGlance({ ...x, start: "kickoff" }).line, "6 squares · digits at kickoff");
+  // The sport's own start word (release 1.1, the NBA live test), and none borrowed when the caller has no sport.
+  assert.equal(sportGlance({ ...x, start: "tip-off" }).line, "6 squares · digits at tip-off");
+  assert.equal(sportGlance(x).line, "6 squares · digits at the start");
   assert.equal(sportGlance({ ...x, squares: { mine: 1, drawn: true } }).line, "1 square · digits drawn");
   assert.equal(sportGlance({ ...x, squares: { mine: 0, drawn: false } }), null, "none yet: the row's move says it");
   const paid = { ...x, games: [G("a", { live: true })], seats: [{ name: "Sam", points: 3, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }], you: { points: 1, place: 2 } };

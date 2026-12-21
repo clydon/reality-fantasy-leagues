@@ -174,7 +174,15 @@ export const scoreWord = (league: string) => SCORE_WORD[familyOf(league)] ?? "po
 /** A game's start, as its sport says it ("from tip-off"): football's and soccer's kickoff, basketball's tip-off, hockey's puck drop,
  *  baseball's first pitch; any other sport's start. */
 const START_WORD: Record<string, string> = { football: "kickoff", soccer: "kickoff", basketball: "tip-off", hockey: "puck drop", baseball: "the first pitch" };
-export const startWord = (league: string) => START_WORD[familyOf(league)] ?? "the start";
+/** A game's start, as its sport says it ("from tip-off"): every word on a screen or a refusal that names a game's start reads it here
+ *  (release 1.1, the NBA live test: basketball read "Closed at kickoff" in about ten places), and tests/sports-start-word.test.js
+ *  fails on a "kickoff" typed anywhere else. A verb ("his game kicks off") says "starts" instead, for every sport. */
+export const startWord = (league: string | null | undefined) => START_WORD[familyOf(league ?? "")] ?? "the start";
+/** startWord as a line's first word, without its article: "Tip-off 7:30 PM", "First pitch 7:05 PM". */
+export const StartWord = (league: string | null | undefined) => {
+  const w = startWord(league).replace(/^the /, "");
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 
 const teamOf = (league: string): TeamSport | null => {
   const s = sportOf(league);
@@ -371,12 +379,12 @@ export function partChoices(league: string, at: GameAt): { choices: PartChoice[]
     out.push(whole);
     if (halves) {
       out.push({ id: "h1", label: "1st half", in: "in the 1st half", the: "the 1st half", closes: "at the start", part: { from: { kind: "start" }, to: { kind: "period", period: H } }, lit: [1, H] });
-      out.push({ id: "h2", label: "2nd half", in: "in the 2nd half", the: "the 2nd half", closes: fam === "football" ? "at the 2nd-half kickoff" : "when the 2nd half starts", part: { from: { kind: "period", period: H + 1 }, to: { kind: "end" } }, lit: [H + 1, reg] });
+      out.push({ id: "h2", label: "2nd half", in: "in the 2nd half", the: "the 2nd half", closes: fam === "football" ? "at the 2nd-half kickoff" : "when the 2nd half starts", part: { from: { kind: "period", period: H + 1 }, to: { kind: "end" } }, lit: [H + 1, reg] }); // start-word: football
     } else out.push(per(1));
     out.push(per(reg, `${ord(reg)} ${word}`));
     return { choices: out, def: "whole" };
   }
-  if (halves && p <= H) out.push({ id: "h2", label: "2nd half", in: "in the 2nd half", the: "the 2nd half", closes: fam === "football" ? "at the 2nd-half kickoff" : "when the 2nd half starts", part: { from: { kind: "period", period: H + 1 }, to: { kind: "end" } }, lit: [H + 1, reg] });
+  if (halves && p <= H) out.push({ id: "h2", label: "2nd half", in: "in the 2nd half", the: "the 2nd half", closes: fam === "football" ? "at the 2nd-half kickoff" : "when the 2nd half starts", part: { from: { kind: "period", period: H + 1 }, to: { kind: "end" } }, lit: [H + 1, reg] }); // start-word: football
   // The next period alone (the 3rd quarter at halftime; hockey's next), and the last.
   if (p + 1 <= reg) out.push(per(p + 1));
   if (p + 1 < reg) out.push(per(reg));

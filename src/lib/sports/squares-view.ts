@@ -164,6 +164,8 @@ export function squaresLead(o: {
   names: (at: PayAt) => { tag: string; words: string; when: string };
   kick: string | null;
   finalLine: string | null;
+  /** The sport's start in its own word (make-game.ts startWord: "tip-off"). */
+  start?: string;
 }): { lead: string; when: string | null } {
   const { v, me, names } = o;
   const pays = o.held ? [] : v.pays;
@@ -176,7 +178,7 @@ export function squaresLead(o: {
   const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${o.seatName(seat)}'s square`);
   // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
   const digits = (s: [number, number]) => `${s[1] % 10}–${s[0] % 10}`;
-  if (v.open) return { lead: o.picked ? `You have ${plural(o.picked, "square")}` : "Take your squares", when: o.kick ? `Locks at kickoff, ${o.kick}` : "Locks at kickoff" };
+  if (v.open) return { lead: o.picked ? `You have ${plural(o.picked, "square")}` : "Take your squares", when: `Locks at ${o.start ?? "the start"}${o.kick ? `, ${o.kick}` : ""}` };
   if (o.held) return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: "The points show with the score" };
   if (o.now) return { lead: `On ${whose(o.now.seat)} · ${digits(o.now.score)}`, when: next ? `Live · ${next}` : "Live" };
   if (mineWon.length) {
@@ -188,5 +190,5 @@ export function squaresLead(o: {
     const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : "No points for you yet";
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
-  return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: v.digits ? `Digits drawn${o.kick && !o.begun ? ` · kickoff ${o.kick}` : ""}` : null };
+  return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: v.digits ? `Digits drawn${o.kick && !o.begun ? ` · ${o.start ?? "starts"} ${o.kick}` : ""}` : null };
 }
