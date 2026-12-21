@@ -177,6 +177,59 @@ export function triviaRound(seasons: TriviaSeason[], seed: string, size = ROUND,
   return [...first, ...facts];
 }
 
+/** A question asked in an earlier round, read back for its answers (Tonight's "Ep 5's answers"): what it asked, the right answer. */
+export interface AskedBack {
+  id: string;
+  seasonId: string;
+  lead: string;
+  what: string | null;
+  answer: TriviaOption;
+}
+
+/**
+ * A facts' question read back from its id alone (`winner:<season>`, `longer:<season>:<later>:<earlier>`...), against the seasons'
+ * facts as they stand now: a past round isn't stored, and the facts only grow (your mark moves forward), so the answer is the one it
+ * was graded on. A pair's answer is the id's first name. Null when the id names nothing these seasons hold (a season not read, a
+ * stat gone); a researched one ("r:") is the server's (trivia_questions by id).
+ */
+export function readBack(seasons: TriviaSeason[], id: string): AskedBack | null {
+  const [kind, seasonId, a, b] = id.split(":");
+  const s = seasons.find((x) => x.seasonId === seasonId);
+  if (!s || kind === "r") return null;
+  const named = (k: string | undefined) => s.cast.find((c) => keyOf(c.name) === k) ?? null;
+  if (kind === "longer" || kind === "more") {
+    const [win, lose] = [named(a), named(b)];
+    if (!win || !lose) return null;
+    const lead = kind === "longer" ? `Who lasted longer in ${s.label}?` : `Who scored more in ${s.label}?`;
+    return { id, seasonId, lead, what: null, answer: opt(win) };
+  }
+  // The single-answer kinds don't draw: a finished season's candidates hold every one of them.
+  const c = candidates({ ...s, finished: true }, () => 0).find((x) => x.id === id);
+  return c ? { id, seasonId, lead: c.lead, what: c.what, answer: opt(c.answer) } : null;
+}
+
+/** One question of a past round as Tonight shows it: the right answer, yours, and who on the couch got it. */
+export interface PastAnswer extends AskedBack {
+  /** Your option's label; null when you skipped it. */
+  yours: string | null;
+  right: boolean;
+  /** The couch who got it right (never anyone's wrong answer). */
+  couch: string[];
+}
+
+/** A past round's questions with your answers and the couch's right ones, in the order you answered them. */
+export function pastAnswers(asked: AskedBack[], mine: Record<string, string>, theirs: { userId: string; answers: Record<string, string> }[]): PastAnswer[] {
+  const order = Object.keys(mine);
+  return [...asked]
+    .sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id))
+    .map((q) => ({
+      ...q,
+      yours: mine[q.id] ?? null,
+      right: mine[q.id] === q.answer.key,
+      couch: theirs.filter((t) => t.answers[q.id] === q.answer.key).map((t) => t.userId),
+    }));
+}
+
 /** How many of a round's questions these answers got right (only questions in the round count). */
 export function scoreRound(round: TriviaQuestion[], answers: Record<string, unknown>): number {
   return round.filter((q) => answers[q.id] === q.answer).length;

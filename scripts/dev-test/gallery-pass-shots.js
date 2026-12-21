@@ -11,6 +11,9 @@
 //   bingo      the watch along's Bingo for everyone (part 3): sam (behind, at Ep 3) watching Ep 4 along with the season's bank
 //              filed (bingo-fixture.js): the Bingo chip pinned last and its row, the card from its door, two squares ticked; then
 //              Sips switched on (the chip, the row, the card); then a line called and the profile's count
+//   trivia     Trivia on Tonight (part 4): last week's round filed for the couch (jordan 2 of 3, riley 3, sam 1; alex a week before),
+//              then You last watched's row (before: Play), opened (last week's answers, the season so far), this week's played
+//              in the sheet (the score), and the row after (this week's answers on top)
 // Each frame is a PNG in <outDir>, named <width>-<frame>.png. Prints what it shot; never asserts (the checks do).
 //
 //   npm run dev  (or node scripts/lane.js dev; in another terminal)
@@ -168,6 +171,84 @@ async function session(fx, user = "zt_nd_jordan") {
       await s.close();
       await bingoBank.down(pool, fx.seasonId);
       s = await session(fx);
+    }
+    if (want("trivia")) {
+      // Part 4: Trivia on Tonight. Last week's round filed for the couch (the same question ids as this week's, which read back
+      // from today's facts), jordan 2 of 3, riley 3, sam 1; alex an older week too (the tally). Then this week's played on the page.
+      const p = s.page;
+      const url = `${BASE}/api/seasons/${fx.seasonId}/trivia?couch=${fx.couchId}`;
+      const res = await p.context().request.get(url);
+      if (!res.ok()) throw new Error(`trivia: ${res.status()} ${(await res.text()).slice(0, 300)}`);
+      const round = await res.json();
+      if (!round.questions?.length) throw new Error("trivia: the round has nothing to ask on the fixture");
+      const { rows: people } = await pool.query(`SELECT id, username FROM "user" WHERE username = ANY($1)`, [["zt_nd_jordan", "zt_nd_riley", "zt_nd_sam", "zt_nd_alex"]]);
+      const id = (u) => people.find((r) => r.username === `zt_nd_${u}`).id;
+      const { rows: shows } = await pool.query("SELECT show_id FROM show_seasons WHERE id = $1", [fx.seasonId]);
+      const monday = (daysAgo) => {
+        const d = new Date(Date.now() - daysAgo * 86400000);
+        d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+        return d.toISOString().slice(0, 10);
+      };
+      const qs = round.questions;
+      const wrong = (q) => q.options.find((o) => o.key !== q.answer).key;
+      const play = (gotRight) => Object.fromEntries(qs.map((q, i) => [q.id, gotRight(i) ? q.answer : wrong(q)]));
+      const file = async (user, week, answers, ago) => {
+        const score = qs.filter((q) => answers[q.id] === q.answer).length;
+        await pool.query(
+          `INSERT INTO trivia_plays (user_id, show_id, week, round, season_id, score, questions, answers, played_at) VALUES ($1, $2, $3, '', $4, $5, $6, $7, now() - $8::interval)
+           ON CONFLICT DO NOTHING`,
+          [id(user), shows[0].show_id, week, fx.seasonId, score, qs.length, JSON.stringify(answers), `${ago} days`]
+        );
+      };
+      const users = ["jordan", "riley", "sam", "alex"].map(id);
+      // The fixture's accounts are named by their usernames; a person here has a name ("Riley"), as the league seats do.
+      await pool.query(`UPDATE "user" SET name = initcap(replace(username, 'zt_nd_', '')) WHERE id = ANY($1)`, [users]);
+      await pool.query("DELETE FROM trivia_plays WHERE user_id = ANY($1)", [users]);
+      await file("jordan", monday(7), play((i) => i !== 0), 6);
+      await file("riley", monday(7), play(() => true), 6);
+      await file("sam", monday(7), play((i) => i === 0), 5);
+      await file("alex", monday(14), play((i) => i < 2), 13);
+      const row = p.locator("[data-episode-extras]");
+      const goTonight = async () => {
+        await p.goto(`${BASE}/show/${fx.seasonId}`, { waitUntil: "load", timeout: 180_000 });
+        await row.waitFor({ timeout: 90000 });
+        await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await p.waitForTimeout(700);
+      };
+      await goTonight();
+      await s.shot("trivia-before");
+      await row.screenshot({ path: path.join(out, `${WIDTH}-trivia-row.png`) });
+      console.log(`shot ${WIDTH}-trivia-row.png`);
+      await s.tap("[data-episode-extras-toggle]");
+      await row.evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        scrollBy(0, -150);
+      });
+      await p.waitForTimeout(500);
+      await row.screenshot({ path: path.join(out, `${WIDTH}-trivia-last.png`) });
+      console.log(`shot ${WIDTH}-trivia-last.png`);
+      // Play this week's: the first option each time (whatever's right), then the score.
+      await s.tap("[data-trivia-play]");
+      for (let i = 0; i < qs.length; i++) {
+        await p.locator("[data-trivia-option]").first().click({ timeout: 30000 });
+        const next = p.locator("[data-trivia-next]");
+        if (await next.isVisible({ timeout: 1500 }).catch(() => false)) await next.click();
+        await p.waitForTimeout(1400);
+      }
+      await p.locator("[data-trivia-done]").waitFor({ timeout: 30000 });
+      await p.waitForTimeout(800);
+      await s.shot("trivia-score");
+      await goTonight();
+      await s.shot("trivia-after-row");
+      await s.tap("[data-episode-extras-toggle]");
+      await row.evaluate((el) => {
+        el.scrollIntoView({ block: "start" });
+        scrollBy(0, -150);
+      });
+      await p.waitForTimeout(500);
+      await row.screenshot({ path: path.join(out, `${WIDTH}-trivia-after.png`) });
+      console.log(`shot ${WIDTH}-trivia-after.png`);
+      await pool.query("DELETE FROM trivia_plays WHERE user_id = ANY($1)", [users]);
     }
     if (want("howlong")) {
       // Three points in the season: 8 left (the fixture's own 13), 3 left, the finale.

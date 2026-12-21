@@ -50,3 +50,30 @@ this session (the session loop): assumptions are marked (A) and recorded in deci
   episodes"). No new sizes: named styles (text-row, text-detail, text-body-small, type-kicker).
 - Tiles keep MenuSquare (the game drawn as its answer: faces, slots, a card) at the same height, so the first group reads as a shelf.
 - Ways to play it: the setup's Group and Row; the chosen row carries a check, never a second yellow.
+
+## Part 4: Trivia on Tonight (session 48)
+
+The seed: "it could be an always on 'game' on the tonight screen, and show last weeks answers". What exists: Tonight's one row in You
+last watched (night.tsx EpisodeExtras), hidden unless someone had a bingo card or played; the round (trivia.ts) already spoiler-safe by
+your mark. No human at the keyboard: assumptions marked (A).
+
+**Intent.**
+- T1. One row, never a second: it shows whenever the round has questions (or a bingo card, or a last round to read back), in You last
+  watched, so only once you've watched an episode. Its title says what it holds: "Trivia", "Bingo", or "Bingo and trivia".
+- T2. The move is on the row: Play, beside the toggle (siblings, never a button in a button), until you've played this week's round.
+  Played, Play goes and the line says how you did. A row with nothing to open is one tap to the round.
+- T3. One tap down, in order: Bingo (as built); This week's answers once you've played (as built); last round's answers ("Ep 5's
+  answers" for a researched batch, else "Last week's answers"): each question, its right answer with a face, ✓ or "You said Di", and
+  the couch who got it (never their wrong answers), the couch's scores under it; then the season tally ("Survivor 49 so far"): right
+  answers per person, most first, you marked.
+- T4. The server keeps no copy of a past round (A: no migration): a researched question reads back by its id, a facts' one from its id
+  against today's facts through your mark (marks only move forward, so the answer is the one it was graded on).
+- T5. The sheet's score adds the tally's line ("This season: you 7 right · Riley 8").
+
+**PFD.** R1 first fixation: the row's title and its Play (the only control on the row). R2 load: the closed row is one name, one line,
+one button; the counts and comparisons wait behind the toggle. R3 no yellow: Play is the outline button (Tonight's strip owns the
+yellow). R4 recognition over recall: last week's answers show the right one with its face, yours beside only when it differs. R5 no
+dead end: a round with nothing to ask hides; a past question that can't be read back is left out, the score still the stored one.
+
+**Impeccable.** Named styles only (type-label kickers, text-row names, text-detail lines, text-num-row counts); the Avatar faces at 20;
+✓ in good, a miss in muted words, never red (a quiz, not a failure). Play: `Btn` optional, h-10, beside the chevron.

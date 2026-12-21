@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { triviaRound, scoreRound, weekOf, ROUND } = jiti("../src/lib/game/trivia.ts");
+const { triviaRound, scoreRound, weekOf, ROUND, readBack, pastAnswers } = jiti("../src/lib/game/trivia.ts");
 
 const person = (name, out, how, points, counts = {}) => ({ name, photo: null, out, how, points, counts });
 const finished = {
@@ -94,4 +94,44 @@ test("researched questions come first, in the order given, and the season's fact
   const four = triviaRound([withPhotos], "w", ROUND, ["a", "b", "c", "d"].map((id) => r(id)));
   assert.deepEqual(four.map((q) => q.id), ["r:a", "r:b", "r:c"], "never more than a round");
   assert.equal(scoreRound(four, { "r:a": "Bo", "r:b": "Ann" }), 1);
+});
+
+test("a past round's questions read back from their ids alone: each kind, its answer the one it was graded on", () => {
+  const seasons = [finished];
+  // Every question any seed deals reads back with the same lead, moment and answer.
+  for (const seed of ["a", "b", "c", "d", "e", "f"]) {
+    for (const q of triviaRound(seasons, seed)) {
+      const back = readBack(seasons, q.id);
+      assert.ok(back, q.id);
+      assert.equal(back.lead, q.lead, q.id);
+      assert.equal(back.what, q.what, q.id);
+      assert.equal(back.answer.key, q.answer, q.id);
+    }
+  }
+  // A pair's answer is the id's first name.
+  assert.equal(readBack(seasons, "longer:s49:flo:cy").answer.label, "Flo");
+  // Nothing to read: a season not held, a name not in it, a researched one (the server's).
+  assert.equal(readBack(seasons, "winner:s50"), null);
+  assert.equal(readBack(seasons, "longer:s49:zed:cy"), null);
+  assert.equal(readBack(seasons, "r:123"), null);
+});
+
+test("a season still airing reads back who left first, as it was asked", () => {
+  const airing = { ...finished, finished: false, cast: finished.cast.map((c) => (c.out >= 6 ? { ...c, out: null, how: null } : c)) };
+  assert.equal(readBack([airing], "first:s49").answer.label, "Cy");
+});
+
+test("last round's answers: in the order you answered, yours and right, the couch who got each (never their wrong ones)", () => {
+  const asked = [readBack([finished], "first:s49"), readBack([finished], "winner:s49")];
+  const out = pastAnswers(asked, { "winner:s49": "Ann", "first:s49": "Di" }, [
+    { userId: "riley", answers: { "winner:s49": "Bo", "first:s49": "Cy" } },
+    { userId: "sam", answers: { "winner:s49": "Ann" } },
+  ]);
+  assert.deepEqual(
+    out.map((q) => [q.id, q.yours, q.right, q.couch]),
+    [
+      ["winner:s49", "Ann", true, ["sam"]],
+      ["first:s49", "Di", false, ["riley"]],
+    ]
+  );
 });

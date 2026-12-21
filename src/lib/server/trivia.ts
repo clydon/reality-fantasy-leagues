@@ -1,6 +1,6 @@
 import { castStats } from "@/lib/game/cast-stats";
 import { randomFrom, shuffled } from "@/lib/game/seeded";
-import { ROUND, scoreRound, triviaRound, weekOf, type ResearchedQuestion, type TriviaQuestion, type TriviaSeason } from "@/lib/game/trivia";
+import { pastAnswers, readBack, ROUND, scoreRound, triviaRound, weekOf, type AskedBack, type PastAnswer, type ResearchedQuestion, type TriviaQuestion, type TriviaSeason } from "@/lib/game/trivia";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
@@ -52,6 +52,19 @@ export interface TriviaRound {
   /** Earlier seasons of the show, over and with results here, that you haven't marked seen to the end (newest first, a few):
    *  Seen it all marks one, and trivia can ask about it (step 15 part 3, from Noticed). Not one you play. */
   past: { seasonId: string; label: string; episodes: number }[];
+  /** Your round before this one on the show (the gallery pass, part 4: Tonight's "Ep 5's answers"): its questions read back with the
+   *  right answers, yours, and who on the couch got each; the couch's scores on it. Null before your first play. */
+  last: {
+    /** The episode a researched batch's round was about; null for a week's round. */
+    episode: number | null;
+    week: string;
+    score: number;
+    of: number;
+    questions: PastAnswer[];
+    couch: { userId: string; name: string; score: number; of: number }[];
+  } | null;
+  /** Right answers this season (the season the round is named for), yours and the couch's, most first; null before anyone's played. */
+  tally: { label: string; people: { userId: string; name: string; right: number; of: number; rounds: number; you: boolean }[] } | null;
 }
 
 const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
@@ -60,6 +73,23 @@ const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace
 interface Subject {
   season: TriviaSeason;
   through: number;
+}
+
+/** A season's facts as trivia reads them, through your mark (season-stats.ts never counts past it). */
+async function seasonOf(user: SessionUser, id: string, couchId: string | null, header: SeasonHeader, done: boolean): Promise<TriviaSeason> {
+  const f = await seasonFactsFor(user, id, couchId);
+  const stats = castStats(f.facts, { seen: f.mark, book: f.book });
+  const ways = f.book.blocks.waysOut ?? [];
+  const named = (means: string) => ways.filter((w) => w.means === means).map((w) => f.book.aliases?.exits?.[w.id] ?? w.name);
+  return {
+    seasonId: id,
+    label: labelOf(header),
+    finished: done,
+    cast: stats.cast.map((c) => ({ name: c.name, photo: c.photo, out: c.out, how: c.how, points: c.points, counts: c.counts })),
+    stats: stats.stats.filter((s) => s.key !== "points").map((s) => ({ key: s.key, name: s.name })),
+    winners: named("winner"),
+    finalists: named("finalist"),
+  };
 }
 
 /**
@@ -86,21 +116,7 @@ async function subjectsOf(user: SessionUser, showId: string, couchId: string | n
   }
   // The newest season seen to the end that has anything to ask (someone left it), then the one you're on.
   const out: TriviaSeason[] = [];
-  const read = async (id: string, done: boolean): Promise<TriviaSeason> => {
-    const f = await seasonFactsFor(user, id, couchId);
-    const stats = castStats(f.facts, { seen: f.mark, book: f.book });
-    const ways = f.book.blocks.waysOut ?? [];
-    const named = (means: string) => ways.filter((w) => w.means === means).map((w) => f.book.aliases?.exits?.[w.id] ?? w.name);
-    return {
-      seasonId: id,
-      label: labelOf(headers.get(id)!),
-      finished: done,
-      cast: stats.cast.map((c) => ({ name: c.name, photo: c.photo, out: c.out, how: c.how, points: c.points, counts: c.counts })),
-      stats: stats.stats.filter((s) => s.key !== "points").map((s) => ({ key: s.key, name: s.name })),
-      winners: named("winner"),
-      finalists: named("finalist"),
-    };
-  };
+  const read = (id: string, done: boolean) => seasonOf(user, id, couchId, headers.get(id)!, done);
   const subjects: Subject[] = [];
   const asks = (s: TriviaSeason) => s.cast.some((c) => c.out != null);
   for (const id of finished.slice(0, 3)) {
@@ -237,8 +253,75 @@ async function pastOf(user: SessionUser, showId: string): Promise<TriviaRound["p
 // A play of this round: a batch's whatever week it was played in, the week's in this week. ($3 the week, $4 the round.)
 const THIS_ROUND = "(($4 <> '' AND t.round = $4) OR ($4 = '' AND t.round = '' AND t.week = $3))";
 
-/** `grading`: the round as it was dealt, with any question you flagged while playing it (it still counts this time). */
-async function roundFor(user: SessionUser, showId: string, couchId: string | null, now: Date, grading = false): Promise<TriviaRound> {
+const NAME = "left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)";
+
+type Play = { score: number; questions: number; answers: Record<string, string>; wk: string; round: string; played_at: Date; here: boolean };
+
+/**
+ * Your round before this one, read back (Tonight's "Ep 5's answers"): a researched question by its id in trivia_questions (one
+ * pulled since, as wrong, is left out), a facts' one from its id against the seasons' facts through your mark (trivia.ts readBack);
+ * spoiler-safe as the round was, since a mark only moves forward. The couch's plays of the same round, theirs right or not.
+ */
+async function lastOf(user: SessionUser, showId: string, couch: string | null, couchId: string | null, prev: Play, seasons: TriviaSeason[]): Promise<TriviaRound["last"]> {
+  const mine = prev.answers ?? {};
+  const ids = Object.keys(mine);
+  const rIds = ids.filter((i) => i.startsWith("r:")).map((i) => i.slice(2)).filter(isUuid);
+  const need = [...new Set(ids.filter((i) => !i.startsWith("r:")).map((i) => i.split(":")[1]))].filter((id) => isUuid(id) && !seasons.some((x) => x.seasonId === id));
+  const headers = await seasonHeaders(need);
+  const read = [...seasons, ...(await Promise.all(need.filter((id) => headers.get(id)).map((id) => seasonOf(user, id, couchId, headers.get(id)!, true))))];
+  const [{ rows: researched }, marks, { rows: theirs }] = await Promise.all([
+    rIds.length
+      ? pool.query(`SELECT q.id, q.season_id, q.episode, q.kind, q.question, q.answer FROM trivia_questions q WHERE q.id = ANY($1::uuid[]) AND NOT ${TRIVIA_PULLED}`, [rIds])
+      : Promise.resolve({ rows: [] as { id: string; season_id: string; episode: number; kind: string; question: string; answer: string }[] }),
+    seenThroughAll(user.id),
+    couch
+      ? pool.query(
+          `SELECT t.user_id, ${NAME} AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
+            WHERE t.show_id = $1 AND (($4 <> '' AND t.round = $4) OR ($4 = '' AND t.round = '' AND t.week = $3::date)) AND t.user_id <> $2
+              AND t.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $5)
+            ORDER BY t.score DESC, t.played_at`,
+          [showId, user.id, prev.wk, prev.round, couch]
+        )
+      : Promise.resolve({ rows: [] as { user_id: string; name: string; score: number; questions: number; answers: Record<string, string> | null }[] }),
+  ]);
+  const photo = (seasonId: string, name: string) => read.find((x) => x.seasonId === seasonId)?.cast.find((c) => c.name === name)?.photo ?? null;
+  const asked: AskedBack[] = [
+    ...researched
+      .filter((q) => {
+        const mark = marks.get(q.season_id) ?? 0;
+        return mark === EVERYTHING || q.episode <= mark;
+      })
+      .map((q) => ({ id: `r:${q.id}`, seasonId: q.season_id, lead: q.question, what: null, answer: { key: q.answer, label: q.answer, photo: q.kind === "cast" ? photo(q.season_id, q.answer) : null } })),
+    ...ids.filter((i) => !i.startsWith("r:")).flatMap((i) => readBack(read, i) ?? []),
+  ];
+  return {
+    episode: prev.round ? Number(prev.round.split(":")[1]) || null : null,
+    week: prev.wk,
+    score: prev.score,
+    of: prev.questions,
+    questions: pastAnswers(asked, mine, theirs.map((t) => ({ userId: t.user_id, answers: t.answers ?? {} }))),
+    couch: theirs.map((t) => ({ userId: t.user_id, name: t.name, score: t.score, of: t.questions })),
+  };
+}
+
+/** Right answers this season (the round's own), you and the couch, most first; a tie goes to fewer asked. */
+async function tallyOf(user: SessionUser, showId: string, couch: string | null, season: TriviaSeason | undefined): Promise<TriviaRound["tally"]> {
+  if (!season) return null;
+  const { rows } = await pool.query(
+    `SELECT t.user_id, ${NAME} AS name, sum(t.score)::int AS "right", sum(t.questions)::int AS "of", count(*)::int AS rounds
+       FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
+      WHERE t.show_id = $1 AND t.season_id = $2
+        AND (t.user_id = $3 OR ($4::text IS NOT NULL AND t.user_id IN (SELECT user_id FROM couch_members WHERE couch_id::text = $4)))
+      GROUP BY t.user_id, u.name, u.username ORDER BY "right" DESC, "of", 2`,
+    [showId, season.seasonId, user.id, couch]
+  );
+  if (!rows.length) return null;
+  return { label: season.label, people: rows.map((r) => ({ userId: r.user_id, name: r.name, right: r.right, of: r.of, rounds: r.rounds, you: r.user_id === user.id })) };
+}
+
+/** `grading`: the round as it was dealt, with any question you flagged while playing it (it still counts this time). `extras`: with
+ *  your last round read back and the season's tally (a sheet or Tonight's row; not the grading reads or the solo hub's list). */
+async function roundFor(user: SessionUser, showId: string, couchId: string | null, now: Date, { grading = false, extras = false } = {}): Promise<TriviaRound> {
   const couch = await scopeOf(user, couchId);
   const week = weekOf(now);
   const [{ seasons, subjects }, past] = await Promise.all([subjectsOf(user, showId, couchId, now), pastOf(user, showId)]);
@@ -248,10 +331,14 @@ async function roundFor(user: SessionUser, showId: string, couchId: string | nul
   const batch = batchOf(researched, subjects, now);
   const round = batch ? `${batch.seasonId}:${batch.madeAfter}` : "";
   const [{ rows: plays }, { rows: theirs }] = await Promise.all([
-    pool.query(`SELECT t.score, t.questions, t.answers, ${THIS_ROUND} AS here FROM trivia_plays t WHERE t.user_id = $1 AND t.show_id = $2`, [user.id, showId, week, round]),
+    pool.query<Play>(
+      `SELECT t.score, t.questions, t.answers, to_char(t.week, 'YYYY-MM-DD') AS wk, t.round, t.played_at, ${THIS_ROUND} AS here
+         FROM trivia_plays t WHERE t.user_id = $1 AND t.show_id = $2 ORDER BY t.played_at DESC`,
+      [user.id, showId, week, round]
+    ),
     couch
       ? pool.query(
-          `SELECT t.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
+          `SELECT t.user_id, ${NAME} AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
             WHERE t.show_id = $1 AND ${THIS_ROUND} AND t.user_id <> $2 AND t.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $5)
             ORDER BY t.score DESC, t.played_at`,
           [showId, user.id, week, round, couch]
@@ -266,6 +353,8 @@ async function roundFor(user: SessionUser, showId: string, couchId: string | nul
   // Named for the season its questions are about (the first of them, as dealt).
   const all = [...subjects.map((p) => p.season), ...seasons];
   const head = all.find((s) => s.seasonId === questions[0]?.seasonId) ?? seasons[0] ?? subjects[0]?.season;
+  const prev = plays.find((r) => !r.here);
+  const [last, tally] = extras ? await Promise.all([prev ? lastOf(user, showId, couch, couchId, prev, all) : null, tallyOf(user, showId, couch, head)]) : [null, null];
   const n = questions.length;
   const count = `${n} ${n === 1 ? "question" : "questions"}`;
   const line = !n
@@ -293,12 +382,14 @@ async function roundFor(user: SessionUser, showId: string, couchId: string | nul
     })),
     scope: couch ? "couch" : "solo",
     past,
+    last,
+    tally,
   };
 }
 
 /** The round on a season's show. */
 export async function seasonTrivia(user: SessionUser, seasonId: string, couchId: string | null, now = new Date()): Promise<TriviaRound> {
-  return roundFor(user, await showOf(seasonId), couchId, now);
+  return roundFor(user, await showOf(seasonId), couchId, now, { extras: true });
 }
 
 /** Seen it all: an earlier season of this show, over, marked seen to the end (follows.ts markSeenToEnd); answers the round again. */
@@ -306,7 +397,7 @@ export async function seenAllOf(user: SessionUser, seasonId: string, couchId: st
   const showId = await showOf(seasonId);
   if (typeof seen !== "string" || (await showOf(seen).catch(() => null)) !== showId) throw new HttpError(400, "seen must be a season of this show");
   await markSeenToEnd(user.id, seen);
-  return roundFor(user, showId, couchId, now);
+  return roundFor(user, showId, couchId, now, { extras: true });
 }
 
 /**
@@ -317,20 +408,20 @@ export async function playTrivia(user: SessionUser, seasonId: string, couchId: s
   const showId = await showOf(seasonId);
   const answers = body.answers;
   if (!answers || typeof answers !== "object" || Array.isArray(answers)) throw new HttpError(400, "answers must be { question: option }");
-  const [shown, dealt] = await Promise.all([roundFor(user, showId, couchId, now), roundFor(user, showId, couchId, now, true)]);
+  const [shown, dealt] = await Promise.all([roundFor(user, showId, couchId, now), roundFor(user, showId, couchId, now, { grading: true })]);
   const fits = (r: TriviaRound) => r.questions.filter((q) => typeof (answers as Record<string, unknown>)[q.id] === "string").length;
   const round = fits(dealt) > fits(shown) ? dealt : shown;
   if (!round.questions.length) throw new HttpError(409, "Nothing to ask about yet");
   const kept = Object.fromEntries(round.questions.filter((q) => typeof (answers as Record<string, unknown>)[q.id] === "string").map((q) => [q.id, String((answers as Record<string, unknown>)[q.id]).slice(0, 120)]));
   if (!Object.keys(kept).length) throw new HttpError(400, "Answer at least one question");
   // A batch's round played in an earlier week is still played.
-  if (round.played) return shown;
+  if (round.played) return roundFor(user, showId, couchId, now, { extras: true });
   await pool.query(
     `INSERT INTO trivia_plays (user_id, show_id, week, round, season_id, score, questions, answers) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (user_id, show_id, week, round) DO NOTHING`,
     [user.id, showId, round.week, round.round, round.seasonId, scoreRound(round.questions, kept), round.questions.length, JSON.stringify(kept)]
   );
-  return roundFor(user, showId, couchId, now);
+  return roundFor(user, showId, couchId, now, { extras: true });
 }
 
 /** "This question's wrong", on a researched question ("r:<id>") of this show: it's gone from your rounds now, and from everyone's
