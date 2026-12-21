@@ -41,6 +41,16 @@ test("prices: characters are tokens at 4 to 1; the answer's reasoning, searches 
   // The table is dated, and every AI we ask has a price.
   assert.match(P.PRICES_AS_OF, /^\d{4}-\d{2}-\d{2}$/);
   for (const p of ["chatgpt", "claude", "codex"]) assert.ok(P.PRICES[p].inPerM > 0 && P.PRICES[p].outPerM > 0, p);
+  // A paid pass on a cheap model: the search fee is most of it. 10,000 in + 5 searches' 30,000 pages at $0.10/M, 4,000 out at
+  // $0.50/M, 5 searches at $10 a thousand.
+  const pass = P.estimate({ provider: "chatgpt", promptChars: 40_000, answerChars: 8_000, searched: true, price: P.PASS_PRICES[P.PASS] });
+  assert.equal(P.PASS, "gpt-6-luna");
+  assert.equal(pass.usd, Math.round(((40_000 * 0.1 + 4_000 * 0.5) / 1e6 + 0.05) * 1e6) / 1e6);
+  assert.ok(0.05 / pass.usd > 0.85, "the searches are most of it");
+  // Haiku's dearer rate for a prompt over 100K tokens.
+  const haiku = P.PASS_PRICES["claude-haiku-5-5"];
+  assert.equal(P.estimate({ provider: "claude", tokensIn: 200_000, tokensOut: 1_000, searches: 0, price: haiku }).usd, Math.round(((200_000 * 0.5 + 1_000 * 2.5) / 1e6) * 1e6) / 1e6);
+  assert.equal(P.estimate({ provider: "claude", tokensIn: 50_000, tokensOut: 1_000, searches: 0, price: haiku }).usd, Math.round(((50_000 * 0.1 + 1_000 * 0.5) / 1e6) * 1e6) / 1e6);
 });
 
 test("the row: sizes, never text; the price and its table's date; the ladder; nothing asked is priced at nothing", () => {
@@ -61,7 +71,10 @@ test("the row: sizes, never text; the price and its table's date; the ladder; no
   });
   const [feature, way, provider, model, trigger, userId, couchId, leagueId, seasonId, episode, ref, promptChars, answerChars, tokensIn, tokensOut, basis, searches, seconds, ok, error, usd, table, questions, asked, reused, reusedBy] = v;
   assert.deepEqual([feature, way, provider, model, trigger, userId, couchId, leagueId], ["full", "bot", "chatgpt", "gpt-5.5", "schedule", null, null, null]);
-  assert.deepEqual([seasonId, episode, ref, promptChars, answerChars, tokensIn, tokensOut, basis, searches, seconds, ok, error], ["6f1c8c0e-1111-4222-8333-944455556666", 4, "run:abc", 40_000, 8_000, 10_000, 2_000, "chars/4", 3, 61.2, true, null]);
+  assert.deepEqual([seasonId, episode, ref, promptChars, answerChars, tokensIn, tokensOut, basis, searches, seconds, ok, error], ["6f1c8c0e-1111-4222-8333-944455556666", 4, "run:abc", 40_000, 8_000, 10_000, 2_000, "chars/4", P.ASSUMED_SEARCHES, 61.2, true, null]);
+  // The second price: the same ask on a paid pass's cheap model.
+  assert.equal(v[26], P.estimate({ provider: "chatgpt", promptChars: 40_000, answerChars: 8_000, searched: true, price: P.PASS_PRICES[P.PASS] }).usd);
+  assert.ok(v[26] > 0 && v[26] < usd);
   assert.equal(usd, P.estimate({ provider: "chatgpt", promptChars: 40_000, answerChars: 8_000, searched: true }).usd);
   assert.equal(table, P.PRICES_AS_OF);
   assert.deepEqual([questions, asked, reused, JSON.parse(reusedBy)], [12, 4, 8, { stored: 8 }]);

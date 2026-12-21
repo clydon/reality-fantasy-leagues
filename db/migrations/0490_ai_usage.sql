@@ -10,7 +10,8 @@
 --   trigger    schedule (the bot's clock), person (someone's tap), admin (the desk), check (a development check's stand-in bot)
 --   ref        what the ask belongs to, to find it again: 'run:<bot_research_runs id>', 'ask:<ai_asks run>'
 --   tokens_*   what the provider reported, else characters / 4 (tokens_basis says which)
---   est_usd    what the same ask would cost on a paid API, by the dated price table (price_table) in src/lib/server/ai-prices.ts
+--   est_usd    what the same ask would cost on the API of the AI that answered it, by the dated price table (price_table) in
+--              src/lib/ai-prices.ts; est_pass_usd, on the cheap model a paid automation would run on (ai-prices.ts PASS)
 --   questions  the ladder: the episode's questions; asked: how many went to the AI; reused: how many another voice already
 --              answered (reused_by: { stored, sources }: an earlier run or another couch's answer, a show's own sources)
 --
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   ok boolean,
   error text CHECK (length(error) <= 200),
   est_usd numeric(12, 6),
+  est_pass_usd numeric(12, 6),
   price_table text CHECK (length(price_table) <= 20),
   questions integer,
   asked integer,

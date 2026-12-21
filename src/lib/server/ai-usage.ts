@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { estimate, PRICES, PRICES_AS_OF } from "@/lib/ai-prices";
+import { estimate, PASS, PASS_PRICES, PRICES, PRICES_AS_OF } from "@/lib/ai-prices";
 import { pool } from "./pool";
 
 // One record of every AI ask (db/migrations/0490_ai_usage.sql; docs/AI-USAGE.md). The gateways call it, never a route: askBot (our
@@ -131,7 +131,10 @@ const uuidOr = (v: string | null | undefined) => (v && UUID.test(v) ? v : null);
 /** The values a row is written with (pure: tests/ai-usage.test.js), its price worked out. */
 export function rowValues(row: AiUseRow): unknown[] {
   const asked = row.way !== "none" && (row.promptChars ?? 0) > 0;
-  const e = estimate({ provider: row.provider, promptChars: asked ? row.promptChars : 0, answerChars: row.answerChars, tokensIn: row.tokensIn, tokensOut: row.tokensOut, searches: row.searches, searched: row.searched });
+  const sizes = { provider: row.provider, promptChars: asked ? row.promptChars : 0, answerChars: row.answerChars, tokensIn: row.tokensIn, tokensOut: row.tokensOut, searches: row.searches, searched: row.searched };
+  const e = estimate(sizes);
+  // The same ask on a paid automation's cheap model (a local AI's ask costs nothing either way).
+  const pass = row.provider && PRICES[row.provider] ? estimate({ ...sizes, price: PASS_PRICES[PASS] }) : { usd: 0 };
   const l = row.ladder;
   return [
     row.feature.slice(0, 60),
@@ -160,6 +163,7 @@ export function rowValues(row: AiUseRow): unknown[] {
     l ? int(l.asked) : null,
     l ? int(l.reused) : null,
     l?.reusedBy ? JSON.stringify(l.reusedBy) : null,
+    pass.usd,
   ];
 }
 
@@ -169,12 +173,12 @@ const poolQuery: Query = (sql, values) => pool.query(sql, values);
 // A game's couch, and its season when the caller didn't say (a game names its show and season in its settings).
 const INSERT = `INSERT INTO ai_usage (feature, way, provider, model, trigger, user_id, couch_id, league_id, season_id, episode_number, ref,
     prompt_chars, answer_chars, tokens_in, tokens_out, tokens_basis, web_searches, seconds, ok, error, est_usd, price_table,
-    questions, asked, reused, reused_by)
+    questions, asked, reused, reused_by, est_pass_usd)
   SELECT $1, $2, $3, $4, $5, (SELECT id FROM "user" WHERE id = $6), COALESCE($7::uuid, (SELECT couch_id FROM leagues WHERE id = $8::uuid)),
          (SELECT id FROM leagues WHERE id = $8::uuid),
          COALESCE($9::uuid, (SELECT ss.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
                                JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.id = $8::uuid)),
-         $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26::jsonb
+         $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26::jsonb, $27
   RETURNING id`;
 
 /** Writes one ask's row; its id, or null when it couldn't be written (said in the log, never thrown). */
@@ -195,8 +199,8 @@ export async function recordAiUse(row: AiUseRow, query: Query = poolQuery): Prom
 export async function finishAiUse(ref: string, o: { answerChars: number; ok: boolean; error?: string | null }, query: Query = poolQuery): Promise<void> {
   try {
     await query(
-      `UPDATE ai_usage SET answer_chars = $2, ok = $3, error = $4, seconds = round(extract(epoch FROM now() - at)::numeric, 1),
-              tokens_out = ceil($2 / 4.0)::int
+      `UPDATE ai_usage SET answer_chars = $2::int, ok = $3, error = $4, seconds = round(extract(epoch FROM now() - at)::numeric, 1),
+              tokens_out = ceil($2::int / 4.0)::int
         WHERE id = (SELECT id FROM ai_usage WHERE ref = $1 ORDER BY at DESC LIMIT 1) RETURNING id`,
       [ref.slice(0, 80), Math.round(o.answerChars), o.ok, o.error ? o.error.slice(0, 200) : null]
     );
