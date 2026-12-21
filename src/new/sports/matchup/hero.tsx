@@ -189,7 +189,7 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
 }
 
 /** The clock in words (the cold read: "Q1 4:12" wasn't read): "4:12 left · 1st quarter"; halftime as the feed says it. */
-function liveClock(g: MatchupGame, league: string): string {
+export function liveClock(g: Pick<MatchupGame, "detail">, league: string): string {
   const m = /^(\d{1,2}:\d{2})\s*-\s*(\d)(?:st|nd|rd|th)/.exec(g.detail ?? "");
   if (m) return `${m[1]} left · ${periodOf(league, Number(m[2]), false, null).words}`;
   return g.detail ?? "Live";
