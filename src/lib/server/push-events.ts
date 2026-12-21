@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
+import { startWord } from "@/lib/sports/make-game";
 import { pool } from "./db";
 import { notifyAfter, userIdsForPlayers, leagueMemberUserIds, leagueName, leftOutOfBroadcasts } from "./push-targets";
 import { sendPush, type PushMessage, type PushReader } from "./push-core";
@@ -20,6 +21,7 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
 import { revealIn } from "@/lib/game/episode-view";
+import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, leadWords, matchOf, placeWords } from "@/lib/game/modules";
 import { leadOfState } from "./hub-standing";
@@ -191,12 +193,6 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
 
 // ---------- results ----------
 
-/** Who went home in an episode, by name ("Cristian Chavez", "Nobody"), as the league holds it. */
-function outNames(state: LeagueState, ep: LeagueState["episodes"][number]): string {
-  if (ep.noExit && !ep.events.length) return "Nobody";
-  const names = ep.events.map((ev) => StateLogic.getCastaway(state, ev.castawayId)?.name).filter((n): n is string => !!n);
-  return names.length > 2 ? `${names.length} people` : andList(names);
-}
 
 /**
  * An episode's results came in (or moved on): the season's moments, Early results are in and Final results are in, once per
@@ -227,7 +223,8 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
     const epTag = pushEp(await gameNames(ls.seasonId, ls.sport), n, "tag");
     const R = `results:${scope}:${n}`;
     const F = `final:${scope}:${n}`;
-    const names = outNames(state, ep);
+    // Who went home, by name as the league holds them; at the end the winner won, and a finalist never went home (lib/game/exits.ts).
+    const exits = exitLine(state, ep);
     const finalAt = ls.seasonId ? finalAtOf((await seasonSchedules([ls.seasonId])).get(ls.seasonId))(n) : null;
     const now = Date.now();
     // Before the final time, final results are only the early notice: the final one goes at that time.
@@ -251,7 +248,7 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       };
       const named = kind !== "final" && sees;
       const words = named
-        ? { title: `${epTag}: ${names} went home`, body: `${ls.label} · ${kind === "both" ? "Final results are in." : finalNote(reader)}${waiver}` }
+        ? { title: `${epTag}: ${exits}`, body: `${ls.label} · ${kind === "both" ? "Final results are in." : finalNote(reader)}${waiver}` }
         : kind === "final" && sees
           ? { title: safe.title, body: `${ls.label} · See where you stand.` }
           : safe;
@@ -1424,14 +1421,14 @@ export function notifyFlagsSettled(flags: { id: string; userId: string; seasonId
  * A rivalry's challenge (docs/PLAN-sports-couch.md C1): the first fan's call on a meeting of two couch members' teams reaches the
  * other fan, once (an invite: invites always reach). Nothing of the margin: it's hidden until kickoff. Found rivalries send nothing.
  */
-export function notifyRivalryCall(o: { to: string; from: string; matchup: string; href: string; key: string; couchId: string; seasonId: string }) {
+export function notifyRivalryCall(o: { to: string; from: string; matchup: string; league: string; href: string; key: string; couchId: string; seasonId: string }) {
   notifyAfter("invite", async () => ({
     userIds: [o.to],
     seasonId: o.seasonId,
     couchId: o.couchId,
     message: {
       title: `${o.from} made a call on ${o.matchup}`,
-      body: "Your call? Sides are public; margins stay hidden until kickoff.",
+      body: `Your call? Sides are public; margins stay hidden until ${startWord(o.league)}.`,
       url: o.href,
       next: o.href,
       tag: `rivalry-${o.key}`,

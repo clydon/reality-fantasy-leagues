@@ -123,6 +123,7 @@ function sportPack(pack, i) {
     teams: [...teams.values()],
     games,
     ...(int(i.gamesMore) ? { gamesMore: i.gamesMore } : {}),
+    ...(isObj(i.toStart) ? { toStart: i.toStart } : {}),
     ...teamPart(i),
     stats,
     ...(st

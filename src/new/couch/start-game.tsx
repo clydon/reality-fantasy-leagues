@@ -221,11 +221,11 @@ function openGame(league: string, home: { id: string; short: string }, game: str
 
 const homeOf = (g: Bug["g"]) => g.sides.find((x) => x.home) ?? g.sides[1] ?? g.sides[0];
 
-/** "Kicks off in 6 min", "tonight 8:15 PM", "Sun 1 PM". */
+/** "Starts in 6 min" (every sport's verb: make-game.ts startWord), "tonight 8:15 PM", "Sun 1 PM". */
 function kickWords(at: string | null, now: number): string {
   if (!at) return "Time to be set";
   const m = Math.round((Date.parse(at) - now) / 60_000);
-  return m > 0 && m < 60 ? `Kicks off in ${m} min` : (lockWords(at) ?? "");
+  return m > 0 && m < 60 ? `Starts in ${m} min` : (lockWords(at) ?? "");
 }
 
 /**

@@ -541,7 +541,7 @@ export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClo
       {/* Round 3: a one-episode game has no week by week: its one episode is the block under it. */}
       {!oneGame(g) && <Strip g={g} r={r} sel={sel} onPick={onEpisode} words={show.words} />}
       {sel !== null && <EpisodeBlock g={g} show={show} seasonId={seasonId} r={r} n={sel} go={go} />}
-      {sel === null && <p className="mt-3 text-sm text-muted-foreground">Nothing counted yet. It fills in from the first {show.words.episode.toLowerCase()} with results.</p>}
+      {sel === null && <p className="mt-3 text-sm text-muted-foreground">Nothing counted yet. {oneGame(g) ? "It fills in when the game's result is in." : `It fills in from the first ${show.words.episode.toLowerCase()} with results.`}</p>}
       {!compact && <SeasonBlock g={g} r={r} go={go} words={show.words} />}
     </div>
   );

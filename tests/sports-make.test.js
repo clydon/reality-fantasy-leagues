@@ -139,6 +139,22 @@ test("a made game's part is kept in the league's settings and read back (setting
   }
 });
 
+test("a final's plays are kept for a part game by the key its settings are written under (lane 6 part 41)", () => {
+  // finals.ts partReads asked for settings.game's part alone, which a game made through Start a game never carries (it writes
+  // settings.gamePart): no part's plays were kept, and a "1st half" question went back to unsettled once its game was final.
+  const fs = require("fs");
+  const Settings = require("../src/lib/game/game-spec/settings.js");
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "server", "sports", "finals.ts"), "utf8");
+  const sql = /export const PART_SQL = "([^"]+)"/.exec(src)?.[1] ?? "";
+  assert.match(src, /AND \$\{PART_SQL\}/, "partReads asks PART_SQL");
+  const half = { from: { kind: "period", period: 1 }, to: { kind: "period", period: 2 } };
+  const words = { label: "1st half", in: "in the 1st half", the: "the 1st half", closes: "at kickoff" };
+  const fields = Settings.settingsOf({ ...M.makeSpec("football/nfl", { kind: "winner", stat: "score", part: half, words }).spec, span: { from: 1, to: 1 } });
+  const key = Object.keys(fields).find((k) => fields[k] && JSON.stringify(fields[k]) === JSON.stringify(half));
+  assert.equal(key, "gamePart", "the part is written as settings.gamePart");
+  assert.ok(sql.includes(`l.settings ? '${key}'`), `PART_SQL asks for settings.${key}: ${sql}`);
+});
+
 test("a made pool picked in private is revealed when its part begins, never once everyone in it so far has locked in (round 19)", () => {
   // 2026-12-03: its maker, alone in it at first, locked in and it was revealed at once: nobody could join it, nor the maker change
   // the pick the toast said could be changed. The server reveals it once the part's first play is in (blind-draft.ts revealAtClose).

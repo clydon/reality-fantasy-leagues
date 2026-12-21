@@ -57,9 +57,15 @@ export interface EventRef {
  * lines_at, so every league's table follows (score.ts's stamp reads lines_at). The provider not answering stops the run with what
  * it saved (said in `errors`). `providers` and `now` are for checks.
  */
+/** A league row (`l`) whose game has a part of the game, in either place it's kept. */
+export const PART_SQL = "(l.settings ? 'gamePart' OR l.settings->'game' ? 'part')";
+
 /**
  * Whether a part of the game reads this game (docs/PLAN-make-a-game.md step 1): a league whose game has a `part`, on a season that
- * links it. Only then are its plays kept (sports_plays: 20 to 70 KB a game, never read by a league without a part).
+ * links it. Only then are its plays kept (sports_plays: 20 to 70 KB a game, never read by a league without a part). A league's part
+ * is its settings' `gamePart` (game-spec/settings.js), or its carried spec's (`settings.game`, under the game-specs flag): lane 6 part
+ * 41 found this asking for the carried spec's alone, which no league made through Start a game has, so no part's plays were kept and
+ * a "1st half" question went back to unsettled once its game was final (PART_SQL, tests/sports-make.test.js).
  */
 async function partReads(db: Queryable, provider: string, league: string, event: string): Promise<boolean> {
   const { rows } = await db.query(
@@ -67,16 +73,19 @@ async function partReads(db: Queryable, provider: string, league: string, event:
        JOIN show_seasons ss ON ss.id = e.season_id
        JOIN shows sh ON sh.id = ss.show_id
        JOIN leagues l ON l.settings->>'showId' = sh.slug AND l.settings->>'wikiSeason' = ss.season_number::text
-      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND l.settings->'game' ? 'part'
+      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND ${PART_SQL}
       LIMIT 1`,
     [provider, league, event]
   );
   return rows.length > 0;
 }
 
-/** A final game's plays kept for a part of the game, when one reads it (partReads); quietly nothing when the provider has none. */
-async function keepPlays(db: Queryable, p: SportsProvider, league: string, event: string): Promise<void> {
-  if (!p.plays || !(await partReads(db, p.id, league, event))) return;
+/** A final game's plays kept for a part of the game, when one reads it (partReads); quietly nothing when the provider has none.
+ *  `missing`: only when none are kept yet (a final read again unchanged: see saveFinals' corrections). */
+async function keepPlays(db: Queryable, p: SportsProvider, league: string, event: string, missing = false): Promise<void> {
+  if (!p.plays) return;
+  if (missing && (await db.query("SELECT 1 FROM sports_plays WHERE provider = $1 AND league = $2 AND event_id = $3", [p.id, league, event])).rows.length) return;
+  if (!(await partReads(db, p.id, league, event))) return;
   const plays = await p.plays(league, event).catch((e) => {
     console.error("[sports] finals, plays:", league, event, e);
     return null;
@@ -194,6 +203,9 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
     const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
     if (!kept || isDeepStrictEqual(plain({ lines: kept.lines ?? {}, people: kept.people ?? {}, shape }), plain({ lines: r.lines, people: r.people, shape: r.shape }))) {
       await db.query(`UPDATE sports_events SET checked_at = to_timestamp($4 / 1000.0), updated_at = now() WHERE ${where}`, [r.provider, r.league, r.event_id, now]);
+      // The same final, kept without the plays a part reads (kept before lane 6 part 41, or the plays' read failing when it was
+      // kept): kept now, so its part settles (release 1.1's checks: such a final's "1st half" stayed unsettled past its read again).
+      if (kept && !kept.kind) await keepPlays(db, p, r.league, r.event_id, true);
       continue;
     }
     const { rowCount } = await db.query(

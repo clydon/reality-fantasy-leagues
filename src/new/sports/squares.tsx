@@ -4,11 +4,12 @@
 // the board: a lead line that answers the state ("Take your squares", "On Riley's square · 3–7", "You won the half · 1 point"), the
 // pays as tiles (a quarter's end, the half, the final: the score's last digits then, whose square, its points), the grid (your squares
 // lit with the white rule, each paid square its pay's tag, the square the score is on now ringed live) and who has what.
-// Before kickoff the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
+// Before the start the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Eye } from "lucide-react";
-import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
+import { cellOf, cellSays, payNames, squaresLead } from "@/lib/sports/squares-view";
+import { startWord } from "@/lib/sports/make-game";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
@@ -18,7 +19,6 @@ import { Faces } from "../ui/bars";
 import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
-import { startWord } from "@/lib/sports/make-game";
 import { BusyBits, useAction } from "../ui/busy";
 
 type View = NonNullable<GameView["squares"]>;
@@ -116,8 +116,10 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
 
   const tap = (c: number) => {
     const theirs = others(c);
-    if (theirs) return void toast.quiet(`${seats.get(theirs)?.name ?? "Someone"}'s square`);
-    if (!v.open || saving) return;
+    // Someone else's, or locked: every tap still answers (human guards), whose it is and why it can't change (the NBA live test).
+    const said = cellSays({ open: v.open, yours: picked.has(c), holder: theirs ? (seats.get(theirs)?.name ?? "Someone") : null, start: startWord(league) }).tap;
+    if (said) return void toast.quiet(said);
+    if (saving) return;
     const next = new Set(picked);
     if (next.has(c)) next.delete(c);
     else if (v.each != null && next.size >= v.each) return void toast.quiet(`Take ${v.each} at most`);
@@ -226,7 +228,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
           ))
         ) : (
           <div role="columnheader" className="grid h-6 items-center text-detail text-muted-foreground" style={{ gridColumn: `span ${v.grid}` }}>
-            Digits drawn at {startWord(league)}
+            {`Digits drawn at ${startWord(league)}`}
           </div>
         )}
         {Array.from({ length: v.grid }, (_, r) => (
@@ -240,7 +242,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
               const yours = picked.has(c);
               const tag = paidTo.get(c);
               const ring = now?.cell === c;
-              const who = yours ? "yours" : theirs ? `${seats.get(theirs)?.name ?? "someone"}'s` : "open";
+              const { who } = cellSays({ open: v.open, yours, holder: theirs ? (seats.get(theirs)?.name ?? "someone") : null, start: startWord(league) });
               // Whose face fills it: the holder's, unless it's a pay nobody had (its tag says the pay).
               const face = (yours ? seats.get(me ?? "") : theirs ? seats.get(theirs) : null) ?? null;
               const drawn = face && !(tag && !tag.paid) ? face : null;

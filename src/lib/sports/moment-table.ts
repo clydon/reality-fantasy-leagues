@@ -119,6 +119,29 @@ export function weekAtMoment(
 /** Pick a few's share if it ended at your moment (lane 6 part 33): each seat's picks among the stat's leaders in the lines at your
  *  moment, `points` each; null before anyone has any of it, or for a question not taken by the most. A pick's line is by its provider
  *  id (`lines`: a castaway's, lane 6 part 34: read by the castaway's own id every pick was 0), else its own. */
+/** A sheet of several questions on one game (a Prop sheet: lane 6 part 38) if it ended at your moment, by player id: its side's points
+ *  to each seat on the side ahead (level: nobody), its top player's (namedShareAt) and each total's to the side of its line the score is
+ *  on (the line's a half point: never level). Null before anything's read at your moment. */
+export function sheetShareAt(
+  s: {
+    side: { points: number; picks: { playerId: string; side: string }[] } | null;
+    named: Parameters<typeof namedShareAt>[0] | null;
+    totals: { line: number; points: number; picks: { playerId: string; answer: "over" | "under" }[] }[];
+  },
+  at: { started: boolean; score: Record<string, number>; lines: Record<string, Record<string, number>> }
+): Record<string, number> | null {
+  if (!at.started) return null;
+  const out: Record<string, number> = {};
+  const add = (id: string, n: number) => (out[id] = (out[id] ?? 0) + n);
+  const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
+  const ahead = sides.length > 1 && sides[0][1] > sides[1][1] ? sides[0][0] : null;
+  for (const p of s.side?.picks ?? []) add(p.playerId, ahead && p.side === ahead ? s.side!.points : 0);
+  for (const [id, n] of Object.entries((s.named && namedShareAt(s.named, at.lines)) ?? {})) add(id, n);
+  const total = Object.values(at.score).reduce((n, v) => n + v, 0);
+  for (const t of s.totals) for (const p of t.picks) add(p.playerId, (p.answer === "over") === total > t.line ? t.points : 0);
+  return out;
+}
+
 export function namedShareAt(
   n: { take: string; stat: string; points: number; picks?: { playerId: string; ids: string[] }[]; lines?: Record<string, string> },
   lines: Record<string, Record<string, number>>

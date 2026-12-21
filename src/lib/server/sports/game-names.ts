@@ -1,7 +1,9 @@
 import { easternDay } from "@/lib/game/tv-listings";
 import { eventLabel, type GameLabel } from "@/lib/game/show-words";
+import { weekAt } from "@/lib/sports/league-now";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
+import { leagueNow } from "./league-now";
 import { teamOfKey } from "./team-season";
 import { SportsUnavailable, type SportsProvider } from "./types";
 
@@ -10,9 +12,6 @@ import { SportsUnavailable, type SportsProvider } from "./types";
 // season only (sports_matchups keyed by its team: team-season.ts teamOfKey), the side that isn't the team being the opponent. A
 // league's season (a slate: "Week 11") and a matchup's (its own two teams every game) keep their own words. A schedule is public: no
 // spoiler in a name.
-
-/** Leagues played week by week, whose games people name by the week ("Week 11"). */
-const WEEKLY = /^football\//;
 
 type Side = { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown };
 
@@ -47,9 +46,10 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();
-  // A weekly league's own weeks (its calendar: "Week 12" from its start to its end), so a game is named by the league's week even
-  // when the season here starts mid-way (docs/PLAN-sports-polish.md step 0, BACKLOG 280); the regular season's only.
-  const weeksOf = new Map<string, { label: string; from: number; to: number }[]>();
+  // A league cut by weeks (football) names a game by the league's own week ("Week 12": its calendar, league-now.ts weekAt, the one
+  // source every screen's week comes from, so a season here that starts mid-way never counts its own: "Week 3" beside the Call it's
+  // "Week 12", lane 6 part 39); a league by days, or no calendar to read, by its date.
+  const weeksOf = new Map<string, { label: string; from: string; to: string }[]>();
   for (const key of new Set(rows.map((r) => `${r.provider}|${r.league}`))) {
     const [pid, league] = key.split("|");
     const p = providers.find((x) => x.id === pid);
@@ -58,32 +58,18 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     } catch (e) {
       if (!(e instanceof SportsUnavailable)) console.error("[sports] game names:", e);
     }
-    if (WEEKLY.test(league))
-      try {
-        const cal = await p?.calendar(league);
-        weeksOf.set(
-          key,
-          (cal?.weeks ?? []).filter((w) => w.type === 2 && /^Week \d+$/.test(w.label)).map((w) => ({ label: w.label, from: Date.parse(w.from), to: Date.parse(w.to) }))
-        );
-      } catch (e) {
-        if (!(e instanceof SportsUnavailable)) console.error("[sports] game names' calendar:", e);
-      }
+    try {
+      weeksOf.set(key, p ? ((await leagueNow(league, { providers: [p] }))?.weeks ?? []) : []);
+    } catch (e) {
+      if (!(e instanceof SportsUnavailable)) console.error("[sports] game names' calendar:", e);
+    }
   }
   const bySeason = new Map<string, typeof rows>();
   for (const r of rows) bySeason.set(r.season_id, [...(bySeason.get(r.season_id) ?? []), r]);
   for (const [seasonId, eps] of bySeason) {
     const team = teamOfKey(eps[0].key as string)?.team;
     if (!team) continue;
-    const weekly = WEEKLY.test(eps[0].league as string);
-    const calendar = weeksOf.get(`${eps[0].provider}|${eps[0].league}`) ?? [];
-    // Week 1 is the week (Tuesday to Monday, Eastern) of the team's first game; a bye leaves a week out, as the league counts.
-    const first = eps.find((e) => e.starts_at)?.starts_at as Date | undefined;
-    const weekOf = (at: Date | null) => {
-      if (!first || !at) return null;
-      const day = (d: Date) => Date.parse(`${easternDay(d)}T12:00:00Z`);
-      const tue = (t: number) => t - ((new Date(t).getUTCDay() + 5) % 7) * 86_400_000;
-      return Math.round((tue(day(at)) - tue(day(first))) / (7 * 86_400_000)) + 1;
-    };
+    const weeks = weeksOf.get(`${eps[0].provider}|${eps[0].league}`) ?? [];
     const names: Record<number, GameLabel> = {};
     for (const e of eps) {
       const sides = (Array.isArray(e.teams) ? (e.teams as Side[]) : []).filter((s) => typeof s.id === "string" && typeof s.name === "string");
@@ -101,11 +87,10 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       const at = e.starts_at ? new Date(e.starts_at) : null;
       const playoff = e.regular_through != null && e.episode > (e.regular_through as number);
       const round = playoff && typeof e.note === "string" && e.note.trim() ? e.note.replace(/\s*-\s*Game \d+$/i, "").trim() : null;
-      // The league's own week when its calendar has it, else counted from the team's first game here.
-      const leagueWeek = weekly && !playoff && at ? calendar.find((w) => at.getTime() >= w.from && at.getTime() < w.to)?.label : undefined;
-      const week = weekly && !playoff && !leagueWeek ? weekOf(at) : null;
+      // The league's own week (its regular season's: a playoff game says its round), else its date.
+      const week = !playoff && at ? weekAt(weeks, easternDay(at))?.label : undefined;
       const date = at ? at.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : null;
-      const when = round ?? leagueWeek ?? (week ? `Week ${week}` : date);
+      const when = round ?? week ?? date;
       names[e.episode as number] = {
         long: when ? `${pair}, ${when}` : pair,
         short: pair,

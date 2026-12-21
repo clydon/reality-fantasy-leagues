@@ -40,16 +40,17 @@ function launch({ at = "/home", search = "", standalone = true, launched = false
   return { went, launched: session.get(R.RESUME_LAUNCHED_KEY) };
 }
 
-const recent = (p, ago = HOUR) => ({ userId: "u1", path: p, at: 10 * HOUR - ago });
+const MIN = 60 * 1000;
+const recent = (p, ago = 5 * MIN) => ({ userId: "u1", path: p, at: 10 * HOUR - ago });
 
-test("a launch at the start URL goes back to the page you left within six hours", () => {
+test("a launch at the start URL goes back to the page you left within 20 minutes", () => {
   assert.equal(launch({ saved: recent(`${S}/chat`) }).went, `${S}/chat`);
   assert.equal(launch({ at: "/", saved: recent(`${S}/games?game=abc`) }).went, `${S}/games?game=abc`);
-  assert.equal(launch({ saved: recent(`${S}/chat`, 5.9 * HOUR) }).went, `${S}/chat`);
+  assert.equal(launch({ saved: recent(`${S}/chat`, 19 * MIN) }).went, `${S}/chat`);
 });
 
-test("after six hours, Home", () => {
-  assert.equal(launch({ saved: recent(`${S}/chat`, 6.1 * HOUR) }).went, null);
+test("after 20 minutes, Home", () => {
+  assert.equal(launch({ saved: recent(`${S}/chat`, 21 * MIN) }).went, null);
 });
 
 test("only a fresh launch of the installed app, at the start URL", () => {

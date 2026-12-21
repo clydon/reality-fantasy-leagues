@@ -15,6 +15,7 @@ import { signed } from "@/lib/game/lineup-view";
 import { seasonRaceOf } from "@/lib/sports/race";
 import { recordWords } from "@/lib/game/glance";
 import { RaceChart } from "../sports/race-chart";
+import { CategoryStrip } from "../sports/categories";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -61,7 +62,22 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
  * One game's slide: the kicker, the change big ("UP TO 2ND"; a pool's "Danny stayed"; Outlast's "You lost Ori" in Live Red), the fact
  * under it, yours as faces with their points, and the ladder (everyone, six rows at most, yours lifted) that reorders after a beat.
  */
-export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /** An earlier slide's game with the same starters (the check's cold read: the same rows six times read as a stuck reveal). */ same?: string | null }) {
+/** `league` and `episode`: a sport's (its categories' names; its own name for the week, "Week 4", never "Episode 4"). */
+export function GameSlide({
+  s,
+  n,
+  same = null,
+  league = null,
+  episode = null,
+}: {
+  s: RevealSlide;
+  n: number;
+  /** An earlier slide's game with the same starters (the check's cold read: the same rows six times read as a stuck reveal). */
+  same?: string | null;
+  league?: string | null;
+  episode?: string | null;
+}) {
+  const tail = episode ?? `Episode ${n}`;
   const name = s.table?.gameName === "Overall" && s.name ? `${s.name} · Overall` : (s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game");
   const g = s.game;
   const change = s.table ? changeOf(s.table) : null;
@@ -80,10 +96,11 @@ export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /*
   const none = !!s.table && s.table.rows.length > 1 && s.table.rows.every((x) => x.after.total === 0) && !m && !own && !s.lineup;
   const calls = none && g?.answers?.length ? g.answers : null;
   const noneWords = calls ? (calls.some((a) => a.mark === "wrong") ? `${calls.filter((a) => a.mark !== "wrong").length} of ${calls.length} calls still in` : "Your calls all still in") : "Nobody's scored yet";
-  // A team game's night (lane 7 part 2): the bell's own words, from one read (episode-view.ts nightOf), the cost in Live Red.
-  const nt = !none && s.night ? s.night : null;
+  // A team game's night (lane 7 part 2): the bell's own words, from one read (episode-view.ts nightOf), the cost in Live Red. A week
+  // by categories keeps its own slide (lane 6 part 39: "Took 2 of 9" over the week's strip, never a margin or the starters' points).
+  const nt = !none && s.night && !m?.cats ? s.night : null;
   const big = nt ? cap(nt.head) : none ? noneWords : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = nt ? nt.standing : none ? "" : m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const fact = nt ? nt.standing : none ? "" : m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   const red = nt ? nt.cost : lost;
   // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces.
   const rows = !!nt && !same && !!s.lineup && s.lineup.starters.length > 0 && s.lineup.starters.length <= 5;
@@ -91,7 +108,7 @@ export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /*
   if (g?.coop)
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-coop={g.coop.saved ? "saved" : "lost"}>
-        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <Kicker id={s.leagueId} name={name} tail={tail} />
         <CoopNight c={g.coop} />
         <Big lost={!g.coop.saved}>{g.title}</Big>
         <p className="mt-2 text-body leading-snug text-muted-foreground">{g.line}</p>
@@ -100,20 +117,26 @@ export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /*
   if (pool)
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-pool={pool.lives ? "lives" : "run"}>
-        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <Kicker id={s.leagueId} name={name} tail={tail} />
         <PoolNight g={pool} lost={lost} />
         {s.table && s.table.rows.length > 1 && <Ladder t={s.table} />}
       </div>
     );
   return (
     <div data-reveal-slide={s.leagueId}>
-      <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+      <Kicker id={s.leagueId} name={name} tail={tail} />
       <Big lost={red}>{big}</Big>
       {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{fact}</p>}
       {nt?.claim && <Claim c={nt.claim} />}
+      {/* By categories: the week's strip, never the starters' points (a categories game has none: every one said "0"). */}
+      {m?.cats && league && (
+        <div data-reveal-cats className="mt-4">
+          <CategoryStrip league={league} cells={m.cats.cells} />
+        </div>
+      )}
       {rows && <Yours l={s.lineup!} passes={nt!.bench?.passes ?? null} />}
-      {same && <p className="type-small mt-4 text-muted-foreground">Same lineup as {same}</p>}
-      {!rows && s.lineup && s.lineup.starters.length > 0 && (
+      {same && !m?.cats && <p className="type-small mt-4 text-muted-foreground">Same lineup as {same}</p>}
+      {!rows && !m?.cats && s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {s.lineup.starters.map((x) => (
             <span key={x.name} className={`flex w-[64px] flex-col items-center gap-1 ${same ? "mt-2" : ""}`}>
@@ -131,7 +154,10 @@ export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /*
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
               <span className="w-full truncate text-center text-detail font-semibold">{first(f.name)}</span>
-              <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
+              <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>
+                {/* A finalist reached the end (lib/game/exits.ts): their place, never Out. */}
+                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}
+              </small>
             </span>
           ))}
         </div>

@@ -23,6 +23,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { Fan } from "@/lib/sports/couch-table";
 import { backingOf, callTicks, callsRecord, couchOnCalls, record3Words, type CallPick, type CallTick, type Record3 } from "@/lib/sports/fan-call";
 import type { Team } from "../screens/league-page";
+import { startWord } from "@/lib/sports/make-game";
 
 export { useCallGames };
 
@@ -302,12 +303,12 @@ export function CallRow(p: {
                 })}
               </div>
               <p className="mt-1.5 text-detail text-muted-foreground">
-                {solo ? (firstEver ? "Your record starts here · change it until kickoff" : "Change it until kickoff") : changing ? "Change it until someone backs or fades it" : "The couch can back or fade it · one tap"}
+                {solo ? (firstEver ? `Your record starts here · change it until ${startWord(league)}` : `Change it until ${startWord(league)}`) : changing ? "Change it until someone backs or fades it" : "The couch can back or fade it · one tap"}
               </p>
             </>
           ) : iCalled ? (
             <div className="flex min-h-11 items-center justify-between gap-3">
-              <p className="min-w-0 text-detail text-muted-foreground">{solo ? "Yours alone until kickoff" : backed ? "It’s backed: your call stands" : "Nobody’s backed or faded it yet"}</p>
+              <p className="min-w-0 text-detail text-muted-foreground">{solo ? `Yours alone until ${startWord(league)}` : backed ? "It’s backed: your call stands" : "Nobody’s backed or faded it yet"}</p>
               {!backed && (
                 <button type="button" data-call-change onClick={() => setChanging(true)} className="nd-press inline-flex h-11 flex-none items-center text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
                   Change

@@ -3,9 +3,13 @@
 // place, then saved the viewer as live, with nothing tapped). A fresh browser (a new phone: nothing kept on it) signs in as `--who`,
 // opens /home?page=live&league=&event= straight, and for 40 s logs every write to /api/sports/places and the view's top line.
 // Passes when no write forgets the place (place: null) or saves it live while the account's place was your own clock, and the view
-// resumes that clock ("N min behind").
+// resumes that clock ("N min behind"; a paused clock, "Paused").
 //
-//   node scripts/dev-test/place-direct-url.js [--world=.ui-atlas/real-game/world.json] [--who=sam] [--secs=40]
+//   node scripts/dev-test/place-direct-url.js [--world=.ui-atlas/real-game/world.json] [--who=sam] [--secs=40] [--running]
+//
+// --running: first the account's place is set to an own clock running from an hour and ten minutes after the event's start (the
+// app's own route, POST /api/sports/places, as the watch along keeps it), whatever the world left (check-holder-moment.js leaves a
+// paused one).
 //
 // Needs a world whose viewer has an own-pace place on its event (real-game-world.js, the viewer watched on a delay) and the app at
 // BASE. Reads the account's place before and after; writes nothing itself (the app's own writes are what it checks). zt people only.
@@ -21,6 +25,17 @@ const SECS = Number(arg("secs", 40));
 (async () => {
   const me = await api({ user: W.people[WHO], pass: W.password });
   const placeOf = async () => ((await me.call("GET", "/api/sports/places")).body?.places ?? []).find((p) => p.game === String(W.event))?.place ?? null;
+  if (process.argv.includes("--running")) {
+    const wall = Date.now();
+    const moment = Date.parse(W.ev.kickoff) + 70 * 60_000;
+    const r = await me.call("POST", "/api/sports/places", {
+      game: String(W.event),
+      league: W.league,
+      place: { wall, moment, words: null, mode: "synced", running: true },
+      clock: { mode: "synced", at: moment, wall, running: true },
+    });
+    if (r.status !== 200) throw new Error(`places answered ${r.status}`);
+  }
   const before = await placeOf();
   console.log("account's place before:", JSON.stringify(before));
   const { page: p, close } = await open({ user: W.people[WHO], pass: W.password, width: 390, height: 844 });
@@ -44,7 +59,7 @@ const SECS = Number(arg("secs", 40));
   console.log("account's place after:", JSON.stringify(after));
   const own = before?.mode === "synced";
   const bad = own ? writes.filter((w) => w === null || w?.mode === "live") : [];
-  const resumed = !own || /behind/.test(top);
+  const resumed = !own || (before.running === false ? /Paused/.test(top) : /behind/.test(top));
   console.log(bad.length || !resumed ? `FAIL: ${bad.length} write(s) forgot or went live; resumed: ${resumed}` : "PASS: the place kept, the clock resumed");
   process.exit(bad.length || !resumed ? 1 : 0);
 })().catch((e) => {

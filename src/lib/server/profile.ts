@@ -3,7 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
-import { isFaceChoice } from "@/lib/faces";
+import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/appearance";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -13,6 +13,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { leagueStates } from "./league-states";
 import { sharingOf } from "./guard";
 import { googleOn } from "./way-in";
+import { facesNear } from "./own-face";
 import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
 
 // Your profile and your account settings in the new design (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js;
@@ -32,9 +33,14 @@ export interface Profile {
   colour: string | null;
   /** Your picture's version (when it was saved, ms), else null. */
   picture: number | null;
-  /** Your face (src/lib/faces.ts, BACKLOG 600): null for the one your id makes, "initial", or one of the bunch. */
+  /** Your face (src/lib/faces.ts, BACKLOG 600): null for your default animal, "initial", or one of the animals (a choice from
+   *  before release 1.3 reads as null: choiceOf). */
   face: string | null;
-  /** The bunch's faces someone else on one of your couches wears, with whose (the picker shows them taken). */
+  /** Your face as your couches see it (release 1.3): your default resolved to an animal, one each across your couches. */
+  drawn: string;
+  /** The animal your default would be (the picker's Original): your id's, or the next free one near you. */
+  original: string;
+  /** The animals someone else on one of your couches wears (picked or by default), with whose (the picker shows them taken). */
   taken: { face: string; userId: string; name: string }[];
   /** Results wait for you to reveal them (user_settings.show_results_immediately turned round). */
   hideScores: boolean;
@@ -68,7 +74,7 @@ export interface Profile {
 
 /** Your profile and settings (GET /api/me/profile). */
 export async function readProfile(user: SessionUser): Promise<Profile> {
-  const [{ rows }, { rows: first }, notify, { rows: taken }] = await Promise.all([
+  const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
       `SELECT u.username, u.name, u.email, s.colour, s.face, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
@@ -85,16 +91,10 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
       [user.id]
     ),
     readNotify(user.id),
-    pool.query(
-      `SELECT DISTINCT ON (s.face) s.face, b.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
-         FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
-         JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
-         JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
-        WHERE a.user_id = $1 AND s.face LIKE 'openPeeps:%'
-        ORDER BY s.face, b.user_id`,
-      [user.id]
-    ),
+    facesNear(user.id),
   ]);
+  // Every animal someone else near you wears, picked or by default (one each: lib/faces.ts resolveFaces).
+  const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial").map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
   const name = (r.username as string | null) || (r.name as string);
@@ -102,8 +102,10 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     name,
     colour: paletteColour(r.colour),
     picture: r.picture == null ? null : Number(r.picture),
-    face: (r.face as string | null) ?? null,
-    taken: taken.map((t) => ({ face: t.face as string, userId: t.user_id as string, name: t.name as string })),
+    face: choiceOf(r.face),
+    drawn: near.drawn.get(user.id) ?? "initial",
+    original: resolveFaces([...near.raw].map(([id, face]) => ({ id, face: id === user.id ? null : face }))).get(user.id) ?? "initial",
+    taken,
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
     redditSwearing: !!r.reddit_swearing,
@@ -160,9 +162,27 @@ async function sharingLines(userId: string, name: string): Promise<Record<ShareS
   return Object.fromEntries(SHARE_SWITCHES.map((k) => [k, lines[k]])) as Record<ShareSwitch, string>;
 }
 
-/** Someone viewing the app as you (an admin's "Viewing as") can look, not change who you are. */
-function mayChange(session: Session) {
-  if (isImpersonating(session)) throw new HttpError(403, "You're viewing as someone. Their profile is theirs to change.");
+/** The site admin acting as you (the desk's Act as them), else null. */
+function actingBy(session: Session): string | null {
+  const by = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+  return by ? String(by) : null;
+}
+
+/**
+ * Someone viewing the app as you (a site admin's Act as them) can change what your couch sees of you: your name, face, colour and
+ * picture (`couchSees`; the user, 2026-12-21: "I should be able to change Andrews photo"), each a line in your desk History as the
+ * hour's start and end are. Your settings and notifications stay yours.
+ */
+function mayChange(session: Session, couchSees = false) {
+  if (isImpersonating(session) && !couchSees) throw new HttpError(403, "You're viewing as someone. Their settings are theirs to change.");
+}
+
+/** A change made while acting as you, in your desk History (desk.ts logDesk: imported here only when someone acts). */
+async function logActing(session: Session, action: string, text: string): Promise<void> {
+  const by = actingBy(session);
+  if (!by) return;
+  const { logDesk } = await import("./desk");
+  await logDesk(pool, { entity: "person", entityId: session.user.id, action, text: `${text} · while acting as them`, userId: by });
 }
 
 /**
@@ -174,7 +194,7 @@ export async function saveSettings(
   session: Session,
   body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
 ): Promise<void> {
-  mayChange(session);
+  mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
     if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on } or { chat }");
     await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown });
@@ -189,17 +209,12 @@ export async function saveSettings(
   }
   if ("face" in body) {
     if (!isFaceChoice(body.face)) throw new HttpError(400, "Pick one of the faces, or your initial");
-    // One face each on a couch (BACKLOG 600): one of the bunch someone else on one of your couches wears is theirs.
+    // One animal each on a couch (BACKLOG 600; release 1.3): one someone else on one of your couches wears, picked or by default, is
+    // theirs.
     if (typeof body.face === "string" && body.face !== "initial") {
-      const { rows } = await pool.query(
-        `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
-           FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
-           JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
-           JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
-          WHERE a.user_id = $1 AND s.face = $2 LIMIT 1`,
-        [session.user.id, body.face]
-      );
-      if (rows.length) throw new HttpError(409, `${rows[0].name} wears that face on your couch. Pick another.`);
+      const near = await facesNear(session.user.id);
+      const theirs = [...near.drawn].find(([id, f]) => id !== session.user.id && f === body.face);
+      if (theirs) throw new HttpError(409, `${near.names.get(theirs[0]) ?? "Someone"} wears that face on your couch. Pick another.`);
     }
     args.push(body.face);
     sets.push(`face = $${args.length}`);
@@ -254,6 +269,8 @@ export async function saveSettings(
   // A first row gets the column defaults for whatever isn't sent (classic's /api/me/settings writes the same row).
   await pool.query("INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING", [session.user.id]);
   await pool.query(`UPDATE user_settings SET ${sets.join(", ")}, updated_at = now() WHERE user_id = $1`, args);
+  if ("face" in body) await logActing(session, "face", "Changed their face");
+  if ("colour" in body) await logActing(session, "colour", "Changed their colour");
 }
 
 /** Better Auth's words for a username it refuses, in ours (the way in's, welcome/account.tsx authError). */
@@ -277,9 +294,17 @@ function nameRefused(code: string | undefined, message: string | undefined): str
  * messages signed with it. Answers the name as kept.
  */
 export async function rename(req: Request, session: Session, raw: unknown): Promise<string> {
-  mayChange(session);
+  mayChange(session, true);
   const name = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   if (!name) throw new HttpError(400, "Your name can't be empty");
+  // Acting as you, it's the desk's Name and email (checked as sign-up checks it, in your History with its Undo): the desk's rule for a
+  // site admin renaming someone, the same from their page or from inside their hour.
+  const by = actingBy(session);
+  if (by) {
+    if (name === (session.user as { username?: string | null }).username) return name;
+    const { saveAccount } = await import("./desk-person-actions");
+    return (await saveAccount({ id: by } as SessionUser, session.user.id, { name }, " · while acting as them")).name;
+  }
   const user = session.user as SessionUser & { username?: string | null };
   if (name !== user.username) {
     try {
@@ -339,7 +364,7 @@ export const PICTURE_MAX = 100 * 1024;
 
 /** Your picture (PUT /api/me/picture, the image itself as the body): made small in the browser; refused over 100 KB. */
 export async function savePicture(session: Session, type: string | null, bytes: ArrayBuffer): Promise<number> {
-  mayChange(session);
+  mayChange(session, true);
   const kind = (type ?? "").split(";")[0].trim();
   if (!PICTURE_TYPES.includes(kind)) throw new HttpError(415, "A picture is a JPEG, WebP or PNG");
   if (!bytes.byteLength) throw new HttpError(400, "No picture came through");
@@ -350,12 +375,14 @@ export async function savePicture(session: Session, type: string | null, bytes: 
      RETURNING (EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS v`,
     [session.user.id, Buffer.from(bytes), kind]
   );
+  await logActing(session, "picture", "Put up a picture for them");
   return Number(rows[0].v);
 }
 
 export async function removePicture(session: Session): Promise<void> {
-  mayChange(session);
-  await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
+  mayChange(session, true);
+  const { rowCount } = await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
+  if (rowCount) await logActing(session, "picture", "Took their picture down");
 }
 
 /** Someone's picture, for a viewer on a couch with them (or themselves, or a site admin); null when there's none to show. */

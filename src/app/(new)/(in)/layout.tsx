@@ -22,6 +22,7 @@ import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
 import { lookStarted } from "@/lib/server/looks";
+import { readOwnFace, type OwnFace } from "@/lib/server/own-face";
 
 // The new design's signed-in routes: the hub, show spaces, settings. No session: the new design's sign-in (step 9 part
 // 2), which comes back to the hub. Not let in yet (early access): first run's last step, which says you're on the list.
@@ -31,10 +32,13 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   const ended = lookStarted();
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   let viewingAs: Awaited<ReturnType<typeof viewAsFor>> | null = null;
+  let face: OwnFace | null = null;
   try {
     session = await auth.api.getSession({ headers: await headers() });
-    // A site admin viewing as a player or a commissioner (view-as.ts) is drawn as one; the profile menu's Admin row goes back.
-    if (session && (session.user as { role?: string | null }).role === "admin") viewingAs = await viewAsFor(session.user.id);
+    // A site admin viewing as a player or a commissioner (view-as.ts) is drawn as one; the profile menu's Admin row goes back. And
+    // your own face (release 1.3), so your avatar is right in the first paint, before the home read (own-face.ts).
+    if (session)
+      [viewingAs, face] = await Promise.all([(session.user as { role?: string | null }).role === "admin" ? viewAsFor(session.user.id) : null, readOwnFace(session.user.id)]);
   } finally {
     ended();
   }
@@ -50,6 +54,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
     viewingAs,
     impersonating: !!(session.session as { impersonatedBy?: unknown }).impersonatedBy,
     impersonatingUntil: (session.session as { impersonatedBy?: unknown }).impersonatedBy ? new Date(session.session.expiresAt).toISOString() : null,
+    face,
   };
   // The couch sheets (switch, details, invite, start, join, leave: step 9), the watching ones (Add a show, where you are:
   // step 10), Start a game (step 10 part 2b), planned nights (step 11 part 3), React with a GIF (docs/PLAN-gif-reactions.md), Call it and the couch's

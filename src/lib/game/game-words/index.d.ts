@@ -21,6 +21,8 @@ export interface PackInput {
   teams?: SportTeam[];
   games?: SportGame[];
   gamesMore?: number;
+  /** Each episode's games still to start, counted whole, where `games` leaves some out (gamesMore). */
+  toStart?: Record<number, number>;
   stats?: { key: string; says?: string; short?: string; one?: string; place?: boolean; rate?: boolean }[];
   standard?: SportStandard | null;
   /** G3 part 2, a team's page (no season yet): the team, its schedule (sports/team-page.ts teamSchedulePack) and what it leaves out. */
@@ -87,6 +89,8 @@ export interface Pack {
   teams?: SportTeam[];
   games?: SportGame[];
   gamesMore?: number;
+  /** Each episode's games still to start, counted whole, where `games` leaves some out (gamesMore). */
+  toStart?: Record<number, number>;
   stats?: { key: string; says: string; short?: string; one?: string; place?: true; rate?: true }[];
   standard?: SportStandard;
   team?: { id: string; name: string; short?: string };

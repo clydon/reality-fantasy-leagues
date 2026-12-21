@@ -7,7 +7,10 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { callTruePush, finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
+import { gameAsks } from "@/lib/sports/game-asks";
+import { scoreWord } from "@/lib/sports/make-game";
 import { sportOf } from "@/lib/sports";
 import { sportGlance } from "@/lib/sports/game-glance";
 import { surname } from "@/lib/sports/matchup-game";
@@ -419,6 +422,102 @@ export async function pushSquaresPays(opts: { now?: Date; only?: string[]; provi
     const w = await tellSquares({ r, state, ep, ids: evs.map((e) => e.event_id as string), final: false, db, send, teams });
     games += w.games;
     told += w.told;
+  }
+  return { games, told };
+}
+
+/**
+ * A call on one game that came true before its final (lane 6 part 40; the rule: src/lib/sports/call-settle.ts, the watch along's ticks'
+ * too): an Over passing its line, a part's winner at its end (the 1st half, the first 5 innings), from the hourly sports job while
+ * the game is on. Told as a squares pay is: to those who made it alone (came true only: one that failed comes with the final's line),
+ * only while they see the score, once a call (a notifications key a question), and to someone behind live on their own clock kept in
+ * their bell till their clock reaches the moment it came true (`safe.until`: the play that passed the line, the next period's first
+ * play), never pushed. A game of one game only; a Pick'em's week and a whole-game winner settle at the final.
+ */
+export async function pushCallsSettled(opts: { now?: Date; only?: string[]; providers?: SportsProvider[]; db?: Queryable; send?: typeof sendPush } = {}): Promise<{ games: number; told: number }> {
+  const db = opts.db ?? pool;
+  const now = (opts.now ?? new Date()).getTime();
+  const send = opts.send ?? sendPush;
+  const { rows } = await db.query(
+    `SELECT l.id AS league_id, l.name AS league_name, l.state, ss.id AS season_id, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
+       FROM leagues l ${LEAGUE_SEASON_JOIN}
+      WHERE s.kind = 'sport' AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL
+        AND ($2::uuid[] IS NULL OR l.id = ANY($2::uuid[]))
+        AND EXISTS (SELECT 1 FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+                     WHERE e.season_id = ss.id AND NOT COALESCE(f.final, false) AND f.starts_at <= to_timestamp($1 / 1000.0) AND f.starts_at > to_timestamp($1 / 1000.0) - make_interval(secs => $3))`,
+    [now, opts.only ?? null, LOOK_MS / 1000]
+  );
+  const teams = teamsOf(opts.providers);
+  let games = 0;
+  let told = 0;
+  for (const r of rows) {
+    const state = r.state as LeagueState;
+    if (!keepsAnswers(state) || !StateLogic.piecesOf(state).hasQuestions) continue;
+    const ep = StateLogic.startEpisode(state) ?? 1;
+    if (StateLogic.endEpisode(state) !== ep) continue;
+    const spec = StateLogic.gameOf(state) as { part?: unknown };
+    const qs = (StateLogic.AnswerLogic.questions(state) as { id: string; each?: unknown; answer?: string; line?: number; settle?: { by?: string; take?: string } }[]).filter((q) => q.each == null);
+    const { rows: evs } = await db.query(
+      `SELECT e.provider, e.league, e.event_id, e.starts_at, f.state, f.final, f.lines, COALESCE(NULLIF(f.teams, '[]'::jsonb), e.teams) AS teams FROM season_events e
+         LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+        WHERE e.season_id = $1 AND e.episode = $2`,
+      [r.season_id, ep]
+    );
+    if (evs.length !== 1 || evs[0].final) continue;
+    const ev = evs[0];
+    const live = (await liveLines([ev as LiveRow]).catch(() => null))?.games.get(keyOf(ev as LiveRow));
+    if (!live || live.final || live.sides.length !== 2) continue;
+    const plays = live.plays ?? [];
+    const sides = live.sides.map((x) => x.id);
+    const moment = { sides, score: Object.fromEntries(live.sides.map((x) => [x.id, x.score])), ends: live.periods ?? [], over: false };
+    const names = await teams(r.league as string);
+    const g = gameOf(String(ev.event_id), null, { final: false, teams: ev.teams }, names);
+    const game = g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : (r.league_name as string);
+    // Each call settled so far: a whole game's total (a part's total is a call of its own), a part's winner (its periods from the
+    // offer its id names: game-asks.ts). `at`: when it came true on the game's clock (null: not read).
+    const settled: { q: string; answer: string; said: ReturnType<typeof callTruePush>; at: number | null }[] = [];
+    for (const q of qs) {
+      if (q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" && typeof q.line === "number" && !spec.part) {
+        const got = settledEarly({ line: q.line }, moment);
+        if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, call: { line: q.line, total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
+      } else if (q.answer === "side" && q.settle?.take === "winner" && /^part\./.test(q.id)) {
+        const offer = gameAsks(r.league as string, { sides: [{ id: sides[0], name: sides[0] }, { id: sides[1], name: sides[1] }] }).find((o) => o.id === q.id);
+        if (!offer?.periods) continue;
+        const got = settledEarly({ part: { periods: offer.periods, toEnd: offer.toEnd } }, moment);
+        const side = got ? g.sides.find((x) => x.id === got.answer) : null;
+        if (!got || !side) continue;
+        const other = sides.find((x) => x !== got.answer)!;
+        settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, call: { side: side.short, the: offer.make.words.the, score: [got.score[got.answer] ?? 0, got.score[other] ?? 0] } }), at: periodEndAt(plays, offer.periods[1]) });
+      }
+    }
+    if (!settled.length) continue;
+    const { rows: answers } = await db.query(
+      `SELECT a.question, a.answer, m.user_id, m.player_id FROM game_answers a JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id
+        WHERE a.league_id = $1 AND a.episode = $2 AND a.question = ANY($3::text[])`,
+      [r.league_id, ep, settled.map((x) => x.q)]
+    );
+    const ids = [String(ev.event_id)];
+    const words = new Map<string, PushMessage>();
+    for (const c of settled) {
+      for (const a of answers) {
+        const v = typeof a.answer === "string" ? a.answer : Array.isArray(a.answer) ? a.answer[0] : null;
+        // One push a run each (a second call that came true is told the next run, by its own key).
+        if (a.question !== c.q || v !== c.answer || words.has(a.user_id) || leftOutOfBroadcasts(state, a.player_id)) continue;
+        const key = `sportscall:${r.league_id}:${ep}:${c.q}`;
+        if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [a.user_id, key])).rows.length) continue;
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [a.user_id, ids]);
+        if (!((await immediateOn(a.user_id, r.season_id as string, db)) || shown.rows.length === ids.length)) continue;
+        // Behind live on your own clock: kept till your clock reaches the moment it came true (unread: now, when it was told).
+        const yours = (await momentsOn(a.user_id, ids, Date.now(), db)).get(ids[0]);
+        const until = yours ? (c.at ?? Date.now()) : null;
+        const held = yours && until !== null && yours.moment < until ? { safe: { ...c.said, until: { event: ids[0], at: until } }, bellOnly: true } : {};
+        words.set(a.user_id, { ...c.said, next: `/show/${r.season_id}/game/${r.league_id}`, seasonId: r.season_id as string, tag: `sportscall-${r.league_id}-${ep}-${c.q}`, key, ...held });
+      }
+    }
+    if (!words.size) continue;
+    const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
+    games += 1;
+    told += out.kept;
   }
   return { games, told };
 }

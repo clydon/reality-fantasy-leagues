@@ -10,6 +10,7 @@ import { joinGame } from "../couch-joins";
 import { answerQuestions } from "../answers";
 import { notifyRivalryCall } from "../push-events";
 import { startSport } from "./start";
+import { startWord } from "@/lib/sports/make-game";
 import type { SportsProvider } from "./types";
 
 // A rivalry's game on a couch (docs/PLAN-sports-couch.md C1; docs/design-round/rivalry-spec.md): one game a meeting of two couch
@@ -116,7 +117,7 @@ export async function pickRivalry(user: SessionUser, couchId: string, body: Reco
       const { rows } = await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
       game = { event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? started.from, begun: false, picks: [] };
     }
-    if (game.begun) throw new HttpError(409, "It's started: sides closed at kickoff");
+    if (game.begun) throw new HttpError(409, `It's started: sides closed at ${startWord(league)}`);
     const mine = game.picks.find((p) => p.userId === user.id);
     firstCall = !mine?.side && side !== null;
     const { rows: member } = await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
@@ -140,6 +141,7 @@ export async function pickRivalry(user: SessionUser, couchId: string, body: Reco
         to: rival,
         from: personName(user),
         matchup: (ev[0]?.name as string | undefined) ?? "your teams' game",
+        league,
         href: `/league/${league}/schedule?call=${encodeURIComponent(event)}`,
         key: `rivalry:${game.leagueId}:${rival}`,
         couchId,

@@ -37,6 +37,7 @@ import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
+import { ExitTag } from "./exit-tag";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -598,9 +599,7 @@ function EpisodeBody({
           <button key={c.id} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
             <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />
             {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
-            <span className={`type-caption -mr-[13px] flex items-center py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${!c.knocked && c.place === 1 ? "bg-good text-good-foreground" : !c.knocked && c.place ? "bg-secondary text-foreground" : "bg-live text-live-foreground"}`}>
-              {!c.knocked && c.place === 1 ? "Won" : !c.knocked && c.place ? ordinal(c.place) : "Out"}
-            </span>
+            <ExitTag c={c} />
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
               <b className="type-caption text-[19px]">{c.name}</b>
               <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>

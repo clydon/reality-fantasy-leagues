@@ -14,6 +14,7 @@ import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Stepper } from "./waivers";
+import { startWord } from "@/lib/sports/make-game";
 
 // Backstage › Game settings (the mock's settings.js bsSettings, docs/PLAN-new-design.md step 6a): organised by the question
 // people have, in plain words, each choice saying what it does, Recommended marked, a dot on anything changed from it and
@@ -300,7 +301,7 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
  * nothing to choose. Each saves at once, with the server's Undo (backstage-games.ts lockWrite). A state that isn't the game's own rule
  * carries a quiet "By hand" tag, so a normal night reads calm and nothing competes with the yellow (PFD R2).
  */
-export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string; sport?: boolean }) {
+export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string; sport?: boolean | string }) {
   const after = useAfter();
   const undo = useServerUndo(seasonId, couchId);
   const [busy, setBusy] = useState(false);
@@ -366,10 +367,12 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
 }
 
 /** The states a lock can take now, by their effect (BACKLOG 157): two before airtime, three after (two where late moves are off). */
-export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null, sport = false): { state: LockState; title: string; line: string; short: string; said: string }[] {
-  // A sport's week locks at kickoff, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings).
+export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null, sport: boolean | string = false): { state: LockState; title: string; line: string; short: string; said: string }[] {
+  // A sport's week locks at its start, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings), in
+  // the sport's word (`sport` its league: "at tip-off" on the NBA, release 1.1).
   if (sport) {
-    const kick = (t: string) => t.replace(/\bwhen it starts\b/g, "at kickoff").replace(/\bbefore it airs\b/g, "before kickoff").replace(/\buntil it airs\b/g, "until kickoff").replace(/\bwhen it airs\b/g, "at kickoff").replace(/\bwhen it aired\b/g, "at kickoff").replace(/\bairtime\b/g, "kickoff").replace(/\bairs\b/g, "kicks off");
+    const w = startWord(typeof sport === "string" ? sport : null);
+    const kick = (t: string) => t.replace(/\bwhen it starts\b/g, `at ${w}`).replace(/\bbefore it airs\b/g, `before ${w}`).replace(/\buntil it airs\b/g, `until ${w}`).replace(/\bwhen it airs\b/g, `at ${w}`).replace(/\bwhen it aired\b/g, `at ${w}`).replace(/\bairtime\b/g, w).replace(/\bairs\b/g, "starts");
     // Rule 2: once it's kicked off nobody moves, watched or not, so there's no opening it again (no honor system).
     const states = lockStates(lock, word, at).filter((x) => !lock.aired || x.state !== "open");
     return states.map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
