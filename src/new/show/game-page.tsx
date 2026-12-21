@@ -15,7 +15,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
-import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
+import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -383,9 +383,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // BACKLOG 471, 10: its one game under way and not counted for you (its score held: the spoiler shield), never a 0 each: at your
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
-  const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
+  // Shown (or never held), a game whose points come only at its final (Pick a few: who tops the stat) says so, never "Hidden" over a
+  // score you're looking at (lane 6 part 36).
+  const oneOpen = useOneGameOpen(seasonId, sportOne ? (g.from ?? null) : null, sportLeague);
+  const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
+  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : null;
+  const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : liveHeld;
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
   // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
   const teamRow =
@@ -615,7 +620,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
                       : plateFaces
                         ? { ...week, picks: plateFaces }
                         : week

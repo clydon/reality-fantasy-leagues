@@ -48,6 +48,15 @@ export function SportGameCard({ seasonId, episode, league, onShown }: { seasonId
   return <GameCardOf league={ev.league} event={ev.event} onShown={onShown} />;
 }
 
+/** Whether a one-game game's begun score is open to you (shown, never held, aged out of the shield), by the card's own test: the page
+ *  says "Hidden" only while it is (lane 6 part 36: Pick a few shown live still said "show the score to count the points"). */
+export function useOneGameOpen(seasonId: string, episode: number | null, league: string | null): boolean | null {
+  const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
+  const sc = useGameScore(ev ? { id: ev.event, league: ev.league, at: ev.startsAt, state: "in", final: false } : null);
+  // Null until its game is read: neither line, never a "Hidden" flashed at someone who has shown it.
+  return ev ? sc.open : null;
+}
+
 function GameCardOf({ league, event, onShown }: { league: string; event: string; onShown?: () => void }) {
   const [showing, setShowing] = useState(false);
   const game = useLiveGame(league, event);
