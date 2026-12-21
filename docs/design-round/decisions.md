@@ -4466,3 +4466,21 @@ Impeccable clarify (the row's and chip's words) and harden (the states behind li
   stands for the end: an upper bound; the app shows the game as your clock reaches the end, sooner).
 - **A right pick never says 0** where the line read here missed what the verdict counted: the tick alone.
 
+## 2026-12-21 · Lane 6 (sports), part 34: bug 3 finished, the week and the bell at your moment
+
+Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), phone first at 390; the main session's order. Story: https://claude.ai/artifact/FrWC6iJs5oaLUE9wqgq2Fq.
+
+- **A pay told to its winner alone waits for their clock, silently.** A held line to the winner would itself say they'd won, so a
+  winner behind on their own clock gets no push and no line until their clock reaches the period's end; then the pay, new. The badge
+  waits too. The end is the next period's first play (when the watch along counts the period over), else when it was settled.
+- **The week counts as it goes, the slate page's way:** the finals you've seen and this game at your moment, one point a right pick
+  (by confidence where it ranks). A held final counts for nobody till you show it. Once the engine has counted the week, its count
+  stands and only this game moves with your moment. This replaces part 33's "the week keeps the engine's count" (the main session's
+  order: a place mid-week, live too).
+- **A pick's number is the provider's person's:** Pick a few's picks read their line by the person the provider names, never a
+  silent 0 for a player who has 45 yards.
+- **Left as it is:** a chip's ordinal beside a row that says the place is shared ("3rd" over "Tied with Alex"): one fix for the
+  shared lead words, with the main session's "Tied 1st with Alex".
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed.
