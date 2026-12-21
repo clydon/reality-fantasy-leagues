@@ -122,7 +122,9 @@ const STAGED = {
     const ep6 = (s) => S.episodeHasResults(s.episodes.find((e) => e.number === 6));
     check((await Promise.all([BI, DR, CA, G].map(stateOf))).every(ep6), `Episode 6's result (${goes.name} goes home, immunity and an idol found) reaches the game and its three stages`);
     // Bingo's and Calls' own tables count what's aired: the season's clock moved on past Episode 6 (not 7).
-    await k.airs(4);
+    // Five days, not four (BACKLOG 611): the fixture's Episode 6 is about four days off at 8:00 PM ET, so four put it at 8:00 PM
+    // today, aired only when the check ran in the evening; five puts it yesterday at any hour (and Episode 7 still days away).
+    await k.airs(5);
     await seen("alex", 6);
     const totals = (g) => Object.fromEntries((g?.table ?? []).map((t) => [Object.keys(seatsG).find((w) => seatsG[w] === t.playerId) ?? t.name, t.total]));
     const bt = totals(await gameIn("alex", BI));

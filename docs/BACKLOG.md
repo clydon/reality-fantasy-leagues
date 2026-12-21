@@ -917,7 +917,10 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**611. check-mini-stages.js fails two lines** (found in lane 5 part 1, 2026-12-20): "Bingo's own table: alex's line at 5" reads 0 for
+**611. ✅ Fixed 2026-12-20 (lane 5 part 2): the check's own clock, not the code.** `k.airs(4)` moved the season four days back,
+which put Episode 6 at 8:00 PM ET today (the fixture has it about four days off): aired, and counted by bingo's own table
+(leagueBingo's `through`, the latest aired), only when the check ran after 8:00 PM ET. Lane 4 ran it in the evening. Now
+`k.airs(5)` (Episode 6 yesterday at any hour, Episode 7 still days away); ALL PASS. The original entry: **check-mini-stages.js fails two lines** (found in lane 5 part 1, 2026-12-20): "Bingo's own table: alex's line at 5" reads 0 for
 everyone while the overall counts alex's 5, and so Episode 7's "each seat's three stages added up" misses it. It fails the same at
 dc719db7 with lane 5's changes set aside, so it isn't 607's; lane 4 part 5 saw it pass at 04906ab6 (the same code), so suspect the
 clock or the local database (a bingo card's squares for today). Not yet tried on origin/master. [L5 part 2, with W11's bingo · redesign]
