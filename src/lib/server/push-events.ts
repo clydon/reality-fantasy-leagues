@@ -366,11 +366,13 @@ export async function notifyFinaleNext(userId: string, leagueId: string, seen: n
 }
 
 /**
- * A pool's night, said once to one person at their reveal of it (lane 4, l4-shape.md A16), the bell only (they've just seen it; whoever
- * sees results straight away already has the results push): "Pool Party: Ori stayed" / "6 in a row", "Nine Lives: you lost a life" /
- * "2 left", "Nine Lives: your mulligan saved you". Nothing on a night with no pick, or the game's last night (its end notice says it).
+ * A game's night, said once to one person at their reveal of it, the bell only (they've just seen it; whoever sees results straight away
+ * already has the results push). A pool's (lane 4, l4-shape.md A16): "Pool Party: Ori stayed" / "6 in a row", "Nine Lives: you lost a
+ * life" / "2 left", "Nine Lives: your mulligan saved you". A game of questions' (lane 5, C38: answers.ts sheetNightWords): "Called It:
+ * 3 of 4 right", "Sure Thing: Carter, your 1st", "Bank Night: +170" / "Bank 1,217", "Long Game: Jenna, your winner, is out". Nothing on
+ * a night with nothing of yours, or the game's last night (its end notice says it).
  */
-export async function notifyPoolNight(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+export async function notifyGameNight(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
     "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1",
     [leagueId, userId]
@@ -379,6 +381,28 @@ export async function notifyPoolNight(userId: string, leagueId: string, seen: nu
   if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
   const pieces = StateLogic.piecesOf(state);
+  // A game of questions (lane 5, C38): its sheet as you've now seen it, through the same read as its page. (A draft's or a pool's own
+  // questions beside its team or picks aren't its night.)
+  if (pieces.hasQuestions && !pieces.hasCoop && !pieces.hasRoster && !pieces.hasActiveRoster && !pieces.hasWeeklyPicks) {
+    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return;
+    const ls = await leagueSeason(leagueId);
+    if (!ls.seasonId) return;
+    const { gameQuestions, sheetNightWords } = await import("./answers");
+    const d = await gameQuestions({ id: userId } as Parameters<typeof gameQuestions>[0], ls.seasonId, leagueId, seen).catch(() => null);
+    if (!d) return;
+    const epOf = new Map((state.episodes ?? []).map((e) => [e.id, e.number]));
+    const outAt = new Map(state.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
+    const words = sheetNightWords(d, seen, outAt);
+    if (!words) return;
+    await sendPush(
+      pool,
+      [userId],
+      "episodeResults",
+      { title: `${r.name}: ${words.head}`, body: words.body, next: `/show/${ls.seasonId}/game/${leagueId}`, tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
+      { seasonId: ls.seasonId, push }
+    );
+    return;
+  }
   // Co-op (lane 4, A27): the couch's night, the same for everyone ("Together: the couch kept its lives" / "Saved by Riley and Sam";
   // "the couch lost a life" / "1 left"); a night with nothing to answer for, nothing; the game's last night, its end notice.
   if (pieces.hasCoop) {

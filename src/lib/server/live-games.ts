@@ -64,7 +64,10 @@ export type LiveGamePicture =
   /** Lane 5 (C20, C21): a game scored by the show's calls, or by bingo cards: tonight's calls or card are the calls' and the card's
    *  own reads (the client's, at your moment), so the picture only names which. */
   | { kind: "calls"; episode: number }
-  | { kind: "card"; episode: number };
+  | { kind: "card"; episode: number }
+  /** Lane 5 (C34): a game of questions (a sheet, season calls, a bank, a ranking): its answers are its sheet's, read by the client at
+   *  your moment (the same read as its page), so the picture only says which episode. */
+  | { kind: "sheet"; episode: number };
 
 export interface LiveGame {
   leagueId: string;
@@ -388,7 +391,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
         }
       : out
         ? { kind: out.kind, episode: n }
-        : shaped;
+        : (shaped ?? (StateLogic.piecesOf(view).hasQuestions ? { kind: "sheet", episode: n } : null));
     const { lead, life } = leadOfLive(drafted, season, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls");
     const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),

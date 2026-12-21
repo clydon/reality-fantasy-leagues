@@ -606,8 +606,9 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     }
     if (answered < of) {
       now.state = "due";
-      now.title = of === 1 && ask ? ask : `${of - answered} questions`;
-      now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : "";
+      // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
+      now.title = S?.rank ? "Rank who goes home" : S?.once ? (answered ? `Make ${of - answered} more` : `Make your ${of} season ${of === 1 ? "call" : "calls"}`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";
       now.title = "Answered";

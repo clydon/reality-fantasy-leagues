@@ -516,7 +516,7 @@
   },
   "src/new/show/league-page.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 29
+      "count": 28
     }
   },
   "src/new/show/league-sheets.tsx": {
@@ -612,11 +612,6 @@
   "src/new/show/results-story.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
-    }
-  },
-  "src/new/show/reveal-slides.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 11
     }
   },
   "src/new/show/reveal.tsx": {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
+import { Check, Heart, X } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
@@ -94,7 +94,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
       <Big lost={lost}>{big}</Big>
-      {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
+      {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{fact}</p>}
       {s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {s.lineup.starters.map((x) => (
@@ -106,6 +106,7 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           ))}
         </div>
       )}
+      {!s.lineup && g?.answers && g.answers.length > 0 && <Answers list={g.answers} />}
       {!s.lineup && own?.faces && own.faces.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {own.faces.slice(0, 6).map((f) => (
@@ -122,10 +123,47 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   );
 }
 
+/**
+ * Your answers on a game of questions' slide (lane 5, C39): a row each, the face (56 px) or the answer in words, what it asked and what
+ * it paid; each mark lands in turn (opacity and scale, 300 ms, 250 ms apart), then the ladder. A season's call out fades to 45%.
+ */
+function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>["answers"]> }) {
+  return (
+    <ul data-reveal-answers className="mt-4 grid gap-2.5">
+      {list.slice(0, 5).map((a, i) => (
+        <li key={`${a.ask}:${i}`} data-reveal-answer={a.mark} className={`flex items-center gap-3 ${a.mark === "wrong" ? "opacity-45" : ""}`}>
+          <span className="relative flex-none">
+            {a.photo ? (
+              <Face src={a.photo} name={a.said} className={`size-14 rounded-[3px] ${a.mark === "wrong" ? "grayscale" : ""}`} />
+            ) : (
+              <b className="type-row grid size-14 place-items-center rounded-[3px] bg-secondary">{a.said}</b>
+            )}
+            {(a.mark === "right" || a.mark === "wrong") && (
+              <i
+                aria-hidden
+                className={`absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full motion-safe:animate-[chip-land_.3s_cubic-bezier(.16,1,.3,1)_both] ${a.mark === "right" ? "bg-good text-good-foreground" : "bg-secondary text-muted-foreground"}`}
+                style={{ animationDelay: `${300 + i * 250}ms` }}
+              >
+                {a.mark === "right" ? <Check className="size-3" strokeWidth={4} /> : <X className="size-3" strokeWidth={4} />}
+              </i>
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <small className="type-small block truncate text-muted-foreground">{a.ask}</small>
+            <b className="type-row block truncate">{a.said}</b>
+            <small className={`type-small block ${a.mark === "right" ? "text-good" : "text-muted-foreground"}`}>{a.payoff}</small>
+          </span>
+          <span className="sr-only">{a.mark === "right" ? "Right" : a.mark === "wrong" ? "Wrong" : a.mark === "off" ? "Doesn't count" : "Still to settle"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
 function Big({ lost, children }: { lost: boolean; children: React.ReactNode }) {
   return (
-    <b data-reveal-change className={`type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
+    <b data-reveal-change className={`type-caption block text-headline italic leading-[0.95] [text-wrap:balance] ${lost ? "text-live" : ""}`}>
       {children}
     </b>
   );
@@ -221,7 +259,7 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
             ) : (
               <>
                 {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
-                <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
+                <span className={`type-num text-right ${x.record ? "text-num-row" : "w-10 text-num"}`}>{x.record ?? at.total}</span>
               </>
             )}
           </div>
@@ -316,7 +354,8 @@ function decisive(p: Podium): string {
 /** At a season's end, a game's winner's slide (every kind): "YOU WON", your season in one line, the podium rising 3rd, 2nd, 1st. */
 export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /** The game page's end card (lane 1 part 5): no kicker, 30 px caps, still (nothing plays on a page's first paint). */ inCard?: boolean; /** Said first on the line ("Ended Episode 13"). */ before?: string | null }) {
   const title = titleOf(p);
-  const size = inCard ? (title.length > 18 ? "text-[26px]" : "text-[30px]") : title.length > 14 ? "text-[34px]" : title.length > 9 ? "text-[40px]" : "text-[48px]";
+  // Two named steps (C41): the slide's headline, a long title a card's; the card's always the card's.
+  const size = inCard || title.length > 14 ? "text-headline-card" : "text-headline";
   const u = (n: number) => pts(n, p.unit);
   const own = p.unit === "lives" ? standingLine(p) : p.h2h && p.you ? (p.you.place === 1 ? p.h2h.you : [`You were ${placeWords(p.you.place, p.you.tied).toLowerCase()}`, p.h2h.you].filter(Boolean).join(" · ")) : p.you ? (p.ahead ? `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${pts(p.ahead.by)} ahead of`} ${p.ahead.of}` : p.you.place === 1 ? u(p.you.total) : `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()} · ${u(p.you.total)}`) : null;
   // A watcher's (nobody's "you"): the winner's number.
@@ -335,7 +374,7 @@ export function WinnerSlide({ p, inCard = false, before = null }: { p: Podium; /
     <div data-reveal-winner={inCard ? undefined : p.leagueId} data-end-podium={inCard ? p.leagueId : undefined}>
       {!inCard && <Kicker id={p.leagueId} name={p.name} tail="Final" />}
       <b className={`type-caption block italic leading-[0.95] [text-wrap:balance] ${size} ${p.you?.place === 1 ? "text-good" : ""}`}>{title}</b>
-      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-row leading-snug" : "text-[17px]"}`}>{line}</p>}
+      {line && <p className={`mt-2 text-muted-foreground ${inCard ? "text-row leading-snug" : "type-body"}`}>{line}</p>}
       <div aria-hidden className={`${inCard ? "mt-5" : "mt-8"} flex items-end justify-center gap-4`}>
         {steps.map(({ k, rise, lift }) => (
           <div key={k} className="flex gap-1.5" style={{ marginBottom: lift }}>
@@ -365,7 +404,7 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
   return (
     <div data-reveal-season>
       <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
-      <b className="type-caption block text-[40px] italic leading-[0.95] [text-wrap:balance]">Your season</b>
+      <b className="type-caption block text-headline italic leading-[0.95] [text-wrap:balance]">Your season</b>
       {raced?.race && (
         <div data-reveal-race className="mt-4 motion-reduce:![animation:none]" style={{ animation: `out-wipe ${Math.min(2400, 160 * steps)}ms steps(${Math.max(1, steps)}, jump-end) 350ms both` }}>
           <RaceChart

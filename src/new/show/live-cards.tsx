@@ -8,6 +8,7 @@ import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds,
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
+import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
@@ -565,8 +566,13 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
   const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
     <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
       {(f) =>
-        // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls.
-        cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
+        // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls; a game of questions
+        // its sheet's own card (SheetDoor), never the ladder.
+        cast && g.picture?.kind === "sheet" ? (
+          <section data-game-door="sheet" className="rounded-[4px] bg-card p-3.5">
+            <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} />
+          </section>
+        ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
           <section data-game-door={g.picture.kind} className="rounded-[4px] bg-card p-3.5">
             {g.picture.kind === "card" ? (
               <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />

@@ -113,7 +113,7 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
                       />
                     )}
                   </span>
-                  <Tag id={g.leagueId} name={g.name} square on={you} />
+                  <Tag id={g.leagueId} name={g.name} square on={you} wrap />
                 </span>
               );
             })}

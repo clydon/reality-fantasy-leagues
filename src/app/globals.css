@@ -23,6 +23,9 @@
   --text-num-row: 15px;
   --text-num: 22px;
   --text-num-lead: 26px;
+  /* The headline (DESIGN.md, Headline; lane 5, C41): a full-screen slide's statement, and a card's. */
+  --text-headline: 40px;
+  --text-headline-card: 30px;
 }
 
 /* The two layers' faces (DESIGN.md, Typography: the broadcast layer names and frames, the reading layer says). One line each changes

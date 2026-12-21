@@ -274,6 +274,10 @@ export interface SheetMove {
   /** Round e3o: when exactly one is open, what it's worth (`+3`) and, once you've named someone, their name (`Your call: Joe`). */
   points?: number | null;
   called?: string | null;
+  /** Lane 5 (C37): the one open question is a ranking ("Rank who goes home"); every open one is asked once, before the start (season
+   *  calls: "Make your 3 season calls"). */
+  rank?: boolean;
+  once?: boolean;
   /** A question about each game of the episode (a slate's week): its first game's start and its last's, for the strip ("Under way ·
    *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. `due`: the
    *  next still to start without your pick (lane 6 part 11: "Pick 3 more" locks when the first of those three does, not the week's

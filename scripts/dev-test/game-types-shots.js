@@ -260,7 +260,8 @@ const STEPS = {
           const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
           if (!(await chip.count())) return "none";
           await tap(chip);
-          await p.waitForTimeout(700);
+          // A game of questions' row reads its sheet (lane 5, C34): until the network is quiet.
+          await settle(p, 1200);
         },
       },
     ])

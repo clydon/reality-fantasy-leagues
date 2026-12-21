@@ -23,6 +23,8 @@ import { useOnce } from "./night-once";
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
 import { startRun } from "./moves-run-store";
+import { SheetNight } from "./questions";
+import { CardNight } from "./bingo";
 
 // Every game's glance at two more distances (docs/design-round/game-glance.md, "Three distances"): Tonight's card a game (the game-type
 // plan's lane 1, docs/design-round/l1-views-shape.md §1: its name with your place, the fact, your people; opening in place to the
@@ -200,6 +202,14 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
         label: [ask, when].filter(Boolean).join(" · "),
       };
     }
+  }
+  // Lane 5 (C36): a game of questions or of bingo cards says its episode by its own picture (the sheet's marks, the bets, the calls; the
+  // card's mini), read as its page reads it.
+  const seasonId = show.header?.seasonId ?? "";
+  if (gl.you && !g.coop && seasonId && (g.page.main === "ballot" || g.page.main === "card")) {
+    const out = new Set(g.cast.filter((c) => c.left).map((c) => c.name));
+    const node = g.page.main === "card" ? <CardNight target={{ seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id }} /> : <SheetNight seasonId={seasonId} leagueId={g.leagueId} episode={n} out={out} />;
+    return { chips: [{ key: "night", node }], bench: [], label: `Your ${epName(show.words, n, "short")}` };
   }
   const me = playsOf(gl, g, n).find((r) => r.person.you);
   const you = gl.you;
