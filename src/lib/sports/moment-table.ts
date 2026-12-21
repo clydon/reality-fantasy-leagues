@@ -5,6 +5,8 @@
 // places. Before it's settled live nothing of it is counted anywhere, so the server's table is already your moment's. Pure: the watch
 // along (src/new/sports/watch-yours.tsx, live-view.tsx) and tests/sports-moment-table.test.js share it.
 
+import { tally } from "./slate-standings";
+
 export interface MomentSeat {
   playerId: string;
   total: number;
@@ -69,4 +71,47 @@ export function periodEndAt(plays: { at?: string | number | null; period: number
 export function shownAt(kept: number, until: { event: string; at: number } | null, yours: { moment: number; reached: (m: number) => number } | undefined): number | null {
   if (!until || !yours) return kept;
   return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
+}
+
+/**
+ * A week's Pick'em counted as it goes, at your moment (lane 6 part 34, the NFL live test's bug 3: the engine counts the week only at
+ * its last final, so its chip read "–" and its row "Nothing scored yet" all week, live and behind): the slate's tally (slate-standings.ts
+ * tally, the slate page's own count) over the finals you've seen (`seen`: the shield's test, the phone's useGameScores) and this game
+ * as it stands at your moment (`here`: the side ahead, or its winner at your final; "void" level at the final; null before it's
+ * begun or level), each right pick worth `points` (times its confidence where the week ranks). By player id. A display: the engine's
+ * count stands once it's made (the watch along then takes only this game: `counted`).
+ */
+export function weekShare(
+  week: { games: { id: string; winner: string | null }[]; picks: { playerId: string; picks: Record<string, string>; times: Record<string, number> }[] },
+  points: number,
+  event: string,
+  here: string | null,
+  seen: (id: string) => boolean
+): Record<string, number> {
+  const games = week.games.map((g) => ({ id: g.id, sides: ["", ""] as [string, string], result: g.id === event ? here : seen(g.id) ? g.winner : null }));
+  if (!games.some((g) => g.id === event)) games.push({ id: event, sides: ["", ""], result: here });
+  const ranked = week.picks.some((p) => Object.keys(p.times).length);
+  if (!ranked) return Object.fromEntries(tally(week.picks.map((p) => ({ id: p.playerId, name: p.playerId, you: false, picks: p.picks })), games).map((r) => [r.id, r.points * points]));
+  return Object.fromEntries(
+    week.picks.map((p) => [p.playerId, games.reduce((n, g) => n + (g.result && g.result !== "void" && p.picks[g.id] === g.result ? (p.times[g.id] ?? 1) * points : 0), 0)])
+  );
+}
+
+/** A week's Pick'em's share at your moment (the watch along's momentShare): before the engine has counted the week (`counted` null),
+ *  weekShare over the finals you've seen with this game at your moment; once it has, this game's pick alone (the table takes its
+ *  counted points out till your final). This game at your moment: the side ahead, "void" level at your final, else nothing. Null
+ *  while nothing of the week can count yet for you (this game not begun at your moment and no final of it seen). */
+export function weekAtMoment(
+  week: { games: { id: string; winner: string | null }[]; picks: { playerId: string; picks: Record<string, string>; times: Record<string, number> }[] },
+  points: number,
+  counted: Record<string, number> | null,
+  event: string,
+  at: { started: boolean; score: Record<string, number>; over: boolean },
+  seen: (id: string) => boolean
+): Record<string, number> | null {
+  const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
+  const level = sides.length > 1 && sides[0][1] === sides[1][1];
+  const here = !at.started || sides.length < 2 ? null : !level ? sides[0][0] : at.over ? "void" : null;
+  if (counted) return at.started ? weekShare({ games: [], picks: week.picks }, points, event, here, () => false) : null;
+  return at.started || week.games.some((g) => g.id !== event && g.winner && seen(g.id)) ? weekShare(week, points, event, here, seen) : null;
 }

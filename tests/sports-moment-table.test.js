@@ -91,3 +91,48 @@ test("Squares' pay held for your own clock: kept till the next period's first pl
   assert.equal(shownAt(kept, until, undefined), kept);
   assert.equal(shownAt(kept, null, behind(0, 0, 0)), kept);
 });
+
+test("a week's Pick'em at your moment: the slate's tally over the finals you've seen, this game at your moment (lane 6 part 34)", () => {
+  const { weekShare, tableAtMoment } = jiti("../src/lib/sports/moment-table.ts");
+  // Three games: g1 final (BUF won), g2 final (DAL won) but held for you, g3 this game, on now.
+  const week = {
+    games: [
+      { id: "g1", winner: "BUF" },
+      { id: "g2", winner: "DAL" },
+      { id: "g3", winner: null },
+    ],
+    picks: [
+      { playerId: "ann", picks: { g1: "BUF", g2: "NYG", g3: "KC" }, times: {} },
+      { playerId: "bo", picks: { g1: "MIA", g2: "DAL", g3: "PHI" }, times: {} },
+      { playerId: "cy", picks: { g1: "BUF", g2: "DAL" }, times: {} },
+    ],
+  };
+  const seen = (id) => id === "g1";
+  // KC ahead at your moment: Ann 2 (g1, g3), Cy 1 (g1), Bo 0 (g2 is held, so his DAL isn't counted).
+  assert.deepEqual(weekShare(week, 1, "g3", "KC", seen), { ann: 2, bo: 0, cy: 1 });
+  // Level or not begun at your moment: this game counts for nobody yet. Every final seen: g2 counts too.
+  assert.deepEqual(weekShare(week, 1, "g3", null, () => true), { ann: 1, bo: 1, cy: 2 });
+  // A week worth 2 a pick, ranked by confidence: each right pick its weight.
+  const ranked = { ...week, picks: week.picks.map((p, i) => ({ ...p, times: Object.fromEntries(Object.keys(p.picks).map((g, j) => [g, i + j + 1])) })) };
+  assert.deepEqual(weekShare(ranked, 2, "g3", "KC", seen), { ann: 2 * 1 + 2 * 3, bo: 0, cy: 2 * 3 });
+  // Into the table: everyone at 0 live (the engine counts the week at its last final), places from the tally at your moment.
+  const rows = [{ playerId: "ann", total: 0 }, { playerId: "bo", total: 0 }, { playerId: "cy", total: 0 }];
+  assert.deepEqual(tableAtMoment(rows, null, false, weekShare(week, 1, "g3", "KC", seen)).map((r) => `${r.rank} ${r.playerId} ${r.total}`), ["1 ann 2", "2 cy 1", "3 bo 0"]);
+});
+
+test("the watch along's week share (weekAtMoment): the tally before the engine counts; this game alone after; nothing before anything's begun or seen", () => {
+  const { weekAtMoment } = jiti("../src/lib/sports/moment-table.ts");
+  const momentShare = (m, _rows, at, seen, event) => weekAtMoment(m.week, m.points, m.counted, event, at, seen);
+  const week = { games: [{ id: "g1", league: "football/nfl", at: null, state: "post", final: true, called: null, winner: "BUF" }, { id: "g3", league: "football/nfl", at: null, state: "in", final: false, called: null, winner: null }], picks: [{ playerId: "ann", picks: { g1: "BUF", g3: "KC" }, times: {} }, { playerId: "bo", picks: { g1: "MIA", g3: "PHI" }, times: {} }] };
+  const m = { kind: "week", games: 16, picks: [], points: 1, named: null, week, counted: null };
+  const at = (started, score, over = false) => ({ started, score, lines: {}, over });
+  assert.deepEqual(momentShare(m, [], at(true, { KC: 7, PHI: 3 }), (id) => id === "g1", "g3"), { ann: 2, bo: 0 });
+  // Live, nothing of the week counted before: g1's final unseen and this game not begun at your moment: no share ("–" stands).
+  assert.equal(momentShare(m, [], at(false, {}), () => false, "g3"), null);
+  // g1 seen, this game not begun: the tally of what you've seen.
+  assert.deepEqual(momentShare(m, [], at(false, {}), (id) => id === "g1", "g3"), { ann: 1, bo: 0 });
+  // The engine has counted the week (`counted`): this game's pick alone at your moment (tableAtMoment takes its counted out).
+  assert.deepEqual(momentShare({ ...m, counted: { ann: 1, bo: 0 } }, [], at(true, { KC: 3, PHI: 10 }), () => true, "g3"), { ann: 0, bo: 1 });
+  // Level at your final: void, nobody.
+  assert.deepEqual(momentShare({ ...m, counted: { ann: 1, bo: 0 } }, [], at(true, { KC: 10, PHI: 10 }, true), () => true, "g3"), { ann: 0, bo: 0 });
+});

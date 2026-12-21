@@ -43,7 +43,7 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 
@@ -272,6 +272,8 @@ const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ?
 
 function SportLive({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
   const game = useLiveGame(league, event);
+  // A week's finals you've seen (its tally at your moment: momentShare).
+  const seenOf = useSeenFinals();
   const sides = useSides(league, game);
   const home = useHome().data;
   const couch = useCurrentCouch(home);
@@ -668,7 +670,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);
-    return atYourMoment(g, at, m ? momentShare(m, g.rows, at) : null);
+    return atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null);
   });
   const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
   const chosen = lensOf(lensKept, lensIds);
@@ -1468,6 +1470,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  */
 function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
+  const seenOf = useSeenFinals();
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
   // draft beside a Call it on the same game had no card here (lane 6 part 21).
   const hub = (myGames?.games ?? []).filter((g) => g.league === league && g.event === event);
@@ -1573,7 +1576,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const hold = held && teamGame;
     const it = onIt.find((x) => x.leagueId === g.leagueId);
     // A one-game game's places if it ended at your moment (momentShare), live or behind.
-    const share = it?.matchup ? momentShare(it.matchup, g.table, atMoment) : null;
+    const share = it?.matchup ? momentShare(it.matchup, g.table, atMoment, seenOf(it.matchup), event) : null;
     const table = (held && !teamGame) || share ? tableAtMoment(g.table, it?.counted ?? null, atMoment.over, share) : g.table;
     const you = table.find((r) => r.you) ?? null;
     const near = you ? table.filter((r) => Math.abs(r.place - you.place) <= 1 || r.place === 1).slice(0, 4) : table.slice(0, 4);

@@ -13,8 +13,9 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { tableAtMoment } from "@/lib/sports/moment-table";
+import { tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { statWords } from "@/lib/sports/box-words";
+import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -382,10 +383,20 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
 /**
  * What a game on this matchup alone would give each seat if it ended at your moment, by player id (lane 6 part 33: its chip's place
  * mid-game, live or behind, from everyone's picks): a pick of who wins, its points to each seat on the side ahead (level: nobody); Pick
- * a few, each one's picks among the stat's leaders at your moment, its points each. Null for any other game, before it's begun at your
- * moment, or Pick a few before a line's read. `rows`: the game's seats (a pick is by account).
+ * a few, each one's picks among the stat's leaders at your moment, its points each. A week's Pick'em (lane 6 part 34): before the engine
+ * has counted the week, the slate's tally over the finals you've seen (`seen`: the shield's test) with this game at your moment
+ * (moment-table.ts weekShare); once it has (`counted`), this game's pick alone, as a one-game pick's. Null for any other game, before
+ * it's begun at your moment (a week: with no final of it seen either), or Pick a few before a line's read. `rows`: the game's seats (a
+ * pick is by account).
  */
-export function momentShare(m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named">, rows: { playerId: string; userId: string | null }[], at: Pick<AtMoment, "started" | "score" | "lines">): Record<string, number> | null {
+export function momentShare(
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted">>,
+  rows: { playerId: string; userId: string | null }[],
+  at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
+  seen: (id: string) => boolean = () => false,
+  event: string | null = null
+): Record<string, number> | null {
+  if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
   if (m.kind === "pick") {
     const sides = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
@@ -400,6 +411,16 @@ export function momentShare(m: Pick<MatchupCouchGame, "kind" | "games" | "picks"
     return Object.fromEntries((n.picks ?? []).map((p) => [p.playerId, p.ids.filter((id) => v(id) === best).length * n.points]));
   }
   return null;
+}
+
+/** Whether a week's final is one you've seen (lane 6 part 34: momentShare's `seen`): its score not held for you, by the shield's test
+ *  (useGameScores: hiding scores, a recording, behind on its own clock; holding off holds nothing). */
+export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: string) => boolean {
+  const score = useGameScores();
+  return (m) => (id) => {
+    const g = m.week?.games.find((x) => x.id === id);
+    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open;
+  };
 }
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
