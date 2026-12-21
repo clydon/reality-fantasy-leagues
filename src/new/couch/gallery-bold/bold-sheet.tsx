@@ -387,6 +387,18 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [matchId, setMatchId] = useState<string | null>(start.event ?? null);
   const upcoming = useMemo(() => ((sport?.pack?.games ?? []) as MatchGame[]).filter((g) => !g.started && g.id && g.sides.length === 2), [sport]);
   const matchup = upcoming.find((g) => g.id === matchId) ?? (nextGame(sport?.pack ?? null) as MatchGame | null) ?? upcoming[0] ?? null;
+  // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft, Pick a few):
+  // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2). This game's squares and Every
+  // kind of game's tiles both (release 1.1, the NBA live test: Pick a few said "Made for a team's games" with no way forward).
+  const matchHome = matchup ? (matchup.sides.find((x) => x.home) ?? matchup.sides[1] ?? null) : null;
+  const homeShort = matchHome ? (marks.get(matchHome.id)?.short ?? matchHome.name) : undefined;
+  const teamGame =
+    sport && matchup?.id && matchHome
+      ? (baseId: string, pickFrom: string | null = null) => {
+          onOpenChange(false);
+          openSports({ kind: "start", target: { kind: "team", league: sport.league, team: matchHome.id, teamName: homeShort ?? matchHome.name, when: { kind: "games", games: [matchup.id!] }, base: baseId, pickFrom } });
+        }
+      : null;
   const [footEl, setFootEl] = useState<HTMLElement | null>(null);
   /** A level's draft changed (the make level's own, or the one under the player list). */
   const setDraftAt = (depth: number, d: Draft) => setLevels((ls) => ls.map((l, i) => (i === depth && l.k === "make" ? { ...l, d } : l)));
@@ -963,22 +975,12 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                   openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, screen: "own" } });
                 },
                 league: sport.league,
-                homeShort: (() => {
-                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
-                  return h ? (marks.get(h.id)?.short ?? h.name) : undefined;
-                })(),
+                homeShort,
                 games: upcoming,
                 chosen: matchup,
                 onPick: setMatchId,
                 onMake: (d, title) => push({ k: "make", d, title }),
-                // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft):
-                // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2).
-                onTeamGame: (baseId, pickFrom = null) => {
-                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
-                  if (!h) return;
-                  onOpenChange(false);
-                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, base: baseId, pickFrom } });
-                },
+                onTeamGame: (baseId, pickFrom = null) => teamGame?.(baseId, pickFrom),
               }
             : null
         }
@@ -1044,8 +1046,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         opened={everyOpened}
         setOpened={setEveryOpened}
         onHow={openHow}
+        teamGame={teamGame && homeShort ? { short: homeShort, open: (id) => teamGame(id) } : null}
         onBase={(b, o) => {
           const v = verdicts.get(b.id);
+          if (teamGame && sport?.away.has(b.id)) return teamGame(b.id);
           // Too small a couch, with computer players to make up the count (round e2r): the setup opens with them seated.
           if (v && v.state === "small" && o?.bots) return openBase(b, undefined, undefined, "base", undefined, { n: o.bots, level: "normal" });
           if (v && v.state !== "plays") return toast.quiet(`${say(b.name, input.nouns, true)}: ${v.why ?? "Coming"}`);
