@@ -6,6 +6,8 @@
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { pickAskOf } = require("./move-words.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { askedToReplace, seatDone } = require("./seat-done.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -203,7 +205,7 @@ function playerItems(state, playerId, seenThrough) {
     const view = G.viewFor(state, playerId, seenThrough);
     return liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick");
   }
-  return [...liveItems(state, playerId), ...waiverItems(state, playerId, seenThrough)];
+  return [...liveItems(state, playerId, seenThrough), ...waiverItems(state, playerId, seenThrough)];
 }
 
 // Waivers (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md): only someone you can replace, the one
@@ -215,7 +217,7 @@ function waiverItems(state, playerId, seenThrough) {
   const W = StateLogic.WaiverLogic;
   const p = W.enabled(state) ? W.current(state) : null;
   if (!p || (Number.isInteger(seenThrough) && seenThrough < p.episode)) return [];
-  const owed = W.replacementsOwed(state, playerId, p);
+  const owed = askedToReplace(state, playerId, p, seenThrough);
   if (!owed.count) return [];
   // A market or a cap nobody free fits (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player
   // at 17 or more): no move Home can't let you make. The claim route refuses the same pairs (BudgetLogic.moveProblem).
@@ -250,10 +252,12 @@ function waiverItems(state, playerId, seenThrough) {
   return [{ kind: "pickup", text, href: `${base}/free-agency?drop=${encodeURIComponent(owed.lossIds[0])}`, by: p.closesAt, deadline: p.closesAt, detail: "free agency · first come", episode: p.episode }];
 }
 
-// The checks themselves, on whichever copy of the league the player is playing in.
-function liveItems(state, playerId) {
+// The checks themselves, on whichever copy of the league the player is playing in. A seat that can't score any more owes no lineup and
+// no pick (seat-done.js: read at its mark, so the ask going never tells someone behind that they're out).
+function liveItems(state, playerId, seenThrough) {
   const type = StateLogic.getLeagueType(state);
   const items = [];
+  const done = (type.hasActiveRoster || type.hasWeeklyPicks) && !!seatDone(state, playerId, seenThrough);
 
   // Draft: a snake-draft turn, or a blind draft still open to your picks (a draw, A10 part 3: nothing to do, the draw deals).
   if (type.hasRoster && StateLogic.isDraftStarted(state)) {
@@ -271,7 +275,7 @@ function liveItems(state, playerId) {
   }
 
   // Active Roster: this episode's lineup has open slots you could fill.
-  if (type.hasActiveRoster) {
+  if (type.hasActiveRoster && !done) {
     const ep = StateLogic.currentEpisode(state);
     if (ep && !StateLogic.ActiveRosterLogic.isLineupLocked(state, ep.id)) {
       const available = state.castaways.filter((c) => c.ownerIds.includes(playerId) && c.status !== "eliminated");
@@ -292,7 +296,7 @@ function liveItems(state, playerId) {
   }
 
   // Eliminator Pool: no pick yet for the upcoming episode, and someone left to pick.
-  if (type.hasWeeklyPicks) {
+  if (type.hasWeeklyPicks && !done) {
     const ep = StateLogic.pickEmUpcomingEpisode(state);
     if (
       ep &&

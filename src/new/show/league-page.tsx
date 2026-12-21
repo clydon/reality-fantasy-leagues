@@ -454,14 +454,14 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       // Lane 2 (l2-shape.md §A, §D): a points race's plate is the lead's line, "Tied 2nd · 1 point behind Jordan" (the total is
       // Standings' and the race's: with it the plate wrapped at 390); head to head's "5th · Riley next · 0 wins, 2 losses, 2 ties".
       // In the playoffs the round says it ("Final · Jordan next"), out of them "Out of the playoffs" (glance.ts's standing).
-      (v === "record" && /^(Out of|Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)) || /^Your winner: /.test(gl.standing)
+      (v === "record" && /^(Out |Missed |Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)) || /^Your winner: /.test(gl.standing)
         ? gl.standing
         : gl.design.goal === "line" && !you.out
           ? gl.standing
         : v === "record" || v === "total" || v === "calls" || v === "lines"
           ? place(you)
         : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "worth" ? `worth $${num(you.value)}` : plural(you.value, "point")}`;
-    rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ") : gl.goal;
+    rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? (wg.done ? place(you) : [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ")) : gl.goal;
     // Couch teams (lane 2 part 3, W20): your place is your team's, so the plate names your teammates and the team to catch, never a
     // teammate as the one to beat ("1st with Jordan · 1 point ahead of Riley and Sam").
     const tw = teamWords(wg, gl, you.playerId);
@@ -485,7 +485,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   rest = rest.replace(/-/g, "‑");
   // A bye is the news on its own page (lane 2 part 3's critique: "Lineups locked · results when they're in" hid "you sit out Ep 6").
   const bye = /you sit out/.test(rest);
-  const stateLine = state && !bye ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : null;
+  // Out of the playoffs, the bold says how far and the place ends it: the record is Standings' (lane 7 part 12).
+  const stateLine = state && !bye && wg.done !== "playoffs" ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : null;
   const lineKey = `${String(bold)}|${rest}|${stateLine ?? ""}`;
   // A pool on lives (lane 4 part 5's check: "9 points" a fourth fact, the line broke inside "1 life / ahead"): its hearts (and a used
   // buyback) lead their own line under the place; the points are Standings' rows'.
@@ -907,6 +908,8 @@ function lockWords(p: LeagueProps): string {
   const { wg, show } = p;
   const n = glanceOf(wg).now;
   if (n.state === "locked" || wg.lineup?.locked) return "Locked";
+  // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
+  if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
   if (wg.late) return "Until you start watching";
   if (n.ep <= (show.latestAired ?? 0)) return "Until you start watching";
@@ -1053,7 +1056,7 @@ function LineupEntry(p: LeagueProps) {
     <Panel due={n.state === "due"} data="lineup">
       {/* Set says it's done in the ink ("All set", PFD 7 and the cold read: "Set" read as a button); the lock stays muted. */}
       <MineHead
-        title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`}
+        title={wg.done ? "Your team" : `${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`}
         lock={
           // A group slot still to fill is a move (BACKLOG 578.4: "All set" over "No group yet"): "1 to do" until it's picked.
           slotOpen ? (
@@ -1088,7 +1091,8 @@ function LineupEntry(p: LeagueProps) {
       )}
       <p className="mb-1.5 mt-1.5 flex items-baseline gap-2 type-label text-muted-foreground">
         <span className="min-w-0 flex-1">
-          Starting{starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}
+          {/* Nobody starts for someone who can't score any more, so nothing reads as one short (lane 7 part 12). */}
+          {wg.done ? "Still on the show" : `Starting${starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}`}
           {L.carried && editable ? " · your last lineup carries over" : ""}
         </span>
         {/* The sparks' column named once (lane 3 part 5: the cold read couldn't say what the little bars were). */}
@@ -1123,7 +1127,9 @@ function LineupEntry(p: LeagueProps) {
           )}
         </div>
       ))}
+      {/* Nobody left to start is a door to Waivers, not for someone who can't score any more (lane 7 part 12). */}
       {empty > 0 &&
+        !wg.done &&
         (() => {
           // Round e3m: the empty row is a door to Waivers with the week's time (it was a grey line nobody could tap).
           const wv = wg.page.places.includes("move:waivers");
@@ -2318,7 +2324,7 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
               <span className="type-num text-num-row text-muted-foreground">{epName(show.words, w.episode, "short")}</span>
               {o ? <PersonTile id={o.userId ?? o.playerId} name={o.name} size={28} bot={o.bot} /> : <span />}
               <span className="min-w-0 truncate text-row font-semibold">
-                {o ? o.first : <span className="font-normal text-muted-foreground">{w.stand === "bye" ? "You sit out" : "The middle of everyone"}</span>}
+                {o ? o.first : <span className="font-normal text-muted-foreground">{w.stand === "bye" ? (w.played ? "You sat out" : "You sit out") : "The middle of everyone"}</span>}
               </span>
               <span className={`text-right text-[13.5px] ${w.result === "win" ? "font-semibold text-good" : isNext ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{words(w)}</span>
             </div>

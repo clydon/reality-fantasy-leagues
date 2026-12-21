@@ -122,18 +122,34 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316). From part 13 the grid is split with lane 8 (the main session,
+2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
+grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 12 done (session 62): out of it, and over** (decisions.md "Lane 7, part 12"; 347 open to 316). Nobody who can't score any more is
+  asked for a move (src/lib/game/seat-done.js), and the bell's end line says who won, how and your finish, in Home's words, for every kind
+  of game. Left from it:
+  - Should someone out of the playoffs still be able to claim a free castaway? The engine takes it (WaiverLogic, and its auto-fill still
+    fills their team), which can cost a finalist the player. The user's; an engine change (long checks).
+  - Home and the Games row still name Bingo's and an own-pace game's winner while someone hasn't watched (the bell waits: push-events.ts
+    stillToPlay). "Alex leads · waiting on Sam" would say it (game-view.ts `waitingOn` has it for pools).
+  - An end told late: a game that ended at an earlier episode and was never told is told at your next reveal (question games made before
+    this part, once).
+  - Tonight's final cards say a race and a knockout were won "by 3.5 points"; the bell and Games say "reached 50 first", "last one
+    standing" (the Tonight build's card: it should take endHowOf).
+  - The bell's sheet opens short while it loads, then grows; hold its height.
+  - Waivers: a finished game keeps its tab, and the chosen tab can sit under the edge's fade; the blue dots on the tabs read as "do
+    something" (the cold read).
+  - Matchup doesn't name the semifinal on its own card ("Ep 12 · You and Alex").
+  - A new screen's frame for "Missed the playoffs", a tie from outside and a couch loss: unit cases only.
 - **Part 11 done (session 61): head to head's final and its end** (decisions.md "Lane 7, part 11"; 352 open to 347). A game is over only once
   its last night's results are in; a head to head's ladder says how far each seat went on every view; the watch along's cut names and marks
   are whole. Left from it:
-  - Out of the playoffs, the page and the Games row still ask for a move that counts for nothing ("Fill the spot", "Fill a spot · locks
-    Tue"): a seat beaten in the bracket or never seeded has no move due.
   - The mark "Learned" (Survivor's rulebook short for "Learned of an idol or advantage") says nothing alone: the rulebook's own short name,
     the desk's to change.
   - "Final" is the last round, a finished game's tab and any settled week's stamp on Matchup (the Ep 12 semifinal is stamped FINAL).
   - The page's finale week says "Ep 13 · Next" while Ep 13 is playing at your clock ("Playing now").
   - The season grid's key never says what a dash is, and "Champ" replaces the winner's seed.
-  - Matchup: a schedule's past byes say "You sit out" ("sat out"); both sides with the same starters could fold as the door does.
+  - Matchup: both sides with the same starters could fold as the door does.
   - The row's first line sits tight under the chips on the watch along (every game's row; the held height).
   - A feed line of five people is cut before its verb ("Carter, Eric, Mike, Sharonda, Th…").
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:

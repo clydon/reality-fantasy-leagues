@@ -129,7 +129,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
  */
 export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const L = g.lineup;
-  if (!L || L.locked || !L.roster.length || g.revealFirst) return null;
+  if (!L || L.locked || !L.roster.length || g.revealFirst || g.done) return null;
   const alive = L.roster.filter((id) => !faceIn(g, id)?.left);
   const can = Math.min(L.slots, alive.length);
   const owed = show.moves.filter((m) => m.kind === "pickup" && m.leagueId === g.leagueId);
@@ -277,8 +277,9 @@ export function stripState(show: ShowData): StripState | null {
     const w = Math.min(...behind.map((g) => g.catchUp!.week));
     if (behind.some((g) => g.pick || g.lineup)) return { tone: "set", tag: epName(show.words, w, "tag"), title: `All set for ${epName(show.words, w, "short")}`, line: "Change it until you start watching", paced: true };
   }
-  // A pool you're out of (round e3p) has nothing to set: no "All set" for it.
-  const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId) && !(g.you && g.you.lives !== undefined && g.you.outAt != null));
+  // A game you can't score in any more (round e3p's pool; lane 7 part 12: a cut, a head to head's playoffs) has nothing to set: no "All
+  // set" for it.
+  const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId) && !g.done);
   if (!up || !others.length || others.every((g) => g.over)) return null;
   // The finale's eve, a call this seat can't make yet (it opens once you've seen the episode before the finale): said, never "All set"
   // (round e3o: the strict Fan, two behind, read "All set for Ep 13" with Outlast's +3 call still ahead of it).

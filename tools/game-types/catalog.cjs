@@ -59,7 +59,7 @@ const MODULES = [
     F: 'Standings: the line graph over the whole season (scrub an episode, the bars under it show that moment; at rest "now"), the bars, the season grid; a handicap is a head start on the line; reverse says "fewest wins" in the header',
     grandma: 'Your place and the gap in words; faces with names, no legend.',
     lover: 'Every episode\'s total and change on the line, the bars "now", the grid\'s per-episode points, points for and against.',
-    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BBB-', 'M-BBM-', '--BBB-'),
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BBB-', 'M-BBB-', '--BBB-'),
     notes: ["Lane 1 (parts 1 to 7, 2026-12-20): Tonight's card (the place chip, the gap in words, your people), the watch along's chip, row and door, the Games row, Home's plate and champion plate, and the reveal's slide a game, built on every state (frames: game-types/after/<state>-<who>/).", "The season graph is RaceChart (src/new/sports/race-chart.tsx, canonical for shows and sports): the end card's second card and Tonight's opened ended card. Standings during the season still has bars and the grid: L2 draws the race over its rows (a row lighting its line).", "The finale's 'you win if ...' needs finale scenarios at a glance (BACKLOG 576 (i), (k)): the views say 'Finale next · 2 points behind Jordan'. The bell's lines have no frames (the witness world sends none).", `Lane 6 part 25 (S9, a golf season by place: golf-season-world.js, five tournaments, three played): a tour's season names each tournament by its own name (game-names.ts eventLabel: "TOUR Championship", the tag "Cedar Ridge"), never "Game 1"; the plate "Harbor Point · Starts Tue" over "1st of 4 · 1113.8 points · 4.4 ahead of Sam"; the race "Points, tournament by tournament", each step a tournament, the field faded behind your white line; the grid's columns the tournaments. Over: "Sam won · you 4th of 4", the whole season's race. The Games row "Season league · 4.4 points ahead of Sam · 1st"; the bell "Cedar Ridge Invitational · You're 1st" (held "Cedar Ridge Invitational's result is ready"), over "Season league is over · Sam won · you were 4th"; the reveal "Ready for TOUR Championship's results?". Letters unchanged: they're the shows' too. Golf has no watch along (no live view of a tournament's holes): its chip, row and door stay M for a tour.`],
   },
   {
@@ -72,7 +72,7 @@ const MODULES = [
     F: 'Standings: the ladder (Best streak over its column) and the run chart for the season; the pick grid in Picks',
     grandma: '"5 in a row" and who\'s closest.',
     lover: 'Every run and where it broke, best streak against current, the picks that broke each.',
-    s: V('B-BBBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBM-', '--BBB-'),
+    s: V('B-BBBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBB-', '--BBB-'),
     notes: ["No run chart anywhere yet (L4); the ladder and the pick grid are built (piece 6); every glance view says the run in words ('5 in a row · tied with Riley and Sam') since lane 1."],
   },
   {
@@ -85,7 +85,7 @@ const MODULES = [
     F: 'Standings: the ladder with hearts; the timeline for the season; last one standing marked at the end',
     grandma: 'Hearts, not numbers; who\'s out, dimmed.',
     lover: 'Every life lost and the pick or moment behind it; who\'s safest by lives and streak.',
-    s: V('P-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPM-', 'M-BBM-', '--BBP-'),
+    s: V('P-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPM-', 'M-BBB-', '--BBP-'),
     notes: ['Hearts are built (league-page.tsx:434); no lives timeline.'],
   },
   {
@@ -98,7 +98,7 @@ const MODULES = [
     F: 'Matchup (this week), Schedule (every week\'s opponent, the result, the record, the playoff line; a bracket after the cut), Standings by record with points for as the tiebreak',
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
-    s: V('M-BBBB', 'M-BBB-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPP-', 'M-BBM-', '--BBB-'),
+    s: V('M-BBBB', 'M-BBB-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPP-', 'M-BBB-', '--BBB-'),
     notes: ['Lane 6 part 16 (S3): the bell\'s week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17\'s result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed\'s place (results\' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590\'s part 16 note).', 'Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
@@ -124,7 +124,7 @@ const MODULES = [
     F: 'Standings by weeks won, each week\'s winner and margin',
     grandma: 'Crowns you can count.',
     lover: 'Each week\'s points for everyone, the close calls.',
-    s: V('M-BMPP', 'M-PPP-', 'B-BBB-', 'B-BBB-', 'M-BBBB', 'M-MMM-', 'M-BMM-', '--BBB-'),
+    s: V('M-BMPP', 'M-PPP-', 'B-BBB-', 'B-BBB-', 'M-BBBB', 'M-MMM-', 'M-BBB-', '--BBB-'),
   },
   {
     id: 'race', group: 'lead', name: 'Race to a target',
@@ -136,7 +136,7 @@ const MODULES = [
     F: 'Standings with the finish marked, the pace each needs',
     grandma: 'How far to the finish.',
     lover: 'Pace a week, episodes left, who can still get there.',
-    s: V('M-BBPP', 'M-BBP-', 'B-BPB-', 'B-BMB-', 'B-BBBB', 'M-PPM-', 'M-BMM-', '--BMM-'),
+    s: V('M-BBPP', 'M-BBP-', 'B-BPB-', 'B-BMB-', 'B-BBBB', 'M-PPM-', 'M-BMB-', '--BMM-'),
   },
   {
     id: 'co-op', group: 'lead', name: 'Together (co-op)',
@@ -148,7 +148,7 @@ const MODULES = [
     F: 'The couch tab: each night, everyone\'s answers, the lives over the season; the couch won or lost at the end',
     grandma: '"We\'ve got 2 lives left."',
     lover: 'Each person\'s hit rate and saves.',
-    s: V('M-BPPP', 'M-BPP-', 'M-BBB-', 'M-BBB-', 'M-BBBP', 'M-BBM-', 'M-BMM-', '--BMM-'),
+    s: V('M-BPPP', 'M-BPP-', 'M-BBB-', 'M-BBB-', 'M-BBBP', 'M-BBM-', 'M-BBB-', '--BMM-'),
     notes: ["The couch tab shows hearts and nights, nobody's answers; \"The couch won/lost\" (glance.ts:310) is never shown."],
   },
   {
@@ -156,7 +156,7 @@ const MODULES = [
     on: ['main:worth', 'rank:worth', 'dial:rank.by=worth'],
     G: '"2nd · worth 12.5 coins" (the market\'s own currency)', chip: '"2nd"', watcher: '"Jordan leads · worth 15 coins"', C: 'Your worth and its change, your top holding', E: 'Holdings with prices and cash', F: 'The market: holdings, prices over time, trades',
     grandma: 'One number and whether it went up.', lover: 'Prices over time, every trade.',
-    s: V('M-BBMM', 'M-PPM-', 'M-BBB-', 'M-BBB-', 'M-BBBB', 'M-MMB-', 'M-BMM-', '--BBB-'),
+    s: V('M-BBMM', 'M-PPM-', 'M-BBB-', 'M-BBB-', 'M-BBBB', 'M-MMB-', 'M-BBB-', '--BBB-'),
   },
   {
     id: 'objectives', group: 'lead', name: 'Objectives',
@@ -170,14 +170,14 @@ const MODULES = [
     on: ['main:stages', 'family:stages', 'dial:score.by=stages', 'dial:overall.by=points', 'dial:overall.by=places', 'dial:overall.by=wins', 'dial:get.groups.fallback=next-stage', 'dial:ask.fallback=next-stage'],
     G: '"2nd overall · the merge stage"', chip: '"2nd"', watcher: '"Jordan leads overall · the merge stage"', C: 'A stage track (done, now, next) and your overall place', E: 'The stage\'s standings beside the overall', F: 'Each stage\'s page and the overall standings',
     grandma: 'Which part of the game you\'re in.', lover: 'Each stage\'s result and how it fed the overall.',
-    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PMM-', 'M-BBBB', 'M-PMM-', 'M-BMM-', '--PMM-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PMM-', 'M-BBBB', 'M-PMM-', 'M-BBB-', '--PMM-'),
   },
   {
     id: 'teams', group: 'lead', name: 'Couch teams',
     on: ['twist:teams', 'dial:rank.teams.made=draw', 'dial:rank.teams.made=choose', 'dial:rank.teams.score=sum', 'dial:rank.teams.score=mean', 'dial:rank.teams.unplaced=smallest', 'dial:rank.teams.unplaced=none'],
     G: '"Team Orchid 2nd · you added 6 points"', chip: '"2nd"', watcher: '"Team Lake leads · 4 points ahead"', C: 'Team totals with their members\' faces', E: 'Your team\'s members and what each added', F: 'Team standings, then people within teams',
     grandma: 'Which team you\'re on and where it is.', lover: 'Each member\'s share, the mean or sum rule.',
-    s: V('P-BMMM', 'M-MMM-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-MMM-', 'M-PMM-', '--BBB-'),
+    s: V('P-BMMM', 'M-MMM-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-MMM-', 'M-PBB-', '--BBB-'),
     notes: ['Only a picture before the start (first-look.tsx:64); the game data has teams, nothing draws them.'],
   },
 
@@ -191,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBB-', 'P-BPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBB-', 'P-BBB-', '--BBB-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -211,7 +211,7 @@ const MODULES = [
     on: ['base:best-ball', 'dial:count=best'],
     G: '"Your best 3 scored 14 points"', C: 'Your roster\'s faces, the counted ones ticked, the rest dimmed', E: 'Who counted and who just missed', F: 'The roster with each episode\'s counted marks',
     grandma: 'Ticks on who counted.', lover: 'The margin by which each missed, counted rate over the season.',
-    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPBB', 'M-PPB-', 'M-BPM-', '--BBB-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPBB', 'M-PPB-', 'M-BBB-', '--BBB-'),
     notes: ['badge:counted is a spec-only placement in the matrix: nothing draws "counted".', `Lane 6 part 20 (S6, NFL best ball on the explorer's world: sports-cats-world.js --games=bb): the page's Your team says Counted | Missed, ticks who counted in the latest week, "counted 3 of 4" under the position (week-view.ts statWeeksOf reads the engine's count); the bell's week "Week 4 · You're 2nd · Best Ball · your best 9 scored 175.7 · 126.9 points behind Ann" (held: "your result is hidden"). Left: Home's plate "All set for Wk 5" for a game with no move; the Games row's line cut behind Show all; the watch along's chip, door and the reveal for a sport's best ball.`, `Lane 6 part 21: the watch along's row and door for a team game on its matchup carry best ball's "counts" (watch-yours.ts teamAnswers, live-view.tsx TeamHere: a tick on whoever's among your best this week); witnessed on the game-night draft (team-roster), not yet on a best-ball game on a real matchup.`],
   },
   {
@@ -219,14 +219,14 @@ const MODULES = [
     on: ['base:outlast', 'main:team', 'family:classic-draft', 'dial:count=all', 'dial:score.by=place'],
     G: '"2 of 4 still in"', C: 'Your team\'s faces, out ones dimmed "Out Ep 5"', E: 'Each member\'s points or finish', F: 'My team with each member\'s season; Outlast\'s race to the end',
     grandma: 'Faces; who\'s still in.', lover: 'Each member\'s finish and points, how far each went.',
-    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBB', 'B-BBB-', 'M-BPM-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'P-BBBB', 'B-BBB-', 'M-BBB-', '--BBB-'),
   },
   {
     id: 'fresh-picks', group: 'yours', name: 'Fresh picks',
     on: ['base:picks', 'main:picks', 'dial:get.by=pick', 'dial:count=pick', 'dial:get.repeat=any', 'dial:get.repeat=cycle'],
     G: '"Jenna and Ori · 4 points"', C: 'Your picks\' faces with their points', E: 'Everyone\'s picks this episode (sealed until the lock where the game hides them)', F: 'My picks and the season\'s picks grid',
     grandma: 'The faces you picked and what they got.', lover: 'Each pick\'s points, the couch\'s most-picked, the best pick each week.',
-    s: V('B-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'B-BBP-', 'P-PBP-', '--PBP-'),
+    s: V('B-BBBB', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'B-BBP-', 'P-PBB-', '--PBP-'),
     notes: ['Lane 6 part 32 (sports): the reveal at the final lands in place (the page stays drawn while the shown game is read alone): your picks first ("Kelce +3", the misses faded with a dash), then one line, what they did and the lead ("1 of 3 right · Tied 1st with Alex": game-glance.ts oneGameFinal), the table kept at the final (sam, after Show on the matchup). The reveal while a game is on stays M.', 'The watch along\'s row says "N playing" for picks scored by moments (watch-overview.tsx:403).', 'Lane 6 part 23 (S7 Pick a few, sports only; shows unchanged): the watch along\'s chip "PICK A FEW", its row a chip a pick (surname #number, the stat at your moment and its rank, ticked or faded once settled: watch-yours.tsx namedAnswers, the leaders\' personAnswer) under "Your 3 picks · nothing yet" / "Kelce leads"; the door lists them under the question and its worth; the Games row counts each pick ("Eagles at Jets · 8 picks", "2 of 4 right"); the bell "You and Alex tied for 1st · Pick a few on Bills at Chiefs · 1 of 3 right" (held: "Results ready: … · Your result is hidden"); the reveal is the shield\'s Show the score. Not shot: a chip with yards and a rank (the world\'s clock stays at Q1 behind live), the door\'s card head (scrolled under the overview).'],
   },
   {
@@ -234,7 +234,7 @@ const MODULES = [
     on: ['base:pool', 'main:ladder', 'family:pickem', 'dial:score.means=staysIn'],
     G: 'Due: "Pick who stays · locks Wed 8:00 PM"; set: "Your pick: Danny"', C: 'Your pick\'s face and whether they stayed', E: 'Everyone\'s picks this episode (shown as made, or sealed)', F: 'My pick: the faces by tribe, used ones dimmed in place; Picks\' grid',
     grandma: 'Tap a face; it\'s saved.', lover: 'Who\'s safest, picks used and left, the couch\'s split.',
-    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'B-BBBB', 'B-BBB-', 'P-BBP-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'B-BBBB', 'B-BBB-', 'P-BBB-', '--BBB-'),
   },
   {
     id: 'draft-board', group: 'yours', name: 'The draft board',
@@ -298,7 +298,7 @@ const MODULES = [
       'dial:ask.asked=each', 'dial:ask.asked=every', 'dial:ask.asked=phase', 'dial:ask.each=person', 'dial:ask.each=game', 'auxiliary:weeklyCard'],
     G: '"4 of 6 right · 2 waiting"', C: 'Your answers with ticks, crosses and what\'s waiting', E: 'Each question: your answer, the answer, the couch\'s split', F: 'My answers and Answers',
     grandma: 'Ticks and crosses.', lover: 'Hit rate, the couch\'s split, the hardest questions.',
-    s: V('B-BBBB', 'M-BPP-', 'B-BBB-', 'B-BBB-', 'B-BPBB', 'B-BBM-', 'P-BPM-', '--PPM-'),
+    s: V('B-BBBB', 'M-BPP-', 'B-BBB-', 'B-BBB-', 'B-BPBB', 'B-BBM-', 'P-BBB-', '--PPM-'),
     notes: ['The watch along\'s row said "N playing" for a question sheet, and a Prop sheet "You picked NYJ". Lane 6 part 38 (sports only; shows unchanged): a sheet on one game says its tally ("Your 3 calls in", "2 of 3 right · 1 waiting": game-glance.ts tallyWords, the settled counted once your clock reaches the final), its chip\'s row a chip a call and its card a line a call (watch-yours.tsx sheetAnswers), its place from all its calls (moment-table.ts sheetShareAt). A show\'s question sheet still says "N playing".'],
   },
   {
@@ -306,14 +306,14 @@ const MODULES = [
     on: ['base:calls', 'family:weekly-calls', 'dial:ask.answer=calls', 'dial:ask.settle=calls'],
     G: '"3 right tonight · 1 waiting"', C: 'Your calls ticked or faded; Answer leading while one waits', E: 'Every call tonight, everyone\'s answer', F: 'The season\'s calls',
     grandma: 'Answer, then a tick.', lover: 'Who calls best, each call\'s split.',
-    s: V('--BBBB', '--BP--', '--BBB-', '--BBB-', '--BP--', '--PP--', '--PP--', '--BP--'),
+    s: V('--BBBB', '--BP--', '--BBB-', '--BBB-', '--BP--', '--PP--', '--PB--', '--BP--'),
   },
   {
     id: 'stakes', group: 'answers', name: 'Stakes (confidence, chips)',
     on: ['dial:ask.answer=confidence', 'dial:ask.answer=chips', 'dial:ask.answer=split', 'twist:spread', 'dial:ask.odds=even', 'dial:ask.odds=pool'],
     G: '"Won 12 of 21 confidence points"', C: 'The stake beside each answer', E: 'Stakes won and lost', F: 'The sheet ordered by stake',
     grandma: 'Big ones first.', lover: 'Points left on the table by stake.',
-    s: V('M-BPMM', '--BM--', '--BB--', '--BB--', '--BM--', '--MM--', '--BM--', '--MM--'),
+    s: V('M-BPMM', '--BM--', '--BB--', '--BB--', '--BM--', '--MM--', '--BB--', '--MM--'),
   },
   {
     id: 'bracket', group: 'answers', name: 'Bracket',
@@ -344,7 +344,7 @@ const MODULES = [
     on: ['twist:bank', 'twist:parlay', 'twist:double-or-nothing', 'dial:ask.answer=ticket', 'dial:multiply.on=legs'],
     G: '"Bank 640 · 2 bets open"', C: 'Open bets with what each pays', E: 'Settled bets', F: 'My bets and Bets',
     grandma: 'Money now, bets waiting.', lover: 'Return on each kind of bet.',
-    s: V('B-BBPM', '--BP--', '--BB--', '--BB--', '--BB--', '--PP--', '--BM--', '--BB--'),
+    s: V('B-BBPM', '--BP--', '--BB--', '--BB--', '--BB--', '--PP--', '--BB--', '--BB--'),
   },
   {
     id: 'payoff', group: 'answers', name: 'Payoff rules',
@@ -358,7 +358,7 @@ const MODULES = [
     on: ['twist:finale-picks', 'twist:boot-call', 'dial:ask.asked=once', 'dial:ask.closes=finale'],
     G: '"Your winner: Jenna · still in"', C: 'The call, alive or busted', E: 'Everyone\'s calls', F: 'Season picks',
     grandma: 'Your winner, still in.', lover: 'Every call\'s odds as the season narrows.',
-    s: V('B-BBBM', '--BB--', '--BB--', '--BB--', '--BP--', 'B-PB--', 'P-BP--', '--MB--'),
+    s: V('B-BBBM', '--BB--', '--BB--', '--BB--', '--BP--', 'B-PB--', 'P-BB--', '--MB--'),
   },
   {
     id: 'trivia', group: 'answers', name: 'Trivia',
@@ -420,7 +420,7 @@ const MODULES = [
     on: ['dial:rank.cut.at=every', 'dial:rank.cut.at=episode', 'dial:rank.cut.at=phase', 'dial:rank.cut.tie=keep', 'dial:rank.cut.tie=all', 'dial:rank.cut.quiet=cut', 'dial:rank.cut.quiet=skip'],
     G: '"Above the cut by 3"', C: 'The cut on the rail', E: 'The cut on the line graph', F: 'The ladder\'s cut and playoff lines',
     grandma: 'Safe or not.', lover: 'Who can still make it.',
-    s: V('--BBBP', '--BBP-', '--BBB-', '--BBB-', '--BBBB', '--PPM-', '--MBM-', '--BBB-'),
+    s: V('--BBBP', '--BBP-', '--BBB-', '--BBB-', '--BBBB', '--PPM-', '--MBB-', '--BBB-'),
   },
   {
     id: 'group-slots', group: 'marks', name: 'Group slots',
@@ -481,7 +481,7 @@ const MODULES = [
     on: [],
     G: 'After your reveal only: "You won" · "You and Riley tied for 1st" · "Riley won · you were 2nd"', C: 'The podium (three faces), your finish, your season in one number', E: 'The season\'s line graph and its bests (best week, best pick, most left on the bench)', F: 'The Final tab',
     grandma: 'Who won and where you finished.', lover: 'The whole season\'s graph and records.',
-    s: V('----B-', '----B-', '------', '------', '----B-', '----B-', '----M-', '----B-'),
+    s: V('----B-', '----B-', '------', '------', '----B-', '----B-', '----B-', '----B-'),
     notes: ["Lane 1: the page's end card is a three-card track (who won with the podium; your season with the race graph; the season's best) and Final takes Standings in; Tonight's card says 'You won' or 'Jordan won' with the podium and opens to the season's line; Home's champion plate until the next game on the show (closable); the reveal's game slides, a winner's slide and Your season. A watcher's end lines in the bell and the champion plate's watcher form need the hub to read couch games you don't play (BACKLOG 576 (l)); Your season's picture goes to L2 ((m)). No watch along once the season is over."],
   },
   {
@@ -888,6 +888,13 @@ const FRAMES = [
   { file: 'game-types/l7p11-batch/end-held-alex/beats-11.png', view: 'reveal', state: 'end', module: 'cut-line', game: `W4 Rivals, the final's slide (alex)`, say: `"You won", "Level with Jordan in the final, 8 to 8 · you had the better season", the ladder by how far each went.` },
   { file: 'game-types/l7p11-batch/final-held-riley/bell.png', view: 'bell', state: 'final', module: 'cut-line', game: `The bell after the semifinal (riley)`, say: `"Rivals: semifinal · you lost to Alex by 7 points" over "Down to 4th · You 3.5, Alex 10.5".` },
   { file: 'game-types/l7p11-batch/end-alex/page-W4-whole.png', view: 'page', state: 'end', module: 'head-to-head', game: `W4 Rivals over (alex)`, say: `The end card "Level with Jordan in the final, 8 to 8 · you had the better season"; Final's ladder by how far each went, the record headed "before the playoffs".` },
+  // Lane 7 part 12 (2026-12-21): the end line, the finale's eve, and a seat that can't score any more.
+  { file: 'game-types/l7p12-batch/end-riley/bell.png', view: 'bell', state: 'end', module: 'end-card', game: `The bell after the finale (riley)`, say: `"You won Sure Thing" over "By 4 points · Alex was 2nd"; your wins first, then the couch's, then by where you finished: "Alex won Nine Lives · With 1 life left · you were tied 2nd", "Jordan and Alex won Tribe Lineup · By 26.25 points · your team was 2nd", "Alex won Bank Night · By 835 in the bank · you were 2nd" (Home's and the Games row's own words).` },
+  { file: 'game-types/l7p12-batch/end-alex/bell.png', view: 'bell', state: 'end', module: 'head-to-head', game: `The bell after the finale (alex)`, say: `"You won Rivals · Won the final · Jordan was 2nd", "You won Race to 50 · Reached 50 first", "You won Guillotine · Last one standing", "Your team won Tribe Lineup · By 26.25 points"; Bingo Night waits for sam, who hasn't watched.` },
+  { file: 'game-types/l7p12-batch/final-riley/bell.png', view: 'bell', state: 'final', module: 'answers', game: `The bell the night before the finale (riley)`, say: `One row a game: "Rivals: you're out in the semifinal · Alex 10.5, you 3.5 · you finished 4th" on top, "Lineup League: Thien went home · Finale next · 3rd · 9.5 points behind Alex", "Called It: 3 right · Finale next · 2nd · 13 points behind Alex", "Finale next in Weekly Calls · Tied 3rd · 2 right calls behind Jordan".` },
+  { file: 'game-types/l7p12-batch/final-riley/page-W4-whole.png', view: 'page', state: 'final', module: 'head-to-head', game: `W4 Rivals, out in the semifinal (riley)`, say: `Nothing asked: "Out in the semifinal · 4th", "Finale · Episode 13 · Wed 8:00 PM · Playing for it: Alex, Jordan", "Your team · Still on the show"; it had a yellow "Fill the spot".` },
+  { file: 'game-types/l7p12-batch/final-jordan/games-whole.png', view: 'games', state: 'final', module: 'still-in', game: `The Games sheet, out of a pool (jordan)`, say: `"Nine Lives · Out of lives · 3 still in", 4th in the quiet ink; every other row its move or its gap.` },
+  { file: 'game-types/l7p12-batch/end-riley/games-whole.png', view: 'games', state: 'end', module: 'still-in', game: `The Games sheet after the finale (riley)`, say: `"Alex won with 1 life left", "Alex won · last one standing", "Sam won with 13 right in a row", "The couch won with 1 life left · Won", "Jordan and Alex won by 26.25 points".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

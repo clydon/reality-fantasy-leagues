@@ -475,9 +475,11 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <MissedLine week={week} />
         </div>
       )}
-      {!week.revealFirst && week.over == null && <WindowHead week={week} show={show} />}
+      {!week.revealFirst && week.over == null && !week.done && <WindowHead week={week} show={show} />}
       {week.over != null && !week.revealFirst ? (
         <OverWeek week={week} show={show} />
+      ) : week.done ? (
+        <Done week={week} show={show} />
       ) : week.revealFirst ? (
         <EmptyState
           icon={ArrowLeftRight}
@@ -1021,6 +1023,26 @@ function Order({ week, due }: { week: WaiverWeek; due: string | null }) {
         {rule} · claims stay private until {due ? airTime(Date.parse(due)) : "they run"}
       </p>
     </section>
+  );
+}
+
+/** Someone who can't score any more (lane 7 part 12): no claim to make, and why, over the last moves anyone made. */
+function Done({ week, show }: { week: WaiverWeek; show: ShowData }) {
+  const drill = useGameDrill(show);
+  const last = [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? null;
+  return (
+    <>
+      <section data-wv-week="done" className="mt-4 px-3">
+        <MovePlate due={false} tag="Waivers" title="Nothing to claim" line={`You're out of ${week.name}, so nobody you add can score for you`} />
+      </section>
+      {last && (
+        <section data-wv-last className="mt-[22px] px-4">
+          <SectionHead title="Last time" aside={`After Ep ${last.episode}`} flush />
+          <MovesList moves={[...last.moves.filter((m) => m.outcome === "got"), ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
+        </section>
+      )}
+      {drill.sheets}
+    </>
   );
 }
 

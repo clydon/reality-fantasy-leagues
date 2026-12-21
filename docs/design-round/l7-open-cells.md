@@ -5,11 +5,11 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 347 cells (226 missing, 121 partly, 0 designed). Rerun after every part.
+Open: 316 cells (203 missing, 113 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
-| Bell + push | 31 |
+| Bell + push | 28 |
 | Reveal's game slide | 17 |
 | Home plate + strip | 25 |
 | Watch along: chip + row | 11 |
@@ -22,37 +22,34 @@ Open: 347 cells (226 missing, 121 partly, 0 designed). Rerun after every part.
 
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
-| Fantasy league | Lineup (`lineup`) | before **P**, final **P**, end **M** | Head-to-head league; Salary cap |
-| Fantasy league | Points race (`points-race`) | before **M**, end **M** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
+| Fantasy league | Lineup (`lineup`) | before **P** | Head-to-head league; Salary cap |
+| Fantasy league | Points race (`points-race`) | before **M** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
 | Fantasy league | Left on the bench (`bench-left`) | final **M**, end **M** | Head-to-head league |
 | Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
 | Fantasy league | Waivers (claims) (`claims`) | mid **P**, final **P** |  |
 | Fantasy league | The draft board (`draft-board`) | before **P**, draft **P** | Outlast; Head-to-head league; Best ball; Salary cap; Out of a hat; Secret Traitors |
 | Fantasy league | Before the start (`before-start`) | before **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
-| Fantasy league | The win / end card (`end-card`) | end **M** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
 | Fantasy league | The draft card (`draft-card`) | draft **P** | Outlast; Head-to-head league; Best ball; Salary cap; Out of a hat; Secret Traitors |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M**, end **M** | Head-to-head league |
-| Fantasy league › Knockouts | Lives and still in (`still-in`) | before **M**, end **M** | Survival pool › Last one standing |
-| Fantasy league › Team battle | Couch teams (`teams`) | before **M**, mid **P**, final **M**, end **M** |  |
-| Fantasy league › Race to a target | Race to a target (`race`) | before **M**, final **M**, end **M** |  |
-| Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool | Pool pick (`pool-pick`) | before **P**, end **P** |  |
-| Survival pool | Streak ladder (`streak`) | before **M**, end **M** |  |
+| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M** | Head-to-head league |
+| Fantasy league › Knockouts | Lives and still in (`still-in`) | before **M** | Survival pool › Last one standing |
+| Fantasy league › Team battle | Couch teams (`teams`) | before **M**, mid **P** |  |
+| Fantasy league › Race to a target | Race to a target (`race`) | before **M**, final **M** |  |
+| Fantasy league › A season of mini-games | Stages (`stages`) | before **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
+| Survival pool | Pool pick (`pool-pick`) | before **P** |  |
+| Survival pool | Streak ladder (`streak`) | before **M** |  |
 | Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | before **P**, mid **P**, end **P** |  |
+| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | before **P**, mid **P** |  |
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Survival pool › Weekly goals | Weeks won (`weeks-won`) | before **M**, final **M**, end **M** |  |
-| Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M**, end **M** | Head-to-head league |
-| Prediction sheet | Your answers against the results (`answers`) | before **P**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | mid **P**, final **P** |  |
-| Outlast | Your team (whole roster) (`team-roster`) | before **M**, final **P**, end **M** | Out of a hat; Secret Traitors |
+| Survival pool › Weekly goals | Weeks won (`weeks-won`) | before **M** |  |
+| Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M** | Head-to-head league |
+| Prediction sheet | Your answers against the results (`answers`) | before **P** | Confidence picks; Betting pool; Rotating host |
+| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | mid **P** |  |
+| Outlast | Your team (whole roster) (`team-roster`) | before **M** | Out of a hat; Secret Traitors |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
-| Best ball | Best ball (counted) (`best-ball`) | before **M**, final **P**, end **M** |  |
-| Confidence picks | Stakes (confidence, chips) (`stakes`) | final **M** |  |
-| Betting pool | Bets (a bank) (`bank`) | final **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M**, final **M**, end **M** |  |
-| Season predictions | Season calls (`season-calls`) | before **P**, final **P** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M**, final **M**, end **M** |  |
+| Best ball | Best ball (counted) (`best-ball`) | before **M** |  |
+| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |
+| Season predictions | Season calls (`season-calls`) | before **P** |  |
+| Together vs the show | Together (co-op) (`co-op`) | before **M** |  |
 
 ## Reveal's game slide
 

@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, togetherWords, type LifeState } from "@/lib/game/modules";
+import { cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -68,6 +68,8 @@ export interface PlayingGame {
   chip?: string | null;
   fact?: string;
   won?: boolean;
+  /** You can't score in it any more, as far as you've seen: its place goes quiet, and it asks nothing. */
+  out?: boolean;
   line?: string;
   /** Once it's over, who won (Home's champion plate: their faces), and its show (the plate stays until the next game on it starts). */
   winners?: { userId: string | null; name: string }[];
@@ -147,7 +149,14 @@ export interface HubVia {
 
 /** A game's words at a glance for the one reading (the Games sheet's row), from its standing at their mark: the composer's lead over its
  *  seats, its lifecycle, and the card's chip and fact (modules.ts cardWords, as Tonight's card says them). */
-export function glanceOfStanding(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null): Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "line" | "winners" | "showId"> {
+export function glanceOfStanding(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null): Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId"> {
+  return standingWords(g, userId, archived, seasonLast).glance;
+}
+
+/** The same reading in full, for the bell too (push-events.ts; lane 7 part 12), so a game's end and its finale's eve are never said two
+ *  ways: `glance` (the row's), `lead` (the lead's whole line, "2nd · 2 points behind Jordan"), whether your seat is out of it, and
+ *  what the end notice says (modules.ts endNotice; null while it plays). */
+export function standingWords(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null) {
   const lead = g.lead ?? { module: leadOfFlags(g), raceTo: null, unit: "points" as const };
   // A team two people share is one seat: its first row stands for it.
   const seen = new Set<string>();
@@ -181,7 +190,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
   const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
-  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out })), unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
   const lw0 = lifeWords({
     life,
     game: g.name,
@@ -198,7 +207,8 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   // 1st"), and couch teams by the team, as the reveal slide does ("Your team won", "Jordan and Sam won · your team was 2nd"; it said
   // "You and You tied for 1st").
   const over0 = life === "end" || life === "archived";
-  const together = !over0 ? null : togetherWords({ coop: g.coop ?? null, teams: lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null });
+  const teams = lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null;
+  const together = !over0 ? null : togetherWords({ how, coop: g.coop ?? null, teams });
   // Only the line's own first words lower ("the couch won", "your team won"): a name keeps its case (it said "jordan and Sam won").
   const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.replace(/^(The|Your) /, (w) => w.toLowerCase())}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
@@ -209,7 +219,37 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
   const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
-  return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
+  const gone = !over && (!!me?.out || !!words.gone);
+  // The couch's game has no places: it won or lost (the check: Together's green "1st" beside your own wins).
+  const chip = over && g.coop ? (g.coop.result === "lost" ? "Lost" : "Won") : w.chip;
+  const glance: Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId"> = { life, chip, fact: w.fact, won: w.won, ...(gone ? { out: true } : {}), line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
+  const second = rows.filter((r) => r.place === 2);
+  const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, coop: g.coop ?? null, teams };
+  return { glance, lead: words.line, out: gone, end };
+}
+
+/** One game of `userId`'s as they see it at `seen`, read the way the couch's hub reads it (standingAt, a game in stages as it stands),
+ *  in words: what the bell says of its end and its finale (push-events.ts). Null with no seat in it, or no season. */
+export async function gameWordsAt(userId: string, leagueId: string, seen: number): Promise<ReturnType<typeof standingWords> & { standing: GameStanding; name: string } | null> {
+  const g = (await games(userId, { leagueId }))[0];
+  if (!g?.seasonId) return null;
+  const on = g as Game & { seasonId: string };
+  const [read, headers, schedules] = await Promise.all([today([leagueId], userId, []), seasonHeaders([on.seasonId]), seasonSchedules([on.seasonId])]);
+  const header = headers.get(on.seasonId);
+  const stored = read.states.get(leagueId);
+  const seat = read.seats.find((r) => r.user_id === userId)?.player_id ?? null;
+  if (!header || !stored || !seat) return null;
+  const state = StateLogic.StageLogic.on(stored) ? (await asItStands(leagueId, stored, undefined, { userId })).state : stored;
+  const s = await standingAt(leagueId, state, seat, seen, {
+    who: (p) => read.userOf.get(leagueId)?.get(p) ?? null,
+    onSeat: (p) => read.usersOf.get(leagueId)?.get(p) ?? [],
+    seasonId: on.seasonId,
+    couchId: on.couchId,
+    schedule: schedules.get(on.seasonId),
+  });
+  const standing = gameStanding(on, header, s);
+  // An archived game is over where it stood on Home; the bell says an end only when the game itself has one.
+  return { ...standingWords({ ...standing, ended: s.ended }, userId, false, schedules.get(on.seasonId)?.episodeCount ?? null), standing, name: g.name };
 }
 
 export async function couchHub(user: SessionUser, couchId: string, opts:{ providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean } = {}): Promise<CouchHub> {

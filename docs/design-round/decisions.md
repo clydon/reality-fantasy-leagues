@@ -4991,6 +4991,42 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 12: out of it, and over (the redesign lane, session 62; BACKLOG 622)
+
+Two wrong things said at a game's end: someone out of the playoffs still asked to "Fill a spot" (first, at the main session's ask), and a
+bell that never said how a game was won, and said a wrong winner for some. Intent l7-p12-end-intent.md (intent:articulate), PFD
+l7-p12-end-pfd.md (solve), Impeccable shape l7-p12-end-shape.md (A1 to A7); the check l7-p12-critique.md (26/36, Nielsen; recovery n/a),
+l7-p12-pfd-eval.md (39 before, 72 after), l7-p12-cold-read.md, then one batch. Story https://claude.ai/artifact/FWzF4Ca1zzja3cBt4ZHFnp;
+the grid version 21 (347 open to 316).
+
+- **One rule for a seat that can't score any more:** src/lib/game/seat-done.js (cut, a pool's lives gone, out of a head to head's
+  playoffs), the sports lane's lineup-due.js as the pattern. Home, the strip, the Games row, the page, Waivers, the hourly reminder, the
+  waiver pushes, the Nudge, a sheet's move and the reveal's claim read it. The playoffs' part is read at the seat's own mark: the ask
+  stays until their reveal, since its going would tell them.
+- **How far you went, then your place:** "Out in the semifinal · 4th", "Missed the playoffs · 5th", "Out in Ep 8 · 4th", "Out of lives ·
+  3 still in". A row's column keeps the place, muted. The page names who's still playing for it and when; the lineup panel is "Your
+  team · Still on the show", with no count and no lock.
+- **The end line:** "Jordan won Lineup League" / "By 8 points · you were 3rd"; yours "By $48 · Alex was 2nd". The how is Home's
+  (`endHowOf`) without the "won" the title says; "final results" is gone. New hows on every view: "with 13 right in a row", couch teams'
+  "by 6 points", the couch's "with 1 life left", "by 835 in the bank", "last one standing" (was "last one in"). Two level at the top are
+  "tied for 1st", never both "won".
+- **The bell reads the standing Home reads** (couch-hub.ts gameWordsAt over standingAt), so question games, Weekly Calls, Bingo and games in
+  stages are told. It said "You and Alex and 2 more tied for 1st in Cut & Redraft" where Jordan won by 14.5.
+- **Bingo and a game at your own pace wait for the last of you** (named choice, decided): totals still move while someone hasn't watched,
+  so the first to finish would keep a winner that changes. Everyone is told once the last seat is through. Someone who never watches
+  leaves it unsaid; Home still shows it.
+- **One row a game at a reveal, the most about you on top:** a game you won or are out of, then what else you won or lost, then news, then
+  a place that held; endings by where you finished. The night and the finale next are one row ("Bank Night: +48" / "Finale next · 2nd ·
+  775 behind Alex"). The finale's row takes the eye: the trophy means over, and nothing else.
+- **The night you go out says so:** "Rivals: you're out in the semifinal" / "Alex 10.5, you 3.5 · you finished 4th" (it said "Down to 4th").
+- **A game's start has no bell line** (named choice): the couch hears when it's made, the first lineup or pick has its reminder. Those
+  cells stay open on the grid until the main session or the user says they don't apply.
+- **Not taken:** a green trophy on your wins (the order says it; a colour on one kind of row makes the loudest row in a list of lines).
+
+Checks: tsc; eslint on the touched files (each at HEAD's count); the unit files 3,479 of 3,481 (2 skipped, 0 failing), tests/seat-done.test.js
+new (5 cases); scoring-shapes --diff --ref=99331c20: every read the same. No long checks: the engine (state-logic.js) is untouched and no
+scoring, rulebook or ranking read changed.
+
 ## 2026-12-21 · Lane 7, part 11: head to head's final and its end (the redesign lane, session 61; BACKLOG 622)
 
 The checks' P0 from part 10 ("Jordan won · you were 4th" over a ladder with Ada 1st), and the main session's cut words on the watch along.

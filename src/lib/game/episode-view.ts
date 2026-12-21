@@ -1,5 +1,6 @@
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
+import { askedToReplace } from "./seat-done.js";
 import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
@@ -825,7 +826,7 @@ function nightOf(o: {
   const W = S.WaiverLogic;
   const period = gone.length && W.enabled(after) ? W.current(after) : null;
   if (period && !period.hidden) {
-    const owed = W.replacementsOwed(after, me, period);
+    const owed = askedToReplace(after, me, period);
     const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => first(c.name));
     if (names.length || owed.nobodyFree) {
       const when = W.schedule(after, period);
@@ -860,6 +861,15 @@ function nightOf(o: {
     // Level on points: said first, then whose season split it.
     const level = final && o.match.score && o.match.score.you === o.match.score.them ? `Level with ${o.match.score.vs} in the final, ${num(o.match.score.you)} to ${num(o.match.score.them)} · ${o.match.result === "win" ? "you" : o.match.score.vs} had the ${LEVEL_WORDS}` : null;
     if (at) Object.assign(words, { head: at === "1st" ? "you won" : `you finished ${at}`, body: level ?? how });
+  }
+  // The night a head to head's playoffs end for you, or start without you (lane 7 part 12's check: "Down to 4th" read as still playing):
+  // that you're out, then the score and where you finished.
+  const run = !last && o.match ? playoffRun(nowView.matchups?.playoffs, nowView.table.find((r) => r.playerId === me)?.side?.id ?? me) : null;
+  if (run && ((run.how === "out" && o.match?.result === "loss") || (run.how === "missed" && n === (nowView.matchups!.playoffs!.from ?? 0) - 1))) {
+    const place = table.rows.find((r) => r.you)?.after.place;
+    const score = o.match?.score ? `${o.match.score.vs} ${num(o.match.score.them)}, you ${num(o.match.score.you)}` : null;
+    const went = runWords(run);
+    Object.assign(words, { head: run.how === "missed" ? "you missed the playoffs" : `you're ${went.charAt(0).toLowerCase()}${went.slice(1)}`, body: [score, place != null ? `you finished ${placeWords(place, false)}` : null].filter(Boolean).join(" · ") });
   }
   // A night of moments that nets to nothing says "0 points", never "No points" over rows of +6 and −3 (the check).
   const moments = !!lineup?.starters.some((x) => x.items?.length);

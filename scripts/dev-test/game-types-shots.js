@@ -194,7 +194,7 @@ const STEPS = {
       if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
     },
   },
-  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
+  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
     go: async (p) => {

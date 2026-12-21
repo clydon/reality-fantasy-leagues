@@ -612,7 +612,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const chipOf = (leagueId: string) => {
     if (!hub) return <PlaceChip form={null} />;
     const h = glance.get(leagueId);
-    return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : "ink"} /> : null;
+    return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : h.out ? "muted" : "ink"} /> : null;
   };
   const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode, held?: { league: string; ids: string[] }) => {
     const chevron = <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />;

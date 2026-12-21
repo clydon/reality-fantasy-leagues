@@ -7,6 +7,7 @@ import { useWeekShow } from "../sports/week-show";
 import { ShowButton } from "../sports/scores";
 import { airTime, dayOf, timeOf } from "../clock";
 import { epName } from "@/lib/game/show-words";
+import { playoffRun } from "@/lib/game/playoff-runs";
 import { raceStep } from "@/lib/sports/race";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
@@ -1064,13 +1065,15 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
   const others = wk.games.filter((x) => x.a !== g.playerId && x.b !== g.playerId);
   if (!others.length) return null;
   const row = (id: string | null) => (id ? (g.table.find((r) => r.playerId === id) ?? null) : null);
+  // The final you're not in is the one game there is (lane 7 part 12's check: filed under "The other games", its records wrapping).
+  const final = g.done === "playoffs" && others.length === 1 && playoffRun(g.matchups?.playoffs, others[0].a)?.round === "Final";
   const side = (r: TableRow | null, end?: boolean) =>
     r ? (
       <span className={`flex min-w-0 items-center gap-1.5 ${end ? "flex-row-reverse text-right" : ""}`}>
         <Avatar id={r.userId ?? r.playerId} name={r.name} size={26} />
         <span className="min-w-0">
           <b className="block truncate text-row font-semibold leading-tight">{first(r.name)}</b>
-          {g.categories?.by === "categories" ? (
+          {final ? null : g.categories?.by === "categories" ? (
             <span className="type-num block text-detail text-muted-foreground">{recordWords(r.record, true) ?? ""}</span>
           ) : (
             <span className="block text-detail leading-tight text-muted-foreground">{r.record ? recordSaid(r.record) : ""}</span>
@@ -1092,7 +1095,7 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
   return (
     <section className="mx-4 mt-5" data-week-games>
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h2 className="type-caption text-[20px]">The other games</h2>
+        <h2 className="type-caption text-[20px]">{final ? "The final" : "The other games"}</h2>
         <span className="text-detail text-muted-foreground">
           {epName(words, wk.episode, "tag")}
         </span>

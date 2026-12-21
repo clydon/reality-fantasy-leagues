@@ -737,6 +737,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 62, 2026-12-21: lane 7, part 12, out of it, and over** (BACKLOG 622; decisions.md "Lane 7, part 12"; Intent
+  l7-p12-end-intent.md (intent:articulate), PFD l7-p12-end-pfd.md (solve), Impeccable shape l7-p12-end-shape.md; the check
+  l7-p12-critique.md 26/36, l7-p12-pfd-eval.md 39 before / 72 after, l7-p12-cold-read.md, and one batch; story
+  https://claude.ai/artifact/FWzF4Ca1zzja3cBt4ZHFnp; the grid version 21; the list 347 open to 316). src/lib/game/seat-done.js: the one
+  rule for a seat that can't score any more, read by action-items.js, waiver-view.ts (`done`), game-view.ts (`done`), waiver-pushes.js,
+  answers.ts, backstage.ts and episode-view.ts. push-events.ts: a reveal's rows are made (gameEndRow, finaleRow, gameNightRow) then written
+  by how much they're about you (notifyReveal; reveal.ts tellReveal, one call a reveal), the end and the finale from the hub's standing
+  (couch-hub.ts gameWordsAt, standingWords); `rankedOutside` is gone. modules.ts endNotice, endHowOf (a streak, couch teams, the couch,
+  a bank), togetherWords `how`, LeadWords `gone`. CARDS_FORMAT 22 (21 is redesign-sports': at the merge keep the higher and both notes).
+  scripts/dev-test/seat-asks.js lists what each seat that's out is still asked. game-types-world.js `notices` waits between people.
+  Frames .ui-atlas/stories/game-types/l7p12-before|after|batch/. Passing: tsc; eslint (each at HEAD's count); the unit files 3,479 of
+  3,481 (2 skipped). No long checks (the engine untouched). No migration. The world is left up at end, on the real season. Next: this
+  lane's own views from now on (bell and push, Home's plate and strip, the Games row); lane 8 has the reveal, the watch along and the page.
   **Session 61, 2026-12-21: lane 7, part 11, head to head's final and its end** (BACKLOG 622; decisions.md "Lane 7, part 11"; Intent
   l7-p11-end-intent.md (intent:articulate), PFD l7-p11-end-pfd.md (solve), Impeccable shape l7-p11-end-shape.md; the check
   l7-p11-critique.md 21/32, l7-p11-pfd-eval.md 43 before / 69 after, l7-p11-cold-read.md, and one batch; story

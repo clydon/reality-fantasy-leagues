@@ -313,7 +313,9 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     // "All set" only where a move exists and is made (the main session, 2026-12-20): a game that asks nothing this episode (best ball,
     // Outlast after its draft, Out of a hat) says where you stand instead, "2nd · 4 points behind Jordan", as its card does.
     const yours = show.games.filter((g) => !g.archived && g.yourRole);
-    const asks = yours.some((g) => g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale));
+    // A game you can't score in any more asks nothing either (lane 7 part 12).
+    const gone = new Set((hub?.games ?? []).filter((g) => g.out).map((g) => g.leagueId));
+    const asks = yours.some((g) => !gone.has(g.leagueId) && (g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale)));
     // Lane 7 part 3 (l7-p3-home-shape.md): your games here, a row each in its own unit, a game in danger first, three at most.
     const standing = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived && g.life !== "end" && g.life !== "archived" && (g.chip || g.fact || g.line));
     const listed = plateRows(standing, show.seasonId);
@@ -514,7 +516,7 @@ interface PlateRow {
 /** Your games' rows for the set plate: the place and the fact said once (a fact that already says the chip stands alone: "The couch
  *  has 2 lives left"), the finale's "Finale next" dropped (the title says it), a game in danger first, then the hub's own order, a
  *  game you're out of last. */
-export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" | "fact" | "line">[], seasonId: string): PlateRow[] {
+export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" | "fact" | "out" | "line">[], seasonId: string): PlateRow[] {
   const rows = games.map((g) => {
     const fact = (g.fact ?? "").replace(/^Finale next(?: · )?/, "");
     const chip = g.chip ?? "";
@@ -526,7 +528,7 @@ export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" 
     const danger = chip === "At risk" || chip === "1 life";
     const word = chip === "At risk" ? "At risk" : danger ? "Last life" : undefined;
     const row: PlateRow = { id: g.leagueId, name: g.name, glance: word === "At risk" ? glance.replace(/^At risk(?: · )?/, "") : glance, danger, word, to: paths.gamePage(seasonId, g.leagueId) };
-    return { row, rank: danger ? 0 : chip === "Out" ? 3 : chip ? 1 : 2 };
+    return { row, rank: danger ? 0 : g.out ? 3 : chip ? 1 : 2 };
   });
   return rows.sort((a, b) => a.rank - b.rank).map((x) => x.row);
 }
