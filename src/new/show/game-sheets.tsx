@@ -516,7 +516,7 @@ function episodeLine(g: GameView, n: number): string {
   return `${ownName(g)} · ${best.length ? `best: ${best.join(", ")} ${signed(top)}` : "nobody scored"}`;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const sqOf = (g: GameView, r: TableRow, n: number) => g.plays.rows[r.playerId]?.find((s) => s.episode === n) ?? null;
 /** A seat's first account, for their face. */
 const userOfRow = (r: TableRow) => r.userId ?? r.playerId;

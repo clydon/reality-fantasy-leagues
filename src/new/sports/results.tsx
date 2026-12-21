@@ -247,7 +247,7 @@ export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   return p.name ?? p.mine;
 }
 
-const pts = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
+const pts = (n: number) => `${n > 0 ? "+" : ""}${(Math.round(n * 10) / 10).toLocaleString("en-US")}`;
 const first = (name: string) => name.split(/\s+/)[0];
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 

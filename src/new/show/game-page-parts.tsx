@@ -12,6 +12,8 @@ import { paths } from "../routes";
 import { type ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { ordinal } from "../games";
+// A true minus, quarter points exact and thousands grouped, as everywhere on the page.
+import { num } from "@/lib/game/glance";
 import { toast } from "../ui/toast";
 import { splitFrame, frameStyle } from "@/lib/art-frame";
 import { type HeroM, type PageModel, type StripM, type Tone } from "@/lib/game/game-page/model";
@@ -527,8 +529,6 @@ const ROW = "h-[50px]";
 const VISIBLE = 7;
 /** A big couch (or a public game's top and you): the top rows and yours, the rest behind All N. */
 const BIG = 8;
-// A true minus and quarter points exact, as everywhere on the page (glance.ts num).
-const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 
 /** What a square holds, in a line under the grid. */
 /** Round e3f: whose squares are outlined (not settled) and why: "Outlined: Fan still plays Ep 12 and 13, and can change those lineups

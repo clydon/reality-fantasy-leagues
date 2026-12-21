@@ -63,7 +63,7 @@ export function useChipChanges(games: Game[], sc: ScoreIt | null) {
   return { fresh: was.fresh, line: was.line };
 }
 
-const num = (x: number) => String(Math.round(x * 10) / 10);
+const num = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 
 /** The chosen chip as kept on this phone per season (a league's id or "calls"); `lensOf` reads it against the chips there are. */
 export function useLens(seasonId: string | null): [string | null, (id: string) => void] {

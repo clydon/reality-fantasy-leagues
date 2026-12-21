@@ -31,7 +31,7 @@ import { recordWords as recordSaid } from "@/lib/game/glance";
 // sheet (call, post, settle), Your team, and the matchup sheet's body (two lineups on one points scale: data round 3's B, the
 // why of a week). Lower Third: faces and condensed numbers over the show's art, one plate for the move only while it's due.
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "−");
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US").replace("-", "−");
 /** Who the odd one out plays: the others' middle score, or in a categories game the others' middle in each category (no score). */
 const middleOf = (g: GameView, cap = true) => (g.categories ? `${cap ? "T" : "t"}he others' middle` : `${cap ? "T" : "t"}he middle score`);
 

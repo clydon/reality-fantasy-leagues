@@ -21,9 +21,9 @@ type Picture = NonNullable<Game["picture"]>;
 const ROW = 44;
 const WINDOW = 5;
 // One number a value, as every other view says it ("22", "5.5"): never "22.0" (the game-type plan's numbers rule, lane 1 part 7).
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.round(n * 10) / 10}`);
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : `${(Math.round(n * 10) / 10).toLocaleString("en-US")}`);
 /** A change's number on a line: whole points plain ("+1"), halves as they are ("+2.5"). */
-const num = (n: number) => String(Math.round(n * 10) / 10);
+const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 
 /** The rows in view: you held in the middle where the table allows (the Elevator), the leader always first. */

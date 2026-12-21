@@ -16,6 +16,18 @@ const G = jiti("../src/lib/game/glance.ts");
 const grammar = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "game", "game-page", "grammar.ts"), "utf8");
 const MAIN = [...grammar.match(/export type MainBlock =([^;]+);/)[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
 
+test("a number as the page says it: thousands grouped, a true minus, quarters exact, anything finer to one place (lane 6 part 28)", () => {
+  // The race already said "1,114"; the plate and the grid said "1113.8" beside it.
+  assert.equal(G.num(1113.8), "1,113.8");
+  assert.equal(G.num(1114), "1,114");
+  assert.equal(G.num(-1250.25), "−1,250.25");
+  assert.equal(G.num(72.25), "72.25");
+  assert.equal(G.num(33.68), "33.7");
+  assert.equal(G.num(999), "999");
+  assert.equal(G.plural(1200, "point"), "1,200 points");
+  assert.equal(G.signed(-1500), "−1,500");
+});
+
 test("every main block the grammar names has a glance, and every move an editor", () => {
   assert.ok(MAIN.length >= 15);
   const ok = { measure: ["rail", "pair", "hearts", "tally"], value: ["total", "streak", "weeks", "record", "worth", "lines"], goal: ["catch", "streak", "target", "opponent", "lives", "line", "alive"], last: ["points", "night", "result", "lives", "week", "lines"], compare: ["box", "picked", "said", "called", "pair"] };

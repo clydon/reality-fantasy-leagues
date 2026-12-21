@@ -125,7 +125,7 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
           : x.r.over
             ? (placeWords(x.r) ?? "Over")
             : x.r.you.place != null
-              ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${Math.round(x.r.you.points * 10) / 10} so far`
+              ? `${ordinal(x.r.you.place)} of ${x.r.players} · ${(Math.round(x.r.you.points * 10) / 10).toLocaleString("en-US")} so far`
               : "On now · nothing scored yet";
         const won = gl ? gl.outcome === "right" || (gl.chip === "Won") : !x.held && x.r.over && x.r.winners.some((w) => w.you) && !x.r.level;
         return (

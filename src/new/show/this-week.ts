@@ -82,7 +82,7 @@ export interface WeekContext {
   sport?: boolean;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "\u2212");
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US").replace("-", "\u2212");
 
 /** A score: "6–2"; "−3 to 0" when either side is below zero (a dash between a minus and a number reads as one). */
 /** A week being played, in words (lane 6 part 8's live state lines, part 9's): who leads and by how much, who's on now (one by
