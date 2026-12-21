@@ -1,4 +1,5 @@
 import { TeamSport, gameAt, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
+import { OVER_BY_MS, toldAt } from "@/lib/sports/moment-read";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
 import { sportsTape } from "./index";
@@ -20,7 +21,7 @@ import { sportsTape } from "./index";
 /** How long a read waits for a new answer before it takes the last one kept. */
 export const LIVE_WAIT_MS = 2_500;
 /** A game started longer ago than this isn't asked live (a suspended game, a final the hourly job hasn't kept for hours). */
-export const LIVE_FOR_MS = 8 * 3_600_000;
+export const LIVE_FOR_MS = OVER_BY_MS;
 /** At most this many games asked for one read (an NFL Sunday's early slate is 9, an MLB day's 15). */
 export const MAX_LIVE = 30;
 
@@ -32,8 +33,13 @@ export interface LiveRow {
   starts_at: Date | null;
   state: string | null;
   final: boolean | null;
+  /** When the server saw it final (a read at a moment: toldAt). */
+  final_at?: Date | null;
   lines: unknown;
 }
+
+/** How a row's game is told at a viewer's moment (moment-read.ts toldAt). */
+export const rowAt = (r: Pick<LiveRow, "starts_at" | "final_at">, at: number) => toldAt({ startsAt: r.starts_at?.getTime() ?? null, finalAt: r.final_at?.getTime() ?? null }, at);
 
 /** The games being played, each one's lines so far by `provider|league|event`, and a version that moves when any answer does. */
 export interface LiveLines {
@@ -68,7 +74,8 @@ const PARSED_MAX = 100;
  * Each of these rows' games being played now, its lines so far, in the provider's ids (score.ts puts them in the league's people);
  * null when none is. A league whose slug starts "zt-" is a check's: asked only of a stand-in, never ESPN. `now` is for checks.
  * `at` (lane 6 part 43, ms): each as it stood then (final.ts gameAt: its plays up to a viewer's moment behind live), one that can't be
- * cut left out; begun with nothing in yet, still a game being played (level, every count none).
+ * cut left out; begun with nothing in yet, still a game being played (level, every count none). At a moment a game over since is read
+ * too (lane 6 part 58: rowAt "cut"), its settled answer asked once; one that starts after it isn't.
  */
 export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number } = {}): Promise<LiveLines | null> {
   const now = o.now ?? Date.now();
@@ -81,7 +88,8 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
   const want: { key: string; sport: TeamSport; host: "site"; url: string }[] = [];
   for (const r of rows) {
     const key = keyOf(r);
-    if (seen.has(key) || r.provider !== "espn" || !beingPlayed(r, now)) continue;
+    const ask = o.at === undefined ? beingPlayed(r, now) : rowAt(r, o.at) === "cut" && (r.final || beingPlayed(r, now));
+    if (seen.has(key) || r.provider !== "espn" || !ask) continue;
     seen.add(key);
     const sport = sportOf(r.league);
     if (!(sport instanceof TeamSport)) continue;
@@ -97,6 +105,9 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
   if (!want.length) return null;
   const answers = await Promise.all(
     want.map(async (w) => {
+      // A game over never moves: its settled answer is the one to cut.
+      const had = o.at === undefined ? null : keptAnswer(w.host, w.url, base ?? undefined);
+      if (had?.settled) return { w, a: had };
       const asking = liveAnswer(w.host, w.url, true, base ? { base } : {});
       // Never an unhandled rejection when the read has stopped waiting: a failure falls back to what's kept, below.
       asking.catch(() => {});

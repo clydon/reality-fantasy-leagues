@@ -117,9 +117,9 @@ export function raceAt(you: number, them: number, who: string, counts: boolean):
 }
 
 /** Head to head's week once it's over at your moment (lane 6 part 51): the result against your opponent and the count it's read from
- *  ("You beat Sam · 3 right to 2", "Sam beat you", "You and Sam tied"), the chip the result. */
-export function raceEnd(you: number, them: number, who: string): { line: string; chip: string; fact: string } {
-  const line = `${you > them ? `You beat ${who}` : you < them ? `${who} beat you` : `You and ${who} tied`} · ${num(you)} right to ${num(them)}`;
+ *  ("You beat Sam · 3 right to 2", "Sam beat you", "You and Sam tied"), the chip the result. `points`: a lineup's ("76.6 to 64.7"). */
+export function raceEnd(you: number, them: number, who: string, points = false): { line: string; chip: string; fact: string } {
+  const line = `${you > them ? `You beat ${who}` : you < them ? `${who} beat you` : `You and ${who} tied`} · ${num(you)}${points ? "" : " right"} to ${num(them)}`;
   return { line, chip: you > them ? "Won" : you < them ? "Lost" : "Tied", fact: line };
 }
 
@@ -187,6 +187,17 @@ export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">
     episode: g.matchups?.next?.episode ?? null,
     seats: table.map((r) => ({ name: r.name, place: r.place, you: !!r.you, record: r.record ? { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } : null })),
   };
+}
+
+/** Head to head by points on the watch along, in the week of the game you're watching (lane 6 part 58): the matchup as it's played
+ *  ("Up 11.9 on Bo"), and once that week is decided as far as the view goes, its result ("You beat Bo · 76.6 to 64.7"), never next
+ *  week's opponent over the final you've just watched. */
+export function matchHere(g: Pick<GameView, "matchups" | "weekLive" | "playerId">, table: GameView["table"], episode: number | null): LeadWords {
+  const now = matchLead(matchNow(g, table), { on: true });
+  const l = g.matchups?.last;
+  const who = l?.opponent ? table.find((r) => r.playerId === l.opponent)?.name.split(" ")[0] : null;
+  if (!l || !who || episode === null || l.episode !== episode || l.points == null || l.against == null) return now;
+  return { ...now, ...raceEnd(l.points, l.against, who, !g.matchups!.right) };
 }
 
 /** A squares game's facts (lane 6 S5; results.ts): how many squares are yours, and whether the digits are drawn (the lock). */

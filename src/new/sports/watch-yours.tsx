@@ -2,13 +2,13 @@
 
 import { Check, ChevronRight } from "lucide-react";
 import { useGameViews, useGamesAt, type LiveGames } from "../data";
-import { reachedAt } from "@/lib/sports/moment-read";
+import { reachedAt, readsAtMoment, viewAtMoment } from "@/lib/sports/moment-read";
 export { reachedAt };
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
 import { castName } from "../show/moves";
-import { leadOf, leadWords, type LeadWords } from "@/lib/game/modules";
+import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
@@ -21,7 +21,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead, chipLines, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
+import { catsLead, chipLines, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -39,13 +39,13 @@ export type Holding = { id: string; name: string; last?: string | null; role: st
 
 /** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
-type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null;
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean;
+  /** Read at your moment by the server (moment-read.ts readsAtMoment: a team or a categories game). */
+  reads: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null;
   /** What this game put in each seat's total once it's settled (matchup-couch.ts), taken back out behind live (atYourMoment). */
   counted: Record<string, number> | null;
   /** Head to head (lane 6 part 51): this week's opponent, so at your moment the lead is the race against them (atYourMoment). */
   against?: { id: string; name: string } | null;
-  /** Head to head: the matchup as the server's table has it, what a team game says once your clock reaches the final (lane 6 part 57). */
-  match?: LeadWords | null;
   /** A head-to-head pick'em's week alone at your moment, picks right by player id (momentRace): the race and its result read it, never
    *  the season's totals (lane 6 part 57). */
   race?: Record<string, number> | null };
@@ -86,16 +86,17 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
  * counts in that you play, the calls aside (they're the Calls chip). The places are the server's live tables, so behind live on your
  * own clock (`held`) nobody is you and the lead says nothing (lane 6 part 21: "Alex leads · 4 points ahead of Riley" was the live
  * table's, read at a moment the game hadn't reached); atYourMoment then reads each at your moment (lane 6 part 33). `poll`: asked
- * again every 30 s while it's on. A categories game behind live (lane 6 part 43) is read again at your moment (`moment`: the last
- * play you've reached, reachedAt), so it says this week so far there; it holds until that read is in.
+ * again every 30 s while it's on. A categories game behind live (lane 6 part 43), and a team game (part 58: a lineup's matchup, best
+ * ball's table), is read again at your moment (`moment`: the last play you've reached, reachedAt), so it says this week so far there;
+ * it holds until that read is in, at the final too: live's week has the games played since.
  */
 export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean, moment: { at: number | null; event: string } = { at: null, event: "" }): Game[] {
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
   const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), poll ? 30_000 : false);
-  const atViews = useGamesAt(held ? catsOn(mine, views) : [], moment.at, moment.event);
+  const atViews = useGamesAt(held ? momentGames(mine, views) : [], moment.at, moment.event);
   return mine.map((g) => {
-    // Behind live, a categories game's view at your moment (its rows yours again: nothing in it is past where you are).
-    const atV = atViews.get(g.leagueId);
+    // Behind live, a categories or a team game's view at your moment (its rows yours again: nothing in it is past where you are).
+    const atV = viewAtMoment(atViews.get(g.leagueId), g.episode);
     const hold = held && !atV;
     const v = atV ?? views.find((x) => x.leagueId === g.leagueId);
     const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !hold, rank: r.rank, place: r.place, total: r.total }));
@@ -110,14 +111,14 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const said = cats ? catsLead(cats) : null;
     // Head to head by points (lane 6 part 47): the matchup ("Ann · up 1.9" under "Up 1.9", "The championship · Ann next"), as Home's row
     // says it (game-glance.ts matchLead), never "Tied 2nd · 2 wins, 1 loss" with nothing of whom you play.
-    // On the watch along the week is being played (lane 6 part 51: "Playing Sam", never "Sam next" or "4th" before a week is decided).
-    const match = v && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchLead(matchNow(v, v.table), { on: true }) : null;
-    const h2h = hold ? null : match;
+    // On the watch along the week is being played (lane 6 part 51: "Playing Sam", never "Sam next" or "4th" before a week is decided),
+    // and once it's decided it's this week's result (matchHere).
+    const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchHere(v, v.table, g.episode) : null;
     // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
     // weeks ("2nd" · "1 week won · 2 behind Ann"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode), match };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
   });
 }
 
@@ -129,12 +130,12 @@ function againstOf(v: Pick<GameView, "matchups" | "table"> | undefined, episode:
   return r ? { id: r.playerId, name: r.name } : null;
 }
 
-/** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
-/** The games of these whose views are categories games (lane 6 part 43: read again at your moment behind live). */
-export function catsOn(mine: { seasonId: string; leagueId: string }[], views: Pick<GameView, "leagueId" | "categories">[]): { seasonId: string; leagueId: string }[] {
-  return mine.filter((g) => views.some((v) => v.leagueId === g.leagueId && v.categories)).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }));
+/** The games of these read again at your moment behind live (moment-read.ts readsAtMoment: categories and team games). */
+export function momentGames(mine: { seasonId: string; leagueId: string }[], views: GameView[]): { seasonId: string; leagueId: string }[] {
+  return mine.filter((g) => views.some((v) => v.leagueId === g.leagueId && readsAtMoment(v))).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }));
 }
 
+/** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
 export type AtMoment = {
   sides: Side[];
   score: Record<string, number>;
@@ -471,13 +472,14 @@ const teamHere = (g: Pick<Game, "team">, sides: Side[]) => {
  * A game of yours as it stands at your moment, behind live on your own clock (lane 6 part 33, the NFL live test's bug 3: its chip said
  * "–" and its row "Table hidden" while the game went on for you). A game of picks (a one-game pick, a week's, Pick a few): its table
  * with this game's points taken back out until your clock reaches the final (tableAtMoment), you in it, the lead's words over it, as
- * live said them at that moment. A team game (a draft, best ball) before your final: no place, since its points at your moment aren't
- * on the phone (the server's are live's lines scored by the game's table; a gap): how many of yours are on it, each one's stat line at
- * your moment in the row. At the final on your clock, the server's table is your moment's. Squares reads its own (squaresWords).
+ * live said them at that moment. A team game (a lineup, a draft, best ball) is read at your moment by the server (moment-read.ts
+ * readsAtMoment, lane 6 part 58), so it isn't held here; until that read is in, or for a viewer who may not read the week, no place
+ * but how many of yours are on it, each one's stat line at your moment in the row, at the final too (live's week has the games played
+ * since). Squares reads its own (squaresWords).
  */
 export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, share: Record<string, number> | null = null, race: Record<string, number> | null = null): Game {
   if (g.squares || (!g.held && !share)) return g;
-  if (g.held && g.team.length && !at.over) {
+  if (g.held && g.team.length) {
     const n = teamHere(g, at.sides).length;
     return { ...g, lead: { ...g.lead, line: "", chip: n ? `${n} on it` : "None on it", fact: n ? `${n} of yours on it` : "None of yours on it" } };
   }
@@ -485,12 +487,11 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
   // Head to head (lane 6 part 51): your week so far against this week's opponent at your moment ("Down 2 to Sam", the chip "Down 2"),
   // never a place by this week's points ("4th"); before anything of it counts at your moment, whom you're playing.
   // The week alone (`race`), never the season's totals: right only in a season's first week (lane 6 part 57: three right last week
-  // to Jordan's two read "Down 1" while this week was 0 to 2). A game of points (a lineup) at your final is the server's matchup.
+  // to Jordan's two read "Down 1" while this week was 0 to 2).
   if (g.lead.module === "head-to-head" && g.against && race) {
     const [you, them] = [race[g.me ?? ""] ?? 0, race[g.against.id] ?? 0];
     return { ...g, rows, race, lead: { module: g.lead.module, ...raceAt(you, them, g.against.name.split(" ")[0], Object.values(race).some((n) => n > 0)) }, held: false };
   }
-  if (g.lead.module === "head-to-head" && g.match) return { ...g, rows, lead: { module: g.lead.module, line: g.match.line, chip: g.match.chip, fact: g.match.fact || g.match.line }, held: false };
   const words = leadWords({ lead: g.lead.module, seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.total, you: r.you, lives: null, record: null })) });
   const lead = rows.some((r) => r.total) ? { module: g.lead.module, line: words.line, chip: words.chip, fact: words.fact } : { module: g.lead.module, line: "", chip: "–", fact: "" };
   return { ...g, rows, lead, held: false };

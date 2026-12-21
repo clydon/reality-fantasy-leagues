@@ -10,7 +10,7 @@ import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFac
 import { pool } from "../db";
 import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
-import { keyOf, liveLines, type LiveRow } from "./live-lines";
+import { keyOf, liveLines, rowAt, type LiveRow } from "./live-lines";
 import { requestSports } from "./request-sports";
 import type { SportsProvider } from "./types";
 
@@ -100,7 +100,7 @@ function statusOf(r: { state: string | null; final: boolean | null; lines: unkno
 }
 
 /** A season's games, cast and slate as leagueGames reads them (stampStats keeps them while its fingerprint holds). */
-interface SeasonRows {
+export interface SeasonRows {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rows: (LiveRow & { note: string | null; best_of: number | null } & Record<string, any>)[];
   cast: { id: string; name: string; role: string | null; provider_ids: Record<string, string> | null }[];
@@ -114,7 +114,7 @@ export const partOf = (state: LeagueState): PlayWindow | null => ((StateLogic.ga
 async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promise<SeasonRows> {
   const [{ rows }, { rows: cast }, { rows: slated }] = await Promise.all([
     pool.query(
-      `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.teams, f.lines, f.people, f.shape, f.called,
+      `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.final_at, f.teams, f.lines, f.people, f.shape, f.called,
               (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at, ${o.plays ? "sp.plays" : "NULL::jsonb AS plays"}
          FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
          ${o.plays ? "LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id" : ""}
@@ -146,8 +146,10 @@ export async function leagueGames(state: LeagueState, o: { mark?: number | null;
  * leagueGames' working out, from a season's rows. Step 1.1, part 3 (docs/PLAN-sports-ready.md): `live`, the lines so far of games
  * being played (live-lines.ts, by `provider|league|event`), each counted with its episode as a final's lines are, the episode early
  * (`out.live`), and the game itself still being played for the grader (no question settles on it, no matchup is decided by it).
+ * `at` (lane 6 part 58, ms): every game as it stood then (live-lines.ts rowAt): one that starts later still to play, one being played
+ * then its cut (`live`, a final's too), or nothing of it when it can't be cut.
  */
-function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame> } = {}): LeagueGames | undefined {
+export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame>; at?: number } = {}): LeagueGames | undefined {
   const { rows, cast, slated } = data;
   if (!rows.length) return undefined;
   // Docs/PLAN-make-a-game.md step 1: a game on part of a game scores its one game's part (its plays inside it), decided the moment
@@ -232,10 +234,14 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       continue;
     }
     const early = Number(r.episode) < (lastOf.get(`${r.provider}|${r.league}|${r.event_id}`) ?? 0);
-    const was = early && statusOf(r, now) === "final" ? "in" : statusOf(r, now);
+    const stood = early && statusOf(r, now) === "final" ? "in" : statusOf(r, now);
+    // At a viewer's moment (`at`): a game after it is still to play; one being played then is on, its score its cut's or none.
+    const told = o.at === undefined || stood === "off" ? "whole" : rowAt(r, o.at);
+    const over = told === "cut" && !!o.live?.get(keyOf(r))?.final;
+    const was = told === "pre" ? "pre" : told === "cut" && !over && stood === "final" ? "in" : stood;
     // Step 1.1, part 3: a game being played, its lines so far (never a race weekend's earlier session: it's scored on its last). The
     // live feed has it on even when its row, refreshed hourly, still says it's to start.
-    const live = (was === "in" || was === "pre") && !early ? o.live?.get(keyOf(r)) : undefined;
+    const live = (was === "in" || was === "pre") && told !== "pre" && !early ? o.live?.get(keyOf(r)) : undefined;
     const status = live ? "in" : was;
     if (status !== "final" && status !== "off") open.add(n);
     if (status !== "final") {
@@ -244,7 +250,7 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       // Lane 6 part 18: a game being played, its score and the periods it has finished as the live feed has them (Squares pays at a
       // quarter's end while it's on: TeamSport.periodScores, finished periods only), never the row's hourly score.
       const now = live && !live.kind ? { sides: live.sides.map((x) => ({ id: x.id, score: x.score })), ...(live.periods?.length ? { periods: live.periods } : {}) } : null;
-      setGame(n, event, { status, sides: status === "pre" ? teams.map((id) => ({ id, score: 0 })) : (now?.sides ?? known), ...(now?.periods ? { periods: now.periods } : {}), lines: {}, teams: {}, ...called });
+      setGame(n, event, { status, sides: status === "pre" || (told === "cut" && !now) ? teams.map((id) => ({ id, score: 0 })) : (now?.sides ?? known), ...(now?.periods ? { periods: now.periods } : {}), lines: {}, teams: {}, ...called });
       if (!live) continue;
       out.live.add(n);
     }
@@ -549,7 +555,8 @@ const readingRows = new Map<string, Promise<SeasonRows>>();
  * Step 1.1, part 3 (docs/PLAN-sports-ready.md): `live`, the games being played counted too, their lines so far (live-lines.ts), as
  * a week in progress. Only for a read whose viewer the season shows everything to (season-games.ts decides): never a write
  * (withLeagueLock), a seat at its own pace or behind, or anyone hiding sports scores. With `at` (lane 6 part 43, ms), each as it
- * stood then (live-lines.ts: a viewer behind live on their own clock, at their moment; season-games.ts decides who may ask).
+ * stood then, a game over since cut there too (lane 6 part 58; live-lines.ts: a viewer behind live on their own clock, at their
+ * moment; season-games.ts decides who may ask).
  */
 export async function stampStats(state: LeagueState, o: { live?: boolean; at?: number } = {}): Promise<LeagueState> {
   if (!StateLogic.StatsLogic.reads(state)) return state;
@@ -590,13 +597,14 @@ export async function stampStats(state: LeagueState, o: { live?: boolean; at?: n
       console.error("[sports] live lines:", e);
       return null;
     });
-    if (live) {
-      const liveKey = `${key}|${live.version}`;
+    if (live || o.at !== undefined) {
+      // At a moment, each game as it stood then, the ones over since too (gamesFrom's `at`), with or without a game on.
+      const liveKey = o.at === undefined ? `${key}|${live!.version}` : `${print.rows}|${cast}${partKey}|${live?.version ?? ""}@${o.at}`;
       // A read at a moment (`at`) kept apart from the live one, so neither puts the other out.
       const lid = o.at === undefined ? id : `${id}|at`;
       let lhit = liveStamps.get(lid);
       if (!lhit || lhit.key !== liveKey) {
-        const g = gamesFrom(state, data, { live: live.games });
+        const g = gamesFrom(state, data, { ...(live ? { live: live.games } : {}), ...(o.at === undefined ? {} : { at: o.at }) });
         if (g) {
           lhit = { key: liveKey, stamp: stampOf(g) };
           liveStamps.delete(lid);

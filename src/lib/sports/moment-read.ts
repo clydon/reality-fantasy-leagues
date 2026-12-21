@@ -29,6 +29,45 @@ export function momentMarkOf(f: MomentFacts): number | null | undefined {
   return Math.max(f.mark, f.episode);
 }
 
+/** A game started longer than this before a moment was over by it (live-lines.ts asks no game later than this either). */
+export const OVER_BY_MS = 8 * 3_600_000;
+
+/**
+ * How a game kept or being played is told in a read at `at`, a viewer's moment behind live (lane 6 part 58: only games being played
+ * were cut, so the moment a game was final live, someone at its 2nd quarter read its whole box score in their week, and one played
+ * after their moment too). "pre": it starts after the moment, so it's still to play there. "whole": over by then (kept final before
+ * the moment, `finalAt`: when the server saw it final, never before its end; or begun too long before). "cut": it was being played, or
+ * may have been, so it's told only as its plays stood then (final.ts gameAt), and nothing of it without them. The watched game itself
+ * is cut the same way: its last play reached, it is the final.
+ */
+export function toldAt(g: { startsAt: number | null; finalAt: number | null }, at: number): "pre" | "whole" | "cut" {
+  if (g.startsAt !== null && g.startsAt > at + 5 * 60_000) return "pre";
+  if (g.finalAt !== null && g.finalAt <= at) return "whole";
+  if (g.startsAt !== null && g.startsAt < at - OVER_BY_MS) return "whole";
+  return "cut";
+}
+
+/** A game's view as the read above needs it: a team game, a categories game, the weeks it counts. */
+export interface ReadView {
+  categories?: unknown;
+  you?: { team: unknown[]; weeks: { episode: number }[] } | null;
+  early?: number | null;
+  matchups?: { last: { episode: number } | null } | null;
+}
+
+/** Whether a game is read again at your moment behind live on one of its games: a categories game (lane 6 part 43), and a team game
+ *  (a lineup, best ball, a draft: lane 6 part 58), whose points are the server's to count. A game of picks, squares and a bank read
+ *  their moment on the phone. */
+export const readsAtMoment = (v: ReadView): boolean => !!v.categories || !!v.you?.team.length;
+
+/** A read at your moment, or null while it isn't one: not in yet, or, a team game's, one that doesn't count the week you're watching (a
+ *  viewer who may not read it there gets the game at their mark: momentMarkOf), so it still waits rather than say last week's. */
+export function viewAtMoment<V extends ReadView>(v: V | undefined, episode: number | null): V | null {
+  if (!v) return null;
+  if (v.categories) return v;
+  return episode !== null && (v.early === episode || v.matchups?.last?.episode === episode || !!v.you?.weeks.some((w) => w.episode === episode)) ? v : null;
+}
+
 /** The moment (ms) of the last play you've reached at `m` on your own clock (the final's correction aside), else the game's start:
  *  what a read at your moment asks for (lane 6 part 43), so it moves only as a play reaches you. Null with neither. */
 export function reachedAt(plays: Pick<Play, "at" | "final">[], m: number, start: number | null): number | null {

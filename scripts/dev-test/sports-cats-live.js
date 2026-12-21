@@ -14,7 +14,12 @@
 //   - the two teams real WNBA ones (names, abbreviations, colours, ESPN's logos), for the matchup's header; on a baseball league
 //     (sports-cats-world.js --games=roto: MLB's, on baseball/mlb, which no local show holds) two MLB teams, the 5th inning;
 //   - with --pre (lane 6 part 41, the watch along's empty court): the game not begun, its start in two hours (its summary its header
-//     and ESPN's predictor, as a game's is before its start).
+//     and ESPN's predictor, as a game's is before its start);
+//   - football with --over (lane 6 part 58, a lineup's head to head behind live on a game over live): the whole recording, begun 5
+//     hours ago and final an hour and three quarters ago, kept through the finals job (finals.ts saveFinals); with --later, another of
+//     the week's games (the bench's own, no plays) played since: begun 20 minutes after the final and final now, its people's lines
+//     last week's (--later: the next one with the most of the first two people's teams; --later=<team>: that team's). A viewer behind
+//     on the first must not be told the second (sports-at-read.js reads both).
 // world.json gets the stand-in's header (x-gys-sports), `events.live` and the game's `event`, for sports-types-shots.js:
 //
 //   BASE=http://localhost:3028 node scripts/dev-test/sports-cats-world.js up --games=h2h --link=basketball/wnba [--shown=ann]
@@ -28,6 +33,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
+const path = require("path");
 const { Pool } = require("pg");
 const fakeEspn = require("./fake-espn");
 
@@ -36,6 +42,10 @@ const WORLD = arg("world", ".ui-atlas/sports-cats/world.json");
 const KEY = arg("game", "h2h");
 const EVENT = "975001";
 const PRE = process.argv.includes("--pre");
+const OVER = process.argv.includes("--over");
+const LATER = process.argv.includes("--later") || !!arg("later", "");
+/** With --over: the final's moment. */
+const ENDED = Date.now() - 105 * 60_000;
 const KINDS = {
   basketball: {
     word: "WNBA",
@@ -92,7 +102,8 @@ async function up() {
   const next = rows[0];
   if (!next) throw new Error("Every week is played: bring the world up with --completed below its --events");
   const kind = KINDS[league.split("/")[0]] ?? KINDS.basketball;
-  const kick = new Date(Date.now() + (PRE ? 2 * 60 : -40) * 60_000);
+  if (OVER && kind !== KINDS.football) throw new Error("--over is football's (sports-cats-world.js --games=season)");
+  const kick = new Date(Date.now() + (PRE ? 2 * 60 : OVER ? -5 * 60 : -40) * 60_000);
   const [away, home] = kind.teams;
   // Basketball on: the season's castaways are the game's athletes (an espn id each, alternately on each side), the plays theirs.
   let plays = null;
@@ -179,7 +190,7 @@ async function up() {
     const rec = JSON.parse(fs.readFileSync("tests/fixtures/espn/nfl-401873105.json", "utf8"));
     const recSide = Object.fromEntries(rec.header.competitions[0].competitors.map((c) => [c.team.id, c.homeAway === "home" ? home.id : away.id]));
     const cut = rec.drives.previous.findIndex((d) => d.plays.some((p) => p.period.number === 3 && p.clock.displayValue === "5:16"));
-    const kept = rec.drives.previous.slice(0, cut + 1);
+    const kept = OVER ? rec.drives.previous : rec.drives.previous.slice(0, cut + 1);
     const { rows: cast } = await db.query("SELECT id, name, role, tribe_name, jersey, provider_ids->>'zt-gb' AS gb FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [g.seasonId]);
     const { rows: st } = await db.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId]);
     const owner = new Map((st[0]?.state?.castaways ?? []).map((c) => [c.id, c.ownerIds?.[0] ?? null]));
@@ -246,7 +257,7 @@ async function up() {
     const t0 = Date.parse(all[0].wallclock);
     const t1 = Date.parse(all[all.length - 1].wallclock);
     const from = kick.getTime();
-    const to = Date.now() - 60_000;
+    const to = OVER ? ENDED : Date.now() - 60_000;
     const team = (x) => (x?.team?.id ? { ...x, team: { ...x.team, id: recSide[x.team.id] ?? x.team.id } } : x);
     drives = kept.map((d) => ({
       ...d,
@@ -259,7 +270,7 @@ async function up() {
   const espn = await fakeEspn.start({
     teams: kind.teams.map((t) => ({ ...t, league, logo: kind.logo(t.abbreviation), roster: [] })),
     leagues: [{ league, name: kind.word, short: kind.word }],
-    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "in", score, clock: plays && kind === KINDS.baseball ? { period: 5, display: "", detail: "Middle 5th" } : kind.clock, ...(plays ? { plays, box } : {}), ...(drives ? { drives, box } : {}) }],
+    events: [PRE ? { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: "pre", predictor: { home: 54.2, away: 45.8 } } : { league, id: EVENT, at: kick.toISOString(), home: home.id, away: away.id, state: OVER ? "post" : "in", score, clock: OVER ? { period: 4, display: "0:00" } : plays && kind === KINDS.baseball ? { period: 5, display: "", detail: "Middle 5th" } : kind.clock, ...(plays ? { plays, box } : {}), ...(drives ? { drives, box } : {}) }],
   });
   const teams = [{ id: home.id, name: home.name, home: true }, { id: away.id, name: away.name, home: false }];
   await db.query("UPDATE season_events SET provider = 'espn', league = $3, event_id = $4, starts_at = $5, name = $6, teams = $7 WHERE season_id = $1 AND episode = $2 AND event_id = $8", [g.seasonId, next.episode, league, EVENT, kick, `${away.short} at ${home.short}`, JSON.stringify(teams), next.event_id]);
@@ -268,13 +279,43 @@ async function up() {
      ON CONFLICT (provider, league, event_id) DO UPDATE SET starts_at = EXCLUDED.starts_at, state = EXCLUDED.state, final = false, teams = EXCLUDED.teams, updated_at = now()`,
     [league, EVENT, `${away.name} at ${home.name}`, kick, JSON.stringify(teams.map((t) => (PRE ? t : { ...t, score: t.home ? score[0] : score[1] }))), PRE ? "pre" : "in"]
   );
+  if (OVER) {
+    // The final, kept as the hourly job keeps one (its box score's lines, its people).
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+    await db.query("UPDATE sports_events SET state = 'post', final = true, final_at = $3, lines = NULL WHERE provider = 'espn' AND league = $1 AND event_id = $2", [league, EVENT, new Date(ENDED)]);
+    const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
+    const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
+    const r = await saveFinals({ providers: sportsProviders({ base: espn.url }), only: [{ provider: "espn", league, event: EVENT }], db });
+    if (!r.saved) throw new Error(`The final wasn't kept: ${r.errors.join("; ")}`);
+  }
+  if (LATER) {
+    // The week's next game (the bench's, no plays): begun 20 minutes after the first's final, final now, last week's lines for its people.
+    const { rows: ev } = await db.query("SELECT event_id, starts_at, teams FROM season_events WHERE season_id = $1 AND episode = $2 AND event_id <> $3 ORDER BY starts_at, event_id", [g.seasonId, next.episode, EVENT]);
+    const { rows: ls } = await db.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId]);
+    const two = ls[0].state.players.slice(0, 2).map((p) => p.id);
+    const theirs = new Set((ls[0].state.castaways ?? []).filter((c) => two.includes((c.ownerIds ?? [])[0])).map((c) => c.id));
+    const { rows: where } = await db.query("SELECT tribe_name, provider_ids->>'zt-gb' AS gb FROM season_cast WHERE season_id = $1", [g.seasonId]);
+    const has = (e) => where.filter((r) => theirs.has(r.gb) && e.teams.some((t) => t.name === r.tribe_name)).length;
+    const named = arg("later", "");
+    const x = (named && ev.find((e) => e.teams.some((t) => t.name === named))) || [...ev].sort((a, b) => has(b) - has(a))[0];
+    const sides = x.teams.map((t) => t.name);
+    const { rows: was } = await db.query("SELECT f.lines, f.people FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id WHERE e.season_id = $1 AND e.episode = $2", [g.seasonId, next.episode - 1]);
+    const { rows: on } = await db.query("SELECT provider_ids->>'zt-gb' AS gb FROM season_cast WHERE season_id = $1 AND tribe_name = ANY($2::text[])", [g.seasonId, sides]);
+    const ids = new Set(on.map((r) => r.gb));
+    const pick = (k) => Object.fromEntries(was.flatMap((r) => Object.entries(r[k] ?? {})).filter(([id]) => ids.has(id)));
+    const start = new Date(ENDED + 20 * 60_000);
+    await db.query("UPDATE season_events SET starts_at = $3 WHERE season_id = $1 AND event_id = $2", [g.seasonId, x.event_id, start]);
+    await db.query("UPDATE sports_events SET starts_at = $2, state = 'post', final = true, final_at = now(), lines_at = now(), lines = $3, people = $4 WHERE provider = 'zt-gb' AND event_id = $1", [x.event_id, start, pick("lines"), pick("people")]);
+    g.later = { event_id: x.event_id, starts_at: x.starts_at };
+    console.log(`The week's later game ${sides.join(" v ")} (${x.event_id}): final, ${Object.keys(pick("lines")).length} lines.`);
+  }
   g.event = EVENT;
   g.was = { episode: next.episode, provider: next.provider, league: next.league, event_id: next.event_id, starts_at: next.starts_at, name: next.name };
   w.events = { ...(w.events ?? {}), live: EVENT };
   w.headers = { ...(w.headers ?? {}), "x-gys-sports": espn.url };
   fs.writeFileSync(WORLD, JSON.stringify(w, null, 2));
   await db.end();
-  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : kind.when}${plays ? `, ${plays.length} plays` : ""}${drives ? `, ${drives.length} drives` : ""}, on ${espn.url}. Ctrl+C ends the stand-in.`);
+  console.log(`Up (${WORLD}): week ${next.episode} of ${KEY} is ${away.short} at ${home.short} (${league} ${EVENT}), ${PRE ? "starting in two hours" : OVER ? "final" : kind.when}${plays ? `, ${plays.length} plays` : ""}${drives ? `, ${drives.length} drives` : ""}, on ${espn.url}. Ctrl+C ends the stand-in.`);
 }
 
 async function down() {
@@ -286,6 +327,11 @@ async function down() {
     await db.query("UPDATE season_events SET provider = $3, league = $4, event_id = $5, starts_at = $6, name = $7, teams = NULL WHERE season_id = $1 AND episode = $2 AND event_id = $8", [g.seasonId, v.episode, v.provider, v.league, v.event_id, v.starts_at, v.name, EVENT]);
     delete g.was;
     delete g.event;
+  }
+  if (g?.later) {
+    await db.query("UPDATE season_events SET starts_at = $3 WHERE season_id = $1 AND event_id = $2", [g.seasonId, g.later.event_id, g.later.starts_at]);
+    await db.query("UPDATE sports_events SET starts_at = $2, state = 'pre', final = false, final_at = NULL, lines_at = NULL, lines = NULL, people = NULL WHERE provider = 'zt-gb' AND event_id = $1", [g.later.event_id, g.later.starts_at]);
+    delete g.later;
   }
   for (const [id, tribe] of Object.entries(g?.tribes ?? {})) await db.query("UPDATE season_cast SET provider_ids = provider_ids - 'espn', tribe_name = $2, jersey = $3 WHERE id = $1", [id, tribe, g.jerseys?.[id] ?? null]);
   if (g) delete g.tribes;
