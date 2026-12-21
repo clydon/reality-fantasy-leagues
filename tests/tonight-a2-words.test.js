@@ -1,0 +1,129 @@
+// Tonight A 2.0's words (src/new/show/tonight/words.ts; docs/design-round/tonight-a2/spec.md): what a season strip's box says (nobody
+// out, one, two side by side, three or more as a count, the finale's winner, a standout when nobody left), a standout's moment in short
+// (fix 3: the box is two lines at most), the couch in words under the strip, and the answer at the top. Made-up values, no database.
+// Run with `npm test`.
+process.env.TZ = "America/New_York"; // the answer's days and hours, as the show's Eastern airings read
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until } = jiti("../src/new/show/tonight/words.ts");
+
+const first = (n) => n.split(" ")[0];
+const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
+
+test("a box with nobody out says the standout and their moment, or that nobody left", () => {
+  const s = stripBox(5, [], "", { name: "Moe Ali", moment: "Received praise", momentLong: "Received praise from a charter guest" }, first);
+  assert.equal(s.kind, "standout");
+  assert.equal(s.name, "Moe");
+  assert.equal(s.moment, "Received praise");
+  assert.match(s.label, /nobody left; Moe Ali stood out, Received praise from a charter guest/);
+  const q = stripBox(6, [], "", null, first);
+  assert.deepEqual(q, { kind: "quiet", label: "Episode 6: nobody left" });
+});
+
+test("a box with one out names them; two sit side by side in the episode's own order", () => {
+  const one = stripBox(3, [out("Brady Booker", 18)], "", null, first);
+  assert.equal(one.kind, "out");
+  assert.equal(one.plate, "Brady");
+  assert.equal(one.outs.length, 1);
+  // A shared vote: the reads' places put Kilby first, the episode's words say "Kristin and Kilby", and every screen says it that way.
+  const words = "Kristin and Kilby out. Kristin Flickinger was blindsided, then Danny Kilby";
+  const two = stripBox(8, [out("Danny Kilby", 12), out("Kristin Flickinger", 11)], words, null, (n) => (n === "Danny Kilby" ? "Kilby" : first(n)));
+  assert.equal(two.plate, "Kristin & Kilby");
+  assert.deepEqual(two.outs.map((o) => o.name), ["Kristin Flickinger", "Danny Kilby"]);
+});
+
+test("three or more out on one night: a count, no names on the plate; someone not knocked out isn't counted", () => {
+  const many = stripBox(10, [out("Ben A", 9, "Murdered"), out("Joe B", 8, "Banished"), out("Kim C", 7, "Banished"), { id: "x", name: "Ann D", place: null, knocked: false }], "", null, first);
+  assert.equal(many.kind, "out");
+  assert.equal(many.outs.length, 3);
+  assert.equal(many.plate, null);
+  assert.match(many.label, /Ben A, Murdered; Joe B, Banished; Kim C, Banished/);
+});
+
+test("the finale's box is the winner's, whoever else left that night", () => {
+  const f = stripBox(13, [out("Ori Jean Charles", 2), { id: "s", name: "Sharonda Cox", place: 1, knocked: false }], "", null, first);
+  assert.equal(f.kind, "winner");
+  assert.equal(f.winner.name, "Sharonda Cox");
+});
+
+test("mentionOrder: the episode's words first, then by place (latest out first)", () => {
+  const list = [out("A One", 5), out("B Two", 6), out("C Three", 4)];
+  assert.deepEqual(mentionOrder(list, "C Three went home").map((o) => o.name), ["C Three", "B Two", "A One"]);
+});
+
+test("a moment's short form: the rulebook's own short name, else the label up to its first preposition, three words at most", () => {
+  assert.equal(shortMoment("Accompanied charter guests on an excursion", "Excursion"), "Excursion");
+  assert.equal(shortMoment("Received praise from a charter guest"), "Received praise");
+  assert.equal(shortMoment("Accompanied charter guests on an excursion"), "Accompanied charter guests");
+  assert.equal(shortMoment("Was promoted or appointed to a leadership role"), "Was promoted");
+  assert.equal(shortMoment("Fired a deckhand"), "Fired a deckhand");
+  assert.equal(shortMoment("Cried"), "Cried");
+});
+
+test("a box's moment line keeps whole words that fit one line, never an ellipsis (fix 3: Below Deck's boxes)", () => {
+  assert.equal(boxMoment("Received praise"), "Received praise");
+  assert.equal(boxMoment("Accompanied charter"), "Accompanied");
+  assert.equal(boxMoment("Fired a deckhand"), "Fired a deckhand");
+  assert.equal(boxMoment("Went on a date"), "Went on a date");
+  assert.equal(boxMoment("Hooked up with a guest"), "Hooked up");
+  assert.equal(boxMoment("Extraordinarily"), "Extraordinarily");
+  const s = stripBox(4, [], "", { name: "Kerry Titheradge", moment: "Accompanied charter", momentLong: "Accompanied charter guests on an excursion" }, first);
+  assert.equal(s.moment, "Accompanied");
+  assert.match(s.label, /Accompanied charter guests on an excursion/);
+});
+
+test("the couch in words: one sentence for those with you, a line for each elsewhere, behind first, then who isn't sharing", () => {
+  const w = couchWords(
+    [
+      { id: "r", name: "Riley Q", seen: 8 },
+      { id: "j", name: "Jordan Q", seen: 8 },
+      { id: "c", name: "Casey Q", seen: 8 },
+      { id: "s", name: "Sam Q", seen: 6 },
+      { id: "a", name: "Ada Q", seen: 9 },
+    ],
+    8,
+    { quiet: 2 }
+  );
+  assert.equal(w.together, "Riley, Jordan and Casey are with you on 8");
+  assert.deepEqual(w.elsewhere.map((p) => `${p.name} · ${p.line}`), ["Sam · Ep 6 · 2 behind", "Ada · Ep 9 · 1 ahead"]);
+  assert.equal(w.quiet, "2 not sharing");
+});
+
+test("the couch in words: several on one other episode share its line (Sam's view, four ahead on 8)", () => {
+  const w = couchWords(["Alex", "Riley", "Jordan", "Casey"].map((n) => ({ id: n, name: n, seen: 8 })), 6);
+  assert.equal(w.together, null);
+  assert.deepEqual(w.elsewhere, [{ ids: ["Alex", "Riley", "Jordan", "Casey"], name: "Alex, Riley, Jordan and Casey", line: "Ep 8 · 2 ahead" }]);
+});
+
+test("the couch in words: one person, nobody started, the finale, nobody else", () => {
+  assert.equal(couchWords([{ id: "r", name: "Riley", seen: 3 }], 3).together, "Riley is with you on 3");
+  assert.equal(couchWords([{ id: "r", name: "Riley", seen: 0 }, { id: "j", name: "Jordan", seen: 0 }], 0).together, "Riley and Jordan haven't started either");
+  assert.equal(couchWords([{ id: "r", name: "Riley", seen: 13 }], 13, { complete: true }).together, "Riley has seen the finale too");
+  const sam = couchWords([{ id: "s", name: "Sam", seen: 0 }], 4);
+  assert.equal(sam.together, null);
+  assert.equal(sam.elsewhere[0].line, "Not started · 4 behind");
+  assert.deepEqual(couchWords([], 4), { together: null, elsewhere: [], quiet: null });
+});
+
+test("the answer: next episode and when, behind, on now, own pace, a drop, the season over", () => {
+  const now = Date.parse("2026-11-12T19:30:00-05:00");
+  const wed = Date.parse("2026-11-18T20:00:00-05:00");
+  assert.deepEqual(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now), { big: "Ep 9 · Wed 8 PM", door: "Watched Ep 8", after: "in 6 days" });
+  const tonight = Date.parse("2026-11-12T20:00:00-05:00");
+  assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: false } }, now).big, "Ep 9 tonight");
+  assert.equal(answerOf({ mark: 6, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now).big, "Ep 7 is out");
+  assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
+  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "Ep 4 is out", door: "Watched Ep 3", after: "All 8 are out" });
+  assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
+  assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "The season's over", door: "Watched all 13", after: null });
+  assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
+});
+
+test("until says time in words, never a bare clock", () => {
+  const now = 0;
+  assert.equal(until(3 * 3600_000 + 2 * 60_000, now), "in 3 hr 2 min");
+  assert.equal(until(45 * 60_000, now), "in 45 min");
+  assert.equal(until(6 * 86_400_000, now), "in 6 days");
+});

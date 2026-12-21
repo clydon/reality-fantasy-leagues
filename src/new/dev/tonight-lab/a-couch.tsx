@@ -16,10 +16,10 @@ import { EpisodeGifStrip, showLabel } from "../../show/react";
 import { EpisodeExtras } from "../../show/night";
 import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, whereWords, type Lab } from "./data";
+import { countdown, first, whereWords, type Lab } from "../../show/tonight/data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, Due, FinalsLine, GlassBar, Head, MarkDoor, Photo, RollWords, Tag, WatchRow } from "./parts";
-import { ColourShift, Draw, EASE, Enter, Rise, STEP, T, useLook } from "./motion";
+import { ArtField, Due, FinalsLine, GlassBar, Head, MarkDoor, Photo, RollWords, Tag, WatchRow } from "../../show/tonight/parts";
+import { ColourShift, Draw, EASE, Enter, Rise, STEP, T, useLook } from "../../show/tonight/motion";
 
 export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;

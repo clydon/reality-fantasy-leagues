@@ -12,7 +12,7 @@ import { m } from "@/components/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";
-import { mentionOrder, useEpisodeFocus } from "./a2-strip";
+import { mentionOrder, useEpisodeFocus } from "./strip";
 
 const DEPTH = `
 @supports (animation-timeline: view()) {

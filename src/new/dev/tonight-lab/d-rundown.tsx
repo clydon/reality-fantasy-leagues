@@ -8,8 +8,8 @@
 import type { ReactNode } from "react";
 import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, nth, tribesOf, whereWords, type Lab } from "./data";
-import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, Tag, WatchRow } from "./parts";
+import { countdown, nth, tribesOf, whereWords, type Lab } from "../../show/tonight/data";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, Tag, WatchRow } from "../../show/tonight/parts";
 import { RecapPager } from "./recap-pager";
 
 export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {

@@ -7,9 +7,9 @@
 import { ChevronRight } from "lucide-react";
 import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, first, nth, tribesOf, whereWords, winnersOf, type Lab, type LabCast } from "./data";
+import { countdown, first, nth, tribesOf, whereWords, winnersOf, type Lab, type LabCast } from "../../show/tonight/data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, CouchLine, Due, FinalsLine, GlassBar, Head, MarkDoor, Name, Photo, Tag, WatchRow } from "./parts";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, Head, MarkDoor, Name, Photo, Tag, WatchRow } from "../../show/tonight/parts";
 
 export function WallDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;

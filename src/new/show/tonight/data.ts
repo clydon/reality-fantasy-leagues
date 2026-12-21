@@ -6,6 +6,7 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
+import { shortMoment } from "./words";
 
 /** Where the season is for you: an episode to come tonight or soon (pre), just after one (after), or the whole thing seen (complete). */
 export type Stage = "pre" | "after" | "complete";
@@ -44,7 +45,7 @@ export interface Lab {
   short: Record<string, string>;
   /** A 2.0: each seen episode's standout, for a show (or a week) with nobody leaving: who scored most by the show's own rulebook that
    *  episode, and their rarest moment in it. Never past your mark. */
-  standouts: Record<number, { name: string; photo: string | null; moment: string | null; points: number }>;
+  standouts: Record<number, { name: string; photo: string | null; moment: string | null; momentLong: string | null; points: number }>;
 }
 
 const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
@@ -173,10 +174,12 @@ function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> 
   );
 }
 
-/** Each seen episode's standout: the most points that episode by the show's rulebook (the stats read's events), their rarest moment. */
+/** Each seen episode's standout: the most points that episode by the show's rulebook (the stats read's events), their rarest moment
+ *  (`moment` in short, the strip's box's second line: fix 3; `momentLong` whole, for its label). */
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
+  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short)]));
   // How many had each stat each episode: the rarer, the more it says about the night.
   const seen = new Map<string, number>();
   for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);
@@ -188,7 +191,7 @@ function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
       if (!mine.length) continue;
       const points = mine.reduce((t, e) => t + (e[2] ?? 0), 0);
       const rare = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0))[0];
-      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? name.get(rare[1])! : null, points };
+      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? short.get(rare[1])! : null, momentLong: rare ? name.get(rare[1])! : null, points };
     }
     if (best) out[ep] = best;
   }

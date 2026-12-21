@@ -9,8 +9,8 @@ import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import type { GameView } from "../../data";
 import type { ShowData } from "../../screens/show-space";
-import { first, nth, type Lab } from "./data";
-import { Head, Photo } from "./parts";
+import { first, nth, type Lab } from "../../show/tonight/data";
+import { Head, Photo } from "../../show/tonight/parts";
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 

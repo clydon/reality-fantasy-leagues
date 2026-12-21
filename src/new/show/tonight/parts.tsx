@@ -48,26 +48,34 @@ export function ArtField({ show, className = "", wash = "default", children, pos
   );
 }
 
-/** Back to Home and the show's menu, on dark glass over the art (the show bar's own). */
-export function GlassBar({ right, title }: { right?: ReactNode; title?: string }) {
+/** Back to Home and the show's menu, on dark glass over the art (the show bar's own). `back` and `menu` are the real bar's (Tonight:
+ *  the Tune in's way back and the show's gear and ⋯ menu, show-space.tsx); without them, the lab's stand-ins. */
+export function GlassBar({ right, title, back, menu }: { right?: ReactNode; title?: string; back?: { label: string; onClick: () => void }; menu?: ReactNode }) {
   const nav = useNav();
   return (
-    <div className="flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
-      <button type="button" onClick={() => nav.back(paths.home)} className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
+    <div className="relative z-10 flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
+      <button type="button" onClick={back?.onClick ?? (() => nav.back(paths.home))} className="nd-press flex h-11 flex-none items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
         <ChevronLeft className="size-5" aria-hidden />
-        Home
+        {back?.label ?? "Home"}
       </button>
       {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
       {title && <b className="min-w-0 flex-1 truncate text-center type-row font-semibold text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{title}</b>}
-      <span className={`${title ? "" : "ml-auto "}flex items-center gap-1`}>
+      <span className={`${title ? "" : "ml-auto "}flex min-w-0 items-center gap-1`}>
         {right}
-        {/* The show bar's settings and menu, drawn here (the lab opens neither: the real bar's ShowMenu would). */}
-        <button type="button" aria-label="Show settings" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
-          <Settings className="size-[18px]" aria-hidden />
-        </button>
-        <button type="button" aria-label="Show menu" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
-          <Ellipsis className="size-5" aria-hidden />
-        </button>
+        {menu ? (
+          // The real bar's gear and ⋯ (their sheets open in portals, so only the two buttons take the glass).
+          <span className="flex items-center [&>span]:gap-1 [&>span>button]:bg-[rgba(16,14,21,.45)] [&>span>button]:backdrop-blur-sm [&>button]:bg-[rgba(16,14,21,.45)] [&>button]:backdrop-blur-sm">{menu}</span>
+        ) : (
+          <>
+            {/* The show bar's settings and menu, drawn here (the lab opens neither: the real bar's ShowMenu would). */}
+            <button type="button" aria-label="Show settings" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
+              <Settings className="size-[18px]" aria-hidden />
+            </button>
+            <button type="button" aria-label="Show menu" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
+              <Ellipsis className="size-5" aria-hidden />
+            </button>
+          </>
+        )}
       </span>
     </div>
   );
@@ -126,10 +134,10 @@ export function OutPlate({ c, onOpen, big, narrow }: { c: NonNullable<Lab["last"
 }
 
 /** Watch along before airtime: a quiet row (the yellow is the strip's; Watch along takes it only while the episode's on). */
-export function WatchRow({ n, sub }: { n: number; sub: string }) {
+export function WatchRow({ n, sub, onClick }: { n: number; sub: string; onClick?: () => void }) {
   const openWatch = useOpenWatch();
   return (
-    <button type="button" onClick={() => openWatch(n)} className="nd-press flex min-h-[56px] w-full items-center gap-3 text-left">
+    <button type="button" data-watch-row={n} onClick={onClick ?? (() => openWatch(n))} className="nd-press flex min-h-[56px] w-full items-center gap-3 text-left">
       <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
         <Tv className="size-5" aria-hidden />
       </span>

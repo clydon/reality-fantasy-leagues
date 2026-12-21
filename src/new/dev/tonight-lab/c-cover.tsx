@@ -6,11 +6,11 @@
 // the rest of the episode in a line or two, the season as one ribbon of faces in the order they went.
 import { useNow } from "../../ui/bars";
 import type { ShowData } from "../../screens/show-space";
-import { countdown, nth, whereWords, type Lab, type LabCast } from "./data";
+import { countdown, nth, whereWords, type Lab, type LabCast } from "../../show/tonight/data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, RollWords, Tag, WatchRow } from "./parts";
+import { ArtField, CouchLine, Due, FinalsLine, GlassBar, MarkDoor, Photo, RollWords, Tag, WatchRow } from "../../show/tonight/parts";
 import { m } from "@/components/motion";
-import { AMBIENT, ColourShift, Draw, EASE, Enter, Rise, STEP, T, Ticker, useLook } from "./motion";
+import { AMBIENT, ColourShift, Draw, EASE, Enter, Rise, STEP, T, Ticker, useLook } from "../../show/tonight/motion";
 
 // The cover's one line of display type: past the scale's 48px title on purpose (a proposal; were it chosen, it becomes a named step).
 const COVER = { fontSize: 76, lineHeight: 0.84 } as const;

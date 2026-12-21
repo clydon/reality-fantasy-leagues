@@ -65,6 +65,9 @@ export interface StatDef {
   /** An amount the rulebook asks for as a number with no test of its own (a gratuity share, a judge's score): counted and ranked
    *  as an amount, never as moments. */
   amount?: true;
+  /** Its name in two or three words, where the rulebook has one apart from its full name (a stats column's head; Tonight's season
+   *  strip says a standout's moment in it). */
+  short?: string;
 }
 
 export interface CastStat {
@@ -208,7 +211,8 @@ function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
       const amount = !!m.ask && (m.ask.type === "integer" || m.ask.type === "number") && !m.ask.when;
       // A number that needn't be whole (rulebook-moments.js: innings pitched, a judge's score) is an amount; an integer is a count.
       const measured = !!m.ask && m.ask.type === "number" && !m.ask.when;
-      add({ key: book.aliases?.events?.[m.id] ?? m.id, name: m.label, unit: amount ? "" : "times", ...(measured ? { amount: true as const } : {}) });
+      const short = m.short?.trim() && m.short.trim() !== m.label ? { short: m.short.trim() } : {};
+      add({ key: book.aliases?.events?.[m.id] ?? m.id, name: m.label, unit: amount ? "" : "times", ...(measured ? { amount: true as const } : {}), ...short });
     }
   }
   for (const e of format.events) if (!e.implied) add({ key: e.id, name: e.label, unit: "times" });

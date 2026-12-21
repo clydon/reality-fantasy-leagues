@@ -17,6 +17,7 @@ import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { first, type Lab } from "./data";
 import { ColourShift, Draw, EASE, STEP, T, useLook } from "./motion";
+import { mentionOrder as byMention, stripBox } from "./words";
 
 /** A box's width and the gap after it: one step along the rail. */
 const BOX = 96;
@@ -37,9 +38,10 @@ const FocusContext = createContext<Focus>({ at: null, by: null, set: () => {} })
 export const useEpisodeFocus = () => useContext(FocusContext);
 
 export function EpisodeFocus({ start, children }: { start: number | null; children: ReactNode }) {
-  const [state, setState] = useState<{ at: number | null; by: Focus["by"] }>({ at: start, by: null });
+  const [state, setState] = useState<{ at: number | null; by: Focus["by"] }>({ at: null, by: null });
   const set = useCallback((n: number, by: "strip" | "pager") => setState((s) => (s.at === n && s.by === by ? s : { at: n, by })), []);
-  const value = useMemo(() => ({ ...state, set }), [state, set]);
+  // Until the strip or the pager moves it, your last episode (the real Tonight's frame mounts before it's known).
+  const value = useMemo(() => ({ at: state.at ?? start, by: state.by, set }), [state, start, set]);
   return <FocusContext.Provider value={value}>{children}</FocusContext.Provider>;
 }
 
@@ -164,7 +166,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
 /** One episode's box. */
 function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string } | null; onOpen?: () => void }) {
   const ring = focused ? "shadow-[0_0_0_2px_#fff]" : "";
-  const base = `relative block h-[120px] w-full overflow-hidden rounded-[2px] ${ring}`;
+  // A short phone (390x667: fix 1) keeps the strip, the couch, Due and the one action in its first view: the boxes shorten.
+  const base = `relative block h-[120px] w-full overflow-hidden rounded-[2px] [@media(max-height:700px)]:h-[96px] ${ring}`;
   if (kind === "ahead") return <span aria-label={`Episode ${n}, not seen yet`} role="img" className={`${base} bg-white/[.04] outline-1 -outline-offset-1 outline-white/15`} />;
   if (kind === "next")
     return (
@@ -174,14 +177,13 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
         <small className="mt-1 type-num text-num-row text-white/85">{next?.small}</small>
       </span>
     );
-  const outs = mentionOrder((e?.out ?? []).filter((o) => o.knocked), e);
-  const winner = (e?.out ?? []).find((o) => o.place === 1) ?? null;
   const name = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
+  const box = stripBox(n, e?.out ?? [], epWords(e), lab.standouts[n] ?? null, (who) => name({ name: who }));
+  const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
+  const label = box.label;
   let body: ReactNode;
-  let label: string;
-  if (winner) {
+  if (box.kind === "winner") {
     // The finale: the crowning is the final order's, just below (one winner's portrait a view: the blind review); the box says so.
-    label = `Episode ${n}: the finale, ${winner.name} won`;
     body = (
       <span className="absolute inset-0 grid place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
         <Crown className="mx-auto size-6 text-good" aria-hidden />
@@ -190,8 +192,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
         <Foot tone="win" />
       </span>
     );
-  } else if (outs.length) {
-    label = `Episode ${n}: ${outs.map((o) => `${o.name}, ${o.method ?? "out"}`).join("; ")}`;
+  } else if (box.kind === "out") {
     body = outs.length <= 2 ? (
       <>
         <span className={`absolute inset-0 grid ${outs.length === 2 ? "grid-cols-2 gap-px" : ""}`}>
@@ -202,7 +203,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
           ))}
         </span>
         <Draw className="absolute inset-x-0 bottom-0 h-[3px] bg-live" delay={newsAt + 0.3} play={news} />
-        <Plate>{outs.length === 2 ? `${name(outs[0])} & ${name(outs[1])}` : name(outs[0])}</Plate>
+        <Plate>{box.plate}</Plate>
       </>
     ) : (
       // Three or more on one night (a Traitors finale's banishments): the count leads, over their faces, which stay faces.
@@ -219,17 +220,17 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
       </>
     );
   } else {
-    // Nobody left (Below Deck, a quiet week): the episode's standout, in colour, with their moment (the user: never a blank box).
+    // Nobody left (Below Deck, a quiet week): the episode's standout, in colour, with their moment in short (the user: never a blank
+    // box; fix 3: two lines at most, the name and the moment's short form).
     const s = lab.standouts[n];
-    label = s ? `Episode ${n}: nobody left; ${s.name} stood out${s.moment ? `, ${s.moment}` : ""}` : `Episode ${n}: nobody left`;
-    body = s ? (
+    body = s && box.kind === "standout" ? (
       <>
         {s.photo && (
           // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
           <img src={s.photo} alt="" className="absolute inset-0 size-full object-cover object-top" />
         )}
         <Foot tone="quiet" />
-        <Plate sub={s.moment}>{name(s)}</Plate>
+        <Plate sub={box.moment}>{box.name}</Plate>
       </>
     ) : (
       <span className="absolute inset-0 grid place-items-center bg-white/[.10] px-2 text-center text-badge text-white/80">Nobody left</span>
@@ -245,13 +246,11 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
  *  viewer says them the same way (a shared vote's places can differ between reads); anyone unnamed after, by place. */
 export function mentionOrder<T extends { name: string; place?: number | null }>(outs: T[], e: EpisodeRow | null): T[] {
-  const words = `${e?.headline ?? ""} ${e?.summary ?? ""}`;
-  const at = (c: T) => {
-    const hits = c.name.split(" ").map((w) => words.indexOf(w)).filter((i) => i >= 0);
-    return hits.length ? Math.min(...hits) : Infinity;
-  };
-  return outs.slice().sort((a, b) => at(a) - at(b) || (b.place ?? 0) - (a.place ?? 0));
+  return byMention(outs, epWords(e));
 }
+
+/** An episode's own words: its headline and write-up. */
+const epWords = (e: EpisodeRow | null) => `${e?.headline ?? ""} ${e?.summary ?? ""}`;
 
 const Foot = ({ tone }: { tone: "win" | "quiet" }) => <i aria-hidden className={`absolute inset-x-0 bottom-0 h-[3px] ${tone === "win" ? "bg-good" : "bg-white/50"}`} />;
 
@@ -259,9 +258,9 @@ const Foot = ({ tone }: { tone: "win" | "quiet" }) => <i aria-hidden className={
 function Plate({ children, sub }: { children: ReactNode; sub?: string | null }) {
   return (
     <span className="absolute inset-x-0 bottom-[3px] flex flex-col bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.92)_38%)] px-1.5 pb-1.5 pt-5">
-      <b className="flex items-center gap-1 text-detail font-semibold leading-tight text-white">{children}</b>
-      {/* The moment whole (the check: a clamped "Was promoted or appointed to a leadership…" read as cut). */}
-      {sub && <small className="mt-0.5 text-badge leading-[1.15] text-white/85">{sub}</small>}
+      <b className="block truncate text-detail font-semibold leading-tight text-white">{children}</b>
+      {/* The moment's short form, one line (fix 3: the rulebook's short name, two or three words, so it's whole, never clamped). */}
+      {sub && <small className="mt-0.5 truncate text-badge leading-[1.15] text-white/85">{sub}</small>}
     </span>
   );
 }

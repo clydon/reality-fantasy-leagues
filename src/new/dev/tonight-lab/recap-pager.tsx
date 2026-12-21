@@ -9,9 +9,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { m } from "@/components/motion";
-import { aired, first, names, nth, type Lab } from "./data";
-import { Photo, Tag } from "./parts";
-import { EASE, STEP, T, useLook } from "./motion";
+import { aired, first, names, nth, type Lab } from "../../show/tonight/data";
+import { Photo, Tag } from "../../show/tonight/parts";
+import { EASE, STEP, T, useLook } from "../../show/tonight/motion";
 
 // The swipe's depth (the motion pass): each card's place on the rail is its own timeline (a scroll-driven view timeline, so it
 // follows the finger exactly and runs off the main thread): the card you're on is whole, the one peeking at the edge steps back
