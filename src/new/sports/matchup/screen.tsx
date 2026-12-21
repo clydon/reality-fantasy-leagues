@@ -16,6 +16,7 @@ import { joinable } from "../../couch/join-game";
 import { MatchupHero, pickPlan } from "./hero";
 import { LastPlay, MatchupStats } from "./insight";
 import { useMatchupModel } from "./model";
+import { startWord } from "@/lib/sports/make-game";
 
 // One sports game, its matchup screen (docs/design-round/matchup-spec.md; first view: matchup-first-view.md; the general redesign's
 // piece 1): every door to a game lands here. The hero (the two teams, the moment, your pick and the couch's), then by the moment (the
@@ -176,7 +177,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           <div className="mt-8 border-t border-border">
             {/* Before kickoff it's in More picks' fold (More ways to play), when that draws. */}
             {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
-            {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line="The plays and the couch's chat, from kickoff" onClick={watch} />}
+            {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${startWord(league)}`} onClick={watch} />}
             {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
           </div>
         </>
