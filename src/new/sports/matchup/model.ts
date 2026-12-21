@@ -17,7 +17,11 @@ export type Moment = "pre" | "live" | "final" | "off";
 
 export interface MatchupModel {
   ready: boolean;
+  /** ESPN has no such game. */
   missing: boolean;
+  /** The game couldn't be read just now (ESPN not answering): it's asked again by itself, or by `again`. */
+  failed: boolean;
+  again: () => Promise<unknown>;
   league: string;
   event: string;
   game: MatchupGame | null;
@@ -86,7 +90,9 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
   const moment: Moment = !game ? "pre" : game.state === "in" ? "live" : game.state === "post" ? "final" : "pre";
   return {
     ready: !!game && !!home && (!couchId || cq.isFetched),
-    missing: gq.isError,
+    missing: gq.isError && (gq.error as { status?: number }).status === 404,
+    failed: gq.isError && (gq.error as { status?: number }).status !== 404,
+    again: () => gq.refetch(),
     league,
     event,
     game,

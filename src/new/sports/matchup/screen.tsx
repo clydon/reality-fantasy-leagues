@@ -7,6 +7,7 @@ import { useSetRecording, useSetWatching } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Faces } from "../../ui/bars";
+import { Btn } from "../../ui/parts";
 import { useOpenSportLive } from "../live-view";
 import { showScore, useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -93,10 +94,15 @@ export function MatchupScreen({ league, event }: { league: string; event: string
 
   if (!g)
     return (
-      <div data-matchup-screen={event} aria-busy={!m.missing}>
+      <div data-matchup-screen={event} aria-busy={!m.missing && !m.failed}>
         <TopBar league={m.leagueName} week={m.week} onBack={back} />
         {m.missing ? (
           <p className="px-4 pt-10 text-center text-detail text-muted-foreground">That game isn&rsquo;t on the schedule.</p>
+        ) : m.failed ? (
+          <div data-matchup-failed className="flex flex-col items-center gap-4 px-4 pt-10 text-center">
+            <p className="text-row">This game isn&rsquo;t loading right now.</p>
+            <Btn action={m.again} busyLabel="Trying">Try again</Btn>
+          </div>
         ) : (
           // A wordless hold of the hero's place until the game is read (a first view never guesses: grandma-clear-actions).
           <div className="mx-4 mt-3 h-[196px] animate-pulse rounded-[4px] bg-secondary" />

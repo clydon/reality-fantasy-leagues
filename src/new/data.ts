@@ -2670,7 +2670,8 @@ export function useMatchupGame(league: string | null, event: string | null) {
     queryFn: () => get<{ game: MatchupGame }>(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
     enabled: !!league && !!event,
     staleTime: 10_000,
-    refetchInterval: (q) => (q.state.data?.game.state === "in" ? 15_000 : false),
+    // A read that failed (ESPN not answering) is asked again by itself; a game that isn't there (404) isn't.
+    refetchInterval: (q) => (q.state.status === "error" ? ((q.state.error as { status?: number } | null)?.status === 404 ? false : 20_000) : q.state.data?.game.state === "in" ? 15_000 : false),
     retry: 1,
   });
 }

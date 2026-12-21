@@ -6,6 +6,7 @@ import { INJURY_CODES } from "@/lib/sports/live-status";
 import { readTeamSeason } from "@/lib/sports/season-averages";
 import type { StandingEntry, StandingGroup, Standings, StatKey } from "@/lib/sports/standings";
 import type { LeaderField, SportLeaders } from "@/lib/sports/leaders";
+import { espnFetch } from "./espn-fetch";
 import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, type Called, type Competitor, type EventState, type Found, type Injury, type League, type LeagueLeaders, type LeaderPerson, type LoggedLine, type Person, type RosterPlayer, type SeasonLine, type SeasonStage, type SportsEvent, type SportsProvider, type StatTable, type Team } from "./types";
 
 // ESPN (docs/PLAN-sports-data.md, docs/HOSTING.md): free, no key, but unofficial and undocumented, with no stated rate limit or
@@ -22,7 +23,8 @@ import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, ty
 const SITE = "https://site.api.espn.com";
 const WEB = "https://site.web.api.espn.com";
 const CORE = "https://sports.core.api.espn.com";
-// No URL in it: site.api.espn.com answers 403 to a User-Agent with one (2026-10-27).
+// No URL in it: site.api.espn.com answers 403 to a User-Agent with one (2026-10-27). Refused anyway (2026-12-21), espn-fetch.ts asks
+// site.web.api, which serves the same pages.
 const UA = { "User-Agent": "GameYourShow/1.0" };
 const TIMEOUT_MS = 8000;
 
@@ -724,7 +726,7 @@ function standingOf(e: { team?: RawTeam; stats?: RawStat[]; note?: { description
 async function answerOf(url: string): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+    res = await espnFetch(url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   } catch (e) {
     throw new SportsUnavailable(`ESPN didn't answer (${(e as Error).name})`);
   }
