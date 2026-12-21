@@ -346,6 +346,13 @@ export function kinOf(gm: GM, input: Input, bases: Base[], verdicts: Map<string,
   });
 }
 
+/** A league's input turned to one game (a matchup's game made for a team's games): its words say the game, never the league's week
+ *  ("Before the game", "until the game starts"), its stretch the one game. */
+export function gameInput(input: Input): Input {
+  const part = { singular: "game", plural: "games" };
+  return { ...input, ep: "game", eps: "games", names: null, total: 1, from: 1, pg: { ...input.pg, from: 1, left: 1, ctx: { ...input.pg.ctx, part, total: 1 } } };
+}
+
 /** A catalog game's How it plays: the glance and the read from the spec its square opens (else the base's), on the page's words. */
 export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { state: string; why: string | null } | undefined, kin: Kin[], sport: SportView | null, setUp: { label: string; go: () => void } | null): HowItem {
   const state = v?.state ?? "coming";
@@ -584,8 +591,9 @@ export function MenuBody(p: MenuProps) {
               const name = say(b.name, input.nouns, true);
               const d = drawn(gm, b, spec, input, people, sportIcon(b.id));
               const onOpen = () => (v.state === "plays" ? p.onGame(b, spec) : tg.onTeamGame(id));
-              // A game that plays on the team's games says where Set it up goes (the page spec's "Set it up on Patriots games").
-              const how = () => howOf(gm, input, b, spec ?? sport?.specs.get(id) ?? sport?.away.get(id) ?? null, { state: "plays", why: null }, [], sport, { label: v.state === "plays" || !tg.homeShort ? "Set it up" : `Set it up on ${tg.homeShort} games`, go: onOpen });
+              // A game that plays on the team's games says where Set it up goes (the page spec's "Set it up on Patriots games"); every
+              // one of This game's is the one game, said so (lane 6 part 36: never "Just Week 1", "Before the week").
+              const how = () => ({ ...howOf(gm, gameInput(input), b, spec ?? sport?.specs.get(id) ?? sport?.away.get(id) ?? null, { state: "plays", why: null }, [], sport, { label: v.state === "plays" || !tg.homeShort ? "Set it up" : `Set it up on ${tg.homeShort} games`, go: onOpen }), span: "Just this game" });
               return [{ id, name, d: id === "sp-squares" ? { ...d, art: <MiniSquares />, line: "A grid on the score" } : d, onOpen, how }];
             })}
           />
@@ -672,7 +680,8 @@ export function EveryBody(p: EveryProps) {
       const v = p.verdicts.get(x.id);
       // Made for a team's games, on a matchup: it plays there, on the home team's games (as This game's square opens it).
       const team = p.teamGame && sport?.away.has(x.id) ? p.teamGame : null;
-      if (team) return howOf(gm, input, x, sport!.away.get(x.id) ?? null, { state: "plays", why: null }, kin, sport, { label: `Set it up on ${team.short} games`, go: () => team.open(x.id) });
+      // In the game's words, not the league's week (lane 6 part 36: "Just Week 1", "Before the week" on a matchup's Pick a few).
+      if (team) return { ...howOf(gm, gameInput(input), x, sport!.away.get(x.id) ?? null, { state: "plays", why: null }, kin, sport, { label: `Set it up on ${team.short} games`, go: () => team.open(x.id) }), span: "Just this game" };
       // Too small a couch: computer players make up the count where they play it, else the setup isn't offered (its why says it).
       const way = v?.state === "small" ? (v.bots ? { label: `Play it with ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}`, go: () => p.onBase(x, { bots: v.bots }) } : null) : { label: "Set it up", go: () => p.onBase(x) };
       return howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, v, kin, sport, way);
