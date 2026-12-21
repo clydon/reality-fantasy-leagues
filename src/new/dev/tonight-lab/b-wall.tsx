@@ -109,14 +109,12 @@ function Gone({ lab, lastOut, open }: { lab: Lab; lastOut: Set<string>; open: (n
           <ChevronRight className="size-4 flex-none text-plate-muted" aria-hidden />
         </button>
       ))}
-      <div className="mt-3 grid grid-cols-6 gap-2">
+      <div className="mt-3 grid grid-cols-5 gap-2">
         {rest.map((c) => (
           <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 text-left">
             <Photo c={c} gone className="aspect-square w-full" />
-            <span className="mt-0.5 flex items-baseline justify-between gap-1">
-              <span className="truncate text-badge font-semibold text-muted-foreground">{first(c.name)}</span>
-              <span className="type-num text-badge text-muted-foreground">Ep {c.out}</span>
-            </span>
+            <span className="mt-0.5 block truncate text-badge font-semibold text-muted-foreground">{first(c.name)}</span>
+            <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>
           </button>
         ))}
       </div>
@@ -158,10 +156,8 @@ function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) =>
   const tile = (c: LabCast) => (
     <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 text-left">
       <Photo c={c} gone className="aspect-square w-full" />
-      <span className="mt-0.5 flex items-baseline justify-between gap-1">
-        <span className="truncate text-badge font-semibold text-muted-foreground">{first(c.name)}</span>
-        <span className="type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
-      </span>
+      <span className="mt-0.5 block truncate text-badge font-semibold text-muted-foreground">{first(c.name)}</span>
+      <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
     </button>
   );
   return (
@@ -192,7 +188,7 @@ function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) =>
           ))}
         </div>
       )}
-      <div className="mt-3 grid grid-cols-6 gap-2">{others.map(tile)}</div>
+      <div className="mt-3 grid grid-cols-5 gap-2">{others.map(tile)}</div>
       <div className="mt-6">
         <FinalsLine lab={lab} seasonId={seasonId} />
       </div>

@@ -4,7 +4,8 @@
 // hierarchy by scale contrast alone). One picture owns the first view, chosen by the stage: before an episode, the show's art and
 // the hour it airs; after one, the face of who left; at the end, the winner. Under the cover, the move, then everything else small:
 // the rest of the episode in a line or two, the season as one ribbon of faces in the order they went.
-import { useNow } from "../../ui/bars";
+import { Avatar, useNow } from "../../ui/bars";
+import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { countdown, first, nth, winnersOf, type Lab, type LabCast } from "./data";
 import { ArtField, Due, FinalsLine, GlassBar, Photo, Tag, WatchRow } from "./parts";
@@ -39,12 +40,13 @@ export function CoverDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
       ) : lab.stage === "complete" && lab.winner ? (
         <Portrait c={lab.winner} tag={<Tag tone="good">Sole Survivor</Tag>} name={lab.winner.name} line={`${lab.show.name} ${lab.show.season} · outlasted ${lab.cast.length - 1} · ${lab.show.total} episodes`} onOpen={() => open(lab.winner!.name)} />
       ) : out ? (
-        <Portrait c={out} tag={<Tag tone="live">Out · Episode {last!.number}</Tag>} name={out.name} line={[out.method, out.place ? `finished ${nth(out.place)}` : null, `${lab.stillIn.length} left`].filter(Boolean).join(" · ")} onOpen={() => open(out.name)} />
+        <Portrait c={out} tag={<Tag tone="live">Out · Episode {last!.number}</Tag>} name={out.name} line={[out.method, out.place ? `finished ${nth(out.place)}` : null, lab.next ? `next: Episode ${lab.next.n} ${night?.small ?? ""}` : null].filter(Boolean).join(" · ")} onOpen={() => open(out.name)} />
       ) : (
         <ArtField show={show} className="min-h-[300px]">
           <GlassBar />
         </ArtField>
       )}
+      <CouchLine show={show} lab={lab} />
       <div className="mt-1">
         <Due show={show} />
       </div>
@@ -162,18 +164,43 @@ function Ribbon({ lab, open }: { lab: Lab; open: (name: string) => void }) {
           {lab.stage === "complete" ? `${lab.cast.length} castaways, in the order they went` : `${gone.length} gone · ${lab.stillIn.length} in`}
         </span>
       </div>
-      <div className="mt-3 grid grid-cols-9 gap-1">
+      <div className="mt-3 grid grid-cols-6 gap-1.5">
         {gone.map((c) => (
-          <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press">
+          <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press" aria-label={`${c.name}, ${c.place ? `${nth(c.place)}` : "out"}`}>
             <Photo c={c} gone className="aspect-square w-full" />
           </button>
         ))}
         {still.map((c) => (
-          <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press">
+          <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press" aria-label={c.won ? `${c.name}, the winner` : `${c.name}, still in`}>
             <Photo c={c} className="aspect-square w-full" />
           </button>
         ))}
       </div>
     </section>
+  );
+}
+
+/** The couch under the cover, in one line: their faces where they are, and who's with you (the critique: a cover with no couch). */
+function CouchLine({ show, lab }: { show: ShowData; lab: Lab }) {
+  const me = useMe();
+  const mine = show.seenThrough ?? 0;
+  const people = (show.people ?? []).filter((p) => p.userId !== me.id && (p.watching || p.playing.length));
+  if (!people.length) return null;
+  const level = people.filter((p) => (p.seen ?? 0) >= mine);
+  const behind = people.filter((p) => (p.seen ?? 0) < mine);
+  const done = lab.stage === "complete";
+  return (
+    <div className="flex items-center gap-2.5 px-4 pb-1 pt-3">
+      <span className="flex flex-none">
+        {people.map((p, i) => (
+          <span key={p.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""} ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
+            <Avatar id={p.userId} name={p.name} size={24} />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 truncate type-small text-muted-foreground">
+        {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
+      </span>
+    </div>
   );
 }

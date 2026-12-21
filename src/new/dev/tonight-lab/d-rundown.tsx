@@ -40,7 +40,8 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
   };
   const seasonSeg = { key: "season", time: lab.stage === "complete" ? `${lab.show.total} episodes` : `${lab.show.total - (lab.last?.number ?? 0)} to go`, title: "The season", body: <Season lab={lab} open={open} /> };
   if (lab.stage === "pre") segs.push(nowSeg, ...(nextSeg ? [nextSeg] : []), ...(lastSeg ? [lastSeg] : []), seasonSeg);
-  else if (lab.stage === "after") segs.push(...(lastSeg ? [lastSeg] : []), nowSeg, ...(nextSeg ? [nextSeg] : []), seasonSeg);
+  // Now always leads (the critique: an order that flips by stage is a rundown you relearn every week).
+  else if (lab.stage === "after") segs.push(nowSeg, ...(lastSeg ? [lastSeg] : []), ...(nextSeg ? [nextSeg] : []), seasonSeg);
   else
     segs.push(
       { key: "winner", time: "The winner", title: lab.winner?.name ?? "The winner", body: <Winner lab={lab} open={open} /> },
@@ -63,7 +64,7 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
         <i aria-hidden className="absolute bottom-6 left-[27px] top-3 w-[2px] bg-border" />
         {segs.map((s, i) => (
           <li key={s.key} className="relative pb-6 pl-[52px] pr-4">
-            <span aria-hidden className={`absolute left-[22px] top-[9px] size-3 rounded-[2px] ${s.live ? "bg-chyron-line" : i === 0 ? "bg-foreground" : "bg-edge"} ring-4 ring-background`} />
+            <span aria-hidden className={`absolute left-[22px] top-[9px] size-3 rounded-[2px] ${i === 0 ? "bg-foreground" : "bg-edge"} ring-4 ring-background`} />
             <Band time={s.time} title={s.title} lead={i === 0} />
             <div className={s.key === "now" ? "-mx-4 -ml-[52px] mt-2" : "mt-3"}>{s.body}</div>
           </li>
@@ -77,7 +78,7 @@ export function RundownDirection({ show, lab, open }: { show: ShowData; lab: Lab
 function Band({ time, title, lead }: { time: string; title: string; lead: boolean }) {
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <Tag tone={lead ? "ink" : "quiet"}>{time}</Tag>
+      <Tag tone="quiet">{time}</Tag>
       <h2 className={`${lead ? "type-title" : "type-section"} leading-[.9]`} style={lead ? { fontSize: 40 } : undefined}>
         {title}
       </h2>
@@ -117,7 +118,7 @@ function Episode({ lab, open }: { lab: Lab; open: (name: string) => void }) {
   const best = e.scorers?.slice(0, 3) ?? [];
   return (
     <div className="flex flex-col gap-2.5">
-      {(e.out ?? []).map((c) => (
+      {(e.out ?? []).filter((c) => c.place !== 1).map((c) => (
         <OutPlate key={c.id} c={c} onOpen={() => open(c.name)} narrow />
       ))}
       {(ws.length > 0 || best.length > 0) && (
@@ -180,7 +181,7 @@ function Season({ lab, open }: { lab: Lab; open: (name: string) => void }) {
           </div>
         </>
       )}
-      <div className="mt-3 grid grid-cols-9 gap-1">
+      <div className="mt-3 grid grid-cols-6 gap-1.5">
         {gone.map((c) => (
           <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press" aria-label={`${c.name}, ${c.place ? nth(c.place) : "out"}`}>
             <Photo c={c} gone className="aspect-square w-full" />

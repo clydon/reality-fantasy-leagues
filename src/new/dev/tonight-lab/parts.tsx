@@ -45,18 +45,19 @@ export function GlassBar({ right }: { right?: ReactNode }) {
   const nav = useNav();
   return (
     <div className="flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
-      <button type="button" onClick={() => nav.back(paths.home)} className="nd-press flex h-10 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
+      <button type="button" onClick={() => nav.back(paths.home)} className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
         <ChevronLeft className="size-5" aria-hidden />
         Home
       </button>
       <span className="ml-auto flex items-center gap-1">
         {right}
-        <span className="grid size-10 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm" aria-hidden>
-          <Settings className="size-[18px]" />
-        </span>
-        <span className="grid size-10 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm" aria-hidden>
-          <Ellipsis className="size-5" />
-        </span>
+        {/* The show bar's settings and menu, drawn here (the lab opens neither: the real bar's ShowMenu would). */}
+        <button type="button" aria-label="Show settings" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
+          <Settings className="size-[18px]" aria-hidden />
+        </button>
+        <button type="button" aria-label="Show menu" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">
+          <Ellipsis className="size-5" aria-hidden />
+        </button>
       </span>
     </div>
   );

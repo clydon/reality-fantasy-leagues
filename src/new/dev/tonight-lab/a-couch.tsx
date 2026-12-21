@@ -11,6 +11,9 @@ import { Avatar, useNow } from "../../ui/bars";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { EpisodeGifStrip, showLabel } from "../../show/react";
+import { NoRecap } from "../../show/episodes";
+import { EpisodeExtras } from "../../show/night";
+import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import type { ShowData } from "../../screens/show-space";
 import { countdown, first, winnersOf, type Lab } from "./data";
 import { ArtField, Due, FinalsLine, GlassBar, Head, OutPlate, Photo, Tag, WatchRow } from "./parts";
@@ -26,10 +29,14 @@ export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
     <section className="mt-7 px-4">
       <Head aside={ep(last.number)}>What happened</Head>
       <div className="mt-3 flex flex-col gap-2.5">
-        {(last.out ?? []).map((c) => (
+        {/* The winner is never "out": the crowned card carries her (Red Is For Leaving). */}
+        {(last.out ?? []).filter((c) => c.place !== 1).map((c) => (
           <OutPlate key={c.id} c={c} onOpen={() => open(c.name)} />
         ))}
         <Winners lab={lab} />
+        {!last.summary && <NoRecap n={last.number} />}
+        <StatOfTheWeek seasonId={seasonId} show={show} />
+        <EpisodeExtras show={show} n={last.number} />
       </div>
     </section>
   );
@@ -61,18 +68,14 @@ export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
           <FinalsLine lab={lab} seasonId={seasonId} />
         </div>
       )}
-      {lab.stage === "pre" && lab.next && (
+      {lab.stage !== "complete" && lab.next && (
         <div className="mt-2 px-4">
-          <WatchRow n={lab.next.n} sub="Opens at 8:00 PM · the couch's reactions in step with yours" />
+          <WatchRow n={lab.next.n} sub={lab.stage === "pre" ? "Opens at 8:00 PM · the couch's reactions in step with yours" : `Opens at airtime · ${night?.small ?? ""}`} />
         </div>
       )}
       {lastBlock}
       {happened}
-      {lab.stage === "after" && lab.next && (
-        <div className="mt-6 border-t border-border px-4 pt-2">
-          <WatchRow n={lab.next.n} sub={`${ep(lab.next.n)} · ${night?.small ?? ""} · opens at airtime`} />
-        </div>
-      )}
+      <StatsCard seasonId={seasonId} show={show} />
     </>
   );
 }
@@ -119,7 +122,7 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
               {out ? (
                 <Photo c={out} gone className="aspect-[3/4] w-full !rounded-[2px] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-live" />
               ) : (
-                <span className={`aspect-[3/4] w-full rounded-[2px] ${next ? "bg-white/90 shadow-[0_0_0_2px_rgba(255,255,255,.25)]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`} />
+                <span className={`aspect-[3/4] w-full rounded-[2px] ${next ? "bg-white/[.16] shadow-[inset_0_2px_0_#fff]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`} />
               )}
               <span className={`mt-1 type-num text-badge ${next ? "text-white" : n <= mine ? "text-white/80" : "text-white/40"}`}>{n}</span>
             </div>
@@ -128,7 +131,9 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
       </div>
       <p className="mt-2 type-small text-white/80">
         {lab.stage === "complete"
-          ? `${level.length ? "The whole couch has seen the finale" : "You've seen the finale"}${behind.length ? ` · ${behind.map((p) => first(p.name)).join(", ")} still watching` : ""}`
+          ? behind.length
+            ? `${level.length ? `${level.map((p) => first(p.name)).join(", ")} and you have` : "You've"} seen the finale · ${behind.map((p) => first(p.name)).join(", ")} still watching`
+            : "The whole couch has seen the finale"
           : [level.length ? `${level.map((p) => first(p.name)).join(", ")} ${level.length === 1 ? "is" : "are"} with you on ${mine}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
       </p>
     </div>
