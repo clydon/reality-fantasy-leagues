@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SwitchRow } from "../../settings/controls";
-import { ChevronDown, ChevronRight, Heart, Play, Search, Users } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Heart, Play, Search, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
@@ -18,6 +18,7 @@ import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, runJob, setJob } from "./ai-jobs";
 import { EveryBody, MenuBody, type HowOpen } from "./menu";
+import * as Menu from "@/lib/game/start-gallery/menu.js";
 import { HowItPlays, type HowItem } from "./how-it-plays";
 import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";
 import { DescribeBody, type AnswerGame } from "./describe";
@@ -37,7 +38,7 @@ import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
+import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
@@ -383,6 +384,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // The sheet (B1): the chip you're on, the words in say it (Describe's, unchanged behind it), Your own's ask, and Every kind of
   // game's search and the categories opened there; all kept while you go a level down and come Back.
   const [chip, setChip] = useState(o.sport ? "game" : "now");
+  // The gallery pass (G2): a show's How long, preset by where the season is (menu.tsx); a door that asked for the next episode
+  // (Tonight's "A game for tonight") opens on it.
+  const [howLong, setHowLong] = useState<HowLong["id"] | null>(start.length === "next" ? "next" : null);
   // B5: the matchup This game is on (decision 16): the one its door named, else the next to play; ▾ picks another still to come.
   const [matchId, setMatchId] = useState<string | null>(start.event ?? null);
   const upcoming = useMemo(() => ((sport?.pack?.games ?? []) as MatchGame[]).filter((g) => !g.started && g.id && g.sides.length === 2), [sport]);
@@ -563,6 +567,25 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (reg !== null) sp = { from: input.from, to: reg };
     const fitted = (s as unknown as { __fitted?: Game["fitted"] }).__fitted ?? null;
     return { base: b, spec: withSpan(s, sp), span: sp, pace: null, before: {}, asked: false, from, name: name ?? b.name, moment: null, fitted, own: [], bots };
+  };
+  /** The gallery pass (G3): a show's game's tile and the options folded into it, each a tap that swaps the game for that recipe on
+   *  the same run, said with Undo. Null for a game outside the fourteen, or a tile with no options here. */
+  const waysOf = (g: Game): Ways | null => {
+    const tileId = Menu.tileOf(g.base.id);
+    const tile = tileId ? bases.find((b) => b.id === tileId) : null;
+    if (!tile || g.from === "again") return null;
+    const folds = Menu.foldsOf(tile.id, { bases, state: (id) => verdicts.get(id)?.state as GameState | undefined });
+    if (!folds.length) return null;
+    return {
+      tile,
+      folds,
+      onWay: (b, as) => {
+        const next = gameFor(b, undefined, g.span, "base", undefined, g.bots);
+        if (!next) return;
+        setGame(next);
+        toast(`${as}: the game is ${say(b.name, input.nouns, true)} now`, { undo: () => setGame(g) });
+      },
+    };
   };
   /** A base opened: its game on its own screen. */
   const openBase = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null) => {
@@ -863,6 +886,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           said={said}
           top={top}
           marks={marks}
+          ways={top || sport ? null : waysOf(game)}
         />
       ),
       foot: (
@@ -950,6 +974,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         }}
         onEvery={() => push({ k: "every" })}
         onHow={openHow}
+        howLong={howLong}
+        setHowLong={setHowLong}
         resume={resumePlate}
         thisGame={
           sport && matchup?.id
@@ -1462,6 +1488,58 @@ function SavedRowView({ r, input, onOpen }: { r: SavedRow; input: Input; onOpen:
 
 // ---------- a base's screen ----------
 
+/** The gallery pass (gallery-pass-shape.md G3): a tile's own way first, then its options; a tap swaps the game for that recipe. */
+interface Ways {
+  tile: Base;
+  folds: { base: Base; as: string }[];
+  onWay: (b: Base, as: string) => void;
+}
+const WAYS_SHOWN = 4;
+
+function WaysToPlay({ ways, chosen, nouns }: { ways: Ways; chosen: string; nouns: Input["nouns"] }) {
+  const all = [{ base: ways.tile, as: say(ways.tile.name, nouns, true) }, ...ways.folds];
+  const at = all.findIndex((w) => w.base.id === chosen);
+  // The chosen one always shows: "N more" opens the rest in place.
+  const [more, setMore] = useState(at >= WAYS_SHOWN);
+  const shown = more ? all : all.slice(0, WAYS_SHOWN);
+  return (
+    <section data-gallery-ways={ways.tile.id} className="mb-[22px]">
+      <PartLabel>Ways to play it</PartLabel>
+      <div role="radiogroup" aria-label="Ways to play it">
+        <Group>
+          {shown.map((w) => {
+            const on = w.base.id === chosen;
+            return (
+              <button
+                key={w.base.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-gallery-way={w.base.id}
+                onClick={() => !on && ways.onWay(w.base, w.as)}
+                className={`nd-press flex min-h-14 w-full items-center gap-3 px-3.5 py-1.5 text-left ${FOCUS}`}
+              >
+                <Pictogram id={w.base.id} className={`size-8 flex-none ${on ? "" : "opacity-70"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-row font-bold leading-snug">{w.as}</span>
+                  <span className="mt-px block text-detail font-medium leading-snug text-muted-foreground">{say(w.base.plain, nouns, true)}</span>
+                </span>
+                {on ? <Check className="size-5 flex-none" strokeWidth={3} aria-hidden /> : <span className="size-5 flex-none" aria-hidden />}
+              </button>
+            );
+          })}
+          {all.length > WAYS_SHOWN && (
+            <button type="button" data-gallery-ways-more aria-expanded={more} onClick={() => setMore(!more)} className={`nd-press flex min-h-12 w-full items-center gap-1 px-3.5 text-body-small font-semibold text-muted-foreground ${FOCUS}`}>
+              {more ? "Fewer" : `${all.length - WAYS_SHOWN} more`}
+              <ChevronDown className={`size-4 transition-transform duration-200 ${more ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
+        </Group>
+      </div>
+    </section>
+  );
+}
+
 function BaseBody(p: {
   gm: GM;
   input: Input;
@@ -1486,6 +1564,8 @@ function BaseBody(p: {
   top?: ReactNode;
   /** A sport's teams' marks (B5: a week's pick'em lists its games). */
   marks?: Map<string, Mark>;
+  /** The gallery pass (G3): the tile's own way and its folded options, a tap each. */
+  ways?: Ways | null;
 }) {
   const { gm, input, game, lock } = p;
   const pg = input.pg;
@@ -1727,6 +1807,7 @@ function BaseBody(p: {
               <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
             </p>
           )}
+          {p.ways && <WaysToPlay ways={p.ways} chosen={game.base.id} nouns={input.nouns} />}
           {/* The game's own (part 1): a question's sentence, a sheet's sentences, a team's numbers. */}
           {kind === "questions" && one && !weekPicks && qSetup(0, p.said ?? null)}
           {weekPicks && (
