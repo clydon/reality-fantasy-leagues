@@ -17,6 +17,7 @@ import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, s
 import { periodOf } from "./scorebug";
 import { useResults } from "./results";
 import { SquaresBoard } from "./squares";
+import { startWord } from "@/lib/sports/make-game";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
 // - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and
@@ -30,7 +31,6 @@ import { SquaresBoard } from "./squares";
 /** How long away before Welcome back asks (the user, 2026-11-30: "15 minutes"). */
 export const AWAY_MS = 15 * 60_000;
 
-const START: Record<string, string> = { football: "kickoff", basketball: "tip-off", hockey: "puck drop", soccer: "kickoff", baseball: "the first pitch" };
 const NOT_YET = "That part of the game hasn't been played yet. Check the clock on your screen.";
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
@@ -92,11 +92,11 @@ export function WatchFrom(p: {
   const valid = !text || /^\d{1,2}:\d{2}$/.test(text);
   const label = baseball
     ? per === 1
-      ? `Watch from ${START.baseball}`
+      ? `Watch from ${startWord("baseball")}`
       : `Watch from the top of the ${ordinal(per)}`
     : !text
       ? per === 1
-        ? `Watch from ${START[sportId] ?? "the start"}`
+        ? `Watch from ${startWord(sportId)}`
         : halfAt && per === halfAt + 1
           ? "Watch from the 2nd half"
           : `Watch from the start of the ${words.words}`

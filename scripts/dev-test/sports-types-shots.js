@@ -221,7 +221,7 @@ async function watch(p, event) {
       await settle(p, 500);
       await tap(p.locator("[data-sport-live-go]").first());
     }
-  } else await tap(p.getByText(/^Watch from kickoff$/i).first());
+  } else await tap(p.getByText(/^Watch from (kickoff|tip-off|puck drop|the first pitch|the start)$/i).first());
   await settle(p, 5000);
   // --at=<period>:<clock> (lane 6 part 32): your own clock set there through "Where are you?" (a read only: nothing is shown on the
   // account), so a holder on a delay is shot before and after a pay (--at=1:1:00, --at=3:14:00).
