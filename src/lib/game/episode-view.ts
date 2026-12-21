@@ -9,7 +9,7 @@ import { rec, recordWords } from "./glance";
 import { matchLastWords, matchOf } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, weekFor } from "../sports/categories-view";
-import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
 
 // The episodes of one season game as the new design shows them (docs/PLAN-new-design.md step 2): each episode
@@ -44,6 +44,9 @@ export interface OutFace {
   place: number | null;
   /** Knocked out (not a finalist). */
   knocked: boolean;
+  /** How they finished when they reached the end (selectors.ts finishOf): the winner "won", a finalist "final"; null when knocked out.
+   *  Absent on a reveal made before it carried one (exits.ts exitTag goes by knocked and place then). */
+  finish?: "won" | "final" | null;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
 }
@@ -115,6 +118,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       method: c.exitMethod ?? null,
       place: c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       knocked: isKnockedOut(view, c),
+      finish: finishOf(view, c),
     }));
 }
 

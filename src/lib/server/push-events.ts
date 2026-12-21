@@ -20,6 +20,7 @@ import { sportsGameNames } from "./sports/game-names";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
+import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, leadWords, matchOf } from "@/lib/game/modules";
 import { leadOfState } from "./hub-standing";
@@ -191,12 +192,6 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
 
 // ---------- results ----------
 
-/** Who went home in an episode, by name ("Cristian Chavez", "Nobody"), as the league holds it. */
-function outNames(state: LeagueState, ep: LeagueState["episodes"][number]): string {
-  if (ep.noExit && !ep.events.length) return "Nobody";
-  const names = ep.events.map((ev) => StateLogic.getCastaway(state, ev.castawayId)?.name).filter((n): n is string => !!n);
-  return names.length > 2 ? `${names.length} people` : andList(names);
-}
 
 /**
  * An episode's results came in (or moved on): the season's moments, Early results are in and Final results are in, once per
@@ -227,7 +222,8 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
     const epTag = pushEp(await gameNames(ls.seasonId, ls.sport), n, "tag");
     const R = `results:${scope}:${n}`;
     const F = `final:${scope}:${n}`;
-    const names = outNames(state, ep);
+    // Who went home, by name as the league holds them; at the end the winner won, and a finalist never went home (lib/game/exits.ts).
+    const exits = exitLine(state, ep);
     const finalAt = ls.seasonId ? finalAtOf((await seasonSchedules([ls.seasonId])).get(ls.seasonId))(n) : null;
     const now = Date.now();
     // Before the final time, final results are only the early notice: the final one goes at that time.
@@ -251,7 +247,7 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       };
       const named = kind !== "final" && sees;
       const words = named
-        ? { title: `${epTag}: ${names} went home`, body: `${ls.label} · ${kind === "both" ? "Final results are in." : finalNote(reader)}${waiver}` }
+        ? { title: `${epTag}: ${exits}`, body: `${ls.label} · ${kind === "both" ? "Final results are in." : finalNote(reader)}${waiver}` }
         : kind === "final" && sees
           ? { title: safe.title, body: `${ls.label} · See where you stand.` }
           : safe;
