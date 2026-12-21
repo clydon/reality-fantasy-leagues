@@ -978,6 +978,10 @@ shown (617). Left, none blocking release 2:
 - **Dashed tiles** ("Needs more episodes") stay dashed (the user's create-a-game mock kept dashes; never stripped unasked).
 - **check-start-a-game.js** passes the gallery and the base screen through a rule's change screen, then fails at Computer players'
   controls (`[data-gallery-controls] [data-control="n"]`): bring its steps past Who's playing up to today's setup.
+- **Find a game by name's sheet** is still titled "Every kind of game · 56 games" (it lists the fourteen and finds the 35).
+- **The walker** (redesign-map-walk.js): route g took 18 of 21 steps (its three Survival pool steps on a game page's castaways tab
+  weren't taken; not this step's screens, not looked into), h all 12; route l can't run in this lane's world (its season is
+  undefined: "/show/undefined/tonight"), so it needs its world brought up before it checks anything.
 - **Ways to play it on a sport's tile** and on a Run it back game (617's last item): still not shown; decide once a sport's catalog is
   cut.
 [gallery follow-ups · redesign, release 2]

@@ -735,6 +735,24 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 48, 2026-12-21: the gallery pass, part 4 and the step's end** (f86838cf, f006c8a0, 7e6388e5 and the docs; release 2's
+  first step, BACKLOG 614 built and shown, 617 done, 618 what's left; decisions.md "The gallery pass, part 4 and the step's end";
+  story https://claude.ai/artifact/AHGB42yUN42bmWoJ7mCfb1). Trivia always on in Tonight's one row (night.tsx EpisodeExtras: shown
+  whenever the round has questions, Play beside the toggle, last week's answers read back from their ids (trivia.ts readBack,
+  pastAnswers; the server's `last`), the season tally (`tally`)); the step's check (Impeccable critique, PFD evaluate 66/100, a cold
+  read, the main session's six notes) and its batch (an option names its game: Knockouts end to end; TILE_LINES, no count chips,
+  drawn question sheets, even rows and a wide last tile; Just Ep 6; Call the finale early whose lock is the game's first said
+  before it starts (earlyFits); trivia's misses in words, its score in ink); check-start-a-game.js's base-screen steps brought up to
+  today (it now stops at Computer players' controls: 618). Passing: tsc; eslint on the touched files (no new errors: night.tsx 9 of
+  HEAD's 10, menu.tsx 9 of 10, the rest equal); the unit files (3,320 of 3,321: the local round trip, as before); check-moves-run,
+  check-reveal-wait (pace, airing, steps), check-busy-buttons, check-watch-ads, check-reddit-pick; the walker's h (12 of 12) and g (18
+  of 21: three Survival pool steps on a castaways tab, not this step's screens), l not runnable in this world (618). The long checks, once, on 7e6388e5 (Call the finale early and Title quote
+  changed the engine): golden.js against efdf8846~1 (the branch before this step): 118 games, 14,140 reads, every one the same (Below
+  Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run --bots on Survivor 49 (166 games, 165 played
+  through) and The Challenge 41 (125 games, 124 played through), each's one problem tracker game 35's computer player not answering
+  trivia (BACKLOG 571, as before); season-forward's rehearsal not run (it needs a production backup: the main session's). No recorded
+  read moved, so scoring-shapes wasn't rewritten.
+  No migration (a past trivia round is read back, not stored).
   **Session 47, 2026-12-21: the gallery pass, part 3, the watch along's games** (6b642c1f and the docs; decisions.md "The gallery
   pass, part 3"; BACKLOG 617 what's left). A Bingo chip pinned last in the watch along's Yours for everyone when the episode has
   squares (its row opens the card), Sips (a per-phone switch on the card, off by default), Title quote as a show call settled by
