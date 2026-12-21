@@ -415,7 +415,12 @@ behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs
    the first card the moment it's ready, no blank frame; a failure said in place, everything unlocked. Check:
    `scripts/dev-test/check-reveal-wait.js` (a slow filmstrip from the press to the first card; a tap on Watch along during the wait
    does nothing).
-3. **Migration 0485 (faces) rehearsed** on a restored backup (`scripts/rehearse-migrations.js`) with the others the redesign adds.
+3. **Busy buttons** (the user, 2026-12-20, 10:05 PM: every action button shows it was pressed and blocks more taps until it
+   settles; a double effect blocks the release). Check: `scripts/dev-test/check-busy-buttons.js` (the lineup Save and Place it: a
+   forced failure, a slow double tap, the X, the tab bar and Back during the wait). Built 2026-12-21 (session 45): all pass on
+   `redesign`; on b9e2df61 11 lines fail (a lineup double tap and the X made 3 writes; Place it's sheet gone before the write, a
+   failure losing the bet).
+4. **Migration 0485 (faces) rehearsed** on a restored backup (`scripts/rehearse-migrations.js`) with the others the redesign adds.
 
 Status (2026-12-20, lane 1 part 2): **both built and passing on `redesign`.** check-moves-run.js: 22 of its steps fail on the code
 before the fix, all pass after. check-reveal-wait.js `--path=pace` (the user's own-pace reveal): 6 fail before (no motion, nothing kept
@@ -721,6 +726,15 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 45, 2026-12-21: busy buttons** (7a11f471 and the docs; the main session's order: before the gallery pass; decisions.md "Busy buttons";
+  BACKLOG 616 what's left; story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). The shared control (`src/new/ui/busy.tsx`:
+  `useAction`, `useHeld`, `BusyBits`, `PageLock` in the shell; `Btn action`), wired into the main flows (the moves sheet's Save and the
+  Pick button, Lock in, Reveal's Yes, Place it and the ticket's, Sure Thing's Save, Join and Join with these, the invite's join, Start
+  it, a waiver claim, draft picks, Squares' Take, the profile's Save and face, the desk's Correct); the ratchet
+  (`design-system/waited-write`, 386 at the start, 379 left in 129 files); check-busy-buttons.js all pass. tsc, eslint on the touched
+  files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
+  check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
+  migration.
   **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
   batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
   notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'

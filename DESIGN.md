@@ -323,6 +323,15 @@ focus.
 ### Buttons
 `Btn` (`src/new/ui/parts.tsx`), 52px, 3px corners, 15px bold, a 0.98 press: **must** (Chyron Yellow, the one yellow), **optional** (the panel with a Field Line outline), **ink** (a strong action that isn't a duty), **danger** (Live Red, only to clear something for good). **Small action**: 32px tall in a 44px target, 2px corners, a Control Edge outline, 14px bold sentence case ("Take back", "Swap").
 
+**Busy buttons** (the user, 2026-12-20; `src/new/ui/busy.tsx`, docs/design-round/busy-buttons-shape.md): a waited write (a sheet's Save,
+Place it, Lock in, Reveal's Yes, Join, Start it) is `<Btn action={…}>`, or `useAction`/`useHeld` with `BusyBits` on a raw button. The
+tap answers at once (held at 0.98, a slight dim); after a 150 ms grace Reveal's band of light crosses it in the button's own ink; it
+keeps its colour and its width (`busyLabel` swaps words in the same width) and never takes the disabled grey; the page is held (taps,
+Enter, Escape and Back do nothing, and ping a ring out from the busy button) until it settles; a failure puts the button back and says
+why in the toast, which rises above it (an action button is the toast's floor); 20 seconds with no answer lets go and says so. A
+one-tap pick (a row's Yes, a face, a square) stays optimistic with Undo and never takes it. The lint's `design-system/waited-write`
+holds the count of taps that write without it (the same baseline as the sizes): a file's count may only go down.
+
 ### Toast
 `ui/toast.tsx`: a plate rising from the bottom above whatever holds the screen's foot, at most 358px wide, a tag cut on a 10px slant (green with a tick when done, the quiet tag for why-not, a spinner while working), the words, and Undo on the end in the plate's ink inverted. The button says where it goes back to ("Back to the Giants", "Put it back") and takes no tap for its first half second.
 

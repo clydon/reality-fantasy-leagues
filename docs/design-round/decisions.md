@@ -4644,3 +4644,26 @@ Left (BACKLOG 612's rest and 615). Long checks on dd42bf4d plus the batch's work
 14,140 reads every one the same (dropping side bets moved no total; Below Deck 11 and 12 can't start a game in this database, as
 before); blind.js --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166, 165), each's one problem tracker
 game 35's computer player not answering trivia (BACKLOG 571). scoring-shapes "every read the same" against 483026d3.
+
+## 2026-12-21 · Busy buttons (the redesign lane, session 45; BACKLOG 616 what's left)
+
+The user, 2026-12-20, 10:05 PM: "an action button should indicate that it's been pressed and we are in a "loading" state,
+additionally more button taps are blocked while we have submitted." The main session put it before the gallery pass. The shape is
+busy-buttons-shape.md (Intent, PFD and Impeccable in one note; no human at the keyboard, so its assumptions are marked there).
+Decided here (the user can overturn any):
+1. **One look for every wait: Reveal's band**, drawn in the button's own ink (`currentColor`), so it reads on the yellow, the bone
+   and the outline. The button keeps its colour and width; a held button never takes the disabled grey (it read as refused).
+2. **A 150 ms grace** before the band (in CSS, on the band's fade-in); the press shows at once and is held until it settles.
+3. **The page is held, not dimmed.** No overlay or dim (PFD: it pulls the eye from the locus and reads as an error); taps, Enter,
+   Space, Escape and Back do nothing (Back's popstate stopped in the capture phase and the entry stepped forward, as phone-back.tsx
+   does for its floor); scrolling stays free.
+4. **A blocked tap pings the busy button** (a ring out from it): never "nothing happens".
+5. **A failure keeps the sheet and the choice;** the toast says why, above the button (an action button is the toast's floor: the
+   check found the old toast covering Place it, so the retry tapped the toast).
+6. **20 seconds with no answer** lets go and says "No answer yet · check your connection. It may still have saved."
+7. **One-tap picks stay optimistic** with Undo; Show the score isn't held (it may ask first and wait on the answer).
+8. **Place it now waits for the bet** before closing its sheet (it closed at once and a failure lost the bet).
+9. **The ratchet is a lint rule** (`design-system/waited-write`) in the size ratchet's baseline: a tap whose handler awaits,
+   fetches, chains `.then` or fires `void write(…)`, and a hand-made busy flag. 386 at the start, 379 left.
+Check: scripts/dev-test/check-busy-buttons.js (lineup, bet) all pass; 11 lines fail on b9e2df61. Reveal's wait stays
+check-reveal-wait.js's (it now reads the shared band). No long checks: nothing scores differently.
