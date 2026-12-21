@@ -78,3 +78,29 @@ test("Home's row (sportGlance): this week so far while it's on, when the read ha
   assert.equal(row(now).chip, "1st");
   assert.match(row(v).line, /^1st · (beat|lost to|tied) /, "no week on: the latest week, as before");
 });
+
+// Lane 6 part 46: a season over as the read has it while its last week's game is still held on this phone (the shield) says neither who
+// won nor your place, beside the row's Show all: its held count, as a week's is (resultsHidden). Shown, the end as before.
+test("Home's row (sportGlance): the season's end while its last week is held says it's held, never who won", () => {
+  const games = [1, 2, 3, 4, 5, 6].map((n) => ({ id: `e${n}`, final: true, live: false }));
+  const end = (held) =>
+    sportGlance({ events: games.map((g) => g.id), games, picks: [], asks: false, over: true, players: 3, you: { points: 0, place: 3 }, seats: table.map((r) => ({ name: r.name, points: 0, place: r.place, you: r.you })), winners: [{ name: "Bo Diaz", you: false }], held, cats: glanceCats({ categories: v, table }) });
+  const held = end((e) => e === "e6");
+  assert.equal(held.line, "1 result hidden");
+  assert.equal(held.chip, "Hidden");
+  for (const x of [held.line, held.fact, held.watcher]) assert.doesNotMatch(x, /won|1st|3rd/);
+  assert.match(end(() => false).line, /^Bo won/, "shown: who won, as before");
+  // A points race (best ball) the same: its end waits with its held week.
+  const bb = sportGlance({ events: games.map((g) => g.id), games, picks: [], asks: false, over: true, players: 3, you: { points: 90, place: 2 }, seats: [{ name: "Bo Diaz", points: 120, place: 1, you: false }, { name: "Ann Lee", points: 90, place: 2, you: true }], winners: [{ name: "Bo Diaz", you: false }], held: (e) => e === "e6" });
+  assert.equal(bb.line, "1 result hidden");
+});
+
+// Lane 6 part 46: a finished categories game's page line ("You won · …") says its record in categories, roto its roto points, never
+// points (Bo's page said "You won · 0 points").
+test("catsTally: a categories game's record, roto's roto points, nothing for another game", () => {
+  const { catsTally } = jiti("../src/lib/sports/game-glance.ts");
+  const c = glanceCats({ categories: v, table });
+  assert.equal(catsTally(c, { total: 0, record: { wins: 28, losses: 25, ties: 1 } }), "28 categories won, 25 lost, 1 tied");
+  assert.equal(catsTally(glanceCats({ categories: { ...v, by: "roto" }, table }), { total: 23.5 }), "23.5 roto points");
+  assert.equal(catsTally(undefined, { total: 12 }), null);
+});

@@ -7,7 +7,7 @@
 //   bb    S6: NFL best ball (a 15-man snake draft, each week's best nine count, nothing to set), four games a week
 //   night S6: the game-night draft (the NFL's short game: three each, a snake, every one scores) on one game (--completed=0: to come)
 //
-//   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--out=<world.json>]
+//   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--out=<world.json>]
 //   node scripts/dev-test/sports-cats-world.js down [--out=<world.json>]
 // Its states: mid-season (the default: 4 of 6 games played); over (--completed=6 --events=6); before anything's played (--completed=0);
 // several worlds at once each with their own --out and, for the same game, its own --link (a league holds one show).
@@ -51,7 +51,11 @@ async function up() {
     const snap = s.snapshot();
     const ids = await L.up(snap, doc);
     // The scenario's clock is the server's now (check-sports-explorer.js withRows): its schedule written moved by that much.
-    const shift = Date.now() - Date.parse(snap.clock);
+    // --recent=<hours>: the scenario's clock that many hours after its latest game's start, not its own (a day on), so a seat's mark
+    // short of it holds (lane 6 part 46: at a day on, basketball's 24-hour pace window marked Ann's week 6 watched within minutes).
+    const latest = Math.max(...Object.values(snap.contexts).flatMap((w) => w.events).map((e) => Date.parse(e.airAt)).filter((t) => t <= Date.parse(snap.clock)));
+    const recent = arg("recent", "") && Number.isFinite(latest) ? Date.parse(snap.clock) - latest - Number(arg("recent")) * 3_600_000 : 0;
+    const shift = Date.now() - Date.parse(snap.clock) + recent;
     s.calendar(shift);
     await L.sync(ids, snap, doc, shift);
     // Its show on the league (the bench leaves a sport's show unlinked): so the league's Games tab, Home's Games sheet and the bell read
@@ -60,6 +64,14 @@ async function up() {
     // --link=basketball/wnba: on another league of the sport (a league holds one show: a second world at once, another state).
     const link = arg("link", g.league);
     await db.query("UPDATE shows SET sports_league = $1 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $2) AND slug LIKE 'zt-gb-%'", [`espn:${link}`, ids.seasons.sport.id]);
+    // Its games on that league too (lane 6 part 46): the phone holds a game by its league's hold window and the server ages a mark by
+    // the game's own (held.ts ageMarks), so a game left on the NBA aged Ann's mark past a week the WNBA's window still held: the row
+    // read the season as over beside its Show all.
+    if (link !== g.league) {
+      await db.query("UPDATE sports_events SET league = $1 WHERE provider = 'zt-gb' AND league = $2 AND event_id IN (SELECT event_id FROM season_events WHERE season_id = $3)", [link, g.league, ids.seasons.sport.id]);
+      await db.query("UPDATE season_events SET league = $1 WHERE season_id = $2", [link, ids.seasons.sport.id]);
+      await db.query("UPDATE sports_slates SET league = $1 WHERE season_id = $2", [link, ids.seasons.sport.id]);
+    }
     // Named as Start a game names it (start-games.ts NAMES), not the bench's kind ("active-roster").
     if (g.name) await db.query("UPDATE leagues SET name = $1 WHERE id = $2", [g.name, ids.leagues.g]);
     // Its span's end, as Start a game sets one (lane 6 part 45: a real game always has one, the NFL's Week 17; without it the season

@@ -297,6 +297,14 @@ export function recordWords(c: GlanceCats, r: { wins: number; losses: number; ti
   return [n(r.wins, "win", "wins"), n(r.losses, "loss", "losses"), r.ties ? n(r.ties, "tie", "ties") : ""].filter(Boolean).join(", ");
 }
 
+/** A finished categories game's tally in its own unit (lane 6 part 46: Bo's page said "You won · 0 points", a categories game has no
+ *  points): head to head its record ("28 categories won, 25 lost, 1 tied"), roto its roto points; null for any other game. */
+export function catsTally(c: GlanceCats | undefined, r: { total: number; record?: { wins: number; losses: number; ties: number } | null } | null): string | null {
+  if (!c || !r) return null;
+  if (c.by === "roto") return `${num(r.total)} roto ${r.total === 1 ? "point" : "points"}`;
+  return r.record ? recordWords(c, r.record) : null;
+}
+
 /**
  * Head to head by categories (lane 6 S4): your place, then your latest week in categories ("2nd · beat Cy · took 8 of 9"; "lost to Cy
  * · took 2 of 9"; "tied Cy · took 4 of 9"; "beat the middle · took 7 of 9"); the chip your place, as every lead's (a list
@@ -497,6 +505,14 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   if (!x.over && !seated) return null;
+  // Over as the read has it while a begun game of it is still held on this phone (the shield): who won and your place wait with it,
+  // the held count alone, the shield's words (lane 6 part 46: "Bo won · you were 3rd" beside the row's own Show all; "Season over ·"
+  // before it wrapped beside Show all at 390, and the page one tap down says it).
+  const heldNow = x.games.filter((g) => (g.final || g.live) && x.held(g.id)).length;
+  if (x.over && heldNow) {
+    const line = x.events.length > 1 ? resultsHidden(heldNow) : "Score hidden";
+    return { shape, line, chip: "Hidden", watcher: line, fact: line };
+  }
   // Head to head by categories while a week is on (lane 6 part 43): this week so far, as the watch along says it (catsLead), when the read
   // has it (a viewer shown everything: their read counts the games being played); else the latest week.
   const words = x.cats && x.cats.by !== "roto" ? (x.cats.now && !x.over ? catsLead(x.cats) : catsWords(x, x.cats)) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);

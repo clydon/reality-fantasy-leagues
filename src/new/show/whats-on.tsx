@@ -25,6 +25,8 @@ import { oneGame } from "./this-week";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { yourMove, type YourMove } from "./your-move";
 import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
+import { catsTally } from "@/lib/sports/game-glance";
+import { glanceCats } from "@/lib/sports/categories-view";
 import { useOpenWatch } from "./watch-along";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
@@ -83,8 +85,10 @@ export function finalLine(g: GameView): string {
   const a = resultOf(g);
   const words = resultWords(a);
   if (!a.you || a.nobody) return words;
-  if (a.level) return `${words} · ${pts(a.you.total)} each`;
-  return a.you.place === 1 ? `${words} · ${pts(a.you.total)}` : `${words} · you ${placeWords(a.you)} of ${a.players}`;
+  // A categories game says its record in categories, roto its roto points, never points (lane 6 part 46: "You won · 0 points").
+  const cats = catsTally(glanceCats(g), g.table.find((r) => r.you) ?? null);
+  if (a.level) return cats ? words : `${words} · ${pts(a.you.total)} each`;
+  return a.you.place === 1 ? `${words} · ${cats ?? pts(a.you.total)}` : `${words} · you ${placeWords(a.you)} of ${a.players}`;
 }
 
 // ---------- faces ----------
