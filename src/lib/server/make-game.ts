@@ -501,7 +501,7 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
     const show = await showOf(seasonId);
     let row = await rowById(id);
     if (!row.rules_answer) {
-      const { answer } = await askBot(await rulesPrompt(show), { bot, budgetMs: left() - 5_000 });
+      const { answer } = await askBot(await rulesPrompt(show), { bot, budgetMs: left() - 5_000, use: { feature: "make-rules", seasonId } });
       const parsed = parseRulebookAnswer(answer);
       if (!parsed.cast && !parsed.segments) throw new Error("ChatGPT answered something else. Ask again.");
       await set("rules_answer = $2, stage = 'cast'", [answer]);
@@ -520,7 +520,7 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
         // This season and no other (show-art.ts castAnchor): a season named like an older one got the older one's cast.
         const a = await castAnchor(seasonId, base);
         const prompt = buildCastPrompt(castFormatOf(worked.data, worked.blocks), { seasonName: a.season ?? cap(seasonWords(show.header)), showName: show.askedAs, year: a.year, known: a.credits.map((c) => c.names[0]) });
-        const { answer } = await askBot(prompt, { bot, budgetMs: left() - 5_000 });
+        const { answer } = await askBot(prompt, { bot, budgetMs: left() - 5_000, use: { feature: "make-cast", seasonId } });
         const cast = parseCastImport(answer, castFormatOf(worked.data, worked.blocks));
         if (!cast.castaways.some((c) => !c.problems.length)) throw new Error("ChatGPT didn't find who's in it. Ask again, or paste it.");
         const wrong = notThisSeason(cast.castaways.filter((c) => !c.problems.length).map((c) => c.name), a.credits);

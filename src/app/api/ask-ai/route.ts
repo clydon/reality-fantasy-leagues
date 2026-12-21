@@ -25,5 +25,5 @@ export const POST = apiRoute(async (req) => {
   const { prompt } = await req.json().catch(() => ({}));
   if (typeof prompt !== "string" || !prompt.trim()) throw new HttpError(400, "prompt required");
   if (prompt.length > BRIEF_MAX_CHARS) throw new HttpError(413, "Prompt too long");
-  return NextResponse.json(await askBot(prompt));
+  return NextResponse.json(await askBot(prompt, { use: { feature: "ask-for-me", userId: user.id } }));
 });
