@@ -25,7 +25,7 @@ export type AnswersKind = "groups" | "people" | "yesNo" | "choices" | "two";
  * Ceremony?", "Who goes into the Elimination?"), whether anyone does a moment, an over/under on a count, a head to head between two
  * people, or the couch's own question.
  */
-export type CallForm = "wins" | "leaves" | "who" | "anyone" | "ou" | "h2h" | "own";
+export type CallForm = "wins" | "leaves" | "who" | "anyone" | "ou" | "h2h" | "own" | "quote";
 
 /** An over/under's line: a half, so there's no push; its default and its range. A count's is never under 1.5: 0.5 asks what
  *  "Anyone ...?" asks (BACKLOG 335's review, rule 1). */
@@ -209,6 +209,9 @@ export interface OffersCtx {
   usual?: { moments?: Record<string, number>; out?: number | null } | null;
   /** How many are in the game as the episode began (a head to head on a count compares two of them). */
   people?: number | null;
+  /** The show's research says who says each episode's title quote reliably (formats/episode-facts.js factProblem): Title quote is
+   *  offered (the gallery pass, part 3: the old Title quote game, now one of the watch along's calls). */
+  quote?: boolean;
 }
 
 const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
@@ -504,7 +507,11 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   // How many go home leads its kind: two segments send someone home every episode it's offered on.
   const key = (x: CallAsk) => (x.id === "ou:out" ? Infinity : (x.usual ?? -1));
   const often = (xs: CallAsk[]) => xs.map((x, i) => [x, i] as const).sort(([a, i], [b, j]) => key(b) - key(a) || i - j).map(([x]) => x);
-  return [...wins, ...leaves, ...ous, ...often(whos), ...often(counts), ...versus, ...often(anyone), own];
+  // Who says the title quote (the gallery pass, part 3): asked of the cast, settled by research's episode fact, never scored live.
+  const quote: CallAsk[] = ctx.quote
+    ? [{ ...base, id: "quote", form: "quote", question: "Who says the title quote?", segment: null, segmentName: null, settler: "research" }]
+    : [];
+  return [...wins, ...leaves, ...quote, ...ous, ...often(whos), ...often(counts), ...versus, ...often(anyone), own];
 }
 
 /** The occurrence a call made at `atMs` means: the first after it, the (n+1)th of the episode when it happened n times by then. */

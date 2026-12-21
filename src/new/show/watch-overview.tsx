@@ -8,7 +8,7 @@ import { FoldMark, gameMark } from "../ui/fold";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
 import { useGameChanges } from "./live-cards";
-import { CardMini, squaresToLine } from "./bingo";
+import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, openSheet } from "./questions";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
@@ -115,8 +115,27 @@ const chipWidth = (name: string) => Math.max(72, Math.round(name.length * 5.6 + 
  * on you). Past what fits at 44 px a chip, the games scroll under a fade; Calls stays put. A change: the place rolls, "+1.5" rises,
  * a green rule along the chip's foot for 8 s.
  */
-export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { games: Game[]; calls: { right: number; decided: number } | null; chosen: string | null; onChoose: (id: string) => void; fresh: Record<string, ChipChange>; waiting: boolean }) {
-  const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : [])];
+export function GameChips({
+  games,
+  calls,
+  bingo = null,
+  chosen,
+  onChoose,
+  fresh,
+  waiting,
+}: {
+  games: Game[];
+  calls: { right: number; decided: number } | null;
+  /** The episode's bingo card for everyone watching (the gallery pass, part 3): pinned after Calls. */
+  bingo?: BingoChipCard | null;
+  chosen: string | null;
+  onChoose: (id: string) => void;
+  fresh: Record<string, ChipChange>;
+  waiting: boolean;
+}) {
+  const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : []), ...(bingo ? ["bingo"] : [])];
+  // A chip pinned at the end (Calls, Bingo) makes the row a tablist even with one game.
+  const pinned = !!calls || !!bingo;
   // Changed chips you haven't chosen since (the quiet dot): a change lands, its chip keeps the dot until you choose it.
   // Kept as the chip changes do (useChipChanges): worked out in render when a change or the choice moves, never in an effect.
   const freshKeys = Object.entries(fresh).map(([id, c]) => `${id}=${c.key}`).join("|");
@@ -176,13 +195,13 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         <button
           key={g.leagueId}
           type="button"
-          role={calls ? "tab" : undefined}
-          aria-selected={calls ? on : undefined}
-          tabIndex={calls && !on ? -1 : 0}
+          role={pinned ? "tab" : undefined}
+          aria-selected={pinned ? on : undefined}
+          tabIndex={pinned && !on ? -1 : 0}
           data-wa-chip={g.leagueId}
           aria-label={label}
           onClick={() => onChoose(g.leagueId)}
-          className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left ${calls && on ? "chosen" : ""}`}
+          className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left ${pinned && on ? "chosen" : ""}`}
         >
           <i aria-hidden className="size-[9px] flex-none rounded-[1px]" style={{ background: gameMark(g.leagueId, g.name).color }} />
           <b className="min-w-0 flex-1 truncate text-row font-semibold">{g.name}</b>
@@ -213,17 +232,17 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
   // Each chip its whole name's width, at least 72 px; few fill the row. Past what fits, the next chip peeks under a 24 px fade, so the
   // row plainly scrolls (the user: sideways only where plain to see).
   const callsOn = chosen === "calls";
-  const over = games.reduce((w, g) => w + chipWidth(g.name), 0) + (calls ? 56 : 0) > 358;
+  const over = games.reduce((w, g) => w + chipWidth(g.name), 0) + (calls ? 56 : 0) + (bingo ? 56 : 0) > 358;
   return (
-    <div className="flex min-w-0" role={wide && !calls ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>
-      <div
+    <div className="flex min-w-0" role={wide && !pinned ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>
+      {games.length > 0 && <div
         ref={box}
         data-wa-chips={games.length}
         className="flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border"
         style={over ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
       >
         {games.map(chip)}
-      </div>
+      </div>}
       {calls && (
         <button
           type="button"
@@ -247,7 +266,48 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
           {waiting && <i aria-hidden data-wa-waiting className="absolute right-1 top-1 size-[7px] rounded-full bg-chyron-line motion-safe:animate-[chat-in_.2s_ease-out_both] [--rise:0px]" />}
         </button>
       )}
+      {bingo && <BingoChip card={bingo} on={chosen === "bingo"} alone={!games.length && !calls} onChoose={() => onChoose("bingo")} />}
     </div>
+  );
+}
+
+/** The episode's card as the Bingo chip reads it. */
+export type BingoChipCard = { squares: { key: string }[]; ticked: number[]; lines: number };
+
+/**
+ * The Bingo chip (the gallery pass, part 3): pinned last, its tag ("Bingo", or "Sips" while this phone plays it so) over the card
+ * as a mini, or your lines once you have one (sips: your count). Alone (no games, no calls) it's the whole row, with its words.
+ */
+function BingoChip({ card, on, alone, onChoose }: { card: BingoChipCard; on: boolean; alone: boolean; onChoose: () => void }) {
+  const [sips] = useSips();
+  const sipped = sips ? sipsOf(card, card.ticked) : 0;
+  const word = sips ? sipWord(sipped) : card.lines ? `${card.lines} ${card.lines === 1 ? "line" : "lines"}` : null;
+  const tag = sips ? "Sips" : "Bingo";
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={on}
+      tabIndex={on ? 0 : -1}
+      data-wa-chip="bingo"
+      data-wa-sips={sips ? sipped : undefined}
+      aria-label={`Your bingo card${word ? `, ${word}` : ""}`}
+      onClick={onChoose}
+      className={`nd-press relative flex h-12 ${alone ? "flex-1 flex-row justify-start gap-2.5 px-3" : "w-14 flex-none flex-col justify-center gap-[3px] border-l border-border"} items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
+    >
+      {alone ? (
+        <>
+          <CardMini squares={card.squares} ticked={card.ticked} cell={8} gap={2} />
+          <b className="text-row font-semibold">{tag}</b>
+          {word && <span className="ml-auto text-detail text-muted-foreground">{word}</span>}
+        </>
+      ) : (
+        <>
+          <small className="type-caption text-badge text-muted-foreground">{tag}</small>
+          {sips || card.lines ? <b className="type-num text-num leading-none">{sips ? sipped : card.lines}</b> : <CardMini squares={card.squares} ticked={card.ticked} cell={5} gap={1} />}
+        </>
+      )}
+    </button>
   );
 }
 
@@ -336,15 +396,23 @@ function CallsTonight({ n, sc, night, onFace }: { n: number; sc: ScoreIt | null;
 /** Bingo Night's row (lane 5, C22): your card as a mini and how far from a line. */
 function CardTonight({ n, night }: { n: number; night: OwnNight }) {
   const q = useEpisodeBingo(night.seasonId, night.couchId, n);
+  const [sips] = useSips();
   const b = q.data;
   if (!b || b.status === "none" || !b.squares.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">{q.isPending ? "" : "No card for this episode"}</span>;
   const left = squaresToLine(b.squares, b.ticked);
   const lines = b.calls ? b.called.length : fullLines(b.squares, new Set(b.ticked)).length;
+  const sipped = sips ? sipsOf(b, b.ticked) : null;
   return (
     <span data-wa-card={n} className="flex h-11 flex-none items-center gap-2.5">
       <CardMini squares={b.squares} ticked={b.ticked} />
       <span className="type-small text-muted-foreground">
-        {lines ? `${lines} ${lines === 1 ? "line" : "lines"}${b.calls ? " called" : ""}` : b.status === "ready" ? "Ticks open at airtime" : left === 1 ? "1 square from a line" : `${left} squares from a line`}
+        {sipped != null
+          ? b.status === "ready"
+            ? "Ticks open at airtime"
+            : sipped
+              ? `${sipWord(sipped)} so far · any drink, never shots`
+              : "A sip when a square happens"
+          : lines ? `${lines} ${lines === 1 ? "line" : "lines"}${b.calls ? " called" : ""}` : b.status === "ready" ? "Ticks open at airtime" : left === 1 ? "1 square from a line" : `${left} squares from a line`}
       </span>
     </span>
   );
@@ -531,14 +599,45 @@ export function gapWords(g: Game): string | null {
  * tonight's calls with how each came out. The kicker is the game's name and one fact (never the place: the chip has it). The door at
  * the end opens the game's card in the top.
  */
-export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; night?: OwnNight | null; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
+export function YoursRow({
+  game,
+  calls,
+  bingo = false,
+  sc,
+  n,
+  night = null,
+  onFace,
+  onDoor,
+  onAnswer,
+}: {
+  game: Game | null;
+  calls: YourCall[] | null;
+  /** The Bingo chip's row (the gallery pass, part 3): your card for everyone watching, no game needed. */
+  bingo?: boolean;
+  sc: ScoreIt | null;
+  n: number;
+  night?: OwnNight | null;
+  onFace: (name: string) => void;
+  onDoor: () => void;
+  onAnswer: (id: string) => void;
+}) {
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
+  const [sips] = useSips();
   // Lane 5 (C34): a game of questions reads its sheet for tonight, as its page does.
   const sheetOn = !calls && !!night && game?.picture?.kind === "sheet";
   const sheet = useGameQuestions(sheetOn ? night!.seasonId : null, sheetOn ? game!.leagueId : null, sheetOn ? n : null);
-  if (calls) {
+  if (bingo && night) {
+    kicker = sips ? "Sips · only you see your count" : "Your bingo card";
+    door = "Open your bingo card";
+    // The whole row opens the card (its squares are ticked there, never on the mini).
+    people = [
+      <button key="card" type="button" data-wa-card-open onClick={onDoor} aria-label={door} className="nd-press flex-none text-left">
+        <CardTonight n={n} night={night} />
+      </button>,
+    ];
+  } else if (calls) {
     const decided = calls.filter((c) => c.yours && c.decision && !c.decision.covered && c.decision.answer);
     const right = decided.filter((c) => c.decision!.answer === c.yours).length;
     kicker = decided.length ? `${right} of ${decided.length} right` : "Tonight's calls";
@@ -739,7 +838,7 @@ export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onA
   const nextSaid = sheetOn && /^You said /.test(kicker) ? kicker.replace(/^You said (.+) goes next$/, "you said $1 next") : null;
   if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
   return (
-    <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         <small className="flex min-w-0 items-center gap-1.5 truncate text-detail font-medium leading-none text-muted-foreground">
           <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
@@ -750,7 +849,7 @@ export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onA
           </div>
         )}
       </div>
-      <button type="button" data-wa-door={calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
+      <button type="button" data-wa-door={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </div>

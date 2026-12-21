@@ -8,6 +8,9 @@
 //   find       Find a game by name: "guillotine" finds Knockouts, in Fantasy league
 //   nudge      Tonight with three episodes left: the final stretch's nudge and its three starters (the season shortened to 8)
 //   callearly  the nudge's Call the finale early: Start a game on it (Season predictions' way, its lock said)
+//   bingo      the watch along's Bingo for everyone (part 3): sam (behind, at Ep 3) watching Ep 4 along with the season's bank
+//              filed (bingo-fixture.js): the Bingo chip pinned last and its row, the card from its door, two squares ticked; then
+//              Sips switched on (the chip, the row, the card); then a line called and the profile's count
 // Each frame is a PNG in <outDir>, named <width>-<frame>.png. Prints what it shot; never asserts (the checks do).
 //
 //   npm run dev  (or node scripts/lane.js dev; in another terminal)
@@ -22,6 +25,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const bingoBank = require("./bingo-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("gallery-pass-shots runs against a local database only");
@@ -34,8 +38,8 @@ const FRAMES = (args.find((a) => a.startsWith("--frames=")) || "--frames=first,h
 const KEEP = args.includes("--keep");
 const want = (f) => FRAMES.includes(f);
 
-async function session(fx) {
-  const { page, close } = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off" });
+async function session(fx, user = "zt_nd_jordan") {
+  const { page, close } = await open({ user, pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off" });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
   const shot = async (n, full = false) => {
     await page.waitForTimeout(400);
@@ -116,6 +120,53 @@ async function session(fx) {
       }
       await s.close();
       fx = await fixture.up(pool, { art: true });
+      s = await session(fx);
+    }
+    if (want("bingo")) {
+      await s.close();
+      await bingoBank.up(pool, fx.seasonId, null, { likely: 10, maybe: 14, longshot: 6 });
+      s = await session(fx, "zt_nd_sam");
+      const p = s.page;
+      // Through the browser's own cookies (the context's request), never a page's fetch (the hub navigates under it).
+      const api = async (body) => {
+        const url = `${BASE}/api/seasons/${fx.seasonId}/bingo/4?couch=${fx.couchId}`;
+        const r = body ? await p.context().request.post(url, { data: body }) : await p.context().request.get(url);
+        if (!r.ok()) console.log(`bingo ${JSON.stringify(body)}: ${r.status()} ${(await r.text()).slice(0, 160)}`);
+      };
+      const go = async () => {
+        await p.goto(`${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=4&couch=${fx.couchId}`, { waitUntil: "load", timeout: 180_000 });
+        const start = p.locator("[data-watch-start] [data-start]").first();
+        await Promise.race([start.waitFor({ timeout: 120000 }), p.locator("[data-wa-yours]").waitFor({ timeout: 120000 })]);
+        if (await start.isVisible().catch(() => false)) await start.click();
+        await p.locator('[data-wa-chip="bingo"]').waitFor({ timeout: 60000 });
+        await p.locator("[data-wa-chips]").waitFor({ timeout: 30000 }).catch(() => {});
+        await p.locator('[data-wa-chip="bingo"]').click();
+        await p.waitForTimeout(900);
+      };
+      await api(null);
+      await api({ square: 0, ticked: true });
+      await api({ square: 3, ticked: true });
+      await go();
+      await s.shot("bingo-chip");
+      await s.tap('[data-wa-door="bingo"]');
+      await p.locator("[data-bingo-sheet]").waitFor({ timeout: 30000 });
+      await s.shot("bingo-card");
+      await s.tap('[data-setting="bingo-sips"]');
+      await s.shot("sips-card");
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(600);
+      await s.shot("sips-chip");
+      await p.evaluate(() => localStorage.removeItem("gys-bingo-sips"));
+      // A line called (the top row: 0, 1, 2), then the profile's count.
+      await api({ square: 1, ticked: true });
+      await api({ square: 2, ticked: true });
+      await api({ call: 0 });
+      await p.goto(`${BASE}/`);
+      await p.locator("[data-hub-avatar], [aria-label='Your profile']").first().click({ timeout: 60000 }).catch(() => {});
+      await p.locator("[data-your-bingos]").waitFor({ timeout: 30000 }).catch(() => {});
+      await s.shot("profile-bingos");
+      await s.close();
+      await bingoBank.down(pool, fx.seasonId);
       s = await session(fx);
     }
     if (want("howlong")) {

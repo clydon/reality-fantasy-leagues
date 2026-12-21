@@ -333,13 +333,15 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     ),
   ]);
   sw.done();
+  // Your bingos (the gallery pass, part 3): every line you've called, on any show's card (bingo comes with every episode, not a game).
+  const { rows: lined } = await pool.query<{ n: string | null }>("SELECT sum(jsonb_array_length(called_lines))::text AS n FROM bingo_cards WHERE user_id = $1", [user.id]);
   return {
     couchId,
     rankings,
     trophies,
     games: yours,
     accolades,
-    you: yourNumbers(standings, rankings, trophies, user.id),
+    you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined[0]?.n ?? 0) },
     feed,
     watching,
     again,

@@ -68,6 +68,19 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
   });
   await motionTools.install(context, { mode: motion, watch });
+  // Shot hygiene (the main session, 2026-12-21): Next's dev indicator (the "N" button, its portal) never shows in a frame. Added to
+  // every document the context opens, so it outlives a navigation (a style added to the first page alone is lost on the next).
+  await context.addInitScript(() => {
+    const hide = () => {
+      if (document.getElementById("zt-hide-next-dev")) return;
+      const s = document.createElement("style");
+      s.id = "zt-hide-next-dev";
+      s.textContent = "nextjs-portal,[data-nextjs-dev-tools-button],[data-next-badge-root]{display:none!important}";
+      (document.head || document.documentElement).appendChild(s);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
+    else hide();
+  });
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (user && keep) {

@@ -123,7 +123,9 @@ const subOf = (o: Offer) =>
             ? o.segmentName
             : o.form === "anyone"
               ? "Any time tonight"
-              : null;
+              : o.form === "quote"
+                ? "The line the episode's named for"
+                : null;
 
 export interface MakeCallBody {
   offer: string;

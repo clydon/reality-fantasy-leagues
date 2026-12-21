@@ -451,3 +451,22 @@ test("your own question: Yes or No, your own words, the cast, or an over/under o
   const call = { id: "c", ask: ou, anchor: { after: 0 }, madeAtMs: 0, spanMs: 2 * MIN };
   assert.equal(C.decisionOf(call, [], null, [{ answer: "Over 45.5 minutes", confirmedAt: 1, atMs: 10 * MIN }]).answer, "Over 45.5 minutes");
 });
+
+test("Title quote (the gallery pass, part 3): offered only where research says who says it reliably, settled by research alone", () => {
+  assert.ok(!ids(offers(SURVIVOR)).includes("quote"), "not offered without the show's fact");
+  const o = offers(SURVIVOR, { quote: true });
+  const q = o.find((x) => x.id === "quote");
+  assert.ok(q, "offered with it");
+  assert.equal(q.form, "quote");
+  assert.equal(q.question, "Who says the title quote?");
+  assert.equal(q.answers, "people");
+  assert.equal(q.settler, "research");
+  assert.equal(o[o.length - 1].id, "own", "your own question stays last");
+  const call = { id: "c1", ask: q, anchor: C.anchorOf(q, [], 5 * MIN), madeAtMs: 5 * MIN, spanMs: 10 * MIN };
+  // Nothing scored settles it: a result at the same moment is about something else.
+  assert.equal(C.decisionOf(call, [], null).answer, null);
+  assert.equal(C.decisionOf(call, [], { answer: "Kyle" }).answer, "Kyle");
+  assert.equal(C.decisionOf(call, [], { answer: "Kyle" }).source, "research");
+  assert.equal(C.decisionOf(call, [], { notShown: true }).notShown, true);
+  assert.equal(C.decisionOf(call, [], { unsure: true }).answer, null);
+});

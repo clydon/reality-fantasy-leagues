@@ -418,6 +418,8 @@ export interface YourNumbers {
   /** The show you do best at: the most points per game. */
   bestShow: { showId: string; name: string; seasonId: string; artUrl: string | null } | null;
   called: number;
+  /** Lines you've called on bingo cards, every show (the gallery pass, part 3; the server adds it: couch-hub.ts). */
+  bingos?: number;
   /** Your best finish in a season that's over, and its game (the profile's row opens it). */
   bestFinish: { rank: string; label: string; /** Its own name (one name a game). */ name: string; gameName: string; seasonId: string; leagueId: string } | null;
 }
