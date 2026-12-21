@@ -1134,6 +1134,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 4:58 PM ET, released on the user's word (f8d6ca00, gys-f8d6ca00-x64, no migration): every sports game's page works again.** From about 4 PM, ESPN's edge (Akamai) refused the server at site.api.espn.com: 403 "Access Denied" on every page and any User-Agent, while home connections and GitHub's machines still got answers. Every game said "That game isn't on the schedule".
+  - A refused page is now asked at ESPN's other public address, site.web.api.espn.com (the same pages, already used for search and athletes' stats), which is asked first for an hour after a refusal (src/lib/server/sports/espn-fetch.ts).
+  - A game that can't be read says "This game isn't loading right now", with Try again, and asks again every 20 s.
+  - Watch for: the second address refusing too. Then live games fail for everyone; the fallback being built is each phone asking ESPN itself. The hourly job on GitHub (finals, pushes) wasn't affected.
 - **2026-12-21 4:36 PM ET, released on the user's word (41086fc6, gys-41086fc6-x64, migration 0490): release 1.4** ("yes, release 1.4"). docs/RELEASE-1.4.md has what changed:
   - every AI ask leaves one row in `ai_usage` (sizes, counts, seconds and an estimated cost, never the text), one insert an ask;
   - the desk's Find › AI use reads it (site admin only);
