@@ -97,7 +97,8 @@ export function chipWord(name: string): string {
   const more = n ? ` ${n}` : "";
   // A kind whose first word alone is another kind's (lane 6 part 23: Pick a few's "PICK" beside the Pick'em's "PICK'EM"): its whole name.
   if (/^pick a few\b/i.test(name)) return `Pick a few${more}`;
-  const words = name.replace(/[^\p{L}\p{N}\s'-]/gu, "").split(/\s+/).filter(Boolean);
+  // A slash stays a word's own ("Over/under": its first word, never "Overunder": the NBA live test).
+  const words = name.replace(/[^\p{L}\p{N}\s'/-]/gu, "").split(/\s+/).filter(Boolean);
   const word = words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
   return word === n ? word : `${word}${more}`;
 }
