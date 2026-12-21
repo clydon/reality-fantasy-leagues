@@ -432,13 +432,13 @@ export function moveWords(text: string): string {
 /**
  * A game of yours in the watch along's recap (watch-from.tsx Recap: "Your games on it"): who's on top and your place. The table is the
  * server's, every settled game counted, so while any game it counts is held from you (a week's Pick'em whose other games you hide: lane
- * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it.
+ * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it (no badge beside it: the line says it).
  */
 export function recapStanding(
   g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number },
   heldCount: number
 ): { sub: string; badge: string | null; won: boolean } {
-  if (heldCount > 0) return { sub: `${heldCount} ${heldCount === 1 ? "result" : "results"} hidden`, badge: g.you ? "Hidden" : null, won: false };
+  if (heldCount > 0) return { sub: `${heldCount} ${heldCount === 1 ? "result" : "results"} hidden`, badge: null, won: false };
   const top = g.table.find((r) => r.place === 1) ?? null;
   const won = !!g.you && g.you.place === 1;
   // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners).

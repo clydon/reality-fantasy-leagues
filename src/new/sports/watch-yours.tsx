@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
-import { useSeasonsGames, type LiveGames } from "../data";
+import { useGameViews, type LiveGames } from "../data";
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
@@ -12,6 +12,7 @@ import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
+import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -28,7 +29,7 @@ export type Holding = { id: string; name: string; role: string | null; number: s
 
 /** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
-type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null };
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null };
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
@@ -65,8 +66,7 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
  */
 export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean): Game[] {
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
-  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], poll ? 30_000 : false);
-  const views = reads.flatMap((r) => r.data?.games ?? []);
+  const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), poll ? 30_000 : false);
   return mine.map((g) => {
     const v = views.find((x) => x.leagueId === g.leagueId);
     const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total }));
@@ -76,7 +76,7 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
     const lead = held || none ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v) };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null };
   });
 }
 
@@ -281,6 +281,31 @@ export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
 /** The sides you picked to win in any of your games here (the header's white underline). */
 export function pickedSides(model: MatchupModel): Set<string> {
   return new Set(model.games.flatMap((g) => (g.you.playing && g.you.pick ? [g.you.pick] : [])));
+}
+
+/**
+ * A squares game in the row (lane 6 part 31): the board's lead at your moment ("On Sam's square · 7–3", "You won the half · 1 point"),
+ * never "Nothing scored yet" under a board that says whose square the score is on; behind live on your own clock its points wait, as
+ * the board's do ("Your 22 squares"). The chip keeps the place but for one fact worth the glance: the score on your square ("Yours").
+ */
+export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, at: AtMoment, league: string): { kicker: string; chip: string | null } | null {
+  const v = g.squares;
+  if (!v) return null;
+  const down = at.sides.find((s) => s.id === v.rows) ?? at.sides.find((s) => s.home) ?? null;
+  const across = at.sides.find((s) => s.id === v.cols) ?? at.sides.find((s) => s !== down) ?? null;
+  let now: { score: [number, number]; seat: string | null } | null = null;
+  if (!g.held && at.started && !at.over && v.digits && down && across) {
+    const score: [number, number] = [at.score[down.id] ?? 0, at.score[across.id] ?? 0];
+    now = { score, seat: v.holders[cellOf(v.digits, score[0], score[1])] ?? null };
+  }
+  const over = at.over && !g.held;
+  const finalLine = over && down && across ? `Final · ${across.short} ${at.score[across.id] ?? 0}, ${down.short} ${at.score[down.id] ?? 0}` : null;
+  const first = (name: string) => name.split(/\s+/)[0] ?? name;
+  const top = [...g.rows].sort((a, b) => b.total - a.total)[0];
+  const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: top.total } : null;
+  const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
+  const { lead } = squaresLead({ v, me: g.me, picked: v.mine.length, held: g.held, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine });
+  return { kicker: lead, chip: now && g.me && now.seat === g.me ? "Yours" : null };
 }
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With

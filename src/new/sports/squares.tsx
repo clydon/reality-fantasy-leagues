@@ -8,9 +8,7 @@
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Eye } from "lucide-react";
-import { sportOf } from "@/lib/sports";
-import { cellOf } from "@/lib/sports/squares-view";
-import type { SquaresPay } from "@/lib/game/sequence/squares";
+import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-view";
@@ -26,19 +24,6 @@ type Seat = { id: string; name: string; short: string; you: boolean; points: num
 
 const first = (name: string) => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
-function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; words: string; when: string } {
-  const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
-  const word = p?.word ?? "period";
-  const reg = p?.regulation ?? 4;
-  const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
-  return (at) => {
-    if (at === "final") return { tag: "Final", words: "the final", when: "the final" };
-    if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half", when: "halftime" };
-    return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}`, when: `the end of the ${nth(at)} ${word}` };
-  };
-}
 
 /** Each seat's short name on the board: its first letter, two where two seats share one. */
 function seatsOf(g: GameView): Map<string, Seat> {
@@ -101,44 +86,21 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
     const was = paidTo.get(p.cell);
     paidTo.set(p.cell, { tag: was ? `${was.tag}+` : names(p.at).tag, paid: (was?.paid ?? false) || p.state === "paid" });
   }
-  const mineWon = pays.filter((p) => p.state === "paid" && p.seat === me);
   const settled = pays.filter((p) => p.state === "paid" || p.state === "empty" || p.state === "void");
-  const nextPay = pays.find((p) => p.state === "waiting");
   const over = game?.status === "post" && !held;
-  const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
+  const nextPay = pays.find((p) => p.state === "waiting");
   // "Open" is a square you can take before the lock; after it, a square nobody holds is nobody's (part 15's check).
   const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
   // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
   const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
+  const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
 
   // Over and shown: the score people talk about, under the lead (the board comes first, so the scoreboard is a screen down).
   const fin = over && game && down && across ? game.stateAt(Infinity).score : null;
   const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
-  // The lead: the one sentence that answers the state; the line under it, when.
-  let lead: string;
-  let when: string | null;
-  const next = nextPay ? `a square wins at ${names(nextPay.at).when}` : null;
-  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
-  if (v.open) {
-    lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
-    when = kick ? `Locks at kickoff, ${kick}` : "Locks at kickoff";
-  } else if (held) {
-    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = "The points show with the score";
-  } else if (now) {
-    lead = `On ${whose(now.seat)} · ${digits(now.score)}`;
-    when = next ? `Live · ${next}` : "Live";
-  } else if (mineWon.length) {
-    const pts = mineWon.reduce((t, p) => t + p.points, 0);
-    lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
-    when = over ? finalLine : next ? `Next, ${next}` : null;
-  } else if (settled.length) {
-    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
-    when = over ? finalLine : next ? `Next, ${next}` : null;
-  } else {
-    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · kickoff ${kick}` : ""}` : null;
-  }
+  // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same).
+  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0] ?? null;
+  const { lead, when } = squaresLead({ v, me, picked: picked.size, held, now, over, begun: !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine });
 
   const tap = (c: number) => {
     const theirs = others(c);

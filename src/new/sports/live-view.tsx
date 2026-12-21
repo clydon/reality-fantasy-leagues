@@ -42,7 +42,7 @@ import { LiveTabs, WatchStats } from "./watch-stats";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
-import { callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, SportsYoursRow, squaresWords, teamAnswers, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 
@@ -604,6 +604,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 sides={sides}
                 score={st.score}
                 couchId={couch?.id ?? null}
+                mine={model.games.filter((g) => g.you.playing).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }))}
+                focus={deep?.focus && deep.focus !== "calls" ? deep.focus : null}
                 startsAt={startedAt != null ? new Date(startedAt).toISOString() : null}
                 stoppedAt={stoppedAt}
                 text={text}
@@ -689,13 +691,18 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     widen(0.8);
     window.setTimeout(() => showCall(id), 80);
   };
+  // Squares' chip says when the score is on your square (lane 6 part 31), at your moment.
+  const chipGames = yourGames.map((g) => {
+    const chip = squaresWords(g, at, league)?.chip;
+    return chip ? { ...g, lead: { ...g.lead, chip } } : g;
+  });
   const yoursEl =
     !model.ready && model.couchId ? (
       <YoursLoading />
     ) : lensIds.length > 0 ? (
       <YoursPanel
         rowRef={rowRef}
-        chips={<GameChips games={yourGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} />}
         row={
           sp.stop === "compact" ? null : chosen === "calls" ? (
             <SportsYoursRow
@@ -713,7 +720,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             <SportsYoursRow
               id={chosenGame.leagueId}
               // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines.
-              kicker={namedWords(namedAnswers(chosenGame, at)) ?? gameKicker(chosenGame)}
+              kicker={namedWords(namedAnswers(chosenGame, at)) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame)}
               answers={[...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at), ...namedAnswers(chosenGame, at)]}
               league={league}
               waiting={null}

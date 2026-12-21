@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
 import { recapStanding } from "@/lib/sports/game-glance";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useCouchGames, useGameSeasons, useLeagueRoom, useMySportsGames, useRedditBest, useSeasonsGames, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -16,6 +16,7 @@ import type { Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf } from "./play-words";
 import { periodOf } from "./scorebug";
 import { useResults } from "./results";
+import { SquaresBoard } from "./squares";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
 // - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and
@@ -313,13 +314,11 @@ type Item = { id: string; at: number; kind: "score" | "couch" | "reddit"; play?:
 /** Your games on this game, how each stands now (the recap's first look: the top and your place), each with how many of the games
  *  its table counts are held from you (lane 6 part 31: a week's Pick'em counts the week's other games; the shield is the results
  *  read's, the Games tab's own). */
-function useRecapGames(league: string, event: string) {
-  const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
-  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], false);
+function useRecapGames(league: string, mine: { seasonId: string; leagueId: string }[]) {
+  const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), false);
   const res = useResults(league, null);
   const leagues = new Set(mine.map((g) => g.leagueId));
-  return reads
-    .flatMap((r) => r.data?.games ?? [])
+  return views
     .filter((g) => leagues.has(g.leagueId))
     .map((g) => {
       const r = res.seen.find((s) => s.r.leagueId === g.leagueId);
@@ -349,6 +348,11 @@ export function Recap(p: {
   sides: Side[];
   score: Record<string, number>;
   couchId: string | null;
+  /** Your games on it, the row's (lane 6 part 31: the sports list of yours carries only games with a pick, so Squares and Pick a few
+   *  were missing here). */
+  mine: { seasonId: string; leagueId: string }[];
+  /** The game whose door brought you here, opened (a squares game to its board). */
+  focus: string | null;
   startsAt: string | null;
   /** Where you'd got to before you skipped to the end, if you did. */
   stoppedAt: number | null;
@@ -362,11 +366,15 @@ export function Recap(p: {
   const room = useLeagueRoom(p.league, p.couchId).data;
   const parts = partsOf(p.league, plays);
   const best = useRedditBest(p.league, p.sides.map((s) => s.abbr ?? "").filter(Boolean), p.sides.map((s) => s.short), p.startsAt, parts, parts.length > 0).data?.best ?? [];
-  const games = useRecapGames(p.league, p.event);
+  const games = useRecapGames(p.league, p.mine);
   const others = useCouchOthers(p.league, p.event, p.couchId);
   const nav = useNav();
   const [only, setOnly] = useState<"all" | "couch" | "reddit" | "scores">("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openGame, setOpenGame] = useState<string | null>(p.focus);
+  // A door is an event from the row above (the watch along's lookInto, which brings its row into view: data-sport-card): it opens its game.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- once a door, not on every render
+  useEffect(() => setOpenGame(p.focus), [p.focus]);
   if (!a || !b) return null;
   const x = p.score[a.id] ?? 0;
   const y = p.score[b.id] ?? 0;
@@ -409,8 +417,13 @@ export function Recap(p: {
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map(({ g, held }) => {
             const { sub, badge, won } = recapStanding(g, held);
-            return (
-              <div key={g.leagueId} data-recap-game={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
+            const seasonId = p.mine.find((m) => m.leagueId === g.leagueId)?.seasonId ?? null;
+            // Squares opens to its board (lane 6 part 31: its door at the final landed here, on a row with no board): the pays and whose
+            // squares won, as on its page. Its row's door opens it; a tap folds it.
+            const board = !!g.squares && !!seasonId;
+            const open = board && openGame === g.leagueId;
+            const row = (
+              <>
                 <span className="grid size-9 flex-none place-items-center rounded-[6px] bg-secondary">
                   <Gamepad2 className="size-5" aria-hidden />
                 </span>
@@ -419,6 +432,21 @@ export function Recap(p: {
                   <small className="mt-0.5 block truncate text-detail text-muted-foreground">{sub}</small>
                 </span>
                 {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
+              </>
+            );
+            if (!board)
+              return (
+                <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
+                  {row}
+                </div>
+              );
+            return (
+              <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 rounded-[8px] bg-card px-3.5 py-2.5">
+                <button type="button" aria-expanded={open} onClick={() => setOpenGame(open ? null : g.leagueId)} className="flex min-h-11 w-full items-center gap-3 text-left">
+                  {row}
+                  <ChevronDown className={`size-5 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+                </button>
+                {open && <SquaresBoard g={g} seasonId={seasonId!} league={p.league} inset />}
               </div>
             );
           })}

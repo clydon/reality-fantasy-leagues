@@ -863,3 +863,22 @@ test("a question about each game's answers: its games' sides only, each rank onc
   ep(s, 1).lineupsLocked = true;
   assert.equal(S.AnswerLogic.closed(s, q, 1, { ...o, now: at("2026-11-08T19:00:00.000Z") }), true, "locked early by hand");
 });
+
+test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the board and the watch along's row say one sentence", () => {
+  const { squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const names = payNames("football/nfl");
+  const pay = (at, state, seat, points = 1) => ({ at, points, state, score: null, cell: null, seat, rolled: 0 });
+  const base = { me: "p1", picked: 22, held: false, now: null, over: false, begun: true, seatName: (s) => ({ p2: "Sam" })[s] ?? "someone", leader: null, names, kick: null, finalLine: null };
+  const v = { open: false, mine: Array.from({ length: 22 }, (_, i) => i), digits: { rows: [], cols: [] }, pays: [pay(1, "paid", "p2"), pay("half", "waiting", null)] };
+  // Live at your moment: whose square the score is on, the digits away first.
+  assert.equal(squaresLead({ ...base, v, now: { score: [3, 7], seat: "p2" } }).lead, "On Sam's square · 7–3");
+  assert.equal(squaresLead({ ...base, v, now: { score: [3, 7], seat: "p2" } }).when, "Live · a square wins at halftime");
+  assert.equal(squaresLead({ ...base, v, now: { score: [0, 3], seat: "p1" } }).lead, "On your square · 3–0");
+  // Behind live: the points wait with the score.
+  assert.deepEqual(squaresLead({ ...base, v, held: true, now: { score: [3, 7], seat: "p2" } }), { lead: "Your 22 squares", when: "The points show with the score" });
+  // Over: what you won, or who did.
+  const done = { ...v, pays: [pay(1, "paid", "p2"), pay("half", "paid", "p1"), pay(3, "empty", null), pay("final", "paid", "p2", 2)] };
+  assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
+  const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
+  assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
+});
