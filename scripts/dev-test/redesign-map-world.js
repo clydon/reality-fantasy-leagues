@@ -42,7 +42,8 @@
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
 //   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--late] [--shown=alex,...]
-//        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
+//        [--phase=today|live|before|over|tied|archived]   the football week's state (today, the default, is the list above; `live`
+//        is today with nothing final yet but last week's, Eagles at Jets on): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
 //        Call it archived by alex. Pass --shown for the results' words (held otherwise, the default)
@@ -133,7 +134,9 @@ function seasonOf(id) {
 }
 const withSeason = (teams) => teams.map((t) => (t.league === FB ? { ...t, season: seasonOf(t.id) } : t));
 
-const PHASES = ["today", "before", "over", "tied", "archived"];
+const PHASES = ["today", "live", "before", "over", "tied", "archived"];
+// `live`: today with nothing of the week final yet, Eagles at Jets on (release 1.2: Home's sports card with nothing settled).
+const TODAY = ["today", "live"];
 const OVER = ["over", "tied", "archived"];
 
 async function up(pool, o = {}) {
@@ -468,16 +471,16 @@ async function up(pool, o = {}) {
     ...(phase === "today" ? [[BK, [24, 27], 4 * HR], [CB, [23, 20], 3.5 * HR]] : []),
     ...(ended ? byKickoff.map((g) => { const i = open.indexOf(g); return [g.id, SCORES[i % SCORES.length], AGO[byKickoff.indexOf(g) % AGO.length]]; }) : []),
   ]);
-  if (phase === "today") await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
+  if (TODAY.includes(phase)) await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
   // Rule 2 for a draft (lane 6 part 22): sam's pick on the draft Eagles at Jets' kickoff closed, refused (409), said in the notes.
-  if (phase === "today" && games.nightEJs) {
+  if (TODAY.includes(phase) && games.nightEJs) {
     const g = games.nightEJs;
     const d = (await (await w.call("sam")).call("GET", `/api/seasons/${g.seasonId}/draft?couch=${w.couch}`)).body.games?.find((x) => x.leagueId === g.leagueId);
     const free = (d?.cast ?? []).find((f) => !(d.owners?.[f.id] ?? []).length);
     const pk = free && (await (await w.call("sam")).call("POST", `/api/seasons/${g.seasonId}/draft`, { leagueId: g.leagueId, action: "pick", castawayId: free.id, n: (d?.made ?? 0) + 1 }));
     notes.push(`nightEJs after kickoff: phase ${d?.phase}, shut ${d?.shut ?? "no"}, ${d?.made} picks made; sam's pick: ${pk ? `${pk.status} ${JSON.stringify(pk.body).slice(0, 120)}` : "nobody free"}`);
   }
-  if (phase === "today" && o.quarter > 1) {
+  if (TODAY.includes(phase) && o.quarter > 1) {
     // Eagles at Jets in its o.quarter'th quarter (Jets at home first, as the stand-in's score is): its scoring plays so far.
     const ej = w.espn.events.find((x) => x.id === EJ);
     const kick = Date.parse(ej.at);
@@ -507,7 +510,7 @@ async function up(pool, o = {}) {
     [FB, w.game.seasonId]
   );
   dressMatchups(w.espn.events);
-  if (phase === "today") {
+  if (TODAY.includes(phase)) {
     const watching = await (await w.call("riley")).call("POST", `/api/sports/watching?couch=${w.couch}`, { league: FB, game: EJ, on: true });
     if (watching.status !== 200) notes.push(`riley's I'm watching didn't take: ${watching.status}`);
   }
