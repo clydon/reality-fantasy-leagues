@@ -100,9 +100,9 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           );
           const end = x.you.playing ? (
             result ? (
-              <b className={`type-num text-num tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "pt" : "pts"}` : "0 pts"}</b>
+              <b className={`type-num text-num tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "point" : "points"}` : "0 points"}</b>
             ) : !held && x.kind === "week" && x.yours != null && moment !== "pre" ? (
-              <span className="type-num text-num-row tabular-nums">{x.yours} {x.yours === 1 ? "pt" : "pts"}</span>
+              <span className="type-num text-num-row tabular-nums">{x.yours} {x.yours === 1 ? "point" : "points"}</span>
             ) : null
           ) : before && here && yourPick ? (
             // Quiet text, never a button shape: before kickoff the two teams are the page's only buttons (the check). It says what

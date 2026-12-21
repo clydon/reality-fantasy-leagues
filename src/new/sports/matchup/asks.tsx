@@ -238,7 +238,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           : partScore
             ? `${partScore[0]}–${partScore[1]}`
             : null;
-  const you = result && result.length && mine ? (result.includes(mine) ? "+1 pt" : "0 pts") : null;
+  const you = result && result.length && mine ? (result.includes(mine) ? "+1 point" : "0 points") : null;
   const nobody = result === null ? null : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
   return (
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
@@ -252,7 +252,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1 pt" ? "right" : "wrong"} className={`flex-none ${you === "+1 pt" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={you === "+1 point" ? "right" : "wrong"} className={`flex-none ${you === "+1 point" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).
