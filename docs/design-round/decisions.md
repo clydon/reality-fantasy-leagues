@@ -5074,6 +5074,22 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 54: whose pick is whose, what each game did to the race; the week's end agrees with its reveal
+
+Story https://claude.ai/artifact/Gamzrm3qSCJHnHMEa1XLK2. Impeccable shape on the door (existing Avatar and TeamMark; assumptions marked, no one to confirm in the loop), critique on its
+frames (yours on the left corner collided with Sam's between the two marks: one corner for both) and on the reveal's slides at the week's end.
+- **Both picks are faces** on the team's top-right corner, yours just left of your opponent's on a shared pick; a face fades once its pick lost; the logos stay full.
+- **A settled game says its swing in the race**: "You +1", "Sam +1", "Both +1", "Neither", never "Right"/"Wrong" in head to head.
+- **No record before a week is decided; say when it starts**: the first week's last game's day ("Your record starts when Week 12 ends, Thu"), or, its games over but held,
+  "Your record starts with Week 12's results".
+- **A game is read in its own week**: the door's week and the watch along's opponent are the watched game's week at your mark, never the next matchup's.
+- **The reveal's night slide with one game says its outcome by name** ("2nd in the Pick'em"), never "No wins for you in 1" beside a season slide's win.
+- **A week's picks on the reveal say how many came true** ("6 of 7 right", "6/7" in the box).
+- **Letters:** none changed; frames p54-*.
+
+Checks: tsc, eslint (style baseline) on touched files; the sports unit set 1,171 pass, 2 skip (0 fail); scoring-shapes --diff every read the same. No long checks: nothing
+scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 53: a chip keeps the team; a surname is the roster's last name; tabs past their room say how many more
 
 Story https://claude.ai/artifact/DiMomDLczj9RF7xErQfCcX. Impeccable shape on the tab strip's overflow (a count over the fade, not a peek: chips are as wide as their
