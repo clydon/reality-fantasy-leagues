@@ -44,8 +44,8 @@ async function snapshot(pool, db, out) {
       [s51]
     )
   ).rows.map((d) => ({ ...d, m: d.m ?? "", t: d.t ?? "" }));
-  await src.end();
   const snap = { note: `Real show data from ${db} (local only, never committed)`, s51: { episodes: await eps(s51), cast: await cast(s51), decisions }, bd: { episodes: await eps(bd), cast: await cast(bd) } };
+  await src.end();
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(snap, null, 1));
   console.log(`[tonight-round] snapshot: S51 ${snap.s51.episodes.length} episodes, ${decisions.length} results; Below Deck ${snap.bd.episodes.length} episodes -> ${out}`);

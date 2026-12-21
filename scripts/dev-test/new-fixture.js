@@ -42,6 +42,9 @@ const TRAITORS = "zt-nd-traitors";
 let EPISODES = 13;
 let CURSOR = 5; // results in through episode 5
 let SEEN = { alex: 5, riley: 5, jordan: 5, sam: 3 };
+// `finalists`: the finale as Survivor's ends (release 1.2's finale fix): the two before the winner lose the final vote (the format's
+// end-of-game exit), not Voted Out, so the season ends on a boot, two finalists and the winner. The made-up season's; a real one has its own.
+let FINALISTS = false;
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
 // The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users.
@@ -59,7 +62,42 @@ const MORE = ["Quinn Ash", "Remy Bell", "Sage Cole", "Tess Dunn", "Uri Eke", "Vi
 // `real` (up's option, real-season.js's load): the fixture plays a real season as it happened instead: its cast as billed (dealt a
 // tribe at a time, so each game's draft takes from both), its real tribes, merge, boots, exits, accepted events, schedule and
 // write-ups, and no side bets (the builder's are made up). Off by default: every other check keeps the made-up order above.
+// The Tonight round's snapshot (tonight-round-world.js: { episodes: [...], cast, decisions, chat }) comes in too, through realSeason().
 let REAL = null;
+const slugOf = (name) => name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+const photoOf = (url) => (url ? (url.startsWith("http") || url.startsWith("/") ? url : `/${url}`) : null);
+/**
+ * One real-season shape from either loader: real-season.js's load as it is, or the Tonight round's snapshot (episodes an array, cast
+ * with photo_url/tribe_name/sort_order, decisions { e, k, n, m, t }, chat as CHAT's rows) made into it. The snapshot has no premiere
+ * (`premiere` null: the next episode airs on the coming Wednesday, a finished season's finale last Wednesday), no merge flag (Survivor
+ * 51 merged at Ep 7) and no titles; anyone it has no exit for won (the finale's last), and its write-ups show only through the results
+ * (`aired`). Idempotent: a loaded season comes back as it is.
+ */
+function realSeason(real) {
+  if (!real || !Array.isArray(real.decisions)) return real;
+  const exits = real.decisions.filter((d) => d.k === "elimination");
+  const at = (n) => exits.findIndex((d) => d.n === n);
+  const order = [...real.cast].sort((a, b) => (at(a.name) < 0 ? 1e3 : at(a.name)) - (at(b.name) < 0 ? 1e3 : at(b.name)) || a.sort_order - b.sort_order);
+  const episodes = Math.max(13, ...real.episodes.map((e) => e.number));
+  const tribes = [...new Set(real.cast.map((c) => c.tribe_name).filter(Boolean))].map((name) => {
+    const t = TRIBES.find((x) => x[1] === name);
+    return { key: slugOf(name), name, colour: t?.[2] ?? "#888" };
+  });
+  const place = new Map(order.map((c, i) => [c.name, order.length - i]));
+  return {
+    premiere: null, airTime: "20:00", airTz: "America/New_York", episodes, merge: real.merge ?? 7, tribes, aired: true,
+    chat: real.chat ?? [],
+    cast: [...real.cast].sort((a, b) => a.sort_order - b.sort_order).map((c) => {
+      const d = exits[at(c.name)];
+      return { name: c.name, photo: photoOf(c.photo_url), tribe: c.tribe_name ? slugOf(c.tribe_name) : null, out: d?.e ?? episodes, method: d?.m || "Sole Survivor", place: place.get(c.name) };
+    }),
+    events: real.decisions.filter((d) => d.k === "event" && d.t).map((d) => [d.e, d.n, d.t]),
+    recaps: Array.from({ length: episodes }, (_, i) => {
+      const e = real.episodes.find((x) => x.number === i + 1);
+      return { number: i + 1, title: e?.title ?? null, headline: e?.headline ?? null, summary: e?.summary ?? null, runtime: e?.runtime_min ?? null };
+    }),
+  };
+}
 const billed = () => {
   const by = REAL.tribes.map((t) => REAL.cast.filter((c) => c.tribe === t.key));
   const out = [];
@@ -85,7 +123,8 @@ const dataOf = () => {
     groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
     castaways: cast.map((c, i) => ({
       key: `k${i}`, name: c.name, placement: i + 1, photoUrl: c.photo, groupKey: TRIBES[i % 3][0],
-      exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === cast.length - 1 ? "Sole Survivor" : "Voted Out",
+      exitEpisode: Math.min(i + 1, EPISODES),
+      exitMethod: i === cast.length - 1 ? "Sole Survivor" : FINALISTS && i >= cast.length - 3 ? "Lost Final Tribal (Jury Vote)" : "Voted Out",
     })),
   };
 };
@@ -185,11 +224,12 @@ async function down(pool) {
   await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`); // sessions, accounts, follows cascade
 }
 
-async function up(pool, { art = false, episodes = 13, through = 5, seen = null, real = null } = {}) {
+async function up(pool, { art = false, episodes = 13, through = 5, seen = null, real = null, finalists = false } = {}) {
   await down(pool);
-  REAL = real;
-  if (real) episodes = real.episodes;
+  REAL = realSeason(real);
+  if (REAL) episodes = REAL.episodes;
   EPISODES = episodes;
+  FINALISTS = finalists;
   CURSOR = through;
   SEEN = seen || (episodes === 13 && through === 5 ? { alex: 5, riley: 5, jordan: 5, sam: 3 } : { alex: through, riley: through, jordan: through, sam: Math.max(0, through - 2) });
   const data = dataOf();
@@ -209,20 +249,26 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
     ]);
   }
 
-  // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere.
+  // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A real
+  // season with no premiere of its own (the snapshot) keeps its day: the next episode airs on the coming Wednesday (today's, before
+  // 8 PM), so the finale of a finished one aired last Wednesday.
+  const ahead = REAL && !REAL.premiere ? (3 - new Date().getDay() + 7) % 7 : 3;
   const show = (await one(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Survivor', $2) RETURNING id`, [SHOW, users.alex])).id;
   const season = (await one(
     `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
-     VALUES ($1, 51, 'ZT Survivor 51', 'airing', current_date + 3 - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
-    [show, EPISODES, 7 * CURSOR]
+     VALUES ($1, 51, 'ZT Survivor 51', 'airing', current_date + $4::int - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
+    [show, EPISODES, 7 * CURSOR, ahead]
   )).id;
-  // The real season (`real`): its own premiere and hour, and its episodes' titles and write-ups (shown once someone's seen one).
+  // The real season (`real`): its own premiere and hour, and its episodes' titles and write-ups (shown once someone's seen one; the
+  // snapshot's, `aired`, only through the results, as the season would hold them).
   if (REAL) {
-    await pool.query("UPDATE show_seasons SET premiere_date = $2::date, air_time = $3, air_tz = $4 WHERE id = $1", [season, REAL.premiere, REAL.airTime, REAL.airTz]);
-    for (const e of REAL.recaps)
-      await pool.query("INSERT INTO season_episodes (season_id, number, title, headline, summary, summary_at, source) VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE now() END, 'research')", [
-        season, e.number, e.title, e.headline, e.summary,
+    await pool.query("UPDATE show_seasons SET premiere_date = COALESCE($2::date, premiere_date), air_time = $3, air_tz = $4 WHERE id = $1", [season, REAL.premiere, REAL.airTime, REAL.airTz]);
+    for (const e of REAL.recaps) {
+      const shown = !REAL.aired || e.number <= CURSOR;
+      await pool.query("INSERT INTO season_episodes (season_id, number, title, headline, summary, summary_at, runtime_min, source) VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE now() END, $6, 'research')", [
+        season, e.number, e.title, shown ? e.headline : null, shown ? e.summary : null, e.runtime ?? null,
       ]);
+    }
   }
   const traitorsShow = (await one(`INSERT INTO shows (slug, name, format, created_by) VALUES ($1, 'ZT Traitors', 'traitors', $2) RETURNING id`, [TRAITORS, users.alex])).id;
   const traitorsSeason = (await one(
@@ -335,7 +381,9 @@ async function seedChat(pool, { couch, season, traitorsSeason, leagues, users })
   const ids = [];
   // The real season (`real`): its fill's lines, each about what the research says happened in its episode, through the results
   // and the next episode's before-airing ones (never the made-up CHAT above, whose blindsides didn't happen).
-  const lines = REAL
+  const lines = Array.isArray(REAL?.chat)
+    ? REAL.chat
+    : REAL
     ? Object.entries(REAL.chat ?? {}).filter(([n]) => +n <= CURSOR + 1).flatMap(([n, rows]) => rows.filter((r) => +n <= CURSOR || r[3].startsWith("-")).map(([where, who, type, text, offset]) => [where, who, type, text, +n, offset]))
     : CHAT;
   for (const [where, who, type, text, n, offset] of lines) {
@@ -454,7 +502,7 @@ async function oftenIdols(pool, seasonId) {
 }
 oftenIdols.undo = (pool, seasonId) => pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND 'zt-often' = ANY(sources)", [seasonId]);
 
-module.exports = { up, down, sideGame, moreGames, shape, oftenIdols, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
+module.exports = { up, down, realSeason, sideGame, moreGames, shape, oftenIdols, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("new-fixture runs against a local database only");

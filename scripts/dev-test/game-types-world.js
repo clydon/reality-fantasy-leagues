@@ -449,11 +449,13 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
-  // middle after an episode as Tonight's second stage reads it. Other states keep their own.
-  if (at != null && (state !== "mid" || !(at >= 2 && at <= 11))) throw new Error("--through is the mid state's, 2 to 11");
+  // middle after an episode as Tonight's second stage reads it. Other states keep their own. A real season (`real`, either loader:
+  // new-fixture's realSeason) takes any episode of its own, 0 to its last (the Tonight round's premiere, double boot and finale).
+  real = nf.realSeason(real);
+  if (at != null && (real ? !(at >= 0 && at <= real.episodes) : state !== "mid" || !(at >= 2 && at <= 11))) throw new Error(real ? `--through is 0 to ${real.episodes}` : "--through is the mid state's, 2 to 11");
   const through = at ?? THROUGH[state];
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
-  // `real` (real-season.js's load): the couch plays that season as it happened (new-fixture.js's `real`).
+  // `real`: the couch plays that season as it happened (new-fixture.js's `real`, from either loader).
   const made = await nf.up(pool, { art, episodes: 13, through, seen, real });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
   // W4 (lane 2): head to head, five of us (alex, riley, jordan, sam and a computer player, Ada): one sits out each week (a bye), the
