@@ -457,9 +457,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       <div className="mt-3" data-week-reveal>
         {/* Lane 6 part 7 (the main session: no white plates): the reveal's own button, the yellow unless your move comes first. */}
         <Btn tone={moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink"} wide disabled={revealing} onClick={showWeek}>
-          {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
+          {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : sportLeague ? `Show ${epShort}'s results` : `Reveal ${epShort}`}
         </Btn>
-        {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
+        {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : sportLeague ? `It shows for every game you play on ${show.header?.show.name ?? "this league"}.` : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
   // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.

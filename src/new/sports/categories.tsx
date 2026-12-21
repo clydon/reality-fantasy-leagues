@@ -49,6 +49,20 @@ function Strip({ cells }: { cells: { key: string; short: string; tone: "yours" |
   );
 }
 
+/** A week's categories as the page's strip draws them, from the cells alone (the reveal's game slide: lane 6 part 39), each named as
+ *  the sport has it ("FG%"), yours white. */
+export function CategoryStrip({ league, cells }: { league: string; cells: { stat: string; won: "us" | "them" | null }[] }) {
+  const sport = sportOf(league) as unknown as { stat?: (k: string) => { short?: string; label?: string } | undefined } | null;
+  return (
+    <Strip
+      cells={cells.map((c) => {
+        const s = sport?.stat?.(c.stat);
+        return { key: c.stat, short: s?.short ?? c.stat, tone: c.won === "us" ? "yours" : c.won === "them" ? "theirs" : "tie", aria: `${s?.label ?? c.stat}: ${c.won === "us" ? "yours" : c.won === "them" ? "theirs" : "tied"}` };
+      })}
+    />
+  );
+}
+
 /** The card's one tap down ("Every category"), in place. */
 function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
   return (

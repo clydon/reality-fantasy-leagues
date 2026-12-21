@@ -15,6 +15,7 @@ import { signed } from "@/lib/game/lineup-view";
 import { seasonRaceOf } from "@/lib/sports/race";
 import { recordWords } from "@/lib/game/glance";
 import { RaceChart } from "../sports/race-chart";
+import { CategoryStrip } from "../sports/categories";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -56,7 +57,9 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
  * One game's slide: the kicker, the change big ("UP TO 2ND"; a pool's "Danny stayed"; Outlast's "You lost Ori" in Live Red), the fact
  * under it, yours as faces with their points, and the ladder (everyone, six rows at most, yours lifted) that reorders after a beat.
  */
-export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
+/** `league` and `episode`: a sport's (its categories' names; its own name for the week, "Week 4", never "Episode 4"). */
+export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSlide; n: number; league?: string | null; episode?: string | null }) {
+  const tail = episode ?? `Episode ${n}`;
   const name = s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game";
   const g = s.game;
   const change = s.table ? changeOf(s.table) : null;
@@ -71,12 +74,12 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   // Head to head leads with the week's game ("You lost to Riley by 2"), then where it left you and your record in words.
   const m = s.match ?? null;
   const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const fact = m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-coop={g.coop.saved ? "saved" : "lost"}>
-        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <Kicker id={s.leagueId} name={name} tail={tail} />
         <CoopNight c={g.coop} />
         <Big lost={!g.coop.saved}>{g.title}</Big>
         <p className="mt-2 text-body leading-snug text-muted-foreground">{g.line}</p>
@@ -85,17 +88,23 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   if (pool)
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-pool={pool.lives ? "lives" : "run"}>
-        <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+        <Kicker id={s.leagueId} name={name} tail={tail} />
         <PoolNight g={pool} lost={lost} />
         {s.table && s.table.rows.length > 1 && <Ladder t={s.table} />}
       </div>
     );
   return (
     <div data-reveal-slide={s.leagueId}>
-      <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
+      <Kicker id={s.leagueId} name={name} tail={tail} />
       <Big lost={lost}>{big}</Big>
       {fact && <p className="mt-2 text-[17px] leading-snug text-muted-foreground">{fact}</p>}
-      {s.lineup && s.lineup.starters.length > 0 && (
+      {/* By categories: the week's strip, never the starters' points (a categories game has none: every one said "0"). */}
+      {m?.cats && league && (
+        <div data-reveal-cats className="mt-4">
+          <CategoryStrip league={league} cells={m.cats.cells} />
+        </div>
+      )}
+      {!m?.cats && s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {s.lineup.starters.map((x) => (
             <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">

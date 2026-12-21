@@ -45,3 +45,13 @@ test("values as a box score says them: a share the sport's way, another rate to 
   assert.equal(catValue(226, { rate: false }), "226");
   assert.equal(catValue(null, stat("basketball/nba", "FG%")), "–");
 });
+
+test("the reveal's slide says a categories week by its categories, never a margin (lane 6 part 39: \"You lost to the middle by 5\")", () => {
+  const { categoriesMatch } = jiti("../src/lib/game/episode-view.ts");
+  const lost = categoriesMatch(weekFor(v, "cy", 1), "Bo Brown", { wins: 21, losses: 15, ties: 0 });
+  assert.deepEqual([lost.words, lost.result, lost.cats.took, lost.record], ["You lost to Bo", "loss", "Took 1 of 3", "21 categories won, 15 lost"]);
+  assert.deepEqual(lost.cats.cells, [{ stat: "FG%", won: "us" }, { stat: "PTS", won: "them" }, { stat: "TO", won: "them" }]);
+  // The odd one out against the others' middle, level: tied, a tie said in the record too.
+  const level = categoriesMatch(weekFor(v, "ann", 1), null, { wins: 4, losses: 4, ties: 1 });
+  assert.deepEqual([level.words, level.result, level.cats.took, level.record], ["You tied the middle", "tie", "Took 1 of 3", "4 categories won, 4 lost, 1 tied"]);
+});

@@ -8,6 +8,7 @@ import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } 
 import { rec, recordWords } from "./glance";
 import { matchLastWords, matchOf } from "./modules";
 import { signed } from "./lineup-view";
+import { categoriesOf, weekFor } from "../sports/categories-view";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
 
@@ -351,7 +352,31 @@ export interface RevealPart {
   predictions: RevealGame | null;
   table: RevealTable;
   /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
-  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string } | null;
+  match?: {
+    words: string;
+    result: "win" | "loss" | "tie" | null;
+    record: string;
+    /** Head to head by categories (lane 6 part 39, S4's reveal): the week's categories, each yours, theirs or tied (the page's strip),
+     *  and the count in words ("Took 2 of 9"), in place of the starters' points a categories game doesn't have. */
+    cats?: { took: string; cells: { stat: string; won: "us" | "them" | null }[] } | null;
+  } | null;
+}
+
+/** A categories week in the reveal (lane 6 part 39, S4): the result by categories ("You lost to the middle", never "by 5", which was
+ *  categories won less lost), the count ("Took 2 of 9"), the record in categories, and the strip's cells. Pure, for the tests. */
+export function categoriesMatch(
+  w: NonNullable<ReturnType<typeof weekFor>>,
+  againstName: string | null,
+  record: { wins: number; losses: number; ties: number } | null
+): NonNullable<RevealPart["match"]> {
+  const them = w.median || !againstName ? "the middle" : againstName.split(" ")[0];
+  const result = w.won > w.lost ? "win" : w.won < w.lost ? "loss" : "tie";
+  return {
+    words: result === "win" ? `You beat ${them}` : result === "loss" ? `You lost to ${them}` : `You tied ${them}`,
+    result,
+    record: record ? `${record.wins} categories won, ${record.losses} lost${record.ties ? `, ${record.ties} tied` : ""}` : "",
+    cats: { took: `Took ${w.won} of ${w.cats.length}`, cells: w.cats.map((c) => ({ stat: c.stat, won: c.won })) },
+  };
 }
 
 /**
@@ -554,6 +579,10 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const m = matchOf(mv, me, (id) => now.find((r) => r.playerId === id)?.name ?? null);
     const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? `You sat out Episode ${n}` : null);
     if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null) };
+    // By categories, the week is said by its categories, never a margin ("You lost to the middle by 5" was categories won less lost).
+    const cv = categoriesOf(after);
+    const cw = cv && cv.by !== "roto" ? weekFor(cv, me, n) : null;
+    if (cw) match = categoriesMatch(cw, cw.against ? (now.find((r) => r.playerId === cw.against)?.name ?? null) : null, now.find((x) => x.you)?.record ?? null);
   }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {
