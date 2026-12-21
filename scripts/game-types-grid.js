@@ -147,9 +147,14 @@ function md() {
 function html() {
   const dir = path.resolve(arg("out", path.join(ROOT, ".ui-atlas/stories/game-types-grid")));
   fs.mkdirSync(path.join(dir, "img"), { recursive: true });
-  const frames = C.FRAMES.map((f, i) => ({ ...f, img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
+  // A frame is read from this folder's .ui-atlas/stories, else another lane's (--frames-from=<folder,...>; the sports lane's folder by
+  // default, whose frames never travel with a merge); one found nowhere is left out of the page and named.
+  const roots = [ROOT, ...arg("frames-from", path.join(ROOT, "..", "rfl-sports-l6")).split(",")].map((r) => path.join(path.resolve(r), ".ui-atlas/stories"));
+  const all = C.FRAMES.map((f, i) => ({ ...f, src: roots.map((r) => path.join(r, f.file)).find((p) => fs.existsSync(p)), img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
+  const frames = all.filter((f) => f.src);
+  for (const f of all) if (!f.src) console.error(`left out (no frame): ${f.file}`);
   const py = `import sys\nfrom PIL import Image\nfor a in sys.argv[1:]:\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
-  const r = spawnSync("python", ["-c", py, ...frames.map((f) => `${path.join(ROOT, ".ui-atlas/stories", f.file)}::${path.join(dir, f.img)}`)], { encoding: "utf8" });
+  const r = spawnSync("python", ["-c", py, ...frames.map((f) => `${f.src}::${path.join(dir, f.img)}`)], { encoding: "utf8" });
   if (r.status) throw new Error(r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
