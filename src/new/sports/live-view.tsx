@@ -33,6 +33,7 @@ import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
+import { WeekHere } from "./week-here";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
@@ -1569,7 +1570,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
       fact: picksLine ?? (held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : team ? `${team} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
-      place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
+      // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
+      place: g.you && !held && g.table.some((r) => r.total) ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1589,6 +1591,8 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 <FoldButton onFold={f.fold} label={title} />
               </span>
             </div>
+            {/* A week's Pick'em says its week, a game a line (lane 6 part 29: its table read "1st of 4", "T1" at 0 with results hidden). */}
+            <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} otherwise={<>
             {held ? (
               <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">
                 {pick ? `Your call: ${pick.short}. ` : ""}
@@ -1612,6 +1616,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 </li>
               ))}
             </ol>
+            </>} />
             <TeamHere g={g} episode={episodeOf(g.leagueId)} sides={sides} league={league} held={held} />
             {named && <PicksHere ask={named.ask} worth={named.points} answers={picksNow} />}
           </article>
