@@ -26,6 +26,8 @@ const CHIP_WORDS = [
   [/^Bid/, /bid/],
   [/^Pick 1 to stay in$/, /to stay in/],
   [/^Pick (\d+) to score$/, /picks (one|two|three|four|five|\d+)/],
+  // Lane 6 part 27's chip for a question naming a few, said as what you do ("Pick 3"): "Pick three: who ...?", "Name 3", "(pick 2)".
+  [/^Pick (\d+)$/, (m) => new RegExp(`\\b(pick|name) (${m[1]}|${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][m[1]] || m[1]})\\b`, 'i')],
   [/^New card each/, /bingo card/],
   [/^Squares$/, /squares/],
   [/^2 calls$/, /two calls/],

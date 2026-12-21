@@ -48,12 +48,12 @@ export function yourLine(g: GameView, names?: Record<number, GameLabel> | null):
   if (g.gameType === "pickem") return `streak ${me.week ?? 0}`;
   if (g.gameType === "weekly-calls") return `${me.total} ${me.total === 1 ? "call" : "calls"} right`;
   // A line worth more than a point (step A9): its total is points.
-  if (g.gameType === "weekly-bingo") return g.linePoints && g.linePoints !== 1 ? `${me.total} pts` : `${me.total} ${me.total === 1 ? "line" : "lines"}`;
-  if (g.gameType === "questions") return `${me.total} ${me.total === 1 ? "pt" : "pts"}`;
-  if (g.gameType === "active-roster") return `${me.total} pts`;
+  if (g.gameType === "weekly-bingo") return g.linePoints && g.linePoints !== 1 ? `${me.total} points` : `${me.total} ${me.total === 1 ? "line" : "lines"}`;
+  if (g.gameType === "questions") return `${me.total} ${me.total === 1 ? "point" : "points"}`;
+  if (g.gameType === "active-roster") return `${me.total} points`;
   const team = me.team.map((id) => g.cast.find((c) => c.id === id)).filter((c) => !!c);
   // No team of its own: before its draft, or a game in stages (its teams are its stages'; its total is the overall).
-  if (!team.length) return g.draftSoon ? "No team yet" : `${me.total} ${me.total === 1 ? "pt" : "pts"}`;
+  if (!team.length) return g.draftSoon ? "No team yet" : `${me.total} ${me.total === 1 ? "point" : "points"}`;
   return `${team.filter((c) => !c.knocked).length} of ${team.length} still in`;
 }
 
@@ -151,7 +151,7 @@ function changeOf(g: GameView, s: Square | null, top: number | null = null): { t
   if (k === "won" && s.won) return { text: "Won it", tone: "good" };
   if (s.held) return s.left?.length ? { text: `Lost ${s.left.length}`, tone: "out" } : { text: "All safe", tone: "good" };
   if (s.points === null) return null;
-  return { text: signed(s.points), unit: Math.abs(s.points) === 1 ? "pt" : "pts", tone: top !== null && top > 0 && s.points === top ? "good" : "plain" };
+  return { text: signed(s.points), unit: Math.abs(s.points) === 1 ? "point" : "points", tone: top !== null && top > 0 && s.points === top ? "good" : "plain" };
 }
 
 /** The second line's words as a game's design says them (night-rows.ts NightLine), when nobody else's night is the news. */
@@ -507,7 +507,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
   const team = g.plays.blocks.includes("boots") || g.plays.blocks.includes("team");
   // (A pick scored by what it does counts points, not a pool's streak.)
   const pointsPick = g.gameType === "pickem" && g.plays.kind === "points";
-  const measure = g.plays.kind === "result" && me?.record ? `${me.record.wins}–${me.record.losses}${me.record.ties ? `–${me.record.ties}` : ""}` : (team || pointsPick) && me && countedYet(g) ? `${fmt(me.total)} pts` : yourLine(g, show.words.names);
+  const measure = g.plays.kind === "result" && me?.record ? `${me.record.wins}–${me.record.losses}${me.record.ties ? `–${me.record.ties}` : ""}` : (team || pointsPick) && me && countedYet(g) ? `${fmt(me.total)} points` : yourLine(g, show.words.names);
   const line = news ? news.words : parent ? (parent.you ? `${fmt(parent.you.total)} pts overall` : yourLine(parent, show.words.names)) : played ? lineFor(d.line, g, s, n, measure) : yourLine(g, show.words.names);
   return (
     <Row
@@ -604,7 +604,7 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
       dot={gameInk(a.gameName)}
       second={
         <small className="min-w-0 truncate text-detail text-muted-foreground">
-          {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "pt" : "pts"}` : a.you ? `${a.players} played` : "You didn't play"}
+          {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "point" : "points"}` : a.you ? `${a.players} played` : "You didn't play"}
         </small>
       }
       right={<Winner faces={a.nobody || a.level ? [] : a.winners.map((w) => ({ id: w.id, name: w.name, bot: w.bot }))} words={words} you={youWon} />}

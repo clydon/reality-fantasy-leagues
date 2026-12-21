@@ -3,6 +3,7 @@ import type { DraftGame, GameView, WaiverWeek } from "../data";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { surname } from "@/lib/sports/matchup-game";
 import type { MovesTab } from "./moves";
 
 // Your move in a game, as the Games tab's card under the game's name says it (the user, 2026-10-31: option D of the "Your moves
@@ -34,6 +35,8 @@ export interface MoveContext {
   episode: string;
   /** A sport's games by name ("Chiefs at Bills"): show-words.ts epName. */
   names?: Record<number, GameLabel> | null;
+  /** A sport's season (its league, "basketball/nba"): its players said by surname. A one-game season sends no `names`. */
+  sport?: string | null;
   /** A time as the app says it ("Wed 8:00 PM"): clock.ts airTime. */
   when: (iso: string) => string;
   draft?: DraftGame;
@@ -49,7 +52,11 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
   const E = o.episode;
   // Mid-sentence: a team's game by its matchup ("Chiefs at Bills"), a show's by its whole word ("Episode 4").
   const epAt = (n: number) => epName({ episode: o.episode, ep: o.episode, names: o.names }, n, "short");
-  const castName = (id: string | null | undefined) => first(g.cast.find((c) => c.id === id)?.name ?? "someone");
+  // A show's cast by first name; a sport's players (a season with games by name) by surname, as everywhere a player shows.
+  const castName = (id: string | null | undefined) => {
+    const name = g.cast.find((c) => c.id === id)?.name;
+    return !name ? "someone" : o.sport || o.names ? surname(name) : first(name);
+  };
   const found: YourMove[] = [];
 
   // The draft, until it's done (the room has the rest).

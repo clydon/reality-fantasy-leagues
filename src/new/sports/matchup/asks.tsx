@@ -109,9 +109,12 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const [pending, setPending] = useState<Pending | null>(null);
   const [saving, setSaving] = useState(false);
   const going = useRef(false);
-  const open = moment === "pre" && !a.game?.begun;
+  // Its start passed while the provider still says "pre" (an NBA tip runs minutes past its time): locked as the server is, at the
+  // stored start, never buttons a tap is refused on (the NBA live test).
+  const due = startPassed(g);
+  const open = moment === "pre" && !a.game?.begun && !due;
   // Locked while it's on (the critique: a locked row neither said so nor answered a tap): a tap on it says so.
-  const locked = moment === "live" && !held;
+  const locked = (moment === "live" || (moment === "pre" && due)) && !held;
   const fromRead = a.game?.answers.find((p) => p.userId === meId)?.answer ?? null;
   const mine = pending ? pending.answer : fromRead;
   // Held on screen until the read says the same (never a flicker back between the save and the read).
@@ -319,6 +322,9 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   );
 }
 
+/** Its stored start has passed (the lock's time, the server's), whatever the provider's state says yet. */
+const startPassed = (g: MatchupGame) => !!g.at && Date.parse(g.at) <= Date.now();
+
 /**
  * The panel: before kickoff the open questions (the total, the 1st half), then the fold with the rest and Start a game on this one;
  * once it's begun, only the questions someone answered (an unanswered offer is nothing to look at), folded or not, and no fold. Solo
@@ -331,7 +337,8 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
   useEffect(() => {
     if (!folded) (fold.current?.firstElementChild ?? fold.current)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [folded]);
-  const before = moment === "pre";
+  const due = moment === "pre" && startPassed(g);
+  const before = moment === "pre" && !due;
   const rows = before ? asks.filter((a) => !a.folded) : asks.filter((a) => (a.game?.answers.length ?? 0) > 0);
   const inFold = before ? asks.filter((a) => a.folded) : [];
   if (!couchId || (!rows.length && !inFold.length)) return null;
@@ -342,7 +349,7 @@ export function MorePicks({ g, league, leagueName, event, moment, held, asks, co
         <h2 id="more-picks" className="type-caption text-[19px]">
           More picks
         </h2>
-        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : moment === "live" && !held ? <span data-more-locked className="text-detail text-muted-foreground">{`Locked at ${startWord(league)}`}</span> : null}
+        {before ? <span className="text-detail text-muted-foreground">Tap an answer · +1 if right</span> : (moment === "live" || due) && !held ? <span data-more-locked className="text-detail text-muted-foreground">{`Locked at ${startWord(league)}`}</span> : null}
       </div>
       <div className="divide-y divide-border">
         {rows.map((a) => (

@@ -9,7 +9,7 @@ import { rec, recordWords } from "./glance";
 import { matchLastWords, matchOf } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, weekFor } from "../sports/categories-view";
-import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
 
 // The episodes of one season game as the new design shows them (docs/PLAN-new-design.md step 2): each episode
@@ -44,6 +44,9 @@ export interface OutFace {
   place: number | null;
   /** Knocked out (not a finalist). */
   knocked: boolean;
+  /** How they finished when they reached the end (selectors.ts finishOf): the winner "won", a finalist "final"; null when knocked out.
+   *  Absent on a reveal made before it carried one (exits.ts exitTag goes by knocked and place then). */
+  finish?: "won" | "final" | null;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
 }
@@ -115,6 +118,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       method: c.exitMethod ?? null,
       place: c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       knocked: isKnockedOut(view, c),
+      finish: finishOf(view, c),
     }));
 }
 
@@ -297,6 +301,16 @@ export interface RevealStarter {
   cameInFor?: { name: string; episode: number | null } | null;
 }
 
+/** One of your answers on the reveal (lane 5, C39): what it asked, what you said (a person's photo), how it went, what it paid ("Only
+ *  you · +6", "A tie · no points", "+100"). A season's call (asked once): "open" while it's still in, "wrong" once it's out. */
+export interface RevealAnswer {
+  ask: string;
+  said: string;
+  photo: string | null;
+  mark: "right" | "wrong" | "off" | "open";
+  payoff: string;
+}
+
 export interface RevealGame {
   leagueId: string;
   gameName: string;
@@ -321,9 +335,12 @@ export interface RevealGame {
   /** The finale's call, how it went for you (round e3o): "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call". */
   call?: string | null;
   /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
-  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won"; outEp?: number | null; place?: number | null })[];
+  /** `final`: reached the end without winning (a finalist, lib/game/exits.ts): their place, never Out. */
+  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won" | "final"; outEp?: number | null; place?: number | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
   others?: { name: string; lost: RevealFace[] }[];
+  /** A game of questions (lane 5, C39): your answers that episode, each with its mark (the sheet's, at your mark). */
+  answers?: RevealAnswer[];
 }
 
 export interface RevealTable {
@@ -338,6 +355,8 @@ export interface RevealTable {
     weeks?: { before: number; after: number } | null }[];
   /** Won by weeks won (lane 6 part 50): who won this episode (player ids; ties as the game's rule has them). */
   won?: string[];
+  /** What its totals count when it isn't points (BACKLOG 613.4): bingo's lines, Weekly Calls' right calls ("3 lines ahead of Riley"). */
+  unit?: "lines" | "calls";
 }
 
 export interface RevealPart {
@@ -418,6 +437,8 @@ export interface RevealSheet {
   nights: SheetNights;
   /** The seat's answers to the calls asked once, by question (round e3o: the finale's beat says the call). */
   called?: Record<string, string>;
+  /** Lane 5 (C39): your answers that episode, graded at it, for the slide. */
+  answers?: RevealAnswer[];
 }
 
 export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: number, userOf: UserOf, sheet?: RevealSheet): RevealPart | null {
@@ -469,7 +490,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const covered = mine?.covered ?? 0;
     const title = !mine ? "No bets this time" : waits ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : covered ? "Nothing lost" : "Your bets broke even";
     const said = bank <= 0 ? (bonus ? "Bank 0 · your bonus bets still play" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
-    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said };
+    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   } else if (pieces.hasCoop && sheet?.now?.walk?.coop?.nights && StateLogic.inPlay(after, n)) {
     // Co-op (lane 4, A27): the couch's night, the same for everyone: "Saved by Riley and you" or "The couch lost a life", its hearts.
     const c = sheet.now.walk.coop;
@@ -488,7 +509,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
-    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };
+    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   }
   // A pool on lives, the night in words (A15): "3 lives left", "You lost a life · 2 left", "Your mulligan saved you", "Your lives ran
   // out · bought back in · −2 points".
@@ -502,7 +523,30 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           : row.lifeLost
             ? `You lost a life · ${l.to} left`
             : `${l.to} ${l.to === 1 ? "life" : "lives"} left`;
-  if (pieces.hasWeeklyPicks && StateLogic.inPlay(after, n)) {
+  // A pool's night (a pick that scores by staying in); fresh picks scored by moments (W6 Pick Two) aren't one: their slide is the
+  // table's change ("Still 2nd · 1 point behind Riley"), never "Maggie stayed · 5 in a row" (lane 4 part 5's frames).
+  const freshPicks = (StateLogic.gameOf(after) as { score?: { by?: string } }).score?.by === "moments";
+  // Fresh picks' own slide (lane 5, C40; BACKLOG 609.1): the night's picks with their points, as a lineup's starters, the table's change
+  // over them ("Still 2nd · 1 point behind Riley").
+  if (pieces.hasWeeklyPicks && freshPicks && !lineup && StateLogic.inPlay(after, n)) {
+    const pick = StateLogic.pickEmPickFor(after, ep.id, me) as { castawayId: string; more?: string[] } | null;
+    if (pick?.castawayId) {
+      const score = StateLogic.ActiveRosterLogic.episodeScore(after, ep, me) as { total: number; lines: { castawayId: string; points: number; items?: { label: string; points: number }[] }[] } | null;
+      const ids = [pick.castawayId, ...(pick.more ?? [])];
+      lineup = {
+        gameName: game.name || game.gameName,
+        starters: ids.flatMap((id) => {
+          const c = after.castaways.find((x) => x.id === id);
+          if (!c) return [];
+          const line = score?.lines.find((l) => l.castawayId === id);
+          return [{ name: c.name, photo: publicMediaSrc(c.photoUrl), points: line?.points ?? 0, why: (line?.items ?? []).filter((i) => i.points !== 0).map((i) => i.label).join(" · "), tribe: tribeIn(after, c, n) }];
+        }),
+        total: score?.total ?? 0,
+        soFar: stage === "early",
+      };
+    }
+  }
+  if (pieces.hasWeeklyPicks && !freshPicks && StateLogic.inPlay(after, n)) {
     const rows = StateLogic.pickEmHistory(after, me).rows;
     const row = rows.find((r) => r.episode === n);
     const before = rows.filter((r) => r.episode < n && r.correct !== null).slice(-1)[0]?.streak ?? 0;
@@ -565,10 +609,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           .map((c) => {
             const at = exitNumber(after, c);
             const won = at === n && StateLogic.isWinnerExit(after, c.exitMethod);
-            const fate = won ? ("won" as const) : c.status !== "eliminated" || at === null || at > n ? ("in" as const) : at === n ? ("out" as const) : ("gone" as const);
-            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" ? null : at, place: at === n ? placeOf(c) : null };
+            const fate = won
+              ? ("won" as const)
+              : c.status !== "eliminated" || at === null || at > n
+                ? ("in" as const)
+                : at === n
+                  ? isKnockedOut(after, c)
+                    ? ("out" as const)
+                    : ("final" as const)
+                  : ("gone" as const);
+            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" || fate === "final" ? null : at, place: at === n ? placeOf(c) : null };
           })
-          .sort((a, b) => ["won", "out", "in", "gone"].indexOf(a.fate) - ["won", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
+          .sort((a, b) => ["won", "final", "out", "in", "gone"].indexOf(a.fate) - ["won", "final", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
       };
     }
     const lost = team.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
@@ -629,6 +681,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}), ...(weeks ? { weeks } : {}) };
     }),
     ...(nowView.weeksWon ? { won: now.filter((r) => nowView.plays.rows[r.playerId]?.find((x) => x.episode === n)?.won).map((r) => r.playerId) } : {}),
+    // The game's own unit, as its page counts it (glance.ts: a line a point unless bingo pays more; Weekly Calls' right calls).
+    ...(nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : {}),
   };
 
   const team = new Set(at(now, me)?.team ?? []);

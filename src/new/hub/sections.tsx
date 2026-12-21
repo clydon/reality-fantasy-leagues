@@ -57,7 +57,6 @@ const showName = (s: HomeShow) => s.show.name.replace(/^The /, "");
 const MOVE_TAG: Record<string, string> = {
   lineup: "Lineup",
   pick: "Pick",
-  prediction: "Predict",
   calls: "Call it",
   questions: "Sheet",
   pickup: "Waivers",
@@ -85,7 +84,6 @@ export function moveLine(m: Move, show?: HomeShow) {
   const when = m.deadline ? airTime(Date.parse(m.deadline)) : null;
   if (m.kind === "lineup") return `your ${name} lineup ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "pick") return `your ${name} pick ${when ? `locks ${when}` : "is due"}`;
-  if (m.kind === "prediction") return `your ${name} prediction ${when ? `closes ${when}` : "is due"}`;
   if (m.kind === "calls") return `your ${name} calls ${when ? `close ${when}` : "are due"}`;
   if (m.kind === "questions") return `your ${name} sheet ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "squares") return `your ${name} squares ${when ? `lock ${when}` : "are open"}`;
@@ -793,7 +791,7 @@ function FeedRow({ e }: { e: FeedItem }) {
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
-                ? `called BINGO on Episode ${e.episode} · look at their card`
+                ? `got a line in Ep ${e.episode} · look at their card`
                 : null;
   const body = (
     <>

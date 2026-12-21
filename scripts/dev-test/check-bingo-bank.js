@@ -326,8 +326,8 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     check(r.body.called.some((c) => c.line === rLine), "ticked and called again");
     const note = await told("alex", "riley", 5);
     check(
-      !!note && note.title === `${u("riley")} called BINGO` && note.body === "ZT Survivor 51 · Episode 5 · Look at their card" && note.link === `/show/${sid}/tonight?bingo=5&of=${U.riley}`,
-      "alex hears: zt_nd_riley called BINGO · Look at their card",
+      !!note && note.title === `Bingo: ${u("riley")} got a line` && note.body === "ZT Survivor 51 · Episode 5" && note.link === `/show/${sid}/tonight?bingo=5&of=${U.riley}`,
+      "alex hears: Bingo: zt_nd_riley got a line",
       JSON.stringify(note)
     );
     check(!!(await told("jordan", "riley", 5, 3000)), "jordan (has seen it, no card) hears too");
@@ -643,7 +643,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
       await jp.locator("[data-bingo-callit]").click();
       await jp.locator("[data-bingo-banner]").waitFor({ timeout: 10_000 });
       await callPanel.waitFor({ state: "detached", timeout: 10_000 });
-      check(/BINGO called · the couch has been told/.test((await jp.locator("[role=status]").allTextContents()).join(" | ")), "Call BINGO: Bingo!, and the couch has been told");
+      check(/Called · 1 line/.test((await jp.locator("[role=status]").allTextContents()).join(" | ")), "Call bingo: A line!, and Called · 1 line");
       check((await calledRow("jordan", 5)).some((c) => c.line === 1) && (await js5.locator('[data-called="yes"]').count()) === 3, "called, and its three squares outlined");
       await jp.waitForTimeout(1900);
       await J.shot("call-called");

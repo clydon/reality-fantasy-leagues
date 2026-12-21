@@ -339,3 +339,14 @@ test("the Games tab's table: one shared place, the result on the view; the couch
   const you = yourNumbers([won, lost, versus], r, t, "ann");
   assert.deepEqual([you.seasons, you.bestFinish && you.bestFinish.rank], [2, "2"], "your best finish is against the couch");
 });
+
+test("co-op with a life on a question the players settle: its nights read (release 1's review: the walk threw once a night was in)", () => {
+  const MOST = { id: "most", ask: "Who will most of us say goes home?", answer: "person", points: 1, asked: "each", settle: { by: "players", take: "majority", of: "boot" } };
+  const s = traitors(game([BOOT, MOST], { lives: 3, livesOn: ["most"] }));
+  night(s, 1, { banished: [2] });
+  const rows = [...said(s, "boot", 1, { ann: 2, bo: 2, cy: 3 }), ...said(s, "most", 1, { ann: 2, bo: 2, cy: 2 })];
+  const { c, n } = walked(s, rows);
+  assert.equal(c.lives, 3, "most of us said Player 2, and Player 2 went: no life lost");
+  assert.equal(n.length, 1);
+  assert.equal(n[0][0], 1);
+});

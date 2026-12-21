@@ -180,9 +180,12 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
   });
-  // Before anything's scored, nobody has a place (no "Best 1st").
-  const placed = me && g.from != null && g.through >= g.from ? me : null;
-  const w = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
+  // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
+  const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
+  const placed = me && g.from != null && g.through >= g.from && !scoreless ? me : null;
+  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  const w = scoreless && life === "mid" ? { ...w0, fact: "No points yet" } : w0;
   const over = life === "end" || life === "archived";
   return { life, chip: w.chip, fact: w.fact, won: w.won, line: lw.line, showId: g.showId, ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}) };
 }
@@ -533,14 +536,14 @@ async function feedFor(
     ),
     // Planned nights (step 11 part 3): never a title, only when and who's in.
     plansLately(couchId),
-    // BINGO called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen or have a card on,
-    // by someone who shares their games on it. The words say nothing of what happened; their card is spoiler-guarded.
+    // A line called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen (lane 5, C24: held until
+    // then, a card of your own no exception), by someone who shares their games on it. Their card is spoiler-guarded.
     pool.query(
       `SELECT c.user_id, c.season_id, c.episode, (SELECT min((x->>'at')::timestamptz) FROM jsonb_array_elements(c.called_lines) x) AS at
          FROM bingo_cards c
         WHERE c.user_id = ANY($1::text[]) AND c.user_id <> $2 AND jsonb_array_length(c.called_lines) > 0 AND ${sharesSql("play", "c.user_id", "c.season_id")}
           AND EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = $2 AND f.season_id = c.season_id AND f.following
-                        AND (f.seen_through >= c.episode OR EXISTS (SELECT 1 FROM bingo_cards m WHERE m.user_id = $2 AND m.season_id = c.season_id AND m.episode = c.episode)))`,
+                        AND f.seen_through >= c.episode)`,
       [people.map((p) => p.userId), user.id]
     ),
   ]);

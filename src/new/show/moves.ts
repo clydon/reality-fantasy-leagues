@@ -11,10 +11,9 @@ import { surname } from "@/lib/sports/matchup-game";
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
 // into Tonight's cards, the dock's one line and the "Your moves" sheet's tabs; and what you've already set this
-// episode (your games, game-view.ts) as done cards. Required moves are cards; a prediction is an extra (optional,
-// no counts).
+// episode (your games, game-view.ts) as done cards.
 
-export type MovesTab = "lineup" | "pool" | "predict" | "outlast";
+export type MovesTab = "lineup" | "pool" | "outlast";
 
 /** Moves that are cards on Tonight, in the order a tie goes ("calls": Weekly Calls' two calls on the next show, step 12 part 2;
  *  "questions": a Prediction Sheet's, step A4 part 2 of docs/PLAN-start-a-game-gpt.md). */
@@ -83,7 +82,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
-      // "Fill in your sheet (3 questions)": the title, and how many in the line.
+      // "Answer 1 more (3 of 4 answered)": the title, and how many in the line.
       const [, title, more] = /^(.*?)\s*\((.*)\)$/.exec(m.text) ?? [null, m.text, null];
       // At your own pace nothing but starting the episode locks it: its deadline is null (answers.ts, round e3o), never "at airtime".
       return { key, title, line: `${more ? `${more} · ` : ""}${when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Fill it in", sheet: { leagueId: m.leagueId, game: m.leagueName }, leagueId: m.leagueId };
@@ -195,11 +194,11 @@ export interface SheetTab {
   key: string;
   kind: MovesTab;
   label: string;
-  /** The game it's for; null for Predictions, which gathers every game's. */
+  /** The game it's for. */
   leagueId: string | null;
 }
 
-/** The sheet's tabs: the games you play here (by name, or by league when two share a game), then Predictions. */
+/** The sheet's tabs: the games you play here (by name, or by league when two share a game). */
 export function sheetTabs(play: GameView[]): SheetTab[] {
   const tab = (g: GameView, kind: MovesTab): SheetTab => ({
     key: `${kind}:${g.leagueId}`,
@@ -211,7 +210,6 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
     // (A game refusing your move, BACKLOG 47: knocked out, a race won, head to head's final played: nothing to set, so no tab.)
     ...play.filter((g) => g.gameType === "active-roster" && !g.blocked).map((g) => tab(g, "lineup")),
     ...play.filter((g) => g.gameType === "pickem" && !g.blocked).map((g) => tab(g, "pool")),
-    ...(play.some((g) => g.predictions.length) ? [{ key: "predict", kind: "predict" as const, label: "Predictions", leagueId: null }] : []),
     // Weekly Calls' calls are Call it's sheet (calls.tsx), Weekly Bingo's cards the bingo sheet (bingo.tsx): neither is a tab here.
     // A game of questions is answered on its own screen (step A4 part 2).
     ...play.filter((g) => !["active-roster", "pickem", "weekly-calls", "weekly-bingo", "questions"].includes(g.gameType)).map((g) => tab(g, "outlast")),
@@ -223,7 +221,6 @@ export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
     if (m.kind === "lineup") return plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
-    if (m.kind === "prediction") return plural(Number(/^(\d+) predictions/.exec(m.text)?.[1] ?? 1), "prediction");
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
@@ -239,7 +236,6 @@ export function dockWords(moves: Move[]): string {
 /** Which tab of the sheet a move opens. */
 export function tabOf(m: Move | undefined): MovesTab {
   if (m?.kind === "pick") return "pool";
-  if (m?.kind === "prediction") return "predict";
   return "lineup";
 }
 

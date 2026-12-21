@@ -10,8 +10,9 @@
 //
 // Rule 2: once the game has begun nobody can pick. So `up` first asks the real routes as the game stands (`refusals`: each start's and
 // pick's answer, said in the notes), then makes the games as if before kickoff: it moves the event's STORED start (season_events,
-// sports_events, its lone episode's air time) an hour ahead, makes every game, join, pick, square and draft pick through the real
-// routes, then puts the stored start back to ESPN's kickoff and asks again (alex's Call it change, a square, a draft pick: refused).
+// sports_events, its lone episode's air time) an hour ahead (a final already kept, its box set aside meanwhile: setKeptAside), makes
+// every game, join, pick, square and draft pick through the real routes, then puts the stored start back to ESPN's kickoff and asks
+// again (alex's Call it change, a square, a draft pick: refused).
 // Nothing is written to a game's answers or results by hand; the stored start is the one thing written directly.
 //
 //   node scripts/dev-test/real-game-world.js up --event=401873138 [--league=football/nfl] [--out=.ui-atlas/real-game/world.json]
@@ -65,6 +66,18 @@ async function moveStart(pool, league, event, at) {
     [league, event, at]
   );
   await pool.query("UPDATE sports_events SET starts_at = $3 WHERE league = $1 AND event_id = $2", [league, event, at]);
+}
+
+/** A finished game's kept final (its box: sports_events.lines) set aside while the couch makes its games, as it stood before the job
+ *  kept it: a game whose final is kept is over for every route, whatever its stored start says (release 1.1's checks: the NBA test's
+ *  IND at LAC, kept by release 1's job, refused every pick as "closed when Episode 28 started"). Gives back a restore. */
+async function setKeptAside(pool, league, event) {
+  const { rows } = await pool.query("SELECT lines, lines_at FROM sports_events WHERE league = $1 AND event_id = $2 AND lines IS NOT NULL", [league, event]);
+  if (!rows[0]) return async () => {};
+  await pool.query("UPDATE sports_events SET lines = NULL WHERE league = $1 AND event_id = $2", [league, event]);
+  return async () => {
+    await pool.query("UPDATE sports_events SET lines = $3::jsonb, lines_at = $4 WHERE league = $1 AND event_id = $2 AND lines IS NULL", [league, event, JSON.stringify(rows[0].lines), rows[0].lines_at]);
+  };
 }
 
 const short = (r) => `${r.status} ${typeof r.body === "string" ? r.body.slice(0, 160) : JSON.stringify(r.body).slice(0, 200)}`;
@@ -124,6 +137,7 @@ async function up(pool, o = {}) {
     // The refusals above may have left no season holding the event: following the home team makes its season (the real route).
     await alex.call("POST", "/api/sports/follow", { league, team: home.id, follow: true });
   }
+  const restoreKept = await setKeptAside(pool, league, event);
   await moveStart(pool, league, event, new Date(Date.now() + HR));
   const games = {};
   const joinAll = async (key, leagueId, who = ["sam"]) => {
@@ -235,8 +249,9 @@ async function up(pool, o = {}) {
       }
     }
   } finally {
-    // 3. Back to ESPN's kickoff: the game has begun, as it really has.
+    // 3. Back to ESPN's kickoff: the game has begun, as it really has (its kept final, if any, back too).
     await moveStart(pool, league, event, new Date(ev.kickoff));
+    await restoreKept();
   }
 
   // 4. Rule 2 again, now the couch's games are on: alex changes the Call it, takes a free square, makes another draft pick.
@@ -263,14 +278,16 @@ async function up(pool, o = {}) {
   return { couch, league, event, ev, games, notes, refusals, password: fixture.PASSWORD, headers: {}, events: { EJ: event, live: event }, people: Object.fromEntries(PEOPLE.map((p) => [p, fixture.username(p)])) };
 }
 
-/** Run `fn` as if before kickoff (the event's stored start an hour ahead), then put it back to ESPN's kickoff, whatever happens. */
+/** Run `fn` as if before kickoff (the event's stored start an hour ahead, a kept final set aside), then put both back, whatever happens. */
 async function beforeKickoff(pool, league, event, fn) {
   const ev = await eventOf(league, event);
+  const restoreKept = await setKeptAside(pool, league, event);
   await moveStart(pool, league, event, new Date(Date.now() + HR));
   try {
     return await fn();
   } finally {
     await moveStart(pool, league, event, new Date(ev.kickoff));
+    await restoreKept();
   }
 }
 

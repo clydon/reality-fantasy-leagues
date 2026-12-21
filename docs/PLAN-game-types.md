@@ -1,6 +1,6 @@
 # Every game type, on every view (the game-type plan)
 
-> **Status (2026-12-19): lane 1 part 1 built (session 19: the composer, the tools, the watch along; BACKLOG 576 has part 2).** The game-type planning session (the redesign lane, session 18) wrote it. The
+> **Status (2026-12-21): lanes 1 to 5 done on `redesign` (lane 5's end, session 44: release 1 is cut there); lane 6 (sports) runs on its own branch; the gallery pass (BACKLOG 614) is next on `redesign`.** Earlier: lane 1 part 1 built (session 19: the composer, the tools, the watch along). The game-type planning session (the redesign lane, session 18) wrote it. The
 > catalog is [design-round/game-types-catalog.md](design-round/game-types-catalog.md), generated from `tools/game-types/catalog.cjs` by
 > `node scripts/game-types-grid.js md`; the grid the user scans is the private Artifact
 > https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (`node scripts/game-types-grid.js html`). Six lanes carry it, in the order below; they start after the user's upgrade.

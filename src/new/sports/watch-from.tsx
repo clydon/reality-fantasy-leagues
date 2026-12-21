@@ -16,9 +16,9 @@ import { MoreAction, PlayPlate, TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf } from "./play-words";
 import { periodOf } from "./scorebug";
+import { startWord } from "@/lib/sports/make-game";
 import { useResults } from "./results";
 import { SquaresBoard } from "./squares";
-import { startWord } from "@/lib/sports/make-game";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
 // - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and

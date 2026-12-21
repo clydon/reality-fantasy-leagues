@@ -50,37 +50,29 @@ const CLAIMS = {
   "staged-before-merge": ({ view }) => { const a = view(undefined, "h2h~before"), b = view(undefined, "h2h~merged"); assert.ok(a.lineup && !a.lineup.locked && a.lineup.episode === 4, "the first stage's lineup due"); assert.ok(a.matchups.next?.opponent); assert.equal(b.from, null, "the merged stage not started"); assert.equal((b.you?.team || []).length, 0, "nobody drafted there yet"); },
   "staged-merged": ({ view }) => { const a = view(undefined, "h2h~before"), b = view(undefined, "h2h~merged"); assert.equal(a.to, 4); assert.ok(a.over, "the first stage over"); assert.equal(a.matchups.playoffs, null, "no playoff before the merge"); assert.equal(b.from, 5); assert.equal((b.you?.team || []).length, 3, "drafted from who's still in"); assert.deepEqual([b.matchups.record.wins, b.matchups.record.losses, b.matchups.record.ties], [0, 0, 0], "a fresh record"); assert.equal(b.matchups.next?.episode, 5); assert.ok(b.lineup && !b.lineup.locked && b.lineup.episode === 5); },
   "staged-champion": ({ view }) => { const b = view(undefined, "h2h~merged"), v = view(); assert.ok(b.over && b.matchups.playoffs?.champion, "the merged stage's champion"); assert.ok(v.over, "the game over with its last stage"); const sum = (id) => ["h2h~before", "h2h~merged"].reduce((n, g) => n + view(undefined, g).table.find((r) => r.playerId === id).total, 0); for (const r of v.table) assert.equal(r.total, sum(r.playerId), "the overall is " + r.playerId + "'s stages added up"); },
+  // Side bets ended (BACKLOG 607): nothing to post or call; what paid stays in the totals, as history (week-view.ts sideBetHistory).
   "show-side-bets": ({ view }) => {
-    const v = view(), b = v.bets;
-    assert.ok(b, "side bets are on");
-    const open = b.bets.find((x) => x.open), toSettle = b.bets.find((x) => x.played);
-    assert.equal(open?.episode, 5, "this week's bet open to call");
-    assert.equal(open.mine, null, "not called by the viewer");
-    assert.equal(open.everyone, null, "others' calls hidden before it starts");
-    assert.equal(toSettle?.episode, 4, "last episode's bet played");
-    assert.equal(toSettle.everyone.length, 3, "everyone's calls shown once locked");
-    assert.equal(b.unsettled, 3, "three calls to settle");
-    assert.equal(b.postTo, 5, "a new bet goes on Episode 5");
+    const v = view();
+    assert.equal(v.bets, null, "last episode's calls not marked yet: nothing paid, so no history");
+    assert.ok(!("predictions" in v), "nothing to call");
   },
-  // BACKLOG 87: the AI settles with the final results; whoever runs the game (Ann) changed one; one it wasn't sure of stays open.
-  "show-bets-settled": ({ view }) => {
-    const by = Object.fromEntries(view().bets.bets.filter((x) => x.episode === 4).map((x) => [x.betId, x]));
-    assert.deepEqual([by["bet-idol"].settled, by["bet-idol"].decided?.by, by["bet-idol"].ai?.answer], [true, "ai", "Yes"], "settled by the AI");
-    assert.deepEqual(by["bet-home"].decided, { by: "changed", who: "Ann", you: true }, "changed by the viewer, who runs it");
-    assert.deepEqual([by["bet-cry"].settled, by["bet-cry"].ai?.settled, by["bet-cry"].ai?.answer], [false, false, "Yes"], "not sure: open, its answer kept");
-    assert.equal(view().bets.unsettled, 2, "the open one's two calls left to settle");
-  },
-  "show-bets-waiting": ({ view }) => {
-    const by = Object.fromEntries(view().bets.bets.filter((x) => x.episode === 4).map((x) => [x.betId, x]));
-    assert.deepEqual(by["bet-home"].decided, { by: "changed", who: "Ann", you: false }, "a player sees who changed it");
-    assert.equal(by["bet-cry"].settled, false);
-  },
+  // BACKLOG 87: the AI settled with the final results; whoever runs the game (Ann) changed one; one it wasn't sure of stays open.
+  "show-bets-settled": ({ view }) => paidAsTheWeek(view()),
+  "show-bets-waiting": ({ view }) => paidAsTheWeek(view()),
   "nfl-due": ({ view }) => { const v = view(); assert.ok(v.lineup && !v.lineup.locked, "a lineup open"); assert.ok(v.matchups.next, "this week's matchup"); },
   "nfl-results-told": ({ view, snap }) => { assert.equal(snap.contexts.sport.marks.find((m) => m.personId === "ann").through, 1); assert.equal(view().matchups.last.episode, 2, "told game 2 though she hasn't marked it"); },
   "nfl-hides-behind": ({ view }) => assert.equal(view().matchups.last.episode, 1, "held to her mark"),
   "nfl-cancelled": ({ view, snap }) => { assert.equal(snap.contexts.sport.events[2].resultStatus, "cancelled"); const v = view(); assert.equal(v.matchups.last.episode, 3); assert.equal(v.matchups.last.result, null); assert.equal(v.lineup.episode, 4); },
   "nba-week-in-progress": ({ snap, view }) => { const w = snap.contexts.sport, week = w.events[1]; assert.equal(week.resultStatus, "unavailable"); assert.equal(Object.keys(w.facts.find((f) => f.eventId === week.id).data.games).length, 1, "one game final"); assert.ok(view().lineup?.eachGame, "a lineup locking game by game"); },
 };
+
+/** A game's side bets as history: Episode 4's points, each seat's the same as that week's in its table row (the lines it counts). */
+function paidAsTheWeek(v) {
+  assert.ok(v.bets, "the settled bets paid someone");
+  assert.deepEqual(v.bets.episodes.map((e) => e.episode), [4]);
+  for (const r of v.table) assert.equal(v.bets.episodes[0].points[r.playerId] ?? 0, r.weeks.find((w) => w.episode === 4)?.predictions ?? 0, r.playerId + "'s week counts them");
+  assert.ok(Object.values(v.bets.episodes[0].points).some((p) => p > 0));
+}
 
 test("every situation has claims, and every claim a situation", () => {
   assert.deepEqual(Sit.list().map((x) => x.id).sort(), Object.keys(CLAIMS).sort());

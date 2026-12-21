@@ -58,6 +58,14 @@ const OUTSIDE = [
   'startedTogether', // how it's run: at its own pace, made before it aired, so drafted as a live game is (GhostLogic.paceTogether)
   'game', // the spec itself, once A2 stores it
   'stageOf', // where it sits: a stage's own league names its game (B62; change-stages.ts, engine-lab.ts makeStages), not what it plays
+  // Release 1 (the user, 2026-12-20: a show's lineup is always full): every show lineup game fills an empty starting slot from the
+  // bench, and benchFill is the first episode it does that in (ActiveRosterLogic.benchFill; start-game.ts applyPace for a new game,
+  // migration 0487 for one made before), so no week already played moves. History, as perHolderFrom is: not what the game is, and
+  // never written by setGame, which drops whatever OWNED field a spec doesn't write.
+  'benchFill',
+  'about', 'aboutOf', // the game card's sentence from Start a game, and the spec it was written for (start-spec.ts, game-rules.ts)
+  'recommended', // the team and lineup sizes of the gallery base it was started from (recommended.ts): Game settings' Recommended
+  'make', // what Make a game chose, for the couch's Again (start-spec.ts; sports/make.ts againOf): the page's own, not the game
 ];
 
 

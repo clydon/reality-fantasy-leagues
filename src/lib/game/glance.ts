@@ -18,7 +18,7 @@ import { matchOf } from "./match-words";
 /** How the field is drawn: everyone on the game's scale; this episode's two, then the records; the couch's shared lives; a pip a win. */
 export type Measure = "rail" | "pair" | "hearts" | "tally";
 /** What places people. */
-export type Value = "total" | "streak" | "weeks" | "record" | "worth" | "lines";
+export type Value = "total" | "streak" | "weeks" | "record" | "worth" | "lines" | "calls";
 /** The nearest goal, in words. `line` (a cut) and `alive` (a pool's lives) come from the spec's places, never a block. */
 export type Goal = "catch" | "streak" | "target" | "opponent" | "lives" | "line" | "alive";
 /** What the last episode did to you. */
@@ -122,6 +122,55 @@ export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">):
                       ? "lines"
                       : "points";
   return `${get.charAt(0).toUpperCase()}${get.slice(1)} · ${win}`;
+}
+
+const WORD_NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const NUMBER_WORDS = ["", "one", "two", "three", "four", "five", "six"];
+
+/** A season call's short name (lane 5, C1: "Winner, final three and boot order"): the winner, the final N, the boot order, else the ask. */
+function callName(q: GamePage["questions"][number]): string {
+  if (q.control === "order") return "boot order";
+  if (q.pick > 1) return `final ${NUMBER_WORDS[q.pick] ?? q.pick}`;
+  if (/\bwin/i.test(q.ask)) return "winner";
+  return q.ask.replace(/\?$/, "");
+}
+
+/**
+ * A game's line under its name, its ask (lane 5, C1; l5-intent.md B1: "Questions · points" said nothing): a game of questions says
+ * what it asks of you ("4 questions an episode", "2 calls an episode", "Winner, final three and boot order, called once", "Rank who
+ * goes home, surest first"), a card game and a bank theirs; every other game keeps its kind in two words (kindOf).
+ */
+export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" | "questions">): string {
+  const f = page.facts;
+  if (page.get === "card") return "A bingo card an episode";
+  if (page.get !== "none") return kindOf(page);
+  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} bonus bets an episode` : "Bet from your bank";
+  const qs = page.questions ?? [];
+  if (!qs.length) return kindOf(page);
+  const calls = qs.find((q) => q.control === "calls");
+  if (calls) {
+    const n = WORD_NUMBERS[(/^(\w+) calls/i.exec(calls.ask)?.[1] ?? "").toLowerCase()] ?? 2;
+    return `${n} ${n === 1 ? "call" : "calls"} an episode`;
+  }
+  if (qs.every((q) => q.section === "once")) {
+    const names = qs.map(callName);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    return `${list.charAt(0).toUpperCase()}${list.slice(1)}, called once`;
+  }
+  const each = qs.filter((q) => q.section !== "once");
+  if (each.length === 1 && (each[0].control === "confidence" || each[0].riders.some((r) => r.kind === "rank"))) return "Rank who goes home, surest first";
+  return `${plural(each.length, "question")} an episode`;
+}
+
+/** Lane 5, C13: your call for the season's winner in a game of season calls (GameView.calls), as far as you've seen: who, and whether
+ *  they've gone home. Null in any other game, or with no call. */
+export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; out: boolean } | null {
+  const c = g.calls;
+  if (!c) return null;
+  const q = (g.page.questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
+  const id = q ? c[q.id] : null;
+  const f = typeof id === "string" ? g.cast.find((x) => x.id === id) : null;
+  return f ? { id: f.id, name: f.name, out: f.left && !f.won } : null;
 }
 
 // ---------- the model ----------
@@ -257,13 +306,17 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const cut = g.twists?.cut ?? null;
   if (facts.cut || cut) design.goal = "line";
   if (lives) design.goal = "alive";
+  // Lane 5, C17: a game scored by the show's calls (Weekly Calls) counts right calls, never points ("1 right call behind Jordan").
+  if (page.get === "none" && page.questions.some((q) => q.control === "calls")) design.value = "calls";
   const unitPair: [string, string] =
-    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
+    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "calls" ? ["right call", "right calls"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   // A market's worth is in its money (lane 3 part 3, W18: "$74 behind Riley", never a bare "74").
-  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  // A bank's gap is its own number, whole with a comma ("Alex leads by 380", "380 ahead of Riley"), never points (lane 5's end).
+  const banked = g.page?.facts.bank != null;
+  const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : banked ? Math.round(n).toLocaleString("en-US") : plural(n, unitPair[0], unitPair[1]));
   // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
   const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
-  const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
+  const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : design.value === "calls" ? "right" : "pts";
   const outIds = new Set(g.twists?.out ?? []);
 
   const field: GPerson[] = g.table.map((r) => {
@@ -317,7 +370,24 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const below = (p: GPerson) => byPlace.filter((q) => q.value < p.value && !q.out).sort((a, b) => b.value - a.value)[0] ?? null;
   const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
-  if (design.measure === "hearts") {
+  const winner = !watcher ? seasonWinnerOf(g) : null;
+  const picked = g.winners?.length && !field.some((p) => p.value !== 0) ? g.winners : null;
+  if (!you && picked) {
+    // "Sharonda and Mike picked to win · 2 each"; "All 4 picked Sharonda to win"; "Sharonda picked to win by 3 · Mike 1".
+    const named = picked.slice(0, 2);
+    const firsts = named.map((w) => w.name.split(" ")[0]);
+    const all = picked.reduce((n, w) => n + w.n, 0);
+    if (picked.length === 1) standing = `${all > 1 ? `All ${all}` : "1"} picked ${firsts[0]} to win`;
+    else {
+      standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
+      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${w.name.split(" ")[0]} ${w.n}`).join(", ");
+    }
+  } else if (winner && !field.some((p) => p.value !== 0)) {
+    // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
+    // your winner and whether they're still in.
+    standing = `Your winner: ${winner.name.split(" ")[0]}`;
+    goal = winner.out ? "out" : "still in";
+  } else if (design.measure === "hearts") {
     const c = g.coop;
     standing = c ? (c.result === "lost" ? "The couch lost" : c.result === "won" ? "The couch won" : "The couch together") : "";
     goal = c ? `${plural(c.lives, "life", "lives")} left of ${c.of}` : "";
@@ -352,10 +422,12 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     const alive = field.filter((p) => !p.out);
     if (!you.out && you.lives != null && alive.length > 1) {
       const lv = (p: GPerson) => p.lives ?? 0;
-      const ties = alive.filter((p) => p !== you && lv(p) === lv(you));
+      // The place is the engine's (lives, then points), as the page's plate says it (lane 4 part 5's check: sam's Games row said
+      // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
+      const ties = alive.filter((p) => p !== you && p.place === you.place);
       const ahead = alive.filter((p) => lv(p) > lv(you)).sort((a, b) => lv(a) - lv(b));
       const behind = alive.filter((p) => lv(p) < lv(you)).sort((a, b) => lv(b) - lv(a));
-      const place = ord(ahead.length + 1);
+      const place = ord(you.place);
       standing = ties.length ? `Tied ${place} with ${ties.length > 2 ? plural(ties.length, "other") : ties.map(nameOf).join(" and ")}` : place;
       goal = ahead[0] ? `${plural(lv(ahead[0]) - lv(you), "life", "lives")} behind ${ahead[0].first}` : behind[0] ? `${plural(lv(you) - lv(behind[0]), "life", "lives")} ahead of ${behind[0].first}` : `${plural(lv(you), "life", "lives")} left`;
     }
@@ -443,7 +515,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     last.tone = lost ? "down" : "up";
   }
 
-  return { main, design, kind: kindOf(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
+  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
 }
 
 /** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
@@ -548,8 +620,9 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     }
     if (answered < of) {
       now.state = "due";
-      now.title = of === 1 && ask ? ask : `${of - answered} questions`;
-      now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : "";
+      // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
+      now.title = S?.rank ? "Rank who goes home" : S?.once ? (answered ? `Make ${of - answered} more` : `Make your ${of} season ${of === 1 ? "call" : "calls"}`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";
       now.title = "Answered";
@@ -589,16 +662,21 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 /** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
 const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
-export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> }): TabM[] {
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions">> }): TabM[] {
   const k = gl.design.compare;
   // Round e3b: a bank's answers are bets (a bank of nothing with bonus bets too: its start is 0, never null).
   const bank = g.page?.facts.bank != null;
-  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? (bank ? "My bets" : "My answers") : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
+  // Lane 5, C2: the game's own noun. Calls for a game of season calls (asked once) or scored by calls; a ranking for a game whose one
+  // question is an order of confidence.
+  const qs = g.page?.questions ?? [];
+  const said = bank ? "bets" : qs.length && (qs.every((q) => q.section === "once") || qs.some((q) => q.control === "calls")) ? "calls" : qs.length === 1 && (qs[0].control === "confidence" || qs[0].riders.some((r) => r.kind === "rank")) ? "ranking" : "answers";
+  const Said = said === "ranking" ? "Rankings" : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? `My ${said}` : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
-  if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });
+  if (gl.main === "card") tabs.push({ key: "scores", label: "Cards" }, { key: "standings", label: "Standings" });
   else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
-  else if (k === "said") tabs.push({ key: "answers", label: bank ? "Bets" : "Answers" }, { key: "standings", label: "Standings" });
+  else if (k === "said") tabs.push({ key: "answers", label: Said }, { key: "standings", label: "Standings" });
   else if (k === "called") tabs.push({ key: "couch", label: "The couch" });
   else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   return tabs;

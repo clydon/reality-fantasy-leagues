@@ -32,7 +32,7 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
       <h1 ref={ref} data-game-card-name className="type-title mt-1 break-words" style={{ fontSize: size }}>
         {name}
       </h1>
-      {/* The league page's kind in two words ("Lineup · points": glance.ts kindOf), under the name. */}
+      {/* The game's ask, under the name (glance.ts askLine: "4 questions an episode"; any other game its kind, "Lineup · points"). */}
       {line && (
         <p data-game-kind className="type-sub mt-2 leading-[inherit] text-muted-foreground">
           {line}

@@ -9,7 +9,7 @@ import { stillAsking } from "@/lib/server/still-asking";
 import { dueMoves } from "@/lib/server/due-moves";
 import { seenThrough } from "@/lib/server/guard";
 import { followsOf, games, seasonHeaders, type Game } from "@/lib/server/show-space";
-import { finalAtOf, latestAired, latestEnded, seasonSchedules, titledFor, upNext } from "@/lib/server/schedule";
+import { finalAtOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
 import { seenItAsk, type KeepUp } from "@/lib/server/keep-up";
 import { hiddenFor, weekOf } from "@/lib/server/guide";
 import { plansFor } from "@/lib/server/watch-plans";
@@ -251,7 +251,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       // How where you are keeps up (keep-up.ts), and Live's "Seen it?" episode when there's one to ask about.
       keepUp: keeps.keepUp,
       seenIt: Number.isFinite(seen) ? seenItAsk({ ...keeps, seen }, latestEnded(schedule, now)) : null,
-      upNext: ((u) => (u ? titledFor(u, seen) : null))(upNext(schedule, now)),
+      upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
       latestAired: latestAired(schedule, now),
       // The guide's episodes (step 11): when each airs around this week, no titles.
       week: weekOf(schedule, now),
@@ -321,7 +321,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       // Not yours: nothing seen, so no episode's title.
       .map((h) => ({
         ...h,
-        upNext: ((u) => (u ? titledFor(u, 0) : null))(upNext(schedules.get(h.seasonId), now)),
+        upNext: ((u) => (u ? titledFor(u, 0) : null))(onNow(schedules.get(h.seasonId), now)),
         latestAired: latestAired(schedules.get(h.seasonId), now),
         week: weekOf(schedules.get(h.seasonId), now),
       })),

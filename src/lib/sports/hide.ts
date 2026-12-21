@@ -68,6 +68,17 @@ export function lineHeld(
   return (o.hidden && !o.shown) || o.recorded || o.behind;
 }
 
+/**
+ * A finished matchup's game for the hold test (the Games tab's Results): the week's game while the week's list has it, else the
+ * result's own. The list moves on at the week's turn, and a game of the week before still said its final to a holder behind on their
+ * own clock ("132 – 124 Final": release 1's final cut, on the NBA live test's game, which ran past midnight into the next week). Null
+ * only when neither is known, and the caller holds it then.
+ */
+export function finishedMoment(week: GameMoment | null, result: { id: string; at: string | null; final: boolean } | null): GameMoment | null {
+  if (week) return week;
+  return result ? { id: result.id, at: result.at, state: result.final ? "post" : "in", final: result.final } : null;
+}
+
 /** A game's words for you and why it's held (src/new/sports/scores.tsx useGameScore's). */
 export interface GameScore<P> {
   open: boolean;

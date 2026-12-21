@@ -217,10 +217,12 @@ export function paceAsked(asked: unknown, opts: Pick<StartOptions, "ownPace">, p
 
 /** Sets a new game's pace as it's made (after its spec): from an episode still to air, at your own pace it's made and drafted as a
  *  live one is, and waits for people from its first results on (GhostLogic.paceTogether); strict locks at airtime. */
-export function applyPace(s: LeagueState, opts: Pick<StartOptions, "ownPace">, pace: PaceMode): void {
-  // Settings Round 3b (BACKLOG 165): a new game with lineups fills an empty starting slot from the bench, from its start (Manage this
-  // game turns it off). Made here because every new game passes through here as it's made; games made before keep theirs (off).
-  if (StateLogic.piecesOf(s).hasActiveRoster && s.settings.benchFill === undefined) s.settings.benchFill = 1;
+export function applyPace(s: LeagueState, opts: Pick<StartOptions, "ownPace" | "sport">, pace: PaceMode): void {
+  // Settings Round 3b (BACKLOG 165), always since release 1 (the user, 2026-12-20: "we always just make sure the user has a full
+  // lineup"): a new show game with lineups fills an empty starting slot from the bench, from its start, with no setting. Made here
+  // because every new game passes through here as it's made; games made before took it from their next episode (migration 0487).
+  // Never a sport's: its lineups lock at kickoff for everyone (rule 2).
+  if (!opts.sport && StateLogic.piecesOf(s).hasActiveRoster && s.settings.benchFill === undefined) s.settings.benchFill = 1;
   if (opts.ownPace) return;
   if (pace === "own") StateLogic.GhostLogic.paceTogether(s);
   else if (pace === "strict") {

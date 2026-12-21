@@ -62,7 +62,7 @@ export interface HeroM {
 
 /** Where the strip goes: Your moves at a tab, a page (the draft room, Waivers), the questions (on this page or their sheet), the
  *  bingo card, Call it. */
-export type Go = { tab: "lineup" | "pool" | "predict" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
+export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
 
 export interface StripM {
   kind: "move" | "answers" | "bingo" | "calls" | "twist" | "slots" | "out" | "set" | "over" | "start";
@@ -127,7 +127,7 @@ export interface MoveIn {
   title: string;
   line: string;
   due: boolean;
-  go: { tab: "lineup" | "pool" | "predict" | "outlast" } | { href: string };
+  go: { tab: "lineup" | "pool" | "outlast" } | { href: string };
 }
 
 export interface PageContext {
@@ -183,6 +183,8 @@ function valueOf(g: GameView, page: GamePage, r: TableRow): string {
   // (Head to head by points, or by each of a sport's categories: the record. BACKLOG 77: categories read "0".)
   if ((page.rank === "matchups" || page.rank === "categories") && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}`;
   if (page.rank === "weeks" && g.weeksWon) return String(g.weeksWon[r.playerId] ?? 0);
+  // A bank is whole, with a comma, as its plate says it ("1,047": lane 5's end, the list said 1046.7 under the chart's 1,047).
+  if (page.facts.bank != null) return `${r.total < 0 ? "−" : ""}${Math.round(Math.abs(r.total)).toLocaleString("en-US")}`;
   // A real minus below zero (round 3: never a hyphen).
   return r.total < 0 ? `−${String(-r.total)}` : String(r.total);
 }
@@ -195,6 +197,7 @@ function unitOf(g: GameView, page: GamePage): string {
   if (page.rank === "matchups" || page.rank === "categories") return "W–L";
   if (page.rank === "weeks") return "Weeks";
   if (page.rank === "worth") return "Worth";
+  if (page.facts.bank != null) return "Bank";
   if (has(page, "control", "calls")) return "Right";
   if (page.main === "card") return g.linePoints && g.linePoints > 1 ? "Points" : "Lines";
   return "Points";
@@ -410,7 +413,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
   // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
   if (g.last != null && ep > g.last && g.through >= g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
-  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? `Airs ${airs}` : "Nothing to do yet", due: false, inPlace: false, go: null };
+  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? (sport ? airs : `Airs ${airs}`) : "Nothing to do yet", due: false, inPlace: false, go: null };
   // No move of yours here at all (best ball, Outlast after its draft): never "All set" (the main session, 2026-12-20: "All set" only
   // where a move exists and is made); the episode it waits for, and when.
   return { kind: "set", tag: epName(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null };
@@ -534,7 +537,7 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   add(has(page, "badge", "counted"), f.best ? `Best ${f.best} count` : "Best ones count");
   add(has(page, "table", "teams") || has(page, "event", "teams"), f.teams ? `${f.teams} teams` : "Teams");
   add(has(page, "table", "handicap"), "Head starts");
-  add(has(page, "rider", "rollover") || has(page, "event", "rollover"), "Rollovers");
+  // (A pot's rollover is said on the pot's own row, "Pot 20 points · rolled over from Ep 5": lane 5, C28. No tag.)
   add(has(page, "event", "redraft"), "Redraft");
   add(has(page, "event", "change"), "Changes with the show");
   add(has(page, "move", "vote"), "The couch votes");

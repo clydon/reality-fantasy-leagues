@@ -20,6 +20,7 @@ import { finaleEpisode, keepsAnswers, readsTimeline, walked, type AnswerRow } fr
 import type { AnswerLines, AnswerWalk, CoopWalk } from "@/lib/game/state-logic.js";
 import { seasonBook } from "./calls";
 import { gamesHere, type GameHere } from "./season-games";
+import type { RevealAnswer } from "@/lib/game/episode-view";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { factContextForSeason } from "./episode-facts";
 import { tvmazeLinked } from "./outside-numbers";
@@ -1124,6 +1125,12 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       if (Spec.drawsOnBank(q, bank)) {
         room ??= await stakeRoom(r);
         most = Spec.stakeParts(room.points, room.held, `${q.id}|${ep}`, staking, bank, room.covered);
+        // Behind on a bank with bonus bets (lane 5's choice 5, release 1): while a bet of the episode waits on one you haven't seen,
+        // your stakes come from your bonus bets only, as the page's bet sheet holds them; the bank waits until you've caught up.
+        const waitOn = questionsOf(h.state).filter((x) => x.asked !== "once" && Spec.drawsOnBank(x, bank)).map((x) => needsSeen(r, x, ep)).find((s): s is number => s !== null && mark < s) ?? null;
+        const stake = value && typeof value === "object" && !Array.isArray(value) ? Number((value as { stake?: unknown }).stake) || 0 : 0;
+        const held = bankBehindProblem({ bonus: Wallet.terms(bank).bonus ?? 0, stake, bonusRoom: most.bonus, waitOn, ticket: Spec.isTicket(q) });
+        if (held) throw new HttpError(409, held);
       }
       const problem = Spec.answerProblem(q, value, faces, most);
       if (problem) throw new HttpError(400, problem);
@@ -1317,6 +1324,8 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ask: open.length === 1 ? open[0].ask : null,
     points: open.length === 1 ? open[0].points : null,
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
+    ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
+    ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
   };
@@ -1340,23 +1349,149 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
   return qs.map(gamePicks).reduce((a, b) => ({ of: a.of + b.of, picked: a.picked + b.picked }));
 }
 
+/**
+ * Behind on a bank with bonus bets (lane 5's choice 5, the main session's for release 1): while a bet of the episode waits on one you
+ * haven't seen (`waitOn`), a stake comes from your bonus bets only (`bonusRoom`: what of them this stake can still take), as the page's
+ * bet sheet holds it; past that, refused in the page's own words (questions.tsx BankRows). Null when it stands.
+ */
+export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: number; waitOn: number | null; ticket: boolean }): string | null {
+  if (!o.bonus || o.ticket || o.waitOn === null || o.stake <= o.bonusRoom) return null;
+  return `Bonus bets only until you've seen Ep ${o.waitOn}: your bank waits`;
+}
+
+/**
+ * Your answers on the reveal of episode `n` (lane 5, C39), graded as you'll have seen it (the sheet read at mark n): each question of
+ * that episode you answered, or, with none, your season's calls (a person asked once) where they stand. The payoff in the sheet's
+ * words, said once ("Only you · +6", "A tie · no points").
+ */
+export async function revealAnswers(h: GameHere, seasonId: string, n: number): Promise<RevealAnswer[]> {
+  const r = await readFrom({ ...h, mark: n }, seasonId, new Date(), undefined, h.userOf(h.playerId));
+  const d = await readQuestions(r, n);
+  const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
+  const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+  const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
+  const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+  const out: RevealAnswer[] = [];
+  for (const q of d.questions.filter((x) => x.episode === n && !x.ticket)) {
+    const me = q.people.find((p) => p.you);
+    if (!me || me.answer == null) continue;
+    const v = q.verdict;
+    const pick = me.answer && typeof me.answer === "object" && !Array.isArray(me.answer) && "answer" in me.answer ? (me.answer as { answer: unknown }).answer : me.answer;
+    const stake = me.answer && typeof me.answer === "object" && "stake" in (me.answer as object) ? Number((me.answer as { stake?: unknown }).stake) || 0 : 0;
+    const order = q.answer === "confidence" ? ids(pick) : [];
+    const boot = order.find((id) => v?.state === "known" && v.right.includes(id));
+    const first = boot ?? ids(pick)[0] ?? null;
+    const said =
+      q.answer === "confidence"
+        ? boot
+          ? `${nameOf(boot).split(" ")[0]}, your ${ord(order.indexOf(boot) + 1)}`
+          : `Your 1st: ${nameOf(order[0] ?? "").split(" ")[0]}`
+        : q.answer === "yesNo"
+          ? pick === "yes" ? "Yes" : "No"
+          : q.answer === "person" || q.answer === "group"
+            ? ids(pick).map((id) => nameOf(id).split(" ")[0]).join(" or ")
+            : typeof pick === "number" || typeof pick === "string" ? String(pick) : "Answered";
+    const off = v?.state === "off";
+    const mark: RevealAnswer["mark"] = off ? "off" : me.right === true ? "right" : me.right === false ? "wrong" : "open";
+    const offWhy = off ? (v as { why?: string }).why ?? "" : "";
+    const payoff = off
+      ? `${/^it was a tie/i.test(offWhy) ? "A tie" : offWhy.replace(/:\s*it doesn['’]t count either way\.?$/i, "") || "Off"} · no points`
+      : mark === "open"
+        ? "Still to settle"
+        : stake
+          ? mark === "right" ? `+${n0(me.earned)}` : `−${n0(stake)}`
+          : me.earned
+            ? q.share === "only" ? `Only you · +${n0(me.earned)}` : `+${n0(me.earned)}`
+            : mark === "right" && q.share === "only" ? "Not alone · no points" : "No points";
+    out.push({ ask: q.ask, said, photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null, mark, payoff });
+  }
+  if (out.length) return out;
+  // Season calls: where each of yours stands once this episode is seen.
+  for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person")) {
+    const me = q.people.find((p) => p.you);
+    for (const id of ids(me?.answer ?? q.mine)) {
+      const left = StateLogic.getCastaway(r.view, id)?.status !== "active";
+      out.push({ ask: (q.pick ?? 1) > 1 ? `Final ${q.pick === 3 ? "three" : q.pick}` : "Winner", said: nameOf(id).split(" ")[0], photo: photo(id), mark: left ? "wrong" : "open", payoff: left ? "Out" : "Still in" });
+    }
+  }
+  return out;
+}
+
+/**
+ * A game of questions' night in the bell's words (lane 5, C38), from its sheet as one person has now seen it (their reveal of `seen`):
+ * a sheet "3 of 4 right" / "+6 points"; a ranking "Carter, your 1st" / "+18 points"; a bank "+170" / "Bank 1,217"; season calls only
+ * when a call of yours went home that episode ("Jenna, your winner, is out"). Null when there's nothing of yours to say. `outAt`: the
+ * episode each person went home in (the league's state), for the season calls.
+ */
+export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>): { head: string; body: string } | null {
+  const first = (s: string) => s.split(" ")[0];
+  const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+  const points = (x: number) => `${x > 0 ? "+" : ""}${n0(x)} ${Math.abs(Math.round(x)) === 1 ? "point" : "points"}`;
+  const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? "";
+  const mine = (q: QuestionView) => q.people.find((p) => p.you) ?? null;
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+  const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
+  if (d.bank) {
+    const night = d.bank.nights.find((x) => x.episode === seen);
+    if (!night || !night.staked) return null;
+    const net = Math.round(night.net);
+    return { head: net > 0 ? `+${n0(net)}` : net < 0 ? `−${n0(-net)}` : "even on the night", body: `Bank ${n0(night.after)}` };
+  }
+  const known = d.questions.filter((q) => q.episode === seen && !q.ticket && mine(q) && q.verdict?.state === "known");
+  const rank = known.find((q) => q.answer === "confidence");
+  if (rank) {
+    const me = mine(rank)!;
+    const order = ids(me.answer);
+    const right = (rank.verdict as { right?: string[] }).right ?? [];
+    const boot = order.find((id) => right.includes(id));
+    if (!boot) return null;
+    return { head: `${first(nameOf(boot))}, your ${ord(order.indexOf(boot) + 1)}`, body: me.earned ? points(me.earned) : "No points" };
+  }
+  if (known.length) {
+    const right = known.filter((q) => mine(q)!.right).length;
+    const got = known.reduce((s, q) => s + (mine(q)!.earned || 0), 0);
+    // "2 of 3 right" only where all it asked is settled; else the page's own "2 right" ("2 of 2 right" read as two questions where the
+    // sheet asked four: lane 5's end).
+    const asked = d.questions.filter((q) => q.episode === seen && !q.ticket).length;
+    return { head: known.length === asked ? `${right} of ${known.length} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
+  }
+  // Season calls: only a call that went home this episode is news.
+  for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person" && mine(x))) {
+    const picks = ids(mine(q)!.answer);
+    const busted = picks.find((id) => outAt.get(id) === seen);
+    if (!busted) continue;
+    const top = (q.pick ?? 1) > 1;
+    const still = picks.filter((id) => !outAt.has(id)).length;
+    return top
+      ? { head: `${first(nameOf(busted))}, one of your final ${q.pick === 3 ? "three" : q.pick}, is out`, body: `${still} of ${picks.length} still in` }
+      : { head: `${first(nameOf(busted))}, your winner, is out`, body: "Your other calls still stand" };
+  }
+  return null;
+}
+
 /** A sheet's move in words: a week's picks by its games ("Make your picks (7 games)", "Finish your picks (4 to go)": one move for the
- *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip). */
+ *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip).
+ *  Lane 5 (C37): the verb and the count ("Answer 4 questions", "Answer 1 more (3 of 4 answered)", "Rank who goes home", "Make your 3
+ *  season calls"); a bank's bonus bets in the small line, never the title, so a Games row never cuts ("Place your bets (100 bonus
+ *  bets)"). */
 export function sheetMoveText(m: SheetMove): string {
-  // With bonus bets (the user, 2026-12-11) the move is theirs to place ("Place your bets · 100 bonus bets"); the ones still unplaced
-  // once some are go beside "Bets placed", never as a second move due.
+  // With bonus bets (the user, 2026-12-11) the move is theirs to place; the ones still unplaced once some are go beside "Bets placed",
+  // never as a second move due.
   if (m.bank?.bonus) {
     const left = m.bank.left ?? Math.max(0, m.bank.bonus - m.bank.staked);
-    return m.answered ? `Bets placed${left > 0 ? ` · ${left} bonus bets left` : ""}` : `Place your bets · ${m.bank.bonus} bonus bets`;
+    return m.answered ? `Bets placed${left > 0 ? ` (${left} bonus bets left)` : ""}` : `Place your bets (${m.bank.bonus} bonus bets)`;
   }
-  if (m.bank) return m.answered ? `Bets placed · ${m.bank.staked} on ${m.episode ? `Ep ${m.episode}` : "these"}` : `Place your bets · Bank ${m.bank.balance}`;
+  if (m.bank) return m.answered ? `Bets placed (${m.bank.staked.toLocaleString("en-US")} on ${m.episode ? `Ep ${m.episode}` : "these"})` : `Place your bets (bank ${m.bank.balance.toLocaleString("en-US")})`;
   if (m.picks && m.of === 1) {
     const left = m.picks.of - m.picks.picked;
     return m.picks.picked ? `Finish your picks (${left} to go)` : `Make your picks (${m.picks.of} ${m.picks.of === 1 ? "game" : "games"})`;
   }
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
+  if (m.rank && !m.answered) return "Rank who goes home";
+  if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
   if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
-  return m.answered ? `Finish your sheet (${m.of - m.answered} to go)` : `Fill in your sheet (${m.of} ${m.of === 1 ? "question" : "questions"})`;
+  return m.answered ? `Answer ${m.of - m.answered} more (${m.answered} of ${m.of} answered)` : `Answer ${m.of} ${m.of === 1 ? "question" : "questions"}`;
 }
 
 /**

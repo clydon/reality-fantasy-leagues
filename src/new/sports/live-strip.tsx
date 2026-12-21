@@ -97,14 +97,20 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
   useEffect(() => {
     onFieldRef.current = onField;
   });
+  // The player on the strip once it's drawn (a real game's plays load after the view opens: the strip draws nothing until its first
+  // play, or the turf at rest before kickoff), so it never holds an empty root. Declared before the effects that show a play, so
+  // it's there when the first one comes in the same render.
+  const drawn = sides.length === 2 && (!!spot || rest !== null);
   useEffect(() => {
+    if (!drawn || !rootRef.current) return;
     player.current = createFieldPlayer(rootRef.current, { onState: (s: FieldState) => onFieldRef.current?.(s) });
+    shown.current = null;
     return () => {
       player.current?.destroy();
       player.current = null;
       onFieldRef.current?.(null);
     };
-  }, []);
+  }, [drawn]);
   // The field is drawn at 358 by 96 (390 less its margins) and scaled to the width it has.
   useEffect(() => {
     const box = boxRef.current;

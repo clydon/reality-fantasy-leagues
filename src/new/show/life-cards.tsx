@@ -164,7 +164,9 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
   const castOf = (id: string) => wg.cast.find((c) => c.id === id) ?? null;
   let label: string;
   let faces: GameView["cast"] = [];
-  if (!gl.you) {
+  // A watcher, or a game that holds nobody (questions, calls, bets: lane 5's end, "None of yours are still in" on Long Game and Bank
+  // Night): who's still in.
+  if (!gl.you || (wg.page.get === "none" && !wg.lineup && !wg.pick)) {
     label = "Still in";
     faces = wg.cast.filter((c) => !c.left);
   } else if (wg.page.main === "ladder" && wg.pick) {
@@ -178,6 +180,11 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
     const ids = wg.lineup ? [...wg.lineup.starters, ...wg.lineup.roster.filter((id) => !wg.lineup!.starters.includes(id))] : (wg.table.find((r) => r.playerId === gl.you!.playerId)?.team ?? []);
     faces = ids.map(castOf).filter((c): c is NonNullable<typeof c> => !!c && !c.left);
     label = faces.length ? "Still in for you" : "None of yours are still in";
+    // Nobody held (a ranking, a sheet: Sure Thing said "None of yours are still in"): who's still in.
+    if (!ids.length) {
+      label = "Still in";
+      faces = wg.cast.filter((c) => !c.left);
+    }
   }
   const shown = faces.slice(0, 4);
   // Your season call once it's made (lane 3 part 2, season-calls C): "Your winner: Linnea · still in". A call not made yet is the

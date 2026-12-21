@@ -10230,7 +10230,9 @@ class AnswerLogic {
       // the couch kept its lives, so the couch tab can show who saw it coming.
       const coopNights = run.walked.map(x => {
         const k = x.number;
-        const one = lifeNight(k, null).find(n => n.v.state === 'known');
+        // A question the players settle is settled by their answers that count (liveRows, as the walk's own lives read: nobody is out
+        // alone in co-op, so no one's left out); passing none threw on every read once a night was in (release 1's review).
+        const one = lifeNight(k, byPlayers ? AnswerLogic.liveRows(state, rows, new Map()) : null).find(n => n.v.state === 'known');
         const saved = !run.lost.some(l => l.episode === k);
         if(!one) return { episode: k, question: null, answers: [], saved };
         const answers = counted(k).map(p => {

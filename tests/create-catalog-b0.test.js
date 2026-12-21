@@ -31,8 +31,9 @@ test("computer players: seats and how sharp are the bot change's controls, read 
 
 test("Make it…: four first, then More ways, each fitting the game, not on yet, and playing once made", () => {
   const draft = C.makeItFor(gameOf("fantasy"), pg);
-  assert.deepEqual(draft.first.map((x) => x.name), ["Head to head", "A race to 50", "A secret traitor", "With bets"]);
-  assert.deepEqual(draft.more.map((x) => x.name), ["In teams", "Redraft at the merge", "Computer players"]);
+  // Side bets ended (BACKLOG 607): a draft's fourth shortcut is teams, not "With bets".
+  assert.deepEqual(draft.first.map((x) => x.name), ["Head to head", "A race to 50", "A secret traitor", "In teams"]);
+  assert.deepEqual(draft.more.map((x) => x.name), ["Redraft at the merge", "Computer players"]);
   const sheet = C.makeItFor(gameOf("sheet"), pg);
   assert.deepEqual(sheet.first.map((x) => x.id), ["host", "beatbot", "majority", "bank"]);
   assert.deepEqual(C.makeItFor(gameOf("pool"), pg).first.map((x) => x.id).slice(0, 2), ["standing", "second"]);

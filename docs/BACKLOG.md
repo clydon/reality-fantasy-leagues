@@ -63,6 +63,90 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
+- **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
+  The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
+  animal that matches the person's colour would all help. A design call for the user. [the redesign lane]
+- **Someone outside your couches is drawn as their id's animal:** their choice is never read (no read carries faces past your couches),
+  so a picked animal or a picture doesn't show for them. It's rare (a game's players are its couch's), and it was the same before 1.3.
+  A read that carries a stranger's face would close it. [S]
+- **Someone on two of your couches has one animal for you,** resolved across everyone on all your couches. A person on two couches
+  could be one animal to a viewer on one couch and another to a viewer on both. Each couch is still one animal per person. [note]
+- **Other people's faces never actually waited on the home read in the pages walked** (Home, Settings, a game page all hold their
+  skeleton until their reads are in), so the quiet block is a safety net there. Any page that shows people before the home read now
+  draws the block, not a guess.
+
+**624. Release 1.2: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.2.md).**
+- **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
+  `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
+  lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
+- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
+  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
+  its stage didn't hit it. [the redesign lane]
+- **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
+  finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
+  show 2nd and 3rd swapped on the tags. [the engine]
+- **Survivor's fire-making loser stays Out** (finishes 4th): its rulebook's waysOut says `means: 'out'` for Lost Fire-Making. If the
+  user counts fire-making as reaching the end, it's a rulebook change (`finalist`), not code. [the user]
+- **There is no display name apart from the sign-in name:** the couch sees the username (profile.ts: one name). The sheet now says so
+  ("Your couch sees it, and you sign in with it."). A name the couch sees that differs from the sign-in would be a data-model step
+  (seats, chat and every face read the username today). [the user, if wanted]
+[S · release 1.2's leftovers]
+
+**623. Release 1.1's checks: what they noticed and left (release prep, 2026-12-21; docs/RELEASE-1.1.md).** Fixed on the cut: a part
+game's final kept without its plays now heals at its read again (a28f838f), and three checks (311ebf85, a28f838f). Left:
+- **The sports lane's backfill header needs a28f838f's words** when redesign-sports takes this branch in: scripts/backfill-part-plays.js
+  (5567bb65) says "the hourly job heals a final it reads again (within 25 hours of keeping it)". Before a28f838f no read again healed
+  one, and after it the daily job heals any final of the last 30 days at its next read again. [the sports lane]
+- **redesign-map-world.js's `down` leaves riley on Sports scores: Straight away** after `sports-push-check.js --calls`, though the
+  check's header says the world's down takes it away (zt_nd_riley is new-fixture's, which stays). Release prep put it back through
+  the profile route. [the sports lane]
+- **check-sports-tape.js never reaches saveFinals' read again:** its finals are kept on today's clock, so none is due. A step with
+  `now` past RECHECK_MS would cover the branch a28f838f changed (check-part-settle.js covers it today). [the sports lane]
+- **Two old lint errors in src,** unchanged since 2026-11-15: src/components/ui/use-sheet-swipe.ts:40 (react-hooks: "This value cannot
+  be modified") and src/lib/game/formats/format-timeline.js:22 (a `require()` in the engine's CommonJS). [S · whoever next touches them]
+[S · release 1.1's leftovers]
+
+**621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
+- **Score it reads "<someone> won immunity" as one person's moment while there are tribes,** and offers the yellow Score it; the
+  server refuses it with 400 "Name the group that won it" (src/lib/server/live-results-write.ts:93). The phone's read is
+  `@/lib/game/score-read` (score-typed.tsx). Should the read name the tribe, or ask which? The user's call. (check-double-taps.js)
+- **Five waited buttons hold a double tap by being disabled, not busy** (no band, no ping): Settings' Save, an invite's couch Join,
+  Score it, Call it's team and Pick a few's Save. Each sends one write (check-double-taps.js); moving them onto the busy control is
+  BACKLOG 616's.
+- **The Games tab's "Your pick: 0 pts" on a held game** (a draft, Squares) reads as a value while its points are held; the game's
+  own page says "The points show with the score". (check-holder-moment.js, the NBA test's IND at LAC.)
+[S · release 1's leftovers]
+
+**620. Release 1's review: what was found and left (release prep, 2026-12-21; docs/RELEASE-1.md).** The review fixed eight
+(00b7dde3, d1d53779); these were left, each small:
+- **The end and finale notices** (push-events.ts notifyGameEnded, notifyFinaleNext):
+  - they say nothing for Weekly Calls, Bingo and games of questions until they rank by the hub's standing (hub-standing.ts standingAt:
+    the answers and calls kept outside the state);
+  - the end notice goes out at early results and is told once, so a correction at the final results never reaches anyone.
+- **push-events.ts notifyEpisodeResults** calls `after()` bare, and its loops have no catch per member: one throw skips the rest.
+- **profile.ts: changing your face** deletes your photo before the save is checked. "One face a couch" is a check-then-write: two
+  people choosing at once can both get one face.
+- **sports/asks.ts: answering a game's question races a take-back,** because the answer and the cleanup run after the advisory lock.
+- **answers.ts: a couch watcher's read** reaches solo and live-call games (couchOthers leaves them out). A privacy call for the user.
+- **Two phones at once:**
+  - two reveals post "X revealed episode N" twice (reveal.ts);
+  - two starts make two games (start-spec.ts sameGameOn reads, then inserts);
+  - two invite Joins send "joined" twice.
+- **The engine:**
+  - an own-pace sports pick game's computer players can miss the live week's picks while catching up (bot-logic.js botIds, kicksOff);
+  - a seat behind in an own-pace sports lineup game has no move between weeks, now that "Reveal Ep N first" is gone for sports;
+  - a pool's streak counts nights (lane 4), which re-ranks old marks of a pool with a second pick (none on production, 2026-12-20).
+- **The cards' first boot rebuilds every card** (CARDS_FORMAT 5 to 19): a load spike on the free machine, once.
+- **`scripts/rulebooks-flag.js check` fails on production's data, as it does on origin/master** (byte-identical on prod-2026-12-20):
+  - 33 leagues play edited, block-built rulebooks, and the check measures them against the old format;
+  - 6 seasons' rulebooks are block-built and edited, so they never equal a stored format.
+
+  Fix the check to compare a league against the rulebook it plays. Also noticed: Survivor 51's 4 leagues carry the rulebook with the
+  season's switch and the flag both off, so turning the flag off, or a sync, would move them back.
+- **check-new-notify.js wasn't kept up after the settings redesign:** 16 of 184 fail on the cut. It's triaged on the final cut (RELEASE-1.md).
+[S · release 1's leftovers]
+
 **332. Important: Score it says when the moment happened, and a new time picker for the episode.** (Score it's part designed
 2026-12-04: [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W4, the save's time with a slider in place. The episode's own
 time picker, Set where you are, isn't designed yet.) The user, 2026-12-02
@@ -606,6 +690,9 @@ read after the writes outside it), and prove it with a late joiner revealing the
 spec") fails on a copy of production: `settings.about` and `settings.aboutOf` (a typed game's own sentence, game-rules.ts) are in neither
 OWNED nor OUTSIDE (game-spec/settings.js). It passes on the lanes' databases, which hold no such game. Say which list they belong to. The
 tonight lane's copy holds one now (a "Fantasy league" made 2026-12-11), with `benchFill` and `recommended` unknown too (2026-12-18). [S · engine]
+**Done in release prep (2026-12-21):** all four, and Make a game's `make`, are OUTSIDE (game-spec/settings.js), `benchFill` with them as
+`perHolderFrom` is: setGame drops every OWNED field a spec doesn't write, so an owned benchFill would have moved weeks already played. The
+round trip passes on this folder's copy; "a game's settings outside its spec survive every settings write" proves the writes keep them.
 
 **487. Two sports reads come back in whatever order Postgres keeps the rows** (found 2026-12-17, PLAN-settle-once step 1's comparisons;
 the same on production's code). `/api/sports/mine`'s `times` (sports/mine.ts myGameTimes) has no ORDER BY, so any write that moves a row
@@ -917,7 +1004,117 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### The type scale (docs/PLAN-design-system.md step 2; the named-styles step, 2026-12-20)
 
-**608. Lane 4 (pools and survival): what's left after part 4** (the redesign lane, sessions 34 to 37, 2026-12-20; docs/PLAN-game-types.md
+**612. ✅ Done 2026-12-21 (session 44, the lane's end; decisions.md "Lane 5, the lane's end"; what's left is 615). Lane 5's build: parts 3 to 7, then the lane's end** (the redesign lane, session 40, 2026-12-20; decisions.md "Lane 5, part
+2"; the round docs/design-round/l5-intent.md (B1 to B41), l5-pfd.md (P1 to P7), l5-shape.md (C1 to C41); before frames
+.ui-atlas/stories/game-types/l5-before/mid-alex/; witnesses `game-types-world.js up --state=<...> --predict`). Done in part 2: the
+explorer's adapters (core-runtime-51), W8 to W13 on the real routes, BACKLOG 611, the frames, the round. Done in session 41: part 3
+(03f6dc1e, C1 to C11) and part 4 (6a855a33, C12 to C15; decisions.md "Lane 5, part 3" and "part 4"), with the main session's six
+decisions on part 2's named choices (.session-loop/notes.md, 2026-12-20 ~8:20 PM). Done in session 42: part 5 (0dc575ef, C16 to
+C24) and part 6 (2d4c7e8a, C25 to C32; decisions.md "Lane 5, part 5" and "part 6"). Done in session 43: part 7 (2cca4076, C33
+to C41; 39a5cf92, the reveal's tables for calls and bingo; decisions.md "Lane 5, part 7"; its leftovers are 613) and the found
+item's server half (8b7b9de0: the bet route holds a seat behind to its bonus bets, the main session's release-1 item). **Left:** part 4's rest: Standings' "Still in
+play · up to 18 points" a row a person (a read of each seat's live calls' most) and W9's watcher line ("Sharonda and Mike picked to
+win, 2 each"); parts 5 and 6's rest: C20's "Answer: Idol found?" lead for a call opened mid-episode, C21's line stroke (scaleX 300
+ms) and "Counts when two of you tick it", C28's rolled-over pot words (no world has a rollover yet), the Bets tab's ticket as its legs
+with ✓ ✗, C32's tap opening the person's whole order and "Points left" (it toasts the order now), Standings' "Bank after each episode"
+columns "Won" and "Bank" and the board's "Bank 1,047 · 380 ahead of Riley"; **found:** ~~the server lets a seat behind draw on its
+bank~~ (fixed 8b7b9de0), and e2e-play.js's bank driver drags the old sliders, gone from the page (it keeps `[data-bank-bar]`'s attributes);
+the main session's notes on parts 3 to 5's shots (2026-12-20, for part 7 or the end check): the Calls tab's names cut ("Shar…") and
+the cast row's "Sharo…" (full names, or wrap), the Winner as four rows of one face (group by pick: "Sharonda: You, Riley · Mike:
+Jordan, Sam"), the boot-order board (the real order so far as a first column with names, faces named or tappable, each green dot on
+its face), the plate's "Tied 1st · still in" before any point on every tab (and "still in" beside your own face reads as you), My
+calls' boot-order caption printed twice and the 17th slot alone, and the Games sheet shot while loading (the main session's
+notes.md entry of 9:00 PM adds: "Nothing open right now…" in two lines ending on one word, say when the next opens or nothing; the
+place hidden before a point on every tab's plate, 013 still "Tied 1st · still in"; the sports lane's show-side leftovers, part 27:
+one yellow a screen on the show plate grid, the lineup sheet's lock rule said twice, "pts" on show screens, Settings' "per window"
+and "The game decides"); ~~(e) part 7~~ (done, session 43); (f) the lane's end: the after frames on every state
+(page and tabs before the watch along's; wa, chip and door last; `notices` before the bell; beats on a --held world), the check
+(Impeccable critique with the detector as an isolated sub-agent, PFD evaluate, a cold read) and one batch, the catalog's letters,
+witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's story at 390 naming part 1's three choices, part
+2's named choices and the witness gaps (W19 not made; objectives have no witness); the long checks once; "Lane 5 complete at
+<hash>" and release 1's notes. [L5 · redesign]
+
+**613. Lane 5 part 7's leftovers** (the redesign lane, session 43, 2026-12-20; decisions.md "Lane 5, part 7"; frames
+.ui-atlas/stories/game-types/l5p7-wip/, l5p7-wip3/, l5p7-wip4/). Each a shape item built short:
+1. **C36's opened card:** Tonight's card for a game of questions opens to Standings and the plays as every card does; the shape's
+   own (each question's split, everyone's cards, everyone's bets and net) waits.
+2. **C38's rest:** the sheet's bell line without the place ("· still 1st": the sheet read has no standings); the day-of bonus bets
+   push ("Bank Night: 100 bonus bets · use by 8:00 PM"); Weekly Calls' night ("2 of 2 right": its calls are the calls store's, not a
+   sheet); the end lines in the game's own words ("You won Called It · 31 of 48 right"); check-new-notify.js wasn't run (this
+   worktree's .env.local has no VAPID private key: the main session's to run, as its expectations changed in session 42).
+3. **C39's motion:** W11's squares lighting in episode order and the line drawing, W10's calls turning, W12's bank counting up
+   (`count-roll`); the slide's marks land, the rest is still.
+4. **The reveal's fact for a lines game** says points ("3 points ahead of Riley" on Bingo Night; Weekly Calls' "2 points behind" are
+   right calls): changeOf's leadWords takes the game's unit.
+5. **C35's verdict at your moment:** the door's marks are the sheet's (at your mark); the row's are at your moment. The door's could
+   read the row's (OwnNight).
+[L5 or the gallery pass · redesign]
+
+**616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the
+user, 2026-12-20: "an action button should indicate that it's been pressed and we are in a "loading" state"). The control and the main
+flows are built (story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). Left: (1) the ratchet's 379 flagged taps in 129 files
+(`npx eslint --suppressions-location scripts/design-system/style-baseline.json --no-suppressions src/new` lists them; the desk has 26
+files of its own busy flags): each step moves the files it touches onto `Btn action`, or marks a one-tap pick with its reason; (2) Score
+it's tap (score-typed.tsx, its own `saving` and ref), the desk's row Accept/Reject (no guard at all: `void accept(f)`), the game page's
+in-place swap (league-page.tsx `data-lineup-act`), Settings' switches and the act sheet; (3) Show the score is deliberately not held
+(it can ask first and wait on your answer): if it should hold after the ask, split showScores at the ask; (4) BtnLink with an action
+(a write, then go) isn't built: no main flow needed it; (5) the many hand-made busy flags left beside a wired action (draft, waivers,
+invite, profile, desk): the control carries them now, so each can go when its file is next touched. [any step that touches them ·
+redesign]
+
+**615. Lane 5's leftovers after its end** (the redesign lane, session 44, 2026-12-21; decisions.md "Lane 5, the lane's end"; the check's
+frames .ui-atlas/stories/game-types/l5-check/ and l5-after/). From 612's list, not built: Weekly Calls' "Answer: Idol found?" lead for a
+call opened mid-episode; C21's line stroke and "Counts when two of you tick it"; C28's rolled-over pot words (no world has a
+rollover); the Bets tab's ticket as its legs with ✓ ✗; C32's tap opening a person's whole order and "Points left"; Standings' "Bank
+after each episode" columns "Won" and "Bank"; e2e-play.js's bank driver (it drags the old sliders). From the check (critique 26/40,
+PFD 64/100, the cold read): Sure Thing's grid in rank order with drag to reorder (PFD 3, critique 2: the cast's order with badges
+reads backwards); the boot order's future rows folded ("12 still to go") and its greyed faces said (out, not wrong); a watcher's Join
+on a game called once ("joining now: call a winner…") and on a bank ("starts with a bank of 500"); a seat behind on Bank Night shows
+"20 bonus bets still to place" on its plate and "60 bonus bets for Ep 6" in its head (two counts); the bell's old bingo lines one row
+an episode; the end chart's bank label 1951.7 (league-moments.tsx's season chart); the pot's "Answer" among "Bet"s; Long Game's head
+before the lock says "Ep 6 · your answers" (season calls aren't an episode's); the "Locked in for Episode 6" toast over Score it; the
+lane's own pre-existing lint error in lineup-sheet.tsx:186 (Date.now in render, not lane 5's). [Gallery pass or later · redesign]
+
+**614. The gallery pass and short games: release 2's first step** (the user, 2026-12-20: every verdict on the keep/fold/drop list,
+"take them all", https://claude.ai/artifact/2RMHbsCuq1E6kaFXNEQkUN; and short games, "yes, add short games to that step"; memory
+gallery-keep-fold-drop, redesign-release-plan). Runs on `redesign` after lane 5 (release 1 is cut at lane 5's end); the seed is
+.session-loop/inputs/seed-gallery.md. **What it covers:** Start a game from 56 game types to 14 tiles, the other 35 becoming options
+inside them (typing any still makes it; existing games unchanged); Bingo, Live calls and Title quote into the watch along, with a new
+drinking game (Bingo's card played as Sips, off by default); Trivia always on, on Tonight, with last week's answers beside it; Bingo &
+trivia, Twist of the week and Me vs the bot dropped. Short games: "How long" up front in Start a game (preset to where the season
+is), a once-question that locks N episodes before the finale and is settled by it ("Call the finale early", a general dial value),
+and a late-season nudge on Tonight about three episodes from the end. [Gallery pass · redesign]
+
+**611. ✅ Fixed 2026-12-20 (lane 5 part 2): the check's own clock, not the code.** `k.airs(4)` moved the season four days back,
+which put Episode 6 at 8:00 PM ET today (the fixture has it about four days off): aired, and counted by bingo's own table
+(leagueBingo's `through`, the latest aired), only when the check ran after 8:00 PM ET. Lane 4 ran it in the evening. Now
+`k.airs(5)` (Episode 6 yesterday at any hour, Episode 7 still days away); ALL PASS. The original entry: **check-mini-stages.js fails two lines** (found in lane 5 part 1, 2026-12-20): "Bingo's own table: alex's line at 5" reads 0 for
+everyone while the overall counts alex's 5, and so Episode 7's "each seat's three stages added up" misses it. It fails the same at
+dc719db7 with lane 5's changes set aside, so it isn't 607's; lane 4 part 5 saw it pass at 04906ab6 (the same code), so suspect the
+clock or the local database (a bingo card's squares for today). Not yet tried on origin/master. [L5 part 2, with W11's bingo · redesign]
+
+**610. The game page's compact bar runs a two-word name together** (noticed in lane 5 part 1, 2026-12-20): scrolled at 390, Lineup
+League's bar reads "LINEUPLEAGUE" (its condensed caps drop the word space; .ui-atlas/stories/game-types/l5-607-after/mid-alex/
+scores-ep4.png). [the type scale's follow-up or the gallery pass · redesign]
+
+**609. Lane 4's leftovers** (the redesign lane, session 38, 2026-12-20; decisions.md "Lane 4, part 5"; lane 4's story
+https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui). Each with who takes it:
+1. **Fresh picks' own reveal slide:** Pick Two's slide is the table's change ("Still 2nd · 1 point behind Riley"); the night's two
+   faces with their points, as a lineup's starters (episode-view.ts's fresh-picks part, reveal-slides.tsx). [L5 with its picks games,
+   or the gallery pass]
+2. **An extra on a glance view has no witness:** nobody holds a mulligan at mid-season in W7, so "mulligan ready" and "buyback ready ·
+   2 points" were never shot (game-types-world.js handPicks: keep one seat's mulligan). [whoever next touches the world]
+3. **The check's smaller findings:** "0.0 an episode" under every fresh pick (show-pick.tsx's lead; "No points yet"); the Games sheet's
+   five due dots (PFD: no single "now"); Nine Lives' place slot a number ("3 lives") where the chip and plate have hearts; a watcher's
+   points cards in the night's order beside "Alex leads" (the cold read read them as totals); Home's and Tonight's counts of what's due
+   (6 against 5); sam's "Picks are closed for Episode 4: you picked Carter" repeating the head. [the gallery pass or a polish step]
+4. **The lane's hand-typed sizes** (the detector's cross-check): league-page.tsx's lock chip `text-[12px]`, reveal-slides.tsx's
+   totals `text-[17px]`/`text-[19px]`, live-cards.tsx's chip `text-[10.5px]` (copied), the reveal's 40px line (copied): named steps.
+   [the type scale's follow-up]
+[L5 · redesign]
+
+**608. ✅ Lane 4 (pools and survival) done 2026-12-20 (session 38: the after frames, the check and its batch, the catalog, the grid
+version 6, lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui, the long checks; leftovers in 609).** The original entry: what's left after part 4 (the redesign lane, sessions 34 to 37, 2026-12-20; docs/PLAN-game-types.md
 "L4"; the round docs/design-round/l4-intent.md, -pfd.md, -shape.md; decisions.md "Lane 4, part 1" to "part 4"; before frames
 .ui-atlas/stories/game-types/l4-before/mid-alex/ (id-seeded faces: re-shoot the pairs or caption the difference), part 2's l4p2-wip/ and
 l4p2-wip2/, part 3's l4p3-wip/, l4p3-wip2/ (mid-held-alex: the reveal), l4p3-wip3/ (casey, sam), l4p3-life/, l4p3-w6/, l4p3-w6b/, part
@@ -938,7 +1135,8 @@ pool line at your reveal only. Part 4's: "Finale counts double" for the shape's 
 the next column's tick, ring and dash; the door's "No pick" for yours instead of a button; W16 keeping "My answer" and "1 point if
 you're right". [L4 · redesign]
 
-**607. Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
+**607. ✅ Side bets dropped 2026-12-20 (lane 5, part 1; decisions.md "Lane 5, part 1"; check-side-bets.js, side-bets-dropped.test.js).**
+The original entry: **Drop side bets** (the user, 2026-12-20, verbatim: "yes, drop side bets in lane 5"; relayed by the main session; the first item of
 L5's seed). No new side bets from the release: the Side bets section, its sheet, Start a game's and Settings' offer, and the strip's and
 the bell's lines go. Every existing bet and its points stay in each game's history and totals, read-only, so no standings shift.
 (602 to 606 are the Reddit lane's, on redesign-reddit.) [L5 · redesign]
@@ -1975,7 +2173,7 @@ Start card (Tonight's order, above).
 "every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their
 settings carry `about`, `aboutOf` (the game card's sentence), `benchFill` (Settings Round 3b) and `recommended` (the lineup sizes'
 recommendation), which game-spec/settings.js neither owns nor lists as OUTSIDE. Decide per field: a rule of the game (owned by the spec)
-or the page's own (OUTSIDE); then the test passes on a database with such games. Size S.
+or the page's own (OUTSIDE); then the test passes on a database with such games. Size S. **Done with 486 (release prep, 2026-12-21).**
 
 **449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** **Designed and built as round e3r (2026-12-08), approved by
 the user ("Looks good", 2026-12-08):** docs/design-round/e3r-spec.md (Intent), e3r-first-view.md (PFD), e3r-shape.md (Impeccable), e3r-check.md (the
@@ -3286,6 +3484,7 @@ points not totalled. Left after the one batch:
   pool, 17 weeks.
 - (g) tests/game-spec.test.js "every league in the local database round-trips" fails on any local database holding a Make-a-game
   league: start-spec.ts writes settings `about`/`aboutOf` and the start route `make`, which settings.js's OWNED/OUTSIDE don't list.
+  **Done with 486 (release prep, 2026-12-21): all OUTSIDE.**
 [S–M · sports · after the user's look]
 
 **427. Sports scores held by default on a league's page and the hub: the spoiler shield (2026-12-07, waiting on the user's

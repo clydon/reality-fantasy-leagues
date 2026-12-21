@@ -200,7 +200,7 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 - **Section head** (900 italic condensed caps, 24px; 19px a sub-section; `type-section`, `h2.type-caption`): names a stretch of the page or a sheet, on the ground only ("Your shows", "Stats"); never inside a panel. A **Sheet title** (900 italic, 26px) and the **Top bar title** (800, 20px: the bar shares 56px with the show's line) are a sheet's and a bar's page title. A sheet's caps are italic like a page's (BACKLOG 601).
 - **Tab** (900 italic condensed caps, 16px): the page's tab strip. The two controls named for a feature, **Watch along** (20px) and **Score it**, keep their caps as the tabs do.
 - **Tag** (800 condensed caps, 11 to 14px, on a fill): a mark ("EP 5", "FINAL", "USED EP 4", a plate's tag). **Tab label** (11px, 700, uppercase, 0.08em): "Your pick".
-- **Headline** (800 italic condensed caps, line-height .95, balanced; 40px on a full-screen slide, the winner's 48/40/34 measured, 30px in a card): the one statement a slide or a card leads with when its news is words ("UP TO 2ND", "JORDAN WON", "NOBODY WENT HOME", the reveal's "LAST TIME ON"). One a card. Italic like every other broadcast cap (the user, 2026-12-20: one caps style across the app; it was upright to stand apart from the title over it, and read as a second voice). A **name on a picture** stays upright: it's a name, not a statement.
+- **Headline** (800 italic condensed caps, line-height .95, balanced; `text-headline` 40px on a full-screen slide, `text-headline-card` 30px in a card or for a long winner's title: two named steps since lane 5's C41, never a hand-typed size): the one statement a slide or a card leads with when its news is words ("UP TO 2ND", "JORDAN WON", "NOBODY WENT HOME", the reveal's "LAST TIME ON"). One a card. Italic like every other broadcast cap (the user, 2026-12-20: one caps style across the app; it was upright to stand apart from the title over it, and read as a second voice). A **name on a picture** stays upright: it's a name, not a statement.
 
 *The reading layer (normal width):*
 - **Card title** (`type-head`: 17px, 700, sentence case, line-height 1.25; its aside 13px 700 muted at the right): every panel's, plate's and card's head: a move ("Replace Carter"), a lifecycle card ("Finale · Episode 13"), "Ep 6 · your lineup", a game on Tonight's card and the Games tab's, the end card's second and third cards. Never section-head caps inside a panel.
@@ -322,6 +322,15 @@ focus.
 
 ### Buttons
 `Btn` (`src/new/ui/parts.tsx`), 52px, 3px corners, 15px bold, a 0.98 press: **must** (Chyron Yellow, the one yellow), **optional** (the panel with a Field Line outline), **ink** (a strong action that isn't a duty), **danger** (Live Red, only to clear something for good). **Small action**: 32px tall in a 44px target, 2px corners, a Control Edge outline, 14px bold sentence case ("Take back", "Swap").
+
+**Busy buttons** (the user, 2026-12-20; `src/new/ui/busy.tsx`, docs/design-round/busy-buttons-shape.md): a waited write (a sheet's Save,
+Place it, Lock in, Reveal's Yes, Join, Start it) is `<Btn action={…}>`, or `useAction`/`useHeld` with `BusyBits` on a raw button. The
+tap answers at once (held at 0.98, a slight dim); after a 150 ms grace Reveal's band of light crosses it in the button's own ink; it
+keeps its colour and its width (`busyLabel` swaps words in the same width) and never takes the disabled grey; the page is held (taps,
+Enter, Escape and Back do nothing, and ping a ring out from the busy button) until it settles; a failure puts the button back and says
+why in the toast, which rises above it (an action button is the toast's floor); 20 seconds with no answer lets go and says so. A
+one-tap pick (a row's Yes, a face, a square) stays optimistic with Undo and never takes it. The lint's `design-system/waited-write`
+holds the count of taps that write without it (the same baseline as the sizes): a file's count may only go down.
 
 ### Toast
 `ui/toast.tsx`: a plate rising from the bottom above whatever holds the screen's foot, at most 358px wide, a tag cut on a 10px slant (green with a tick when done, the quiet tag for why-not, a spinner while working), the words, and Undo on the end in the plate's ink inverted. The button says where it goes back to ("Back to the Giants", "Put it back") and takes no tap for its first half second.

@@ -328,7 +328,7 @@ async function person(pool, who, role = null) {
     check(re.length === 1 && re[0].title === `Ep 6: ${OUT6} went home` && /^ZT Survivor 51 · Final results soon\./.test(re[0].body), "riley (sees results straight away): who went home, once for three games", JSON.stringify(re));
     check(re[0]?.url.startsWith("/episodes?league="), "on classic: classic's Episodes");
     const je = got("jordan");
-    check(je.length === 1 && je[0].title === "Ep 6 results are in" && /^ZT Survivor 51 · Reveal when you've watched\./.test(je[0].body) && !JSON.stringify(je).includes("Cristian"), "jordan (seen 5): only that they're in, no name anywhere", JSON.stringify(je));
+    check(je.length === 1 && je[0].title === "Ep 6 results are ready" && /^ZT Survivor 51 · (\d+ games · )?reveal when you've watched\./.test(je[0].body) && !JSON.stringify(je).includes("Cristian"), "jordan (seen 5): only that they're in, no name anywhere", JSON.stringify(je));
     check(je[0]?.url === `/show/${sid}/tonight`, "on the new design: the show's Tonight");
     const wl = /Waivers process (.+)\.$/.exec(je[0]?.body || "");
     check(!wl || /P[DS]T$/.test(wl[1]), "a waiver line, if any, in jordan's own zone (Los Angeles)", je[0]?.body);
@@ -336,8 +336,8 @@ async function person(pool, who, role = null) {
     const bellE = (who) => notes(who, `results:${sid}:6`);
     check((await bellE("sam")).length === 1 && (await bellE("jordan")).length === 1 && (await bellE("riley")).length === 1 && (await bellE("alex")).length === 0, "the bell keeps one for each of them (sam's too), none for alex");
     const rileyRow = (await bellE("riley"))[0];
-    check(rileyRow.spoils === 6 && rileyRow.safe?.title === "Ep 6 results are in" && rileyRow.link === `/show/${sid}/tonight`, "riley's names Episode 6, with its safe words beside it", JSON.stringify(rileyRow));
-    check((await bellE("sam"))[0].title === "Ep 6 results are in", "sam's is worded for where he is");
+    check(rileyRow.spoils === 6 && rileyRow.safe?.title === "Ep 6 results are ready" && rileyRow.link === `/show/${sid}/tonight`, "riley's names Episode 6, with its safe words beside it", JSON.stringify(rileyRow));
+    check((await bellE("sam"))[0].title === "Ep 6 results are ready", "sam's is worded for where he is");
 
     // Final scores: riley switches classic's Final scores off first; sam turns Results back on for the show.
     await as.riley.call("PUT", "/api/me/notification-prefs", { enabled: { finalScores: false } });
@@ -349,14 +349,14 @@ async function person(pool, who, role = null) {
     await expect((rs) => rs.some((x) => x.who === "jordan") && rs.some((x) => x.who === "sam"));
     const jf = got("jordan");
     const sf = got("sam");
-    check(jf.length === 1 && jf[0].title === "Ep 6 final results are in" && /Reveal when you've watched/.test(jf[0].body), "jordan: Final results are in (past its time: at once), once", JSON.stringify(jf));
-    check(sf.length === 1 && sf[0].title === "Ep 6 final results are in" && !JSON.stringify(sf).includes("Cristian"), "sam (Results back on for the show): Final results are in, no names", JSON.stringify(sf));
+    check(jf.length === 1 && jf[0].title === "Ep 6 final results are ready" && /reveal when you've watched/i.test(jf[0].body), "jordan: Final results are in (past its time: at once), once", JSON.stringify(jf));
+    check(sf.length === 1 && sf[0].title === "Ep 6 final results are ready" && !JSON.stringify(sf).includes("Cristian"), "sam (Results back on for the show): Final results are in, no names", JSON.stringify(sf));
     check(got("riley").length === 0 && (await notes("riley", `final:${sid}:6`)).length === 1, "riley switched it off in classic: no push, but his bell keeps it");
     // The bell, read back through the guard: riley hides scores again, on Episode 5.
     await save("riley", { hideScores: true });
     const rb = (await as.riley.call("GET", "/api/me/notifications")).body;
     const early = rb.notes.find((n) => n.moment === "results" && n.type === "episodeResults");
-    check(early?.title === "Ep 6 results are in" && !JSON.stringify(rb).includes("Cristian"), "riley's bell now: the safe words, not who went home", JSON.stringify(early));
+    check(early?.title === "Ep 6 results are ready" && !JSON.stringify(rb).includes("Cristian"), "riley's bell now: the safe words, not who went home", JSON.stringify(early));
 
     // ---------- the couch's moments ----------
     for (const who of ["alex", "jordan"]) await as[who].call("POST", `/api/seasons/${sid}/reveal`, { episode: 6, couch: fx.couchId });
@@ -471,13 +471,13 @@ async function person(pool, who, role = null) {
     check(push.received.length === 0, "a line made tells nobody: calling it does (docs/PLAN-bingo-bank.md step 3)");
     r = await as.jordan.call("POST", `/api/seasons/${sid}/bingo/6${q}`, { call: 1 });
     check(r.status === 200 && r.body.lines?.standing === 1, "jordan calls BINGO: his line counts (alex says, jordan ticks)", JSON.stringify(r.body.lines));
-    await expect((rs) => rs.some((x) => x.who === "alex"));
-    await wait(1500);
-    check(
-      got("alex").length === 1 && got("alex")[0].title === "zt_nd_jordan called BINGO" && got("alex")[0].body === "ZT Survivor 51 · Episode 6 · Look at their card",
-      "alex (playing that episode on the couch): zt_nd_jordan called BINGO · Look at their card",
-      JSON.stringify(got("alex"))
-    );
+    await wait(4000);
+    // Lane 5, C24: held until you've seen the episode, a card of your own no exception (alex is playing Episode 6, not past it).
+    // alex revealed Episode 6 above (the reveals before the results' stages), so he's seen it and hears it once; sam, behind, doesn't.
+    // The name is the person's first name (person-name.ts); the fixture's people are named by their usernames.
+    const alexBingo = got("alex").filter((x) => x.tag?.startsWith("bingo-"));
+    check(alexBingo.length === 1 && alexBingo[0].title === "Bingo: zt_nd_jordan got a line", "alex (seen Episode 6): told once, by the caller's name", JSON.stringify(got("alex")));
+    check(!got("sam").some((x) => x.tag?.startsWith("bingo-")), "sam (behind, not seen Episode 6): nothing, held until he's seen it (C24)", JSON.stringify(got("sam")));
     check(got("jordan").length === 0, "jordan isn't told of his own call", JSON.stringify(got("jordan")));
     check(got("sam").length === 0 && got("riley").length === 0, "sam and riley have no card on it (and haven't seen it): nothing");
     push.clear();
@@ -548,6 +548,12 @@ async function person(pool, who, role = null) {
           return false;
         }
       };
+      // The toast's Undo takes no tap for its first half second (toast.tsx UNDO_GUARD_MS: a double tap would take the change straight
+      // back), so a person's tap comes after it.
+      const undoToast = async () => {
+        await pg.waitForTimeout(650);
+        await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      };
       const sheet = pg.locator("[role=dialog][data-open]");
 
       // Your settings' Notifications (piece 5, on the page itself): On this phone, the kinds once a phone of his gets them (three
@@ -590,15 +596,15 @@ async function person(pool, who, role = null) {
       check(await toasted(/New games, watch alongs and polls: off\. They still land in the bell/), "New games, watch alongs and polls off: saved, saying what's left");
       check((await pg.locator("[data-setting=moment-couch]").getAttribute("aria-checked")) === "false", "its switch reads off");
       const offTypes = (await prefs("alex")).disabled;
-      check(["gameStarted", "planned", "planOff", "poll", "newBet", "bingoLine"].every((t) => offTypes[t] === true), "its six types are off on his account", JSON.stringify(offTypes));
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      check(["gameStarted", "planned", "planOff", "poll", "liveCall", "bingoLine"].every((t) => offTypes[t] === true), "its six types are off on his account (moments.js: side bets' newBet left with them)", JSON.stringify(offTypes));
+      await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-setting=moment-couch]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
       check(!(await prefs("alex")).disabled.poll, "Undo: on again");
       await pg.locator("[data-choice=chat-all]").click();
       check(await toasted(/Couch chat: Every message/), "Couch chat: Every message, saved");
       check((await prefs("alex")).chat === "all", "kept");
       check((await pg.locator('[data-reset="chat"]').count()) === 0, "no Reset to recommended: the panel takes it back in one tap");
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-choice=chat-quiet]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
       check([null, "quiet"].includes((await prefs("alex")).chat), "Undo: back to Skip possible spoilers");
       await pg.locator(`${N} [data-setting=this-phone]`).click();
@@ -705,7 +711,7 @@ async function person(pool, who, role = null) {
       );
       check(/Still comes while it's muted/.test(await pg.locator("[data-setting=show-lineup]").innerText()), "the reminders' line: still comes while it's muted");
       await shot("show-muted");
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-show-notify]")?.getAttribute("data-muted") === "no", null, { timeout: 10000 }).catch(() => {});
       check(!(await muted())[showId], "Undo: not muted");
       await pg.locator("[data-mute]").click();
@@ -727,7 +733,7 @@ async function person(pool, who, role = null) {
       await pg.locator("[data-setting=show-chat]").click();
       check(await toasted(/Couch chat: off for ZT Survivor/), "chat off for ZT Survivor: saved");
       check(JSON.stringify((await prefs("alex")).shows[showId]) === '["chat"]', "kept for this show alone");
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-setting=show-chat]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
       check(!(await prefs("alex")).shows[showId], "Undo: on again");
       await pg.keyboard.press("Escape");
@@ -753,7 +759,7 @@ async function person(pool, who, role = null) {
       check((await couchChat()) === "off", "kept on his seat on that couch alone");
       await pg.waitForFunction(() => document.querySelector("[data-couch-chat]")?.getAttribute("data-couch-chat") === "off", null, { timeout: 10000 }).catch(() => {});
       check(/Never · just this couch/.test(await chatRow.innerText()), "its value: Never · just this couch");
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-couch-chat]")?.getAttribute("data-couch-chat") === "default", null, { timeout: 10000 }).catch(() => {});
       check((await couchChat()) === null, "Undo: his default again");
       await chatRow.locator('[data-choice="couch-chat-all"]').click();
@@ -848,9 +854,9 @@ async function person(pool, who, role = null) {
       await ip.locator("[data-phone-plate][data-phone=install]").waitFor({ timeout: 15000 }).catch(() => {});
       check(
         (await ip.locator("[data-phone-plate][data-phone=install]").count()) === 1 &&
-          /Add it to your Home Screen/i.test((await ip.locator("[data-phone-plate]").textContent().catch(() => "")) || "") &&
+          /Needs the app on your Home Screen/i.test((await ip.locator("[data-phone-plate]").textContent().catch(() => "")) || "") &&
           (await ip.locator("[data-phone-toggle]").count()) === 0,
-        "Your settings on the iPhone in Safari: the plate, Add it to your Home Screen, no Turn on"
+        "Your settings on the iPhone in Safari: the plate, Needs the app on your Home Screen, no Turn on"
       );
       await ip.waitForTimeout(400);
       await ip.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-alex-settings-iphone.png`) });
@@ -900,7 +906,10 @@ async function person(pool, who, role = null) {
       }
       check(gone, "signed out: this iPhone's subscription is gone");
       // Signed out, the page's last reads answer 401: only what came before counts.
-      check(b2.errors.slice(0, errorsBefore).length === 0, "the iPhone: no page errors", b2.errors.slice(0, errorsBefore).join(" | "));
+      // React's development build warns of the root layout's theme boot script (Next's "preventing flash before hydration" pattern, as on
+      // master): a dev server's note, never a production page's error.
+      const pageErrors = b2.errors.slice(0, errorsBefore).filter((e) => !/Encountered a script tag while rendering React component/.test(e));
+      check(pageErrors.length === 0, "the iPhone: no page errors", pageErrors.join(" | "));
     }
     void katId;
     void deskId;

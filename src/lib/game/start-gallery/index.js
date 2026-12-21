@@ -415,6 +415,8 @@ function baseSpec(base, span, pg, moment) {
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
   const fitted = pg ? fitCouch(s, pg) : null;
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
+  // No new game has side bets (BACKLOG 607), whatever its preset carried.
+  noSideBets(s);
   if (Array.isArray(s.stages)) {
     // A game in stages starts its first stage from the span's start.
     const first = s.stages[0];
@@ -776,14 +778,8 @@ const CHANGES = [
     on: (s) => !betOn(s),
     apply: (s) => offBets(s),
   },
-  {
-    id: 'side', row: 'bets', name: 'Side bets', line: 'Bet points on your own side guesses', icon: 'chat',
-    fits: (s) => fitsOr(S.betsFit(offBets(s)), 'Side bets go beside a draft'),
-    on: (s) => isObj(s.extras) && isObj(s.extras.bets),
-    apply: (s) => ({ ...s, extras: { ...(s.extras || {}), bets: { points: 1 } } }),
-    off: (s) => ({ ...s, extras: { ...(s.extras || {}), bets: null } }),
-    controls: [stepper('points', 'Each one is worth', [1, S.MAX_BET_POINTS], 1, field('extras.bets.points', 1))],
-  },
+  // Side bets went (BACKLOG 607; the user, 2026-12-20: "yes, drop side bets in lane 5"): no game starts with them, nothing offers them,
+  // and a game that had them keeps its spec's extras.bets as it is (its earlier bets' points stay in its totals: noSideBets).
   {
     id: 'stake', row: 'bets', name: 'A stake on a guess', line: 'Right wins your stake, wrong loses it', icon: 'coin',
     fits: (s) => fitsOr(isQuestions(s) && eachAsks(offBets(s)).some((q) => S.WAGERS.includes(q.answer)), 'A stake needs a guess each episode to bet on'),
@@ -1512,11 +1508,12 @@ const CHANGES = [
   // control did nothing (settings rule 2). A game made with it keeps the field.
 ];
 
-/** Whether a game has a bet on it: a stake, a bank, a pot, a lone right answer, a parlay, a ticket, a rollover, or side bets. */
+/** Whether a game has a bet on it: a stake, a bank, a pot, a lone right answer, a parlay, a ticket or a rollover (a game's side bets, kept
+ *  from before they went, aren't one: BACKLOG 607). */
 function betOn(s) {
-  return asks(s).some((q) => q.wager !== undefined || q.share || q.rollover || q.answer === 'ticket') || (isObj(s.score) && (isObj(s.score.bank) || Array.isArray(s.score.parlays))) || (isObj(s.extras) && isObj(s.extras.bets));
+  return asks(s).some((q) => q.wager !== undefined || q.share || q.rollover || q.answer === 'ticket') || (isObj(s.score) && (isObj(s.score.bank) || Array.isArray(s.score.parlays)));
 }
-/** Every bet off: stakes, banks, pots, parlays, tickets, rollovers, side bets. A question's points come back to 1 where a pot or a
+/** Every bet off: stakes, banks, pots, parlays, tickets, rollovers (side bets aren't touched: BACKLOG 607). A question's points come back to 1 where a pot or a
  *  stake had them at 0 or 10. */
 function offBets(s) {
   const out = clone(s);
@@ -1528,8 +1525,19 @@ function offBets(s) {
     return x;
   });
   if (isObj(out.score)) for (const k of ['bank', 'parlays']) delete out.score[k];
-  if (isObj(out.extras) && isObj(out.extras.bets)) out.extras = { ...out.extras, bets: null };
   return out;
+}
+/** No side bets (BACKLOG 607): a new game's, whatever its preset carried, in it and each of its stages. Only for a game being made:
+ *  one that had them keeps them (Settings never calls this), so no earlier bet's points leave its totals. */
+function noSideBets(s) {
+  if (!isObj(s)) return s;
+  // A game in stages has no extras of its own: its stages' games do. Any other says null, so its preset's never fills them in.
+  if (Array.isArray(s.stages)) {
+    for (const st of s.stages) if (isObj(st) && isObj(st.game)) noSideBets(st.game);
+  } else {
+    s.extras = { ...(isObj(s.extras) ? s.extras : {}), bets: null };
+  }
+  return s;
 }
 
 // ---------- a question's own settings (The questions › a question) ----------
@@ -1790,8 +1798,8 @@ function addAsk(spec, q) {
  *  (with a control set after it's on), named as a verb would say it; makeItFor keeps the ones that fit this game, in order. */
 const MAKE_IT_ALL = ['matchups', 'race', 'teams', 'knockouts', 'bot'];
 const MAKE_IT = {
-  draft: ['matchups', 'race', 'traitors', 'side', 'teams', 'redraft', 'standing', 'bot'],
-  pick: ['standing', 'second', 'side', 'teams', 'matchups', 'knockouts', 'bot'],
+  draft: ['matchups', 'race', 'traitors', 'teams', 'redraft', 'standing', 'bot'],
+  pick: ['standing', 'second', 'teams', 'matchups', 'knockouts', 'bot'],
   questions: ['host', 'beatbot', 'majority', 'bank', 'matchups', 'race', 'coop', 'teams', 'bot'],
   card: MAKE_IT_ALL,
   squares: MAKE_IT_ALL,
@@ -1799,7 +1807,7 @@ const MAKE_IT = {
 };
 /** A shortcut's name and what it sets once on: [name, control, value] (a name with {later}: the season's next stage). */
 const MAKE_IT_SAYS = {
-  matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], side: ['With bets'], bank: ['With bets'],
+  matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], bank: ['With bets'],
   teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Computer players'], second: ['A second pick'],
   knockouts: ['Knockouts'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
 };
@@ -2058,7 +2066,6 @@ const CHANGE_AKA = {
   race: "first to target",
   coop: "co-op together team up",
   bank: "bankroll betting wager money",
-  side: "side bets prop",
   stake: "wager stake bet",
   pot: "split share pot",
   jackpot: "rollover carry over",
@@ -2118,7 +2125,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

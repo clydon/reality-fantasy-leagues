@@ -69,17 +69,15 @@ test("someone else's pick stays theirs until it's decided", () => {
   assert.equal(g.progress.done, S.pickEmPickFor(state, ep.id, me) ? 2 : 1);
 });
 
-test("open predictions: unsettled, on an episode with no results, with your own guess", () => {
+test("side bets ended (BACKLOG 607): one still open on the next episode is no move, and its episode isn't history yet", () => {
   const state = league("classic-draft");
   const me = ann(state);
   const bet = S.addBetToUpcoming(state, "Will an idol be played?", 2, me);
   const ep = state.episodes.find((e) => (e.bets || []).some((b) => b.id === bet.id));
   S.addBetPrediction(state, ep.id, bet.id, me, "Yes");
   const g = gameView(ref("classic-draft"), state, me, CURSOR, userOf);
-  const q = g.predictions.find((p) => p.betId === bet.id);
-  assert.ok(q, "the new prediction is open");
-  assert.equal(q.guess.text, "Yes");
-  assert.ok(g.predictions.every((p) => p.episode > CURSOR), "none on an episode with results");
+  assert.ok(!("predictions" in g), "nothing to call");
+  assert.ok(!(g.bets?.episodes ?? []).some((e) => e.episode === ep.number), "an episode without results has paid nothing");
 });
 
 test("Weekly Lineup's weeks: every player's lineup, bench and points an episode, through your mark only", () => {
@@ -138,7 +136,7 @@ test("a watcher (on the couch, no seat) reads what players read about the game, 
   assert.equal(w.through, CURSOR);
   assert.ok(w.table.length === 3 && w.table.every((r) => !r.you), "nobody is the watcher");
   assert.equal(w.lineup, null);
-  assert.deepEqual(w.predictions, []);
+  assert.ok(!("predictions" in w), "no move, and side bets ended (BACKLOG 607)");
   assert.ok(w.castWeeks && w.castWeeks.episodes.length > 0, "each castaway's weeks, as a seat reads them");
   assert.ok(w.was, "the places before the latest episode");
   // The desk's read-only look (no seat, not a watcher) stays as it was.
@@ -181,4 +179,12 @@ test("at its own pace a season waits for whoever is still to play, their weeks p
   const together = league("active-roster");
   const t = gameView(ref("active-roster"), S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "active-roster", EPISODES)))), ann(together), EPISODES, userOf, undefined, { marks });
   assert.ok(!t.waitingOn);
+});
+
+test("the kept draft board is the viewer's: a pick let go in an episode they haven't seen isn't marked (release 1's review)", () => {
+  // The demo Outlast: ann trades k0 away in Episode 4.
+  const state = league("classic-draft");
+  const dropped = (seen) => gameView(ref("classic-draft"), state, ann(state), seen, userOf).board.picks.filter((p) => p.dropped);
+  assert.deepEqual(dropped(3), [], "at Episode 3 the trade hasn't happened for them");
+  assert.deepEqual(dropped(5).map((p) => p.dropped), [4]);
 });

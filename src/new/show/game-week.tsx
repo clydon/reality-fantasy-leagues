@@ -11,16 +11,15 @@ import { raceStep } from "@/lib/sports/race";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PriceEnd } from "./price-end";
-import { Check, ChevronDown, ChevronRight, EyeOff, Lock, MessageCircleQuestion, Trophy, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, EyeOff, Lock, Trophy } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { bets as betWrites, moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
+import { moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
 import { ordinal } from "../games";
 import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
 import { toast } from "../ui/toast";
-import type { SideBet } from "@/lib/game/week-view";
 import { signed } from "./lineup-sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { Face } from "./parts";
@@ -480,273 +479,6 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
   return null;
 }
 
-// ---------- side bets: the row and its sheet ----------
-
-/** The side bets row: how many on the episode the move is for, how many you've called; for whoever runs the game, calls to settle. */
-export function SideBetsRow({ g, words, onOpen, runs }: { g: GameView; words: ShowData["words"]; onOpen: () => void; runs: boolean }) {
-  const b = g.bets;
-  if (!b) return null;
-  const open = b.bets.filter((x) => x.open);
-  const played = b.bets.filter((x) => x.played);
-  const ep = open[0]?.episode ?? b.postTo;
-  let detail: string;
-  if (runs && b.unsettled > 0) detail = `${b.unsettled} ${b.unsettled === 1 ? "call" : "calls"} to settle on ${epName(words, played[0]?.episode, "short")}${open.length ? ` · ${open.length} open on ${epName(words, ep, "short")}, you've called ${open.filter((x) => x.mine).length}` : ""}`;
-  else if (open.length) detail = `${open.length} on ${epName(words, ep, "short")} · you've called ${open.filter((x) => x.mine).length}`;
-  else if (played.length && played.every((x) => x.settled)) detail = `${epName(words, played[0].episode, "short")}: you called ${played.filter((x) => x.mine?.correct).length} of ${played.length} right`;
-  else if (played.length) detail = `${epName(words, played[0].episode, "short")}: ${played.some((x) => x.stage === "early") ? "settled with the final results" : "waiting to be settled"}`;
-  else if (b.postTo !== null) detail = `None on ${epName(words, b.postTo, "short")} yet · post one`;
-  else return null;
-  return (
-    <button type="button" onClick={onOpen} data-side-bets-row className="nd-press mx-4 mt-1 flex min-h-[56px] w-[calc(100%-32px)] items-center gap-3 border-b border-border py-2 text-left">
-      <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-        <MessageCircleQuestion className="size-5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">Side bets</b>
-        <small className={`mt-0.5 block text-detail ${runs && b.unsettled > 0 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{detail}</small>
-      </span>
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
-}
-
-const WORTH = [1, 2, 3, 5];
-
-/** The side bets sheet's body: each bet (your call, everyone's once it's locked, the marks once it's settled), Settle for whoever
- *  runs the game, and Post a side bet. */
-export function BetsBody({ g, words, seasonId, runs, onPerson }: { g: GameView; words: ShowData["words"]; seasonId: string; runs: boolean; onPerson?: (playerId: string) => void }) {
-  const qc = useQueryClient();
-  const b = g.bets;
-  const refresh = () => qc.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
-  if (!b) return null;
-  return (
-    <div className="pb-3" data-bets-sheet>
-      {b.bets.length === 0 && <p className="mt-1 text-row text-muted-foreground">No side bets yet. Anyone playing can post one: a question about the next {words.episode.toLowerCase()}, worth a few points to whoever calls it.</p>}
-      {[...b.bets]
-        .sort((p, q) => (runs ? Number(q.played && !q.settled) - Number(p.played && !p.settled) : 0))
-        .map((x) => (
-          <BetItem key={x.betId} g={g} x={x} words={words} runs={runs} onSaved={refresh} onPerson={onPerson} />
-        ))}
-      {b.postTo !== null && <PostBet g={g} episode={b.postTo} words={words} onSaved={refresh} />}
-    </div>
-  );
-}
-
-function BetItem({ g, x, words, runs, onSaved, onPerson }: { g: GameView; x: SideBet; words: ShowData["words"]; runs: boolean; onSaved: () => void; onPerson?: (playerId: string) => void }) {
-  const [call, setCall] = useState(x.mine?.text ?? "");
-  const [busy, setBusy] = useState(false);
-  const changed = call.trim() !== (x.mine?.text ?? "");
-  const save = async () => {
-    setBusy(true);
-    try {
-      if (x.mine) await moveWrites.unguess(g.leagueId, x.epId, x.betId, x.mine.id);
-      if (call.trim()) await moveWrites.guess(g.leagueId, x.epId, x.betId, g.playerId, call.trim());
-      await onSaved();
-      toast(call.trim() ? `Called: ${call.trim()}` : "Your call is taken back");
-    } catch (e) {
-      toast.quiet(`Not saved: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const meta = [`${x.points} ${x.points === 1 ? "pt" : "pts"}`, x.byYou ? "posted by you" : x.by ? `posted by ${first(x.by)}` : null, `${x.calls} called`].filter(Boolean).join(" · ");
-  return (
-    <article className="border-t border-border py-3.5 first:border-t-0" data-bet={x.betId} data-bet-state={x.open ? "open" : x.settled ? "settled" : x.played ? "to-settle" : "locked"}>
-      <p className="text-detail text-muted-foreground">
-        {epName(words, x.episode, "tag")} · {meta}
-      </p>
-      <h3 className="mt-1 text-[17px] font-semibold leading-snug">{x.label}</h3>
-      {x.open ? (
-        <div className="mt-2.5">
-          {x.options ? (
-            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Your call">
-              {x.options.map((o) => (
-                <Chip key={o} on={call === o} role="radio" aria-checked={call === o} data-call={o} onClick={() => setCall(call === o ? "" : o)} className="h-11 px-3.5 text-row">
-                  {o}
-                </Chip>
-              ))}
-            </div>
-          ) : (
-            <input value={call} onChange={(e) => setCall(e.target.value)} placeholder="Your call" aria-label="Your call" className="h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />
-          )}
-          <p className="mt-2 text-detail text-muted-foreground">Everyone&apos;s calls show when {epName(words, x.episode, "tag")} starts.{x.calls < 2 ? " It pays once two have called it." : ""}</p>
-          {changed && (
-            <Btn tone="ink" wide disabled={busy} onClick={save} className="mt-2.5" data-call-save>
-              {busy ? "Saving…" : call.trim() ? `Call it: ${call.trim()}` : "Take back your call"}
-            </Btn>
-          )}
-        </div>
-      ) : (
-        <Calls g={g} x={x} runs={runs} onSaved={onSaved} onPerson={onPerson} />
-      )}
-    </article>
-  );
-}
-
-/** Everyone's calls on a locked bet; once its episode is in, the marks, and for whoever runs the game, Settle. */
-function Calls({ g, x, runs, onSaved, onPerson }: { g: GameView; x: SideBet; runs: boolean; onSaved: () => void; onPerson?: (playerId: string) => void }) {
-  const calls = useMemo(() => x.everyone ?? [], [x.everyone]);
-  const answers = useMemo(() => [...new Set(calls.map((c) => c.guess.trim()))], [calls]);
-  // The AI's answer, when it gave one it wasn't sure enough to settle with, starts chosen (BACKLOG 87).
-  const aiPick = x.ai?.answer && !x.ai.settled ? (answers.find((a) => a.toLowerCase() === x.ai!.answer!.toLowerCase()) ?? null) : null;
-  const [pick, setPick] = useState<string | null>(aiPick);
-  const [busy, setBusy] = useState(false);
-  const settle = async (right: string) => {
-    setBusy(true);
-    try {
-      for (const c of calls) await betWrites.mark(g.leagueId, x.epId, x.betId, c.predId, c.guess.trim().toLowerCase() === right.toLowerCase());
-      await onSaved();
-      const winners = calls.filter((c) => c.guess.trim().toLowerCase() === right.toLowerCase()).map((c) => (c.you ? "you" : first(c.name)));
-      toast(right ? `Settled: ${right}${winners.length && x.calls >= 2 ? ` · +${x.points} to ${winners.join(" and ")}` : ""}` : "Settled: nobody called it");
-      setPick(null);
-    } catch (e) {
-      toast.quiet(`Not saved: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const flip = async (predId: string, now: boolean | null) => {
-    try {
-      await betWrites.mark(g.leagueId, x.epId, x.betId, predId, now === true ? false : true);
-      await onSaved();
-    } catch (e) {
-      toast.quiet(`Not saved: ${(e as Error).message}`);
-    }
-  };
-  if (!calls.length) return <p className="mt-2 text-detail text-muted-foreground">Nobody called it.</p>;
-  const canSettle = runs && x.played;
-  return (
-    <div className="mt-2">
-      <ul className="flex flex-col">
-        {calls.map((c) => (
-          <li key={c.predId} className="flex min-h-11 items-center gap-2.5" data-call-of={c.playerId}>
-            {/* Who called it opens their sheet in the game (the drill pass, 2026-11-17). */}
-            <button type="button" data-door-person={c.playerId} disabled={!onPerson} onClick={() => onPerson?.(c.playerId)} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left disabled:pointer-events-none">
-              <Avatar id={g.table.find((r) => r.playerId === c.playerId)?.userId ?? c.playerId} name={c.name} size={26} />
-              <span className="min-w-0 flex-1 text-row">
-                <b className="font-semibold">{c.you ? "You" : first(c.name)}</b> <span className="text-muted-foreground">·</span> {c.guess}
-              </span>
-            </button>
-            {c.correct !== null &&
-              (canSettle ? (
-                <button type="button" onClick={() => flip(c.predId, c.correct)} aria-label={`${c.correct ? "Right" : "Wrong"}: tap to change`} className="grid size-11 place-items-center">
-                  <Mark ok={c.correct} />
-                </button>
-              ) : (
-                <Mark ok={c.correct} />
-              ))}
-            {c.correct === true && x.calls >= 2 && <span className="type-num text-num-row">+{x.points}</span>}
-          </li>
-        ))}
-      </ul>
-      {!x.played && <p className="mt-1.5 text-detail text-muted-foreground">Locked. The AI settles it with the final results.</p>}
-      <Settled x={x} runs={canSettle} />
-      {x.played && x.calls < 2 && <p className="mt-1.5 text-detail text-muted-foreground">Fewer than two called it, so it pays nothing.</p>}
-      {canSettle && !x.settled && (
-        <div className="mt-3 rounded-[3px] bg-secondary/60 p-3" data-settle>
-          <p className="text-body-small font-semibold">What happened?</p>
-          {x.ai && (
-            <p className="mt-1 text-detail text-muted-foreground" data-settle-ai>
-              {x.ai.answer ? `The AI's answer: ${x.ai.answer}, but it wasn't sure enough to settle it.` : "The AI couldn't find the answer in the episode's sources."}
-              {x.ai.answer && x.ai.evidence ? ` ${x.ai.evidence}` : ""}
-            </p>
-          )}
-          {!x.ai && x.stage === "early" && <p className="mt-1 text-detail text-muted-foreground">The AI settles it with the final results, or settle it now.</p>}
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {answers.map((a) => (
-              <Chip key={a} on={pick === a} data-settle-answer={a} onClick={() => setPick(pick === a ? null : a)} className="h-11 px-3.5 text-row">
-                {a}
-              </Chip>
-            ))}
-            {!(x.options && x.options.length === 2 && x.options.every((o) => answers.some((a) => a.toLowerCase() === o.toLowerCase()))) && (
-              <Chip on={pick === ""} data-settle-answer="" onClick={() => setPick(pick === "" ? null : "")} className="h-11 px-3.5 text-row">
-                None of these
-              </Chip>
-            )}
-          </div>
-          {pick !== null && (
-            <Btn tone="ink" wide disabled={busy} onClick={() => settle(pick)} className="mt-2.5" data-settle-save>
-              {busy ? "Settling…" : pick ? `Settle: ${pick}` : "Settle: nobody called it"}
-            </Btn>
-          )}
-          <p className="mt-2 text-detail text-muted-foreground">
-            Each call matching it is marked right, the rest wrong. Right calls get +{x.points} in {"that"} week&apos;s total{x.calls >= 2 ? ", so a close matchup that week can change" : ""}. Tap a mark after to change it.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Who settled a played bet, or what it's waiting on (BACKLOG 87: the AI settles with the final results; whoever runs the game can
- *  change a mark, and the page says so). `runs`: the reader can change the marks. */
-function Settled({ x, runs }: { x: SideBet; runs: boolean }) {
-  if (!x.played || !x.everyone?.length) return null;
-  const d = x.decided;
-  const name = (who: string | null, you: boolean) => (you ? "you" : who ? first(who) : "whoever runs the game");
-  let line: string | null = null;
-  if (x.settled && d?.by === "ai") line = `Settled by the AI: ${x.ai?.answer ?? "nobody called it"}.${x.ai?.evidence ? ` ${x.ai.evidence}` : ""}${runs ? " Wrong? Tap a mark to change it." : ""}`;
-  else if (x.settled && d?.by === "changed") line = `Changed by ${name(d.who, d.you)}. The AI said ${x.ai?.answer ?? "nobody called it"}.`;
-  else if (x.settled && d?.by === "person") line = `Settled by ${name(d.who, d.you)}.`;
-  else if (!x.settled && !runs) {
-    if (x.stage === "early") line = "Settled with the final results.";
-    else if (x.ai) line = x.ai.answer ? "Waiting on whoever runs the game: the AI wasn't sure." : "Waiting on whoever runs the game: the AI couldn't find the answer.";
-    else line = "Waiting to be settled.";
-  }
-  if (!line) return null;
-  const tag = d && x.settled ? d.by : x.stage === "early" ? "early" : "waiting";
-  return (
-    <p className="mt-1.5 text-detail text-muted-foreground" data-settled-by={tag}>
-      {line.charAt(0).toUpperCase() + line.slice(1)}
-    </p>
-  );
-}
-
-function Mark({ ok }: { ok: boolean }) {
-  return <i className={`grid size-5 place-items-center rounded-full not-italic ${ok ? "bg-good text-good-foreground" : "bg-input text-muted-foreground"}`}>{ok ? <Check className="size-3" strokeWidth={3.5} aria-label="Right" /> : <X className="size-3" strokeWidth={3.5} aria-label="Wrong" />}</i>;
-}
-
-/** Post a side bet: the question and its worth. */
-function PostBet({ g, episode, words, onSaved }: { g: GameView; episode: number; words: ShowData["words"]; onSaved: () => void }) {
-  const [label, setLabel] = useState("");
-  const [points, setPoints] = useState(2);
-  const [busy, setBusy] = useState(false);
-  const post = async () => {
-    setBusy(true);
-    try {
-      await betWrites.post(g.leagueId, label.trim(), points);
-      setLabel("");
-      await onSaved();
-      toast(`Posted for ${epName(words, episode, "short")}. Everyone's told.`);
-    } catch (e) {
-      toast.quiet(`Not posted: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className="mt-2 border-t border-border pt-4" data-post-bet>
-      <h3 className="type-head">Post a side bet</h3>
-      <p className="mt-1 text-detail text-muted-foreground">
-        On {epName(words, episode, "short")}. Ask it so a call can be right or wrong: &ldquo;Will an idol be played?&rdquo;, &ldquo;Who goes home?&rdquo;
-      </p>
-      <input value={label} onChange={(e) => setLabel(e.target.value.slice(0, 200))} placeholder="Your question" aria-label="Your question" data-post-label className="mt-2.5 h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />
-      <div className="mt-2.5 flex items-center gap-1.5" role="radiogroup" aria-label="Worth">
-        <span className="mr-1 text-detail text-muted-foreground">Worth</span>
-        {WORTH.map((n) => (
-          <Chip key={n} on={points === n} role="radio" aria-checked={points === n} data-post-worth={n} onClick={() => setPoints(n)} className="h-11 min-w-11 justify-center text-row">
-            {n}
-          </Chip>
-        ))}
-        <span className="ml-1 text-detail text-muted-foreground">pts</span>
-      </div>
-      <Btn tone="ink" wide disabled={busy || !label.trim()} onClick={post} className="mt-3" data-post-save>
-        {busy ? "Posting…" : "Post it"}
-      </Btn>
-    </section>
-  );
-}
-
 // ---------- your team ----------
 
 /** Your castaways (or players): each a face, how they stand, their points so far in this game; a face opens them. */
@@ -926,7 +658,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
         })}
         {lineup && predictions !== 0 && (
           <li className="flex min-h-12 items-center gap-3 border-t border-border py-1.5" data-team-predictions>
-            <span className="min-w-0 flex-1 text-row font-semibold">Predictions</span>
+            <span className="min-w-0 flex-1 text-row font-semibold">Side bets</span>
             <span className="type-num text-num leading-none" data-team-points={predictions}>
               {fmt(predictions)}
             </span>
@@ -1144,7 +876,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   // Lane 6 part 7 (the part 6 check's P2 3): a week held for you shows from here by the page's own Show (its asks first).
   const weekShow = useWeekShow(sport ? g.leagueId : null, n);
   // A sport's sheet never says a season figure in a week (a held viewer's would run past their mark): projected, or nothing.
-  const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season pts";
+  const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season points";
   return (
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
@@ -1189,8 +921,8 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
         <PairedLineups g={g} pairs={pairs} a={A.starters!} b={B.starters!} played={counted} onCompare={onCompare} proj={projHere} lens={counted ? lens : "proj"} onLens={counted && projHere ? setLens : undefined} league={league} week={n} live={live?.players ?? null} secret={!m.played && g.locked?.episode === n && !!g.locked.hidden} />
       ) : (
       <div className="mt-2 grid grid-cols-2 gap-3">
-        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? sport ? "Their team" : "Their team · season pts" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.a?.playerId)} />
-        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} slotted={!B.team} label={B.team ? sport ? "Their team" : "Their team · season pts" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.b?.playerId)} />
+        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? sport ? "Their team" : "Their team · season points" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.a?.playerId)} />
+        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} slotted={!B.team} label={B.team ? sport ? "Their team" : "Their team · season points" : m.played ? "Starting" : lensWord ? `Starting · ${lensWord}` : "Starting"} lens={lensWord} caps={!!sport} onFace={(id) => onFace(id, m.b?.playerId)} />
       </div>
       )}
       {/* Lane 6 part 9: a game keeping starters secret shows each of theirs at his kickoff; the rest, said. */}
@@ -1244,15 +976,20 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       )}
       {m.played && (m.wa?.predictions || m.wb?.predictions) ? (
         <p className="mt-3 text-detail text-muted-foreground">
-          Side bets that {words.episode.toLowerCase()}: {m.a?.you ? "you" : first(m.a?.name ?? "")} {signed(m.wa?.predictions ?? 0)}
-          {m.b ? `, ${m.b.you ? "you" : first(m.b.name)} ${signed(m.wb?.predictions ?? 0)}` : ""} (in the totals)
+          {/* Only the sides they paid (Impeccable clarify, BACKLOG 607: "Riley +0" was noise). */}
+          Side bets in {epName(words, n, "short")}:{" "}
+          {[[m.a, m.wa?.predictions ?? 0] as const, [m.b, m.wb?.predictions ?? 0] as const]
+            .filter(([who, pts]) => who && pts !== 0)
+            .map(([who, pts]) => `${who!.you ? "you" : first(who!.name)} ${signed(pts)}`)
+            .join(", ")}{" "}
+          (in the totals)
         </p>
       ) : null}
     </div>
   );
 }
 
-function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, slotted, onFace, lens = "season pts", caps = false }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; slotted?: boolean; onFace: (id: string) => void; lens?: string | null; /** A sport's names in condensed caps, as its pairs (lane 6 part 7). */ caps?: boolean }) {
+function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, slotted, onFace, lens = "season points", caps = false }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; slotted?: boolean; onFace: (id: string) => void; lens?: string | null; /** A sport's names in condensed caps, as its pairs (lane 6 part 7). */ caps?: boolean }) {
   const [all, setAll] = useState(false);
   // A sport's starters by their slots, in the lineup's order and words (round e3n's check: K, the flex as W/R/T).
   const ls = g.lineup?.lineupSlots ?? null;

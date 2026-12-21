@@ -7,20 +7,13 @@ const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { pickAskOf } = require("./move-words.js");
 
-// Settled once every guess on it has been graded (selectors.ts's isBetSettled, repeated here so this
-// file needs nothing that isn't plain JS).
-function isBetSettled(bet) {
-  const preds = bet.predictions || [];
-  return preds.length > 0 && preds.every((p) => p.correct !== null);
-}
-
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
 // nobody's blocked).
 //
 // Each check mirrors the UI that resolves it, so an item disappears as soon as the thing is done:
-// draft-board/blind-draft-panel, mid-season, lineup/lineup-page, pick/pick-page,
-// side-bets-section. `episode` is the episode number a weekly item is for (reminders key on it).
+// draft-board/blind-draft-panel, mid-season, lineup/lineup-page, pick/pick-page (side bets' guesses went with
+// BACKLOG 607). `episode` is the episode number a weekly item is for (reminders key on it).
 //
 // `opts.commissioner`: this player runs the league, so an aired episode with no results is theirs to
 // fill in -- listed first, since everyone's week waits on it.
@@ -313,27 +306,6 @@ function liveItems(state, playerId) {
     const ep = from === null ? null : state.episodes.find((e) => e.number === from);
     if (p && p.take === "pick" && ep && !StateLogic.SquaresLogic.mine(state, playerId).length && [null, "Take at least one square"].includes(StateLogic.SquaresLogic.takeProblem(state, playerId, []))) {
       items.push({ kind: "squares", text: "Take your squares", href: "", episode: ep.number, deadline: ep.airsAt || null });
-    }
-  }
-
-  // Predictions: open on an episode that hasn't locked (BetLogic.closed: its start, as a lineup), and you haven't guessed.
-  // Only where side bets count (betsOn: beside a draft).
-  if (StateLogic.betsOn(state)) {
-    // Only this game's episodes: a game over a span asks nothing of you past its last one.
-    const open = state.episodes.filter((ep) => !StateLogic.BetLogic.closed(ep) && StateLogic.inPlay(state, ep.number));
-    const pending = open
-      .flatMap((ep) => (ep.bets || []).map((bet) => ({ ep, bet })))
-      .filter(({ bet }) => !isBetSettled(bet) && !(bet.predictions || []).some((p) => p.playerId === playerId));
-    if (pending.length) {
-      const episode = Math.min(...pending.map(({ ep }) => ep.number));
-      items.push({
-        kind: "prediction",
-        text: pending.length === 1 ? `Guess "${pending[0].bet.label}"` : `${pending.length} predictions need your guess`,
-        href: "/#predictions",
-        episode,
-        // A guess locks when the episode starts (A4).
-        deadline: pending.find(({ ep }) => ep.number === episode).ep.airsAt || null,
-      });
     }
   }
 

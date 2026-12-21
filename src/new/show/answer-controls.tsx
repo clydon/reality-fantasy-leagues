@@ -24,7 +24,9 @@ import { Plates } from "./people-look";
 // Call it's sheet (calls.tsx), so `calls` is never answered here.
 
 type Value = unknown;
-type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void };
+/** `plain` (lane 5, C4: the picker sheet): the faces in the cast's order with no stat line under them and no tick on the chosen one
+ *  (a tick means right); Stats stays a tap away. */
+type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void; plain?: boolean };
 
 import { ShowPick } from "../stats/show-pick";
 import { TrackRecord } from "../stats/track-record";
@@ -52,29 +54,29 @@ const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : ty
 export const ANSWERED_HERE: QuestionView["answer"][] = ["person", "group", "yesNo", "number", "overUnder", "choice", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "ticket"];
 
 /** One question's control and its riders. A wager wraps the answer as { answer, stake }. */
-export function Answer({ q, value, onValue, others = [], onPlayer }: Props) {
+export function Answer({ q, value, onValue, others = [], onPlayer, plain = false }: Props) {
   if (q.wager !== null && q.answer !== "ticket") return <BetAnswer q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />;
   return (
     <>
-      {q.track && q.seasonId && <TrackRecord seasonId={q.seasonId} col={q.track} />}
-      <Control q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />
+      {q.track && q.seasonId && !plain && <TrackRecord seasonId={q.seasonId} col={q.track} />}
+      <Control q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} plain={plain} />
       <Riders q={q} />
     </>
   );
 }
 
-function Control({ q, value, onValue, others = [], onPlayer }: Props) {
+function Control({ q, value, onValue, others = [], onPlayer, plain = false }: Props) {
   if (q.each === "game") return <EachGame q={q} value={value} onValue={onValue} />;
   if (q.each === "person") return <EachPerson q={q} value={value} onValue={onValue} />;
   switch (q.answer) {
     case "person":
     case "group":
-      return <Faces q={q} value={value} onValue={onValue} onPlayer={onPlayer} />;
+      return <Faces q={q} value={value} onValue={onValue} onPlayer={onPlayer} plain={plain} />;
     case "number":
       return <NumberStep value={typeof value === "number" ? value : null} max={(q.settle as { by?: string } | null)?.by === "outside" ? 10 : 100000} onValue={onValue} />;
     case "order":
     case "confidence":
-      return <Order q={q} value={value} onValue={onValue} />;
+      return <Order q={q} value={value} onValue={onValue} plain={plain} />;
     case "chips":
       return <Chips q={q} value={value} onValue={onValue} />;
     case "split":
@@ -235,7 +237,7 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
 }
 
 /** Someone, or a group (A6): faces. Naming more than one, up to its pick. */
-function Faces({ q, value, onValue, onPlayer }: Props) {
+function Faces({ q, value, onValue, onPlayer, plain = false }: Props) {
   if (q.stats && q.answer === "person") return <StatPicker q={q} value={value} onValue={onValue} onPlayer={onPlayer} />;
   const pick = q.pick ?? 1;
   const short = shortNames(q.faces ?? []);
@@ -249,7 +251,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
   const plates = (
     <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
       {(q.faces ?? []).map((f) => (
-        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
+        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) && !plain ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
       ))}
     </div>
   );
@@ -281,6 +283,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
           onTap={tap}
           pickName={q.ask}
           plates={plates}
+          plain={plain}
         />
       ) : (
         plates
@@ -378,7 +381,7 @@ function Step({ label, disabled, onClick, icon }: { label: string; disabled?: bo
 }
 
 /** An order (who goes in what order) or confidence (your surest first): tap faces in turn; a tap again takes one out. */
-function Order({ q, value, onValue }: Props) {
+function Order({ q, value, onValue, plain = false }: Props) {
   const most = q.pick ?? (q.faces?.length ?? 1);
   const short = shortNames(q.faces ?? []);
   const order = idsOf(value);
@@ -392,7 +395,8 @@ function Order({ q, value, onValue }: Props) {
   };
   return (
     <>
-      <p className="mb-2 text-detail leading-snug text-muted-foreground" data-answer-order-hint>
+      {/* Plain (lane 5, C31): the rule is its panel's head, said once there. */}
+      <p className={`mb-2 text-detail leading-snug text-muted-foreground ${plain ? "hidden" : ""}`} data-answer-order-hint>
         {q.answer === "confidence" ? `Tap your surest first: it scores the most · ${order.length} of ${most}` : `Tap them in order, first to go first · ${order.length} of ${most}`}
       </p>
       <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
@@ -401,6 +405,12 @@ function Order({ q, value, onValue }: Props) {
           return <FaceButton key={f.id} f={f} label={short(f.name)} on={at >= 0} dim={at < 0 && order.length >= most} badge={at >= 0 ? String(at + 1) : null} onClick={() => tap(f.id)} />;
         })}
       </div>
+      {/* Lane 5, C15: the order so far in words under the faces, so a long ranking reads without counting badges. */}
+      {order.length > 0 && (
+        <p data-answer-order className="type-small mt-2.5 leading-snug text-muted-foreground">
+          {order.map((id, i) => `${i + 1} ${short((q.faces ?? []).find((f) => f.id === id)?.name ?? "")}`).join(" · ")}
+        </p>
+      )}
     </>
   );
 }

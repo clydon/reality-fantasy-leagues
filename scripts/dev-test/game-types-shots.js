@@ -17,7 +17,7 @@
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
-//   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...]
+//   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
 //        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390]
 //
 // Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
@@ -38,7 +38,7 @@ const H = 844;
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -47,6 +47,13 @@ const draft = WORLD.state === "draft" && WORLD.draft;
 const seasonId = draft ? WORLD.draft.seasonId : WORLD.seasonId;
 const show = `/show/${seasonId}`;
 const league = (w) => (draft ? { W1: WORLD.draft.leagues.lineup, W3: WORLD.draft.leagues.outlast }[w] : WORLD.leagues[w]);
+
+/** Waits until an open sheet has nothing loading (no aria-busy or pulsing skeleton), at most 10 s. */
+const loaded = (p) =>
+  p
+    .waitForFunction(() => !document.querySelector("[role=dialog] [aria-busy=true], [role=dialog] [aria-busy=''], [role=dialog] .animate-pulse"), null, { timeout: 10000 })
+    .catch(() => {})
+    .then(() => p.waitForTimeout(400));
 
 async function goto(p, url) {
   await p.goto(BASE + url, { waitUntil: "load" });
@@ -116,7 +123,8 @@ async function tap(loc) {
 /** Each view: how to get there from a fresh page; `whole` also shoots the page scrolled through. */
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? settle(p, 2500) : "none") },
+  // Shot once its rows have loaded (lane 5's end: a frame caught the sheet as skeletons).
+  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? (await settle(p, 1500), await loaded(p)) : "none") },
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
@@ -126,7 +134,7 @@ const STEPS = {
       if (!(await board.count())) return "none";
       // Under the sticky "You last watched" bar (about 84px), with the group's label above the first card.
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await p.evaluate(() => scrollBy(0, -130));
+      await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
     },
   },
@@ -260,7 +268,8 @@ const STEPS = {
           const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
           if (!(await chip.count())) return "none";
           await tap(chip);
-          await p.waitForTimeout(700);
+          // A game of questions' row reads its sheet (lane 5, C34): until the network is quiet.
+          await settle(p, 1200);
         },
       },
     ])
@@ -295,7 +304,7 @@ const STEPS = {
       await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
       await settle(p, 2500);
       let last = "";
-      for (let k = 1; k <= 14; k++) {
+      for (let k = 1; k <= Number(arg("beats", "14")); k++) {
         await p.waitForTimeout(1400);
         // Your season's race draws an episode at a time (up to 2.4 s): its frame once it's whole.
         if (await p.locator("[data-reveal-race]").count()) await p.waitForTimeout(1400);

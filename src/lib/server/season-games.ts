@@ -795,6 +795,19 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     const ep = view.sheet?.episode ?? (view.from !== null && view.from === view.to ? view.from : null);
     if (rows && ep != null) view.sheetIn = [...new Set(rows.filter((r) => r.episode === ep).map((r) => r.playerId))];
   }
+  // Lane 5, C13: a game of season calls only (every question asked once): your own calls by question, for its lead before a point
+  // ("Your winner: Sharonda · still in"). Yours only; everyone's show on Calls after the lock, from the answers read.
+  const qs = view.page?.questions ?? [];
+  if (rows && h.playerId && qs.length && qs.every((q) => q.section === "once"))
+    view.calls = Object.fromEntries(rows.filter((r) => r.playerId === h.playerId && r.episode === 0).map((r) => [r.question, r.answer]));
+  // Who the couch picked to win, once the calls have locked (a result counted: they lock before the game's first episode), for a
+  // watcher's plate ("Sharonda and Mike picked to win · 2 each").
+  const winQ = qs.length && qs.every((q) => q.section === "once") ? qs.find((q) => q.control === "person" && q.pick <= 1 && /\bwin/i.test(q.ask)) : null;
+  if (rows && winQ && view.through >= Math.max(1, view.from ?? 1)) {
+    const n = new Map<string, number>();
+    for (const r of rows) if (r.question === winQ.id && r.episode === 0 && typeof r.answer === "string") n.set(r.answer, (n.get(r.answer) ?? 0) + 1);
+    view.winners = [...n].map(([id, k]) => ({ id, name: view.cast.find((c) => c.id === id)?.name ?? "Someone", n: k })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  }
   return view;
 }
 

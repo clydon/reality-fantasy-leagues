@@ -20,6 +20,12 @@
 // --pools (lane 4, its tier-2 witnesses; off by default so other lanes' frames and check-moves-run's three due moves keep theirs): W6
 // Pick Two (Weekly Picks, two a night, the first and the finale double) and W7 Nine Lives (a pool on 3 lives, a mulligan, a buyback,
 // a second pick), every state but the draft; picks written by hand (handPicks).
+// --bets (lane 5, BACKLOG 607): W1 carries side bets as a game made before they were dropped holds them (two settled on Ep 4, one
+// open on the next episode), for the history they leave (check-side-bets.js); off by default so W1's totals stay as other frames have them.
+// --predict (lane 5, its tier-2 witnesses and W13; off by default so other frames keep theirs): W8 Called It (the Prediction sheet,
+// immunity only-right, "Who will most of us say goes home?"), W9 Long Game (Season predictions and the boot order, asked once),
+// W10 Weekly Calls, W11 Bingo Night (Weekly Bingo), W12 Bank Night (the Betting pool: a bank, bonus bets, split bets, a ticket,
+// a pot that rolls over) and W13 Sure Thing (Confidence picks); every state but the draft (predictGames).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -55,7 +61,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
-const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together" };
+const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -240,7 +246,197 @@ function handPicks(s, through, plan, { more = 0, second = false, ahead = [], sco
   }
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false } = {}) {
+/** Lane 5's witnesses (`--predict`): W8 to W12 and, with them, W13 (pairwise), each a Start a game base on the zt_nd couch. Every
+ *  question game's answers are written as the answers route stores them (game_answers), each checked first by the engine's own
+ *  answerProblem (one it refuses is left out and said): alex mostly right, riley about half, jordan seldom, sam in between; the
+ *  episode after the latest results answered by riley and sam only (sealed until it airs; alex's due). W10's calls and W11's
+ *  cards go through the server's own writers (calls.ts callEpisode, bingo.ts episodeBingo and tickBingo) at a clock set to just
+ *  before (calls) or during (cards) each episode's airing, so the server checks them as it would have then. */
+const PREDICT = { W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
+const HOW = { alex: 0.8, riley: 0.5, jordan: 0.2, sam: 0.4 };
+async function predictGames(pool, made, leagues, through, ended) {
+  const G = require("../../src/lib/game/game-spec");
+  const raw = require("../../src/lib/game/start-gallery/bases.json");
+  const bases = Array.isArray(raw) ? raw : raw.bases || Object.values(raw);
+  const base = (id) => JSON.parse(JSON.stringify(bases.find((b) => b.id === id).spec));
+  const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+  const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+  const people = ["alex", "riley", "jordan", "sam"];
+  const ids = await nf.moreGames(pool, [
+    { slug: PREDICT.W8, name: "Called It", type: "pickem", players: people, commissioner: "alex" },
+    { slug: PREDICT.W9, name: "Long Game", type: "pickem", players: people, commissioner: "alex" },
+    { slug: PREDICT.W10, name: "Weekly Calls", type: "pickem", players: people, commissioner: "alex" },
+    { slug: PREDICT.W11, name: "Bingo Night", type: "pickem", players: people, commissioner: "alex" },
+    { slug: PREDICT.W12, name: "Bank Night", type: "pickem", players: people, commissioner: "alex" },
+    { slug: PREDICT.W13, name: "Sure Thing", type: "pickem", players: people, commissioner: "alex" },
+  ]);
+  const [W8, W9, W10, W11, W12, W13] = ids;
+  Object.assign(leagues, { W8, W9, W10, W11, W12, W13 });
+  // W8: the Prediction sheet (who goes home, who wins immunity, an idol), immunity only-right (only the only one right scores), and
+  // "Who will most of us say goes home?" (the majority of the boot answers).
+  const sheet = base("sheet");
+  const imm = sheet.ask.find((q) => q.id === "imm");
+  if (imm) imm.share = "only";
+  sheet.ask.push({ id: "herd", ask: "Who will most of us say goes home?", answer: "person", points: 1, asked: "each", settle: { by: "players", take: "majority", of: "boot" } });
+  // W9: Season predictions (the winner, the final three) and the boot order, all asked once before the start.
+  const season = base("seasonpred");
+  season.ask.push(...base("bootorder").ask);
+  // W12: the Betting pool (a bank of 500, 100 bonus bets an episode, split bets, a ticket), with Split the pot's question rolling over
+  // when nobody's right.
+  const bank = base("bank");
+  bank.ask.push({ ...base("pot").ask[0], id: "pot", rollover: true });
+  const SPECS = [
+    [W8, "questions", sheet],
+    [W9, "questions", season],
+    [W10, "weekly-calls", { preset: "weekly-calls" }],
+    [W11, "weekly-bingo", { preset: "weekly-bingo" }],
+    [W12, "questions", bank],
+    [W13, "questions", base("confidence")],
+  ];
+  const states = {};
+  for (const [id, type, spec] of SPECS)
+    await setState(pool, id, (s) => {
+      for (const ep of s.episodes) delete ep.picks;
+      S.updateSettings(s, "leagueTypeId", type);
+      const problems = S.setGame(s, spec, { ctx });
+      if (problems.length) throw new Error(`${Object.keys(leagues).find((k) => leagues[k] === id)}: ${JSON.stringify(problems)}`);
+      states[id] = S.migrateLeagueState(JSON.parse(JSON.stringify(s)));
+    });
+  await rp.load(pool, made.couchId);
+  // Answers, by the question's kind, right with each person's chance (seeded by name, episode and question, so a run repeats).
+  const roll = (...k) => parseInt(require("crypto").createHash("sha1").update(k.join("|")).digest("hex").slice(0, 8), 16) / 0xffffffff;
+  const out = [];
+  for (const id of [W8, W9, W12, W13]) {
+    const s = states[id];
+    const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
+    const exitOf = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
+    const byExit = [...s.castaways].sort((a, b) => exitOf(a) - exitOf(b) || a.name.localeCompare(b.name));
+    const goes = (n) => byExit.find((c) => exitOf(c) === n)?.id ?? null;
+    const imm = (n) => (s.episodes.find((e) => e.number === n)?.scoringEvents ?? []).find((e) => e.type === "individualImmunity")?.castawayId ?? null;
+    const happened = (n, m) => (s.episodes.find((e) => e.number === n)?.scoringEvents ?? []).some((e) => e.type === m);
+    for (const q of S.AnswerLogic.questions(s)) {
+      const once = q.asked === "once";
+      for (const who of people) {
+        const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
+        const last = once ? 0 : Math.min(through + (["riley", "sam"].includes(who) && !ended ? 1 : 0), 13);
+        for (let n = once ? 0 : 1; n <= last; n++) {
+          const right = roll(who, n, q.id) < HOW[who];
+          // Who it offered then: the league as that person saw it before the episode (the runtime's GhostLogic view, as answers.ts).
+          const faces = S.AnswerLogic.faces(S.GhostLogic.viewFor(s, pid, Math.max(0, n - 1)), q, { playerId: pid }).map((c) => c.id);
+          const still = faces.filter((x) => once || exitOf(s.castaways.find((c) => c.id === x)) >= n);
+          const wrong = (not) => still.filter((x) => x !== not)[Math.floor(roll(who, n, q.id, "w") * Math.max(1, still.length - 1))] ?? still[0];
+          let answer = null;
+          const truth = q.settle?.take === "out" ? goes(n) : q.id === "imm" ? imm(n) : null;
+          if (q.answer === "person") {
+            const pick = q.pick ?? 1;
+            if (q.settle?.take === "winner") answer = right ? byExit.at(-1).id : byExit.at(-3).id;
+            else if (q.settle?.take === "top") answer = (right ? byExit.slice(-pick) : byExit.slice(-pick - 2, -2)).map((c) => c.id);
+            else if (q.settle?.by === "players") answer = roll(who, n, "herd") < 0.6 ? goes(n) ?? still[0] : wrong(goes(n));
+            else answer = right && truth && still.includes(truth) ? truth : wrong(truth);
+            if (pick > 1 && !Array.isArray(answer)) answer = [answer, ...still.filter((x) => x !== answer).slice(0, pick - 1)];
+          } else if (q.answer === "yesNo") answer = (right ? happened(n, q.settle?.moment) : !happened(n, q.settle?.moment)) ? "yes" : "no";
+          else if (q.answer === "order") answer = (right ? byExit : [...byExit].sort((a, b) => roll(who, a.id) - roll(who, b.id))).map((c) => c.id).filter((x) => faces.includes(x)).slice(0, q.pick ?? faces.length);
+          else if (q.answer === "confidence") answer = [...still].sort((a, b) => (right && a === goes(n) ? -1 : right && b === goes(n) ? 1 : roll(who, n, a) - roll(who, n, b))).slice(0, q.pick ?? still.length);
+          else if (q.answer === "ticket") answer = { legs: (G.ticketOf(q)?.of ?? []).slice(0, 2), stake: 20 };
+          if (answer === null || answer === undefined) continue;
+          // A stake on a bet (a wager): a split bet on two when it offers one (riley's and sam's), else one pick; 10 to 60 points.
+          if (q.wager !== undefined && q.answer !== "ticket") {
+            const split = G.splitBet ? G.splitBet(q) : null;
+            const stake = 10 * (1 + Math.floor(roll(who, n, "stake") * 6));
+            const each = split ? (split.step ?? 10) * 2 : 10;
+            answer = split && ["riley", "sam"].includes(who) ? { answer: [answer, wrong(answer)], stake: Math.max(each, Math.ceil(stake / each) * each) } : { answer, stake };
+            // sam behind (his mark two short) bets the episodes he hasn't caught up to from his bonus bets only, as the bet route holds
+            // him (lane 5's choice 5): 20 a bet, inside the episode's 100.
+            if (who === "sam" && n >= through && S.gameOf(s).score?.bank?.bonus) answer.stake = Math.min(answer.stake, each > 20 ? each : 20);
+          }
+          const problem = G.answerProblem(q, answer, new Set(faces), undefined);
+          if (problem) {
+            out.push(`${who}'s ${q.id} for Ep ${n} left out: ${problem}`);
+            continue;
+          }
+          await pool.query(
+            "INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, $6, 0, 0) ON CONFLICT DO NOTHING",
+            [id, pid, q.id, n, JSON.stringify(answer), made.users[who]]
+          );
+        }
+      }
+    }
+  }
+  // W10 and W11 through the server's writers, at the episode's own time.
+  const Air = require("../../src/lib/game/air-schedule.js");
+  const { rows: sr } = await pool.query(
+    `SELECT to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz, sad.air_dates
+       FROM show_seasons ss LEFT JOIN season_air_dates sad ON sad.season_id = ss.id WHERE ss.id = $1`,
+    [made.seasonId]
+  );
+  const airAt = (n) => Air.episodeAirTime({ premiereDate: sr[0].premiere_date, airTime: sr[0].air_time, airTz: sr[0].air_tz }, n, sr[0].air_dates || {});
+  // (desk-bingo.ts first: bingo.ts and it import each other, and jiti's CommonJS reads bingo's FLAGGED_OUT before it's set otherwise.)
+  jiti("../../src/lib/server/desk-bingo.ts");
+  const Calls = jiti("../../src/lib/server/calls.ts");
+  const Bingo = jiti("../../src/lib/server/bingo.ts");
+  const user = (who) => ({ id: made.users[who], name: who[0].toUpperCase() + who.slice(1) });
+  const s10 = states[W10];
+  const epOf10 = new Map(s10.episodes.map((e) => [e.id, e.number]));
+  const goneName = (n) => s10.castaways.find((c) => c.status === "eliminated" && epOf10.get(c.exitEpisodeId) === n)?.name ?? null;
+  const momentOn = (n, m) => (s10.episodes.find((e) => e.number === n)?.scoringEvents ?? []).some((e) => e.type === m);
+  for (let n = 1; n <= Math.min(through + 1, 13); n++) {
+    const at = airAt(n);
+    if (!at) continue;
+    const before = new Date(at.getTime() - 3600e3);
+    for (const who of people) {
+      if (n === through + 1 && !["riley", "sam"].includes(who)) continue;
+      try {
+        const read = await Calls.episodeCalls(user(who), made.seasonId, made.couchId, n, before);
+        const calls = {};
+        for (const q of read.questions ?? []) {
+          const right = roll(who, n, q.key) < HOW[who];
+          if (q.kind === "cast") {
+            const out = q.options.find((o) => o.label === goneName(n) || o.name === goneName(n));
+            calls[q.key] = (right && out ? out : q.options[Math.floor(roll(who, n, q.key, "w") * q.options.length)]).key;
+          } else {
+            const yes = momentOn(n, q.moment ?? q.key.replace(/^m:/, ""));
+            calls[q.key] = (right ? yes : !yes) ? "yes" : "no";
+          }
+        }
+        if (Object.keys(calls).length) await Calls.callEpisode(user(who), made.seasonId, made.couchId, n, { calls }, before);
+      } catch (e) {
+        out.push(`${who}'s calls for Ep ${n}: ${e.message}`);
+      }
+    }
+  }
+  // Bingo: each person's card dealt as they open it twenty minutes in and ticked as they watch (sam two behind: his last two not yet).
+  const s11 = states[W11];
+  for (let n = 1; n <= through; n++) {
+    const at = airAt(n);
+    if (!at) continue;
+    const during = new Date(at.getTime() + 20 * 60e3);
+    const done = new Set((s11.episodes.find((e) => e.number === n)?.scoringEvents ?? []).map((e) => e.type));
+    for (const who of people) {
+      if (n > through - 2 && who === "sam") continue;
+      try {
+        const card = await Bingo.episodeBingo(user(who), made.seasonId, made.couchId, n, during);
+        for (const [i, sq] of (card.squares ?? card.card?.squares ?? []).entries()) {
+          const key = sq.key ?? "";
+          // A moment's square when it happened (one in five missed); a bank's (new-fixture's season bank of eight: the honour
+          // system, a tick is your say) as often as the person's eye for it.
+          const seen = key.startsWith("m:") ? done.has(key.slice(2)) && roll(who, n, key) >= 0.2 : key.startsWith("b:") && roll(who, n, key) < 0.35 + HOW[who] * 0.4;
+          if (!seen) continue;
+          await Bingo.tickBingo(user(who), made.seasonId, made.couchId, n, { square: i, ticked: true }, new Date(during.getTime() + 15 * 60e3));
+        }
+        // On a bank's card only a called line counts (bingo.ts callBingo; it counts once two people's ticks agree on its squares):
+        // BINGO called on every full line (the server refuses the rest).
+        for (let line = 0; line < 8; line++)
+          await Bingo.callBingo(user(who), made.seasonId, made.couchId, n, { call: line }, new Date(during.getTime() + 20 * 60e3)).catch(() => {});
+      } catch (e) {
+        out.push(`${who}'s card for Ep ${n}: ${e.message}`);
+      }
+    }
+  }
+  return out;
+}
+
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -374,6 +570,25 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     });
     Object.assign(leagues, await redraftStages(pool, through));
   }
+  // Lane 5 (`--bets`, BACKLOG 607: side bets dropped, their history kept): W1 carries the side bets posted before the release, two
+  // settled on Ep 4 (alex and riley right on the first, nobody on the second) and, from mid-season on, one posted on the next episode
+  // with alex's call, so the page shows what stays (each episode's points) and what goes (posting, calling, the row and its sheet).
+  // Written straight into the state, as a game that had them holds them; off by default so other frames keep W1's totals.
+  if (bets && !["before", "draft"].includes(state)) {
+    await setState(pool, leagues.W1, (s) => {
+      const g = S.gameOf(s);
+      if (!g.extras.bets) S.setGame(s, { ...g, extras: { ...g.extras, bets: { points: 1 } } }, {});
+      const seat = (n) => s.players.find((p) => p.name.toLowerCase().startsWith(n)).id;
+      const ep = (n) => s.episodes.find((e) => e.number === n);
+      const call = (id, who, guess, correct) => ({ id: `zt_pred_${id}_${who}`, playerId: seat(who), guess, correct });
+      ep(4).bets = [
+        { id: "zt_bet_idol", label: "Will anyone play an idol?", points: 2, createdByPlayerId: seat("riley"), ai: true, predictions: [call("idol", "alex", "Yes", true), call("idol", "riley", "Yes", true), call("idol", "jordan", "No", false)] },
+        { id: "zt_bet_tears", label: "Who cries at Tribal?", points: 1, createdByPlayerId: seat("alex"), ai: true, predictions: [call("tears", "alex", "Sharonda", false), call("tears", "riley", "Ori", false)] },
+      ];
+      const next = ep(through + 1);
+      if (next) next.bets = [{ id: "zt_bet_next", label: "Does the merge come tonight?", points: 1, createdByPlayerId: seat("jordan"), predictions: [call("next", "alex", "No", null)] }];
+    });
+  }
   // casey: on the couch, in none of its games (a watcher), watched as far as the others.
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
   await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [made.users.casey, made.seasonId, through]);
@@ -451,6 +666,17 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     // Its seats wear the couch's first names and faces, as every other witness's (real-pictures.js ran before it was made).
     await rp.load(pool, made.couchId);
   }
+  // Lane 5 (`--predict`): W8 to W13, made after the season's rulebook (their questions are checked against it).
+  const notes = [];
+  if (predict && state !== "draft") {
+    const before = new Set(Object.values(leagues));
+    notes.push(...(await predictGames(pool, made, leagues, through, THROUGH[state] >= 13)));
+    for (const id of Object.values(leagues).filter((x) => !before.has(x)))
+      await setState(pool, id, (s) => {
+        if (state === "before") s.settings.startEpisode = through + 1;
+        if (state === "archived") s.settings.archivedAt = new Date().toISOString();
+      });
+  }
   // W3's "Who wins?" called before the finale, as `moves` writes it through the answers route on the finale's eve (the route
   // refuses once it locks, so the end's are written as it stores them): alex said Linnea, riley Sharonda, the end card's two ways.
   if (state === "end" || state === "archived") {
@@ -494,6 +720,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     leagues,
     users: made.users,
     people: { you: "alex", watcher: "casey", behind: "sam" },
+    notes,
     login: (who) => `zt_nd_${who}`,
     draft: draft ? { couchId: draft.couchId, seasonId: draft.seasonId, leagues: draft.leagues, login: "zt_dr_" } : null,
     urls: {
@@ -580,9 +807,10 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict") });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
+      for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);
       const save = { ...w, login: undefined };
       fs.writeFileSync(out, JSON.stringify(save, null, 2));
       console.log(`[game-types] ${w.state}${w.held ? " (held)" : ""} up: results through Ep ${w.through}; sign in as zt_nd_alex (in all three), zt_nd_casey (a watcher), zt_nd_sam (behind); ${out}`);

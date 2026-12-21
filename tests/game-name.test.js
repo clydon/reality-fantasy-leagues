@@ -58,6 +58,9 @@ test("the watch along's chip says whose: the maker's name and the kind's word", 
   assert.equal(chipWord("Jordan's draft 2 · Cowboys at Giants, Week 12"), "Jordan's draft 2");
   assert.equal(chipWord("Jordan's Pick a few · Bills at Chiefs, Week 3"), "Jordan's Pick a few");
   assert.equal(chipWord("A draft 2 · Cowboys at Giants, Week 12"), "draft 2");
+  // A slash stays the word's own (the NBA live test, b170f450: OVER/UNDER, never OVERUNDER).
+  assert.equal(chipWord("Over/under · Celtics at Knicks, Dec 20"), "Over/under");
+  assert.equal(chipWord("Riley's over/under 2 · Celtics at Knicks, Dec 20"), "Riley's over/under 2");
 });
 
 test("the watch along's tabs past their room count the games mostly out of view, never leave a lone colour square (lane 6 part 53)", () => {

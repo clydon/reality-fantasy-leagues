@@ -1,3 +1,4 @@
-
+# The repo is LF in the index; core.autocrlf gives Windows working copies CRLF.
+* text=auto
 # The Oracle server's scripts run on Linux: LF always.
 scripts/server/* text eol=lf

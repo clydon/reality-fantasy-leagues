@@ -145,7 +145,10 @@ async function load(pool, couch) {
   let list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, "utf8")) : null;
   if (!list) {
     list = await espnTeams("football/nfl").catch(() => []);
-    if (list.length) fs.writeFileSync(listFile, JSON.stringify(list));
+    if (list.length) {
+      fs.mkdirSync(DIR, { recursive: true }); // a fresh folder has no .ui-atlas yet
+      fs.writeFileSync(listFile, JSON.stringify(list));
+    }
   }
   for (const [standIn, abbr] of Object.entries(STANDS_FOR)) {
     const real = tape()[abbr];
@@ -187,7 +190,7 @@ async function load(pool, couch) {
  * ids on each `up`, and a face and colour are seeded by id, so alex wore another face in each before and after frame). Keyed by
  * first name: one of the bunch each (src/lib/faces.ts BUNCH) and one palette colour each (src/lib/people.ts PALETTE).
  */
-const LOOKS = { alex: ["peep-12", "#8db85e"], riley: ["peep-31", "#5089c9"], jordan: ["peep-47", "#e86f9a"], sam: ["peep-5", "#f2804b"], casey: ["peep-70", "#a76bb0"] };
+const LOOKS = { alex: ["fox", "#8db85e"], riley: ["owl", "#5089c9"], jordan: ["panda", "#e86f9a"], sam: ["tiger", "#f2804b"], casey: ["koala", "#a76bb0"] };
 
 /** The zt_nd people's faces: each one's fixed face and colour (LOOKS; no picture over them); "initial", their initials as before faces. */
 async function faces(pool, face) {
@@ -196,7 +199,7 @@ async function faces(pool, face) {
   const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\_nd\_%'`);
   for (const r of rows) {
     const look = LOOKS[r.username.replace(/^zt_nd_/, "")] ?? null;
-    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? `openPeeps:${look[0]}` : null), look ? look[1] : null]);
+    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? `animal:${look[0]}` : null), look ? look[1] : null]);
   }
 }
 

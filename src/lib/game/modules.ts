@@ -2,7 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, num, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
@@ -232,7 +232,7 @@ export interface LeadIn {
   /** The couch's shared lives (co-op). */
   coop?: { lives: number; result?: "won" | "lost" | null } | null;
   /** A bingo game's values are lines; a bank's are its own number; roto's are roto points (lane 6 S4). */
-  unit?: "points" | "lines" | "worth" | "roto";
+  unit?: "points" | "lines" | "worth" | "roto" | "calls";
   /** The show's word for an episode, one and many (a game won by episodes won says it): "episode", "episodes" when left out. */
   parts?: [string, string];
   /** A cut to come (a guillotine), your side of it as the page reads it (glance.ts): whether the next cut takes you, and by how much
@@ -281,7 +281,7 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
   if (unit === "worth") return `$${n1(n)}`;
-  const one = unit === "lines" ? "line" : unit === "roto" ? "roto point" : "point";
+  const one = unit === "lines" ? "line" : unit === "roto" ? "roto point" : unit === "calls" ? "right call" : "point";
   return `${n1(n)} ${Math.abs(n) === 1 ? one : `${one}s`}`;
 }
 /** "Tied 2nd" / "2nd": a place in words (never "T2"). */
@@ -415,11 +415,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
       // card say it ("Tied 1st with Sam · 1 life ahead of Riley"); the chip keeps the lives (hearts on the watch along).
       if (you.lives != null && live.length > 1) {
+        // The place is the engine's (lives, then points), as the page's plate says it (lane 4 part 5's check: sam's Games row said
+        // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
         const lv = (s: Seat) => s.lives ?? 0;
-        const ties = live.filter((s) => s !== you && lv(s) === lv(you));
+        const ties = live.filter((s) => s !== you && s.place === you.place);
         const ahead = live.filter((s) => lv(s) > lv(you)).sort((a, b) => lv(a) - lv(b));
         const behind = live.filter((s) => lv(s) < lv(you)).sort((a, b) => lv(b) - lv(a));
-        const place = `${ties.length ? "Tied " : ""}${ordinal(ahead.length + 1)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
+        const place = `${ties.length ? "Tied " : ""}${ordinal(you.place)}${ties.length ? ` with ${ties.length > 2 ? `${ties.length} others` : ties.map((t) => first(t.name)).join(" and ")}` : ""}`;
         const gap = ahead[0] ? `${lives(lv(ahead[0]) - lv(you))} behind ${first(ahead[0].name)}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
         return { line: `${place} · ${gap}`, chip: lives(you.lives), watcher, fact: `${place} · ${gap}` };
       }
@@ -615,6 +617,15 @@ export function endWithGame(game: string, end: string): string {
   return `${game}: ${end}`;
 }
 
+/** Someone joining a game, as a push and a bell line (release 1, the main session's review of the NFL live test: "zt_nd_sam joined Week
+ *  15 picks." named a username and ended in a full stop, as no other line does): each person by their first name (person-name.ts),
+ *  "Riley and Sam joined Week 15 picks"; one coming back, "Welcome back" / "Riley rejoined Week 15 picks". */
+export function joinedNotice(names: string[], game: string, returning = false): { title: string; body: string } {
+  const who = names.length <= 1 ? (names[0] ?? "Someone") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  if (returning) return { title: "Welcome back", body: `${who} rejoined ${game}` };
+  return { title: names.length > 1 ? "New league members" : "New league member", body: `${who} joined ${game}` };
+}
+
 /** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so the news
  *  leads): "You won Lineup League" / "Final results"; "You and Riley tied" / "for 1st in Pool Party · final results"; "Riley won
  *  Lineup League" / "You were 2nd · final results". */
@@ -657,7 +668,13 @@ export function cutSide(seats: { value: number; you: boolean; out?: boolean }[],
 }
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
-export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams">>): LeadWords {
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams" | "cast" | "calls">>): LeadWords {
+  // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
+  const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
+  if (winner && !gl.field.some((p) => p.value !== 0)) {
+    const line = `Your winner: ${first(winner.name)} · ${winner.out ? "out" : "still in"}`;
+    return { line, chip: winner.out ? "Out" : "Still in", watcher: "Nobody scores till the finale", fact: line };
+  }
   // Your side of a cut to come, as glance.ts reads it for the page's plate.
   const line = gl.lines?.find((l) => l.kind === "cut");
   const me = gl.field.find((p) => p.you && !p.out);
@@ -675,8 +692,9 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
     result: g.matchups?.last?.result ?? null,
     match: matchOf(g.matchups, g.table.find((r) => r.you)?.playerId ?? null, (id) => g.table.find((r) => r.playerId === id)?.name ?? null),
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
-    // Roto ranks by roto points (lane 6 part 41: the watch along said "1 point ahead of Cy", where game-glance says "roto points").
-    unit: g.page.rank === "roto" ? "roto" : gl.design.value === "lines" ? "lines" : gl.design.value === "worth" ? "worth" : "points",
+    // Roto ranks by roto points (lane 6 part 41: the watch along said "1 point ahead of Cy", where game-glance says "roto points");
+    // Weekly Calls by right calls (lane 5).
+    unit: g.page.rank === "roto" ? "roto" : gl.design.value === "lines" ? "lines" : gl.design.value === "calls" ? "calls" : gl.design.value === "worth" ? "worth" : "points",
   });
 }
 

@@ -2,12 +2,15 @@
 
 import { chipWord, hiddenPast } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
-import type { LiveGames, LiveSeen, ScoreIt } from "../data";
+import { Check, ChevronRight, X } from "lucide-react";
+import { fullLines } from "@/lib/game/bingo";
+import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, type GameQuestions, type LiveGames, type LiveSeen, type QuestionView, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
 import { useGameChanges } from "./live-cards";
+import { CardMini, squaresToLine } from "./bingo";
+import { answerWords, openSheet } from "./questions";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -94,20 +97,28 @@ export const lensOf = (kept: string | null, ids: string[]): string | null => (ke
 // A game's word for its chip (in a plain module so its cases run: tests/game-name.test.js).
 export { chipWord };
 
-/** The chip's name tag: its word in condensed caps (the game's colour runs along the chip's foot: `Foot`); the full name is its label.
- *  `square`: the colour before the word instead (the moment card's tags, where there's no chip to carry it). */
-export function Tag({ id, name, on = false, square = false }: { id: string; name: string; on?: boolean; square?: boolean }) {
+/** The words on a game's chip: its whole name (lane 5, C33: never a first word, "CALLED" or "LONG" said nothing); a game built on one
+ *  matchup or episode ("Riley's draft · Eagles at Jets, Week 12", "Who goes home? · Episode 5") drops what follows " · ", said once
+ *  above the row, and keeps the rest whole ("RILEY'S DRAFT", "WHO GOES HOME?"). Release 1's merge gave those chipWord's first word,
+ *  so they read "WHO", "CALL", "MORE" (fixed on the final cut, through impeccable clarify). */
+const chipName = (name: string): string => (name.includes(" · ") ? name.split(" · ")[0].trim() || name : name);
+
+/** The chip's name tag: the game's whole name in condensed caps (lane 5, C33; the main session's decision 3: "chips keep full game
+ *  names", never a first word: "CALLED" or "LONG" said nothing), a matchup's game by its kind (`chipName`). The chip is sized to it,
+ *  so it never cuts. `square`: the game's colour before the name. `wrap`: a narrow column (the champion plate's) takes the name on two
+ *  lines, centred. */
+export function Tag({ id, name, on = false, square = false, wrap = false }: { id: string; name: string; on?: boolean; square?: boolean; wrap?: boolean }) {
   const { color } = gameMark(id, name);
-  const word = chipWord(name);
-  // A long word a step smaller, so six games' words fit whole at 390 (never a cut word: "BLINDSI…" read as nothing).
-  const size = word.length > 8 ? "text-[9.5px]" : word.length > 6 ? "text-[10px]" : "text-badge";
   return (
     <span aria-hidden className="flex min-w-0 max-w-full items-center justify-center gap-1 px-0.5">
       {square && <i className="size-[7px] flex-none rounded-[1px]" style={{ background: color }} />}
-      <span className={`min-w-0 whitespace-nowrap ${size} font-extrabold uppercase leading-none tracking-[0.01em] [font-stretch:70%] ${on ? "text-foreground" : "text-muted-foreground"}`}>{word}</span>
+      <span className={`type-caption min-w-0 text-badge ${wrap ? "text-center leading-[1.05]" : "whitespace-nowrap"} ${on ? "text-foreground" : "text-muted-foreground"}`}>{chipName(name)}</span>
     </span>
   );
 }
+
+/** About how wide a chip is with its whole name (condensed caps at 11 px, about 5.6 px a letter, plus its padding; at least 72 px). */
+const chipWidth = (name: string) => Math.max(72, Math.round(chipName(name).length * 5.6 + 28));
 
 /**
  * Row 1: your games as chips, one connected strip (a tablist): the game's tag over your place, the chosen one lifted. One game is
@@ -222,7 +233,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         data-wa-chip={g.leagueId}
         aria-label={label}
         onClick={() => onChoose(g.leagueId)}
-        className={`nd-press relative flex h-12 min-w-11 flex-1 shrink-0 basis-auto snap-start flex-col px-1.5 items-center justify-center gap-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
+        className={`nd-press relative flex h-12 min-w-[72px] flex-1 shrink-0 basis-auto snap-start flex-col px-2.5 items-center justify-center gap-[3px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
       >
         <Tag id={g.leagueId} name={g.name} on={on} square />
         {numeral}
@@ -231,15 +242,17 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
       </button>
     );
   };
-  // Each chip at least its word's width (lane 3 part 5: at eleven games "GUILLOTINE" ran into the next chip); few fill the row.
+  // Each chip its whole name's width, at least 72 px; few fill the row. Past what fits, the next chip peeks under a 24 px fade, so the
+  // row plainly scrolls (the user: sideways only where plain to see).
   const callsOn = chosen === "calls";
+  const over = games.reduce((w, g) => w + chipWidth(g.name), 0) + (calls ? 56 : 0) > 358;
   return (
     <div className="flex min-w-0" role={wide && !calls ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>
       <div
         ref={box}
         data-wa-chips={games.length}
         className={`flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain ${more ? "scroll-pr-9" : ""} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border`}
-        style={games.length * 44 + (calls ? 56 : 0) > 356 ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
+        style={over ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
       >
         {games.map(chip)}
       </div>
@@ -302,6 +315,236 @@ function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: stri
 
 const hiddenRight = (el: HTMLElement) => hiddenPast(el.getBoundingClientRect().right, [...el.children].map((c) => c.getBoundingClientRect()));
 
+/** Where the watch along is, for a game whose night lives outside its state (lane 5: Weekly Calls' calls, Bingo Night's card): the
+ *  show, the couch, and what's happened at your moment (who left tonight, which moments came up). */
+export type OwnNight = { seasonId: string; couchId: string | null; left: Set<string>; happened: Set<string> };
+
+/** A call at your moment (lane 5, C20): right once what it asks about is in at your moment (who left; a moment that came up), wrong
+ *  once someone else left; a moment that hasn't come up yet is still open (it's settled with the results). */
+function callAtMoment(q: CallQuestion, yours: string, night: OwnNight): boolean | null {
+  if (q.kind === "cast") {
+    if (!night.left.size) return null;
+    const name = q.options.find((o) => o.key === yours)?.label ?? "";
+    return night.left.has(name);
+  }
+  const moment = q.key.replace(/^m:/, "");
+  if (night.happened.has(moment)) return yours === "yes";
+  return null;
+}
+
+/** Weekly Calls' row (lane 5, C20): your calls tonight, a face for Who goes home? and the moment in words ("Journey? · No"), each
+ *  wearing its mark once your clock reaches it (the Win Green tick lands; a wrong one fades with the muted cross). */
+function CallsTonight({ n, sc, night, onFace }: { n: number; sc: ScoreIt | null; night: OwnNight; onFace: (name: string) => void }) {
+  const c = useEpisodeCalls(night.seasonId, night.couchId, n);
+  const d = c.data;
+  if (!d) return <span className="flex h-11 items-center text-detail text-muted-foreground">{c.isPending ? "" : "Couldn't load your calls"}</span>;
+  const mine = d.questions.filter((q) => d.mine[q.key]);
+  if (!mine.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">No calls from you for Ep {n}</span>;
+  return (
+    <>
+      {mine.map((q) => {
+        const yours = d.mine[q.key];
+        const ok = callAtMoment(q, yours, night);
+        const label = q.options.find((o) => o.key === yours)?.label ?? yours;
+        if (q.kind === "cast" && sc)
+          return (
+            <Person
+              key={q.key}
+              name={label}
+              sc={sc}
+              tone={ok === true ? "right" : ok === false ? "wrong" : "rest"}
+              second={
+                <span className="flex items-center gap-1 text-muted-foreground">
+                  {ok === true ? <Check className="size-3 text-good" strokeWidth={3} aria-hidden /> : ok === false ? <X className="size-3" strokeWidth={3} aria-hidden /> : null}
+                  Goes home
+                </span>
+              }
+              onOpen={() => onFace(label)}
+              label={`Your call: ${label} goes home${ok === true ? ", right" : ok === false ? ", wrong" : ""}`}
+            />
+          );
+        return (
+          <span key={q.key} data-wa-call-own={q.key} aria-label={`Your call: ${q.what ?? q.lead} · ${label}${ok === true ? ", right" : ok === false ? ", wrong" : ""}`} className={`flex h-11 flex-none items-center gap-1.5 pr-1 ${ok === false ? "opacity-55" : ""}`}>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <b className="block max-w-[150px] truncate text-detail font-semibold">{q.what ?? q.lead}</b>
+              <span className="flex items-center gap-1 text-badge text-muted-foreground">
+                {ok === true ? <Check className="size-3 text-good motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]" strokeWidth={3} aria-hidden /> : ok === false ? <X className="size-3" strokeWidth={3} aria-hidden /> : null}
+                {label}
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+/** Bingo Night's row (lane 5, C22): your card as a mini and how far from a line. */
+function CardTonight({ n, night }: { n: number; night: OwnNight }) {
+  const q = useEpisodeBingo(night.seasonId, night.couchId, n);
+  const b = q.data;
+  if (!b || b.status === "none" || !b.squares.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">{q.isPending ? "" : "No card for this episode"}</span>;
+  const left = squaresToLine(b.squares, b.ticked);
+  const lines = b.calls ? b.called.length : fullLines(b.squares, new Set(b.ticked)).length;
+  return (
+    <span data-wa-card={n} className="flex h-11 flex-none items-center gap-2.5">
+      <CardMini squares={b.squares} ticked={b.ticked} />
+      <span className="type-small text-muted-foreground">
+        {lines ? `${lines} ${lines === 1 ? "line" : "lines"}${b.calls ? " called" : ""}` : b.status === "ready" ? "Ticks open at airtime" : left === 1 ? "1 square from a line" : `${left} squares from a line`}
+      </span>
+    </span>
+  );
+}
+
+const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" && v ? [v] : []);
+const ordinal = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
+/** A yes/no's ask, short for the row ("Is an idol found?" "Idol found?"). */
+const shortAsk = (ask: string) => {
+  const s = ask.replace(/^(is|are|will|does|do|did)\s+(an?\s+|the\s+)?/i, "");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/**
+ * A game of questions' row (lane 5, C34), from its sheet for tonight as its page reads it: your answers (C34's W8: a face a person
+ * answer, the rest in words), each wearing its mark once your moment has it (who left tonight; a moment that came up) or the sheet
+ * has settled it; a bank's open bets and what's on the line (W12); a ranking's boot as you ranked them, else your 1st (W13); season
+ * calls, your winner, final three and who you said goes next (W9). Never the cast strip.
+ */
+function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number, sc: ScoreIt | null, night: OwnNight, onFace: (name: string) => void, onMove: () => void): { kicker: string | null; people: React.ReactNode[] } {
+  const note = (s: string) => [
+    <span key="note" className="flex h-11 items-center text-detail text-muted-foreground">
+      {s}
+    </span>,
+  ];
+  // The move while it's open and nothing of yours is in: the calls' answer button (the needs-you dot, the move's own words: C37).
+  const move = (words: string) => [
+    <button key="move" type="button" data-wa-move onClick={onMove} className="nd-press relative flex h-11 flex-none items-center">
+      <span className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-detail font-bold outline-1 -outline-offset-1 outline-edge">
+        <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
+        {words}
+      </span>
+    </button>,
+  ];
+  const openNow = (q: QuestionView) => q.status === "open" && (q.episode === n || q.asked === "once");
+  if (!d) return { kicker: null, people: pending ? [] : note("Couldn't load your answers") };
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  const nameOf = (id: string) => cast.get(id)?.name ?? null;
+  const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  const pickOf = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) && "answer" in v ? (v as { answer: unknown }).answer : v);
+  const goneNames = new Set([...(sc?.gone ?? []).map((g) => g.name), ...night.left]);
+  // The mark at your moment: the sheet's own once it's settled; else who left tonight, or a moment that came up, as far as you are.
+  const markOf = (q: QuestionView, v: unknown): boolean | null => {
+    if (q.verdict && q.verdict.state !== "waiting") return q.verdict.state === "off" ? null : (q.people.find((p) => p.you)?.right ?? null);
+    const take = "take" in q.settle ? q.settle.take : null;
+    if (q.settle.by === "results" && take === "out" && night.left.size) return idList(v).some((id) => night.left.has(nameOf(id) ?? ""));
+    const moment = "moment" in q.settle ? (q.settle as { moment?: string }).moment : null;
+    if (q.settle.by === "moment" && moment && night.happened.has(moment)) return v === "yes";
+    return null;
+  };
+  const tone = (m: boolean | null) => (m === true ? "right" : m === false ? "wrong" : "rest") as "right" | "wrong" | "rest";
+  const tick = (m: boolean | null) => (m === true ? <Check className="size-3 text-good motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]" strokeWidth={3} aria-hidden /> : m === false ? <X className="size-3" strokeWidth={3} aria-hidden /> : null);
+  const said = (m: boolean | null) => (m === true ? ", right" : m === false ? ", wrong" : "");
+  const face = (key: string, name: string, second: React.ReactNode, m: boolean | null, label: string, out = false) =>
+    sc ? (
+      <Person key={key} name={name} sc={sc} tone={out ? "out" : tone(m)} second={second} onOpen={() => onFace(name)} label={`${label}${said(m)}`} />
+    ) : (
+      <span key={key} className="flex h-11 flex-none items-center text-detail font-semibold">
+        {name.split(" ")[0]}
+      </span>
+    );
+  const words = (key: string, head: string, answer: string, m: boolean | null, extra?: string) => (
+    <span key={key} data-wa-answer-own={key} aria-label={`Your answer: ${head} ${answer}${said(m)}`} className={`flex h-11 flex-none items-center gap-1.5 pr-1 ${m === false ? "opacity-55" : ""}`}>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <b className="block max-w-[150px] truncate text-detail font-semibold">{head}</b>
+        <span className="flex items-center gap-1 text-badge text-muted-foreground">
+          {tick(m)}
+          {answer}
+          {extra && <span className="type-num">· {extra}</span>}
+        </span>
+      </span>
+    </span>
+  );
+  const tonight = d.questions.filter((q) => q.episode === n && !q.ticket && mineOf(q) != null);
+  // A bank (W12): your open bets tonight and what's on the line.
+  if (d.bank) {
+    const bets = tonight.filter((q) => q.wager != null);
+    const stakeOf = (v: unknown) => Math.round(Number((v as { stake?: unknown } | null)?.stake) || 0);
+    const staked = bets.reduce((s, q) => s + stakeOf(mineOf(q)), 0);
+    if (!bets.length) return { kicker: "Your bets", people: d.questions.some((q) => openNow(q) && q.wager != null) ? move("Place your bets") : note(`No bets for Ep ${n}`) };
+    return {
+      kicker: `${bets.length} ${bets.length === 1 ? "bet" : "bets"} open · ${staked.toLocaleString("en-US")} on the line`,
+      people: bets.map((q) => {
+        const v = mineOf(q);
+        const pick = pickOf(v);
+        const m = markOf(q, pick);
+        const ids = idList(pick);
+        const stake = stakeOf(v).toLocaleString("en-US");
+        if ((q.answer === "person" || q.answer === "group") && ids.length === 1 && nameOf(ids[0]))
+          return face(q.id, nameOf(ids[0])!, <span className="flex items-center gap-1 text-muted-foreground">{tick(m)}<span className="type-num">{stake}</span></span>, m, `Your bet: ${nameOf(ids[0])}, ${stake}`);
+        return words(q.id, q.answer === "yesNo" ? shortAsk(q.ask) : q.ask, answerWords(q, pick, cast), m, stake);
+      }),
+    };
+  }
+  // A ranking (W13): the boot as you ranked them, once your moment has them; else your 1st.
+  const ranking = tonight.find((q) => q.answer === "confidence");
+  if (!ranking && d.questions.some((q) => openNow(q) && q.answer === "confidence")) return { kicker: "Your ranking", people: move("Rank who goes home") };
+  if (ranking) {
+    const order = idList(mineOf(ranking));
+    const at = order.findIndex((id) => night.left.has(nameOf(id) ?? ""));
+    if (at >= 0) {
+      const name = nameOf(order[at])!;
+      return { kicker: `${name.split(" ")[0]} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
+    }
+    const top = order.map(nameOf).filter((x): x is string => !!x).slice(0, 3);
+    return { kicker: "Your ranking", people: top.length ? top.map((name, i) => face(`${ranking.id}:${i}`, name, <span className="text-muted-foreground">Your {ordinal(i + 1)}</span>, null, `${name}, your ${ordinal(i + 1)}`)) : note(`No ranking for Ep ${n}`) };
+  }
+  // Season calls (W9): your winner, your final three, and who you said goes next.
+  const once = d.questions.filter((q) => q.asked === "once" && mineOf(q) != null);
+  const onceOpen = d.questions.filter((q) => q.asked === "once" && openNow(q));
+  if (!tonight.length && !once.length && onceOpen.length) return { kicker: "Your calls", people: move(`Make your ${onceOpen.length} season ${onceOpen.length === 1 ? "call" : "calls"}`) };
+  if (!tonight.length && once.length) {
+    const people: React.ReactNode[] = [];
+    let next: string | null = null;
+    for (const q of once) {
+      const ids = idList(mineOf(q));
+      if (q.answer === "order") {
+        const id = ids.find((x) => !goneNames.has(nameOf(x) ?? ""));
+        next = id ? nameOf(id) : null;
+        if (next) people.push(face(`${q.id}:next`, next, <span className="text-muted-foreground">Goes next</span>, null, `${next}, who you said goes home next`));
+        continue;
+      }
+      const label = q.answer === "person" && (q.pick ?? 1) > 1 ? `Final ${q.pick}` : /\bwin/i.test(q.ask) ? "Winner" : null;
+      if (!label) continue;
+      for (const id of ids) {
+        const name = nameOf(id);
+        if (!name) continue;
+        const out = goneNames.has(name);
+        people.push(face(`${q.id}:${id}`, name, out ? <b className="font-bold text-live">Out</b> : <span className="text-muted-foreground">{label}</span>, null, `${name}, your ${label.toLowerCase()} call${out ? ", out" : ""}`, out));
+      }
+    }
+    return { kicker: next ? `You said ${next.split(" ")[0]} goes next` : "Your calls", people: people.length ? people : note("No calls from you") };
+  }
+  // A sheet (W8): your answers tonight.
+  if (!tonight.length) {
+    const open = d.questions.filter((q) => q.episode === n && q.status === "open");
+    return { kicker: "Your answers", people: open.length ? move(`Answer ${open.length} ${open.length === 1 ? "question" : "questions"}`) : note(`No answers from you for Ep ${n}`) };
+  }
+  const marks = tonight.map((q) => markOf(q, pickOf(mineOf(q))));
+  const decided = marks.filter((m) => m !== null);
+  const right = marks.filter((m) => m === true).length;
+  return {
+    kicker: decided.length ? `${right} of ${decided.length} right so far` : `Your answers for Ep ${n}`,
+    people: tonight.map((q, i) => {
+      const v = pickOf(mineOf(q));
+      const ids = idList(v);
+      const m = marks[i];
+      if ((q.answer === "person" || q.answer === "group") && ids.length === 1 && nameOf(ids[0]))
+        return face(q.id, nameOf(ids[0])!, <span className="flex items-center gap-1 text-muted-foreground">{tick(m)}{shortAsk(q.ask).replace(/^Who\s+/i, "").replace(/\?$/, "")}</span>, m, `Your answer, ${q.ask} ${nameOf(ids[0])}`);
+      return words(q.id, q.answer === "yesNo" ? shortAsk(q.ask) : q.ask, answerWords(q, v, cast), m);
+    }),
+  };
+}
+
 /** A chip's form (the game-type plan's chip form): a place ("2nd"), a number with its unit ("2 lives"), or a word ("New", "Won",
  *  "Starts"). The finale keeps the place on the chip; the row says "Finale". */
 export function chipForm(g: Pick<Game, "lead" | "life">): { word: string | null; num: string; unit: string; tone: "ink" | "good" | "muted" } {
@@ -334,10 +577,13 @@ export function gapWords(g: Game): string | null {
  * tonight's calls with how each came out. The kicker is the game's name and one fact (never the place: the chip has it). The door at
  * the end opens the game's card in the top.
  */
-export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
+export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; night?: OwnNight | null; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
+  // Lane 5 (C34): a game of questions reads its sheet for tonight, as its page does.
+  const sheetOn = !calls && !!night && game?.picture?.kind === "sheet";
+  const sheet = useGameQuestions(sheetOn ? night!.seasonId : null, sheetOn ? game!.leagueId : null, sheetOn ? n : null);
   if (calls) {
     const decided = calls.filter((c) => c.yours && c.decision && !c.decision.covered && c.decision.answer);
     const right = decided.filter((c) => c.decision!.answer === c.yours).length;
@@ -347,7 +593,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
     people = [
       ...waiting.map((w) => (
         <button key={`answer:${w.id}`} type="button" data-wa-answer={w.id} onClick={() => onAnswer(w.id)} aria-label={`Answer: ${w.question}`} className="nd-press relative flex h-11 flex-none items-center">
-          <span className="flex h-8 max-w-[170px] items-center gap-1.5 rounded-[2px] px-2.5 text-[12.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <span className="flex h-8 max-w-[170px] items-center gap-1.5 rounded-[2px] px-2.5 text-detail font-bold outline-1 -outline-offset-1 outline-edge">
             <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
             <span className="truncate">Answer: {w.question.replace(/\?$/, "")}</span>
           </span>
@@ -389,7 +635,19 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
     const me = game.rows.find((r) => r.you) ?? null;
     const pic = game.picture;
     door = `Open ${game.name}`;
-    if (sc && me && pic?.kind === "lineup") {
+    if (night && pic?.kind === "calls") {
+      // Lane 5, C20: Weekly Calls' night is its calls; the chip has the place.
+      kicker = "Tonight's calls";
+      people = [<CallsTonight key="calls" n={n} sc={sc} night={night} onFace={onFace} />];
+    } else if (night && pic?.kind === "card") {
+      // Lane 5, C22: Bingo Night's night is your card.
+      kicker = "Your card";
+      people = [<CardTonight key="card" n={n} night={night} />];
+    } else if (sheetOn && night) {
+      const s = sheetTonight(sheet.data, sheet.isPending, n, sc, night, onFace, () => openSheet({ seasonId: night.seasonId, leagueId: game.leagueId, episode: null, game: game.name }));
+      kicker = s.kicker ?? factOf(game);
+      people = s.people;
+    } else if (sc && me && pic?.kind === "lineup") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       kicker = factOf(game);
       // In the cast's order all night (PFD R4: the row reordered after a score).
@@ -514,7 +772,7 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
         : [
             // Locked with none (l4-shape.md A2): what that costs, said once.
             <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
-              No pick for Ep {n} · counts as a wrong pick
+              No pick for Ep {n} · counts as a miss
             </span>,
           ];
     } else {
@@ -523,7 +781,9 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
   }
   // The finale's made call (lane 3 part 3, season-calls): the row says it while the finale plays ("Your winner: Linnea · still in").
   // (Made only on the finale's eve, so it's said until the game ends; the live read's life is null while an episode airs.)
-  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, game.life ? null : game.lead.fact].filter(Boolean).join(" · ");
+  // Season calls (W9, C34): "Your winner: Sharonda · you said Cristian next".
+  const nextSaid = sheetOn && /^You said /.test(kicker) ? kicker.replace(/^You said (.+) goes next$/, "you said $1 next") : null;
+  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
   return (
     <div data-wa-row={calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">

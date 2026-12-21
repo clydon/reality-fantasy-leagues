@@ -29,7 +29,7 @@ import { Face } from "../show/parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { FootballLog } from "./play-log";
-import { readLeft, writeLeft, type Left } from "./place";
+import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { startMoment } from "@/lib/sports/moment-read";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
@@ -415,12 +415,25 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       window.removeEventListener("pageshow", back);
     };
   }, [running]);
+  // Your account's clock arriving after the view opened (place.ts usePlacesSync: a new phone opened straight to the watch along) is
+  // taken up while you hold none here, so the view resumes where your other phone left off instead of asking Watch from.
+  const places = useLeftPlaces();
+  const [placesSeen, setPlacesSeen] = useState(places);
+  if (places !== placesSeen) {
+    setPlacesSeen(places);
+    const c = kept ? null : readClock(key);
+    if (c) setKept(c);
+  }
   // Where you are, kept as you leave (place.ts): the page hidden or closed, and every 15 s while it's up. Coming back to it, the time
-  // you were away is read before anything newer is drawn.
+  // you were away is read before anything newer is drawn. Only a clock you hold (`kept`): the stand-in live clock of a game still read
+  // as to come is nobody's place, and remembering it forgot your account's place, then saved you as live (the NBA live test's repro
+  // of the NFL lane's bug: a new phone, the watch along by its link).
   useEffect(() => {
-    if (!game || !clock) return;
+    if (!game || !clock || !kept) return;
     const remember = (hiding = false) => {
       if (!hiding && document.visibilityState !== "visible") return;
+      // A game still read as to come (its first read, before the live one) is no reason to forget where you are.
+      if (game.status === "pre") return;
       const v = leftOf(league, game, clock, Date.now());
       writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding });
     };
@@ -444,7 +457,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       window.removeEventListener("pageshow", onVis);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [game, clock, league, event]);
+  }, [game, clock, kept, league, event]);
   // Watching it live here is seeing it (its final shows when it ends, as the strip and the cards do).
   const known = useHideSportsKnown();
   const liveHere = !!game && game.status !== "pre" && clock?.mode === "live" && !away && !heldAsk;

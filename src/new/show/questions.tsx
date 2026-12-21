@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
-import { answersApi, useAfterAnswers, useGameQuestions, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
+import { answersApi, useAfterAnswers, useGameQuestions, useSeasonStats, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
 import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { picked as hasPick } from "@/lib/sports/week-pick";
+import { sortRows } from "@/lib/stats/table";
 import { surname } from "@/lib/sports/matchup-game";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -127,7 +128,7 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
   const left = Math.max(0, Math.round((b.left - typed + saved) * 10) / 10);
   const cell = (label: string, v: number, strong = false) => (
     <span className="min-w-0 flex-1 px-3 py-2">
-      <small className="type-caption block text-[11.5px] tracking-[0.06em] text-muted-foreground">{label}</small>
+      <small className="type-label block text-muted-foreground">{label}</small>
       <b className={`type-num block text-num leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
     </span>
   );
@@ -139,7 +140,8 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
     </div>
   );
 }
-const n0 = (x: number) => String(Math.round(x * 10) / 10);
+/** A bank's number, whole with a thousands comma (lane 5, C25: "1,047", never "1046.7"; a bet's why keeps the exact value). */
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 /** A payout times as it reads: 2, 1½, 0.4. */
 const timesWord = (x: number) =>
   Number.isInteger(x) ? String(x) : Number.isInteger(x * 4) ? `${Math.floor(x) || ""}${["", "¼", "½", "¾"][(x * 4) % 4]}` : String(Math.round(x * 100) / 100);
@@ -317,7 +319,7 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
     if (ep === null && how(q) === "results:out") return "Waiting for the first to go home";
     return ep !== null ? `Waiting for ${epOf(d, ep)}'s results` : "Waiting for the results";
   }
-  if (v.state === "off") return `${v.why}: it doesn't count`;
+  if (v.state === "off") return `${offReason(v.why)} · no points`;
   // A8's: the split as said, an order's names in order, pairs one by one.
   if (q.answer === "split") return v.right[0] ?? "";
   if (q.answer === "pairs") return "Settled pair by pair";
@@ -335,6 +337,52 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "yesNo") return v.right[0] === "yes" ? "It happened" : "It didn't happen";
   if (typeof v.value === "number") return q.answer === "overUnder" && q.line !== null ? `It was ${v.value}: ${v.value > q.line ? "over" : v.value < q.line ? "under" : "right on the line"}` : `It was ${v.value}`;
   return list;
+}
+
+/** An off verdict's reason as the engine says it, said once (lane 5, C8: "It was a tie: it doesn't count either way: it doesn't count"
+ *  read the rule three times): "A tie", "Nobody went home"; the line adds " · no points". */
+export function offReason(why: string): string {
+  const w = why.replace(/:\s*it doesn['’]t count either way\.?$/i, "").trim();
+  return /^it was a tie$/i.test(w) ? "A tie" : w;
+}
+
+/** A question's payoff, the same words before the tap and after it (lane 5, C5; l5-pfd.md P5): "2 points", "6 points · only if you're
+ *  the only one right", "1 point · match the couch", "Pot 20 points · split between everyone right". Any other way
+ *  of scoring keeps its own rule (worth). */
+export function payoffWords(q: QuestionView): string {
+  const p = q.worth ?? q.points;
+  const by = (q.settle as { by?: string; take?: string } | null)?.by;
+  const take = (q.settle as { take?: string } | null)?.take;
+  const plain = (q.answer === "person" || q.answer === "group") ? (q.pick ?? 1) === 1 && !q.each : ["yesNo", "overUnder", "choice", "number"].includes(q.answer);
+  if (q.bot || q.wager !== null || !plain) return worth(q);
+  if (by === "players") return `${pts(p)} · ${take === "minority" ? "say what fewest of the couch say" : "match the couch"}`;
+  if (q.share === "only") return `${pts(p)} · only if you're the only one right`;
+  if (q.share === "split") return `Pot ${pts(p + (q.jackpot ?? 0))} · split between everyone right`;
+  if (q.answer === "number") return `${pts(p)} · closest`;
+  return pts(p);
+}
+
+/** One line a verdict (lane 5, C8), for a question you've seen settle: who called it and what it paid ("You called it: Carter went
+ *  home · +2"), an only-right question's one ("Only one right scores · Riley alone · +6"), a tie said once ("A tie · no points"). */
+export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string, QuestionFace>): string {
+  const v = q.verdict;
+  if (!v || v.state !== "known") return verdictWords(q, d, cast);
+  const fact = verdictWords(q, d, cast);
+  const right = q.people.filter((p) => p.right);
+  const who = (p: { you: boolean; name: string }) => (p.you ? "You" : first(p.name));
+  const tieAll = (q.settle as { tie?: string } | null)?.tie === "all" && v.right.length > 1;
+  if (tieAll) return right.length ? `A tie · all tied score · ${right.map(who).join(" and ")} +${right[0].earned}` : "A tie · all tied score";
+  if (q.share === "only") {
+    const alone = right.filter((p) => p.earned > 0);
+    if (alone.length === 1) return `${fact} · only one right scores · ${alone[0].you ? "you alone" : `${first(alone[0].name)} alone`} · +${alone[0].earned}`;
+    const named = v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" and ");
+    return right.length > 1 ? `${right.length} said ${named} · nobody alone · no points` : `${fact} · nobody right`;
+  }
+  if (!right.length) return `${fact} · nobody called it`;
+  const callers = right.map(who);
+  const list = callers.length > 1 ? `${callers.slice(0, -1).join(", ")} and ${callers[callers.length - 1]}` : callers[0];
+  const paid = right[0].earned;
+  return `${list} called it: ${fact}${paid ? ` · +${paid}` : ""}`;
 }
 
 const COUNT_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -592,7 +640,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
   return (
     <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : q.bonusBets ? "py-6" : "py-3.5"}`}>
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
-        <b className="text-[17px] leading-snug">{q.ask}</b>
+        <b className="type-head">{q.ask}</b>
         {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
         {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-detail text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · wins ${q.ticket.pays.length > 1 ? "up to " : ""}${Math.max(...q.ticket.pays)}×` : ""}</span>}
         {/* What a right bet wins, times its stake, said once (the review of 2026-12-12: "pays ×3" beside "wins twice" beside "+100" read
@@ -613,7 +661,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         )}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>}
       </div>
-      <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-detail"}`}>
+      <small className={`block text-muted-foreground ${titled ? "type-sub" : "mt-0.5 text-detail"}`}>
         {/* "0 of 3 named" is the picker's own, at its end beside the save (lane 6 part 27: said once a screen). */}
         {worth(q)}
       </small>
@@ -680,7 +728,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
       {people.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-2" data-question-right>
           {people.slice(0, 4).map((c) => (
-            <Face key={c.id} src={c.photo} name={c.name} out={out} className="size-[64px] rounded-[3px] text-[22px]" />
+            <Face key={c.id} src={c.photo} name={c.name} out={out} className="size-[64px] rounded-[3px] text-num" />
           ))}
         </div>
       )}
@@ -743,31 +791,81 @@ export function SheetRow({ target, move: m, icon }: { target: SheetTarget; move:
   );
 }
 
-/** How an episode's sheet went, for one you've seen: a row that opens it (Tonight's Extras; the episode page, under the game's
- *  name as a `heading`); nothing when nobody answered it. */
-export function SheetResultRow({ target, heading }: { target: SheetTarget & { episode: number }; heading?: boolean }) {
+/** Your answer's face (or its word) wearing its fate (lane 5, C6; l5-pfd.md P1): right, a Win Green disc with a tick at its lower
+ *  right; wrong, a Raised disc with a muted cross and the face at 55%; a void, "No points"; still to settle, the face alone. */
+export function MarkedAnswer({ q, cast, size = 32 }: { q: QuestionView; cast: Map<string, QuestionFace>; size?: number }) {
+  const me = q.people.find((p) => p.you);
+  // A ranking (lane 5, C31): the one who went home as you ranked them, never the whole order in a line.
+  const boot = q.answer === "confidence" && me && Array.isArray(me.answer) ? (me.answer as string[]).find((id) => ((q.verdict as { right?: unknown } | null)?.right as string[] | undefined)?.includes?.(id)) : undefined;
+  const v = me ? (boot ?? (Array.isArray(me.answer) ? me.answer[0] : me.answer)) : null;
+  const face = typeof v === "string" && (q.answer === "person" || q.answer === "group" || q.answer === "confidence") ? (cast.get(v) ?? null) : null;
+  const off = q.verdict?.state === "off";
+  const mark = off || !me ? null : me.right;
+  const label = me ? (boot && face ? `${first(face.name)}, your ${ordinal((me.answer as string[]).indexOf(boot) + 1)}` : answerWords(q, me.answer, cast)) : "No answer";
+  return (
+    <span data-marked={mark === true ? "right" : mark === false ? "wrong" : off ? "void" : "open"} aria-label={`${label}${mark === true ? ", right" : mark === false ? ", wrong" : off ? ", no points" : ""}`} className="relative inline-grid flex-none justify-items-center">
+      {face ? (
+        <Face src={face.photo} name={face.name} className={`rounded-[2px] text-detail ${mark === false ? "opacity-55" : ""}`} style={{ width: size, height: size }} />
+      ) : (
+        <b className={`type-row grid place-items-center rounded-[2px] bg-secondary px-1.5 ${mark === false ? "text-muted-foreground" : ""}`} style={{ minWidth: size, height: size }}>
+          {me ? label : "–"}
+        </b>
+      )}
+      {mark === true && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-good text-good-foreground">
+          <Check className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+      {mark === false && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground">
+          <X className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+      {off && <small className="text-badge text-muted-foreground">No points</small>}
+    </span>
+  );
+}
+
+/** How an episode's sheet went, for one you've seen (lane 5, C6): "Ep 5: 3 of 4 right · +3 points", then your answers, each wearing
+ *  its mark. A row that opens it (`onOpen`: the game page's Answers at that episode; else the sheet). Tonight's Extras; the episode
+ *  page, under the game's name as a `heading`; nothing when nobody answered it. */
+export function SheetResultRow({ target, heading, onOpen, short = false }: { target: SheetTarget & { episode: number }; heading?: boolean; onOpen?: () => void; short?: boolean }) {
   const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
   const d = r.data;
   const each = (d?.questions ?? []).filter((q) => q.asked !== "once" && q.status === "closed");
   if (!d || !each.length || !each.some((q) => q.people.length)) return null;
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   const mine = each.flatMap((q) => q.people.filter((p) => p.you));
   const known = each.filter((q) => q.verdict?.state === "known");
   const earned = mine.reduce((n, p) => n + p.earned, 0);
+  const rightN = each.filter((q) => q.verdict?.state === "known" && q.people.find((p) => p.you)?.right).length;
+  const wrongN = each.filter((q) => q.verdict?.state === "known" && q.people.find((p) => p.you)?.right === false).length;
+  // "2 right, 1 wrong" (a void is neither: its mark says "No points"), never "2 of 2 right" over four answers.
+  const tally = rightN ? `${rightN} right${wrongN ? `, ${wrongN} wrong` : ""}` : wrongN ? "none right" : "no points";
   // Off (nobody went home) is settled too: it just doesn't count.
   const settling = each.some((q) => !q.verdict || q.verdict.state === "waiting");
+  const ep = short ? `Ep ${d.episode}` : epOf(d, d.episode!);
   const row = (
     <button
       type="button"
       data-sheet-result-row={d.episode}
       data-sheet-league={target.leagueId}
-      onClick={() => openSheet(target)}
-      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
+      onClick={() => (onOpen ? onOpen() : openSheet(target))}
+      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left"
     >
       <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">
-          {mine.length ? (known.length ? `${epOf(d, d.episode!)}: your sheet, ${pts(earned)}` : `Your sheet for ${epOf(d, d.episode!)}`) : `${epOf(d, d.episode!)}: the couch's sheets`}
+        <b className="type-row block">
+          {mine.length ? (known.length ? `${ep}: ${tally}${earned ? ` · +${pts(earned)}` : tally === "no points" ? "" : " · no points"}` : `${ep}: still settling`) : `${ep}: the couch's answers`}
         </b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">{settling ? "Still settling · see the couch's answers" : "See the couch's answers"}</small>
+        {mine.length > 0 ? (
+          <span data-sheet-marks className="mt-2 flex flex-wrap items-start gap-2.5">
+            {each.filter((q) => q.people.some((p) => p.you)).map((q) => (
+              <MarkedAnswer key={q.id} q={q} cast={cast} />
+            ))}
+          </span>
+        ) : (
+          <small className="type-small mt-0.5 block text-muted-foreground">{settling ? "Still settling" : "See who said what"}</small>
+        )}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -775,8 +873,1098 @@ export function SheetResultRow({ target, heading }: { target: SheetTarget & { ep
   if (!heading) return row;
   return (
     <section className="mt-[26px]" data-episode-sheet={target.leagueId}>
-      <h2 className="type-caption mb-1 text-[24px]">{target.game}</h2>
+      <h2 className="type-section mb-1">{target.game}</h2>
       {row}
     </section>
+  );
+}
+
+// ---------- lane 5, part 4: a game of season calls (l5-shape.md C12, C14) ----------
+
+/** A castaway as the game's view sees them at your mark (GameView.cast): gone home or not, when, where they finished. */
+export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; out: number | null; place: number | null };
+type CallKind = "winner" | "top" | "order" | "other";
+const callKindOf = (q: QuestionView): CallKind =>
+  q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
+const callTitle = (q: QuestionView) => ({ winner: "Winner", top: `Final ${["", "one", "two", "three", "four", "five"][q.pick ?? 0] ?? q.pick}`, order: "Boot order", other: q.ask })[callKindOf(q)];
+const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+const gone = (c: CallCast | undefined) => !!c && c.left && !c.won;
+/** Who has gone home so far as you've seen, first out first (place: the first boot finished last). */
+export const bootsOf = (cast: CallCast[]) => cast.filter(gone).sort((a, b) => (a.out ?? 99) - (b.out ?? 99) || (b.place ?? 0) - (a.place ?? 0));
+
+/** Where a season call stands at your mark, in a line: "Sharonda · still in", "All 3 still in", "5 of 5 in place · you said Cristian next". */
+export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): string {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const ids = idList(mine);
+  if (!ids.length) return "No call";
+  const k = callKindOf(q);
+  if (k === "order") {
+    const boots = bootsOf(cast);
+    const right = boots.filter((b, i) => ids[i] === b.id).length;
+    const next = ids.slice(boots.length).find((id) => !gone(by.get(id)));
+    return `${right} of ${boots.length} in place${next ? ` · you said ${first(by.get(next)?.name ?? "someone")} next` : ""}`;
+  }
+  const alive = ids.filter((id) => !gone(by.get(id)));
+  if (k === "top") return alive.length === ids.length ? `All ${ids.length} still in` : `${alive.length} of ${ids.length} still in`;
+  const c = by.get(ids[0]);
+  return c ? `${first(c.name)} · ${gone(c) ? `out Ep ${c.out ?? "?"}` : "still in"}` : "No call";
+}
+
+/** A face in a season call: dimmed and greyed once out, with "Out Ep 4" under it (C12). */
+function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: number; label?: boolean }) {
+  if (!c) return null;
+  const out = gone(c);
+  return (
+    // The whole first name, never cut ("Shar…": the main session's 9:00 PM notes): the column grows to it.
+    <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ minWidth: Math.max(size, 60) }}>
+      <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
+      {label && <small className={`whitespace-nowrap text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
+      {label && out && <small className="text-badge text-muted-foreground">Out Ep {c.out ?? "?"}</small>}
+    </span>
+  );
+}
+
+/** The boot order as slots (C12): one a boot, filled once that boot has gone, a Win Green foot where yours landed in place. */
+function BootSlots({ mine, cast }: { mine: string[]; cast: CallCast[] }) {
+  const boots = bootsOf(cast);
+  const n = Math.max(0, cast.length - 1);
+  return (
+    // One row whatever the cast's size (a 17th slot wrapped alone at 390): the slots share the row, 20 px at most.
+    <span aria-hidden className="grid w-full max-w-[calc(22px*var(--n))] gap-0.5" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, ["--n" as string]: n }} data-boot-slots>
+      {Array.from({ length: n }, (_, i) => {
+        const b = boots[i];
+        return <i key={i} className={`aspect-square rounded-[2px] ${b ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"} ${b && mine[i] === b.id ? "shadow-[inset_0_-2px_0_var(--good)]" : ""}`} />;
+      })}
+    </span>
+  );
+}
+
+/**
+ * My calls for a game of season calls once they've locked (C12): a row a call, your pick (or picks) and where it stands at your mark;
+ * the boot order as its slots. Called before Ep 1, it pays at the finale.
+ */
+export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] }) {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const qs = d.questions.filter((q) => q.asked === "once");
+  const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  return (
+    <div data-season-calls>
+      <b className="type-head block">Your season calls</b>
+      <ul className="mt-1.5">
+        {qs.map((q) => {
+          const ids = idList(mineOf(q));
+          const k = callKindOf(q);
+          return (
+            <li key={q.id} data-call={k} className="border-t border-border py-2.5 first:border-t-0">
+              <b className="type-label block text-muted-foreground">{callTitle(q)}</b>
+              <div className="mt-1.5 flex items-center gap-3">
+                {k === "order" ? (
+                  <BootSlots mine={ids} cast={cast} />
+                ) : k === "winner" || k === "top" ? (
+                  <span className="flex gap-2">
+                    {ids.map((id) => (
+                      <CallFace key={id} c={by.get(id)} size={k === "winner" ? 44 : 40} label={k === "top"} />
+                    ))}
+                  </span>
+                ) : null}
+                {k !== "top" && k !== "order" && <span className="type-row min-w-0">{k === "other" ? answerWords(q, mineOf(q), new Map(d.cast.map((c) => [c.id, c]))) : callStands(q, mineOf(q), cast)}</span>}
+              </div>
+              {k === "top" && <small className="type-small mt-1 block text-muted-foreground">{callStands(q, mineOf(q), cast)}</small>}
+              {k === "order" && <small className="type-small mt-1 block text-muted-foreground">{callStands(q, mineOf(q), cast)}</small>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="type-small mt-1 text-muted-foreground">Called before Ep 1 · pays at the finale</p>
+    </div>
+  );
+}
+
+/**
+ * Calls for a game of season calls (C14), never filed under an episode: a row a call with everyone's answer (their faces, dimmed once
+ * out, their name under); the boot order a grid, positions down and people across, a Win Green disc where one landed. Sealed until
+ * the lock.
+ */
+export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[] }) {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const qs = d.questions.filter((q) => q.asked === "once");
+  const sealed = qs.every((q) => q.status !== "closed");
+  if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
+  const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
+  const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
+  const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
+  return (
+    <div data-calls-board className="grid gap-5">
+      {qs.map((q) => {
+        const k = callKindOf(q);
+        if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} />;
+        if (k === "winner" || k === "top") {
+          // Grouped by the answer (the main session's 9:00 PM notes): "Sharonda: You, Riley · Mike: Jordan, Sam", yours first, then the
+          // most said; the same final three said by three people is one row.
+          const groups: { ids: string[]; who: string[]; you: boolean }[] = [];
+          for (const p of order) {
+            const ids = said(q, p.playerId);
+            const key = [...ids].sort().join("|");
+            const g = groups.find((x) => [...x.ids].sort().join("|") === key);
+            if (g) {
+              g.who.push(who(p));
+              g.you ||= p.you;
+            } else groups.push({ ids, who: [who(p)], you: p.you });
+          }
+          groups.sort((a, b) => Number(b.you) - Number(a.you) || Number(!!b.ids.length) - Number(!!a.ids.length) || b.who.length - a.who.length);
+          return (
+            <section key={q.id} data-calls={k}>
+              <b className="type-row block">{callTitle(q)}</b>
+              <ul className="mt-1">
+                {groups.map((g) => (
+                  <li key={g.ids.join("|") || "none"} data-call-group className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                    {g.ids.length ? (
+                      <span className="flex flex-none gap-1.5">
+                        {g.ids.map((id) => (
+                          <CallFace key={id} c={by.get(id)} size={k === "winner" ? 40 : 32} />
+                        ))}
+                      </span>
+                    ) : (
+                      <small className="type-small w-[60px] flex-none text-muted-foreground">No call</small>
+                    )}
+                    <span className="type-row min-w-0">{g.who.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        }
+        return (
+          <section key={q.id} data-calls={k}>
+            <b className="type-row block">{callTitle(q)}</b>
+            <ul className="mt-1">
+              {order.map((p) => (
+                <li key={p.playerId} className="flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
+                  <span className="type-row w-16 flex-none truncate">{who(p)}</span>
+                  <span className="flex flex-wrap gap-1.5">
+                    {said(q, p.playerId).length ? said(q, p.playerId).map((id) => <CallFace key={id} c={by.get(id)} size={32} />) : <small className="type-small text-muted-foreground">No call</small>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The boot order on Calls (the main session's 9:00 PM notes): positions down, the real order so far first ("Went home", face and
+ * name), then each person's column; a face that landed in place wears a Win Green ring on the face itself. A tap on any face says who
+ * it is and lights it in every column, so "who did everyone put 3rd?" and "where did they all put Ori?" both read.
+ */
+function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallCast[]; order: { playerId: string; name: string; you: boolean }[]; said: (pid: string) => string[]; who: (p: { name: string; you: boolean }) => string }) {
+  const [spot, setSpot] = useState<string | null>(null);
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const n = Math.max(0, cast.length - 1);
+  const lit = spot ? by.get(spot) : undefined;
+  const placeOf = (pid: string) => said(pid).indexOf(spot ?? "") + 1;
+  const tap = (id: string) => setSpot((s) => (s === id ? null : id));
+  // `real`: the Went home column, the order itself, in full colour (a pick there is neither right nor busted).
+  const face = (c: CallCast, hit: boolean, size: string, real = false) => {
+    const dim = gone(c) && !hit && !real;
+    return (
+      <button type="button" aria-label={c.name} aria-pressed={spot === c.id} onClick={() => tap(c.id)} className={`inline-grid rounded-[2px] ${spot && spot !== c.id ? "opacity-25" : ""}`}>
+        <Face src={c.photo} name={c.name} out={dim} className={`${size} rounded-[2px] text-badge ${dim && spot !== c.id ? "opacity-45" : ""} ${hit ? "outline-2 outline-offset-1 outline-good" : spot === c.id ? "outline-2 outline-offset-1 outline-foreground" : ""}`} />
+      </button>
+    );
+  };
+  return (
+    <section data-calls="order">
+      <b className="type-row block">{callTitle(q)}</b>
+      <p className="type-small mt-0.5 min-h-[2.6em] text-muted-foreground" aria-live="polite" data-boot-spot>
+        {lit ? (
+          <>
+            <b className="font-semibold text-foreground">{lit.name}</b>
+            {" · "}
+            {gone(lit) ? `went home ${ordinal(boots.findIndex((b) => b.id === lit.id) + 1)}` : "still in"}
+            {" · "}
+            {order.map((p) => (placeOf(p.playerId) ? `${who(p)} ${ordinal(placeOf(p.playerId))}` : null)).filter(Boolean).join(", ")}
+          </>
+        ) : (
+          "Tap a face to see who it is"
+        )}
+      </p>
+      <div className="mt-1 overflow-x-auto">
+        <table className="border-separate border-spacing-x-1 border-spacing-y-1">
+          <thead>
+            <tr>
+              <th />
+              <th className="type-label whitespace-nowrap pr-2 text-left font-normal text-muted-foreground">Went home</th>
+              {order.map((p) => (
+                <th key={p.playerId} className="type-label w-12 text-center font-normal text-muted-foreground">
+                  {who(p)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: n }, (_, i) => {
+              const b = boots[i];
+              return (
+                <tr key={i} data-boot-row={i + 1}>
+                  <td className="type-label pr-0.5 text-right text-muted-foreground">{i + 1}</td>
+                  <td className="pr-2">
+                    {b ? (
+                      <span className="flex items-center gap-1.5">
+                        {face(b, false, "size-7", true)}
+                        <small className="type-small whitespace-nowrap">{first(b.name)}</small>
+                      </span>
+                    ) : null}
+                  </td>
+                  {order.map((p) => {
+                    const id = said(p.playerId)[i];
+                    const c = id ? by.get(id) : undefined;
+                    const hit = !!b && b.id === id;
+                    return (
+                      <td key={p.playerId} className="w-12 text-center" data-in-place={hit ? "yes" : undefined}>
+                        {c ? face(c, hit, "size-7") : <span className="text-detail text-muted-foreground">–</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+
+/**
+ * Standings for a game of season calls before a point (l5-shape.md C13): "Still in play", a row a person, the most their calls can
+ * still score at your mark (a call's points for each pick still standing; the boot order's for each place still in reach), the most
+ * first. The ladder takes over once a point exists.
+ */
+export function StillInPlay({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; userId: string | null; name: string; you: boolean; bot?: boolean }[] }) {
+  const qs = d.questions.filter((q) => q.asked === "once");
+  if (qs.every((q) => q.status !== "closed")) return null;
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const alive = (id: string) => !gone(by.get(id));
+  const most = (pid: string) =>
+    qs.reduce((n, q) => {
+      const ids = idList(q.people.find((p) => p.playerId === pid)?.answer);
+      const k = callKindOf(q);
+      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
+      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
+    }, 0);
+  const rows = people.map((p) => ({ ...p, most: most(p.playerId) })).sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+  return (
+    <section data-still-in-play className="rounded-[4px] bg-card p-3.5">
+      <b className="type-label block text-muted-foreground">Still in play</b>
+      {/* When it scores, once (the check's cold read: "up to 44" with no score and no place said nothing of when). */}
+      <small className="type-small block text-muted-foreground">Points at the finale · the most each can still get</small>
+      <ul className="mt-1">
+        {rows.map((p) => (
+          <li key={p.playerId} className={`flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${p.you ? "font-semibold" : ""}`}>
+            <Avatar id={p.userId ?? p.playerId} name={p.name} size={28} />
+            <span className="type-row min-w-0 flex-1 truncate">{p.you ? "You" : first(p.name)}</span>
+            <span className="type-num whitespace-nowrap">up to {p.most} {p.most === 1 ? "point" : "points"}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ---------- lane 5, part 3: a game of questions, a row a question (l5-shape.md C3, C4) ----------
+
+/** A question answered with one tap in its row (the main session's choice A, 2026-12-20: PFD's way, Undo after): yes or no, over or
+ *  under, a choice of two. */
+const binaryOf = (q: QuestionView) => q.answer === "yesNo" || q.answer === "overUnder" || (q.answer === "choice" && (q.options?.length ?? 0) === 2);
+/** A question whose sheet saves on the tap (one person, one group, one choice); the rest save with the sheet's own button. */
+const oneTap = (q: QuestionView) => ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) === 1) || q.answer === "choice";
+const pairOf = (q: QuestionView): [string, string][] =>
+  q.answer === "yesNo" ? [["yes", "Yes"], ["no", "No"]] : q.answer === "overUnder" ? [["over", `Over ${q.line ?? ""}`.trim()], ["under", `Under ${q.line ?? ""}`.trim()]] : (q.options ?? []).map((o) => [o, o]);
+
+/** Whether a game's sheet reads as rows (lane 5, C3): this episode's questions, each a person, a group, yes or no, over or under, a
+ *  choice or a number. A bank's bets, a week's picks, a card, trivia, a ticket, beat the bot and the season's own calls keep their
+ *  own forms (their parts come later in the lane). */
+export function rowsFit(d: GameQuestions | null | undefined): boolean {
+  if (!d || d.bank) return false;
+  const live = d.questions.filter((q) => q.status !== "closed");
+  return (
+    live.length > 0 &&
+    (live.every((q) => q.asked !== "once") || live.every((q) => q.asked === "once")) &&
+    live.every((q) => !q.each && q.wager === null && !q.bot && !q.card && !q.trivia && !q.ticket && ["person", "group", "yesNo", "overUnder", "choice", "number"].includes(q.answer))
+  );
+}
+
+/**
+ * My answers (lane 5, C3): the head ("Ep 6 · answer 4 questions", when it locks, the due dot while any is blank: the page's one
+ * yellow, no button, a tap saves), a pip a question and "3 of 4 answered", then a row a question: the ask, its payoff, and at the
+ * right your answer (a face, a word) or "Answer". A yes or no is answered in its row; any other opens its picker sheet (C4). Every
+ * save says what it saved, with Undo.
+ */
+export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
+  const after = useAfterAnswers();
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  // What's been tapped and not read back yet, over the server's answers.
+  const [over, setOver] = useState<Record<string, unknown>>({});
+  const [picking, setPicking] = useState<string | null>(null);
+  const live = d.questions.filter((q) => q.status !== "closed");
+  const open = live.filter((q) => q.status === "open");
+  const valueOf = (q: QuestionView) => (q.id in over ? over[q.id] : q.mine);
+  const answered = open.filter((q) => isIn(valueOf(q))).length;
+  const ep = d.episode ? `Ep ${d.episode}` : "This episode";
+  const behind = live.find((q) => q.status === "behind");
+  // The questions with a save in flight (release 1's double-tap gate): a second tap on a Yes/No chip read the first's answer back and
+  // took it back, two writes racing; now it waits for the first to land.
+  const going = useRef(new Set<string>());
+  const save = async (q: QuestionView, v: unknown, undo = true) => {
+    if (going.current.has(q.id)) return;
+    going.current.add(q.id);
+    const prev = valueOf(q);
+    setOver((x) => ({ ...x, [q.id]: v }));
+    try {
+      after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: isIn(v) ? v : null }), target.seasonId, null);
+      setOver((x) => {
+        const y = { ...x };
+        delete y[q.id];
+        return y;
+      });
+      if (!undo) return toast("Undone");
+      toast(isIn(v) ? `${answerWords(q, v, cast)} · your answer for ${ep}` : `Answer taken back · ${q.ask}`, { undo: () => void save(q, prev, false) });
+    } catch (e) {
+      setOver((x) => ({ ...x, [q.id]: prev }));
+      const why = (e as Error).message || "";
+      toast.quiet(/locked|started/i.test(why) ? why : "Not saved · Try again");
+    } finally {
+      going.current.delete(q.id);
+    }
+  };
+  const picked = picking ? (d.questions.find((q) => q.id === picking) ?? null) : null;
+  return (
+    <div data-sheet-rows={target.leagueId} data-sheet-episode={d.episode ?? ""}>
+      <b className="type-head block">
+        {open.length > answered && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
+        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}` : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
+      </b>
+      {/* The count and the lock on one line under the head (at 390 the head and the lock beside it wrapped). */}
+      <p data-sheet-pips={`${answered}/${open.length}`} className="mt-1.5 flex items-center gap-2">
+        {open.length > 0 && (
+          <span aria-hidden className="flex gap-1">
+            {open.map((q) => (
+              <i key={q.id} className={`size-2 rounded-full ${isIn(valueOf(q)) ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`} />
+            ))}
+          </span>
+        )}
+        {open.length > 0 && (
+          <span className="type-small text-muted-foreground">
+            {/* Behind (sam): what's open counted, what waits said ("1 answered · 3 after Ep 5"), never "All 1 answered". */}
+            {live.length > open.length ? `${answered} answered · ${live.length - open.length} after Ep ${behind?.catchUp ?? ""}`.trim() : answered === open.length ? `All ${open.length} answered` : `${answered} of ${open.length} answered`}
+          </span>
+        )}
+        {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
+      </p>
+      <ul className="mt-2">
+        {live.map((q) => {
+          const v = valueOf(q);
+          const id = Array.isArray(v) ? v[0] : v;
+          const face = typeof id === "string" && (q.answer === "person" || q.answer === "group") ? (cast.get(id) ?? null) : null;
+          const ask = (
+            <span className="min-w-0 flex-1">
+              <b className="type-row block">{q.ask}</b>
+              <small className="type-small block text-muted-foreground">{payoffWords(q)}</small>
+            </span>
+          );
+          if (q.status !== "open")
+            return (
+              <li key={q.id} data-sheet-row-q={q.id} data-question-status={q.status} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                {ask}
+                <span className="type-small flex-none text-muted-foreground">
+                  {q.status === "behind" ? (q.catchUp ? `See Ep ${q.catchUp} first` : "Catch up first") : q.status === "later" ? `Opens after Ep ${q.opensAfter}` : "Line coming"}
+                </span>
+              </li>
+            );
+          if (binaryOf(q))
+            return (
+              <li key={q.id} data-sheet-row-q={q.id} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                {ask}
+                <span role="group" aria-label={q.ask} className="flex flex-none overflow-hidden rounded-[3px] bg-secondary">
+                  {pairOf(q).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={v === key}
+                      data-answer-option={key}
+                      onClick={() => void save(q, v === key ? null : key)}
+                      className={`nd-press type-row h-11 min-w-14 px-3 ${v === key ? "chosen" : "text-muted-foreground"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </span>
+              </li>
+            );
+          return (
+            <li key={q.id} data-sheet-row-q={q.id} className="border-t border-border first:border-t-0">
+              <button type="button" data-sheet-row-open={q.id} onClick={() => setPicking(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                {ask}
+                {face ? (
+                  <span data-sheet-answer={face.id} className="grid flex-none justify-items-center gap-0.5">
+                    <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
+                    <small className="max-w-14 truncate text-detail font-semibold">{first(face.name)}</small>
+                  </span>
+                ) : isIn(v) ? (
+                  <b data-sheet-answer className="type-row flex-none">{answerWords(q, v, cast)}</b>
+                ) : (
+                  <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
+                    Answer
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {last}
+      <PickerSheet q={picked} value={picked ? valueOf(picked) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => picked && void save(picked, v)} />
+    </div>
+  );
+}
+
+// ---------- lane 5, part 6: a bank's bets (l5-shape.md C25 to C29) ----------
+
+/** What a right bet wins, in words before the tap (C26's offers): "wins what you bet", "wins twice what you bet". (A bonus bet's stake
+ *  isn't won back, so the figure is the win, never the return: the review of 2026-12-12.) */
+function winsWords(q: QuestionView): string {
+  const t = (typeof q.odds === "number" ? q.odds : 2) - 1;
+  return t === 1 ? "wins what you bet" : t === 2 ? "wins twice what you bet" : `wins ${timesWord(t)}× what you bet`;
+}
+/** A bet's win for a stake: its points, plus the stake times the payout less the stake (a split's on its share). */
+function betWin(q: QuestionView, v: unknown): number {
+  const stake = stakeIn(v);
+  const ids = idsOf((v as { answer?: unknown } | null)?.answer);
+  const sp = q.split && ids.length > 1 ? q.split : null;
+  return (q.points ?? 0) + (sp ? (stake / ids.length) * (sp.odds - 1) : stake * ((typeof q.odds === "number" ? q.odds : 2) - 1));
+}
+/** A bet as a sentence: "Carter goes home", "Sharonda or Ori wins immunity", "Is an idol found? No". */
+function betWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
+  const a = (v as { answer?: unknown } | null)?.answer;
+  const ids = idsOf(a);
+  if ((q.answer === "person" || q.answer === "group") && /^Who /.test(q.ask)) {
+    const names = ids.map((id) => first(cast.get(id)?.name ?? id));
+    return `${names.join(" or ")} ${q.ask.slice(4).replace(/\?$/, "")}`;
+  }
+  return `${q.ask} ${answerWords(q, a, cast)}`;
+}
+/** Stakes as chips (C27): 25, 50 and all the bonus bets this bet can take, one connected choice, the chosen the `chosen` lift. */
+function StakeChips({ options, stake, onStake }: { options: number[]; stake: number; onStake: (n: number) => void }) {
+  return (
+    <span role="radiogroup" aria-label="Stake" className="mt-4 flex overflow-hidden rounded-[3px] bg-secondary">
+      {options.map((n, i) => (
+        <button key={n} type="button" role="radio" aria-checked={stake === n} data-stake={n} onClick={() => onStake(n)} className={`nd-press type-row h-11 flex-1 ${stake === n ? "chosen" : "text-muted-foreground"}`}>
+          {i === options.length - 1 && options.length > 1 ? `All ${n0(n)}` : n0(n)}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * My bets (C26): one line for the bank ("Your bank 1,047") and the bonus bets with when they go; then Your slip (each bet placed, what
+ * it wins, Remove), the pot (C28), and On offer (each bet, what it wins, opening its sheet). Someone behind bets from bonus bets only
+ * until they've caught up, said where they bet (the main session's choice 5). `last` follows (the last episode).
+ */
+export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
+  const after = useAfterAnswers();
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  const b = d.bank!;
+  const [over, setOver] = useState<Record<string, unknown>>({});
+  const [betting, setBetting] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
+  const [ticketing, setTicketing] = useState(false);
+  const valueOf = (q: QuestionView) => (q.id in over ? over[q.id] : q.mine);
+  const picked: Record<string, unknown> = Object.fromEntries(d.questions.map((q) => [q.id, valueOf(q)]));
+  const open = d.questions.filter((q) => q.status === "open");
+  const bets = open.filter((q) => q.stakeRoom != null && q.answer !== "ticket" && q.asked !== "once");
+  const ticketQ = open.find((q) => q.answer === "ticket" && q.ticket) ?? null;
+  const plain = open.filter((q) => q.stakeRoom == null && q.answer !== "ticket" && q.wager === null);
+  const behind = d.questions.find((q) => q.status === "behind" && q.catchUp != null) ?? null;
+  const slip = bets.filter((q) => stakeIn(valueOf(q)) > 0);
+  const ticketV = ticketQ ? valueOf(ticketQ) : null;
+  const ticketOn = ticketQ && stakeIn(ticketV) > 0 ? (ticketV as { legs: string[]; stake: number }) : null;
+  const used = b.bonus ? Math.min(b.bonus.each, shareOf(stakesNow(d, picked), b.bonus.one)) : 0;
+  const bonusLeft = b.bonus ? Math.max(0, b.bonus.each - used) : 0;
+  const ep = d.episode ? `Ep ${d.episode}` : "this episode";
+  /** True once it's saved; a failure is said (and the bet put back) here, so a sheet's Place it stays open on false. */
+  const save = async (q: QuestionView, v: unknown, words: string, undo = true): Promise<boolean> => {
+    const prev = valueOf(q);
+    setOver((x) => ({ ...x, [q.id]: v }));
+    try {
+      after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: isIn(v) ? v : null }), target.seasonId, null);
+      setOver((x) => {
+        const y = { ...x };
+        delete y[q.id];
+        return y;
+      });
+      if (!undo) toast("Undone");
+      else toast(words, { undo: () => void save(q, prev, "", false) });
+      return true;
+    } catch (e) {
+      setOver((x) => ({ ...x, [q.id]: prev }));
+      const why = (e as Error).message || "";
+      toast.quiet(/locked|started|more than|bank/i.test(why) ? why : "Not saved · Try again");
+      return false;
+    }
+  };
+  const bet = betting ? (bets.find((q) => q.id === betting) ?? null) : null;
+  const pickQ = picking ? (plain.find((q) => q.id === picking) ?? null) : null;
+  // When the bonus bets go: the open bets' own lock (the page's lock line can be a reveal's words for someone behind).
+  const closes = bets.find((q) => q.closesAt)?.closesAt ?? null;
+  const until = closes ? lockTime(Date.parse(closes)) : /\d/.test(lock) ? lock.replace(/^locks /i, "") : "";
+  return (
+    <div data-bank-rows={target.leagueId} data-bank-bar data-bonus-left={bonusLeft} data-from-bank={Math.max(0, stakedNow(d, picked) - used)} data-bank-balance={b.balance}>
+      <b className="type-head block">
+        {bonusLeft > 0 && bets.length > 0 && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
+        Your bank <span className="type-num">{n0(b.balance)}</span>
+      </b>
+      <small className="type-sub block text-muted-foreground">
+        {b.bonus ? (bonusLeft > 0 ? `${n0(bonusLeft)} bonus bets for ${ep}${until ? ` · use by ${until}` : ""}` : `All ${n0(b.bonus.each)} bonus bets placed`) : `${n0(b.left)} left to bet${until ? ` · locks ${until}` : ""}`}
+      </small>
+      {behind && <small data-bank-behind className="type-small mt-1 block text-muted-foreground">Bonus bets only until you&apos;ve seen Ep {behind.catchUp} · your bank waits</small>}
+      <p className="type-label mt-4 text-muted-foreground">Your slip</p>
+      <ul data-bank-slip={slip.length}>
+        {slip.map((q) => {
+          const v = valueOf(q);
+          return (
+            <li key={q.id} data-slip-bet={q.id} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+              <button type="button" onClick={() => setBetting(q.id)} className="nd-press min-w-0 flex-1 text-left">
+                <b className="type-row block">{betWords(q, v, cast)}</b>
+                <small className="type-small block text-muted-foreground">
+                  <span className="type-num">{n0(stakeIn(v))}</span> · wins <span className="type-num">{n0(betWin(q, v))}</span>
+                </small>
+              </button>
+              <button type="button" data-slip-remove={q.id} onClick={() => void save(q, null, "Bet removed")} className="nd-press min-h-11 flex-none px-1 text-detail font-semibold text-muted-foreground">
+                Remove
+              </button>
+            </li>
+          );
+        })}
+        {ticketQ && ticketOn && (
+          <li data-slip-ticket className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+            <span className="min-w-0 flex-1">
+              <b className="type-row block">Ticket: {ticketOn.legs.map((id) => { const q = d.questions.find((x) => x.id === id); return q ? betWords(q, valueOf(q), cast) : id; }).join(" and ")}</b>
+              <small className="type-small block text-muted-foreground">
+                <span className="type-num">{n0(ticketOn.stake)}</span> · all must hit · wins <span className="type-num">{n0(ticketOn.stake * (ticketQ.ticket!.pays[ticketOn.legs.length - ticketQ.ticket!.min] ?? 0))}</span>
+              </small>
+            </span>
+            <button type="button" data-slip-remove="ticket" onClick={() => void save(ticketQ, null, "Ticket removed")} className="nd-press min-h-11 flex-none px-1 text-detail font-semibold text-muted-foreground">
+              Remove
+            </button>
+          </li>
+        )}
+        {!slip.length && !ticketOn && <li className="type-small py-2 text-muted-foreground">No bets yet</li>}
+      </ul>
+      {ticketQ && !ticketOn && slip.filter((q) => ticketQ.ticket!.of.includes(q.id)).length >= ticketQ.ticket!.min && (
+        <button type="button" data-ticket-make onClick={() => setTicketing(true)} className="nd-press mt-1 min-h-11 text-detail font-semibold underline underline-offset-[3px]">
+          Put {slip.filter((q) => ticketQ.ticket!.of.includes(q.id)).length > ticketQ.ticket!.min ? "them" : ticketQ.ticket!.min} on a ticket
+        </button>
+      )}
+      {plain.length > 0 && (
+        <ul className="mt-3">
+          {plain.map((q) => {
+            const v = valueOf(q);
+            const pot = /^Pot /.test(payoffWords(q));
+            const face = typeof v === "string" && (q.answer === "person" || q.answer === "group") ? (cast.get(v) ?? null) : null;
+            return (
+              <li key={q.id} data-bank-plain={q.id} className="border-t border-border">
+                <button type="button" onClick={() => setPicking(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <b className="type-row block">{pot ? "The pot" : q.ask}</b>
+                    <small className="type-small block text-muted-foreground">{pot ? `${q.ask} · ${payoffWords(q).replace(/^Pot /, "")}` : payoffWords(q)}</small>
+                  </span>
+                  {face ? (
+                    <span className="grid flex-none justify-items-center gap-0.5">
+                      <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
+                      <small className="max-w-14 truncate text-detail font-semibold">{first(face.name)}</small>
+                    </span>
+                  ) : isIn(v) ? (
+                    <b className="type-row flex-none">{answerWords(q, v, cast)}</b>
+                  ) : (
+                    <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
+                      Answer
+                      <ChevronRight className="size-4" aria-hidden />
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {bets.length > 0 && (
+        <>
+          <p className="type-label mt-4 text-muted-foreground">On offer</p>
+          <ul data-bank-offers={bets.length}>
+            {bets.map((q) => (
+              <li key={q.id} className="border-t border-border first:border-t-0">
+                <button type="button" data-offer={q.id} onClick={() => setBetting(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <b className="type-row block">{q.ask}</b>
+                    <small className="type-small block text-muted-foreground">{winsWords(q)}</small>
+                  </span>
+                  <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
+                    {stakeIn(valueOf(q)) > 0 ? "Change" : "Bet"}
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {last}
+      <BetSheet
+        q={bet}
+        d={d}
+        picked={picked}
+        bankOn={!behind}
+        bonusLeft={bonusLeft}
+        cast={cast}
+        onPlayer={onPlayer}
+        onClose={() => setBetting(null)}
+        onSave={(q, v) => save(q, v, "Bet placed")}
+      />
+      <PickerSheet q={pickQ} value={pickQ ? valueOf(pickQ) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => pickQ && void save(pickQ, v, isIn(v) ? `${answerWords(pickQ, v, cast)} · your answer` : "Answer taken back")} />
+      {ticketQ && (
+        <Sheet open={ticketing} onOpenChange={(o) => !o && setTicketing(false)} title="A ticket" subtitle="All must hit">
+          {ticketing && <TicketSheet q={ticketQ} legs={slip.filter((x) => ticketQ.ticket!.of.includes(x.id)).slice(0, ticketQ.ticket!.max)} d={d} picked={picked} cast={cast} onSave={async (v) => (await save(ticketQ, v, "Ticket placed")) && setTicketing(false)} />}
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** A bet's sheet (C27): the question and what it wins, the faces (or Yes and No), then the stake as chips preset to the bonus bets
+ *  this bet can take, the outcome in words above the button, "Place it" (the sheet's one yellow). Over what you have: said, the button
+ *  off. */
+function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, onSave }: { q: QuestionView | null; d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; bonusLeft: number; cast: Map<string, QuestionFace>; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (q: QuestionView, v: unknown) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<{ id: string; answer: unknown; stake: number | null; two: boolean } | null>(null);
+  const roomy = q ? withRoom(q, d.questions, { ...picked, [q.id]: null }, d, bankOn) : null;
+  const most = Math.floor((roomy?.stakeMost ?? 0) / 5) * 5;
+  const mine = q ? (picked[q.id] as { answer?: unknown; stake?: number } | null) : null;
+  const one = d.bank?.bonus?.one ?? Infinity;
+  // Preset to the bonus bets this bet can take (held to the most on one bet), never past what it can take at all.
+  const preset = Math.max(0, Math.min(most, Math.floor(Math.min(bonusLeft + stakeIn(mine), one) / 5) * 5));
+  const cur = q && draft?.id === q.id ? draft : { id: q?.id ?? "", answer: mine?.answer ?? null, stake: null, two: idsOf(mine?.answer).length > 1 };
+  const stake = cur.stake ?? (stakeIn(mine) || preset);
+  const sp = q?.split ?? null;
+  const picks = idsOf(cur.answer).length;
+  const options = [...new Set([25, 50, preset || most].filter((n) => n > 0))].sort((a, b) => a - b);
+  const overBy = stake - most;
+  const value = q && isIn(cur.answer) && stake > 0 ? { answer: cur.answer, stake } : null;
+  const close = () => {
+    setDraft(null);
+    onClose();
+  };
+  return (
+    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q ? winsWords(q) : undefined}>
+      {q && (
+        <div data-bet-sheet={q.id}>
+          <Answer q={{ ...q, wager: null, pick: sp && cur.two ? sp.most : q.pick, bonusBets: false }} value={cur.answer} plain others={d.questions} onPlayer={onPlayer} onValue={(a) => setDraft({ ...cur, answer: a, stake: cur.stake })} />
+          {sp && !cur.two && (
+            <button type="button" data-bet-two onClick={() => setDraft({ ...cur, two: true })} className="nd-press mt-1 min-h-11 text-left text-detail text-muted-foreground">
+              Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
+            </button>
+          )}
+          <StakeChips options={options} stake={stake} onStake={(n) => setDraft({ ...cur, stake: n })} />
+          <p data-bet-outcome className="type-row mt-3">
+            {value ? `${betWords(q, value, cast)} · ${n0(stake)} · wins ${n0(betWin(q, value))} if right${sp && picks > 1 ? " (either)" : ""}` : "Pick first"}
+          </p>
+          {overBy > 0 && <small className="type-small block text-muted-foreground">{n0(overBy)} more than you have</small>}
+          {!bankOn && <small className="type-small block text-muted-foreground">Bonus bets only until you&apos;ve caught up</small>}
+          <Btn tone="must" wide className="mt-3" disabled={!value || overBy > 0 || same(value, mine)} data-bet-place action={async () => value && (await onSave(q, value)) && close()} busyLabel="Placing…">
+            Place it
+          </Btn>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** A ticket from the slip (C29): its legs as they're on the slip, "All must hit · wins …" with its stake's chips, Place it. */
+function TicketSheet({ q, legs, d, picked, cast, onSave }: { q: QuestionView; legs: QuestionView[]; d: GameQuestions; picked: Record<string, unknown>; cast: Map<string, QuestionFace>; onSave: (v: unknown) => Promise<unknown> }) {
+  const t = q.ticket!;
+  const most = Math.floor((withRoom(q, d.questions, { ...picked, [q.id]: null }, d, true).stakeMost ?? 0) / 5) * 5;
+  const [stake, setStake] = useState(Math.min(20, most));
+  const pays = t.pays[legs.length - t.min] ?? 0;
+  return (
+    <div data-ticket-sheet>
+      <ul>
+        {legs.map((x) => (
+          <li key={x.id} className="type-row flex min-h-12 items-center border-t border-border first:border-t-0">
+            {betWords(x, picked[x.id], cast)}
+          </li>
+        ))}
+      </ul>
+      <StakeChips options={[...new Set([10, 20, most].filter((n) => n > 0))].sort((a, b) => a - b)} stake={stake} onStake={setStake} />
+      <p data-ticket-outcome className="type-row mt-3">
+        {n0(stake)} · wins {n0(stake * pays)} if all {legs.length} hit
+      </p>
+      <Btn tone="must" wide className="mt-3" disabled={!stake || stake > most} data-ticket-place action={() => onSave({ legs: legs.map((x) => x.id), stake })} busyLabel="Placing…">
+        Place it
+      </Btn>
+    </div>
+  );
+}
+
+// ---------- lane 5, part 6: a ranking (l5-shape.md C31) ----------
+
+/** A game whose one open question is a ranking by confidence (Sure Thing): that question, else null. */
+/** A yes/no's ask, short ("Is an idol found?" "Idol found?"). */
+const shortAsk = (ask: string) => {
+  const s = ask.replace(/^(is|are|will|does|do|did)\s+(an?\s+|the\s+)?/i, "");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/**
+ * A game of questions' door in the watch along (lane 5, C35): its own card, never the ladder or an "Early" stamp, 40 words at most.
+ * A sheet (W8): a row a question, your answer wearing its mark, everyone's after the lock as 20 px faces, its verdict once it's in;
+ * season calls (W9) as My calls has them; a bank (W12): your bets tonight, each with what it wins; a ranking (W13): your top three.
+ * While it's open and nothing of yours is in, the move. `gone`: who's gone home as far as you are (the watch along's), for the calls.
+ */
+export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: number }; gone: { name: string; episode: number }[] }) {
+  const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
+  const d = r.data;
+  if (!d)
+    return r.isError ? (
+      <p className="type-small text-muted-foreground">
+        Couldn&apos;t load ·{" "}
+        <button type="button" className="font-bold text-foreground underline" onClick={() => r.refetch()}>
+          Try again
+        </button>
+      </p>
+    ) : (
+      <span aria-hidden className="block h-24" />
+    );
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  const ep = `Ep ${target.episode}`;
+  const tonight = d.questions.filter((q) => q.episode === target.episode && !q.ticket);
+  const open = (q: QuestionView) => q.status === "open";
+  // Quiet in the door: the watch along's one yellow is Score it, and the row over the door already offers the move with its dot.
+  const move = (words: string) => (
+    <Btn wide className="mt-2" onClick={() => openSheet({ ...target, episode: null })}>
+      {words}
+    </Btn>
+  );
+  // Season calls (W9): My calls' rows, where each stands as far as you are.
+  const once = d.questions.filter((q) => q.asked === "once");
+  if (!tonight.length && once.length) {
+    const out = new Map(gone.map((g) => [g.name, g.episode]));
+    const cc: CallCast[] = d.cast.map((c) => ({ id: c.id, name: c.name, photo: c.photo, left: out.has(c.name), out: out.get(c.name) ?? null, place: null }));
+    if (once.every((q) => mineOf(q) == null)) return <div data-sheet-door="calls"><b className="type-head block">{target.game}</b>{once.some(open) ? move(`Make your ${once.length} season ${once.length === 1 ? "call" : "calls"}`) : <p className="type-small mt-1 text-muted-foreground">No calls from you</p>}</div>;
+    return (
+      <div data-sheet-door="calls">
+        <SeasonCalls d={d} cast={cc} />
+      </div>
+    );
+  }
+  // A bank (W12): your bets tonight, each with what it wins.
+  if (d.bank) {
+    const bets = tonight.filter((q) => q.wager != null && isIn(mineOf(q)));
+    return (
+      <div data-sheet-door="bets">
+        <b className="type-head block">Your bets for {ep}</b>
+        {bets.length ? (
+          <ul className="mt-1">
+            {bets.map((q) => {
+              const v = mineOf(q);
+              const me = q.people.find((p) => p.you);
+              const settled = q.verdict && q.verdict.state !== "waiting";
+              return (
+                <li key={q.id} data-door-bet={q.id} className="flex items-baseline gap-2 border-t border-border py-2 first:border-t-0">
+                  <span className={`type-row min-w-0 flex-1 ${me?.right === false ? "text-muted-foreground" : ""}`}>{betWords(q, v, cast)}</span>
+                  <span className={`type-num flex-none text-num-row ${settled && me?.right ? "text-good" : settled ? "text-muted-foreground" : ""}`}>
+                    {settled ? (me?.right ? `+${n0(me.earned)}` : q.verdict?.state === "off" ? "back" : `−${n0(stakeIn(v))}`) : `${n0(stakeIn(v))} · wins ${n0(betWin(q, v))}`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : tonight.some(open) ? (
+          move("Place your bets")
+        ) : (
+          <p className="type-small mt-1 text-muted-foreground">No bets for {ep}</p>
+        )}
+      </div>
+    );
+  }
+  // A ranking (W13): your top three, the boot ringed once it's in.
+  const ranking = tonight.find((q) => q.answer === "confidence");
+  if (ranking) {
+    const order = idList(mineOf(ranking));
+    return (
+      <div data-sheet-door="ranking">
+        <b className="type-head block">Your ranking for {ep}</b>
+        {order.length ? (
+          <div className="mt-2 flex items-start gap-3">
+            {order.slice(0, 3).map((id, i) => {
+              const c = cast.get(id);
+              return c ? (
+                <span key={id} className="grid w-[60px] justify-items-center gap-0.5">
+                  <Face src={c.photo} name={c.name} className="size-10 rounded-[2px] text-detail" />
+                  <small className="max-w-full truncate text-detail font-semibold">{first(c.name)}</small>
+                  <small className="text-badge text-muted-foreground">{ordinal(i + 1)}</small>
+                </span>
+              ) : null;
+            })}
+            {order.length > 3 && <small className="type-small self-center text-muted-foreground">and {order.length - 3} more</small>}
+          </div>
+        ) : open(ranking) ? (
+          move("Rank who goes home")
+        ) : (
+          <p className="type-small mt-1 text-muted-foreground">No ranking for {ep}</p>
+        )}
+        {ranking.verdict?.state === "known" && <MarkedAnswer q={ranking} cast={cast} size={28} />}
+      </div>
+    );
+  }
+  // A sheet (W8): a row a question.
+  if (!tonight.some((q) => isIn(mineOf(q))))
+    return (
+      <div data-sheet-door="answers">
+        <b className="type-head block">Your answers for {ep}</b>
+        {tonight.some(open) ? move(`Answer ${tonight.filter(open).length} ${tonight.filter(open).length === 1 ? "question" : "questions"}`) : <p className="type-small mt-1 text-muted-foreground">No answers from you</p>}
+      </div>
+    );
+  return (
+    <div data-sheet-door="answers">
+      <b className="type-head block">Your answers for {ep}</b>
+      <ul className="mt-1">
+        {tonight.map((q) => {
+          const others = q.status === "closed" ? q.people.filter((p) => !p.you) : [];
+          const known = q.verdict && q.verdict.state !== "waiting";
+          return (
+            <li key={q.id} data-door-question={q.id} className="border-t border-border py-2 first:border-t-0">
+              <div className="flex items-center gap-2.5">
+                <MarkedAnswer q={q} cast={cast} size={28} />
+                <span className="min-w-0 flex-1">
+                  <b className="type-row block truncate">{q.answer === "yesNo" ? shortAsk(q.ask) : q.ask}</b>
+                  {known && <small className="type-small block truncate text-muted-foreground">{verdictLine(q, d, cast)}</small>}
+                </span>
+              </div>
+              {others.length > 0 && (
+                <span className="mt-1.5 flex items-center gap-1 pl-[38px]" aria-label={`Everyone: ${others.map((p) => `${first(p.name)} ${answerWords(q, p.answer, cast)}`).join(", ")}`}>
+                  {others.map((p) => (
+                    <span key={p.playerId} className={`relative ${p.right === false ? "opacity-55" : ""}`}>
+                      <Avatar id={p.playerId} name={p.name} size={20} />
+                    </span>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Tonight's card's picture for a game of questions (lane 5, C36), the episode's sheet as you've seen it: a sheet's answers wearing
+ * their marks (four at most); a bank's settled bets ("Carter +100", "No idol +50", "and 2 more"); a ranking's boot as you ranked them;
+ * season calls, your winner and final three (one out dimmed). `out`: who's gone home as far as you've seen. Nothing while it loads.
+ */
+export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: string; leagueId: string; episode: number; out: Set<string> }) {
+  const r = useGameQuestions(seasonId, leagueId, episode);
+  const d = r.data;
+  if (!d) return <span aria-hidden className="block h-11" />;
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  const tonight = d.questions.filter((q) => q.episode === episode && !q.ticket && isIn(mineOf(q)));
+  const quiet = (s: string) => <small className="type-small text-muted-foreground">{s}</small>;
+  if (d.bank) {
+    const won = d.questions.filter((q) => q.episode === episode && isIn(mineOf(q)) && q.verdict && q.verdict.state !== "waiting");
+    if (!won.length) return quiet(tonight.length ? `${tonight.length} ${tonight.length === 1 ? "bet" : "bets"} waiting on Ep ${episode}` : `No bets on Ep ${episode}`);
+    const said = (q: QuestionView) => {
+      const me = q.people.find((p) => p.you);
+      const v = mineOf(q);
+      const a = (v as { answer?: unknown } | null)?.answer;
+      const who = q.ticket ? "Ticket" : q.answer === "yesNo" ? `${a === "yes" ? "" : "No "}${shortAsk(q.ask).replace(/\?$/, "").replace(/ found$/i, "").toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()) : idsOf(a).map((id) => first(cast.get(id)?.name ?? "")).join(" or ");
+      const net = q.verdict?.state === "off" ? 0 : me?.right ? (me.earned ?? 0) : -stakeIn(v);
+      return { key: q.id, who, net };
+    };
+    const rows = won.map(said);
+    return (
+      <span data-sheet-night="bets" className="flex min-w-0 items-center gap-3 overflow-hidden">
+        {rows.slice(0, 3).map((x) => (
+          <span key={x.key} className="flex flex-none items-baseline gap-1">
+            <b className="text-detail font-semibold">{x.who}</b>
+            <b className={`type-num text-num-row font-normal ${x.net > 0 ? "text-good" : "text-muted-foreground"}`}>{x.net > 0 ? `+${n0(x.net)}` : x.net < 0 ? `−${n0(-x.net)}` : "back"}</b>
+          </span>
+        ))}
+        {rows.length > 3 && <small className="type-small flex-none text-muted-foreground">and {rows.length - 3} more</small>}
+      </span>
+    );
+  }
+  const once = d.questions.filter((q) => q.asked === "once" && isIn(mineOf(q)) && q.answer === "person");
+  if (!tonight.length && once.length) {
+    const ids = [...new Set(once.flatMap((q) => idList(mineOf(q))))];
+    return (
+      <span data-sheet-night="calls" className="flex items-center gap-2">
+        {ids.slice(0, 4).map((id) => {
+          const c = cast.get(id);
+          const gone = !!c && out.has(c.name);
+          return c ? (
+            <span key={id} className="flex items-center gap-1.5">
+              <Face src={c.photo} name={c.name} out={gone} className={`size-7 rounded-[2px] text-detail ${gone ? "opacity-45" : ""}`} />
+              <span className="flex flex-col leading-tight">
+                <b className={`text-detail font-semibold ${gone ? "text-muted-foreground" : ""}`}>{first(c.name)}</b>
+                <small className="text-badge text-muted-foreground">{gone ? "Out" : "Still in"}</small>
+              </span>
+            </span>
+          ) : null;
+        })}
+      </span>
+    );
+  }
+  if (!tonight.length) return quiet(`No answers on Ep ${episode}`);
+  return (
+    <span data-sheet-night="answers" className="flex items-center gap-2.5">
+      {tonight.slice(0, 4).map((q) => (
+        <MarkedAnswer key={q.id} q={q} cast={cast} size={28} />
+      ))}
+    </span>
+  );
+}
+
+export function rankingOf(d: GameQuestions | null | undefined): QuestionView | null {
+  const live = (d?.questions ?? []).filter((q) => q.status !== "closed");
+  return live.length === 1 && live[0].answer === "confidence" ? live[0] : null;
+}
+
+/** The likely order (the main session's choice 2): the faces by the number that leads the question over the season so far (who's in
+ *  danger for who goes home: the server's lead.ts), most first; empty until a stat says anything. */
+function useLikelyOrder(q: QuestionView | null): string[] {
+  const s = useSeasonStats(q?.seasonId ?? "", null, null, !!q?.seasonId && !!q?.lead);
+  const d = s.data;
+  if (!q?.lead || !d?.through || !d.table.rows.length) return [];
+  const faces = q.faces ?? [];
+  const rows = new Map(d.table.rows.map((r) => [r.name.toLowerCase(), r]));
+  const order = sortRows(
+    faces.map((f) => rows.get(f.name.toLowerCase()) ?? { id: f.id, name: f.name, short: first(f.name), photo: f.photo, tag: null, sub: null, team: null, games: 0, stats: {} }),
+    null,
+    q.lead
+  ).map((x) => x.row.name.toLowerCase());
+  const at = new Map(order.map((n, i) => [n, i]));
+  return [...faces].sort((a, b) => (at.get(a.name.toLowerCase()) ?? 999) - (at.get(b.name.toLowerCase()) ?? 999)).map((f) => f.id);
+}
+
+/**
+ * My ranking (C31): the rule as the head, once ("Rank who goes home · surest first") with the lock; what each place pays before a tap;
+ * the count ranked; the faces (C15's control) filled with the likely order where the season gives one, yours to change, nothing saved
+ * until you save (the main session's choice 2). Save toasts with Undo.
+ */
+export function RankingRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
+  const after = useAfterAnswers();
+  const q = rankingOf(d)!;
+  const likely = useLikelyOrder(q);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const mine = idsOf(q.mine);
+  const value = draft ?? (mine.length ? mine : likely);
+  const prefilled = !draft && !mine.length && likely.length > 0;
+  const faces = q.faces ?? [];
+  const top = typeof q.pick === "number" && q.pick > 0 ? q.pick : faces.length;
+  const pts = q.points ?? 1;
+  const open = q.status === "open";
+  const save = async (v: string[] | null, undo = true) => {
+    const prev = mine;
+    try {
+      after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: v && v.length ? v : null }), target.seasonId, null);
+      setDraft(null);
+      if (!undo) return toast("Undone");
+      toast(v && v.length ? `Ranking saved · ${first(faces.find((f) => f.id === v[0])?.name ?? "")} your surest` : "Ranking taken back", { undo: () => void save(prev.length ? prev : null, false) });
+    } catch (e) {
+      const why = (e as Error).message || "";
+      toast.quiet(/locked|started/i.test(why) ? why : "Not saved · Try again");
+    }
+  };
+  return (
+    <div data-ranking-rows={target.leagueId} data-prefilled={prefilled ? "yes" : "no"}>
+      <b className="type-head block">
+        {open && !mine.length && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
+        Rank who goes home · surest first
+      </b>
+      <p className="mt-1 flex items-center gap-2">
+        <span className="type-small text-muted-foreground">{open ? (mine.length ? `${value.length} of ${faces.length} ranked` : "Filled in · not saved yet") : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
+        {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
+      </p>
+      <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">
+        {[0, 1, 2].filter((i) => top - i > 0).map((i) => `${ordinal(i + 1)} · ${(top - i) * pts} ${(top - i) * pts === 1 ? "point" : "points"}`).join(" · ")} … if they go home
+      </small>
+      {open && (
+        <div className="mt-3">
+          {prefilled && <small data-ranking-filled className="type-small mb-2 block text-muted-foreground">Filled in from the season so far · yours to change</small>}
+          <Answer q={q} value={value} plain others={d.questions} onPlayer={onPlayer} onValue={(v) => setDraft(idsOf(v))} />
+          <div className="mt-3 flex items-center gap-3">
+            {value.length > 0 && (
+              <button type="button" data-ranking-clear onClick={() => setDraft([])} className="nd-press min-h-11 flex-none px-1 text-detail font-semibold text-muted-foreground">
+                Start blank
+              </button>
+            )}
+            <Btn tone="must" className="flex-1" disabled={!value.length || same(value, mine)} data-ranking-save action={() => save(value)} busyLabel="Saving…">
+              Save my ranking
+            </Btn>
+          </div>
+        </div>
+      )}
+      {last}
+    </div>
+  );
+}
+
+const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+
+/** A question's picker (lane 5, C4): the question, its payoff, then the faces (the cast's order, nothing under them, Stats a tap
+ *  away). One person, one group or one choice saves on the tap and closes; anything with more to it (several names, a number) saves
+ *  with its button. */
+function PickerSheet({ q, value, others, onPlayer, onClose, onSave }: { q: QuestionView | null; value: unknown; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (v: unknown) => void }) {
+  const [draft, setDraft] = useState<{ id: string; v: unknown } | null>(null);
+  const v = q && draft?.id === q.id ? draft.v : value;
+  const tapped = q ? oneTap(q) : false;
+  const close = () => {
+    setDraft(null);
+    onClose();
+  };
+  return (
+    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q ? payoffWords(q) : undefined}>
+      {q && (
+        <div data-picker-sheet={q.id}>
+          <Answer
+            q={q}
+            value={v}
+            plain
+            others={others}
+            onPlayer={onPlayer}
+            onValue={(nv) => {
+              if (tapped) {
+                onSave(nv);
+                close();
+              } else setDraft({ id: q.id, v: nv });
+            }}
+          />
+          {!tapped && (
+            <Btn tone="must" wide className="mt-4" disabled={same(v, value)} data-picker-save onClick={() => (onSave(isIn(v) ? v : null), close())}>
+              Save
+            </Btn>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
