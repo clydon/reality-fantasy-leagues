@@ -533,14 +533,14 @@ async function feedFor(
     ),
     // Planned nights (step 11 part 3): never a title, only when and who's in.
     plansLately(couchId),
-    // BINGO called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen or have a card on,
-    // by someone who shares their games on it. The words say nothing of what happened; their card is spoiler-guarded.
+    // A line called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen (lane 5, C24: held until
+    // then, a card of your own no exception), by someone who shares their games on it. Their card is spoiler-guarded.
     pool.query(
       `SELECT c.user_id, c.season_id, c.episode, (SELECT min((x->>'at')::timestamptz) FROM jsonb_array_elements(c.called_lines) x) AS at
          FROM bingo_cards c
         WHERE c.user_id = ANY($1::text[]) AND c.user_id <> $2 AND jsonb_array_length(c.called_lines) > 0 AND ${sharesSql("play", "c.user_id", "c.season_id")}
           AND EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = $2 AND f.season_id = c.season_id AND f.following
-                        AND (f.seen_through >= c.episode OR EXISTS (SELECT 1 FROM bingo_cards m WHERE m.user_id = $2 AND m.season_id = c.season_id AND m.episode = c.episode)))`,
+                        AND f.seen_through >= c.episode)`,
       [people.map((p) => p.userId), user.id]
     ),
   ]);

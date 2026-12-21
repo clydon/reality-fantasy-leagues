@@ -172,7 +172,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     try {
       after(await bingoApi.call(target.seasonId, target.couchId, b.episode, line), target.couchId);
       cheer(LINES[line]);
-      toast(target.couchId && !target.solo && !b.alone ? "BINGO called · the couch has been told" : "BINGO called");
+      toast(`Called · ${lineWord(b.called.length + 1)}${target.couchId && !target.solo && !b.alone ? " · the couch hears once they've seen it" : ""}`);
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -222,7 +222,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
         {banner > 0 && (
           <div key={banner} className="nd-banner pointer-events-none absolute inset-0 grid place-items-center" data-bingo-banner aria-live="polite">
             <span className="type-caption bg-chyron py-2 pl-4 pr-9 text-[52px] leading-none text-chyron-foreground shadow-[0_10px_30px_rgba(0,0,0,.5)] [clip-path:polygon(0_0,100%_0,calc(100%_-_22px)_100%,0_100%)]">
-              Bingo!
+              A line!
             </span>
           </div>
         )}
@@ -343,9 +343,113 @@ function CallPanel({ b, line, busy, onCall, onUndo }: { b: EpisodeBingo; line: n
           Undo
         </Btn>
         <Btn tone="must" className="flex-1" onClick={onCall} disabled={busy} data-bingo-callit>
-          {busy ? "Calling…" : "Call BINGO"}
+          {busy ? "Calling…" : "Call bingo"}
         </Btn>
       </div>
+    </div>
+  );
+}
+
+// ---------- lane 5, part 5: a game of bingo cards on its page (l5-shape.md C22, C23) ----------
+
+/** A card's squares as a 3 by 3 mini (C22, C23): cells only, a tick the lifted fill, a square in a line that counts Win Green. */
+export function CardMini({ squares, ticked, counted = [], cell = 10, gap = 2 }: { squares: { key: string }[]; ticked: readonly number[]; counted?: readonly number[]; cell?: number; gap?: number }) {
+  const on = new Set(ticked);
+  const won = new Set(counted);
+  return (
+    <span aria-hidden data-card-mini={ticked.length} className="grid flex-none grid-cols-3" style={{ gap, width: cell * 3 + gap * 2 }}>
+      {squares.slice(0, 9).map((s, i) => (
+        <i key={i} className={`block rounded-[1px] ${won.has(i) ? "bg-good" : on.has(i) || s.key === "free" ? "bg-foreground/70" : "shadow-[inset_0_0_0_1px_var(--edge)]"}`} style={{ width: cell, height: cell }} />
+      ))}
+    </span>
+  );
+}
+
+/** The fewest squares still to tick to make a line (0: you have one). */
+export function squaresToLine(squares: { key: string }[], ticked: readonly number[]): number {
+  const on = new Set(ticked);
+  return Math.min(...LINES.map((l) => l.filter((i) => !on.has(i) && squares[i]?.key !== "free").length));
+}
+
+/** The squares of a card's lines that count: its called lines (a bank's card), else every full line. */
+const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "called">) =>
+  (b.calls ? b.called.map((c) => c.line) : fullLines(b.squares, new Set(b.ticked))).flatMap((l) => [...LINES[l]]);
+
+/**
+ * My card (C23): the next episode's card drawn read-only (it's ticked on the watch along: bingo lives there), when it plays said
+ * once, then `last` (the last episode's line). No explaining sentence.
+ */
+export function MyCard({ target, last }: { target: BingoTarget; last?: React.ReactNode }) {
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
+  const b = q.data;
+  if (q.isPending)
+    return (
+      <div aria-busy className="grid gap-2">
+        <div className="h-6 w-2/3 rounded-[2px] bg-secondary" />
+        <div className="aspect-[3/2] rounded-[2px] bg-secondary/60" />
+      </div>
+    );
+  return (
+    <div data-my-card={target.episode}>
+      <b className="type-head block">Ep {target.episode} · your card</b>
+      <small className="type-small block text-muted-foreground">{b?.status === "open" ? "On now · tick it on the watch along" : `Plays on the watch along${b?.airAt ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
+      {b && b.squares.length > 0 ? (
+        <div className="mt-2.5 grid grid-cols-3 gap-1" role="group" aria-label={`Your Episode ${b.episode} card`} data-bingo-card>
+          {b.squares.map((sq, i) => (
+            <Square key={i} i={i} label={sq.label} free={sq.key === "free"} on={b.ticked.includes(i)} called={false} truth={null} seen={false} pop={false} live={false} mates={[]} onTap={() => {}} />
+          ))}
+        </div>
+      ) : (
+        <p className="type-small mt-2 text-muted-foreground">Its squares are written before it airs</p>
+      )}
+      {last}
+    </div>
+  );
+}
+
+/** The last episode's card under My card (C23): "Ep 5: no line · 3 squares" with its mini; a row that opens Cards at it. */
+export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen: () => void }) {
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
+  const b = q.data;
+  if (!b || !b.truth || !b.squares.length) return null;
+  const n = b.lines.standing;
+  return (
+    <button type="button" data-card-result-line={b.episode} onClick={onOpen} className="nd-press mt-3 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
+      <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={14} />
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{`Ep ${b.episode}: ${n ? lineWord(n) : "no line"} · ${b.ticked.length} ${b.ticked.length === 1 ? "square" : "squares"}`}</b>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** One person's card on Cards (C23): their mini, lines drawn, their face and name under; a tap opens the card. */
+function PersonCard({ target, userId, name, you, onOpen }: { target: BingoTarget; userId: string; name: string; you: boolean; onOpen: () => void }) {
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode, true, you ? null : userId);
+  const b = q.data;
+  const lines = b?.lines.standing ?? 0;
+  return (
+    <button type="button" data-bingo-person={name} onClick={onOpen} className="nd-press grid justify-items-center gap-1 text-center">
+      {b && b.squares.length ? <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={22} gap={4} /> : <span aria-hidden className="block size-[74px] rounded-[2px] bg-secondary/60" />}
+      <span className="flex max-w-full items-center gap-1">
+        <Avatar id={userId} name={name} size={20} />
+        <small className="truncate text-detail font-semibold">{you ? "You" : name}</small>
+      </span>
+      <small className="type-small text-muted-foreground">{b && !b.squares.length ? "No card" : lines ? lineWord(lines) : "No line"}</small>
+    </button>
+  );
+}
+
+/** The watch along's door for a game of bingo cards (lane 5, C21): the card itself, ticked where you watch (bingo lives there). */
+export function BingoDoor({ target }: { target: BingoTarget }) {
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
+  const b = q.data;
+  if (q.isPending) return <div aria-busy className="aspect-[3/2] w-full rounded-[4px] bg-secondary" />;
+  if (!b || b.status === "none" || !b.squares.length) return <p className="type-row text-muted-foreground">No card for Ep {target.episode} yet</p>;
+  return (
+    <div data-bingo-door={b.episode}>
+      <Card key={b.episode} target={target} b={b} />
     </div>
   );
 }
@@ -422,10 +526,11 @@ function Square({
 }) {
   const missed = seen && !free && !on && truth === "yes";
   const wrong = seen && on && truth === "no";
+  // Lane 5, C21: three states by fill alone, never a white block or a second yellow: a tick (and the free square) the `chosen` lift.
   const tone = free
-    ? "bg-foreground text-background"
+    ? "chosen text-muted-foreground"
     : on && !wrong
-      ? "bg-chyron text-chyron-foreground"
+      ? "chosen text-foreground"
       : wrong
         ? "bg-secondary text-muted-foreground line-through"
         : "bg-secondary text-foreground";
@@ -776,7 +881,7 @@ export function BingoResults({ target }: { target: BingoTarget }) {
  * you ticked, what happened) with your lines, then everyone else's night, a row each opening their card. Before you've seen the
  * episode: only what to catch up on (the route sends no truth).
  */
-export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarget; nameOf?: (userId: string, name: string) => string }) {
+export function BingoNight({ target, nameOf = (_, n) => n, cards = false }: { target: BingoTarget; nameOf?: (userId: string, name: string) => string; cards?: boolean }) {
   const me = useMe().id;
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
@@ -786,6 +891,21 @@ export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarg
   const first = firstWords(b, me);
   const others = b.people.filter((p) => p.userId !== me);
   const top = Math.max(b.lines.standing, ...others.map((p) => p.lines));
+  // Cards (lane 5, C23): everyone's card as a mini, four across, lines drawn, a name under each; the first line said under them.
+  if (cards)
+    return (
+      <div data-bingo-night="seen" data-bingo-cards>
+        <div className="grid grid-cols-4 gap-x-2.5 gap-y-3">
+          {b.squares.length > 0 && <PersonCard target={target} userId={me} name="You" you onOpen={() => openBingo(target)} />}
+          {[...others].sort((x, y) => y.lines - x.lines || y.ticked - x.ticked).map((p) => (
+            <PersonCard key={p.userId} target={target} userId={p.userId} name={nameOf(p.userId, p.name)} you={false} onOpen={() => target.couchId && openBingo({ ...target, of: { userId: p.userId, name: nameOf(p.userId, p.name) } })} />
+          ))}
+        </div>
+        <small data-bingo-first className="type-small mt-3 block text-muted-foreground">
+          {b.first ? `First line: ${b.first.userId === me ? "you" : nameOf(b.first.userId, b.first.name)}` : top ? "Lines, but nobody's first stands" : "Nobody got a line"}
+        </small>
+      </div>
+    );
   const inCalled = new Set(b.called.flatMap((c) => LINES[c.line]));
   return (
     <div data-bingo-night="seen">

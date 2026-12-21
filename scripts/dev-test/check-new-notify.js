@@ -471,13 +471,9 @@ async function person(pool, who, role = null) {
     check(push.received.length === 0, "a line made tells nobody: calling it does (docs/PLAN-bingo-bank.md step 3)");
     r = await as.jordan.call("POST", `/api/seasons/${sid}/bingo/6${q}`, { call: 1 });
     check(r.status === 200 && r.body.lines?.standing === 1, "jordan calls BINGO: his line counts (alex says, jordan ticks)", JSON.stringify(r.body.lines));
-    await expect((rs) => rs.some((x) => x.who === "alex"));
-    await wait(1500);
-    check(
-      got("alex").length === 1 && got("alex")[0].title === "zt_nd_jordan called BINGO" && got("alex")[0].body === "ZT Survivor 51 · Episode 6 · Look at their card",
-      "alex (playing that episode on the couch): zt_nd_jordan called BINGO · Look at their card",
-      JSON.stringify(got("alex"))
-    );
+    await wait(4000);
+    // Lane 5, C24: held until you've seen the episode, a card of your own no exception (alex is playing Episode 6, not past it).
+    check(got("alex").length === 0, "alex (playing that episode, not seen it): nothing yet, the line is held until he's seen it", JSON.stringify(got("alex")));
     check(got("jordan").length === 0, "jordan isn't told of his own call", JSON.stringify(got("jordan")));
     check(got("sam").length === 0 && got("riley").length === 0, "sam and riley have no card on it (and haven't seen it): nothing");
     push.clear();

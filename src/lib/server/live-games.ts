@@ -12,6 +12,8 @@ import { colourInName } from "@/lib/game/group-colour.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { pool } from "./db";
 import { stageWalk } from "./answer-points";
+import { leagueBingo } from "./bingo";
+import { leagueCalls } from "./calls";
 import { groupColors } from "./desk-cast";
 import { groupsAt, scoreBook } from "./live-results";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -58,7 +60,11 @@ export type LiveGamePicture =
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
      *  streak; `second` is the night's second pick. */ scored?: boolean; /** Co-op (lane 4, A27): tonight's answers (`castaway`: the answer,
-     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] };
+     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] }
+  /** Lane 5 (C20, C21): a game scored by the show's calls, or by bingo cards: tonight's calls or card are the calls' and the card's
+   *  own reads (the client's, at your moment), so the picture only names which. */
+  | { kind: "calls"; episode: number }
+  | { kind: "card"; episode: number };
 
 export interface LiveGame {
   leagueId: string;
@@ -230,7 +236,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
 }
 
 /** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer). */
-function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null): Pick<LiveGame, "lead" | "life"> {
+function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null, byCalls = false): Pick<LiveGame, "lead" | "life"> {
   const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
   const leadId = leadOf(page);
   const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
@@ -257,7 +263,7 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { l
     cut,
     seats: season.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null })),
     raceTo: page.facts.raceTo,
-    unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points",
+    unit: page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
     match,
     live,
     coop,
@@ -327,17 +333,34 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   );
   const answersOf = (id: string) => answerRows.filter((a) => a.league_id === id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
   const postMerge = !!merged[0]?.post_merge;
+  // Lane 5 (C17, C20): a game scored by the show's calls or by bingo lines ranks by them (they're outside its state), as its page does
+  // (season-games.ts readViewWithCalls): through the episode before this one, never tonight's.
+  const outside = new Map(
+    await Promise.all(
+      leagues.map(async (l) => {
+        const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
+        const pieces = StateLogic.piecesOf(st);
+        const calls = pieces.hasCalls && !StateLogic.pickEmCallsOn(st);
+        if (!pieces.hasBingo && !calls) return [l.id, null] as const;
+        const o = { state: st, couchId, seasonId, playerId: l.player_id, userId, mark: n - 1, userOf: userOf(l.id) };
+        const read = await (pieces.hasBingo ? leagueBingo(o) : leagueCalls(o)).catch(() => null);
+        return [l.id, read ? { read, kind: pieces.hasBingo ? ("card" as const) : ("calls" as const) } : null] as const;
+      })
+    )
+  );
   const yours: Record<string, number> = {};
   const moved: Record<string, Record<string, number>> = {};
   const games = leagues.map((l, i): LiveGame => {
     const state = StateLogic.StageLogic.withWalk(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), walks.get(l.id) ?? null);
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
-    const view = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
+    const out = outside.get(l.id) ?? null;
+    const seenView = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
+    const view = out?.read.lines ? StateLogic.AnswerLogic.withLines(seenView, out.read.lines) : seenView;
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
     const ranked = (draft: LeagueState): { rows: TableRow[]; season: TableRow[]; picture: LiveGamePicture | null } => {
       const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), StateLogic.AnswerLogic.facts(draft)).points : null;
-      const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : undefined);
+      const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : out?.read.right);
       const picture = pictureOf(draft, n, t);
       return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, season: t, picture };
     };
@@ -363,8 +386,10 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
             return { playerId: r.playerId, castaway: said?.name ?? null, streak: 0, out: false };
           }),
         }
-      : shaped;
-    const { lead, life } = leadOfLive(drafted, season, n, coop ? { lives: coop.lives, result: coop.result } : null);
+      : out
+        ? { kind: out.kind, episode: n }
+        : shaped;
+    const { lead, life } = leadOfLive(drafted, season, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls");
     const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
     // as the draft with it less the draft without it.
@@ -385,7 +410,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       leagueId: l.id,
       name: l.name,
       call: callee ? { name: callee.name, out: callee.status !== "active" } : null,
-      measure: picture?.kind === "lineup" ? "tonight" : measureOf(view),
+      measure: picture?.kind === "lineup" ? "tonight" : out ? (out.kind === "card" ? "lines" : "right") : measureOf(view),
       picture,
       rows: rows.map(rowOf),
       lead,

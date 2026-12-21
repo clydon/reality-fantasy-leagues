@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, CircleQuestionMark, X } from "lucide-react";
 import { airTime } from "../clock";
 import { callsApi, useAfterCalls, useEpisodeCalls, type CallOption, type CallQuestion, type EpisodeCalls, type Verdict } from "../data";
@@ -315,6 +315,243 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
                   })}
               </div>
             )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- a game scored by the calls: its own tab (lane 5, part 5) ----------
+
+/** A call's own words in a row: the moment ("Learned of an idol or advantage privately") or the question ("Who goes home?"). */
+export const callAsk = (q: CallQuestion) => q.what ?? q.lead;
+/** A call's answer in words: the castaway's first name, or Yes / No. */
+export const callAnswer = (q: CallQuestion, key: string | undefined) => (q.kind === "cast" ? first(optionLabel(q, key) ?? "") : (optionLabel(q, key) ?? ""));
+
+/**
+ * My calls (lane 5, C18): the head ("Ep 6 · make 2 calls", the due dot while one is blank, the page's one yellow, no button: a tap
+ * saves), a pip a call and when they lock, then a row a call: Who goes home? opens its faces (a tap saves and closes), a moment is
+ * answered in its row (Yes or No, yours the `chosen` lift). Every save says what it saved, with Undo. `last` follows the rows (C6).
+ */
+export function CallRows({ target, last }: { target: CallTarget; last?: ReactNode }) {
+  const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
+  const after = useAfterCalls();
+  const [over, setOver] = useState<Record<string, string | null>>({});
+  const [picking, setPicking] = useState<string | null>(null);
+  const d = c.data;
+  if (c.isPending)
+    return (
+      <div aria-busy className="grid gap-1.5">
+        <div className="h-6 w-2/3 rounded-[2px] bg-secondary" />
+        {[0, 1].map((i) => (
+          <div key={i} className="h-14 rounded-[2px] bg-secondary/60" />
+        ))}
+      </div>
+    );
+  if (!d) return <p className="type-row text-muted-foreground">Couldn&apos;t load your calls · Try again</p>;
+  const ep = `Ep ${d.episode}`;
+  const valueOf = (q: CallQuestion) => (q.key in over ? over[q.key] : (d.mine[q.key] ?? null));
+  const made = d.questions.filter((q) => valueOf(q)).length;
+  const open = d.status === "open";
+  const until = d.paced ? "until you've seen it" : d.airAt ? airTime(Date.parse(d.airAt)) : "";
+  const save = async (q: CallQuestion, v: string | null, undo = true) => {
+    const prev = valueOf(q);
+    setOver((x) => ({ ...x, [q.key]: v }));
+    try {
+      after(await callsApi.call(target.seasonId, target.couchId, d.episode, { [q.key]: v }), target.couchId);
+      setOver((x) => {
+        const y = { ...x };
+        delete y[q.key];
+        return y;
+      });
+      if (!undo) return toast("Undone");
+      toast(v ? `${callAnswer(q, v)} · your call for ${ep}` : `Call taken back · ${callAsk(q)}`, { undo: () => void save(q, prev, false) });
+    } catch (e) {
+      setOver((x) => ({ ...x, [q.key]: prev }));
+      const why = (e as Error).message || "";
+      toast.quiet(/locked|started|closed|aired/i.test(why) ? why : "Not saved · Try again");
+    }
+  };
+  const picked = picking ? (d.questions.find((q) => q.key === picking) ?? null) : null;
+  return (
+    <div data-call-rows={d.episode} data-call-status={d.status}>
+      <b className="type-head block">
+        {open && made < d.questions.length && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
+        {d.status === "behind" ? `${ep} · see Ep ${d.catchUp} first` : open ? `${ep} · make ${d.questions.length === 1 ? "1 call" : `${d.questions.length} calls`}` : `${ep} · your calls`}
+      </b>
+      {open && d.questions.length > 0 && (
+        <p data-call-pips={`${made}/${d.questions.length}`} className="mt-1.5 flex items-center gap-2">
+          <span aria-hidden className="flex gap-1">
+            {d.questions.map((q) => (
+              <i key={q.key} className={`size-2 rounded-full ${valueOf(q) ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`} />
+            ))}
+          </span>
+          <span className="type-small text-muted-foreground">{made === d.questions.length ? `All ${made} made` : `${made} of ${d.questions.length} made`}</span>
+          {until && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{d.paced ? `open ${until}` : `locks ${until}`}</span>}
+        </p>
+      )}
+      {d.status === "closed" && <p className="type-small mt-1 text-muted-foreground">{Object.keys(d.mine).length ? "Locked · see how they did once you've seen it" : "Locked when it started · no calls from you"}</p>}
+      {d.status !== "behind" && (
+        <ul className="mt-2">
+          {d.questions.map((q) => {
+            const v = valueOf(q) ?? undefined;
+            const face = q.kind === "cast" && v ? (q.options.find((o) => o.key === v) ?? null) : null;
+            const ask = (
+              <span className="min-w-0 flex-1">
+                <b className="type-row block">{callAsk(q)}</b>
+                <small className="type-small block text-muted-foreground">{q.what ? `${q.lead} · 1 right call` : "1 right call"}</small>
+              </span>
+            );
+            if (q.kind !== "cast")
+              return (
+                <li key={q.key} data-call-row-q={q.key} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
+                  {ask}
+                  <span role="group" aria-label={callAsk(q)} className="flex flex-none overflow-hidden rounded-[3px] bg-secondary">
+                    {q.options.map((o) => (
+                      <button
+                        key={o.key}
+                        type="button"
+                        aria-pressed={v === o.key}
+                        disabled={!open}
+                        data-call-option={o.key}
+                        onClick={() => void save(q, v === o.key ? null : o.key)}
+                        className={`nd-press type-row h-11 min-w-14 px-3 disabled:opacity-100 ${v === o.key ? "chosen" : "text-muted-foreground"}`}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </span>
+                </li>
+              );
+            return (
+              <li key={q.key} data-call-row-q={q.key} className="border-t border-border first:border-t-0">
+                <button type="button" disabled={!open} data-call-row-open={q.key} onClick={() => setPicking(q.key)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left disabled:opacity-100">
+                  {ask}
+                  {face ? (
+                    <span data-call-answer={face.key} className="grid flex-none justify-items-center gap-0.5">
+                      <Face src={face.photo} name={face.label} className="size-10 rounded-[2px] text-body" />
+                      <small className="max-w-14 truncate text-detail font-semibold">{first(face.label)}</small>
+                    </span>
+                  ) : open ? (
+                    <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
+                      Call
+                      <ChevronRight className="size-4" aria-hidden />
+                    </span>
+                  ) : (
+                    <span className="type-small flex-none text-muted-foreground">No call</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {last}
+      <Sheet open={!!picked} onOpenChange={(o) => !o && setPicking(null)} title={picked ? callAsk(picked) : ""} subtitle="1 right call">
+        {picked && (
+          <div data-call-picker={picked.key}>
+            <FaceGrid
+              options={picked.options}
+              chosen={valueOf(picked)}
+              onTap={(k) => {
+                const v = valueOf(picked) === k ? null : k;
+                setPicking(null);
+                void save(picked, v);
+              }}
+            />
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+/** A call wearing its fate (lane 5, C6's marks for a call): your answer's face or word, the Win Green tick or the muted cross. */
+export function MarkedCall({ q, answer, v, size = 32 }: { q: CallQuestion; answer: string | undefined; v: Verdict | undefined; size?: number }) {
+  const ok = right(v, answer);
+  const face = q.kind === "cast" && answer ? (q.options.find((o) => o.key === answer) ?? null) : null;
+  const label = answer ? callAnswer(q, answer) : "No call";
+  return (
+    <span data-marked={ok === true ? "right" : ok === false ? "wrong" : v?.state === "off" ? "void" : "open"} aria-label={`${label}${ok === true ? ", right" : ok === false ? ", wrong" : ""}`} className="relative inline-grid flex-none justify-items-center">
+      {face ? (
+        <Face src={face.photo} name={face.label} className={`rounded-[2px] text-detail ${ok === false ? "opacity-55" : ""}`} style={{ width: size, height: size }} />
+      ) : (
+        <b className={`type-row grid place-items-center rounded-[2px] bg-secondary px-1.5 ${ok === false ? "text-muted-foreground" : ""}`} style={{ minWidth: size, height: size }}>
+          {answer ? label : "–"}
+        </b>
+      )}
+      {ok === true && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-good text-good-foreground">
+          <Check className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+      {ok === false && (
+        <i aria-hidden className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-secondary text-muted-foreground">
+          <X className="size-2.5" strokeWidth={4} />
+        </i>
+      )}
+    </span>
+  );
+}
+
+/** How an episode's calls went, under My calls (lane 5, C18 with C6's row): "Ep 5: 1 of 2 right" (never "0 points"), your calls
+ *  wearing their marks; a row that opens Calls at that episode. Nothing before you've seen it or when you made none. */
+export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen: () => void }) {
+  const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
+  const d = c.data;
+  if (!d || !d.verdicts || !Object.keys(d.mine).length) return null;
+  const known = d.questions.filter((q) => d.verdicts?.[q.key]?.state === "known");
+  const got = known.filter((q) => right(d.verdicts?.[q.key], d.mine[q.key])).length;
+  return (
+    <button type="button" data-call-result-line={d.episode} onClick={onOpen} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{known.length ? `Ep ${d.episode}: ${got} of ${known.length} right` : `Ep ${d.episode}: still settling`}</b>
+        <span data-call-marks className="mt-2 flex flex-wrap items-start gap-2.5">
+          {d.questions.map((q) => (
+            <MarkedCall key={q.key} q={q} answer={d.mine[q.key]} v={d.verdicts?.[q.key]} />
+          ))}
+        </span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** Calls (lane 5, C19): an episode's calls from the calls store, each with what happened (one verdict line) and everyone's answer as
+ *  faces, marked. Before it locks, who has called (a count, nobody's answer); behind your mark, held. */
+export function CallsSaid({ target }: { target: CallTarget }) {
+  const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
+  const d = c.data;
+  if (c.isPending) return <div aria-busy className="h-40 rounded-[2px] bg-secondary/60" />;
+  if (!d) return <p className="type-row text-muted-foreground">Couldn&apos;t load the calls · Try again</p>;
+  if (d.status === "open")
+    return (
+      <p data-calls-said="open" className="type-row text-muted-foreground">
+        {d.called ? `${d.called} ${d.called === 1 ? "has" : "have"} called it · calls show at the lock` : "Nobody has called it yet · calls show at the lock"}
+      </p>
+    );
+  if (!d.verdicts) return <p data-calls-said="held" className="type-row text-muted-foreground">{d.catchUp ? `See Ep ${d.catchUp} first` : "Calls show once you've seen it"}</p>;
+  if (!d.people.length) return <p data-calls-said="none" className="type-row text-muted-foreground">Nobody called Ep {d.episode}</p>;
+  return (
+    <div data-calls-said={d.episode} className="grid gap-4">
+      {d.questions.map((q) => {
+        const v = d.verdicts?.[q.key];
+        return (
+          <div key={q.key} data-call-said={q.key} className="border-t border-border pt-3 first:border-t-0 first:pt-0">
+            <b className="type-row block">{callAsk(q)}</b>
+            <small className="type-small block text-muted-foreground">{answerLine(q, v)}</small>
+            <ul className="mt-2 grid grid-cols-4 gap-2">
+              {d.people.map((p) => (
+                <li key={p.userId} data-call-person={p.name} className="grid justify-items-center gap-1">
+                  <MarkedCall q={q} answer={p.calls[q.key]} v={v} size={44} />
+                  <span className="flex max-w-full items-center gap-1">
+                    <Avatar id={p.userId} name={p.name} size={16} />
+                    <small className="truncate text-detail font-semibold">{p.name}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         );
       })}

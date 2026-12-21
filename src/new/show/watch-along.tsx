@@ -105,7 +105,7 @@ import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
 import { GameChips, lensOf, MomentCard, useChipChanges, useLens, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
-import { CastRail } from "./live-cast-card";
+import { CastRail, tonightOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
@@ -1858,6 +1858,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                       calls={chosen === "calls" ? yourCalls : null}
                       sc={sc}
                       n={n}
+                      night={{ seasonId, couchId, left: sc ? tonightOf(shown, sc).left : new Set(), happened: new Set(shown.filter((r) => !r.covered && r.result).map((r) => r.result!.moment)) }}
                       onFace={(name) => drill.open({ kind: "cast", name })}
                       onDoor={() => (chosen === "calls" ? lookInto("stack", null) : chosenGame ? lookInto("stack", `g:${chosenGame.leagueId}`) : undefined)}
                       onAnswer={showCallCard}

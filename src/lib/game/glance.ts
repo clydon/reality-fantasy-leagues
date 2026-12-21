@@ -18,7 +18,7 @@ import { matchOf } from "./match-words";
 /** How the field is drawn: everyone on the game's scale; this episode's two, then the records; the couch's shared lives; a pip a win. */
 export type Measure = "rail" | "pair" | "hearts" | "tally";
 /** What places people. */
-export type Value = "total" | "streak" | "weeks" | "record" | "worth" | "lines";
+export type Value = "total" | "streak" | "weeks" | "record" | "worth" | "lines" | "calls";
 /** The nearest goal, in words. `line` (a cut) and `alive` (a pool's lives) come from the spec's places, never a block. */
 export type Goal = "catch" | "streak" | "target" | "opponent" | "lives" | "line" | "alive";
 /** What the last episode did to you. */
@@ -305,13 +305,15 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const cut = g.twists?.cut ?? null;
   if (facts.cut || cut) design.goal = "line";
   if (lives) design.goal = "alive";
+  // Lane 5, C17: a game scored by the show's calls (Weekly Calls) counts right calls, never points ("1 right call behind Jordan").
+  if (page.get === "none" && page.questions.some((q) => q.control === "calls")) design.value = "calls";
   const unitPair: [string, string] =
-    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
+    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "calls" ? ["right call", "right calls"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["point", "points"];
   // A market's worth is in its money (lane 3 part 3, W18: "$74 behind Riley", never a bare "74").
   const amount = (n: number) => (design.value === "worth" ? `$${num(n)}` : design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
   // A gap in episodes won is a bare count after the plate's "3 episodes won" ("1 behind Jordan", never "1 episode won behind": lane 2).
   const gapOf = (n: number) => (design.value === "weeks" ? num(n) : amount(n));
-  const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
+  const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : design.value === "calls" ? "right" : "pts";
   const outIds = new Set(g.twists?.out ?? []);
 
   const field: GPerson[] = g.table.map((r) => {

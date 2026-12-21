@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
-import type { LiveGames, LiveSeen, ScoreIt } from "../data";
+import { Check, ChevronRight, X } from "lucide-react";
+import { fullLines } from "@/lib/game/bingo";
+import { useEpisodeBingo, useEpisodeCalls, type CallQuestion, type LiveGames, type LiveSeen, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
 import { useGameChanges } from "./live-cards";
+import { CardMini, squaresToLine } from "./bingo";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -269,6 +271,87 @@ function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: stri
   );
 }
 
+/** Where the watch along is, for a game whose night lives outside its state (lane 5: Weekly Calls' calls, Bingo Night's card): the
+ *  show, the couch, and what's happened at your moment (who left tonight, which moments came up). */
+export type OwnNight = { seasonId: string; couchId: string | null; left: Set<string>; happened: Set<string> };
+
+/** A call at your moment (lane 5, C20): right once what it asks about is in at your moment (who left; a moment that came up), wrong
+ *  once someone else left; a moment that hasn't come up yet is still open (it's settled with the results). */
+function callAtMoment(q: CallQuestion, yours: string, night: OwnNight): boolean | null {
+  if (q.kind === "cast") {
+    if (!night.left.size) return null;
+    const name = q.options.find((o) => o.key === yours)?.label ?? "";
+    return night.left.has(name);
+  }
+  const moment = q.key.replace(/^m:/, "");
+  if (night.happened.has(moment)) return yours === "yes";
+  return null;
+}
+
+/** Weekly Calls' row (lane 5, C20): your calls tonight, a face for Who goes home? and the moment in words ("Journey? · No"), each
+ *  wearing its mark once your clock reaches it (the Win Green tick lands; a wrong one fades with the muted cross). */
+function CallsTonight({ n, sc, night, onFace }: { n: number; sc: ScoreIt | null; night: OwnNight; onFace: (name: string) => void }) {
+  const c = useEpisodeCalls(night.seasonId, night.couchId, n);
+  const d = c.data;
+  if (!d) return <span className="flex h-11 items-center text-detail text-muted-foreground">{c.isPending ? "" : "Couldn't load your calls"}</span>;
+  const mine = d.questions.filter((q) => d.mine[q.key]);
+  if (!mine.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">No calls from you for Ep {n}</span>;
+  return (
+    <>
+      {mine.map((q) => {
+        const yours = d.mine[q.key];
+        const ok = callAtMoment(q, yours, night);
+        const label = q.options.find((o) => o.key === yours)?.label ?? yours;
+        if (q.kind === "cast" && sc)
+          return (
+            <Person
+              key={q.key}
+              name={label}
+              sc={sc}
+              tone={ok === true ? "right" : ok === false ? "wrong" : "rest"}
+              second={
+                <span className="flex items-center gap-1 text-muted-foreground">
+                  {ok === true ? <Check className="size-3 text-good" strokeWidth={3} aria-hidden /> : ok === false ? <X className="size-3" strokeWidth={3} aria-hidden /> : null}
+                  Goes home
+                </span>
+              }
+              onOpen={() => onFace(label)}
+              label={`Your call: ${label} goes home${ok === true ? ", right" : ok === false ? ", wrong" : ""}`}
+            />
+          );
+        return (
+          <span key={q.key} data-wa-call-own={q.key} aria-label={`Your call: ${q.what ?? q.lead} · ${label}${ok === true ? ", right" : ok === false ? ", wrong" : ""}`} className={`flex h-11 flex-none items-center gap-1.5 pr-1 ${ok === false ? "opacity-55" : ""}`}>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <b className="block max-w-[150px] truncate text-detail font-semibold">{q.what ?? q.lead}</b>
+              <span className="flex items-center gap-1 text-badge text-muted-foreground">
+                {ok === true ? <Check className="size-3 text-good motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]" strokeWidth={3} aria-hidden /> : ok === false ? <X className="size-3" strokeWidth={3} aria-hidden /> : null}
+                {label}
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+/** Bingo Night's row (lane 5, C22): your card as a mini and how far from a line. */
+function CardTonight({ n, night }: { n: number; night: OwnNight }) {
+  const q = useEpisodeBingo(night.seasonId, night.couchId, n);
+  const b = q.data;
+  if (!b || b.status === "none" || !b.squares.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">{q.isPending ? "" : "No card for this episode"}</span>;
+  const left = squaresToLine(b.squares, b.ticked);
+  const lines = b.calls ? b.called.length : fullLines(b.squares, new Set(b.ticked)).length;
+  return (
+    <span data-wa-card={n} className="flex h-11 flex-none items-center gap-2.5">
+      <CardMini squares={b.squares} ticked={b.ticked} />
+      <span className="type-small text-muted-foreground">
+        {lines ? `${lines} ${lines === 1 ? "line" : "lines"}${b.calls ? " called" : ""}` : b.status === "ready" ? "Ticks open at airtime" : left === 1 ? "1 square from a line" : `${left} squares from a line`}
+      </span>
+    </span>
+  );
+}
+
 /** A chip's form (the game-type plan's chip form): a place ("2nd"), a number with its unit ("2 lives"), or a word ("New", "Won",
  *  "Starts"). The finale keeps the place on the chip; the row says "Finale". */
 export function chipForm(g: Pick<Game, "lead" | "life">): { word: string | null; num: string; unit: string; tone: "ink" | "good" | "muted" } {
@@ -301,7 +384,7 @@ export function gapWords(g: Game): string | null {
  * tonight's calls with how each came out. The kicker is the game's name and one fact (never the place: the chip has it). The door at
  * the end opens the game's card in the top.
  */
-export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
+export function YoursRow({ game, calls, sc, n, night = null, onFace, onDoor, onAnswer }: { game: Game | null; calls: YourCall[] | null; sc: ScoreIt | null; n: number; night?: OwnNight | null; onFace: (name: string) => void; onDoor: () => void; onAnswer: (id: string) => void }) {
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
@@ -356,7 +439,15 @@ export function YoursRow({ game, calls, sc, n, onFace, onDoor, onAnswer }: { gam
     const me = game.rows.find((r) => r.you) ?? null;
     const pic = game.picture;
     door = `Open ${game.name}`;
-    if (sc && me && pic?.kind === "lineup") {
+    if (night && pic?.kind === "calls") {
+      // Lane 5, C20: Weekly Calls' night is its calls; the chip has the place.
+      kicker = "Tonight's calls";
+      people = [<CallsTonight key="calls" n={n} sc={sc} night={night} onFace={onFace} />];
+    } else if (night && pic?.kind === "card") {
+      // Lane 5, C22: Bingo Night's night is your card.
+      kicker = "Your card";
+      people = [<CardTonight key="card" n={n} night={night} />];
+    } else if (sc && me && pic?.kind === "lineup") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       kicker = factOf(game);
       // In the cast's order all night (PFD R4: the row reordered after a score).

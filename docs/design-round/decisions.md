@@ -4455,3 +4455,43 @@ Built (frames .ui-atlas/stories/game-types/l5p4-wip/ and l5p4-wip2/, mid, alex a
 
 Checked: tsc, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", the bench runtime
 and lane 5 explorer tests (49 pass).
+
+## 2026-12-20 · Lane 5, part 5: Weekly Calls and bingo on the watch along (l5-shape.md C16 to C24)
+
+Built (frames .ui-atlas/stories/game-types/l5p5-wip/ to l5p5-wip3/, mid, alex):
+1. **C16, "Nothing open" only when nothing is** (league-page.tsx `firstOf`): a move of this game's in the show's moves draws nothing
+   there (the strip has it); past the first results "Nothing open right now" says only when the next episode airs, never "Every move
+   so far has locked · your reveals show how it went" (the main session's item 6, 2026-12-20).
+2. **C17, one unit a game**: glance.ts's value `calls` for a game scored by the show's calls ("2nd · 2 right calls behind Jordan"),
+   modules.ts `amountOf` unit "calls"; the plate says the place and the gap for calls and lines too (no total: "2nd · 2 lines behind
+   Sam"); Standings' graph "Right calls after each episode" and "Lines after each episode".
+3. **C18, My calls** (calls.tsx `CallRows`, league-page.tsx MineTab): "Ep 6 · make 2 calls" with the due dot, the pips, "0 of 2 made"
+   and the lock; Who goes home? opens its faces (a tap saves and closes), a moment is Yes or No in its row (the main session's choice
+   A); each save toasts with Undo. Under them "Ep 5: 1 of 2 right" with the calls wearing their marks (`CallResultLine`, `MarkedCall`),
+   opening Calls at Ep 5. The strip over it goes (the rows are the move); the recap row goes for these games.
+4. **C19, Calls reads the calls store** (calls.tsx `CallsSaid`, ResultsTab `byCalls`): each call, one verdict line ("Carter Krull
+   went home", "It didn't happen") and everyone's answer as a 44 px face or word, marked; the next episode its own page ("3 have called
+   it · calls show at the lock").
+5. **C20 and C22, the watch along's row** (watch-overview.tsx `CallsTonight`, `CardTonight`; live-games.ts): the live read ranks a
+   calls or bingo game by its calls and lines (it ranked them on nothing: every chip "1st", "Tied with Riley and 2 more") and hands
+   them a picture `calls` or `card`; the row is "Tonight's calls" with your calls (a face for the boot, the moment in words), each
+   marked at your moment (who left tonight, a moment that came up), or "Your card" with the 3 by 3 mini and "2 squares from a line".
+6. **C21, bingo's door is the card** (bingo.tsx `BingoDoor`, live-cards.tsx): the card itself in the top; Weekly Calls' door is its
+   calls (`CallRows`). Squares by fill alone: a tick and the free square the `chosen` lift (they were yellow and a white block).
+   "Call bingo", toast "Called · 1 line", the banner "A line!": no caps BINGO.
+7. **C23, My card and Cards** (bingo.tsx `MyCard`, `CardResultLine`, `PersonCard`, BingoNight `cards`): Ep 6's card read-only with
+   "Plays on the watch along · Thu 8:00 PM" once, then "Ep 5: 1 line · 4 squares" with its mini; Cards everyone's minis four across,
+   lines in Win Green, a face and name and "1 line" under each, "First line: you".
+8. **C24, the line held** (couch-hub.ts, push-events.ts `notifyBingoCall`): the feed and the push wait until the reader has seen the
+   episode (a card of their own is no longer an exception); "got a line in Ep 5", the push "Bingo: Riley got a line" · "ZT Survivor
+   51 · Episode 5". check-bingo-bank.js and check-new-notify.js take the new words and the hold.
+
+**A bug fixed on the way:** every bingo read for a past episode answered 500 ("Cannot access 'FLAGGED_OUT' before initialization":
+desk-bingo.ts and bingo.ts import each other and desk-bingo read FLAGGED_OUT at load), so Cards never loaded (the before frame's empty
+skeleton). desk-bingo.ts's query is a function now.
+
+Not built here (part 7 or the end): C20's "Answer: Idol found?" lead for a call opened mid-episode (that's the show's own calls, the
+Calls chip already does it); C21's line stroke drawn by scaleX and "Counts when two of you tick it"; the door's 40-word cap.
+
+Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), scoring-shapes
+"every read the same", the explorer lane 5 and bench runtime tests (60 pass).

@@ -109,7 +109,9 @@ interface SquareRow {
   out: boolean;
 }
 
-const SQUARES_SQL = `SELECT s.id, s.episode, s.label, s.likelihood, s.status, s.note, s.run_id, s.created_at, s.pasted_by, s.shown_at, s.shown_by,
+// A function, not a constant: bingo.ts and this file import each other, and at load FLAGGED_OUT isn't set yet (the bingo read's
+// "Cannot access 'FLAGGED_OUT' before initialization", lane 5 part 5: Cards never loaded).
+const squaresSql = () => `SELECT s.id, s.episode, s.label, s.likelihood, s.status, s.note, s.run_id, s.created_at, s.pasted_by, s.shown_at, s.shown_by,
                             ${FLAGGED_OUT("s.id", "s.shown_at")} AS out
                        FROM bingo_squares s WHERE s.season_id = $1`;
 
@@ -236,14 +238,14 @@ async function writtenBy(user: SessionUser, row: { run_id: string | null; pasted
 
 /** An episode's own bank in brief, for its page's Bingo row: how many squares deal from it, who wrote it and when. */
 export async function bankBrief(user: SessionUser, id: string, n: number, tz: string, now = new Date()): Promise<{ squares: number; line: string } | null> {
-  const { rows } = await pool.query<SquareRow>(`${SQUARES_SQL} AND s.episode = $2 ORDER BY s.created_at, s.id`, [id, n]);
+  const { rows } = await pool.query<SquareRow>(`${squaresSql()} AND s.episode = $2 ORDER BY s.created_at, s.id`, [id, n]);
   if (!rows.length) return null;
   return { squares: rows.filter((r) => r.status === "live" && !r.out).length, line: `${await writtenBy(user, rows[0])} · ${cap(whenAt(rows[0].created_at, tz, now))}` };
 }
 
 /** One bank as the page shows it, or null when it has no squares. */
 async function bankView(user: SessionUser, id: string, b: Bank, now: Date, tz: string): Promise<DeskBingoBank | null> {
-  const { rows } = await pool.query<SquareRow>(`${SQUARES_SQL} AND s.episode IS NOT DISTINCT FROM $2 ORDER BY s.created_at, s.id`, [id, epOf(b)]);
+  const { rows } = await pool.query<SquareRow>(`${squaresSql()} AND s.episode IS NOT DISTINCT FROM $2 ORDER BY s.created_at, s.id`, [id, epOf(b)]);
   if (!rows.length) return null;
   const ids = rows.map((r) => r.id);
   const keys = ids.map((x) => `b:${x}`);

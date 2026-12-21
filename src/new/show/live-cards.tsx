@@ -7,6 +7,8 @@ import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
+import { BingoDoor } from "./bingo";
+import { CallRows } from "./calls";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -562,7 +564,20 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
   ));
   const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
     <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
-      {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
+      {(f) =>
+        // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls.
+        cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
+          <section data-game-door={g.picture.kind} className="rounded-[4px] bg-card p-3.5">
+            {g.picture.kind === "card" ? (
+              <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+            ) : (
+              <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+            )}
+          </section>
+        ) : (
+          <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />
+        )
+      }
     </FoldCard>
   ) }));
   const castEl = castId ? (

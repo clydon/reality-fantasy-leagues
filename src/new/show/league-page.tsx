@@ -22,7 +22,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
-import { BingoNight, BingoRow } from "./bingo";
+import { BingoNight, CardResultLine, MyCard } from "./bingo";
 import { AheadRow, bestLately, latelyOf, MovesInPlace } from "./dock";
 import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
@@ -30,6 +30,7 @@ import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
 import { answerWords, CallsBoard, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
+import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
@@ -94,11 +95,14 @@ const when = (iso: string) => lockTime(Date.parse(iso));
 
 /** What comes first in a game with nothing to set yet: a trivia round about an episode opens once you've watched it; else the first
  *  move opens before its first episode. */
-function firstOf(wg: GameView, show: ShowData): { title: string; line: string } {
+function firstOf(wg: GameView, show: ShowData): { title: string; line: string } | null {
   const from = typeof wg.from === "number" ? wg.from : (show.upNext?.number ?? 1);
   const ep = (n: number) => epName(show.words, n, "short");
+  // Lane 5, C16: a move of this game's that's open (the strip over this tab draws it) is never "Nothing open".
+  if (show.moves.some((m) => m.leagueId === wg.leagueId)) return null;
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
-  if (wg.through >= 1) return { title: "Nothing open right now", line: "Every move so far has locked · your reveals show how it went" };
+  // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
+  if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
   const trivia = wg.page.questions.some((q) => q.control === "trivia");
   if (trivia) return { title: `First round: questions about ${ep(from)}`, line: `They open once you've watched it, the same for everyone` };
   return { title: `Nothing to set yet`, line: `Your first move opens before ${ep(from)}` };
@@ -447,7 +451,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
         ? gl.standing
         : gl.design.goal === "line" && !you.out
           ? gl.standing
-        : v === "record" || v === "total"
+        : v === "record" || v === "total" || v === "calls" || v === "lines"
           ? place(you)
         : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `worth $${num(you.value)}` : plural(you.value, "point")}`;
     rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ") : gl.goal;
@@ -639,7 +643,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
   // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
   const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
-  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || waiversDrawn;
+  // Lane 5, C18: a game scored by the show's calls (Weekly Calls) draws its calls in place, a row a call.
+  const callsOwn = gl.design.value === "calls" && !!gl.you && wg.call && wg.call.call === null ? wg.call : null;
+  const callTarget = (episode: number): CallTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode, label: show.header?.show.name ?? "", solo: !show.couch });
+  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || !!callsOwn || waiversDrawn;
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
   const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
   // The finale next (its season picks lead or follow), whether or not it counts double (lane 3: an Outlast's "Who wins?").
@@ -679,6 +686,13 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <LineupEntry {...p} />
     ) : n.editor === "pick" && wg.pick ? (
       <PickEntry {...p} />
+    ) : callsOwn ? (
+      <Panel due={callsOwn.open && callsOwn.made < callsOwn.of} data="calls">
+        <CallRows
+          target={callTarget(callsOwn.episode)}
+          last={gl.last.ep >= Math.max(1, wg.from ?? 1) ? <CallResultLine target={callTarget(gl.last.ep)} onOpen={() => ((resultsOpenAt = gl.last.ep), p.onTab(p.second))} /> : null}
+        />
+      </Panel>
     ) : callsLocked ? (
       <Panel data="calls">
         <SeasonCalls d={sheetQ.data!} cast={wg.cast} />
@@ -728,12 +742,12 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       </Panel>
     ) : wg.bingo ? (
+      // Lane 5, C23: the card drawn read-only (it's ticked on the watch along), when it plays, the last episode's under it.
       <Panel data="card">
-        <MineHead title={`${epName(show.words, wg.bingo.episode, "short")} · your card`} lock={wg.bingo.open ? "On now" : wg.bingo.airsAt ? `Airs ${when(wg.bingo.airsAt)}` : ""} />
-        <p className="mt-1 text-detail text-muted-foreground">Tick a square when it happens. A row, down or across, makes a line.</p>
-        <div className="mt-2">
-          <BingoRow target={{ seasonId, couchId: show.couch?.id ?? null, episode: wg.bingo.episode, label: show.header?.show.name ?? "", solo: show.solo }} />
-        </div>
+        <MyCard
+          target={{ seasonId, couchId: show.couch?.id ?? null, episode: wg.bingo.episode, label: show.header?.show.name ?? "", solo: show.solo }}
+          last={gl.last.ep >= Math.max(1, wg.from ?? 1) ? <CardResultLine target={{ seasonId, couchId: show.couch?.id ?? null, episode: gl.last.ep, label: show.header?.show.name ?? "", solo: show.solo }} onOpen={() => ((resultsOpenAt = gl.last.ep), p.onTab(p.second))} /> : null}
+        />
       </Panel>
     ) : gl.main === "team" && wg.you ? (
       <TeamEntry {...p} />
@@ -748,11 +762,11 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         <b className="type-head block">Your season&apos;s done</b>
         <small className="text-detail text-muted-foreground">{[bankV ? `Bank ${num(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
       </Panel>
-    ) : !wg.over ? (
+    ) : !wg.over && firstOf(wg, show) ? (
       // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
       <Panel data="first">
-        <b className="type-head block">{firstOf(wg, show).title}</b>
-        <small className="text-detail text-muted-foreground">{firstOf(wg, show).line}</small>
+        <b className="type-head block">{firstOf(wg, show)!.title}</b>
+        {firstOf(wg, show)!.line && <small className="text-detail text-muted-foreground">{firstOf(wg, show)!.line}</small>}
       </Panel>
     ) : null;
   return (
@@ -810,7 +824,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         <YourSeason {...p} gl={gl} />
       ) : (
         <>
-      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && !seasonOnly && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
+      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && !seasonOnly && !callsOwn && !wg.bingo && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
       {wg.you && (wg.you.weeks.length > 0 || wg.you.picks.length > 0) && (
         <button type="button" data-week-by-week onClick={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} className="nd-press mt-2 flex min-h-12 w-full items-center justify-between px-1 text-left text-[14.5px] font-semibold">
           <span>
@@ -1468,7 +1482,9 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   const { show, wg, gl } = p;
   // A pool's Picks steps one past the last result: the next episode, its own page (piece 6 shape §4, BACKLOG 575.2): who has picked,
   // sealed until it locks. Lane 5, C7: a game of questions' Answers too, who has answered.
-  const ahead = (p.kind === "picks" || p.kind === "answers") && wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? wg.plays.next.episode : null;
+  const byCalls = p.kind === "answers" && gl.design.value === "calls" && !!show.header;
+  const nextEp = byCalls ? (wg.call?.episode ?? wg.plays.next?.episode ?? null) : (wg.plays.next?.episode ?? null);
+  const ahead = (p.kind === "picks" || p.kind === "answers") && nextEp != null && !wg.plays.episodes.includes(nextEp) ? nextEp : null;
   const eps = ahead != null ? [...wg.plays.episodes, ahead] : wg.plays.episodes;
   // While picks are open it opens on the next episode (A3), then on the latest decided one; a row that names an episode (My answers'
   // last episode, C6) opens on it.
@@ -1490,8 +1506,8 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
-        {ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} said={p.kind === "answers"} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : byCalls ? "who called what" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
+        {byCalls ? <CallsSaid key={ep} target={{ seasonId: show.header!.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: show.header!.show.name, solo: !show.couch }} /> : ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} said={p.kind === "answers"} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} cards /> : <BoxBody {...p} ep={ep} />}
       </section>
       {/* A pool's every pick, the face grid that was Standings' (lane 4, l4-shape.md A7). */}
       {p.kind === "picks" && wg.page.main === "ladder" && gl.field.length > 1 && (
@@ -3000,8 +3016,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         <div className="px-3.5 pb-2" data-standings-race>
           <RaceChart
             race={race.race}
-            caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : "Points after each episode"}
-            unit={race.h2h ? "Wins" : "Points"}
+            caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : gl.design.value === "calls" ? "Right calls after each episode" : gl.design.value === "lines" ? "Lines after each episode" : "Points after each episode"}
+            unit={race.h2h ? "Wins" : gl.design.value === "calls" ? "Right calls" : gl.design.value === "lines" ? "Lines" : "Points"}
             top={race.top}
             floor={raceFloor}
             xLabels={race.labels.map((l, i) => (l ? epName(show.words, firstEp + i, "short") : null))}
