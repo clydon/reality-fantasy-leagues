@@ -120,11 +120,19 @@ function valueOf(shown: string, as?: "rate" | "clock" | "first"): number | null 
   return num(shown);
 }
 
-/** Their surname: everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown", "James Cook III" keeps "Cook III", as
- *  the page's castName does: one name for a player everywhere). */
-export function surname(full: string): string {
-  const parts = full.trim().split(/\s+/);
-  return parts.length < 2 ? full.trim() : parts.slice(1).join(" ");
+/** Their surname: the provider's last name where it gives one, with what follows it in the full name ("John Michael Schmitz Jr."
+ *  with "Schmitz" reads "Schmitz Jr."; "J. Michael Sturdivant" with "Sturdivant" reads "Sturdivant": lane 6 part 53, a two-word
+ *  first name read as the surname's start); without one, everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown",
+ *  "James Cook III" keeps "Cook III", as the page's castName does: one name for a player everywhere). */
+export function surname(full: string, last?: string | null): string {
+  const name = full.trim();
+  const l = last?.trim();
+  if (l) {
+    const at = name === l ? 0 : name.lastIndexOf(` ${l}`) + 1;
+    if (at > 0 || name === l) return name.slice(at);
+  }
+  const parts = name.split(/\s+/);
+  return parts.length < 2 ? name : parts.slice(1).join(" ");
 }
 
 function teamOf(c: Raw): MatchupTeam {
@@ -175,7 +183,7 @@ const CATEGORIES: { key: LeaderRow["key"]; label: string; season: string }[] = [
 
 function athleteOf(a: Raw): Omit<Leader, "stat" | "line" | "value"> {
   const full = str(a.displayName) ?? str(a.shortName) ?? "";
-  return { id: str(a.id) ?? full, name: surname(full), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
+  return { id: str(a.id) ?? full, name: surname(full, str(a.lastName)), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
 }
 
 /** The game's leaders from its box score: the most yards a side, passing, rushing and receiving, each with their line. */

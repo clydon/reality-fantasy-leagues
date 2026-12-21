@@ -25,7 +25,7 @@ export async function readPickMatchup(league: string, event: string, away: strin
   const roster = (team: string): Promise<MatchupRosterPlayer[] | null> =>
     p
       .roster(league, team)
-      .then((r) => (r ? r.map((x) => ({ id: x.id, name: x.name, position: x.position ?? null, photo: x.headshot ?? null, jersey: x.jersey ?? null, injury: x.injury ? { code: x.injury.code, status: x.injury.status } : null })) : null))
+      .then((r) => (r ? r.map((x) => ({ id: x.id, name: x.name, ...(x.last ? { last: x.last } : {}), position: x.position ?? null, photo: x.headshot ?? null, jersey: x.jersey ?? null, injury: x.injury ? { code: x.injury.code, status: x.injury.status } : null })) : null))
       .catch(() => null);
   // Each side's season a game (the stats panel's before kickoff: season-averages.ts), where the provider keeps them.
   const season = (team: string) => (p.teamSeason ? p.teamSeason(league, team).catch(() => null) : Promise.resolve(null));

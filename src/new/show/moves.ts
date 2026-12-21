@@ -6,6 +6,7 @@ import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
+import { surname } from "@/lib/sports/matchup-game";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -95,7 +96,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
 /** First names: "Kristin". The couch's people; a cast member or athlete goes through castName. */
 export const first = (name: string) => name.split(" ")[0];
 
-type Named = { name: string; role?: string | null };
+type Named = { name: string; role?: string | null; last?: string | null };
 const DEFENSE = /^(DEF|DST|D\/ST)$/i;
 /** A cast member's or athlete's name where room is short, both forms: as it's read, and with an initial for when two in the game
  *  would read the same. A show's cast by first name ("Kristin", "Kristin F."); an athlete (a face with a sport's position) by
@@ -111,8 +112,9 @@ function nameForms(c: Named): [string, string] {
   const parts = name.split(/\s+/);
   if (parts.length < 2) return [name, name];
   if (c.role) {
-    // A leading initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
-    const sur = (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
+    // The roster's last name where it gives one (lane 6 part 53: "John Michael Gyllenborg" reads "Gyllenborg"); else a leading
+    // initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
+    const sur = c.last ? surname(name, c.last) : (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
     return [sur, `${parts[0].includes(".") ? parts[0] : `${parts[0][0]}.`} ${sur}`];
   }
   return [parts[0], `${parts[0]} ${parts.at(-1)![0]}.`];

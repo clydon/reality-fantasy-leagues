@@ -87,6 +87,8 @@ export interface MatchupSide {
 export interface MatchupPlayer {
   id: string;
   name: string;
+  /** Their last name as the roster gives it (lane 6 part 53), for their surname; absent when it gives none. */
+  last?: string | null;
   position: string | null;
   photo: string | null;
   jersey: string | null;

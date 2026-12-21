@@ -51,6 +51,9 @@ export interface CastPerson {
   /** Their jersey number as their roster says it ("0", "00"; the user, 2026-12-12: an athlete's last name and number); left out
    *  for anyone not from a roster. */
   jersey?: string | null;
+  /** Their last name as the provider gives it (lane 6 part 53: "Gyllenborg", never "Michael Gyllenborg"); left out when it gives
+   *  none (matchup-game.ts surname then reads everything after the first name). */
+  last?: string | null;
 }
 export interface CastGroup {
   name: string;
@@ -103,7 +106,8 @@ export async function rosterFromEvents(links: LinkedEvent[], providers: SportsPr
       const injury = (p as { injury?: Injury | null }).injury;
       const eligible = league ? eligibleFor(league, p.position, (p as { positions?: string[] | null }).positions) : undefined;
       const jersey = (p as { jersey?: string | null }).jersey;
-      g.people.push({ name: p.name, role: p.position, photoUrl: p.headshot, ids: { [provider]: p.id }, from, ...(side ? { side: true as const } : {}), ...(injury !== undefined ? { injury } : {}), ...(eligible ? { eligible } : {}), ...(jersey !== undefined ? { jersey: jersey?.trim().slice(0, 4) || null } : {}) });
+      const last = p.last?.trim().slice(0, 60);
+      g.people.push({ name: p.name, role: p.position, photoUrl: p.headshot, ids: { [provider]: p.id }, from, ...(side ? { side: true as const } : {}), ...(injury !== undefined ? { injury } : {}), ...(eligible ? { eligible } : {}), ...(jersey !== undefined ? { jersey: jersey?.trim().slice(0, 4) || null } : {}), ...(last ? { last } : {}) });
       n++;
     }
     return n;
@@ -208,7 +212,7 @@ async function saveCast(seasonId: string, groups: CastGroup[]): Promise<{ added:
       await c.query("ROLLBACK");
       return { added: [], moved: 0, approved: false, pictured: 0 };
     }
-    const { rows } = await c.query("SELECT id, lower(name) AS name, role, tribe_name, photo_url, injury, eligible, jersey, provider_ids, sort_order FROM season_cast WHERE season_id = $1", [seasonId]);
+    const { rows } = await c.query("SELECT id, lower(name) AS name, role, tribe_name, photo_url, injury, eligible, jersey, last_name, provider_ids, sort_order FROM season_cast WHERE season_id = $1", [seasonId]);
     const names = new Set(rows.map((r) => r.name as string));
     const ids = new Map(rows.flatMap((r) => Object.entries((r.provider_ids ?? {}) as Record<string, string>).map(([k, v]) => [`${k}:${v}`, r] as const)));
     let order = rows.reduce((m, r) => Math.max(m, (r.sort_order as number) ?? 0), -1) + 1;
@@ -236,14 +240,16 @@ async function saveCast(seasonId: string, groups: CastGroup[]): Promise<{ added:
           if (p.eligible !== undefined && JSON.stringify(had.eligible ?? []) !== JSON.stringify(p.eligible)) await c.query("UPDATE season_cast SET eligible = $2 WHERE id = $1", [had.id, p.eligible.length ? p.eligible : null]);
           // Their number as the roster says it now: set, changed or cleared.
           if (p.jersey !== undefined && (had.jersey ?? null) !== (p.jersey ?? null)) await c.query("UPDATE season_cast SET jersey = $2 WHERE id = $1", [had.id, p.jersey ?? null]);
+          // Their last name as the provider gives it (lane 6 part 53): a season read before it heals at its next roster read.
+          if (p.last && had.last_name !== p.last) await c.query("UPDATE season_cast SET last_name = $2 WHERE id = $1", [had.id, p.last]);
           continue;
         }
         // Someone the provider names is theirs by id alone (step 1.3, migration 0308): two who share a name are two people.
         if (!Object.keys(p.ids).length && names.has(p.name.toLowerCase())) continue;
         const { rowCount } = await c.query(
-          `INSERT INTO season_cast (season_id, name, tribe_name, role, photo_url, provider_ids, shown_from, sort_order, injury, eligible, jersey) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11)
+          `INSERT INTO season_cast (season_id, name, tribe_name, role, photo_url, provider_ids, shown_from, sort_order, injury, eligible, jersey, last_name) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11, $12)
            ON CONFLICT DO NOTHING`,
-          [seasonId, p.name.slice(0, 120), g.name.slice(0, 60), p.role?.slice(0, 60) ?? null, p.photoUrl, JSON.stringify(p.ids), p.from, order++, p.injury ? JSON.stringify(p.injury) : null, p.eligible?.length ? p.eligible : null, p.jersey ?? null]
+          [seasonId, p.name.slice(0, 120), g.name.slice(0, 60), p.role?.slice(0, 60) ?? null, p.photoUrl, JSON.stringify(p.ids), p.from, order++, p.injury ? JSON.stringify(p.injury) : null, p.eligible?.length ? p.eligible : null, p.jersey ?? null, p.last ?? null]
         );
         if (!rowCount) continue;
         names.add(p.name.toLowerCase());

@@ -39,6 +39,9 @@ export interface CastFace {
   role?: string | null;
   /** A sport's player's jersey number ("1", "00"), from his roster (stamped per read: server/cast-props.ts castNumbers). */
   number?: string;
+  /** A sport's player's last name as the roster gives it ("Gyllenborg"; stamped per read: server/cast-props.ts castLast), for the
+   *  surname a face shows (castName); absent where there's none. */
+  last?: string;
   /** Left the game, as far as you've seen (a finalist too: `knocked` says who was knocked out). */
   left: boolean;
   /** The show's winner (the Sole Survivor: out on the finale with a winner's exit), as far as you've seen: never "went home". */
@@ -1186,6 +1189,7 @@ export function castOf(view: LeagueState): CastFace[] {
   // Never gender, unless a rulebook marks it main: every season has it (cast properties), and a sport's face says its position.
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
+  const lasts = (view as { castLast?: Record<string, string> }).castLast;
   return view.castaways.map((c: Castaway) => {
     const tribe = tribes.get(c.tribeId);
     const left = c.status === "eliminated";
@@ -1198,6 +1202,7 @@ export function castOf(view: LeagueState): CastFace[] {
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),
       ...(numbers?.[c.id] ? { number: numbers[c.id] } : {}),
+      ...(lasts?.[c.id] ? { last: lasts[c.id] } : {}),
       left,
       ...(left && StateLogic.isWinnerExit(view, c.exitMethod) ? { won: true } : {}),
       knocked: isKnockedOut(view, c),

@@ -49,6 +49,9 @@ export interface LeagueTeams {
 export interface Person {
   id: string;
   name: string;
+  /** Their last name as the provider gives it ("Gyllenborg" of "John Michael Gyllenborg"; lane 6 part 53), for their surname
+   *  (matchup-game.ts surname); left out when it gives none. */
+  last?: string | null;
   /** What they play, as the provider says it ("Relief Pitcher", "Goalkeeper"), when it does. */
   position: string | null;
   headshot: string | null;

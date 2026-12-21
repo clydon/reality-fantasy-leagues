@@ -1918,7 +1918,7 @@ function TeamHere({ g, episode, sides, league, held, lines }: { g: NonNullable<R
             <Face src={h.photo} name={h.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
-                <span className="truncate">{castName({ name: h.name, role: h.role ?? "P" }, { cast: team })}</span>
+                <span className="truncate">{castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: team })}</span>
                 {h.number && <span className="type-num text-detail font-normal text-muted-foreground">#{h.number}</span>}
               </span>
               {(() => {

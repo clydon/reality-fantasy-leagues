@@ -120,6 +120,11 @@ test("names where room is short: a show's cast by first name, an athlete by surn
   assert.equal(castName({ name: "Amon-Ra St. Brown", role: "WR" }), "St. Brown");
   assert.equal(castName({ name: "Marvin Harrison Jr.", role: "WR" }), "Harrison Jr.");
   assert.equal(castName({ name: "J. Michael Sturdivant", role: "WR" }), "Sturdivant");
+  // The roster's last name where it gives one (lane 6 part 53): a two-word first name never leads the surname.
+  assert.equal(castName({ name: "John Michael Gyllenborg", role: "TE", last: "Gyllenborg" }), "Gyllenborg");
+  assert.equal(castName({ name: "Yanic Konan Niederhauser", role: "C", last: "Niederhauser" }), "Niederhauser");
+  assert.equal(castName({ name: "John Michael Schmitz Jr.", role: "C", last: "Schmitz" }), "Schmitz Jr.");
+  assert.equal(castName({ name: "John Michael Gyllenborg", role: "TE" }), "Michael Gyllenborg", "no last name: as before");
   assert.equal(castName({ name: "New England Patriots D/ST", role: "DEF" }), "Patriots D/ST");
   assert.equal(castName({ name: "Green Bay Packers D/ST" }), "Packers D/ST", "known by its name alone");
   // Two who'd read the same in one game get an initial; the rest stay short.

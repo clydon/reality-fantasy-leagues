@@ -55,14 +55,14 @@ export function trimSummary(raw: Record<string, unknown>): Record<string, unknow
     }));
   // The matchup screen's (src/lib/sports/matchup-game.ts): each team's leaders (before kickoff, the season's: its top passer, rusher
   // and receiver), each category's first only, its athlete cut to who they are; and the predictor's two chances.
-  type Lead = { name?: unknown; displayName?: unknown; leaders?: { displayValue?: unknown; value?: unknown; athlete?: { id?: unknown; displayName?: unknown; shortName?: unknown; jersey?: unknown; headshot?: { href?: unknown }; position?: { abbreviation?: unknown } } }[] };
+  type Lead = { name?: unknown; displayName?: unknown; leaders?: { displayValue?: unknown; value?: unknown; athlete?: { id?: unknown; displayName?: unknown; shortName?: unknown; lastName?: unknown; jersey?: unknown; headshot?: { href?: unknown }; position?: { abbreviation?: unknown } } }[] };
   if (Array.isArray(raw.leaders))
     out.leaders = (raw.leaders as { team?: { id?: unknown }; leaders?: Lead[] }[]).map((t) => ({
       team: { id: t?.team?.id },
       leaders: (Array.isArray(t?.leaders) ? t.leaders : []).map((c) => {
         const top = Array.isArray(c?.leaders) ? c.leaders[0] : undefined;
         const a = top?.athlete;
-        return { name: c?.name, displayName: c?.displayName, leaders: top ? [{ displayValue: top.displayValue, value: top.value, athlete: { id: a?.id, displayName: a?.displayName, shortName: a?.shortName, jersey: a?.jersey, headshot: { href: a?.headshot?.href }, position: { abbreviation: a?.position?.abbreviation } } }] : [] };
+        return { name: c?.name, displayName: c?.displayName, leaders: top ? [{ displayValue: top.displayValue, value: top.value, athlete: { id: a?.id, displayName: a?.displayName, shortName: a?.shortName, ...(a?.lastName ? { lastName: a.lastName } : {}), jersey: a?.jersey, headshot: { href: a?.headshot?.href }, position: { abbreviation: a?.position?.abbreviation } } }] : [] };
       }),
     }));
   const pr = raw.predictor as { homeTeam?: { id?: unknown; gameProjection?: unknown }; awayTeam?: { id?: unknown; gameProjection?: unknown } } | undefined;

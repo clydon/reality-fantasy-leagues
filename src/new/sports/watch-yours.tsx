@@ -33,7 +33,7 @@ import { useGameScores } from "./scores";
 
 /** One of your players in a team game (a game-night draft, best ball): who, their team, and what they've scored here as the game
  *  counts it (null before it's read); `counts`, best ball's: among your best that count this week (null in a game where all count). */
-export type Holding = { id: string; name: string; role: string | null; number: string | null; photo: string | null; team: string | null; points: number | null; counts: boolean | null;
+export type Holding = { id: string; name: string; last?: string | null; role: string | null; number: string | null; photo: string | null; team: string | null; points: number | null; counts: boolean | null;
   /** Their stats on this game that scored most (the read's newest line, a game being played's so far), when it's this game's. */
   stats: { key: string; value: number; points: number }[] | null };
 
@@ -47,13 +47,13 @@ type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
-export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
+export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; last?: string | null; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
 
 /** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
 export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
   if (!n || !n.mine.length) return null;
   const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
-  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
+  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, last: c?.last ?? null, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
 }
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
@@ -72,7 +72,7 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
   const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : sofar(id));
   return me.team.map((id) => {
     const c = cast.get(id);
-    return { id, name: c?.name ?? "", role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null };
+    return { id, name: c?.name ?? "", last: c?.last ?? null, role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null };
   });
 }
 
@@ -292,7 +292,7 @@ export function betAnswers(g: { leagueId: string; bank: MatchupBank; named: Name
     if (q.kind === "top" && typeof bet.answer === "string") {
       const p = g.named?.mine.find((x) => x.id === bet.answer);
       if (!p) return [];
-      const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: g.named!.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+      const short = castName({ name: p.name, role: p.role ?? "P", last: p.last }, { cast: g.named!.mine.map((x) => ({ name: x.name, role: x.role ?? "P", last: x.last })) });
       const side = at.sides.find((x) => x.name === p.team);
       const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
       const a = personAnswer(key, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, q.stat ?? "", q.ask, null, at, who);
@@ -322,7 +322,7 @@ export function teamAnswers(g: Game, at: AtMoment, league: string | null = null)
     .filter((h) => h.team && here.has(h.team))
     .map((h) => {
       // An athlete by surname, a defense by its nickname (castName); the number beside it (athlete-last-name-number).
-      const short = castName({ name: h.name, role: h.role ?? "P" }, { cast: g.team });
+      const short = castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: g.team });
       const label = h.number ? `${short} #${h.number}` : short;
       const pts = g.held || h.points == null ? null : `${fmtPts(h.points)} ${Math.abs(h.points) === 1 ? "point" : "points"}`;
       // Before they've a line: their position and side ("RB · NYJ"), so a face still says who it is.
@@ -353,7 +353,7 @@ export function namedAnswers(g: { leagueId: string; named: Named | null }, at: A
   const n = g.named;
   if (!n) return [];
   return n.mine.map((p) => {
-    const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+    const short = castName({ name: p.name, role: p.role ?? "P", last: p.last }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P", last: x.last })) });
     const side = at.sides.find((x) => x.name === p.team);
     const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
     return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);

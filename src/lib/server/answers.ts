@@ -79,6 +79,8 @@ export interface QuestionFace {
   /** An athlete's jersey number, where a reader has it from the game's own cast (lane 6 part 32: a closed question carries no pick
    *  stats, so "Travis" stood for Kelce #87): the words then name them by surname and number. Absent from the route. */
   number?: string | null;
+  /** An athlete's last name as their roster gives it (stamped per read: cast-props.ts castLast; lane 6 part 53), for their surname. */
+  last?: string | null;
 }
 
 /** A13: one question of a trivia round (its key's, the bot's trivia research), as the round shows it: the right answer, why and its
@@ -907,7 +909,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   // A game that names nobody (a Pick'em, an over/under: Spec.needsPeople) sends no one and no groups: its answers are sides, numbers
   // and choices, named from its games. An NFL Pick'em's were the league's 2,673 players and 32 teams (docs/PLAN-settle-once.md step 1).
   const people = Spec.needsPeople(StateLogic.gameOf(view));
-  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl) })) : [];
+  const lasts = (view as { castLast?: Record<string, string> }).castLast;
+  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl), ...(lasts?.[c.id] ? { last: lasts[c.id] } : {}) })) : [];
   // Only the groups your copy has anyone on (where they started, or a swap you've seen): a tribe a later swap or the merge made is
   // in the league's list from the moment it's recorded, and its name would say it happened.
   const onAny = new Set(

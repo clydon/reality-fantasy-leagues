@@ -192,6 +192,9 @@ export interface BoxTeam {
 export interface BoxPerson {
   id: string;
   name: string;
+  /** Their last name as ESPN gives it ("Gyllenborg"; lane 6 part 53), for their surname (matchup-game.ts surname); absent when
+   *  it gives none. */
+  last?: string;
   /** ESPN's team id. */
   team: string;
   /** The sport's position key, when it's one the sport knows ("SS"); else ESPN's own abbreviation. */
@@ -275,7 +278,7 @@ export interface EspnTable {
   keys?: string[];
   totals?: (string | number)[];
   athletes?: {
-    athlete?: { id?: string | number; displayName?: string; position?: { abbreviation?: string } };
+    athlete?: { id?: string | number; displayName?: string; lastName?: string; position?: { abbreviation?: string } };
     position?: { abbreviation?: string; name?: string };
     starter?: boolean;
     didNotPlay?: boolean;

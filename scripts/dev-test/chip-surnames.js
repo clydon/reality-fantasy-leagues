@@ -3,8 +3,10 @@
 // reads the big 4's longest real surnames and shoots them on a Pick a few's chips, failing on any cut.
 //
 //   names   the 10 longest surnames in each of the NFL, NBA, MLB and NHL, from ESPN's public team rosters (every team), with each
-//           player's number, position and team, the surname as the app sets it (matchup-game.ts surname: all after the first name).
-//           Written to <out>/names.json (default .ui-atlas/chip-surnames). Reads ESPN only.
+//           player's number, position and team, the surname as the app sets it (matchup-game.ts surname: the roster's last name
+//           and what follows it; lane 6 part 53). Written to <out>/names.json (default .ui-atlas/chip-surnames). Reads ESPN only.
+//           --from=app: what the app shows instead, from this database's sports seasons (season_cast's name, last name, number,
+//           position and team, the surname through the app's own surname()); a league with no season here is left out.
 //   shoot   on redesign-map-world.js's football week brought up with --few (best with --phase=before, so line 2 says number and
 //           team, not yards), alex's three picks on Pick a few's Eagles at Jets (fewEJ) take three of a league's names at a time
 //           (their season_cast rows' name, number and position), the watch along opened on that game's chip at --width (390), and
@@ -14,7 +16,7 @@
 //           share in view before the row scrolls is reported (three across, the third sits partly under the row's fade: a scroll,
 //           not a cut, by part 52's rule), never failed.
 //
-//   node scripts/dev-test/chip-surnames.js names [--out=.ui-atlas/chip-surnames]
+//   node scripts/dev-test/chip-surnames.js names [--from=espn|app] [--out=.ui-atlas/chip-surnames]
 //   export MSYS_NO_PATHCONV=1 BASE=http://localhost:3028
 //   node scripts/dev-test/redesign-map-world.js up --few --phase=before     (run_in_background; stop it, then `down`)
 //   node scripts/dev-test/chip-surnames.js shoot --label=after [--leagues=nfl,nba,mlb,nhl] [--width=390] [--world=...]
@@ -31,11 +33,8 @@ const OUT = arg("out", ".ui-atlas/chip-surnames");
 const LEAGUES = { nfl: "football/nfl", nba: "basketball/nba", mlb: "baseball/mlb", nhl: "hockey/nhl" };
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 
-/** The app's surname (matchup-game.ts surname): all after the first name. */
-const surname = (full) => {
-  const parts = String(full).trim().split(/\s+/);
-  return parts.length < 2 ? String(full).trim() : parts.slice(1).join(" ");
-};
+/** The app's own surname (matchup-game.ts surname: the provider's last name with what follows it, else all after the first name). */
+const { surname } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } })("../../src/lib/sports/matchup-game.ts");
 const letters = (s) => s.replace(/[^\p{L}]/gu, "").length;
 
 async function json(url) {
@@ -44,30 +43,47 @@ async function json(url) {
   return r.json();
 }
 
+/** The 10 longest by letters, then width (a hyphen or a space takes room too), each surname once. */
+function longest(people) {
+  const seen = new Set();
+  return people
+    .sort((a, b) => letters(b.surname) - letters(a.surname) || b.surname.length - a.surname.length)
+    .filter((p) => (seen.has(p.surname) ? false : seen.add(p.surname)))
+    .slice(0, 10);
+}
+
 async function names() {
   const out = {};
+  const app = arg("from", "espn") === "app";
+  const pool = app ? new (require("pg").Pool)({ connectionString: process.env.AUTH_DATABASE_URL }) : null;
   for (const [key, lg] of Object.entries(LEAGUES)) {
+    if (app) {
+      // What the app shows: this database's sports seasons' people (a team's defense left out), surnamed as the app does.
+      const { rows } = await pool.query(
+        `SELECT DISTINCT ON (c.provider_ids) c.name, c.last_name, c.jersey, c.role, c.tribe_name FROM season_cast c JOIN show_seasons ss ON ss.id = c.season_id JOIN shows s ON s.id = ss.show_id
+          WHERE s.sports_league LIKE $1 AND c.provider_ids IS NOT NULL AND c.role IS NOT NULL AND c.role !~* '^(DEF|DST|D/ST)$'`,
+        [`%:${lg}`]
+      );
+      if (!rows.length) continue;
+      out[key] = longest(rows.map((r) => ({ full: r.name, last: r.last_name, surname: surname(r.name, r.last_name), number: r.jersey, position: r.role, team: r.tribe_name })));
+      console.log(`${key}: ${rows.length} people here; ${out[key].map((p) => `${p.surname} #${p.number ?? "?"}${p.last ? "" : " (no last name yet)"}`).join(", ")}`);
+      continue;
+    }
     const teams = (await json(`${ESPN}/${lg}/teams?limit=64`)).sports?.[0]?.leagues?.[0]?.teams?.map((t) => t.team) ?? [];
     const people = [];
     for (const t of teams) {
       const r = await json(`${ESPN}/${lg}/teams/${t.id}/roster`).catch(() => null);
       // A roster is grouped by position (football, baseball, hockey) or flat (basketball).
-      const groups = r?.athletes ?? [];
-      const all = groups.flatMap((g) => (Array.isArray(g.items) ? g.items : [g]));
+      const all = (r?.athletes ?? []).flatMap((g) => (Array.isArray(g.items) ? g.items : [g]));
       for (const a of all) {
         const full = a.fullName || a.displayName;
-        if (!full) continue;
-        people.push({ full, surname: surname(full), number: a.jersey ?? null, position: a.position?.abbreviation ?? null, team: t.abbreviation });
+        if (full) people.push({ full, last: a.lastName ?? null, surname: surname(full, a.lastName), number: a.jersey ?? null, position: a.position?.abbreviation ?? null, team: t.abbreviation });
       }
     }
-    // Longest by its letters first, then its whole width (a hyphen or a space takes room too).
-    const seen = new Set();
-    out[key] = people
-      .sort((a, b) => letters(b.surname) - letters(a.surname) || b.surname.length - a.surname.length)
-      .filter((p) => (seen.has(p.surname) ? false : seen.add(p.surname)))
-      .slice(0, 10);
+    out[key] = longest(people);
     console.log(`${key}: ${teams.length} teams, ${people.length} people; ${out[key].map((p) => `${p.surname} #${p.number ?? "?"} ${p.position ?? ""} ${p.team}`).join(", ")}`);
   }
+  await pool?.end();
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, "names.json"), JSON.stringify(out, null, 2));
   console.log(`wrote ${path.join(OUT, "names.json")}`);
@@ -93,15 +109,16 @@ async function shoot() {
   const { rows: an } = await pool.query("SELECT answer FROM game_answers WHERE league_id = $1 AND player_id = $2 AND question = 'few'", [g.leagueId, alex.id]);
   const picked = (an[0]?.answer ?? []).map((id) => state0.castaways.find((c) => c.id === id)).filter(Boolean);
   if (picked.length < 3) throw new Error(`alex has ${picked.length} picks on fewEJ, not 3`);
-  const rows0 = (await pool.query("SELECT id, name, jersey, role FROM season_cast WHERE id = ANY($1::uuid[])", [picked.map((c) => c.seasonCastId)])).rows;
+  const rows0 = (await pool.query("SELECT id, name, jersey, role, last_name FROM season_cast WHERE id = ANY($1::uuid[])", [picked.map((c) => c.seasonCastId)])).rows;
   const put = async (names) => {
     const st = structuredClone(state0);
     for (let k = 0; k < 3; k++) {
       const c = st.castaways.find((x) => x.id === picked[k].id);
       const r = rows0.find((x) => x.id === picked[k].seasonCastId);
       const p = names?.[k];
-      if (p) c.name = `${c.name.split(/\s+/)[0]} ${p.surname}`;
-      await pool.query("UPDATE season_cast SET name = $2, jersey = $3, role = $4 WHERE id = $1", [r.id, p ? c.name : r.name, p ? p.number : r.jersey, p ? (p.position ?? r.role) : r.role]);
+      // Their full name and the roster's last name, as a roster read writes them: the chip's surname is the app's own.
+      if (p) c.name = p.full;
+      await pool.query("UPDATE season_cast SET name = $2, jersey = $3, role = $4, last_name = $5 WHERE id = $1", [r.id, p ? c.name : r.name, p ? p.number : r.jersey, p ? (p.position ?? r.role) : r.role, p ? (p.last ?? null) : r.last_name]);
     }
     await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [g.leagueId, names ? st : state0]);
   };

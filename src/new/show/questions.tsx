@@ -299,7 +299,7 @@ function personWords(q: QuestionView, id: string, cast: Map<string, QuestionFace
   const f = cast.get(id);
   const n = q.stats?.rows[id]?.number ?? f?.number ?? null;
   if (!q.stats && !n) return first(f?.name ?? nobody);
-  return `${surname(f?.name ?? nobody)}${n ? ` #${n}` : ""}`;
+  return `${surname(f?.name ?? nobody, f?.last)}${n ? ` #${n}` : ""}`;
 }
 
 /** The settle as "by:take" ("results:out"). */

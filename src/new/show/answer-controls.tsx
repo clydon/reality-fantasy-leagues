@@ -907,7 +907,7 @@ function Bracket({ q, value, onValue }: Props) {
                   id ? (
                     <button key={id} type="button" aria-pressed={!!v[r.k]?.includes(id)} data-answer-bracket-pick={`${r.k}:${id}`} onClick={() => pick(r.k, m, id)} className={`nd-press min-h-11 min-w-0 flex-1 truncate rounded-[3px] px-2 text-body font-semibold ${v[r.k]?.includes(id) ? "chosen" : "bg-secondary"}`}>
                       {/* A player by surname, as every sports screen names them (lane 6 part 24). */}
-                      {surname(faces.get(id)?.name ?? "?")}
+                      {surname(faces.get(id)?.name ?? "?", faces.get(id)?.last)}
                     </button>
                   ) : (
                     <span key={`bye-${j}`} className="flex min-h-11 flex-1 items-center justify-center rounded-[3px] border border-dashed border-edge text-detail text-muted-foreground">

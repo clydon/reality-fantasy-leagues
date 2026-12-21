@@ -157,7 +157,7 @@ export class Hockey extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
           const v = row.stats ?? [];
           if (!v.length) continue;
           // Only the columns this table has, zeros kept (the final's correction needs both).

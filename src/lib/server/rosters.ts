@@ -42,7 +42,8 @@ export interface RosterGroup {
   /** The team itself, in its league, from its games' sides (season_events.teams): its heading opens the team's sheet. */
   team?: { league: string; id: string } | null;
   /** `comingIn`: the season line from before this began; `soFar`: its games through RosterStats.through. Either can be missing. */
-  people: { name: string; role: string | null; photoUrl: string | null; stats?: { comingIn: StatItem[] | null; soFar: StatItem[] | null } }[];
+  /** `last`: a sport's player's last name as the roster gives it (lane 6 part 53), for the surname a face shows. */
+  people: { name: string; role: string | null; photoUrl: string | null; last?: string | null; stats?: { comingIn: StatItem[] | null; soFar: StatItem[] | null } }[];
 }
 
 export interface RosterStats {
@@ -217,7 +218,7 @@ export async function rosterOf(user: SessionUser, seasonId: string, bot?: string
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const [s, { rows: cast }, { rows: fill }, { rows: links }, mark] = await Promise.all([
     seasonOf(seasonId),
-    pool.query("SELECT name, tribe_name, role, photo_url, provider_ids, shown_from FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
+    pool.query("SELECT name, tribe_name, role, photo_url, provider_ids, shown_from, last_name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
     pool.query("SELECT asking_at, message, via, updated_at FROM cast_fills WHERE season_id = $1", [seasonId]),
     pool.query(
       `SELECT l.season_id IS NOT NULL AS looked, l.league, l.next_at,
@@ -272,7 +273,7 @@ export async function rosterOf(user: SessionUser, seasonId: string, bot?: string
     const name = (r.tribe_name as string | null) ?? s.words.people;
     let g = groups.find((x) => x.name === name);
     if (!g) groups.push((g = { name, people: [], team: teamOf(name) }));
-    const p = { name: r.name, role: r.role ?? null, photoUrl: r.photo_url ?? null };
+    const p = { name: r.name, role: r.role ?? null, photoUrl: r.photo_url ?? null, ...(r.last_name ? { last: r.last_name as string } : {}) };
     g.people.push(p);
     people.push({ p, ids: r.provider_ids ?? null });
   }

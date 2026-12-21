@@ -44,6 +44,7 @@ interface RawAthlete {
   id?: string | number;
   displayName?: string;
   fullName?: string;
+  lastName?: string;
   position?: { displayName?: string; name?: string; abbreviation?: string };
   headshot?: { href?: string } | string;
   jersey?: string;
@@ -186,6 +187,7 @@ function readPerson(a: RawAthlete, position?: { displayName?: string; name?: str
   return {
     id: idOf(a.id),
     name: str(a.displayName) ?? str(a.fullName) ?? "",
+    ...(str(a.lastName) ? { last: str(a.lastName) } : {}),
     position: str(a.position?.displayName) ?? str(a.position?.name) ?? str(position?.displayName) ?? str(position?.name),
     headshot: sizedHeadshot(str(shot)),
   };
