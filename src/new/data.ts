@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClien
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
+import { useMeMaybe } from "./session";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
@@ -1518,17 +1519,30 @@ export function useLeagueArtActions(couchId: string | null) {
   }, [qc, couchId]);
 }
 
-/** A face as the home read has it: you, or someone on one of your couches. Only watches the home that's been read. */
+/** A face as the home read has it: you, or someone on one of your couches. Only watches the home that's been read. Before it's in,
+ *  yours as the signed-in layout read it (release 1.3: never the face your id makes while your own choice is on its way). */
 export function usePerson(userId: string): PersonFace | null {
+  const me = useMeMaybe();
   const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: (h: Home) => faceIn(h, userId) });
+  if (data === undefined && me?.face && me.id === userId) return { userId, name: me.name, ...me.face };
   return data ?? null;
 }
 
+/** Whether the faces' read (the home read) is in, so a face not in it is a stranger's, not one still on its way (release 1.3: until
+ *  then a face that isn't known draws a quiet tile, never a guess: ui/bars.tsx Avatar, show/people-look.tsx). */
+export function useFacesRead(): boolean {
+  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: () => true });
+  return data === true;
+}
+
 /** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
- *  league page (show/people-look.tsx). */
+ *  league page (show/people-look.tsx). Before it's in, yours alone, as the signed-in layout read it. */
 export function useFaces(): Map<string, HomeFace> {
+  const me = useMeMaybe();
   const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
-  return data ?? NO_FACES;
+  const mine = me?.face ?? null;
+  const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
+  return data ?? early;
 }
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();

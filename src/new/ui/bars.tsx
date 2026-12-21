@@ -6,7 +6,7 @@ import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { faceSeed } from "@/lib/faces";
 import { faceUri } from "./face-art";
-import { usePerson } from "../data";
+import { useFacesRead, usePerson } from "../data";
 import { useLookOrNull } from "../show/people-look";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -28,6 +28,7 @@ export function usePersonColour(id: string): string {
 
 export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name: string; size?: number; colour?: string; bot?: boolean }) {
   const face = usePerson(id);
+  const read = useFacesRead();
   // Inside a page that gives each seat its colour (LookProvider: two whose ids land on one colour get two), that colour: a face
   // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
   const look = useLookOrNull();
@@ -39,6 +40,10 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
         <Bot style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2} />
       </span>
     );
+  // Their choice not in yet (a cold load, before the home read: release 1.3): a quiet tile, never the face their id makes or an
+  // initial that reads as final; theirs takes its place in the same box when it's in.
+  if (!face && !read)
+    return <span className="relative flex-none rounded-[3px] bg-secondary" style={{ width: size, height: size }} data-face="pending" data-face-of={id} aria-hidden />;
   const picture = face?.picture != null && face.picture !== broken ? face.picture : null;
   // Their face (BACKLOG 600): the page's (one each there) else theirs; their initial only where they chose it.
   const seed = picture != null ? null : look ? look.face(id) : faceSeed(id, face?.face);
@@ -49,9 +54,11 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
       className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
       style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.38 : 0.46)), background: colour ?? look?.colour(id) ?? colourOf(id, face?.colour) }}
       data-face={picture != null ? "picture" : seed ? "art" : "initial"}
+      data-face-of={id}
       aria-hidden
     >
-      {seed ? (
+      {/* Under a picture, its colour alone while it loads: never a letter that reads as the face. */}
+      {picture != null ? null : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
         <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
       ) : (

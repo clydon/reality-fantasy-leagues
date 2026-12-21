@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { Bot } from "lucide-react";
 import { colourOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
 import { distinctFaces, faceSeed } from "@/lib/faces";
-import { useFaces } from "../data";
+import { useFaces, useFacesRead } from "../data";
 import { isBotSeat } from "../ui/bot-seats";
 import { faceUri } from "../ui/face-art";
 
@@ -26,6 +26,9 @@ export interface Look {
   face: (id: string) => string | null;
   /** Their letter on a face: two where two here share the first ("Fa", "Fo": BACKLOG 471, 12), else the first. */
   initial: (id: string, name: string) => string;
+  /** Whether their face is known yet (release 1.3): not before the home read is in (yours is, from the signed-in layout). Until it
+   *  is, a tile is a quiet block, never the face their id makes. */
+  known: (id: string) => boolean;
 }
 
 const firstLetter = (name: string) => name.trim().slice(0, 1).toUpperCase();
@@ -33,6 +36,7 @@ const firstLetter = (name: string) => name.trim().slice(0, 1).toUpperCase();
 /** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. */
 export function usePeopleLook(seats: (string | { id: string; name: string })[]): Look {
   const faces = useFaces();
+  const read = useFacesRead();
   const ids = seats.map((x) => (typeof x === "string" ? x : x.id));
   // Sorted, so a reveal that reorders the standings never repaints anyone.
   const key = [...new Set(ids)].sort().join(",");
@@ -76,6 +80,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
       if (new Set(two).size === two.length) group.forEach((id, i) => letters.set(id, two[i]));
     }
     return {
+      known: (id: string) => read || faces.has(id),
       initial: (id: string, name: string) => letters.get(id) ?? firstLetter(name),
       colour: (id: string) => colours.get(id) ?? colourOf(id, faces.get(id)?.colour),
       face: (id: string) => faceSeed(id, faceOf.has(id) ? faceOf.get(id) : faces.get(id)?.face),
@@ -84,7 +89,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
         return p != null ? pictureUrl(id, p) : null;
       },
     };
-  }, [key, names, faces]);
+  }, [key, names, faces, read]);
 }
 
 const LookContext = createContext<Look | null>(null);
@@ -95,11 +100,13 @@ export function LookProvider({ look, children }: { look: Look; children: ReactNo
 export function useLook(): Look {
   const ctx = useContext(LookContext);
   const faces = useFaces();
+  const read = useFacesRead();
   // Outside a page's look: each one's own colour, picture and face as the home read has them (a stranger: their id's).
   return useMemo(
     () =>
       ctx ?? {
         ...FALLBACK,
+        known: (id: string) => read || faces.has(id),
         colour: (id: string) => colourOf(id, faces.get(id)?.colour),
         picture: (id: string) => {
           const p = faces.get(id)?.picture;
@@ -107,14 +114,14 @@ export function useLook(): Look {
         },
         face: (id: string) => faceSeed(id, faces.get(id)?.face),
       },
-    [ctx, faces]
+    [ctx, faces, read]
   );
 }
 /** The page's look when there is one (the league page), else null: a part today's page shares keeps its own colours there. */
 export function useLookOrNull(): Look | null {
   return useContext(LookContext);
 }
-const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, face: (id) => faceSeed(id, null), initial: (_id, name) => firstLetter(name) };
+const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, face: (id) => faceSeed(id, null), initial: (_id, name) => firstLetter(name), known: () => true };
 
 /** A person on the couch as the mock's square tile: their face (BACKLOG 600) on their colour, their picture, or their initial where they
  *  chose it; yours ringed in the ink (Prime Time: you are white, as on the matchup; the page's
@@ -122,18 +129,23 @@ const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null, face
 export function PersonTile({ id, name, size = 30, you = false, out = false, bot = false }: { id: string; name: string; size?: number; you?: boolean; out?: boolean; bot?: boolean }) {
   const look = useLook();
   const robot = bot || isBotSeat(id);
-  const pic = robot ? null : look.picture(id);
-  const seed = robot || pic ? null : look.face(id);
+  // Their choice not in yet (release 1.3): a quiet block in the tile's place, nothing that guesses.
+  const pending = !robot && !look.known(id);
+  const pic = robot || pending ? null : look.picture(id);
+  const seed = robot || pic || pending ? null : look.face(id);
   const letter = look.initial(id, name);
   return (
     <span
       aria-hidden
       data-person-tile={you ? "you" : ""}
-      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}
-      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out ? undefined : look.colour(id) }}
+      data-face-of={robot ? undefined : id}
+      data-face={pending ? "pending" : undefined}
+      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out || pending ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}
+      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out || pending ? undefined : look.colour(id) }}
     >
-      {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial. */}
-      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : seed ? null : letter}
+      {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial.
+          Under a picture, its colour alone while it loads (a picture out shows their initial, quiet). */}
+      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : seed || pending || (pic && !out) ? null : letter}
       {seed && (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
         <img src={faceUri(seed)} alt="" draggable={false} data-face-art className={`absolute inset-0 size-full ${out ? "opacity-45 grayscale" : ""}`} />
@@ -151,11 +163,20 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
 export function PersonFill({ id, name }: { id: string; name: string }) {
   const look = useLook();
   const robot = isBotSeat(id);
-  const pic = robot ? null : look.picture(id);
-  const seed = robot || pic ? null : look.face(id);
+  // Their choice not in yet (release 1.3): the square's quiet ground alone.
+  const pending = !robot && !look.known(id);
+  const pic = robot || pending ? null : look.picture(id);
+  const seed = robot || pic || pending ? null : look.face(id);
   return (
-    <span aria-hidden data-person-fill className="type-num absolute inset-0 grid place-items-center overflow-hidden text-[#121018]" style={{ background: look.colour(id) }}>
-      {robot ? (
+    <span
+      aria-hidden
+      data-person-fill
+      data-face-of={robot ? undefined : id}
+      data-face={pending ? "pending" : undefined}
+      className={`type-num absolute inset-0 grid place-items-center overflow-hidden text-[#121018] ${pending ? "bg-secondary" : ""}`}
+      style={{ background: pending ? undefined : look.colour(id) }}
+    >
+      {pending ? null : robot ? (
         <Bot className="size-[62%]" strokeWidth={2.2} />
       ) : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
