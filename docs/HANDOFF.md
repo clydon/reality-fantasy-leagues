@@ -737,6 +737,22 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 53, 2026-12-21: lane 7, part 5, the watch along's chip, row and door for the pools and question games** (BACKLOG 622;
+  decisions.md "Lane 7, part 5"; Intent l7-p5-wa-intent.md, PFD l7-p5-wa-pfd.md, Impeccable shape l7-p5-wa-shape.md; the check
+  l7-p5-critique.md 25/40, l7-p5-pfd-eval.md 62/100, l7-p5-cold-read.md, and one batch; story https://claude.ai/artifact/WkxSFefrDRzXzX8LqMQGVZ; the grid version 12; the list
+  465 open to 433). The answers door showed "–" for every answer you'd made (MarkedAnswer read the couch's list): it reads yours, names
+  it with what it pays ("You: Cristian · Only one right scores"), and the couch's answers in words once locked. Every question game's
+  door is its card: its own part (answers, bets, ranking, calls, card) then "Standings" in the game's unit (live-cards.tsx Card `own`).
+  A bank is its standing, whole: "Bank 1,047 · 2 bets open", the ladder without bars. A question game's row says news, else the
+  standing (no label like "Your ranking"). A pool's extras: the door every extra each seat holds, the row the one that saves you
+  tonight. A game over before tonight (a short game): no tonight, its end line, the final ladder, its chip last. First nights say what
+  the night asks ("4 questions", "rank who goes home", "everyone starts with 500"). Group slots' line under the head. Caps for a short
+  label only: the sports row's kicker is sentence case now (DESIGN.md). New: game-types-world.js `--short` (eleven witnesses end with
+  Ep 5's results) and `settle` answers bets, rankings and yes/no; game-types-set.js matches a module's own line (an `answers` group
+  took its letters). Passing: tsc; eslint on the touched source (each file HEAD's count); the unit files 3,381 of 3,384 with the
+  gameplay matrix's gates test failing under the shooter's load and passing alone (7 of 7), then the touched files' tests again;
+  scoring-shapes --diff --ref=5b0952fa: every read the same. No long checks: no scoring, rulebook or results read changed (the watch
+  along's words, layout and the live read's picture). No migration.
   **Session 52, 2026-12-21: lane 7, part 4, the watch along's chip, row and door for the team games** (BACKLOG 622; decisions.md
   "Lane 7, part 4"; Intent l7-p4-wa-intent.md, PFD l7-p4-wa-pfd.md, Impeccable shape l7-p4-wa-shape.md; the check l7-p4-critique.md
   24/36 (error recovery n/a), l7-p4-pfd-eval.md 65/100, l7-p4-cold-read.md, and one batch; story https://claude.ai/artifact/PAFFg16hhffjBWnAmVfrKj;

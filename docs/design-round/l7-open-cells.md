@@ -5,15 +5,15 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 465 cells (295 missing, 170 partly, 0 designed). Rerun after every part.
+Open: 433 cells (262 missing, 171 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 32 |
 | Reveal's game slide | 19 |
 | Home plate + strip | 25 |
-| Watch along: chip + row | 20 |
-| Watch along: its door | 25 |
+| Watch along: chip + row | 13 |
+| Watch along: its door | 14 |
 | Games sheet row | 27 |
 | Tonight's card | 28 |
 | Game page | 31 |
@@ -116,23 +116,16 @@ Open: 465 cells (295 missing, 170 partly, 0 designed). Rerun after every part.
 | Fantasy league | Left on the bench (`bench-left`) | mid **P**, final **P**, end **M** | Head-to-head league |
 | Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
 | Fantasy league | Who else has them (`ownership`) | mid **M**, final **M** | Salary cap |
-| Fantasy league › Team battle | Couch teams (`teams`) | end **M** |  |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **P** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | before **M**, end **M** |  |
+| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **P**, final **P** |  |
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Survival pool › Weekly goals | Weeks won (`weeks-won`) | end **M** |  |
-| Prediction sheet | Your answers against the results (`answers`) | before **M**, final **M**, end **M** | Confidence picks; Betting pool; Rotating host |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | end **M** |  |
 | Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
 | Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
 | Best ball | Best ball (counted) (`best-ball`) | before **M**, end **M** |  |
-| Confidence picks | Stakes (confidence, chips) (`stakes`) | final **M** |  |
-| Betting pool | Bets (a bank) (`bank`) | final **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M**, end **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M**, end **M** |  |
+| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |
+| Together vs the show | Together (co-op) (`co-op`) | before **M** |  |
 
 ## Watch along: its door
 
@@ -144,25 +137,14 @@ Open: 465 cells (295 missing, 170 partly, 0 designed). Rerun after every part.
 | Fantasy league | Who else has them (`ownership`) | mid **M**, final **M** | Salary cap |
 | Fantasy league | The finale card (`finale-card`) | final **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
 | Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | final **M** | Head-to-head league |
-| Fantasy league › Team battle | Couch teams (`teams`) | end **M** |  |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **M** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | before **M**, end **M** |  |
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Survival pool › Weekly goals | Weeks won (`weeks-won`) | end **M** |  |
 | Survival pool › Head-to-head picks | Head to head (`head-to-head`) | end **M** | Head-to-head league |
-| Prediction sheet | Your answers against the results (`answers`) | before **M**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | end **M** |  |
-| Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
-| Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
 | Best ball | Best ball (counted) (`best-ball`) | before **M**, mid **P**, final **P**, end **M** |  |
-| Confidence picks | Stakes (confidence, chips) (`stakes`) | final **M** |  |
-| Betting pool | Bets (a bank) (`bank`) | final **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M**, end **M** |  |
-| Season predictions | Season calls (`season-calls`) | final **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M**, final **M**, end **M** |  |
+| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |
+| Together vs the show | Together (co-op) (`co-op`) | before **M** |  |
 
 ## Games sheet row
 

@@ -26,6 +26,8 @@
 // immunity only-right, "Who will most of us say goes home?"), W9 Long Game (Season predictions and the boot order, asked once),
 // W10 Weekly Calls, W11 Bingo Night (Weekly Bingo), W12 Bank Night (the Betting pool: a bank, bonus bets, split bets, a ticket,
 // a pot that rolls over) and W13 Sure Thing (Confidence picks); every state but the draft (predictGames).
+// --short (lane 7 part 5; mid only): W4, W5, W6, W8, W10, W12, W13, W15, W16, W18 and W20 end with Ep 5's results (a short game), so
+// Ep 6's watch along reads them over: the end cells of a game that ends before the season does.
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
 // show's art (new-fixture's cast already wears the mock's real photos; --art dresses the show in the real Survivor's art). Local
@@ -66,6 +68,8 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
+// `--short`'s witnesses: the pools', the question games' and the team games' whose end the watch along reads (lane 7 part 5).
+const SHORT = ["W4", "W5", "W6", "W8", "W10", "W12", "W13", "W15", "W16", "W18", "W20"];
 const WITNESS = { W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
 
 async function setState(pool, id, edit) {
@@ -441,7 +445,7 @@ async function predictGames(pool, made, leagues, through, ended) {
   return out;
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, short = false } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   const through = THROUGH[state];
@@ -695,6 +699,16 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, 'winner', 0, $3::jsonb, $4, 0, 0) ON CONFLICT DO NOTHING", [leagues.W3, pid, JSON.stringify(cid), made.users[who]]);
     }
   }
+  // `--short` (lane 7 part 5): these witnesses end with the world's last results (a short game, as Start a game's "How long" makes
+  // one), so the next episode's watch along reads them over; the end cells of a game that ended before the season did.
+  for (const w of short && state === "mid" ? SHORT : []) {
+    if (!leagues[w]) continue;
+    await setState(pool, leagues[w], (s) => {
+      const g = S.gameOf(s);
+      const problems = S.setGame(s, { ...g, span: { ...(g.span ?? {}), to: through } }, {});
+      if (problems.length) notes.push(`${w} not made short: ${JSON.stringify(problems).slice(0, 160)}`);
+    });
+  }
   let draft = null;
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.
@@ -851,7 +865,13 @@ async function settle(pool, world, { who = "alex" } = {}) {
       const answers = {};
       for (const x of q.body.questions ?? []) {
         if (x.status !== "open") continue;
-        const c = x.faces?.[0]?.id ?? x.options?.[0]?.id ?? x.options?.[0] ?? null;
+        const ids = (x.faces ?? []).map((f) => f.id);
+        let c = x.faces?.[0]?.id ?? x.options?.[0]?.id ?? x.options?.[0] ?? null;
+        // A ranking is everyone in an order (the faces' own); a bet carries its stake (20, inside any bank's bonus bets).
+        if (x.answer === "confidence") c = ids.slice(0, x.pick ?? ids.length);
+        else if (x.answer === "ticket") continue;
+        else if (x.answer === "yesNo") c = "yes";
+        if (c != null && x.wager !== undefined && x.wager !== null) c = { answer: c, stake: 20 };
         if (c != null) answers[x.id] = c;
       }
       if (Object.keys(answers).length) r = await me.call("POST", `/api/seasons/${world.seasonId}/answers?league=${m.leagueId}`, { episode: q.body.episode, answers });
@@ -877,7 +897,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict") });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), short: args.includes("--short") });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

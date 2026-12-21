@@ -200,6 +200,9 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 - **Section head** (900 italic condensed caps, 24px; 19px a sub-section; `type-section`, `h2.type-caption`): names a stretch of the page or a sheet, on the ground only ("Your shows", "Stats"); never inside a panel. A **Sheet title** (900 italic, 26px) and the **Top bar title** (800, 20px: the bar shares 56px with the show's line) are a sheet's and a bar's page title. A sheet's caps are italic like a page's (BACKLOG 601).
 - **Tab** (900 italic condensed caps, 16px): the page's tab strip. The two controls named for a feature, **Watch along** (20px) and **Score it**, keep their caps as the tabs do.
 - **Tag** (800 condensed caps, 11 to 14px, on a fill): a mark ("EP 5", "FINAL", "USED EP 4", a plate's tag). **Tab label** (11px, 700, uppercase, 0.08em): "Your pick".
+- **Caps are for a short label only** (lane 7 part 5, the main session's note): a word or two that names a thing ("STANDINGS", "BENCH",
+  "FINAL"). A line that says a fact or a sentence ("On your square · 4–7", "Tied 1st with Sam · 1 life ahead of Riley") is sentence
+  case in the reading layer, as the watch along's row kicker is for shows and sports alike (13px, 500, muted).
 - **Headline** (800 italic condensed caps, line-height .95, balanced; `text-headline` 40px on a full-screen slide, `text-headline-card` 30px in a card or for a long winner's title: two named steps since lane 5's C41, never a hand-typed size): the one statement a slide or a card leads with when its news is words ("UP TO 2ND", "JORDAN WON", "NOBODY WENT HOME", the reveal's "LAST TIME ON"). One a card. Italic like every other broadcast cap (the user, 2026-12-20: one caps style across the app; it was upright to stand apart from the title over it, and read as a second voice). A **name on a picture** stays upright: it's a name, not a statement.
 
 *The reading layer (normal width):*

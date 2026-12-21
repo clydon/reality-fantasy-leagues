@@ -65,7 +65,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -113,7 +113,20 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   - Teams, co-op, weeks won and worth at the end: their games end with the finale, so the watch along never reads them over (no frame).
   - "tied with 2 others" names nobody (the hub's fact, every view; FACT_ROOM is Home's and the Games row's room).
   - Bench-left, point-why, ownership and player-scoring on the watch along: untouched.
-- **Next:** the pools' and question games' chips, rows and doors; then Games, Tonight and the page, as the list orders them.
+- **Part 5 done (session 53): the watch along's chip, row and door for the pools and question games** (decisions.md "Lane 7, part 5";
+  465 open to 433). Left from it:
+  - Weekly goals (objectives) and head-to-head picks: no witness game in game-types-world.js, and their own pages are missing too;
+    a part of their own (a world witness, then every view).
+  - What changed this season (a bounty, a role) on the watch along: no read of tonight's change.
+  - Long Game's chip says "Finale" mid-season (the check read it as the finale); a season-calls chip from your calls ("3 of 3 still
+    in") wants the client's read or a server one.
+  - A pool's others read "Not yet" after the lock: someone on their own pace may not have watched, and the client can't tell.
+  - Head to head's end on the watch along: Rivals made short (`--short`) has no playoffs and its ladder disagreed with its row.
+  - Co-op's first night (the before world's Together already runs), and a seat holding an extra that saves it tonight (the row's
+    cell: P).
+  - The extras in the door: every extra each seat holds (the check asked for Home's rule there too; the named choice kept the tally).
+  - The cast rail's cut names ("Sharo…") and the "Early" tag's contrast (the check; out of this part).
+- **Next:** Games, Tonight and the page, as the list orders them (the watch along's chip + row has 13 modules open, its door 14).
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

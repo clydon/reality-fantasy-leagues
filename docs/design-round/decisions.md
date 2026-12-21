@@ -4991,6 +4991,53 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 5: the watch along's chip, row and door for the pools and question games (the redesign lane, session 53; BACKLOG 622)
+
+Intent (intent:articulate: l7-p5-wa-intent.md), PFD (solve: l7-p5-wa-pfd.md), Impeccable (shape: l7-p5-wa-shape.md); the check
+(Impeccable critique 25/40: l7-p5-critique.md; PFD evaluate 62/100: l7-p5-pfd-eval.md; a cold read: l7-p5-cold-read.md) and one batch. Story: https://claude.ai/artifact/WkxSFefrDRzXzX8LqMQGVZ (the grid: version 12; the list 465 open to 433). Frames: .ui-atlas/stories/game-types/l7p5-before|l7p5-after/<state>-alex|riley/chip-W*.png, door-W*.png
+(mid, final, before) and l7p5-end/mid-alex|riley (a short game over before tonight), on game-types-world.js `--pairwise --pools
+--predict` with `settle --who=alex`; new: `--short` (W4, W5, W6, W8, W10, W12, W13, W15, W16, W18 and W20 end with Ep 5's results, so
+Ep 6's watch along reads them over), and `settle` answers a bet with its stake, a ranking with everyone in order and a yes/no.
+
+- **The answers door showed "–" beside every answer you'd made** (MarkedAnswer read you from the couch's list, which leaves you out
+  until it settles): it reads your own copy (`mine`), as the row does.
+- **Every question game's door ends on its standings.** A sheet's, a bank's, a ranking's, the calls' and a card's door is the card:
+  its head, the game's own part ("Your answers for Ep 6", "Your bets", "Your ranking", the calls, the card) as a label under it, then
+  "Standings" and the ladder in the game's unit (live-cards.tsx Card `own`).
+- **A bank is its standing, whole:** the row "Bank 1,047 · 2 bets open" (it said "2 bets open · 40 on the line" and never the bank),
+  the ladder "1,047" with no bars, each bet on the row with what it's on ("20 · goes home": two bets on one face read the same).
+- **News first, else the standing,** on a question game's row: a kicker that only named what the faces say ("Your ranking", "Your
+  answers for Ep 6", "Your calls") gives way to the standing ("3 points ahead of Riley"); news stays ("1 of 2 right so far",
+  "Cristian went home · your 1st"); the finale named first ("Finale · bank 1,779 · 3 bets open").
+- **What a waiting answer pays,** under its ask in the door: "Only one right scores", "Scores if most of us say the same", the pot.
+- **A pool's extras:** the door says every extra each person still holds on its own line under the pick ("A buyback left", "1
+  mulligan and a buyback left"); the row says the one that can save you tonight beside your pick (Home's rule, A11: a mulligan
+  unspent, or a buyback on the last life).
+- **A game over before tonight** (a short game, or a race won, Knockouts down to one): no tonight's picks, answers or calls; its row is
+  the end line alone ("Riley won · you were 2nd", "The couch won"), its door the final ladder without "Early" (co-op's: the hearts and
+  "The couch won"), and its chip comes after the games still playing.
+- **A first night says what the night asks:** "First night · 4 questions", "rank who goes home", "everyone starts with 500", "pick 2
+  a night", "3 lives each" (live-games.ts asksOf).
+- **Group slots:** one line under the card's head, "Plus a tribe slot · yours is empty" (or "yours: Toka"), in the show's word.
+- **The check's batch:** your answer named under each ask with what it pays on one line ("You: Cristian · Only one right scores";
+  every waiting question says its payoff, "2 points if right"), the couch's answers in words once locked ("Riley: Jenna · Sam: Devin",
+  never unnamed faces), "No answer" for none; one "yours" lift on every door (the pools' white rule went); "Your pick" and "Your
+  answer" in sentence case, the pick's second line the extra that saves you tonight; a yes/no's row tag "Find an idol?" (it was cut
+  "Anyone find"); places and bars only once someone differs (a bank of 500 each said "1st" for all), a bank at its start "New".
+- **The extras choice (named, the default taken):** the check asked for Home's rule in the door too; the door keeps every extra each
+  person holds (the data lover's tally, one tap down) and the row keeps Home's rule. The user can overturn it.
+- **Caps for a short label only** (the main session's note, settled here): the sports watch along row's kicker was the caps label
+  style ("ON YOUR SQUARE · 4–7"); it is now the show row's sentence case (13px, 500, muted), and DESIGN.md's type roles say so. No
+  sports frame was shot for it.
+- **game-types-set.js** matched `id: 'answers'` in the module groups before the module (the answers letters landed on points-race;
+  caught before the commit): it matches a module's own line now.
+- **Left (BACKLOG 622):** what changed this season (a bounty, a role) on the watch along; Weekly goals (objectives) and head-to-head
+  picks have no witness game (their pages are missing too); others' "Not yet" in a pool after the lock (someone on their own pace may
+  not have watched: the client can't tell); before frames for final, before and end (the baseline is mid only); Long Game's chip
+  "Finale" mid-season (the check: read as the finale); head to head's end on the watch along (Rivals made short has no playoffs and
+  its ladder disagreed with its row: no frame counted); co-op's first night (the before world's Together is already running); the
+  extras' row cell (no seat holds a saving extra in the world: P).
+
 ## 2026-12-21 · Lane 7, part 4: the watch along's chip, row and door for the team games (the redesign lane, session 52; BACKLOG 622)
 
 Intent (intent:articulate: l7-p4-wa-intent.md), PFD (solve: l7-p4-wa-pfd.md), Impeccable (shape: l7-p4-wa-shape.md); the check

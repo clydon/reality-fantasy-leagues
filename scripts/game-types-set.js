@@ -15,7 +15,9 @@ for (const a of process.argv.slice(2)) {
   const [, id, view, state, letter] = m;
   const mod = C.MODULES.find((x) => x.id === id);
   if (!mod || !VIEWS.includes(view) || !STATES.includes(state)) throw new Error(`unknown ${a}`);
-  const at = src.indexOf(`id: '${id}'`);
+  // A module's own line (a group of modules can share its id: 'answers' is both, and the group comes first).
+  const at = src.indexOf(`id: '${id}', group:`);
+  if (at < 0) throw new Error(`no module ${id}`);
   const s0 = src.indexOf("s: V(", at);
   const s1 = src.indexOf(")", s0);
   const strs = VIEWS.map((v) => mod.s[v]);

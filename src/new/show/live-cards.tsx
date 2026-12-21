@@ -73,7 +73,7 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean } }) {
+function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean }; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
   const max = Math.max(1, ...rows.map((r) => r.total));
@@ -111,7 +111,8 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
   const barMax = door?.bars === "finish" && door.to ? door.to : max;
   // The seats the next cut would take: the bottom of those still in, as the season stands.
   // Before anyone has a point nobody has a place (lane 5's end), and the cut would fall on a tie.
-  const scored = season.some((r) => r.total !== 0);
+  // (A bank where everyone still has what they started with is level too: places once someone differs; the check.)
+  const scored = season.some((r) => r.total !== 0) && season.some((r) => r.total !== season[0].total);
   const cutting = new Set(door?.cut && scored ? season.filter((r) => !r.out).sort((a, b) => a.place - b.place).slice(-door.cut.out).map((r) => r.playerId) : []);
   const cutAt = door?.cut ? shown.findIndex((r) => cutting.has(r.playerId)) : -1;
   const BAND = 22;
@@ -151,6 +152,8 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
         {(over || (picks && !(pic?.kind === "picks" && pic.scored))) && <span className="ml-auto" />}
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
+      {door?.note && <p data-door-note className="mt-1 text-detail text-muted-foreground">{door.note}</p>}
+      {own && <div className="mt-3">{own}</div>}
       {picks && sc ? (
         <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} coop={pic?.kind === "picks" ? (pic.coop ?? null) : null} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
@@ -166,13 +169,14 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
           <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />
         </div>
       )}
+      {own && !tonight && <p className="type-label mt-4 text-muted-foreground">Standings</p>}
       {tonight && (
         <p className="type-label mt-4 flex justify-between text-muted-foreground">
           <span>Standings</span>
           <span>Won–lost–tied</span>
         </p>
       )}
-      <ol className={`relative ${tonight ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
+      <ol className={`relative ${tonight || own ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
         {cutAt >= 0 && door?.cut && (
           // The next cut (Knockouts): a Live Red rule and its episode in its own band, above the seats it would take.
           <li aria-label={`Cut after Episode ${door.cut.after}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
@@ -418,14 +422,14 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
 
 /** A pool's card (lane 4, l4-shape.md A14): a row a person in the season's order, tonight's pick as a face (sealed "Picked", none "Not
  *  yet"), then their last five nights as cells (kept filled, broken outlined) or their hearts. No "?" tiles, no bare numbers, no prose. */
-function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; /** Co-op (A27): tonight's answers under the couch's hearts, nobody's own column. */ coop?: { lives: number; of: number; question: string | null } | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
+function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; /** Co-op (A27): tonight's answers under the couch's hearts, nobody's own column. */ coop?: { lives: number; of: number; question: string | null; result?: "won" | "lost" | null } | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   const by = new Map(picks.map((p) => [p.playerId, p]));
   const order = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
   return (
     <div className="mt-3">
       {coop ? (
         <div className="flex items-center justify-between gap-2">
-          <b className="min-w-0 truncate text-detail text-muted-foreground">{coop.question ?? "Tonight's answers"}</b>
+          <b className="min-w-0 truncate text-detail text-muted-foreground">{coop.result ? `The couch ${coop.result}` : (coop.question ?? "Tonight's answers")}</b>
           <span className="flex flex-none items-center gap-1.5 text-detail text-muted-foreground">
             <Hearts left={coop.lives} of={coop.of} size={12} />
             {coop.lives} {coop.lives === 1 ? "life" : "lives"} left
@@ -456,11 +460,13 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                   : "No pick"
                 : "Not yet";
           return (
-            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0 ${r.you ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
+            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 py-1.5 ${r.you ? "chosen rounded-[6px] px-2" : "border-b border-border px-2 last:border-b-0"}`}>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
               <span className="min-w-0">
                 <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
                 <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : what}</small>
+                {/* The extras they still hold, on a line of their own (never cut beside two picks). */}
+                {p.extra && !p.out && <small data-pick-extra className="block text-detail text-muted-foreground">{p.extra.charAt(0).toUpperCase()}{p.extra.slice(1)}</small>}
               </span>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} aria-label={p.castaway ? `${p.castaway}, ${r.you ? "your" : `${r.name}'s`} pick` : undefined} className={`nd-press relative grid ${p.out ? "grayscale" : ""}`}>
                 {/* Two picks, two faces (lane 4 part 5's check: "Eric and Devin" beside Eric alone). Sealed (A4) or none: the words say
@@ -657,21 +663,29 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
       {(f) =>
         // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls; a game of questions
         // its sheet's own card (SheetDoor), never the ladder.
-        cast && g.picture?.kind === "sheet" ? (
-          <section data-game-door="sheet" className="rounded-[4px] bg-card p-3.5">
-            <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} />
-          </section>
-        ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
-          <section data-game-door={g.picture.kind} className="rounded-[4px] bg-card p-3.5">
-            {g.picture.kind === "card" ? (
-              <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
-            ) : (
-              <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
-            )}
-          </section>
-        ) : (
-          <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />
-        )
+        // The game's own part, then its standings (lane 7 part 5: every door ends on the ladder in the game's unit).
+        <Card
+          game={g}
+          sc={sc}
+          results={cast?.results ?? []}
+          onFace={cast ? cast.onOpen : undefined}
+          fold={{ onFold: f.fold, just: f.just }}
+          own={
+            cast && g.picture?.kind === "sheet" ? (
+              <div data-game-door="sheet">
+                <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} />
+              </div>
+            ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
+              <div data-game-door={g.picture.kind}>
+                {g.picture.kind === "card" ? (
+                  <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+                ) : (
+                  <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+                )}
+              </div>
+            ) : null
+          }
+        />
       }
     </FoldCard>
   ) }));
