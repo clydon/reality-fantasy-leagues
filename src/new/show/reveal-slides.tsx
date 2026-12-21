@@ -129,7 +129,10 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
               <span className="w-full truncate text-center text-detail font-semibold">{first(f.name)}</span>
-              <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>{f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}</small>
+              <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>
+                {/* A finalist reached the end (lib/game/exits.ts): their place, never Out. */}
+                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}
+              </small>
             </span>
           ))}
         </div>

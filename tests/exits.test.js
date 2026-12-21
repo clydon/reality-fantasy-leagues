@@ -70,3 +70,16 @@ test("nobody left: Nobody went home", () => {
   const s = season();
   assert.equal(exitLine(s, { ...episode(s, 3), events: [] }), "Nobody went home");
 });
+
+test("the finale's reveal: a finalist on your team is their place (final), never Out", () => {
+  const { revealIn } = jiti("../src/lib/game/episode-view.ts");
+  const s = season();
+  const seen = [];
+  for (const p of s.players) {
+    const r = revealIn({ leagueId: "l-x", name: "x", gameType: "classic-draft", gameName: "x", yourRole: "member" }, s, p.id, EPISODES, (id) => `user-${id}`);
+    for (const f of r?.game?.faces ?? []) if (f.place != null) seen.push([f.name, f.fate]);
+  }
+  const want = { "Castaway 14": "out", "Castaway 15": "final", "Castaway 16": "final", "Castaway 17": "won" };
+  for (const [name, fate] of seen) assert.equal(fate, want[name], name);
+  assert.ok(seen.some(([, f]) => f === "final"), `a finalist is on a team: ${JSON.stringify(seen)}`);
+});

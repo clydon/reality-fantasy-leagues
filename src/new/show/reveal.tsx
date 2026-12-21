@@ -1304,13 +1304,14 @@ function TeamBeat({ g }: { g: FacedGame }) {
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       <div className={`mt-4 grid gap-2 ${faces.length > 8 ? "grid-cols-5" : "grid-cols-4"}`}>
         {shown.map((f, i) => (
-          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs.
+          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs. A finalist
+          // is the format's (lib/game/exits.ts: `final`), not a place of 3rd or better.
           <PlateTile
             key={f.id}
             f={f}
             i={i}
             dense={faces.length > 8}
-            fate={f.fate === "out" && f.place != null && f.place <= 3 ? "in" : f.fate}
+            fate={f.fate === "final" ? "in" : f.fate}
             tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
           />
         ))}

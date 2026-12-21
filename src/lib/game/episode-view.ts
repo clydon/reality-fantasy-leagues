@@ -335,7 +335,8 @@ export interface RevealGame {
   /** The finale's call, how it went for you (round e3o): "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call". */
   call?: string | null;
   /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
-  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won"; outEp?: number | null; place?: number | null })[];
+  /** `final`: reached the end without winning (a finalist, lib/game/exits.ts): their place, never Out. */
+  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won" | "final"; outEp?: number | null; place?: number | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
   others?: { name: string; lost: RevealFace[] }[];
   /** A game of questions (lane 5, C39): your answers that episode, each with its mark (the sheet's, at your mark). */
@@ -581,10 +582,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           .map((c) => {
             const at = exitNumber(after, c);
             const won = at === n && StateLogic.isWinnerExit(after, c.exitMethod);
-            const fate = won ? ("won" as const) : c.status !== "eliminated" || at === null || at > n ? ("in" as const) : at === n ? ("out" as const) : ("gone" as const);
-            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" ? null : at, place: at === n ? placeOf(c) : null };
+            const fate = won
+              ? ("won" as const)
+              : c.status !== "eliminated" || at === null || at > n
+                ? ("in" as const)
+                : at === n
+                  ? isKnockedOut(after, c)
+                    ? ("out" as const)
+                    : ("final" as const)
+                  : ("gone" as const);
+            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" || fate === "final" ? null : at, place: at === n ? placeOf(c) : null };
           })
-          .sort((a, b) => ["won", "out", "in", "gone"].indexOf(a.fate) - ["won", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
+          .sort((a, b) => ["won", "final", "out", "in", "gone"].indexOf(a.fate) - ["won", "final", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
       };
     }
     const lost = team.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
