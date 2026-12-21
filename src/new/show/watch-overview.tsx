@@ -333,7 +333,8 @@ function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: stri
         {(tone === "out" || tone === "gone") && <i aria-hidden className="absolute inset-0 rounded-[4px] bg-card/55" />}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="block max-w-[52px] truncate text-[12.5px] font-semibold">{firstOf(sc, name)}</b>
+        {/* The whole first name (lane 7 part 4: "Sharo…"); the row scrolls sideways under its fade. */}
+        <b className="block whitespace-nowrap text-[12.5px] font-semibold">{firstOf(sc, name)}</b>
         <span className="block text-[12px]">{second}</span>
       </span>
     </button>

@@ -65,7 +65,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -100,7 +100,20 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   - "13 games start Ep 6" (every game waiting on one episode) has no frame: the before world's Together is already running.
   - A cap's or a market's owed replacement with nobody affordable now makes no move; the waivers page and the slide still say "Replace
     Carter" there (part 2's "Nobody's free" counts who's free, not who fits your money).
-- **Next:** the watch along's chip, row and door, then Games, Tonight and the page, as the list orders them.
+- **Part 4 done (session 52): the watch along's chip, row and door for the team games** (decisions.md "Lane 7, part 4"; 500 open to
+  465). Left from it:
+  - The pools' and question games' chips, rows and doors (extras, fresh-picks, objectives, answers, live-calls, payoff, group-slots,
+    events, stakes, bank, season-calls, co-op before and end): not reached; the next part.
+  - Head to head's door: standings points beside the record (it ranks Jordan's 2–1–6 over Riley's 3–2–4 by ties; the check's
+    product-owner choice, not taken); who's in the playoffs' final isn't drawn on the finale's ladder.
+  - A cut seat says "Out", not when ("Out Ep 4": the place column is too narrow; the check asked for it).
+  - A game in stages: the stage tonight is named on the row, but its lineup (the stage league's) isn't the row's faces and the door is
+    the overall's points table.
+  - The cast rail under the row still cuts long first names ("Sharo…": its own component).
+  - Teams, co-op, weeks won and worth at the end: their games end with the finale, so the watch along never reads them over (no frame).
+  - "tied with 2 others" names nobody (the hub's fact, every view; FACT_ROOM is Home's and the Games row's room).
+  - Bench-left, point-why, ownership and player-scoring on the watch along: untouched.
+- **Next:** the pools' and question games' chips, rows and doors; then Games, Tonight and the page, as the list orders them.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

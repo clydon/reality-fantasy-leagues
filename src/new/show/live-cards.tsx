@@ -84,8 +84,11 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
   const team = pic?.kind === "team" ? pic.players : null;
   const [vsId, setVsId] = useState<string | null>(null);
   // The season at your moment (the game-type plan: one place a game, never tonight's alone); a lineup's night is its compare below.
-  const season = game.season.length ? game.season : rows;
-  const shown = near ? nearOf(season) : windowOf(rows);
+  // Seats cut or out of lives go last (lane 7 part 4's check: the cut line read over seats already out).
+  const season0 = game.season.length ? game.season : rows;
+  const season = season0.some((r) => r.out) ? [...season0].sort((a, b) => Number(!!a.out) - Number(!!b.out) || a.place - b.place) : season0;
+  // Head to head's door and a cut's have no choice to narrow to, so the whole ladder shows (lane 7 part 4).
+  const shown = near && !game.door?.tonight && !game.door?.cut && !season.some((r) => r.out) ? nearOf(season) : windowOf(near ? season : rows.some((r) => r.out) ? season : rows);
   // Where each row was: a row that moves slides to its new place first, then its bar and number move (move, bar, number).
   const was = useRef(new Map<string, number>());
   const [moving, setMoving] = useState(false);
@@ -100,9 +103,37 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
     const t = setTimeout(() => setMoving(false), 450);
     return () => clearTimeout(t);
   }, [order]);
-  const above = me ? rows.filter((r) => r.total > me.total).at(-1) : null;
   const unit = game.measure === "pts" ? "" : ` ${game.measure}`;
-  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
+  // The door's ladder (lane 7 part 4, l7-p4-wa-shape.md): the game's unit on each row, bars only where they're the measure (a race's
+  // to the finish), the next cut as a Live Red line, head to head's game tonight in place of a choice, couch teams a row a team.
+  const door = game.door ?? null;
+  const tonight = door?.tonight ?? null;
+  const barMax = door?.bars === "finish" && door.to ? door.to : max;
+  // The seats the next cut would take: the bottom of those still in, as the season stands.
+  // Before anyone has a point nobody has a place (lane 5's end), and the cut would fall on a tie.
+  const scored = season.some((r) => r.total !== 0);
+  const cutting = new Set(door?.cut && scored ? season.filter((r) => !r.out).sort((a, b) => a.place - b.place).slice(-door.cut.out).map((r) => r.playerId) : []);
+  const cutAt = door?.cut ? shown.findIndex((r) => cutting.has(r.playerId)) : -1;
+  const BAND = 22;
+  // The seats already out sit under a plain gap, apart from the cut line.
+  const outFrom = shown.findIndex((r) => r.out);
+  const GAP = outFrom > 0 ? 10 : 0;
+  const top = (i: number) => i * ROW + (cutAt >= 0 && i >= cutAt ? BAND : 0) + (outFrom > 0 && i >= outFrom ? GAP : 0);
+  // A game that's over (a race won, the last one standing) is no draft of tonight: no "Early", nobody to compare with.
+  const over = game.life?.state === "end";
+  // No bars until someone has a point (the check: an empty track on your plate read as a full bar).
+  const barless = (door && !door.bars) || !scored;
+  // Whom you compare with: head to head's opponent tonight (no choice); else one the card shows, just above you (1st: the one below).
+  const opponent = tonight?.vs ? (season.find((r) => r.name === tonight.vs && !r.you) ?? null) : null;
+  const mine = me ? (shown.find((r) => r.you) ?? me) : null;
+  // Couch teams: someone on another team (a teammate's lineup is half of yours).
+  const other = (r: Row) => !r.you && !r.out && (!door?.teams || !mine?.side || r.side !== mine.side);
+  // The preset: the seat just above you on points, else one level with you, else the one just below (one rule on every door).
+  const rivals = shown.filter(other);
+  const at = mine?.total ?? 0;
+  const above = rivals.filter((r) => r.total > at).sort((a, b) => a.total - b.total)[0] ?? rivals.find((r) => r.total === at) ?? rivals.filter((r) => r.total < at).sort((a, b) => b.total - a.total)[0] ?? null;
+  const vs = near && me && !over ? (tonight ? opponent : (rivals.find((r) => r.playerId === vsId) ?? above ?? season.find(other) ?? null)) : null;
+  const teams = pic?.kind !== "team" && pic?.kind !== "picks" ? (door?.teams ?? null) : null;
 
   const picks = pic?.kind === "picks" ? pic.picks : null;
   return (
@@ -110,61 +141,93 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
       <header className="flex items-center gap-2">
         <b className="min-w-0 truncate text-row">{game.name}</b>
         {fold.just && <JustNow />}
+        {door?.bars === "finish" && door.to ? <span className="ml-auto flex-none text-detail text-muted-foreground">First to {door.to}</span> : null}
         {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
-        {(!picks || (pic?.kind === "picks" && pic.scored)) && (
+        {!over && (!picks || (pic?.kind === "picks" && pic.scored)) && (
           <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
             Early
           </span>
         )}
-        {picks && !(pic?.kind === "picks" && pic.scored) && <span className="ml-auto" />}
+        {(over || (picks && !(pic?.kind === "picks" && pic.scored))) && <span className="ml-auto" />}
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
       {picks && sc ? (
         <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} coop={pic?.kind === "picks" ? (pic.coop ?? null) : null} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
+      ) : teams ? (
+        <TeamRows teams={teams} rows={season} name={game.name} />
       ) : (
-      <ol className="relative mt-3" style={{ height: shown.length * ROW }} aria-label={`${game.name} standings`}>
+      <>
+      {tonight && me && vs && sc && pic && (
+        // Head to head's night first (PFD R5): tonight's two lineups, the ladder under them.
+        <div data-tonight-vs={vs.name} className="mt-3">
+          <p className="type-label text-muted-foreground">Tonight · {vs.name}</p>
+          <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />
+        </div>
+      )}
+      {tonight && (
+        <p className="type-label mt-4 flex justify-between text-muted-foreground">
+          <span>Standings</span>
+          <span>Won–lost–tied</span>
+        </p>
+      )}
+      <ol className={`relative ${tonight ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
+        {cutAt >= 0 && door?.cut && (
+          // The next cut (Knockouts): a Live Red rule and its episode in its own band, above the seats it would take.
+          <li aria-label={`Cut after Episode ${door.cut.after}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
+            <span className="type-caption flex-none text-badge text-live">Cut after Ep {door.cut.after}</span>
+            <i aria-hidden className="h-px flex-1 bg-live" />
+          </li>
+        )}
         {shown.map((r, i) => (
           <li
             key={r.playerId}
             data-row={r.name}
             data-you={r.you ? "1" : undefined}
             data-vs={vs?.playerId === r.playerId ? "1" : undefined}
-            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] chosen" : "border-b border-border"}`}
-            style={{ top: i * ROW, height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
+            data-out={r.out ? "1" : undefined}
+            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : barless ? "grid-cols-[34px_24px_1fr_auto]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] chosen" : "border-b border-border"} ${r.out ? "opacity-45" : ""}`}
+            style={{ top: top(i), height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
           >
-            <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
+            <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{r.out ? "Out" : scored ? `${r.place}${ord(r.place)}` : ""}</span>
             <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
             <span className={`flex min-w-0 items-center gap-1.5 text-row ${r.you ? "font-extrabold" : ""}`}>
               <span className="truncate">{r.you ? "You" : r.name}</span>
             </span>
             {pic?.kind === "team" ? (
               <span className={`text-right text-body-small font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
-            ) : (
+            ) : barless ? null : (
             <span className={`h-2 overflow-hidden rounded-full ${r.you ? "bg-foreground/20" : "bg-secondary"}`}>
               <i
                 className={`block h-full rounded-full transition-[width] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${r.you ? "bg-foreground" : "bg-muted-foreground/70"}`}
-                style={{ width: `${(Math.max(0, r.total) / max) * 100}%`, transitionDelay: moving ? "450ms" : "0ms" }}
+                style={{ width: `${Math.min(100, (Math.max(0, r.total) / barMax) * 100)}%`, transitionDelay: moving ? "450ms" : "0ms" }}
               />
             </span>
             )}
             <span className={`text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
-              <Count value={r.total} delay={moving ? 900 : 300} />
-              {unit && <span className="sr-only">{unit}</span>}
+              {r.shown ?? <Count value={r.total} delay={moving ? 900 : 300} />}
+              {!r.shown && unit && <span className="sr-only">{unit}</span>}
             </span>
           </li>
         ))}
       </ol>
+      </>
       )}
       {/* Who to compare with, as faces (l1-views-shape.md, the door: never a line saying to tap a row): one connected group, preset to the
           person just above you (1st: the one below). */}
-      {near && me && vs && (
+      {near && me && vs && !tonight && rivals.length === 1 && (
+        // One seat to compare with: said, not offered as a choice.
+        <p data-compare-with className="type-label mt-3 text-muted-foreground">
+          Compare with {vs.name}
+        </p>
+      )}
+      {near && me && vs && !tonight && rivals.length > 1 && (
         <div data-compare-with className="mt-3">
           <p className="type-label text-muted-foreground">Compare with</p>
           <div role="radiogroup" aria-label="Compare with" className="mt-1.5 flex overflow-x-auto rounded-[3px] bg-secondary [scrollbar-width:none] [&>*+*]:border-l [&>*+*]:border-border">
             {shown
-              .filter((r) => !r.you)
+              .filter((r) => !r.you && !r.out)
               .map((r) => (
                 <button
                   key={r.playerId}
@@ -182,8 +245,34 @@ function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | n
           </div>
         </div>
       )}
-      {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
+      {near && me && vs && sc && pic && !tonight && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
+  );
+}
+
+/** Couch teams in the door (lane 7 part 4): a row a team, its place, its people's faces and names ("You and Riley"), its points; yours
+ *  lifted. */
+function TeamRows({ teams, rows, name }: { teams: NonNullable<NonNullable<Game["door"]>["teams"]>; rows: Row[]; name: string }) {
+  return (
+    <ol className="mt-3 flex flex-col gap-1" aria-label={`${name}: the teams`}>
+      {teams.map((t) => {
+        const people = t.seats.map((id) => rows.find((r) => r.playerId === id)).filter((r): r is Row => !!r).sort((a, b) => Number(b.you) - Number(a.you));
+        const names = people.map((r) => (r.you ? "You" : r.name));
+        const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+        return (
+          <li key={t.id} data-team={t.id} data-you={t.you ? "1" : undefined} className={`grid min-h-11 grid-cols-[34px_auto_1fr_auto] items-center gap-2 rounded-[6px] px-2 py-1 ${t.you ? "chosen" : "border-b border-border"}`}>
+            <span className={`type-num text-right text-num ${t.you ? "" : "text-muted-foreground"}`}>{`${t.place}${ord(t.place)}`}</span>
+            <span className="flex -space-x-1.5">
+              {people.slice(0, 3).map((r) => (
+                <Avatar key={r.playerId} id={r.userId ?? r.playerId} name={r.name} size={24} />
+              ))}
+            </span>
+            <span className={`min-w-0 text-row ${t.you ? "font-extrabold" : ""}`}>{words}</span>
+            <span className={`text-right text-row tabular-nums ${t.you ? "font-extrabold" : ""}`}>{fmt(t.points)}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

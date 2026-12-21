@@ -1854,7 +1854,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         className={`relative min-h-0 ${overviewOn ? "pt-1.5" : `mt-2 overflow-y-auto ${phase === "on" ? "flex-1 pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1"}`}`}
       >
         {overviewOn && (
-          <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5">
+          <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
+            {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
             {lensIds.length > 0 && (
               <YoursPanel
                 rowRef={rowRef}
@@ -1907,7 +1908,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           const stack = stackEl(deep?.focus ?? null, null, overviewOn ? tonight : null);
           return (
             <>
-              <div data-wa-part="stack" className="pb-4">{stack}</div>
+              {/* A door's look (lane 7 part 4): room under the last card, so the game it opened can come up under the overview (the last
+                  games' doors showed the bottom of the game before them). Only while looking; it goes with the look. */}
+              <div data-wa-part="stack" className="pb-4" style={deep?.focus ? { paddingBottom: "70dvh" } : undefined}>
+                {stack}
+              </div>
               {(!overviewOn || !stack) && tonight}
             </>
           );

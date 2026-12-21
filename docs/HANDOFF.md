@@ -737,6 +737,22 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 52, 2026-12-21: lane 7, part 4, the watch along's chip, row and door for the team games** (BACKLOG 622; decisions.md
+  "Lane 7, part 4"; Intent l7-p4-wa-intent.md, PFD l7-p4-wa-pfd.md, Impeccable shape l7-p4-wa-shape.md; the check l7-p4-critique.md
+  24/36 (error recovery n/a), l7-p4-pfd-eval.md 65/100, l7-p4-cold-read.md, and one batch; story https://claude.ai/artifact/PAFFg16hhffjBWnAmVfrKj;
+  the grid version 11; the list 500 open to 465). The watch along's live read (live-games.ts leadOfLive) says each game as Home and
+  the reveal do: episodes won counted (it said "21 episodes won"), couch teams by the team, the cut with its episode, the end's
+  "Your team won" / "The couch won" (modules.ts togetherWords, Home's too); tonight first (LeadIn `tonight`): a bye "You sit out Ep 6",
+  a game "Level with Ada", the stage tonight ("New draft · ..."), "Finale · ..." (the finale found from the season's episode count:
+  most games read as mid-season at the finale), the first night in the game's terms ("First night · cut after Ep 7"). The door
+  (live-cards.tsx Card, LiveGame `door`): head to head tonight's lineups then the whole record ladder ("2–0–2", "Won–lost–tied"),
+  episodes won "4 won", worth "$180" (no bars), a race's bars to the finish ("First to 50"), Knockouts' Live Red cut rule with seats
+  already out last, couch teams a row a team; no places or bars before a point; compare preset to the seat just above you, said when
+  it's the only one; no "Early" on a game that's over. The door's look scrolls the game under the overview (room under the stack while
+  looking); the overview's ground covers the pane's top edge; whole first names in the row. New: scripts/dev-test/wa-glance.js (each
+  game's chip, row and ladder from the watch along's route, no browser). Passing: tsc; eslint on the touched source (no new errors:
+  each file has HEAD's count); the unit files (see the hand-off); scoring-shapes --diff --ref=238504f5: every read the same. No long
+  checks: no scoring, rulebook or results read changed (the watch along's words and layout). No migration.
   **Session 51, 2026-12-21: lane 7, part 3, Home's plate and strip** (BACKLOG 622; decisions.md "Lane 7, part 3"; Intent
   l7-p3-home-intent.md, PFD l7-p3-home-pfd.md, Impeccable shape l7-p3-home-shape.md; the check l7-p3-critique.md 26/40,
   l7-p3-pfd-eval.md 67/100, l7-p3-cold-read.md, and one batch; story https://claude.ai/artifact/GD7XXZXDB4QzL7FJN4Q6oc; the grid version

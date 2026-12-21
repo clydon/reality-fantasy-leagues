@@ -4991,6 +4991,43 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 4: the watch along's chip, row and door for the team games (the redesign lane, session 52; BACKLOG 622)
+
+Intent (intent:articulate: l7-p4-wa-intent.md), PFD (solve: l7-p4-wa-pfd.md), Impeccable (shape: l7-p4-wa-shape.md); the check
+(Impeccable critique 24/36, error recovery n/a: l7-p4-critique.md; PFD evaluate 65/100: l7-p4-pfd-eval.md; a cold read:
+l7-p4-cold-read.md) and one batch. Frames: .ui-atlas/stories/game-types/l7p4-before|l7p4-after/<state>-alex|riley/chip-W*.png,
+door-W*.png, on game-types-world.js `--pairwise` (mid, final, before) with `settle --who=alex`. New: scripts/dev-test/wa-glance.js
+(each game's chip, row and ladder as the watch along's route reads them, without a browser).
+
+- **The watch along says each game as Home and the reveal do.** The live read (live-games.ts leadOfLive) takes the hub's facts:
+  episodes won counted (Weeks Won's row said "21 episodes won": its points), couch teams by the team ("0.5 points behind Jordan and
+  Sam", 2nd, where it read a seat's 3rd), the cut with its episode ("1 point from safe · cut after Ep 6"), and at the end
+  `togetherWords` (modules.ts, now Home's too): "The couch won", "Your team won".
+- **Tonight first, during the episode** (LeadIn `tonight`): head to head on a bye "You sit out Ep 6" (not last week's loss); with a
+  game "Level with Ada", "Up 3 on Riley" (the chip's word tied to a name); a game in stages names its stage tonight ("New draft · 2.5
+  points behind Riley"); the finale is the episode you're watching ("Finale · 2 points behind Jordan", never "Finale next"; the
+  finale is found from the season's episode count: most games read as mid-season at the finale); the first night in the game's own
+  terms ("First night · cut after Ep 7", "first to 50 wins", "with Jordan", "you sit out Ep 6"); a game that ended before the episode
+  "You won", "Jordan won · you were 2nd".
+- **The door's ladder in the game's unit** (LiveGame `door`, LiveGameRow `shown`/`out`/`side`): head to head the whole ladder by
+  record in one form from the first night ("0–0–0", "2–0–2") under "Standings · Won–lost–tied", no bars, and tonight's two lineups
+  above it ("Tonight · Ada", no choice); episodes won "4 won", worth "$180", both without bars; a race's bars run to the finish, "First
+  to 50" in the card's head; Knockouts a Live Red "CUT AFTER EP 6" rule above the seats the cut would take, seats already out last,
+  under a plain gap, faded "Out"; couch teams a row a team ("You and Riley", the team's faces, its points), compare preset to the other
+  team.
+- **Before a point:** no places and no bars (the empty track on your lifted row read as a full bar), no cut line (it would fall on a tie).
+- **Compare's preset, one rule** (the check's named choice, the default taken): the seat just above you on points, else one level with
+  you, else the one below, among the faces shown; one seat to compare with is said ("Compare with Jordan"), not offered as a choice; a
+  seat already cut is never offered. The user can overturn it for "your nearest rival".
+- **A game that's over** has no "Early" tag and no compare.
+- **The door's look scrolls the game up under the overview** (the last games' doors showed the bottom of the game before them): room
+  under the stack while looking (watch-along.tsx). The overview's ground covers the pane's top padding (a card's words showed through
+  above the chips). The row's first names are whole ("Sharo…").
+- **Left (BACKLOG 622):** standings points beside head to head's record (the check's product-owner choice); "Out Ep 4" on a cut seat;
+  the stage's own lineup in a game in stages' row and door; the cast rail's cut names ("Sharo…", its own component); the pools' and
+  question games' chips, rows and doors; teams, co-op, weeks won and worth at the end (their games end with the finale, so the watch
+  along never reads them over).
+
 ## 2026-12-21 · Lane 7, part 3: Home's plate and strip (the redesign lane, session 51; BACKLOG 622)
 
 Intent (intent:articulate: l7-p3-home-intent.md), PFD (solve: l7-p3-home-pfd.md), Impeccable (shape: l7-p3-home-shape.md); the check

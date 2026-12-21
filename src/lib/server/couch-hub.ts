@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, ordinal, type LifeState } from "@/lib/game/modules";
+import { cardWords, cutSide, leadOfFlags, leadWords, lifeOf, lifeWords, togetherWords, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -187,9 +187,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   // 1st"), and couch teams by the team, as the reveal slide does ("Your team won", "Jordan and Sam won · your team was 2nd"; it said
   // "You and You tied for 1st").
   const over0 = life === "end" || life === "archived";
-  const firstName = (n: string) => n.split(" ")[0];
-  const winSide = lead.module === "teams" ? (top.find((r) => r.side)?.side ?? null) : null;
-  const together = !over0 ? null : g.coop ? (g.coop.result === "lost" ? "The couch lost" : "The couch won") : winSide && me ? (me.side === winSide ? "Your team won" : `${[...new Set(rows.filter((r) => r.side === winSide).map((r) => firstName(r.name)))].join(" and ")} won · your team was ${ordinal(me.place)}`) : null;
+  const together = !over0 ? null : togetherWords({ coop: g.coop ?? null, teams: lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null });
   const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.charAt(0).toLowerCase()}${together.slice(1)}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).

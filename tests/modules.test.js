@@ -89,6 +89,10 @@ test("each lead's chip form and watcher's form", () => {
   assert.equal(h2h.line, "Riley · up 3");
   assert.equal(h2h.chip, "Up 3");
   assert.equal(h2h.fact, "Playing Riley");
+  // During the episode (the watch along) the fact names the state beside the chip's word.
+  const seatsH = seats([["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]);
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: seatsH, next: "Riley", live: { you: 12, them: 9 }, tonight: true }).fact, "Up 3 on Riley");
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: seatsH, next: "Riley", live: { you: 0, them: 0 }, tonight: true }).fact, "Level with Riley");
   assert.equal(h2h.watcher, "Jordan leads · 4 wins, 1 loss");
   const between = M.leadWords({ lead: "head-to-head", seats: seats([["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]), next: "Riley", result: "win" });
   assert.equal(between.line, "3rd · Riley next");
@@ -110,6 +114,8 @@ test("head to head in names: a bye, the playoffs, out of them, and the last game
   assert.equal(w.chip, "5th");
   assert.equal(w.fact, "Lost to Riley by 2 points");
   assert.equal(M.matchLastWords(bye), "You lost to Riley by 2");
+  // During the episode (the watch along, lane 7 part 4) tonight comes first: the bye, never last week's loss.
+  assert.equal(M.leadWords({ lead: "head-to-head", seats: you, match: bye, tonight: true }).fact, "You sit out Ep 6");
   // A median week is no bye.
   assert.equal(M.matchOf({ next: { episode: 6, round: null, opponent: null, stand: "median" }, last: null, playoffs: null }, "a", nm).bye, null);
   // The playoffs: the round leads in place of the place.
@@ -212,4 +218,19 @@ test("someone joining a game, as the bell says it: first names, no full stop (re
   assert.deepEqual(M.joinedNotice(["Riley", "Sam", "Jordan"], "Build a team · Lions at Vikings"), { title: "New league members", body: "Riley, Sam and Jordan joined Build a team · Lions at Vikings" });
   assert.deepEqual(M.joinedNotice(["Sam"], "Lineup League", true), { title: "Welcome back", body: "Sam rejoined Lineup League" });
   for (const n of [M.joinedNotice(["Sam"], "X"), M.joinedNotice(["A", "B"], "X"), M.joinedNotice(["Sam"], "X", true)]) assert.ok(!/\.$/.test(n.body));
+});
+
+test("a game won together says so at its end (togetherWords: the watch along, Home and the slide)", () => {
+  assert.equal(M.togetherWords({ coop: { result: "won" } }), "The couch won");
+  assert.equal(M.togetherWords({ coop: { result: "lost" } }), "The couch lost");
+  const teams = [
+    { name: "Jordan", place: 1, side: "t1", you: false },
+    { name: "Sam Lee", place: 1, side: "t1", you: false },
+    { name: "Alex", place: 2, side: "t2", you: true },
+    { name: "Riley", place: 2, side: "t2", you: false },
+  ];
+  assert.equal(M.togetherWords({ teams }), "Jordan and Sam won · your team was 2nd");
+  assert.equal(M.togetherWords({ teams: teams.map((t) => ({ ...t, you: t.name === "Jordan" })) }), "Your team won");
+  // Any other game: nothing (the life's own words stand).
+  assert.equal(M.togetherWords({ teams: null }), null);
 });

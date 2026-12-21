@@ -85,7 +85,7 @@ const MODULES = [
     F: 'Standings: the ladder with hearts; the timeline for the season; last one standing marked at the end',
     grandma: 'Hearts, not numbers; who\'s out, dimmed.',
     lover: 'Every life lost and the pick or moment behind it; who\'s safest by lives and streak.',
-    s: V('P-BBBP', 'M-BBP-', 'M-BBM-', 'M-BBM-', 'P-BBBP', 'M-PPM-', 'M-BBM-', '--BBP-'),
+    s: V('P-BBBP', 'M-BBP-', 'B-BBB-', 'B-BBB-', 'P-BBBP', 'M-PPM-', 'M-BBM-', '--BBP-'),
     notes: ['Hearts are built (league-page.tsx:434); no lives timeline.'],
   },
   {
@@ -98,7 +98,7 @@ const MODULES = [
     F: 'Matchup (this week), Schedule (every week\'s opponent, the result, the record, the playoff line; a bracket after the cut), Standings by record with points for as the tiebreak',
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
-    s: V('M-BBBB', 'M-BBB-', 'M-BBB-', 'M-PMM-', 'M-BPBB', 'M-PPP-', 'M-BBM-', '--BBB-'),
+    s: V('M-BBBB', 'M-BBB-', 'B-BBB-', 'B-BBM-', 'M-BPBB', 'M-PPP-', 'M-BBM-', '--BBB-'),
     notes: ['Lane 6 part 16 (S3): the bell\'s week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17\'s result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed\'s place (results\' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590\'s part 16 note).', 'Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
@@ -124,7 +124,7 @@ const MODULES = [
     F: 'Standings by weeks won, each week\'s winner and margin',
     grandma: 'Crowns you can count.',
     lover: 'Each week\'s points for everyone, the close calls.',
-    s: V('M-BMPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-BPPP', 'M-MMM-', 'M-BMM-', '--BBB-'),
+    s: V('M-BMPP', 'M-PPP-', 'B-BBM-', 'B-BBM-', 'M-BPPP', 'M-MMM-', 'M-BMM-', '--BBB-'),
   },
   {
     id: 'race', group: 'lead', name: 'Race to a target',
@@ -136,7 +136,7 @@ const MODULES = [
     F: 'Standings with the finish marked, the pace each needs',
     grandma: 'How far to the finish.',
     lover: 'Pace a week, episodes left, who can still get there.',
-    s: V('M-BBPP', 'M-BBP-', 'M-PPM-', 'M-PMM-', 'M-BBPP', 'M-PPM-', 'M-BMM-', '--BMM-'),
+    s: V('M-BBPP', 'M-BBP-', 'B-BPB-', 'B-BMB-', 'M-BBPP', 'M-PPM-', 'M-BMM-', '--BMM-'),
   },
   {
     id: 'co-op', group: 'lead', name: 'Together (co-op)',
@@ -148,7 +148,7 @@ const MODULES = [
     F: 'The couch tab: each night, everyone\'s answers, the lives over the season; the couch won or lost at the end',
     grandma: '"We\'ve got 2 lives left."',
     lover: 'Each person\'s hit rate and saves.',
-    s: V('M-BPPP', 'M-BPP-', 'M-BMM-', 'M-BMM-', 'M-BPMP', 'M-BBM-', 'M-BMM-', '--BMM-'),
+    s: V('M-BPPP', 'M-BPP-', 'M-BBM-', 'M-BMM-', 'M-BPMP', 'M-BBM-', 'M-BMM-', '--BMM-'),
     notes: ["The couch tab shows hearts and nights, nobody's answers; \"The couch won/lost\" (glance.ts:310) is never shown."],
   },
   {
@@ -156,7 +156,7 @@ const MODULES = [
     on: ['main:worth', 'rank:worth', 'dial:rank.by=worth'],
     G: '"2nd · worth 12.5 coins" (the market\'s own currency)', chip: '"2nd"', watcher: '"Jordan leads · worth 15 coins"', C: 'Your worth and its change, your top holding', E: 'Holdings with prices and cash', F: 'The market: holdings, prices over time, trades',
     grandma: 'One number and whether it went up.', lover: 'Prices over time, every trade.',
-    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMB-', 'M-BMM-', '--BBB-'),
+    s: V('M-BBMM', 'M-PPM-', 'M-BBM-', 'M-BBM-', 'M-PPMM', 'M-MMB-', 'M-BMM-', '--BBB-'),
   },
   {
     id: 'objectives', group: 'lead', name: 'Objectives',
@@ -177,7 +177,7 @@ const MODULES = [
     on: ['twist:teams', 'dial:rank.teams.made=draw', 'dial:rank.teams.made=choose', 'dial:rank.teams.score=sum', 'dial:rank.teams.score=mean', 'dial:rank.teams.unplaced=smallest', 'dial:rank.teams.unplaced=none'],
     G: '"Team Orchid 2nd · you added 6 points"', chip: '"2nd"', watcher: '"Team Lake leads · 4 points ahead"', C: 'Team totals with their members\' faces', E: 'Your team\'s members and what each added', F: 'Team standings, then people within teams',
     grandma: 'Which team you\'re on and where it is.', lover: 'Each member\'s share, the mean or sum rule.',
-    s: V('P-BMMM', 'M-MMM-', 'M-MMM-', 'M-MMM-', 'M-BMMM', 'M-MMM-', 'M-PMM-', '--BBB-'),
+    s: V('P-BMMM', 'M-MMM-', 'B-BBM-', 'B-BBM-', 'M-BMMM', 'M-MMM-', 'M-PMM-', '--BBB-'),
     notes: ['Only a picture before the start (first-look.tsx:64); the game data has teams, nothing draws them.'],
   },
 
@@ -420,7 +420,7 @@ const MODULES = [
     on: ['dial:rank.cut.at=every', 'dial:rank.cut.at=episode', 'dial:rank.cut.at=phase', 'dial:rank.cut.tie=keep', 'dial:rank.cut.tie=all', 'dial:rank.cut.quiet=cut', 'dial:rank.cut.quiet=skip'],
     G: '"Above the cut by 3"', C: 'The cut on the rail', E: 'The cut on the line graph', F: 'The ladder\'s cut and playoff lines',
     grandma: 'Safe or not.', lover: 'Who can still make it.',
-    s: V('--BBBP', '--BBP-', '--BBM-', '--PMM-', '--BBPP', '--PPM-', '--MMM-', '--BMM-'),
+    s: V('--BBBP', '--BBP-', '--BBB-', '--BMB-', '--BBPP', '--PPM-', '--MMM-', '--BMM-'),
   },
   {
     id: 'group-slots', group: 'marks', name: 'Group slots',
@@ -473,7 +473,7 @@ const MODULES = [
     on: [],
     G: '"You win if Jenna wins"', C: 'What must happen for you to win, in one sentence with the faces it hangs on', E: 'Every scenario for everyone', F: 'The finale panel',
     grandma: 'One sentence: what you need.', lover: 'Every path to the win.',
-    s: V('---B--', '---P--', '---P--', '---P--', '---P--', '---B--', '---B--', '---B--'),
+    s: V('---B--', '---P--', '---B--', '---P--', '---P--', '---B--', '---B--', '---B--'),
     notes: ["The page's finale card says what it hangs on, no guess ('Still in for you: Ori, Sharonda, Mike': decisions.md, Lane 1 part 5). The glance views say 'Finale next · <the gap>'; 'you win if ...' at a glance waits on finale scenarios (BACKLOG 576 (i), (k)). Home's set plate shows only with no move due."],
   },
   {
@@ -726,6 +726,19 @@ const FRAMES = [
   { file: 'game-types/l7p3-after/final-alex/home.png', view: 'home', state: 'final', module: 'finale-card', game: `Home, the finale next (13 games)`, say: `"All set for the finale": Together first, "Last life" in Live Red ("Last life · The couch has 1 life left"), Couch Cup "1st · 6 points ahead of Jordan", Lineup League "2nd · 2 points behind Jordan", a game you're out of last.` },
   { file: 'game-types/l7p3-after/end-alex/home.png', view: 'home', state: 'end', module: 'lineup', game: `Home's champion plate (13 games)`, say: `"YOU WON COUCH CUP AND 3 MORE", one row of faces for the games it names, your wins first ("Pool Party · You won"), each line its own game, "and 9 more games" (the Games sheet).` },
   { file: 'game-types/l7p3-after/end-riley/home.png', view: 'home', state: 'end', module: 'worth', game: `riley's champion plate`, say: `"YOU WON THE MARKET", Couch Cup "Alex won · you were 3rd".` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W4.png', view: 'door', state: 'mid', module: 'head-to-head', game: `Rivals' door, a bye`, say: `"You sit out Ep 6" on the row; the door the whole ladder by record under "Standings · Won–lost–tied" ("2–0–2"), no bars, no compare on a bye.` },
+  { file: 'game-types/l7p4-after/mid-riley/door-W4.png', view: 'door', state: 'mid', module: 'head-to-head', game: `riley's Rivals door, a game tonight`, say: `"Tonight · Ada" over the two lineups first, the record ladder under it; the row "Level with Ada".` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W17.png', view: 'door', state: 'mid', module: 'cut-line', game: `Guillotine's door`, say: `A Live Red "CUT AFTER EP 6" rule above the seat the cut would take, seats already out last and faded "Out"; the row "1 point from safe · cut after Ep 6".` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W20.png', view: 'door', state: 'mid', module: 'teams', game: `Tribe Lineup's door`, say: `A row a team: "Jordan and Sam 29", "You and Riley 28.5" (yours lifted), compare preset to the other team; the row "0.5 points behind Jordan and Sam".` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W15.png', view: 'door', state: 'mid', module: 'weeks-won', game: `Weeks Won's door`, say: `The ladder in episodes won ("4 won", "3 won"), no bars; the row "3 episodes won · 1 episode behind Jordan" (it said "21 episodes won").` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W18.png', view: 'door', state: 'mid', module: 'worth', game: `The Market's door`, say: `The ladder in dollars ("$180", "$106"), no bars; the row "Worth $106 · $74 behind Riley".` },
+  { file: 'game-types/l7p4-after/mid-alex/door-W14.png', view: 'door', state: 'mid', module: 'race', game: `Race to 50's door`, say: `"First to 50" in the card's head, the bars running to the finish; the row "29 points to the finish · Jordan needs 28".` },
+  { file: 'game-types/l7p4-after/before-alex/door-W17.png', view: 'door', state: 'before', module: 'still-in', game: `Guillotine's first night`, say: `No places, no bars and no cut line before a point; the row "First night · cut after Ep 7".` },
+  { file: 'game-types/l7p4-after/before-alex/chip-W4.png', view: 'wa', state: 'before', module: 'head-to-head', game: `Rivals' first night`, say: `The chip "New", the row "First night · you sit out Ep 6".` },
+  { file: 'game-types/l7p4-after/before-alex/chip-W20.png', view: 'wa', state: 'before', module: 'teams', game: `Tribe Lineup's first night`, say: `The row "First night · with Jordan".` },
+  { file: 'game-types/l7p4-after/final-alex/door-W17.png', view: 'door', state: 'end', module: 'cut-line', game: `Guillotine over before the finale`, say: `The chip "WON", the row "You won"; the door with no "Early" or compare, you 1st over three seats "Out".` },
+  { file: 'game-types/l7p4-after/final-alex/door-W4.png', view: 'door', state: 'final', module: 'head-to-head', game: `Rivals at the finale`, say: `The chip "Out", the row "Finale · out of the playoffs", the record ladder under its key.` },
+  { file: 'game-types/l7p4-after/final-alex/chip-W15.png', view: 'wa', state: 'final', module: 'weeks-won', game: `Weeks Won at the finale`, say: `The row "Finale · 8 episodes won · 1 episode behind Jordan", Sharonda's name whole.` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
