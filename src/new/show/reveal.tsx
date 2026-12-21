@@ -241,7 +241,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // The couch's GIFs for it (yours alone, solo): every reveal offers yours (the user, 2026-11-02). Read once the reveal has moved
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo };
+  // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, show.couch?.id ?? null, n, !!r);
   // The couch's GIFs are a beat once someone has added one (yours, on a replay, counts); an empty slide is no beat (the end offers yours).
   const hasGifs = !!gifRead.data && (gifRead.data.people.length > 0 || !!gifRead.data.mine);
