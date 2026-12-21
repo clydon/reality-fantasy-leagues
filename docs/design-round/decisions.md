@@ -4665,6 +4665,20 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 53: a chip keeps the team; a surname is the roster's last name; tabs past their room say how many more
+
+Story https://claude.ai/artifact/DiMomDLczj9RF7xErQfCcX. Impeccable shape on the tab strip's overflow (a count over the fade, not a peek: chips are as wide as their
+words, so a uniform half chip can't be set; the main session allowed either), critique on the chip and tab frames.
+- **A pick chip's line 2 drops the position before the team** (the main session): in a watch along you track which side helps you,
+  and two teams can share a colour; the position is a tap away. Hockey's one letter keeps both where they fit.
+- **A player's surname is the provider's last name** with what follows it, the old rule only where it gives none: one name for a
+  player everywhere, healed at each season's next roster read, never by a hand-run write.
+- **Tabs past their room say "+N" over the fade**, a tap scrolling them in; a tab half in view reads as one and isn't counted.
+- **Letters:** none changed; frames p53-*.
+
+Checks: tsc, eslint (style baseline) on touched files; the sports unit set 1,142 pass, 1 skip (0 fail); scoring-shapes --diff every read
+the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 52: a head-to-head pick'em counts picks right everywhere; a chip never cuts a surname
 
 Story https://claude.ai/artifact/LSmHiHfLCBLZntSiZ8eX3e. Impeccable critique on the frames (one context, words and hierarchy on existing components; the detector
