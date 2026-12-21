@@ -1,5 +1,6 @@
 "use client";
 
+import { kindOf } from "@/lib/game/spans";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,9 @@ export function ShowAsk() {
   // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).
   const what = ask.n > 1 ? `these ${ask.n} games` : ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";
   const first = ask.games.find((g) => g.open && MOVE[g.open]) ?? null;
-  const names = ask.games.map((g) => g.name);
+  // One game's ask names its event already ("Showing US Open"): its games by their kind ("in Bracket", "in Call it and Pick a few"),
+  // never the built name again ("in Bracket · US Open": lane 6 part 26). A week's games keep theirs (each a different game).
+  const names = ask.games.map((g) => (ask.week || ask.n > 1 ? g.name : kindOf(g.name)));
   return (
     <Sheet open onOpenChange={(o) => !o && ask.done("no")} title={ask.week ? `Show all of ${ask.week}?` : "Watching it live?"}>
       <div data-show-ask={ask.id} className="flex flex-col gap-2">

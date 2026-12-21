@@ -92,10 +92,14 @@ export const lensOf = (kept: string | null, ids: string[]): string | null => (ke
 
 /** A game's word for its chip: the first word of its name that says something ("Lineup" League, "Pool" Party, "Fire" Tokens Cup). */
 export function chipWord(name: string): string {
+  // A second of a kind keeps its number (lane 6 part 26: two drafts on one game read "DRAFT", "DRAFT 2"; start-game.ts gameName).
+  const n = /\s(\d+)$/.exec(name.split(" · ")[0].trim())?.[1];
+  const more = n ? ` ${n}` : "";
   // A kind whose first word alone is another kind's (lane 6 part 23: Pick a few's "PICK" beside the Pick'em's "PICK'EM"): its whole name.
-  if (/^pick a few\b/i.test(name)) return "Pick a few";
+  if (/^pick a few\b/i.test(name)) return `Pick a few${more}`;
   const words = name.replace(/[^\p{L}\p{N}\s'-]/gu, "").split(/\s+/).filter(Boolean);
-  return words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
+  const word = words.find((w) => !/^(the|a|an|my|our|zt)$/i.test(w)) ?? words[0] ?? name;
+  return word === n ? word : `${word}${more}`;
 }
 
 /** The chip's name tag: its word in condensed caps (the game's colour runs along the chip's foot: `Foot`); the full name is its label.

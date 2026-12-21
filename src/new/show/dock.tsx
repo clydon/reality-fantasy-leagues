@@ -1021,6 +1021,10 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   // Who can take slot i (bench players whose position it takes), and where a bench player can go (the slots that take him).
   const forSlot = (i: number) => bench.filter((id) => can(id) && (ls.fits[id] ?? []).includes(i));
   const forBench = (id: string) => (ls.fits[id] ?? []).filter((i) => (owner[i] === null || can(owner[i]!)));
+  // The number column's head says what its numbers are: this week's projections where any row has one, else the season's points.
+  const projs = roster.map((id) => face(id)?.projected ?? null);
+  const anyProj = projs.some((x) => x != null);
+  const numbersHead = anyProj ? (projs.every((x) => x != null) ? "Projected" : "Points") : "Points this season";
   const Row = ({ id, slot, k, empty }: { id: string | null; slot: string; k: string; empty?: boolean }) => {
     const c = id ? face(id) : null;
     const l = id ? line(id, slot) : null;
@@ -1060,6 +1064,12 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
           <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
             <span className="type-num text-num-row text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
             <small className="mt-0.5 text-badge text-muted-foreground">proj</small>
+          </span>
+        ) : anyProj && c && pts !== null ? (
+          // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
+          <span className="flex flex-col items-end leading-none">
+            <span className="type-num text-num-row text-foreground/90">{String(Math.round(pts * 10) / 10)}</span>
+            <small className="mt-0.5 text-badge text-muted-foreground">season</small>
           </span>
         ) : (
           <span className="type-num text-num-row text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
@@ -1114,7 +1124,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
     <div data-sport-lineup className="mt-3">
       <div className="flex items-baseline justify-between pb-1 type-label text-muted-foreground">
         <span>Starters · tap to swap</span>
-        <span>Pts this season</span>
+        <span>{numbersHead}</span>
       </div>
       {ls.labels.map((label, i) => {
         const id = owner[i] ?? null;

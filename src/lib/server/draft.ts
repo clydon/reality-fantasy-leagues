@@ -211,7 +211,7 @@ export async function nudgeDraft(a: DraftActor, leagueId: string, n: unknown): P
   });
   const target = draftClock(state)?.playerId;
   const by = personName(a.user);
-  return { pushed: target ? await notifyDraftNudge(leagueId, target, by) : false };
+  return { pushed: target ? await notifyDraftNudge(leagueId, target, by, typeof n === "number" ? n : null) : false };
 }
 
 /**

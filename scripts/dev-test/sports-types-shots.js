@@ -12,11 +12,13 @@
 //   call-before Cowboys at Giants' matchup (a Call it, to come)           call-last  last week's Jets at Giants (a Call it, final)
 //   live        Eagles at Jets' watch along (the sports live view)
 //   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
-//               (--clock=live: jumped to live instead of watched from kickoff)
+//               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
+//               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>)
 //   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
+//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
@@ -185,6 +187,15 @@ async function watch(p, event) {
     await tap(p.locator('[data-watch-other="live"]').first());
     await settle(p, 800);
     await tap(p.locator("[data-watch-show]").first());
+    await settle(p, 1500);
+    // A clock kept from an earlier visit skips Watch from (lane 6 part 26: the view opened behind, from kickoff): the clock's own Skip
+    // to live then, and its ask's Skip to live while the score's hidden.
+    if ((await p.locator('[data-sport-clock="synced"]').count()) > 0 && (await tap(p.locator("[data-sport-sync]").first()))) {
+      await settle(p, 800);
+      await tap(p.locator("[data-sport-live]").first());
+      await settle(p, 500);
+      await tap(p.locator("[data-sport-live-go]").first());
+    }
   } else await tap(p.getByText(/^Watch from kickoff$/i).first());
   await settle(p, 5000);
 }
@@ -245,6 +256,10 @@ async function sheetWhole(p, file) {
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button").first())) ? settle(q, 3000) : "none") }
+              : v.startsWith("bar-") && game(v.slice(4))
+              ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
+              : v.startsWith("settings-") && game(v.slice(9))
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tap(q.locator("[data-game-manage]").first())) ? settle(q, 3000) : "none") }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);

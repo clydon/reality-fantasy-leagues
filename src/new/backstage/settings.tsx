@@ -349,7 +349,8 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
             {unusual && <em data-lock-by-hand className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">By hand</em>}
           </span>
           <b className="block text-row font-semibold leading-snug">{value}</b>
-          {!final && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
+          {/* Said once: a sport's "Locked at kickoff" was its value and its line both (lane 6 part 26). */}
+          {!final && now.short.toLowerCase() !== value.toLowerCase() && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
         </span>
         {!final && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
       </button>

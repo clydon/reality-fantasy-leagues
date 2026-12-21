@@ -302,7 +302,8 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       <TitleCard name={g.name} kicker={kicker} art={art} aka={[]} sentence={role} />
       {g.lock && !g.span.over && (
         <div className="mt-3">
-          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={show.words.ep} sport={sport} />
+          {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
+          <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport} />
         </div>
       )}
       {(jobs.length > 0 || window_) && (

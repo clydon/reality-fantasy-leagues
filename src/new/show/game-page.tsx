@@ -5,6 +5,9 @@ import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
+import { plural } from "@/lib/game/glance";
+/** "Ep 5's", "Bills at Chiefs'": a name ending in s takes the apostrophe alone (lane 6 part 26: "Chiefs's"). */
+const possessive = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
 import { useGameArt } from "./game-art";
 import { RuleText, sportLine } from "./rule-text";
 import { useWithRoles } from "../sports/faces";
@@ -367,7 +370,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // own pace its points come with its result, else from Show the score (the game's card, above) on.
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
   const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${epName(show.words, revealEp, "short")}'s results.` : liveHeld;
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.` : liveHeld;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
   // reveal is primary again with the move's line beside it.
@@ -440,22 +443,30 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
       : null;
+  // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a
+  // built name, "BRACKET · US OPEN", under a card titled "Bracket"), and so does a sport's reveal ask.
+  const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : "";
+  const titleName = slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name;
+  // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
+  const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
+  const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;
+  const barShow = sportTitle || slateQ || slatePending ? titleKicker : (show.header?.show.name ?? "");
   const ask = !paced ? (
     airAsk.node
   ) : (
     <>
-      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setRevealError(null))} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} error={revealError} onReveal={() => void revealHere()} />
+      <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setRevealError(null))} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine({ ...wg, name: "this game" }, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} error={revealError} onReveal={() => void revealHere()} />
       {revealEp !== null && (
         <RevealAsk
           open={asking === "watched"}
           onOpenChange={(o) => (setAsking(o ? "watched" : null), setRevealError(null))}
           title={sportLeague ? `Ready for ${epName(show.words, revealEp, "long")}'s results?` : `Watched all of ${epName(show.words, revealEp, "long")}?`}
-          subtitle={wg.name}
+          subtitle={sportTitle ? titleName : wg.name}
           error={revealError}
           data={{ "data-reveal-ask": revealEp }}
           // How far it reaches: this game and the games of yours its reveal carries (the server's catchUp.along, by the rule that moves
           // them, late-join.ts carriedTo); never every game catching up on the episode (one not linked stays: the second review).
-          line={playsNextLine(wg, epName(show.words, revealEp, "long"), !!sportLeague)}
+          line={playsNextLine({ ...wg, name: "this game" }, epName(show.words, revealEp, "long"), !!sportLeague)}
           busy={revealing}
           busyLabel={sportLeague ? "Showing…" : "Revealing…"}
           onYes={() => void revealHere()}
@@ -517,8 +528,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
           <TopBar
             onBack={onBack}
-            show={show.header?.show.name ?? ""}
-            game={g.name}
+            show={barShow}
+            game={titleName}
             onMenu={() => setMenu(true)}
             onManage={manage}
           />
@@ -532,10 +543,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
         <GameTitleCard
-          kicker={slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
+          kicker={titleKicker}
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
           // Named by what you do (piece 3, lib/sports/play-name.ts): This week's picks while a game's still open, else its week's.
-          name={slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name}
+          name={titleName}
           sentence={slateQ || slatePending ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
@@ -570,8 +581,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   : wg.over && week.kind === "standing"
                     ? { ...week, state: finalLine(wg), ...(picksRow ? { picks: picksRow } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
+                      // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
+                      // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(picksRow ? { picks: picksRow } : {}) }
+                      ? { ...week, state: picksRow ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(picksRow ? { picks: picksRow } : {}) }
                       : picksRow
                         ? { ...week, picks: picksRow }
                         : week

@@ -73,7 +73,9 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
     const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
-    const lead = held ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
+    const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
+    const lead = held || none ? { module: leadId, line: "", chip: "–", fact: "" } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
     return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v) };
   });
 }
@@ -276,7 +278,9 @@ export function pickedSides(model: MatchupModel): Set<string> {
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
  *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
 export function gameKicker(g: Game): string {
-  if (g.held) return "The table waits for your moment";
+  // A label, not a sentence in caps (lane 6 part 26's critique: "THE TABLE WAITS FOR YOUR MOMENT").
+  if (g.held) return "Table hidden";
+  if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
   const gap = gapWords(g) || g.lead?.fact || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }

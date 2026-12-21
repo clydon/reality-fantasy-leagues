@@ -324,9 +324,9 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     return at ? Date.parse(at) : null;
   };
   const markOn = (seasonId: string) => seen.get(seasonId) ?? 0;
-  // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`): gone once that pick is made (lane 6 part 21: three
+  // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`, and its nudge's `…:nudge`): gone once that pick is made (lane 6 part 21: three
   // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
-  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
   // Gone too once its game's kickoff closed the draft (rule 2 for a draft, lane 6 part 22: the pick was never made), read from the
   // league with its air times stamped, as every read is.
   const made = turns.length
@@ -340,7 +340,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
       )
     : new Map<string, number>();
   const turnHolds = (key: string | null) => {
-    const m = /^dturn:([^:]+):(\d+)$/.exec(key ?? "");
+    const m = /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(key ?? "");
     return !m || (made.get(m[1]) ?? 0) < Number(m[2]);
   };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the

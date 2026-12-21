@@ -3542,6 +3542,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 26: the noticed words of parts 19 to 25
+
+Clarify over the before frames, then one critique over the batch (a design review and the detector, run apart); the story
+https://claude.ai/artifact/E2RwcrdJivBBpP65QwP7tB.
+
+- **A game says its name once, the same way everywhere:** the bar that stays says the title card's kicker and title; on a matchup's
+  own screens a game is its kind ("A draft", "Pick a few"), the matchup said once above it; an event's ask names the event once.
+- **A second of a kind is numbered by its kind** ("A draft 2 · Eagles at Jets, Week 12"), never after its week (the main session:
+  "name it by its kind"). The critique read "A DRAFT 2" as a sequel and offered the maker's name ("Jordan's draft"): left as a
+  named choice for the main session, since a number works for every kind and a name only where a maker's known.
+- **Hidden is said once a screen:** the Games sheet's section head carries it for its rows; the plate under your picks names who's
+  in it with you and leaves "hidden" to the score's card.
+- **No place before anything counts** on the watch along's chips too ("–"), as on the page (part 22).
+- **A label is a label:** the held kicker "Table hidden", not a sentence in the label caps.
+- **A sport's week is its whole word in settings** ("Week 9's lineups"); a show keeps its "Ep" (the shows' own call).
+- **The shared number format** ("1113.8" beside the race's "1,114") is the shows' too: left for the main session.
+
 ## 2026-12-20 · Lane 6 (sports), part 25: S9 a golf season by place
 
 Shaped in the session (Intent, PFD and impeccable shape over the before frames; no one to interview in the loop), one critique and its

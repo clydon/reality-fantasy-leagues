@@ -1,5 +1,6 @@
 "use client";
 
+import { kindOf } from "@/lib/game/spans";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { nameCover, type NameCover } from "../ui/name-cover";
 import { createPortal } from "react-dom";
@@ -311,14 +312,30 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [deep, setDeep] = useState<{ part: "plays" | "stats"; focus: string | null } | null>(null);
   /** A part of the top brought into view just under the pinned overview, once a door's widening has laid out: the first of `sels`
    *  there is, else the game's part. */
+  const tailRef = useRef<HTMLDivElement>(null);
   const scrollUnder = useCallback((sels: string[]) => {
-    window.setTimeout(() => {
+    const to = (smooth: boolean) => {
       const t = topRef.current;
       if (!t) return;
       const el = sels.map((x) => t.querySelector<HTMLElement>(x)).find(Boolean) ?? t.querySelector<HTMLElement>("[data-wa-part]");
-      if (el) t.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - (overRef.current?.offsetHeight ?? 0) - 6), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    }, 60);
+      if (!el) return;
+      const top = Math.max(0, el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - (overRef.current?.offsetHeight ?? 0) - 6);
+      if (!smooth && Math.abs(top - t.scrollTop) < 8) return;
+      // A card near the end can't scroll up to the overview, which left the card above it cut under the overview (lane 6 part 26: the
+      // door's "7 games" sliced through): room after the last card lets it reach.
+      const tail = tailRef.current;
+      if (tail) tail.style.height = `${Math.max(0, top - (t.scrollHeight - tail.offsetHeight - t.clientHeight))}px`;
+      t.scrollTo({ top, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    };
+    // Once the tab's switched and the cards above have settled (at 60 ms they moved the card 130 px after the measure: part 26), and
+    // again in case they hadn't.
+    window.setTimeout(() => to(true), 320);
+    window.setTimeout(() => to(false), 900);
   }, []);
+  // Out of the look, the room goes.
+  useEffect(() => {
+    if (!deep && tailRef.current) tailRef.current.style.height = "0px";
+  }, [deep]);
   // A call's line in the chat brings its card in the top into view (348 e: one card to answer, the top's; YourGames opens it): the
   // split opened for the look, then the card scrolled to under the overview.
   useEffect(() => {
@@ -873,6 +890,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               <LiveTabs on={tab} onTab={setTab} />
               {gameBody}
             </div>
+            <div ref={tailRef} aria-hidden data-wa-tail />
           </>
         )}
       </div>
@@ -1542,9 +1560,11 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
     const named = namedOf(onIt.find((x) => x.leagueId === g.leagueId)?.named ?? null, g);
     const picksNow = named ? namedAnswers({ leagueId: g.leagueId, named }, atMoment) : [];
     const picksLine = named ? (namedWords(picksNow) ?? `Your ${named.mine.length} picks`) : null;
+    // On its own game's live view a game is its kind ("Pick a few", "A draft 2"), never the matchup again (lane 6 part 26).
+    const title = kindOf(g.name);
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
-      name: g.name,
+      name: title,
       fact: picksLine ?? (held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : team ? `${team} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
     };
@@ -1556,14 +1576,14 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
               <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
             )}
             <div className="pointer-events-none relative flex items-center gap-2">
-              <b className="type-head min-w-0 truncate">{g.name}</b>
+              <b className="type-head min-w-0 truncate">{title}</b>
               {f.just && <JustNow />}
               <span className="ml-auto flex flex-none items-center gap-1">
                 {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
                 {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
               </span>
               <span className="pointer-events-auto">
-                <FoldButton onFold={f.fold} label={g.name} />
+                <FoldButton onFold={f.fold} label={title} />
               </span>
             </div>
             {held ? (

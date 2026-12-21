@@ -233,7 +233,7 @@ test("Pick a few (lane 6 part 23): your picks by surname, held, then how many we
     picks: [["espn:1", "Travis Kelce"], ["espn:2", "James Cook III"], ["espn:3", "Khalil Shakir"]].map(([mine, name], i) => ({ q: "few", answer: "person", event: null, mine, name, outcome: outcomes[i] ?? "waiting" })),
     ...more,
   });
-  assert.equal(sportGlance(few(BK, [])).line, "Your picks: Kelce, Cook, Shakir", "before kickoff: the three, not one of them");
+  assert.equal(sportGlance(few(BK, [])).line, "Your picks: Kelce, Cook III, Shakir", "before kickoff: the three, not one of them");
   assert.equal(sportGlance(few({ ...BK, live: true }, [], { held: () => true })).line, "3 picks · game score hidden");
   assert.equal(sportGlance(few({ ...BK, live: true }, [])).line, "3 picks · under way");
   const done = sportGlance(few(finalBK, ["right", "wrong", "wrong"]));

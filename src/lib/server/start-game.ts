@@ -562,7 +562,13 @@ export function gameName(want: string, here: Game[], one: { episode: number; wor
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
   const suffix = ` · ${one.label ?? `${one.word} ${one.episode}`}`;
   const taken = here.some((g) => g.name.toLowerCase() === want.toLowerCase());
-  return typed && !taken ? freeName(want, here) : freeName(`${want.slice(0, Math.max(1, 60 - suffix.length)).trim()}${suffix}`, here);
+  if (typed && !taken) return freeName(want, here);
+  // A second of its kind on the same episode is numbered by its kind ("A draft 2 · Cowboys at Giants, Week 12"), never after the
+  // episode ("…, Week 12 2": lane 6 part 26), so the kind says which and the episode stays whole.
+  const used = new Set(here.map((g) => g.name.toLowerCase()));
+  const named = (kind: string) => `${kind.slice(0, Math.max(1, 60 - suffix.length)).trim()}${suffix}`;
+  if (!used.has(named(want).toLowerCase())) return named(want);
+  for (let n = 2; ; n++) if (!used.has(named(`${want} ${n}`).toLowerCase())) return named(`${want} ${n}`);
 }
 
 /** A name the couch doesn't use for another of its games here ("Weekly Lineup 2"). */

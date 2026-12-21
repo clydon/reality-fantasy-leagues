@@ -311,17 +311,23 @@ export function matchupWords(all: SportGlance[]): string {
   // A missed pick (rule 2: "No pick") isn't one either: said alone when there's nothing else.
   const xs = all.filter((x) => x.shape !== "place" && x.chip !== "No pick");
   if (!xs.length && !all.some((x) => x.shape === "place")) return all[0]?.line ?? "";
-  const places = all.filter((x) => x.shape === "place");
+  // A game by place you hold (a draft's "Score hidden") says nothing of its own: the row's one "game score hidden" covers it (lane 6
+  // part 26: "8 picks · Score hidden · Score hidden", a draft's each).
+  const heldPlace = all.some((x) => x.shape === "place" && /^score hidden$/i.test(x.line));
+  const places = all.filter((x) => x.shape === "place" && !/^score hidden$/i.test(x.line));
   const rest = places.map((x) => x.line.replace(/^(\d+ squares?) · .*$/, "$1")).filter(Boolean);
   // Beside the picks, which already say the score, a live square is said only when it's yours ("· on your square"); on someone else's
   // or an open one, your count ("· 22 squares": part 15's check, "5 picks" while holding 22 said nothing of them), never whose.
   const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : (rest[i] ?? ""))).filter(Boolean);
-  if (rest.length) {
+  if (rest.length || heldPlace) {
     // A missed pick beside your squares leads ("No pick · 22 squares").
-    if (!xs.length) return [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest].join(" · ");
+    if (!xs.length) {
+      const said = [...(all.some((x) => x.chip === "No pick") ? ["No pick"] : []), ...rest];
+      return said.length ? [...said, ...(heldPlace ? ["game score hidden"] : [])].join(" · ") : "Game score hidden";
+    }
     // Held, "game score hidden" stays last (Home drops it beside its Show).
     const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
-    const hidden = / · game score hidden$/.test(picks);
+    const hidden = heldPlace || / · game score hidden$/.test(picks);
     return [picks.replace(/ · game score hidden$/, ""), ...beside, ...(hidden ? ["game score hidden"] : [])].join(" · ");
   }
   if (xs.length === 1) return xs[0].line;
