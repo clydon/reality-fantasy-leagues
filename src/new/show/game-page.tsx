@@ -159,6 +159,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const ctxOf = (x: GameView, mv: ReturnType<typeof yourMove>) => ({
     show: show.header?.show.name ?? "",
     words: show.words,
+    sport: show.header?.sportsLeague ?? null,
     next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt } : null,
     when,
     move: mv ? { kind: mv.kind, title: mv.title, line: mv.line, due: mv.due, go: mv.go } : null,
@@ -373,6 +374,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     ) : ended && !strip.due ? (
       plain(lineupOpen ? changeButton : null)
     ) : sportOne && (strip.kind === "start" || (strip.kind === "set" && wg.through < (wg.from ?? 1))) && !strip.due ? (
+      plain(null)
+    ) : strip.tells != null && week?.episode === strip.tells && week.label.includes(" · ") ? (
+      // The week's plate above says when, or that it's under way (lane 6 part 58): not said twice.
       plain(null)
     ) : !strip.due && strip.go && !strip.inPlace && strip.tag !== "Draft" ? (
       <>

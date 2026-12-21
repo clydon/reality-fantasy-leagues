@@ -503,6 +503,12 @@ test("head to head by categories on its page: each seat's record and each week w
     assert.ok(drawn.includes("W–L"), "the table's column is the record");
     assert.match(model.hero.sub || "", /Game 2 final: you (beat|lost to|tied with) Bo/);
     assert.ok((model.hero.sub || "").includes("you're " + rec("ann")));
+    // What's next in the sport's words (lane 6 part 58: "Next: Week 12 · Airs Mon 12:16 PM" mid-week, a time gone by and a show's word).
+    const week = (airsAt, seen = null) => { const x = M.pageModel(v, v.page, { show: "ZT", sport: "basketball/nba", words: { episode: "Week", episodes: "Weeks" }, next: { number: 3, airsAt }, when: () => "Mon 12:16 PM", now: Date.parse("2026-12-21T20:00:00Z"), move: null, seen }).strip; return [x.tag, x.title, x.line]; };
+    assert.deepEqual(week("2026-12-21T17:16:00Z"), ["Under way", "Week 3", "Its results count once it's over"]);
+    assert.deepEqual(week("2026-12-21T17:16:00Z", 2), ["Under way", "Week 3", "Its results wait until you show them"]);
+    assert.deepEqual(week("2026-12-28T17:16:00Z").slice(1), ["Next: Week 3", "First game Mon 12:16 PM"]);
+    assert.deepEqual(week(null).slice(1), ["Next: Week 3", "Not scheduled yet"]);
     // Roto keeps its points: the table is the roto total.
     const r2 = R.open(proofOf({ league: "basketball/nba", game: "roto", timing: "live-only", ann: 2 }));
     try { assert.equal(r2.project("g", "ann").game.plays.kind, "points"); } finally { r2.dispose(); }
