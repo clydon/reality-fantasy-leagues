@@ -737,6 +737,17 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 49, 2026-12-21: lane 7, parts 0 and 1** (cb3ac069, 6bbf6207 and the batch; BACKLOG 622; decisions.md "Lane 7, part 1";
+  the list docs/design-round/l7-open-cells.md, 543 open at the start, 534 after). Part 0: the walker's route g, 18 of 21, was casey's
+  walk and the check's fault (casey plays neither game, so the page rightly shows Join): player steps are skipped where Join shows,
+  alex 21 of 21, casey none failing. Part 1: the bell's night for the team games at your reveal, in the reveal slide's words
+  (episode-view.ts teamNightWords, push-events.ts notifyGameNight): "Lineup League: up to tied 2nd / +3 points · 1 point behind
+  Jordan", "Couch Cup: Carter went home", "Rivals: you lost to Riley by 2 points", "Starting Ori would've passed Jordan" (only when it
+  would have), episodes won, a race, worth in their own words; a stage's end a night ("Cut & Redraft: Jordan won the Guillotine / You
+  were 4th · New draft starts Ep 5"), never a trophy. Weeks won's gap says episodes everywhere ("1 episode behind Jordan").
+  game-types-set.js sets catalog letters. The check: Impeccable critique 26/40, PFD evaluate 63/100, a cold read; one batch.
+  Passing: tsc; eslint on the touched source; the unit files (see the hand-off); the walker's g. No long checks: no scoring, rulebook
+  or results read changed (notification words only). No migration.
   **Session 48, 2026-12-21: the gallery pass, part 4 and the step's end** (f86838cf, f006c8a0, 7e6388e5 and the docs; release 2's
   first step, BACKLOG 614 built and shown, 617 done, 618 what's left; decisions.md "The gallery pass, part 4 and the step's end";
   story https://claude.ai/artifact/AHGB42yUN42bmWoJ7mCfb1). Trivia always on in Tonight's one row (night.tsx EpisodeExtras: shown

@@ -681,18 +681,32 @@ export function teamNightWords(
   const seats = t.rows.map((r) => ({ name: r.name, place: r.after.place, value: (own && extra.values?.get(r.playerId)) ?? r.after.total, you: r.you }));
   // Couch teams: your place is your team's, so a gap to one person would contradict it (said on the page, not here).
   const gap = extra.lead?.module === "teams" ? "" : leadWords({ lead: (own?.module ?? "points-race") as Parameters<typeof leadWords>[0]["lead"], seats, unit: (own?.unit ?? t.unit) as Parameters<typeof leadWords>[0]["unit"], raceTo: own?.raceTo ?? null }).fact;
-  if (part.match) return { head: lower(part.match.words), body: [cap(change), part.match.record].filter(Boolean).join(" · ") };
+  // The check (l7-p1-critique.md): a margin says its unit ("by 2 points").
+  if (part.match) return { head: lower(part.match.words).replace(/ by ([\d.]+)$/, (_, d) => ` by ${d} ${d === "1" ? "point" : "points"}`), body: [cap(change), part.match.record].filter(Boolean).join(" · ") };
   const scored = me.after.total - me.before.total;
-  const night = `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), t.unit)}`;
+  const night = scored === 0 ? `No ${amountOf(2, t.unit).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), t.unit)}`;
   const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
-  const lost = part.game?.faces?.some((f) => f.fate === "out") && !part.game.streak ? lower(part.game.title) : null;
+  // One of yours going home, in the pools' words ("Carter went home"), never "you lost Carter" beside head to head's "you lost to".
+  const gone = !part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => f.name.split(" ")[0]) : [];
+  const lost = gone.length ? `${andNames(gone)} went home` : null;
   const head = cut ?? lost ?? change;
   // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.
   const above = t.rows.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
-  const bench = extra.bench && !own && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
+  const bench = extra.bench && !own && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
   // A night's points only where points are what it counts (episodes won or worth say their own).
   const points = own && own.module !== "race" ? null : night;
-  const first = bench ? `${bench.name} scored ${bench.points} on your bench` : head === change ? points : cap(change);
+  // The bench as the pass it cost (the check: "Ori scored 2 on your bench" read as good news), naming the seat just above.
+  if (bench) return { head, body: `Starting ${bench.name} would've passed ${above!.name.split(" ")[0]}` };
+  // Worth (a market): the team's worth and the gap in dollars, the night's change when you lead.
+  if (own?.module === "worth") {
+    const mine = seats.find((x) => x.you)!.value;
+    const up = seats.filter((x) => x.value > mine).sort((a, b) => a.value - b.value)[0];
+    const down = seats.filter((x) => !x.you && x.value <= mine).sort((a, b) => b.value - a.value)[0];
+    const $ = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
+    const tail = up ? `${$(up.value - mine)} behind ${up.name.split(" ")[0]}` : down ? `${$(mine - down.value)} ahead of ${down.name.split(" ")[0]}` : "";
+    return { head, body: [`Team worth ${$(mine)}`, tail].filter(Boolean).join(" · ") };
+  }
+  const first = head === change ? points : cap(change);
   // Two facts at most (l7-p1-bell-pfd.md R3): the night, then the gap; a tie the title already says isn't said again.
   return { head, body: [first, ...gap.split(" · ")].filter(Boolean).slice(0, 2).join(" · ") };
 }

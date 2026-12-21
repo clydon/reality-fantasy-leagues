@@ -4990,3 +4990,24 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 7, part 1: the bell's night for the team games (the redesign lane, session 49; BACKLOG 622)
+
+Intent (intent:articulate: l7-p1-bell-intent.md), PFD (solve: l7-p1-bell-pfd.md), Impeccable (shape: l7-p1-bell-shape.md); the check
+(Impeccable critique 26/40: l7-p1-critique.md; PFD evaluate 63/100: l7-p1-pfd-eval.md; a cold read: l7-p1-cold-read.md) and one batch.
+Frames: .ui-atlas/stories/game-types/l7-before|l7-after/mid-alex|mid-riley/bell.png, on game-types-world.js `--pairwise` at mid,
+written through the reveal route (`notices`).
+
+- **A team game tells its night at your reveal, as pools and question games do** (the eye, the nights' key): the news, then the
+  standing, two facts at most. Words are the reveal slide's: "up to 2nd" / "still tied 2nd" / "down to 3rd", "+3 points · 1 point
+  behind Jordan", "No points" for a night with none.
+- **Head to head leads with the week's game, its margin in points** ("you lost to Riley by 2 points"), then where it left you and the record.
+- **One of yours going home is "Carter went home"** (the pools' words), never "you lost Carter" beside head to head's "you lost to"
+  (the check's first fix; the reveal slide keeps its own "You lost Ori" in Live Red for now).
+- **The bench is said only as the pass it cost:** "Starting Ori would've passed Jordan", when your best bench player in for your lowest
+  starter passes the seat just above; never in a couch-teams game.
+- **A game counting something else says its own:** "3 episodes won · 1 episode behind Jordan" (weeks won's gap names episodes on every
+  view now), "+1 point · 29 points to the finish", "Team worth $106 · $74 behind Riley"; couch teams say the night's points alone.
+- **A stage's end is a night of a game still going:** "Cut & Redraft: Jordan won the Guillotine / You were 4th · New draft starts Ep 5",
+  the eye, never the trophy or "final results" (it was "Jordan won Cut & Redraft · Guillotine / final results").
+- **Not taken (the check's one choice):** ordering the bell's rows by how much happened, or folding nights where nothing moved.

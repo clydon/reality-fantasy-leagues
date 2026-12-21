@@ -34,3 +34,6 @@ Rules the words keep:
 - Before your reveal nothing here is said (the held results line stands).
 
 Open question: none for the user. Secret Traitors' roles revealed (a Traitor voted out) is the events module's own line, a later part.
+
+After the check (decisions.md "Lane 7, part 1"): "Carter went home" for one of yours going home, "Starting Ori would've passed Jordan" for
+the bench, "by 2 points", "1 episode behind Jordan", "Team worth $106 · $74 behind Riley", "New draft starts Ep 5", "No points".

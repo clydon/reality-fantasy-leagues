@@ -449,7 +449,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const watcher = leader ? `${leads(leader)} · ${wk(leader.value)}` : leads(null);
       if (!you) return { line: watcher, chip: "", watcher };
       const up = next(you);
-      const gap = up ? `${n1(up.value - you.value)} behind ${first(up.name)}` : null;
+      // The check (lane 7 part 1): "1 behind Jordan" read as a point; the gap says episodes.
+      const gap = up ? `${n1(up.value - you.value)} ${up.value - you.value === 1 ? part[0] : part[1]} behind ${first(up.name)}` : null;
       const line = [`${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, gap].filter(Boolean).join(" · ");
       const both = [wk(you.value), gap].filter(Boolean).join(" · ");
       return { line, chip: chipPlace(you), watcher, fact: cap1(both.length <= FACT_ROOM ? both : wk(you.value)) };

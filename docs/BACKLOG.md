@@ -63,6 +63,22 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
+designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534).
+- **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
+  - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
+    "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
+    change for the bell as a whole (the check's one choice; not taken).
+  - A game in stages' own night (its slide is the overall's): not told yet; a stage's end is.
+  - Knockouts' cut and Secret Traitors' roles have no frame (the witness night cut nobody); unit cases only.
+  - Head to head's record names zeros in one row ("0 wins, 2 losses, 2 ties") and drops them in another ("2 wins, 2 ties"):
+    glance.ts recordWords, every view.
+  - The bell's before, final and end cells for the team games (the start, "Finale next", the end card's line): frames needed.
+- **Next:** the reveal's game slide for the team games (bench-left, player-scoring, ownership, claims, the cut, couch teams, a race,
+  stages), then Home's plate and strip, then the watch along's chip, row and door, as the list orders them.
+[lane 7 · redesign, release 2]
+
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
 - **Score it reads "<someone> won immunity" as one person's moment while there are tribes,** and offers the yellow Score it; the
   server refuses it with 400 "Name the group that won it" (src/lib/server/live-results-write.ts:93). The phone's read is

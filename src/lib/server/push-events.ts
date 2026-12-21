@@ -343,7 +343,7 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
     const who = youWon ? (others.length ? `you and ${others.join(" and ")} tied` : "you won") : others.length > 1 ? `${others.join(" and ")} tied` : `${others[0] ?? "Someone"} won`;
     const stage = own(r.name);
     const head = who.endsWith("tied") ? `${who} in the ${stage}` : `${who} the ${stage}`;
-    const tail = next ? `${next.name} from Ep ${next.from}` : "The game goes on";
+    const tail = next ? `${next.name} starts Ep ${next.from}` : "The game goes on";
     const body = youWon ? tail : me ? `You were ${placeWords(me.place, table.some((x) => x !== me && x.place === me.place)).toLowerCase()} · ${tail}` : tail;
     const ls = await leagueSeason(leagueId);
     await sendPush(
