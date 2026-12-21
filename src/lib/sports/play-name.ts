@@ -50,3 +50,11 @@ export function sportsGameName(g: { name: string; gameName?: string; on: { what:
   if (!what || /^Week \d+$/.test(what) || name === what) return name;
   return `${name} · ${what}`;
 }
+
+/** What someone said to a total. Asked as "More than 44 points?" (`asked`), its answers in the same whole numbers, "More than 44" and
+ *  "44 or fewer": "Under 44.5" under that question took a second to square (lane 6 part 59). Any other line keeps its over and under. */
+export function totalSaid(mine: string, line: number | null, asked = false): string {
+  const over = mine === "over";
+  if (asked && line !== null) return over ? `More than ${Math.floor(line)}` : `${Math.floor(line)} or fewer`;
+  return `${over ? "Over" : "Under"}${line !== null ? ` ${line}` : ""}`;
+}

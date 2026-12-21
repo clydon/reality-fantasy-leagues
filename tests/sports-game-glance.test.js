@@ -117,6 +117,12 @@ test("a game's other questions say their own answer, never the game's winner as 
   const total = (outcome, more = {}) => ({ ...call(finalBK, null, more), picks: [{ q: "total", answer: "overUnder", event: "bk", mine: "over", line: 41.5, outcome }] });
   assert.equal(sportGlance(total("waiting", { games: [BK] })).line, "Your pick: Over 41.5");
   assert.equal(sportGlance(total("right")).line, "You were right · Over 41.5");
+  // Asked as "More than 41 points?" (part 59): said in the question's own numbers.
+  const asked = total("wrong");
+  asked.picks[0] = { ...asked.picks[0], asked: true };
+  assert.equal(sportGlance(asked).line, "You were wrong · More than 41");
+  asked.picks[0] = { ...asked.picks[0], mine: "under", outcome: "right" };
+  assert.equal(sportGlance(asked).line, "You were right · 41 or fewer");
   assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
   const half = { ...call(finalBK, null), picks: [{ q: "part.half1", answer: "side", event: "bk", mine: "buf", outcome: "right" }] };
   assert.equal(sportGlance(half).line, "You were right · Bills", "a half's winner isn't the game's");

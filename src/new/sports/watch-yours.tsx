@@ -21,6 +21,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
+import { totalSaid } from "@/lib/sports/play-name";
 import { catsLead, chipLines, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
@@ -203,13 +204,13 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
 }
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
-function totalAnswer(key: string, answer: string, line: number, at: AtMoment): Answer {
+function totalAnswer(key: string, answer: string, line: number, at: AtMoment, asked = false): Answer {
   const sides = at.sides.map((s) => s.id);
   const total = totalOf({ sides, score: at.score });
   const over = answer === "over";
   const state = totalState(answer, line, { sides, score: at.score, over: at.over });
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
-  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: totalSaid(answer, line, asked), second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${totalSaid(answer, line, asked)} points${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
@@ -396,7 +397,7 @@ export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
     const mine = a.game?.answers.find((x) => x.userId === model.meId)?.answer;
     if (!mine) continue;
     const key = `a:${a.id}`;
-    if (a.id === "total" && a.line != null) out.push(totalAnswer(key, mine, a.line, at));
+    if (a.id === "total" && a.line != null) out.push(totalAnswer(key, mine, a.line, at, true));
     else if (a.shape === "side" && a.periods) {
       const side = at.sides.find((s) => s.id === mine);
       if (side) out.push(partAnswer(key, side, a, at));

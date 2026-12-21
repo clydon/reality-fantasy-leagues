@@ -90,7 +90,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
 // 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
-export const CARDS_FORMAT = 22;
+// 23: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an athlete's last name kept.
+export const CARDS_FORMAT = 23;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

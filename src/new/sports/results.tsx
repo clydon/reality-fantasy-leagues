@@ -22,7 +22,7 @@ import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
-import { sportsGameName } from "@/lib/sports/play-name";
+import { sportsGameName, totalSaid } from "@/lib/sports/play-name";
 import { athleteWords, listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -249,7 +249,7 @@ export function useWeekTally(league: string, lnow: LeagueNow | null) {
 export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   if (p.mine == null) return "No pick";
   if (p.answer === "side") return sides.get(p.mine)?.short ?? p.mine;
-  if (p.answer === "overUnder") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
+  if (p.answer === "overUnder") return totalSaid(p.mine, p.line, p.asked);
   if (p.answer === "yesNo") return p.mine === "yes" ? "Yes" : "No";
   // An athlete by surname and number ("Mahomes #15"; athlete-last-name-number), never the full name.
   if (p.answer === "person" && p.name) return athleteWords(p.name, p.number, p.last);

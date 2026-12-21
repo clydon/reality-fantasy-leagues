@@ -197,7 +197,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ? Date.parse(wg.sheet.games.first) <= openedAt
             ? tour
               ? "Under way"
-              : `Under way · last game ${when(wg.sheet.games.last)}`
+              : // The last one's start, said as still to come ("last game Thu 8:20 PM" read as last Thursday's); once it's on, just that.
+                Date.parse(wg.sheet.games.last) > openedAt
+                ? `Under way · last game starts ${when(wg.sheet.games.last)}`
+                : "Under way · on its last game"
             : `${tour ? "Starts" : "First game"} ${when(wg.sheet.games.first)}`
           : // Round e3x: a sport's game that has kicked off is under way, never "First kickoff" at a time already past.
             // The show's next is this game's only inside its span (lane 6 part 36: a one-game game never says the season's next).
@@ -210,6 +213,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     locked: wg.locked ?? null,
     reveal: show.episodes?.reveal ?? null,
     aired: show.latestAired,
+    on: show.upNext?.live ? show.upNext.number : null,
   });
   const runs = g.yourRole === "commissioner" || g.yourRole === "admin";
   const afterCouch = useAfterCouch();

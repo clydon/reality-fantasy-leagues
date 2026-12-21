@@ -156,9 +156,19 @@ test("a week's questions on a slate (BACKLOG 382): the week the game plays in th
   const { g } = card("show-solo");
   const asks = { ...g, matchups: null, lineup: null, pick: null, sheet: { episode: 9, of: 1, answered: 0, closesAt: null, behind: null, finale: false } };
   const at = (underWay) => thisWeek(asks, { words: { episode: "Week", ep: "Wk" }, next: { number: 10, when: "Thu 8:15 PM" }, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay }).label;
-  assert.equal(at("Under way · last game Mon 8:15 PM"), "Wk 9 · Under way · last game Mon 8:15 PM");
+  assert.equal(at("Under way · last game starts Mon 8:15 PM"), "Wk 9 · Under way · last game starts Mon 8:15 PM");
   assert.equal(at("First game Thu 8:15 PM"), "Wk 9 · First game Thu 8:15 PM");
   assert.equal(at(null), "Wk 9", "never the next week's air time");
+});
+
+test("held a week behind while the next is still being played: only the week with results waits, the other is on now (lane 6 part 59)", () => {
+  const { g } = card("show-due");
+  const w = 11;
+  const at = (latest, on) => thisWeek({ ...g, catchUp: { week: w, latest }, revealFirst: null }, { words: { episode: "Week", ep: "Wk" }, sport: true, next: null, move: null, seen: w - 1, locked: null, reveal: null, aired: latest, on }).state;
+  assert.equal(at(12, 12), "You're up to Wk 10. Wk 11's results are waiting for you. Wk 12 is on now.");
+  assert.equal(at(12, null), "You're up to Wk 10. Wk 11 and 12 are waiting for you.");
+  assert.equal(at(13, 13), "You're up to Wk 10. Wk 11 and 12 are waiting for you. Wk 13 is on now.");
+  assert.equal(at(11, 11), "You're up to Wk 10. Wk 11's results are waiting for you.");
 });
 
 test("a matchup's plate says its own week's time, never the next week's open picks' (lane 6 part 55)", () => {

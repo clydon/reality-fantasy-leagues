@@ -1,4 +1,5 @@
 import { ordinal } from "../game/modules";
+import { totalSaid } from "./play-name";
 import { problemsShort, type LineupProblem } from "./lineup-words";
 
 // The push and the bell's line when a sports game of picks is over (lane 6 of the game-type plan, BACKLOG 590 (a); the table in
@@ -315,10 +316,10 @@ export function squaresPayPush(x: { game: string; at: string; digits: string; po
  * Jets · 45 points so far"; "Your call came true: Eagles won the 1st half" over "Eagles at Jets · 14 to 10". One that failed comes
  * with the final's line, never early. `which`: the couch's game it's in, as finalPush says it.
  */
-export function callTruePush(x: { game: string; which?: string | null; call: { line: number; total: number; word?: string } | { side: string; the: string; score: [number, number] } }): PushLine {
+export function callTruePush(x: { game: string; which?: string | null; call: { line: number; asked?: boolean; total: number; word?: string } | { side: string; the: string; score: [number, number] } }): PushLine {
   const c = x.call;
   const on = [x.which, x.game].filter(Boolean).join(" · ");
-  if ("line" in c) return { title: `Your call came true: Over ${c.line}`, body: `${on} · ${c.total} ${c.word ?? "points"} so far` };
+  if ("line" in c) return { title: `Your call came true: ${totalSaid("over", c.line, c.asked)}`, body: `${on} · ${c.total} ${c.word ?? "points"} so far` };
   return { title: `Your call came true: ${c.side} won ${c.the}`, body: `${on} · ${c.score[0]} to ${c.score[1]}` };
 }
 

@@ -80,6 +80,8 @@ export interface WeekContext {
    *  said in place of an air time already past; a week's questions, its own when ("First game Thu 8:15 PM", "Under way · last game
    *  Mon 8:15 PM": BACKLOG 382). */
   underWay?: string | null;
+  /** Lane 6 part 59: the sport's week with a game on now (schedule.ts onNow), null when none is. */
+  on?: number | null;
   /** Round e3n: a sport's game (its show is a league): its words are a sport's (a week's first kickoff, the championship). */
   sport?: boolean;
 }
@@ -331,8 +333,12 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const live = !behind && g.weekLive && next && g.weekLive.episode === next.episode ? g.weekLive : null;
     if (behind) {
       const w = waitingEp as number;
-      const more = latest > w && !early ? `${epName(W, w, "tag")} ${latest === w + 1 ? "and" : "to"} ${latest} are` : `${epName(W, w, "tag")}'s ${early ? "early results are" : "results are"}`;
-      state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.`;
+      // A week still being played has no results to wait for (lane 6 part 59): said as on, apart ("Wk 11's results are waiting for
+      // you. Wk 12 is on now.").
+      const on = c.on != null && c.on === latest && latest > w ? latest : null;
+      const done = on === null ? latest : latest - 1;
+      const more = done > w && !early ? `${epName(W, w, "tag")} ${done === w + 1 ? "and" : "to"} ${done} are` : `${epName(W, w, "tag")}'s ${early ? "early results are" : "results are"}`;
+      state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.${on === null ? "" : ` ${epName(W, on, "tag")} is on now.`}`;
       tone = early ? "early" : "behind";
     } else if (live) {
       state = liveWords(g, live, them?.name ?? null);

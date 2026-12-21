@@ -13,6 +13,7 @@ import { keepsAnswers } from "../answer-points";
 import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { gameAsks } from "@/lib/sports/game-asks";
+import { totalSaid } from "@/lib/sports/play-name";
 import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
 import { sportOf } from "@/lib/sports";
@@ -59,7 +60,7 @@ function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): 
   const team = g?.sides.find((s) => s.id === p.mine)?.short;
   if (team) return team;
   if (p.name) return athleteWords(p.name, p.number, p.last);
-  if (p.mine === "over" || p.mine === "under") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
+  if (p.mine === "over" || p.mine === "under") return totalSaid(p.mine, p.line, p.asked);
   if (p.mine === "yes" || p.mine === "no") return p.mine === "yes" ? "Yes" : "No";
   return p.mine;
 }
@@ -491,7 +492,7 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
     const ep = StateLogic.startEpisode(state) ?? 1;
     if (StateLogic.endEpisode(state) !== ep) continue;
     const spec = StateLogic.gameOf(state) as { part?: unknown };
-    const qs = (StateLogic.AnswerLogic.questions(state) as { id: string; each?: unknown; answer?: string; line?: number; settle?: { by?: string; take?: string } }[]).filter((q) => q.each == null);
+    const qs = (StateLogic.AnswerLogic.questions(state) as { id: string; each?: unknown; shown?: string; answer?: string; line?: number; settle?: { by?: string; take?: string } }[]).filter((q) => q.each == null);
     const { rows: evs } = await db.query(
       `SELECT e.provider, e.league, e.event_id, e.starts_at, f.state, f.final, f.lines, COALESCE(NULLIF(f.teams, '[]'::jsonb), e.teams) AS teams FROM season_events e
          LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
@@ -516,7 +517,7 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
     for (const q of qs) {
       if (q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" && typeof q.line === "number" && !spec.part) {
         const got = settledEarly({ line: q.line }, moment);
-        if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { line: q.line, total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
+        if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { line: q.line, asked: q.id === "total" && q.shown === "picked", total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
       } else if (q.answer === "side" && q.settle?.take === "winner" && /^part\./.test(q.id)) {
         const offer = gameAsks(r.league as string, { sides: [{ id: sides[0], name: sides[0] }, { id: sides[1], name: sides[1] }] }).find((o) => o.id === q.id);
         if (!offer?.periods) continue;

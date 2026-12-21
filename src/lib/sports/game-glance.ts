@@ -4,6 +4,7 @@ import { matchOf, type MatchIn } from "../game/match-words";
 import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
+import { totalSaid } from "./play-name";
 import { payNames } from "./squares-view";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
@@ -191,11 +192,28 @@ export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">
   };
 }
 
+/** The starters still to kick off in a week being played, each side's ("you have 2 to play, Bo 1"); null while anyone's playing, with
+ *  nobody left, or without the two lineups. */
+export function leftToPlay(live: NonNullable<GameView["weekLive"]>, mine: string[] | null, who: string | null): string | null {
+  if (!mine || !who) return null;
+  const all = Object.entries(live.players);
+  if (all.some(([, p]) => p.state === "live")) return null;
+  const pre = (yours: boolean) => all.filter(([id, p]) => p.state === "pre" && mine.includes(id) === yours).length;
+  const [you, them] = [pre(true), pre(false) + (live.theirsHidden ?? 0)];
+  if (you && them) return `you have ${you} to play, ${who} ${them}`;
+  return you ? `you have ${you} to play` : them ? `${who} has ${them} to play` : null;
+}
+
 /** Head to head by points on the watch along, in the week of the game you're watching (lane 6 part 58): the matchup as it's played
  *  ("Up 11.9 on Bo"), and once that week is decided as far as the view goes, its result ("You beat Bo · 76.6 to 64.7"), never next
  *  week's opponent over the final you've just watched. */
-export function matchHere(g: Pick<GameView, "matchups" | "weekLive" | "playerId">, table: GameView["table"], episode: number | null): LeadWords {
-  const now = matchLead(matchNow(g, table), { on: true });
+export function matchHere(g: Pick<GameView, "matchups" | "weekLive" | "playerId"> & Partial<Pick<GameView, "lineup">>, table: GameView["table"], episode: number | null): LeadWords {
+  const race = matchLead(matchNow(g, table), { on: true });
+  // Between the week's games (nobody of either side on): who can still change it (part 59: "Up 11.9 on Bo" at a title game's final said
+  // nothing of the starters still to play).
+  const next = g.matchups?.next;
+  const left = g.weekLive && next && g.weekLive.episode === next.episode ? leftToPlay(g.weekLive, g.lineup?.episode === next.episode ? g.lineup.starters : null, table.find((r) => r.playerId === next.opponent)?.name.split(" ")[0] ?? null) : null;
+  const now = left ? { ...race, line: `${race.line} · ${left}`, fact: `${race.fact} · ${left}` } : race;
   const l = g.matchups?.last;
   const who = l?.opponent ? table.find((r) => r.playerId === l.opponent)?.name.split(" ")[0] : null;
   if (!l || !who || episode === null || l.episode !== episode || l.points == null || l.against == null) return now;
@@ -226,7 +244,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; name?: string | null; number?: string | null; last?: string | null }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: boolean; name?: string | null; number?: string | null; last?: string | null }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -290,7 +308,7 @@ function answerOf(p: SportGlanceIn["picks"][number], g: GlanceGame | undefined):
   if (team) return team;
   // An athlete by surname and number (the app's rule; lane 6 part 56: a person's pick carries both now), the roster's last name where it has one.
   if (p.name) return athleteWords(p.name, p.number, p.last);
-  if (p.mine === "over" || p.mine === "under") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
+  if (p.mine === "over" || p.mine === "under") return totalSaid(p.mine, p.line ?? null, p.asked);
   if (p.mine === "yes" || p.mine === "no") return p.mine === "yes" ? "Yes" : "No";
   return null;
 }
