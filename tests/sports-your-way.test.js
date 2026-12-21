@@ -57,3 +57,17 @@ test("the positions that can score: a lineup's, in a group the points score (no 
   assert.deepEqual(W.scoringPositions(nfl, halfPpr).sort(), ["DEF", "FB", "PK", "QB", "RB", "TE", "WR"]);
   assert.deepEqual(W.scoringPositions(nfl, W.statGames(nfl)[0].points).sort(), ["FB", "QB", "RB", "TE", "WR"]);
 });
+
+test("hockey's skating is forwards' and defense's both: a table with a goalie's stats drafts from everyone, never the goalies alone", () => {
+  // The NHL live test (2026-12-21): the game-night draft's table (goals, assists, saves, wins) counted 4 players in Capitals at
+  // Maple Leafs, the two teams' goalies, as skating said nothing (two owners) and goaltending said goalies.
+  const nhl = sportOf("hockey/nhl");
+  const hockey = jiti("../src/lib/sports/defaults/hockey.json");
+  const draft = hockey.specs.short.spec.score.points;
+  assert.equal(W.scoringGroups(nhl, draft), null);
+  assert.deepEqual(W.scoringPositions(nhl, draft).sort(), ["C", "D", "G", "LW", "RW"]);
+  // Points alone (goals and assists): the skaters, no goalie.
+  assert.deepEqual(W.scoringGroups(nhl, { G: 1, A: 1 }), ["forwards", "defense"]);
+  // Football's returns stay quiet: offense is in by its own stats, so a fantasy table never lets in a linebacker.
+  assert.deepEqual(W.scoringGroups(nfl, halfPpr), ["offense", "kicking", "team"]);
+});

@@ -123,3 +123,13 @@ test("around the league (the Scores sheet): the other games on now, today and ju
   const quiet = S.aroundGames({ games: [g("tue", "2026-12-01T23:00:00Z"), g("tue2", "2026-12-01T20:00:00Z"), g("thu", "2026-12-03T23:00:00Z")], skip: new Set(), hidden: () => false, now, dayOf });
   assert.deepEqual(quiet.map((x) => `${x.g.id}:${x.bucket}`), ["tue2:next", "tue:next"], "nothing today: the next game day's, by kickoff");
 });
+
+test("a moneyline names the favourite, never by how many (the NHL live test: the strip said WSH by 155)", () => {
+  assert.equal(lineWords("WSH -155"), "WSH favored");
+  assert.equal(lineWords("NYY -120"), "NYY favored");
+  assert.equal(lineWords("LAC -3"), "LAC by 3");
+  const { lineOf } = jiti("../src/lib/sports/pick-matchup.ts");
+  const sides = [{ id: "23", abbreviation: "WSH" }, { id: "21", abbreviation: "TOR" }];
+  assert.deepEqual(lineOf({ details: "WSH -155", spread: 1.5, overUnder: 6.5 }, sides), { favorite: "23", by: null, even: false, total: 6.5 });
+  assert.deepEqual(lineOf({ details: "WSH -2.5", overUnder: 44.5 }, sides), { favorite: "23", by: 2.5, even: false, total: 44.5 });
+});

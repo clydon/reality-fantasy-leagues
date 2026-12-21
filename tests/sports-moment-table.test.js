@@ -197,3 +197,15 @@ test("a head-to-head pick'em's race is this week's alone, in a season's second w
   assert.equal(sideAhead({ started: true, score: { PHI: 7, NYJ: 7 } }), null);
   assert.equal(sideAhead({ started: false, score: { PHI: 0, NYJ: 0 } }), null);
 });
+
+test("a period's own end play ends it, on your own clock and at your moment (the NHL live test: the 1st intermission held the pay)", () => {
+  const { periodEndAt, endsPeriod } = jiti("../src/lib/sports/moment-table.ts");
+  const t0 = Date.parse("2026-12-21T19:08:00Z");
+  const iso = (min) => new Date(t0 + min * 60_000).toISOString();
+  // Hockey: the 1st's "period-end" at 36 minutes, the 2nd's faceoff eighteen minutes later.
+  const plays = [{ at: iso(0), period: 1, kind: "period-start" }, { at: iso(30), period: 1, kind: "shot" }, { at: iso(36), period: 1, kind: "period-end" }, { at: iso(54), period: 2, kind: "faceoff" }];
+  assert.equal(periodEndAt(plays, 1), t0 + 36 * 60_000);
+  assert.equal(periodEndAt(plays.filter((p) => p.kind !== "period-end"), 1), t0 + 54 * 60_000, "no end play: the next period's first");
+  assert.ok(endsPeriod("end-period") && endsPeriod("end-of-half") && endsPeriod("period-end"));
+  assert.ok(!endsPeriod("end-delay") && !endsPeriod("period-start") && !endsPeriod(null));
+});

@@ -52,10 +52,17 @@ export function behindAt(
   return finalAt === null || moment < finalAt;
 }
 
-/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
- *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a
- *  play's time as ESPN stamps it (ISO) or ms. */
-export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean }[], period: number): number | null {
+/** A play that ends its period: ESPN's "end-period" and "end-of-half" (football, basketball), hockey's "period-end". */
+export const endsPeriod = (kind: string | null | undefined) => !!kind && kind !== "end-delay" && (/^end(-|$)/.test(kind) || kind === "period-end");
+
+/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): its own end play, else the next
+ *  period's first play (the watch along counts a period over at either: watch-yours.tsx endsAt; the NHL live test: an intermission's
+ *  eighteen minutes held the 1st's pay till the 2nd's faceoff); null while neither has come. `at`: a play's time as ESPN stamps it
+ *  (ISO) or ms. */
+export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean; kind?: string | null }[], period: number): number | null {
+  const ms = (at: string | number) => (typeof at === "number" ? at : Date.parse(at));
+  const end = plays.find((p) => p.period === period && !p.final && p.at != null && endsPeriod(p.kind) && Number.isFinite(ms(p.at)));
+  if (end) return ms(end.at!);
   let out: number | null = null;
   for (const p of plays) {
     if (p.final || p.period <= period || p.at == null) continue;

@@ -369,7 +369,7 @@ async function job(w) {
   if (process.env.VAPID_PRIVATE_KEY) throw new Error("job: run with VAPID_PRIVATE_KEY= (blank), so nothing is pushed");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
   const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
-  const { pushSportsFinals, pushSquaresPays } = jiti("../../src/lib/server/sports/game-pushes.ts");
+  const { pushSportsFinals, pushSquaresPays, pushCallsSettled } = jiti("../../src/lib/server/sports/game-pushes.ts");
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { storeEvents } = jiti("../../src/lib/server/sports/matchup.ts");
   const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
@@ -386,7 +386,9 @@ async function job(w) {
     const finals = await saveFinals({ seasons });
     const told = await pushSportsFinals({ only });
     const pays = await pushSquaresPays({ only });
-    return { stored, finals, told, pays };
+    // A call that came true before the final (an Over past its line, a period's winner): the settled-early push (the NHL test).
+    const settled = await pushCallsSettled({ only });
+    return { stored, finals, told, pays, settled };
   } finally {
     await appPool.end().catch(() => {});
   }
@@ -398,8 +400,10 @@ async function collect(pool, w) {
   const me = await signIn({ user: w.people.alex, pass: w.password });
   const list = (await me.call("GET", `/api/couches/${w.couch}/games`)).body;
   const rows = (list?.games ?? list?.leagues ?? []).filter((g) => g.seasonId).map((g) => ({ id: g.leagueId ?? g.id, name: g.name ?? "", season_id: g.seasonId }));
-  const kinds = [["callIt", /call it|who wins/i], ["total", /total|over/i], ["squares", /squares/i], ["few", /pick a few|few/i], ["draft", /draft/i], ["pickem", /pick.?em|^week \d+ picks/i]];
+  // `ask`: the matchup's own question made a game (alex's Yes on "More than 6 goals?", the couch's total on the matchup: the NHL test).
+  const kinds = [["callIt", /call it|who wins/i], ["ask", /^(more|fewer) than .*\?/i], ["total", /total|over/i], ["squares", /squares/i], ["few", /pick a few|few/i], ["draft", /draft/i], ["pickem", /pick.?em|^week \d+ picks/i]];
   const games = {};
+  w.notes = (w.notes ?? []).filter((x) => !x.startsWith("collect: "));
   for (const r of rows) {
     const k = kinds.find(([key, re]) => !games[key] && re.test(r.name));
     if (k) games[k[0]] = { leagueId: r.id, seasonId: r.season_id, name: r.name, event: w.event };

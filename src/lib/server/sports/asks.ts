@@ -5,7 +5,7 @@ import type { AnswerFacts } from "@/lib/game/game-spec/index.js";
 import type { LeagueState } from "@/lib/game/types";
 import { ASK_ID, PERSON_ID, askIdOf, askSpec, castawayFor, gameAsks, moreThan, mostOf, providerKey, type AskPerson, type GameAsk } from "@/lib/sports/game-asks";
 import { matchupGameOf } from "@/lib/sports/matchup-game";
-import { pluralOf } from "@/lib/sports/make-game";
+import { pluralOf, startWord } from "@/lib/sports/make-game";
 import type { SessionUser } from "../auth-helpers";
 import { HttpError, fillPeople, pool, withLeagueLock } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
@@ -259,7 +259,7 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
       game = { id, event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? 1, at, begun: false, ask: offer.ask, line: offer.line, answers: [], people, result: null };
       fresh = true;
     } else if (most && answer !== null && game.people && !game.people.some((p) => p.id === answer)) throw new HttpError(400, "Pick one of the two players");
-    if (game.begun) throw new HttpError(409, "It's started: picks closed at the start");
+    if (game.begun) throw new HttpError(409, `It's started: picks closed at ${startWord(league)}`);
     if (most && answer !== null) {
       person = await castawayOf(game.leagueId, game.seasonId, answer);
       if (!person) {

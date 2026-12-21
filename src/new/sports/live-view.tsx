@@ -842,8 +842,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             );
           })}
         </div>
-        <div className="min-w-0 text-right">
-          <b data-sport-where className="type-caption block whitespace-nowrap text-[17px] leading-tight">{where}</b>
+        <div className="min-w-0 max-w-[100px] text-right">
+          {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
+          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
             {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
