@@ -4705,3 +4705,27 @@ Checks: the unit files (create-menu, gallery-howlong, question-early, question-o
 touched files; check-start-a-game.js --browser passes through the gallery and the sheet's Start (its first view and How long steps
 rewritten for the tiles), then fails on the base screen's own moments and stretch line, which it expected open before this pass
 (BACKLOG 617). Frames: scripts/dev-test/gallery-pass-shots.js (first, howlong, ways, find, nudge, callearly).
+
+## 2026-12-21 · The gallery pass, part 3: the watch along's Bingo, Sips and Title quote (the redesign lane, session 47; BACKLOG 617)
+
+What existed: every episode already deals a bingo card to anyone who opens it (step 12; no game needed), a called line tells the couch
+(held until they've seen it, lane 5 C24) and "Tell the couch" posts "Bingo! 1 line on ..." to its chat. Live calls was never built
+(the base's A15); the watch along's Calls chip is the show's calls. Decided here (the session loop; the user can overturn any):
+1. **A Bingo chip for everyone watching** (watch-overview.tsx `BingoChip`, watch-along.tsx): pinned last in Yours, after Calls,
+   whenever the episode has squares and no Bingo Night game of yours already carries the card on its chip. Its tag over the card as a
+   mini (your lines once you have one); chosen, its row is "Your bingo card" with the mini and "1 square from a line", the whole row
+   one tap to the card. Alone (no games, no calls) it's the whole row. The watch along deals the card as it opens.
+2. **Sips** (bingo.tsx `useSips`, the card's "Play it as Sips" switch): the same card, a sip when a square happens, no lines and no
+   Call bingo while it's on. Off by default; kept on this phone only and never sent, so nobody sees anyone's count and nothing can be
+   compared (seed: "no contest for who drank most"). Its words: "A sip when a square happens · any drink, never shots · only you see
+   your sips". The chip says "Sips" and your count. (A: per phone rather than a server setting: it's private by design.)
+3. **Title quote is a watch along call** (show-calls.ts form `quote`, offered after the wins and leaves): "Who says the title
+   quote?", of the cast, settled by research's episode fact (episode-facts.js titleQuote; server show-calls.ts `researchOf`): who said
+   it, someone outside the cast by name, none said (not shown). Offered only where the show's research answers it reliably
+   (factProblem, the same bar a game a fact settles uses). Never scored live. Unit case in tests/show-calls.test.js.
+4. **Your bingos on your profile** (couch-hub.ts `you.bingos`, profile.tsx): "Bingo: 4 lines called · On every show's card, from the
+   watch along", every line you've called on any show, shown once there's one.
+5. **Shot hygiene** (the main session's note 6): browser.js hides Next's dev indicator in every document a shooter's context opens
+   (a style added to the first page alone was lost on the next navigation, which is why it showed).
+Frames: gallery-pass-shots.js `bingo` (sam watching Ep 4 along: bingo-chip, bingo-card, sips-card, sips-chip, profile-bingos), in
+.ui-atlas/stories/gallery/p3/. Not shot: Title quote's offer (the zt show has no measured title-quote research; the unit case holds it).

@@ -735,6 +735,12 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 47, 2026-12-21: the gallery pass, part 3, the watch along's games** (6b642c1f and the docs; decisions.md "The gallery
+  pass, part 3"; BACKLOG 617 what's left). A Bingo chip pinned last in the watch along's Yours for everyone when the episode has
+  squares (its row opens the card), Sips (a per-phone switch on the card, off by default), Title quote as a show call settled by
+  research's title-quote fact (an engine change in show-calls.ts, with a unit case), called lines on your profile (couch-hub.ts
+  you.bingos), Next's dev indicator hidden in every shooter (browser.js). tsc, eslint (no new errors on the touched files), the
+  show-calls and couch-standings units. No migration. Next: part 4 (Trivia on Tonight), then the step's end.
   **Session 46, 2026-12-21: the gallery pass and short games, parts 1 and 2** (efdf8846, 076b776d and the docs; release 2's first
   step, BACKLOG 614; decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 617 what's left). Start a game's first
   view is How long then fourteen tiles in three groups (start-gallery/menu.js TILE_GROUPS, FOLDS, MOVED; menu.tsx), the 35 options

@@ -966,9 +966,9 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
 **617. The gallery pass and short games: what's left after parts 1 and 2** (the redesign lane, session 46, 2026-12-21;
 decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 614 the step). Built: the fourteen tiles, How long, Ways to
 play it, Find a game by name, Call the finale early (engine, words, Start a game), the late-season nudge (efdf8846, 076b776d).
-- **Next, the rest of the step:** the watch along's Bingo (everyone watching gets the card when the show has squares, no game to
-  start; "BINGO!" to the couch chat; a running count on your profile) and Sips (the same card a sip a moment, off by default, any
-  drink, never shots, no contest); Live calls and Title quote as the watch along's calls; Trivia always on, on Tonight (after you've
+- **Part 3 built (session 47, 6b642c1f):** the watch along's Bingo chip for everyone, Sips, Title quote as a call, your called lines
+  on your profile (decisions.md "The gallery pass, part 3").
+- **Next, the rest of the step:** Trivia always on, on Tonight (after you've
   watched, last week's answers beside it, the couch's scores, a season tally). Tonight already has a "Bingo and trivia" row a watched
   episode (night.tsx EpisodeExtras, useTrivia, useEpisodeBingo): build on it, don't add a second.
 - **Then:** the step's one check (Impeccable critique, PFD evaluate, a cold read) and one batch, the story at 390 (the seed's list),
