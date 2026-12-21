@@ -711,7 +711,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
     market: marketOf(view),
-    board: drafting ? null : boardOf(full),
+    // The viewer's copy (release 1's review): the full state's draft log and moves would tell a seat behind who made a later start's
+    // draft, or who was dropped in an episode they haven't seen (SpoilerLogic.unsettle and WaiverLogic.redact keep them from the copy).
+    board: drafting ? null : boardOf(view),
     merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetHistory(view, through) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,

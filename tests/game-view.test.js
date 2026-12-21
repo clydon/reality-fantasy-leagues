@@ -180,3 +180,11 @@ test("at its own pace a season waits for whoever is still to play, their weeks p
   const t = gameView(ref("active-roster"), S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "active-roster", EPISODES)))), ann(together), EPISODES, userOf, undefined, { marks });
   assert.ok(!t.waitingOn);
 });
+
+test("the kept draft board is the viewer's: a pick let go in an episode they haven't seen isn't marked (release 1's review)", () => {
+  // The demo Outlast: ann trades k0 away in Episode 4.
+  const state = league("classic-draft");
+  const dropped = (seen) => gameView(ref("classic-draft"), state, ann(state), seen, userOf).board.picks.filter((p) => p.dropped);
+  assert.deepEqual(dropped(3), [], "at Episode 3 the trade hasn't happened for them");
+  assert.deepEqual(dropped(5).map((p) => p.dropped), [4]);
+});
