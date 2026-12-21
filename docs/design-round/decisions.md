@@ -3555,6 +3555,13 @@ impeccable clarify over the switch's words.
 - **One concept, one word:** Sports scores reads "After you've watched" / "Straight away" like Episode results above it ("Live"
   named half the outcome); the ask says the outcome before the tap: "Live games and finished ones you haven't seen, on every phone
   of yours". A season's own choice: "Straight away · Live and finished games, as soon as they're known".
+- **A game's end carries what your plays did:** the watch along's recap holds Your calls under your games (folded "4 of 6 right"),
+  and the Calls row's door opens it there as it does mid-game. A tie at the top is said once ("Tied 1st · Tied with Alex").
+- **A chip's words stay whole** (impeccable critique): the row's kicker says they're calls, so a side to win is its team ("BUF"); a
+  team's or a line's chip never shrinks, a person's gives way, the rest scroll behind the fade.
+- **An Under's bar is the room it has left,** emptying as the total climbs; an Over's fills toward the line.
+- **Squares' door is its board** (the catalog's expander, the grid with the period's winner), never a table of everyone at 0.
+- The story: https://claude.ai/artifact/GhXaG1ap194cCKr6xbNhVX
 
 ## 2026-12-20 · Lane 6 (sports), part 29: Game settings for one game, the chips' numbers, Call it's and the week's doors
 
