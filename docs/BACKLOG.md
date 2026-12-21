@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.)
+  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.) On 2026-12-21 the main session took 640 to 649 for itself (lanes reach 626 and up on their own branches); its next is 643.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -995,6 +995,24 @@ everyone starts with the points of those already out. Done when each DN entry is
 ---
 
 ## Next: worth doing, about a session each
+
+**641. Uploading your own art for sports, made easy (the user, 2026-12-21).** "we need an easy way for users to upload their own art
+for sports. I think AI already gets casts headshots and the api gets the show art." For a show, the art and the cast's headshots arrive
+by themselves (TMDB, and the bot's cast pages). A sport has neither for its teams: the app never shows a league's or ESPN's logos, so a
+team is our badge (abbreviation on colour) unless a couch sets its own picture, and only the user's own couch has pictures (the one-off
+load, 2026-11-22). The member upload is PLAN-team-logos.md's L3 to L5 (the Terms page, a couch's team pictures, takedowns on the desk)
+and its safety step (re-encode on the server, a classifier, CSAM scanning, a report button): settled, not started. "Easy" is the new
+part: one place a couch sees which teams have no picture yet and adds them in a few taps (from the phone's photos, several at once),
+only that couch sees them, and grandma never meets a file dialog's jargon. Design round first (L3 to L5 together, as the plan says).
+[L · the sports lane, after the big-4 cells]
+
+**642. A setup wizard, eventually (the user, 2026-12-21: "there might be a need for a 'setup' wizard eventually. probably backlog
+that").** One guided pass for whatever a couch's new show or sport still lacks, instead of finding each gap on its own screen: a
+show's rulebook, cast, headshots, art and air schedule (Getting it ready's call sheet already loads these and shows what's still
+being researched), a sport's team pictures (641) and which teams or players a game draws from. Each step offers the free way (the
+do-it-yourself ChatGPT ask, or by hand) beside the bot's, as PLAN-diy.md's ladder does, and says when the bot is paid automation
+(PLAN-monetization.md). Not before 641 and the monetization plan's gate exist. [L · design round first]
+
 
 - **245. A sports squares game passes the engine lab's check on a show.** (Numbered 238 until 2026-11-21, a number another item
   also had.) Found by story-tonight-patterns.js (2026-11-21): a

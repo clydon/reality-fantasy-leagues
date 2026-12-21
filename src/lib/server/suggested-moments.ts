@@ -62,7 +62,7 @@ export async function makeSuggestions(user: SessionUser, seasonId: string, o: { 
   if (!(await askBotStatus({ bot: o.bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Try again in a while.");
   let answer: string;
   try {
-    answer = (await askBot(Words.momentsPrompt({ pack, moments: asked }), { bot: o.bot, budgetMs: BUDGET_MS, search: false })).answer;
+    answer = (await askBot(Words.momentsPrompt({ pack, moments: asked }), { bot: o.bot, budgetMs: BUDGET_MS, search: false, use: { feature: "suggested-moments", seasonId } })).answer;
   } catch (e) {
     await fail(seasonId, user, e instanceof Error ? e.message : "The bot didn't answer");
     throw e;

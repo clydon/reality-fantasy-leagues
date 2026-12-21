@@ -106,6 +106,8 @@ export const paths = {
     const qs = new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
     return `/desk/people${qs ? `?${qs}` : ""}`;
   },
+  /** Find › AI use (docs/AI-USAGE.md): what our AI asks cost. */
+  deskAi: () => "/desk/ai",
   /** Find › Reports, open or done, searched from the start (Find's "All N reports matching"). */
   deskReports: (o: { q?: string; f?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
@@ -144,7 +146,7 @@ export const paths = {
 /** The desk's tabs, and the kinds of thing it has a page for. */
 export const DESK_TABS = ["inbox", "find", "settings"] as const;
 /** The desk's own pages, a level down from its tabs. */
-export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows"] as const;
+export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai"] as const;
 export const DESK_KINDS = ["fact", "season", "castaway", "couch", "person", "show", "rulebook", "report", "game"] as const;
 export type DeskKind = (typeof DESK_KINDS)[number];
 export const isDeskKind = (v: string): v is DeskKind => (DESK_KINDS as readonly string[]).includes(v);
@@ -240,7 +242,7 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       if ((SHOW_PAGES as readonly string[]).includes(p[2])) return paths.show(p[1]);
       return paths.home;
     case "desk":
-      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows") return paths.desk("find");
+      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai") return paths.desk("find");
       if (p[1] === "report") return paths.deskReports();
       if (p[1] === "game") return paths.deskGames();
       if (p[1] === "couch") return paths.deskCouches();
