@@ -5,6 +5,7 @@ import { immediateOn, seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
+import { behindOn } from "./sports/places";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 
@@ -346,17 +347,21 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
-  // season's scores aren't held.
+  // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
+  // test's bug 3: behindOn).
   const sportsHeld = rows.filter((r) => Array.isArray((r.safe as { events?: unknown } | null)?.events));
-  const [shown, sees] = sportsHeld.length
+  const [shown, sees, behind] = sportsHeld.length
     ? await Promise.all([
         pool.query("SELECT event_id FROM sports_shown WHERE user_id = $1", [userId]).then((x) => new Set(x.rows.map((y) => String(y.event_id)))),
         Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+        behindOn(userId, [...new Set(sportsHeld.flatMap((r) => (r.safe as { events: unknown[] }).events.map(String)))]),
       ])
-    : [new Set<string>(), new Map<string, boolean>()];
+    : [new Set<string>(), new Map<string, boolean>(), new Set<string>()];
   const heldNow = (r: (typeof rows)[number]) => {
     const events = (r.safe as { events?: string[] } | null)?.events;
-    return Array.isArray(events) && !sees.get(r.season_id) && !events.every((e) => shown.has(String(e)));
+    if (!Array.isArray(events)) return false;
+    const open = events.filter((e) => !shown.has(String(e)));
+    return (!sees.get(r.season_id) && open.length > 0) || open.some((e) => behind.has(String(e)));
   };
   return {
     readAt: readAt ? readAt.toISOString() : null,
