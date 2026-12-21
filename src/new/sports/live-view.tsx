@@ -50,6 +50,7 @@ import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
+import { headerWords } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -517,27 +518,22 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${clockEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
   // On with no plays in and no clock to say (baseball: lane 6 part 41 read "Starting" in the 5th inning), ESPN's own words ("Top 5th").
   const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
-  // Nothing said until ESPN's first answer is in (a game on would read "Starts soon" for a moment).
   const over = game.final || game.status === "post";
-  const where = !clock
-    ? over
-      ? "Final"
-      : started
-        ? "On now"
-        : "Your clock"
-    : away
-      ? "Hidden"
-      : game.asOf == null
-      ? ""
-      : atEnd
-      ? "Final"
-      : !started
-        ? game.startsAt
-          ? `Starts ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
-          : "Starts soon"
-        : sit?.half
-          ? "Halftime"
-          : (here ?? "Starting");
+  // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
+  // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".
+  const { where, state: stateWord } = headerWords({
+    league,
+    clock,
+    awayMs: away ? away.ms : null,
+    asked: game.asOf != null,
+    started,
+    over,
+    atEnd,
+    startsAt: game.startsAt ? new Date(game.startsAt).toISOString() : null,
+    half: !!sit?.half,
+    here,
+    behindMs,
+  });
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
@@ -553,25 +549,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   };
   const shown = all ? [...seenPlays].filter((p) => !p.final && p.text).reverse().slice(0, 80) : null;
   const scoresOpen = !!clock && !away && started;
-  const stateWord = !clock
-    ? over
-      ? "Not watched"
-      : started
-        ? "Live"
-        : "Not started"
-    : away
-      ? `Away ${Math.round(away.ms / 60_000)} min`
-      : clock.mode === "live"
-      ? atEnd
-        ? "Over"
-        : "Live"
-      : clock.mode === "synced" && !clock.running
-        ? "Paused"
-        : behindMs < 60_000 || behindMs >= 24 * 3_600_000
-          ? "Your clock"
-          : behindMs < 3_600_000
-            ? `${Math.round(behindMs / 60_000)} min behind`
-            : `${Math.floor(behindMs / 3_600_000)} h ${Math.round((behindMs % 3_600_000) / 60_000)} min behind`;
   const firstMoment = (() => {
     const t = game.plays.map(playMoment).find((x): x is number => x != null);
     return t != null ? t - 1000 : null;
