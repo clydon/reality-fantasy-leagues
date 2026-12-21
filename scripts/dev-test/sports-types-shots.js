@@ -336,6 +336,19 @@ async function sheetWhole(p, file) {
         else if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
         record[`${who}/${v}`] = await firstView(p);
         console.log(`${who}/${v}: ${record[`${who}/${v}`].slice(0, 160)}`);
+        // A watch along's answer chips measured (lane 6 part 53, chip-surnames.js): each chip's name and line 2 as drawn, its box,
+        // and whether its name runs past its own box (a cut the eye may miss under the row's fade).
+        if (/^(live|door)-/.test(v))
+          record[`${who}/${v}:chips`] = await p.evaluate(() =>
+            [...document.querySelectorAll("[data-wa-answer]")].map((c) => {
+              const n = c.querySelector("[data-wa-answer-name]");
+              const b = c.getBoundingClientRect();
+              // How much of the chip the row shows before it scrolls (1: all; the rest under the row's 16 px fade or past its edge).
+              const row = c.parentElement.getBoundingClientRect();
+              const seen = Math.max(0, Math.min(b.right, row.right - 16) - Math.max(b.left, row.left)) / b.width;
+              return { name: n?.textContent ?? "", second: n?.nextElementSibling?.textContent ?? null, width: b.width, height: b.height, seen: Math.round(seen * 100) / 100, overflow: n ? n.scrollWidth > n.clientWidth + 0.5 : false };
+            }),
+          );
         // --slides=N (lane 6 part 46): a show-<key>'s reveal, a tap on to each of its next N slides (<view>-s2.png, ...), while one is up.
         if (v.startsWith("show-")) {
           for (let n = 2; n <= Number(arg("slides", 0)) + 1; n++) {

@@ -780,13 +780,16 @@ export function listedAndRecord<T extends { r: { archived?: boolean } }>(every: 
  * A player's chip on a narrow row (the watch along's pick chips, three across at 390; the main session, 2026-12-21, from the user: "Don't
  * you feel like the jersey number too consistently cuts off the name?"): the surname alone on line 1, never cut, a size step down for a
  * long one ("long": 9 letters or more), and the number leading line 2 ahead of what's under it ("#44 · D · WSH", "#17 · 88 yds · 1st").
- * Past the line's room the team goes first (a 2-4 capital code: the face's colours and the header's marks carry it). Pure.
+ * Past the line's room the position goes first, never the team (the main session, 2026-12-21: in a watch along you track which side
+ * helps you, and Eagles at Jets both wear green, so the face can't carry it; the position is a tap away on the player's sheet):
+ * "#6 · PHI", "#44 · WSH"; hockey's one letter keeps both where they fit ("#9 · C · TOR"). Pure.
  */
 export function chipLines(name: string, number: string | null, second: string | null, room = 12): { name: string; long: boolean; second: string | null } {
   const parts = [number ? `#${number}` : null, ...(second ? second.split(" · ") : [])].filter((x): x is string => !!x);
   let line = parts;
-  // The team is the last of "position · team" (a position is capitals too: "LW").
-  if (line.join(" · ").length > room && line.length >= 3 && /^[A-Z]{2,4}$/.test(line[line.length - 1])) line = line.slice(0, -1);
+  // "position · team" at the end: a team is a 2-4 capital code, a position up to 3 capitals or digits ("LW", "1B", "DST").
+  const n = line.length;
+  if (line.join(" · ").length > room && n >= 3 && /^[A-Z]{2,4}$/.test(line[n - 1]) && /^[A-Z0-9]{1,3}$/.test(line[n - 2])) line = [...line.slice(0, n - 2), line[n - 1]];
   return { name, long: name.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 9, second: line.length ? line.join(" · ") : null };
 }
 
