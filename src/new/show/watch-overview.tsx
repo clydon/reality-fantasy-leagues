@@ -98,9 +98,10 @@ export const lensOf = (kept: string | null, ids: string[]): string | null => (ke
 export { chipWord };
 
 /** The words on a game's chip: its whole name (lane 5, C33: never a first word, "CALLED" or "LONG" said nothing); a game built on one
- *  matchup or episode ("Riley's draft · Eagles at Jets, Week 12") by its kind as sports' chips say it ("RILEY'S DRAFT", "DRAFT 2",
- *  "PICK A FEW": chipWord, lane 6 parts 23, 26 and 28), the matchup said once above it, never on each chip. (Release 1's merge.) */
-const chipName = (name: string): string => (name.includes(" · ") ? chipWord(name) : name);
+ *  matchup or episode ("Riley's draft · Eagles at Jets, Week 12", "Who goes home? · Episode 5") drops what follows " · ", said once
+ *  above the row, and keeps the rest whole ("RILEY'S DRAFT", "WHO GOES HOME?"). Release 1's merge gave those chipWord's first word,
+ *  so they read "WHO", "CALL", "MORE" (fixed on the final cut, through impeccable clarify). */
+const chipName = (name: string): string => (name.includes(" · ") ? name.split(" · ")[0].trim() || name : name);
 
 /** The chip's name tag: the game's whole name in condensed caps (lane 5, C33; the main session's decision 3: "chips keep full game
  *  names", never a first word: "CALLED" or "LONG" said nothing), a matchup's game by its kind (`chipName`). The chip is sized to it,
