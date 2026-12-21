@@ -120,12 +120,11 @@ function valueOf(shown: string, as?: "rate" | "clock" | "first"): number | null 
   return num(shown);
 }
 
-/** Their surname: everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown"). */
+/** Their surname: everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown", "James Cook III" keeps "Cook III", as
+ *  the page's castName does: one name for a player everywhere). */
 export function surname(full: string): string {
   const parts = full.trim().split(/\s+/);
-  if (parts.length < 2) return full.trim();
-  const rest = parts.slice(1);
-  return rest.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(rest[rest.length - 1]) ? rest.slice(0, -1).join(" ") : rest.join(" ");
+  return parts.length < 2 ? full.trim() : parts.slice(1).join(" ");
 }
 
 function teamOf(c: Raw): MatchupTeam {

@@ -1042,6 +1042,11 @@
       "count": 1
     }
   },
+  "src/new/sports/bracket.tsx": {
+    "design-system/waited-write": {
+      "count": 2
+    }
+  },
   "src/new/sports/call-card.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 3

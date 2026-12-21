@@ -30,6 +30,23 @@ export interface GameLabel {
   sides?: string[];
 }
 
+// The kind words a tournament's name ends in, which its tag leaves out ("Cedar Ridge Invitational" is "Cedar Ridge"): never "Open"
+// ("US Open" is no "US").
+const EVENT_KIND = /\s+(Championship|Invitational|Classic|Tournament|Masters Tournament)$/i;
+
+/**
+ * An event of a field or a draw (a golf tournament, a tennis major: no teams) by its own name (lane 6 part 25), never "Game 3": `long`
+ * and `short` its name, `tag` without its kind word ("Cedar Ridge", "TOUR"), `col` a narrow column's (its words' initials, "CR", or
+ * the one word whole up to five letters, "TOUR", else its first three, "LAK").
+ */
+export function eventLabel(name: string): GameLabel {
+  const full = name.replace(/\s+/g, " ").trim();
+  const tag = full.replace(EVENT_KIND, "").trim() || full;
+  const words = tag.split(" ").filter((w) => /[A-Za-z0-9]/.test(w));
+  const col = words.length > 1 ? words.map((w) => w[0].toUpperCase()).join("").slice(0, 4) : tag.length <= 5 ? tag : tag.slice(0, 3).toUpperCase();
+  return { long: full, short: full, tag, col };
+}
+
 /**
  * An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"; `short` "at Bengals", `tag` "@CIN"), else the
  * show's word and its number ("Episode 4", "Ep 4"). Never "Game 10" for a game that has a name (docs/design-round/props-table-spec.md).
@@ -40,7 +57,10 @@ export function epName(words: { episode: string; ep?: string; names?: Record<num
   // A narrow cell that said "Ep 4" (a week strip, a chart's axis): the opponent for a team's game, else "Ep 4" as it was.
   if (form === "narrow") return g?.col ?? `${words.ep ?? epShort(words.episode)} ${n}`;
   if (g) return g[form];
-  return form === "long" ? `${words.episode} ${n}` : `${words.ep ?? epShort(words.episode)} ${n}`;
+  // A tag or a short name in full where its short form is one letter (a sport's "G"): the narrow cell keeps "G 4", a chip says
+  // "Game 1" (the live test, 2026-12-20: a sport's draft tagged "G 1"; the hub's plate read it in full already).
+  const unit = words.ep ?? epShort(words.episode);
+  return form === "long" ? `${words.episode} ${n}` : `${unit.length > 1 ? unit : words.episode} ${n}`;
 }
 
 const TAB_ROOM = 11;
@@ -73,9 +93,16 @@ export function epShort(episode: string): string {
 }
 
 /** An engine's words (its "Episode", the default when it isn't told the show's) in the show's own ("Game 3", "Weeks 1–4"). */
-export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "episodes">): string {
-  if (words.episode === "Episode") return text;
-  return text.replace(/\bEpisodes\b/g, words.episodes).replace(/\bEpisode\b/g, words.episode).replace(/\bepisodes\b/g, words.episodes.toLowerCase()).replace(/\bepisode\b/g, words.episode.toLowerCase());
+export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "episodes"> & { names?: Record<number, GameLabel> | null }): string {
+  const said = words.episode === "Episode" ? text : text.replace(/\bEpisodes\b/g, words.episodes).replace(/\bEpisode\b/g, words.episode).replace(/\bepisodes\b/g, words.episodes.toLowerCase()).replace(/\bepisode\b/g, words.episode.toLowerCase());
+  // Lane 6 part 27: an event of a field or a draw by its own name ("US Open", never "Tournament 1"), as part 25's grid and race say it.
+  // An event's label has no sides (eventLabel); a team's game ("Week 11 at Bengals") keeps its number where the engine says one.
+  const names = words.names;
+  if (!names) return said;
+  return said.replace(new RegExp(`\\b${words.episode} (\\d+)\\b`, "g"), (whole, n: string) => {
+    const g = names[Number(n)];
+    return g && !g.sides && g.long === g.short ? g.long : whole;
+  });
 }
 
 export function showWords(terms: { castaway?: string | null; people?: string | null; episode?: string | null } | null | undefined, names?: Record<number, GameLabel> | null): ShowWords {

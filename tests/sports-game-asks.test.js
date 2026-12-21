@@ -141,3 +141,10 @@ test("a most's leader as the game holds them: the castaway linked to their row, 
   assert.equal(providerKey(null), null);
   assert.ok(PERSON_ID.test("espn:930291") && !PERSON_ID.test("c1") && !PERSON_ID.test("espn:"));
 });
+
+test("the total waits for the line's read (lineComing): never the sport's points a game a quick tap could start the couch's game on", () => {
+  const sides = [{ id: "11", name: "Pacers" }, { id: "12", name: "Clippers" }];
+  assert.equal(gameAsks("basketball/nba", { sides, total: null, lineComing: true }).some((a) => a.id === "total"), false);
+  assert.equal(gameAsks("basketball/nba", { sides, total: 225.5 }).find((a) => a.id === "total").line, 225.5);
+  assert.ok(gameAsks("basketball/nba", { sides, total: null }).find((a) => a.id === "total").line > 0);
+});

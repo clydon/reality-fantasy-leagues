@@ -657,7 +657,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
           ? `${poolWon.winners.map(whoWords).join(" and ")}${poolWon.winners.at(-1)?.bot ? "," : ""} won`
           : "Finished"
     : solo && g.you
-      ? `${Math.round(g.you.total * 10) / 10} points`
+      ? `${(Math.round(g.you.total * 10) / 10).toLocaleString("en-US")} points`
       : youWon
         ? "You won"
         : champ

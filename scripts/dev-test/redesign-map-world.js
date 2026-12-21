@@ -28,8 +28,10 @@
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
-//   night        with --night (lane 6 part 21, S6): the Game-night draft on Eagles at Jets (drafted, live) and Cowboys at Giants
-//                (alex on the clock; another not started)
+//   night        with --night (lane 6 part 21, S6): the Game-night draft on Bills at Chiefs (drafted, played), Eagles at Jets (drafted, live) and Cowboys at Giants
+//                (alex on the clock; another not started); one on Eagles at Jets its kickoff closed mid-draft (part 22, rule 2)
+//   few          with --few (lane 6 part 22, S7): Pick a few (three players by receiving yards) on Bills at Chiefs (played), Eagles at
+//                Jets (on) and Cowboys at Giants (to come: alex's move)
 //   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
@@ -37,7 +39,7 @@
 // Everything is made before its game starts; finals are played as results-world.js plays them (playFinals: the stand-in's final and
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
-//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--late] [--shown=alex,...]
+//   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--late] [--shown=alex,...]
 //        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
@@ -46,6 +48,8 @@
 //        the quarters before (Eagles 7, Jets 3 at the 1st's end; Jets 10-7 at the half; 17-14 after the 3rd), so each quarter's end
 //        is read as a real game's is: sports-push-check.js --pays --games=squaresEJ tells the pay to a winner who sees the score
 //        leaves the stand-in ESPN running until Ctrl+C (the browser's requests carry its x-gys-sports header: the file says it)
+//   node scripts/dev-test/redesign-map-world.js up --real=<ESPN event id> [--league=football/nfl]   a live test on a REAL game instead
+//        (real-game-world.js, its header says what: the couch's games on that event, made as if before kickoff); `down --real=<id>`
 //   node scripts/dev-test/redesign-map-world.js down      the sports world's rows and the Below Deck follows (new-fixture's couch
 //        stays: `node scripts/dev-test/new-fixture.js down` takes it)
 //   const map = require("./redesign-map-world"); const w = await map.up(pool, { season }); ... await w.down();
@@ -218,10 +222,12 @@ async function up(pool, o = {}) {
   const ways = { alex: "home", riley: "away", jordan: "mixed", sam: "home" };
   // --phase (lane 6 part 11, BACKLOG 590's (d)): the week's other states. `before`: nothing of the week begun, alex with 3 picks left
   // ("Pick 3 more"); `over`: every game of the week final, the home side winning each, so each one's right is how many of the first
-  // games they picked home (Jordan 5 of 7 alone, alex 4, riley 3, sam 2); `tied`: alex level with Jordan on 5; `archived`: `over`,
-  // then alex archives the week's Pick'em and Bills at Chiefs' Call it (the real route, as Game settings does).
+  // games they picked home, counted from the week's size (lane 6 part 30: the week's linked games are fewer than they were, and a
+  // fixed 5 and 4 on a week of 4 made a tie): Jordan every game alone, alex one short, riley two, sam three; `tied`: alex level with
+  // Jordan; `archived`: `over`, then alex archives the week's Pick'em and Bills at Chiefs' Call it (the real route, as Game settings does).
   const ended = OVER.includes(phase);
-  const rights = phase === "tied" ? { jordan: 5, alex: 5, riley: 3, sam: 2 } : { jordan: 5, alex: 4, riley: 3, sam: 2 };
+  const n = open.length;
+  const rights = { jordan: n, alex: phase === "tied" ? n : n - 1, riley: n - 2, sam: n - 3 };
   for (const [who, how] of Object.entries(ways)) {
     const picks = Object.fromEntries(
       open.map((g, i) => [g.id, ended ? side(g, i < rights[who] ? "home" : "away", i) : g.id === BK ? (who === "riley" || who === "sam" ? BUF : KC) : g.id === CB ? (who === "alex" ? CIN : BAL) : side(g, how, i)])
@@ -271,11 +277,18 @@ async function up(pool, o = {}) {
   // game's route, its draft through the draft route (Start, then each turn's pick: the first player left in the pool's own order):
   //   nightEJ   Eagles at Jets: alex's, riley and sam in, drafted before kickoff, on once the game's begun (its live view's chip, row
   //             and door; the page mid-game)
+  //   nightBK   Bills at Chiefs (played): alex's, riley and sam in, drafted before kickoff (lane 6 part 32: a finished draft's reveal,
+  //             show-nightBK)
   //   nightCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in, the draft started and on alex's turn (on the clock)
   //   nightCGb  Cowboys at Giants: jordan's, alex and sam in, the draft not started (before)
+  //   nightEJs  Eagles at Jets: riley's, alex and sam in, started and stopped on sam's turn (lane 6 part 22, rule 2 for a draft): the
+  //             kickoff closes it with riley's and alex's 1st picks made and the rest empty; sam's pick after kickoff is refused
+  //             (the world's notes say the route's answer)
   if (o.night) {
     for (const [key, event, home, maker, others, stop] of [
       ["nightEJ", EJ, J, "alex", ["riley", "sam"], null],
+      ["nightBK", BK, KC, "alex", ["riley", "sam"], null],
+      ["nightEJs", EJ, J, "riley", ["alex", "sam"], "sam"],
       ["nightCG", CG, G, "alex", ["jordan", "sam"], "alex"],
       ["nightCGb", CG, G, "jordan", ["alex", "sam"], "start"],
     ]) {
@@ -322,6 +335,46 @@ async function up(pool, o = {}) {
     }
   }
 
+  // --few (lane 6 part 22, S7): Pick a few (football's 'pickAFew': pick three, 3 points for each with the game's most receiving yards)
+  // through Start a game's route on three of the couch's games, the picks through the answers route, all before kickoff:
+  //   fewBK   Bills at Chiefs (played): alex's, riley and sam in; the Chiefs' WR had the most (alex and sam have him, riley doesn't)
+  //   fewEJ   Eagles at Jets (on): alex's, riley and sam in, each with three
+  //   fewCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in with theirs; alex none yet (his move)
+  if (o.few) {
+    const P = (team, pos) => person(team, pos);
+    for (const [key, event, home, others, picks] of [
+      ["fewBK", BK, KC, ["riley", "sam"], { alex: [P(KC, "WR"), P(BUF, "WR"), P(KC, "RB")], riley: [P(BUF, "WR"), P(BUF, "RB"), P(KC, "RB")], sam: [P(KC, "WR"), P(BUF, "RB"), P(BUF, "WR")] }],
+      ["fewEJ", EJ, J, ["riley", "sam"], { alex: [P(E, "WR"), P(J, "WR"), P(E, "RB")], riley: [P(J, "WR"), P(J, "RB"), P(E, "RB")], sam: [P(J, "WR"), P(E, "WR"), P(J, "RB")] }],
+      ["fewCG", CG, G, ["jordan", "sam"], { jordan: [P(G, "WR"), P(G, "RB"), P(C, "WR")], sam: [P(C, "WR"), P(C, "RB"), P(G, "WR")] }],
+    ]) {
+      const r = await (await w.call("alex")).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, team: home, games: [event], game: "pickAFew", tell: false, another: true });
+      if (r.status !== 200) {
+        notes.push(`${key} didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+        continue;
+      }
+      const { leagueId, seasonId } = r.body;
+      games[key] = { leagueId, seasonId, name: "Pick a few", event };
+      const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
+      for (const who of others) {
+        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
+      }
+      const url = `/api/seasons/${seasonId}/answers?league=${leagueId}`;
+      for (const [who, people] of Object.entries(picks)) {
+        const me = await w.call(who);
+        const q = (await me.call("GET", url)).body.questions?.find((x) => x.answer === "person" && x.pick);
+        if (!q) {
+          notes.push(`${key}: no pick-a-few question for ${who}`);
+          continue;
+        }
+        // The question's faces by the stand-in's people (their ESPN id, else their name).
+        const ids = people.map((p) => (q.faces ?? []).find((f) => f.id === `espn:${p.id}` || f.id === p.id || f.name === p.name)?.id).filter(Boolean);
+        const a = await me.call("POST", url, { answers: { [q.id]: ids } });
+        if (a.status !== 200 || ids.length !== people.length) notes.push(`${who}'s picks on ${key} didn't take: ${ids.length} of ${people.length} found; ${a.status} ${JSON.stringify(a.body).slice(0, 200)}`);
+      }
+    }
+  }
+
   // A season league on the slate (lineups, head to head), when the stand-in can hold one.
   if (o.season) {
     const r = await (await w.call("alex")).call("POST", `/api/sports/start?couch=${w.couch}`, { league: FB, slate: {}, game: "season", tell: false });
@@ -349,13 +402,32 @@ async function up(pool, o = {}) {
     ...(ended ? byKickoff.map((g) => { const i = open.indexOf(g); return [g.id, SCORES[i % SCORES.length], AGO[byKickoff.indexOf(g) % AGO.length]]; }) : []),
   ]);
   if (phase === "today") await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
+  // Rule 2 for a draft (lane 6 part 22): sam's pick on the draft Eagles at Jets' kickoff closed, refused (409), said in the notes.
+  if (phase === "today" && games.nightEJs) {
+    const g = games.nightEJs;
+    const d = (await (await w.call("sam")).call("GET", `/api/seasons/${g.seasonId}/draft?couch=${w.couch}`)).body.games?.find((x) => x.leagueId === g.leagueId);
+    const free = (d?.cast ?? []).find((f) => !(d.owners?.[f.id] ?? []).length);
+    const pk = free && (await (await w.call("sam")).call("POST", `/api/seasons/${g.seasonId}/draft`, { leagueId: g.leagueId, action: "pick", castawayId: free.id, n: (d?.made ?? 0) + 1 }));
+    notes.push(`nightEJs after kickoff: phase ${d?.phase}, shut ${d?.shut ?? "no"}, ${d?.made} picks made; sam's pick: ${pk ? `${pk.status} ${JSON.stringify(pk.body).slice(0, 120)}` : "nobody free"}`);
+  }
   if (phase === "today" && o.quarter > 1) {
     // Eagles at Jets in its o.quarter'th quarter (Jets at home first, as the stand-in's score is): its scoring plays so far.
     const ej = w.espn.events.find((x) => x.id === EJ);
     const kick = Date.parse(ej.at);
     const plays = [[1, E, "Passing Touchdown", 0, 7], [1, J, "Field Goal Good", 3, 7], [2, J, "Rushing Touchdown", 10, 7], [3, E, "Passing Touchdown", 10, 14], [3, J, "Passing Touchdown", 17, 14], [4, E, "Field Goal Good", 17, 17]].filter(([q]) => q <= o.quarter);
     const last = plays[plays.length - 1];
-    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    // Each play its game clock too, as ESPN's has it (lane 6 part 32: "Where are you?" places your own clock by it, so a holder on a
+    // delay is shot before and after a pay): a quarter's first scoring play at 9:12, its second at 2:47.
+    const clockOf = (q, i) => (plays.slice(0, i).some(([x]) => x === q) ? "2:47" : "9:12");
+    // A passing touchdown's sentence names its passer and receiver as ESPN's play-by-play does ("J.Goff pass short right to A.St. Brown
+    // for 24 yards, TOUCHDOWN."), so the reader credits the team's WR their receiving yards on your own clock (lane 6 part 34: Pick a
+    // few's picks have lines at a holder's moment, so its place shows).
+    const short = (team, pos) => {
+      const [first, ...rest] = person(team, pos).name.split(" ");
+      return `${first[0]}.${rest.join(" ")}`;
+    };
+    const textOf = (type, team, i) => (type === "Passing Touchdown" ? `${short(team, "QB")} pass short right to ${short(team, "WR")} for ${18 + i * 3} yards, TOUCHDOWN.` : type);
+    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: textOf(type, team, i), type: { text: type }, period: { number: q }, clock: { displayValue: clockOf(q, i) }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }
@@ -543,6 +615,21 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
   (async () => {
+    // --real=<ESPN event id> [--league=football/nfl]: a live test on a real game instead (real-game-world.js: the zt_nd couch cut to
+    // three, the couch's games on that event made as if before kickoff, the refusals rule 2 gives now); `down --real` takes it down.
+    if (arg("real", "")) {
+      const real = require("./real-game-world");
+      if (args[0] === "down") await real.down(pool);
+      else {
+        const w = await real.up(pool, { event: arg("real", ""), league: arg("league", "football/nfl") });
+        const out = arg("out", path.join(".ui-atlas", "real-game", "world.json"));
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, JSON.stringify(w, null, 2));
+        console.log(JSON.stringify({ games: Object.keys(w.games), notes: w.notes, refusals: w.refusals }, null, 2));
+      }
+      await pool.end();
+      return;
+    }
     if (args[0] === "down") {
       await pool.query(
         `DELETE FROM show_follows WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'below-deck')
@@ -553,7 +640,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

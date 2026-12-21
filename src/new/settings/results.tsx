@@ -8,7 +8,8 @@ import { Ask, ChoiceRow, Group, Panel } from "./controls";
 // Spoilers on Your settings (piece 5, docs/design-round/settings-intent.md; settings Round 1's C1 before it): the word people bring
 // for "when results show". Episode results and, with sports, Sports scores, each two choices side by side, After you've watched
 // preset. The ways to see sooner ask first, in place, since Undo can't unsee a result (Live asks too now: a live score can't be
-// unseen either). "Straight away" means every show, ones you only follow included (guard.ts progressFrom); a game's own-pace seat
+// unseen either). "Straight away" means every show, ones you only follow included (guard.ts progressFrom), and for sports every game,
+// live or finished, seen or not (the user, 2026-12-20: "yes, show finished games too when holding is off"); a game's own-pace seat
 // always goes by your reveals, said in the ask, the one moment it matters. Under Sports scores, the games you're holding (watching
 // as if live), each with I've watched it: two, then the rest a tap away (the shield holds a whole NFL week: PFD R15).
 // A show's "new episodes" setting lives on that show (Your shows says it).
@@ -61,7 +62,7 @@ export function SpoilersGroup({ p, save, sports }: { p: Profile | undefined; sav
             label="Sports scores"
             options={[
               { id: "wait", title: "After you've watched" },
-              { id: "now", title: "Live" },
+              { id: "now", title: "Straight away" },
             ]}
             value={held ? "wait" : "now"}
             attrs={(id) => ({ "data-choice": id === "wait" ? "sports-wait" : "sports-live" })}
@@ -76,14 +77,14 @@ export function SpoilersGroup({ p, save, sports }: { p: Profile | undefined; sav
         {sports && asking === "sports" && held && (
           <Ask
             data="sports-warn"
-            title="Show sports scores live?"
-            line="Every score shows as it happens, on every phone of yours."
+            title="Show sports scores straight away?"
+            line="Live games and finished ones you haven't seen, on every phone of yours."
             keep="Keep them hidden"
-            go="Show them live"
+            go="Show them"
             onKeep={() => setAsking(null)}
             onGo={() => {
               setAsking(null);
-              void save({ hideSportsScores: false }, "Sports scores show live", { hideSportsScores: true });
+              void save({ hideSportsScores: false }, "Sports scores show straight away", { hideSportsScores: true });
             }}
           />
         )}

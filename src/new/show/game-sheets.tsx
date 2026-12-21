@@ -478,7 +478,8 @@ function personLine(g: GameView, r: TableRow): string {
   return `${ownName(g)} · ${place} of ${g.players} · ${totalWords(g, r)}`;
 }
 
-/** A row's total as the game counts it: "19 pts", "5–2", "best streak 4", "3 weeks won". */
+/** A row's total as the game counts it: "19 points", "5–2", "best streak 4", "3 weeks won" (lane 6 part 22: "points", the plain
+ *  word, never "pts": the main session, 2026-12-20). */
 export function totalWords(g: GameView, r: TableRow): string {
   const k = g.plays.kind;
   // A categories game keeps its ties ("21–15–0" beside "20–15–1": lane 6 part 13's check, one record form everywhere).
@@ -504,7 +505,7 @@ function episodeLine(g: GameView, n: number): string {
   return `${ownName(g)} · ${best.length ? `best: ${best.join(", ")} ${signed(top)}` : "nobody scored"}`;
 }
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 const sqOf = (g: GameView, r: TableRow, n: number) => g.plays.rows[r.playerId]?.find((s) => s.episode === n) ?? null;
 /** A seat's first account, for their face. */
 const userOfRow = (r: TableRow) => r.userId ?? r.playerId;
@@ -751,7 +752,8 @@ function blockLine(g: GameView, r: TableRow, n: number, s: Square | null): strin
   const mine = s?.points ?? 0;
   const above = of.filter((p) => p > mine).length;
   const tied = of.filter((p) => p === mine).length > 1;
-  return `${tied ? "Tied " : ""}${ordinal(above + 1)} of ${g.table.length} that ${g.plays.kind === "won" ? "week" : "episode"}${s?.won ? " · won it" : ""}`;
+  // A one-game game's one episode is the game: no "that episode" (lane 6 part 22: a sport's game said "Tied 1st of 3 that episode").
+  return `${tied ? "Tied " : ""}${ordinal(above + 1)} of ${g.table.length}${oneGame(g) ? "" : ` that ${g.plays.kind === "won" ? "week" : "episode"}`}${s?.won ? " · won it" : ""}`;
 }
 
 type BlockProps = { kind: string; g: GameView; show: ShowData; seasonId: string; r: TableRow; n: number; s: Square | null; go: Drill };
@@ -956,7 +958,8 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
   const d = q.data;
   if (q.isPending) return <div aria-busy className="mt-4 h-24 animate-pulse rounded-[3px] bg-background" />;
   if (!d) return <p className="mt-3 text-sm text-muted-foreground">Couldn&apos;t load the answers. Try again in a moment.</p>;
-  const cast = new Map<string, QuestionFace>([...d.cast, ...d.groups].map((c) => [c.id, c]));
+  // An athlete's number from the game's cast (lane 6 part 32: a closed question has no pick stats, and "Travis" stood for Kelce #87).
+  const cast = new Map<string, QuestionFace>([...d.cast, ...d.groups].map((c) => [c.id, { ...c, number: g.cast.find((x) => x.id === c.id)?.number ?? null }]));
   const asked = d.questions.filter((x) => x.episode === n);
   if (!asked.length) return <p className="mt-3 text-sm text-muted-foreground">Nothing was asked that episode.</p>;
   return (

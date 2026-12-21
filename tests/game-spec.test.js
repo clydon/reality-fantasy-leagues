@@ -147,7 +147,10 @@ function roundTrip(state, label, sport) {
   assert.deepEqual(G.fullSpec(spec), spec, `${label}: specOf gives a whole spec`);
   const f = S.formatOf(state);
   // `winner`: the show crowns one, so a pool's finale is winner-only (BACKLOG 115), as game-rules.ts says it.
-  const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), winner: f.winnerExitMethod != null };
+  // `running`: the rules a running game keeps in its settings, as game-rules.ts runningOf reads them (benchFill: always full from that
+  // episode, release 1; newMoments where it plays the show's rulebook).
+  const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}) };
+  const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), winner: f.winnerExitMethod != null, running };
   // The Rules sheet reads the league's spec (A2): the one it carries, or this one.
   assert.deepEqual(G.describeSpec(spec, ctx).rules, gameRules(state), `${label}: How it works is the Rules sheet's`);
   return spec;
@@ -157,6 +160,32 @@ test("the settings fields a spec can write are exactly what the games are made o
   const all = [...new Set(Object.values(GAME_FIELDS).flat().concat(WAIVER_FIELDS))].sort();
   assert.deepEqual([...G.OWNED].sort(), all);
   assert.deepEqual(G.OWNED.filter((k) => G.OUTSIDE.includes(k)), [], "nothing is both");
+});
+
+// Release 1: the fields games carry outside their spec (the 12-20 backup's four: about and aboutOf from Start a game, the
+// gallery base's recommended sizes, and benchFill, the first episode a show's always-full lineup fills from; and Make a game's make)
+// survive every write Game settings and the desk make: a whole spec (setGame, which writes only OWNED fields and drops the ones it doesn't write), and
+// each field Game settings changes one at a time (updateSettings). benchFill dropped would move a week already played.
+test("a game's settings outside its spec survive every settings write", () => {
+  const kept = { about: "Pick a lineup each week.", aboutOf: "abc123", benchFill: 4, recommended: { activeSlots: 3, benchSlots: 2 }, make: { base: "weekly-lineup" } };
+  const s = made("active-roster", (st) => Object.assign(st.settings, JSON.parse(JSON.stringify(kept))));
+  const spec = G.specOf(s.settings);
+  const writes = [
+    () => S.updateSettings(s, "activeSlots", 2),
+    () => S.updateSettings(s, "benchSlots", 3),
+    () => S.updateSettings(s, "joinMode", "ask"),
+    () => S.updateSettings(s, "allowLateJoiners", false),
+    () => S.updateSettings(s, "hideStartersUntilLock", true),
+    () => S.updateSettings(s, "endEpisode", 10),
+    () => S.updateSettings(s, "autoFill", false),
+    () => S.setGame(s, { ...spec, get: { ...spec.get, own: spec.get.own === "shared" ? "exclusive" : "shared" } }),
+    () => S.setGame(s, G.PRESETS["weekly-lineup"]),
+  ];
+  for (const [i, write] of writes.entries()) {
+    write();
+    for (const [k, v] of Object.entries(kept)) assert.deepEqual(s.settings[k], v, `write ${i + 1} kept ${k}`);
+  }
+  for (const k of Object.keys(kept)) assert.ok(G.OUTSIDE.includes(k) && !G.OWNED.includes(k), `${k} is outside the spec`);
 });
 
 test("the presets: whole, valid, played today as the league type each names, and back from their own settings", () => {

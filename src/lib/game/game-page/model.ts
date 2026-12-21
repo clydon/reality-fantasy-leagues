@@ -1,6 +1,7 @@
 import { epName, epShort, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
+import { num } from "../glance";
 import { compileGame, has, type GamePage } from "./compile";
 
 // A game's own page, as blocks (docs/PLAN-start-a-game-gpt.md U1; the U0 mocks' render-hi.js, "The broadcast segment"): the
@@ -204,7 +205,7 @@ function unitOf(g: GameView, page: GamePage): string {
 
 /** "2nd · 7 behind Joanna", "Tied 1st with Joanna", "1st · 4 ahead of Sam". */
 /** A gap between two totals as a person says it: a sport's fractions to one place (29 − 17.16 is 11.8, never 11.840000000000002). */
-const gapOf = (a: number, b: number): string => String(Math.round((a - b) * 10) / 10);
+const gapOf = (a: number, b: number): string => num(Math.round((a - b) * 10) / 10);
 
 function standLine(g: GameView, page: GamePage, you: TableRow): string {
   const table = g.table;
@@ -412,7 +413,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
   // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
   if (g.last != null && ep > g.last && g.through >= g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
-  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? `Airs ${airs}` : "Nothing to do yet", due: false, inPlace: false, go: null };
+  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? (sport ? airs : `Airs ${airs}`) : "Nothing to do yet", due: false, inPlace: false, go: null };
   // No move of yours here at all (best ball, Outlast after its draft): never "All set" (the main session, 2026-12-20: "All set" only
   // where a move exists and is made); the episode it waits for, and when.
   return { kind: "set", tag: epName(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null };
@@ -561,7 +562,8 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
 /** The game's page, as blocks. */
 /** A number at hero size: a fraction to one place (33.68 is 33.7; the couch keeps it whole). */
 // (A quarter stays a quarter, as the grid's own cells keep it: 72.25 beside 72.25, never 72.3.)
-const big = (n: string | null): string | null => (n !== null && /^-?\d+\.\d{2,}$/.test(n) && !Number.isInteger(Number(n) * 4) ? String(Math.round(Number(n) * 10) / 10) : n);
+// Thousands grouped ("1,113.8"), as the race says "1,114" (glance.ts num).
+const big = (n: string | null): string | null => (n !== null && /^[-−]?\d+(\.\d+)?$/.test(n) ? num(Number(n.replace("−", "-"))) : n);
 
 export function pageModel(g: GameView, page: GamePage, ctx: PageContext): PageModel {
   const next = nextOf(g, ctx);

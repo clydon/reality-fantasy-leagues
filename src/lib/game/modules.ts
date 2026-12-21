@@ -2,7 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
@@ -255,7 +255,7 @@ export function matchLastWords(m: MatchIn | null | undefined): string | null {
 
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
-const n1 = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
+const n1 = num;
 const first = (s: string) => String(s ?? "").split(" ")[0];
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
@@ -581,6 +581,15 @@ export function endWithGame(game: string, end: string): string {
   if (end === "You won") return `You won ${game}`;
   if (end.startsWith("You and ")) return `${game}: ${end}`;
   return `${game}: ${end}`;
+}
+
+/** Someone joining a game, as a push and a bell line (release 1, the main session's review of the NFL live test: "zt_nd_sam joined Week
+ *  15 picks." named a username and ended in a full stop, as no other line does): each person by their first name (person-name.ts),
+ *  "Riley and Sam joined Week 15 picks"; one coming back, "Welcome back" / "Riley rejoined Week 15 picks". */
+export function joinedNotice(names: string[], game: string, returning = false): { title: string; body: string } {
+  const who = names.length <= 1 ? (names[0] ?? "Someone") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  if (returning) return { title: "Welcome back", body: `${who} rejoined ${game}` };
+  return { title: names.length > 1 ? "New league members" : "New league member", body: `${who} joined ${game}` };
 }
 
 /** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so the news

@@ -206,3 +206,10 @@ test("the finale card keeps head to head's own next ('Final · Jordan next'), ne
   assert.equal(M.cardWords({ chip: "Out", fact: "Out of the playoffs" }, { life: "final", line: "Finale next" }, { place: 5 }).fact, "Out of the playoffs");
   assert.equal(M.cardWords({ chip: "2nd", fact: "2 points behind Jordan" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 2 points behind Jordan");
 });
+
+test("someone joining a game, as the bell says it: first names, no full stop (release 1's review of the NFL live test)", () => {
+  assert.deepEqual(M.joinedNotice(["Sam"], "Week 15 picks"), { title: "New league member", body: "Sam joined Week 15 picks" });
+  assert.deepEqual(M.joinedNotice(["Riley", "Sam", "Jordan"], "Build a team · Lions at Vikings"), { title: "New league members", body: "Riley, Sam and Jordan joined Build a team · Lions at Vikings" });
+  assert.deepEqual(M.joinedNotice(["Sam"], "Lineup League", true), { title: "Welcome back", body: "Sam rejoined Lineup League" });
+  for (const n of [M.joinedNotice(["Sam"], "X"), M.joinedNotice(["A", "B"], "X"), M.joinedNotice(["Sam"], "X", true)]) assert.ok(!/\.$/.test(n.body));
+});

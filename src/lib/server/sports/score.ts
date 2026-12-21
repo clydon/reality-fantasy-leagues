@@ -11,6 +11,7 @@ import { pool } from "../db";
 import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
 import { keyOf, liveLines, type LiveRow } from "./live-lines";
+import { requestSports } from "./request-sports";
 import type { SportsProvider } from "./types";
 
 // A league's sports games as the server reads them (docs/PLAN-start-a-game-gpt.md track L, L3 parts 1 and 3): each episode's game
@@ -364,7 +365,10 @@ export async function drawNow(state: LeagueState, episode: number, cls: string, 
   ]);
   const r = rows[0];
   const sport = r ? sportOf(r.league) : null;
-  const p = r ? (o.providers ?? sportsProviders()).find((x) => x.id === r.provider) : null;
+  // A check's request through `next dev` asks its stand-in (request-sports.ts; null: none), as live-lines.ts does; else ESPN.
+  const asked = requestSports.getStore();
+  if (!o.providers && asked === null) return null;
+  const p = r ? (o.providers ?? sportsProviders(asked ? { base: asked } : {})).find((x) => x.id === r.provider) : null;
   if (!r || !sport || !(sport instanceof BoutSport) || !p) return null;
   const g = await p.game(r.league, r.event_id);
   if (!g || g.kind !== "card") return null;

@@ -8,8 +8,9 @@ import type { ShowData } from "../screens/show-space";
 import { airTime } from "../clock";
 import { gameColour, ordinal } from "../games";
 import { Btn } from "../ui/parts";
+import { useNow } from "../ui/bars";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
-import { castName, faceIn, first, openMoves } from "./moves";
+import { castName, faceIn, openMoves } from "./moves";
 import { Face } from "./parts";
 import { groupShort } from "./dock";
 
@@ -24,7 +25,7 @@ import { groupShort } from "./dock";
 type Words = ShowData["words"];
 type Item = { n: number; w: LineupWeek | null };
 
-const fmt = (n: number) => String(Math.round(n * 10) / 10);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 /** The quiet marker (docs/PLAN-own-pace-games.md): someone playing at their own pace set that episode's move after it aired, before
  *  they'd watched it. A small clock in the square's corner; the grid's foot says what it means. */
 export const LATE_SET = "Set after it aired, before they watched";
@@ -180,10 +181,11 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
   // A starter or the bench, tapped: their sheet on this week (BACKLOG 251: how they scored it, the season under it).
   const onFace = face && w ? (id: string) => face(id, it.n) : undefined;
   const title = `${epName(words, it.n, "long")}`;
+  const now = useNow(false);
   if (!w) {
     const lateYou = r.you && g.late?.episode === it.n;
     // (A week that locks game by game, under way: its first game has begun, the rest to come. TEMP-UI, BACKLOG 80.)
-    const underWay = r.you && !!g.lineup?.eachGame && !!next?.airsAt && Date.parse(next.airsAt) <= Date.now();
+    const underWay = r.you && !!g.lineup?.eachGame && !!next?.airsAt && Date.parse(next.airsAt) <= now;
     const airs = lateYou ? "Aired · you haven't watched it" : underWay ? `Under way · all locked by ${g.lineup?.eachGame?.until ? airTime(Date.parse(g.lineup.eachGame.until)) : "its last game"}` : next?.airsAt ? `Airs ${airTime(Date.parse(next.airsAt))}` : null;
     const set = !!next?.done.get(r.playerId);
     const faces = r.you ? (g.lineup?.starters ?? []) : set ? r.team : r.last;

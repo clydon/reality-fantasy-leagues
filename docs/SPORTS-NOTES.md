@@ -51,6 +51,12 @@ still can't start a sports game.
   sets `revealFirst` (no "Reveal Episode 9 first" on a lineup: nobody goes home). Game settings' "How moves lock" offers no late
   moves for a sport. Only a league going back over a season as a whole (RevealLogic,
   `ep.shownGames`: air-times.ts `stampShownGames`) shows its weeks' games without their locks (`sportLock: "results"`).
+- **Rule 2 covers a one-game draft** (the main session, 2026-12-20, lane 6 part 22): a sport's game whose every move closes at its start
+  (`closes: 'start'`: the Game-night draft, a team's next few) takes no pick once its first game has kicked off (`DraftLogic.shutsAt`,
+  the start episode's `airsAt`, kept on a seat behind's copy). Shut, `DraftLogic.currentTurn` reads it over (`{ isComplete, shut }`):
+  nobody's on the clock, the bell drops the turn (notify-prefs.ts), a slot unfilled stays empty, a draft never started never starts
+  (draftSoonOf null), and the routes answer 409 "The game has kicked off: the draft closed then". The page says "You drafted 1 of 3
+  by kickoff"; the room "Closed at kickoff". A season's draft (lineups after it) isn't shut by a kickoff. No auto pick at the shut yet.
 - **A week counts as watched by time** (the user, 2026-12-12): each sport's `pace.hours` in src/lib/sports/defaults/*.json
   (football and soccer 48, baseball, basketball and hockey 24) after its last game's start (sports/pace.ts `paceFloor`; it also
   counts as watched once the next week starts: `pace.by`). The per-player honour window it once also set (`ep.honourShut`,
@@ -87,8 +93,34 @@ still can't start a sports game.
   team's defense, a blocked field goal's doesn't; interception and fumble returns against the offense don't (fumbles on kicks
   do); safeties don't. When a fantasy rule is in question, do what Yahoo and ESPN do (the user, 2026-12-12); their help pages:
   help.yahoo.com/kb/SLN6442.html, support.espn.com/hc/en-us/articles/115003847231.
+- **A question naming several people at once (Pick a few's three) is an array answer.** Anything that reads one answer (results.ts
+  `named`, a pick's words) takes an array for no answer: lane 6 part 23 found Pick a few counted as "No pick" on the Games sheet and
+  missing from the bell. The results read gives each name its own pick, right when the verdict names them, worth the question's points;
+  the matchup read carries the question and your picks as `named` (matchup-couch.ts) for the watch along's chips, which read the
+  stat at your moment through the leaders' `personAnswer` (watch-yours.tsx), never the server's live table.
+- **A game's people are its castaways, a play's are the provider's.** A pick, a team or a face carries the game's castaway id
+  (`c_…`); a game's lines at your moment (the phone's plays, live-view.tsx) are keyed by the provider's athlete id. Read one through
+  the other (asks.ts `providerIdsOf`, the matchup read's `named.lines`), never by stripping a prefix: lane 6 part 34 found every Pick
+  a few pick at "0 yds" while the play said 27.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
+
+## Brackets and events of several days
+
+- **A draw is listed by time, not by its positions** (ESPN's tennis board): who meets whom in a later round isn't known until it's
+  played, so a bracket is graded by "won a match of that round" (sequence/bracket.js), never by a slot, and shown round by round.
+- **A tennis or golf tour's event is one episode of several days:** anything that ages a one-game game by its start (Home's Games sheet
+  kept one a day and a half) must keep an event on until it's played (couch-joins.ts `days`: its one linked event has no teams).
+- **drawNow reads the request's stand-in** (request-sports.ts), as live-lines.ts does; a read that calls `sportsProviders()` bare asks the
+  real ESPN under a check. tennis-bracket-world.js serves a draw through fake-espn.js `boards`, and keeps an event's final by inserting
+  its sports_events row final (saveFinals keeps only rows already marked final).
+
+- **A tour's season names each event by its own name** (game-names.ts: a season_events row with no teams and a name), its show's word
+  "Tournament" or "Race" (sports/matchup.ts eventWord, at the show's making); a read that says "Week" or "First game" for a sport asks
+  race.ts raceStep(words.episode) first. golf-season-world.js builds one (five tournaments from two recordings, fake-espn.js `boards`
+  and `leaderboards`); a shuffled recording carries a made-up name, never a real tournament's.
+- **A season at its own pace shows a tournament through the catch-up route**, not the shield: `POST /api/sports/shown` alone leaves the
+  page on "Show TOUR Championship's results" (the world's `--shown` does both).
 
 ## Testing on the tape
 

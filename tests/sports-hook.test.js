@@ -514,6 +514,21 @@ test("a squares game's page read (lane 6 S5, squares-view.ts): the board and dig
   const held = squaresOf(S.SpoilerLogic.viewThrough(s, 0), s, "ann");
   assert.deepEqual([held.open, held.digits, held.mine], [false, PLAIN, [46, 85]]);
   assert.ok(held.pays.every((p) => p.state === "waiting" && p.cell === null), "no score past the mark");
+  // Lane 6 part 32 (the NFL live test's bug 3): held, the watch along pays the board at your own moment, with the engine's own rule
+  // over the period ends you've passed (squaresAtMoment): nothing past it, and the whole game once you reach the final.
+  const { squaresAtMoment } = jiti("../src/lib/sports/squares-view.ts");
+  assert.deepEqual(held.rule.pays.map((p) => p.at), shown.pays.map((p) => p.at), "the rule held or not: when each pays (nobody's spoiler)");
+  const score = (end) => Object.fromEntries(OPENER_SCORE.sides.map((x) => [x.id, end[x.id]]));
+  const half = squaresAtMoment(held, { started: true, over: false, score: score(OPENER_SCORE.periods[1]), ends: OPENER_SCORE.periods.slice(0, 2) }, 4);
+  assert.deepEqual(half.pays.map((p) => [p.at, p.state, p.seat]), [[1, "paid", "ann"], [2, "paid", "bo"], [3, "waiting", null], ["final", "waiting", null]], "through the half: two pays, the rest to come");
+  assert.deepEqual(half.totals, { ann: shown.pays[0].points, bo: shown.pays[1].points });
+  // A live game's episode has no score stamped yet (no sides on the view): the board's sides from the caller pay it the same.
+  const unstamped = { ...held, rows: null, cols: null };
+  const half2 = squaresAtMoment(unstamped, { started: true, over: false, score: score(OPENER_SCORE.periods[1]), ends: OPENER_SCORE.periods.slice(0, 2) }, 4, [held.rows, held.cols]);
+  assert.deepEqual(half2.pays, half.pays, "the caller's sides when the view has none");
+  const end = squaresAtMoment(held, { started: true, over: true, score: Object.fromEntries(OPENER_SCORE.sides.map((x) => [x.id, x.score])), ends: OPENER_SCORE.periods }, 4);
+  assert.deepEqual(end.pays, shown.pays, "at the final, the pays the shown page has");
+  assert.deepEqual(squaresAtMoment(held, { started: false, over: false, score: {}, ends: [] }, 4).pays.map((p) => p.state), ["waiting", "waiting", "waiting", "waiting"]);
 });
 
 test("squares dealt at the first lock: evenly from the first game's id, kept at the next write so a later seat moves nobody's", () => {
@@ -862,4 +877,32 @@ test("a question about each game's answers: its games' sides only, each rank onc
   assert.equal(S.AnswerLogic.closed(s, q, 1, { ...o, now: at("2026-11-09T01:20:00.000Z") }), true);
   ep(s, 1).lineupsLocked = true;
   assert.equal(S.AnswerLogic.closed(s, q, 1, { ...o, now: at("2026-11-08T19:00:00.000Z") }), true, "locked early by hand");
+});
+
+test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the board and the watch along's row say one sentence", () => {
+  const { squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const names = payNames("football/nfl");
+  const pay = (at, state, seat, points = 1) => ({ at, points, state, score: null, cell: null, seat, rolled: 0 });
+  const base = { me: "p1", picked: 22, held: false, now: null, over: false, begun: true, seatName: (s) => ({ p2: "Sam" })[s] ?? "someone", leader: null, names, kick: null, finalLine: null };
+  const v = { open: false, mine: Array.from({ length: 22 }, (_, i) => i), digits: { rows: [], cols: [] }, pays: [pay(1, "paid", "p2"), pay("half", "waiting", null)] };
+  // Live at your moment: whose square the score is on, the digits away first.
+  assert.equal(squaresLead({ ...base, v, now: { score: [3, 7], seat: "p2" } }).lead, "On Sam's square · 7–3");
+  assert.equal(squaresLead({ ...base, v, now: { score: [3, 7], seat: "p2" } }).when, "Live · a square wins at halftime");
+  assert.equal(squaresLead({ ...base, v, now: { score: [0, 3], seat: "p1" } }).lead, "On your square · 3–0");
+  // Behind live: the points wait with the score.
+  assert.deepEqual(squaresLead({ ...base, v, held: true, now: { score: [3, 7], seat: "p2" } }), { lead: "Your 22 squares", when: "The points show with the score" });
+  // Over: what you won, or who did.
+  const done = { ...v, pays: [pay(1, "paid", "p2"), pay("half", "paid", "p1"), pay(3, "empty", null), pay("final", "paid", "p2", 2)] };
+  assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
+  const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
+  assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
+  // Over with every pay on a square nobody took: nobody's won, never "yet" (the NBA live test's fix, 7bcc2bf8); still on, "yet".
+  const nobody = { ...v, pays: [pay(1, "empty", null), pay("half", "empty", null), pay(3, "empty", null), pay("final", "empty", null)] };
+  assert.deepEqual(squaresLead({ ...base, v: nobody, over: true, leader: { name: "Sam", points: 0 }, finalLine: "Final · Jets 17, Eagles 24" }), { lead: "Nobody's square won", when: "Final · Jets 17, Eagles 24" });
+  assert.equal(squaresLead({ ...base, v: { ...nobody, pays: nobody.pays.slice(0, 2) } }).lead, "No points for you yet");
+  // The lock and the draw in the sport's start word (the live test's fix, b7ae637b, kept through the move to squaresLead).
+  const open = { ...v, open: true, digits: null, pays: [] };
+  assert.equal(squaresLead({ ...base, v: open, picked: 0, kick: "Sun 8:20 PM", start: "tip-off" }).when, "Locks at tip-off, Sun 8:20 PM");
+  assert.equal(squaresLead({ ...base, v: open, picked: 0 }).when, "Locks at kickoff");
+  assert.equal(squaresLead({ ...base, v: { ...v, pays: [] }, begun: false, kick: "Sun 8:20 PM", start: "tip-off" }).when, "Digits drawn · tip-off Sun 8:20 PM");
 });

@@ -151,7 +151,7 @@ export interface WeekPushIn {
 }
 
 /** "112.4", "98": a week's points as the page says them. */
-const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const pts = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");
 
 /**
  * A season-long sports game's week, at its last final: "Week 4 · Beat Cy" over "Couch Cup · you took 8 of 9 categories · you're 2nd" (by

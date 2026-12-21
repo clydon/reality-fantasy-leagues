@@ -82,7 +82,8 @@ export function spreadLabels(want: number[], gap: number, lo: number, hi: number
 
 /** A season's race from a game view's rows (game-plays.ts squares, only the weeks the viewer has seen): running wins where the game
  *  is head to head (a tie a half, as its standings count), else running points (each square's `total`, else its points added). Null
- *  with fewer than two weeks seen. Labels: the first week, every 4th, and the last ("Wk 1", "Wk 5", "Wk 9"). */
+ *  with fewer than two weeks seen. Labels: the first week, every 4th, and the last ("Wk 1", "Wk 5", "Wk 9"; a tour's by its
+ *  tournaments, `names`). */
 export function seasonRaceOf(o: {
   episodes: number[];
   rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" } }[]>;
@@ -90,6 +91,8 @@ export function seasonRaceOf(o: {
   you: string | null;
   /** Head to head by points for, not wins (the data lover's tie-break: the graph's Wins | Points switch). */
   points?: boolean;
+  /** The show's names for its episodes (show-words.ts epName's): a tour's tournament by its tag ("TOUR", "Cedar Ridge"), else "Wk 3". */
+  names?: Record<number, { tag: string }> | null;
 }): { race: Race; labels: (string | null)[]; h2h: boolean; top: number | undefined } | null {
   const eps = o.episodes;
   if (eps.length < 2 || !o.table.length) return null;
@@ -108,10 +111,17 @@ export function seasonRaceOf(o: {
     });
   });
   const n = eps.length;
+  const step = (ep: number) => o.names?.[ep]?.tag ?? `Wk ${ep}`;
   return {
-    race: seasonRace(people, byWeek, (i) => `Wk ${eps[i - 1]}`),
-    labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 2) ? `Wk ${ep}` : null)),
+    race: seasonRace(people, byWeek, (i) => step(eps[i - 1])),
+    labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 2) ? step(ep) : null)),
     h2h,
     top: wins ? n : undefined,
   };
+}
+
+/** What a race's steps are, for its caption ("Points, week by week"): a tour's tournaments or a series' races by the show's word
+ *  (lane 6 part 25: a golf season isn't weeks), else weeks. */
+export function raceStep(episode: string | null | undefined): string {
+  return episode === "Tournament" || episode === "Race" || episode === "Event" ? episode.toLowerCase() : "week";
 }

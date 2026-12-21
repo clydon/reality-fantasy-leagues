@@ -473,6 +473,27 @@ export function useSeasonsGames(seasonIds: string[], every: number | false) {
   });
 }
 
+/** These games' views: their seasons' running reads (useSeasonsGames), and any game that has left one (over as far as you've seen: the
+ *  archive's) read alone, as its page reads it (useSeasonGame's cache). Lane 6 part 31: at a matchup's final, its games fell out of the
+ *  watch along's row ("–" chips, "Nothing scored yet") and its recap. */
+export function useGameViews(games: { seasonId: string; leagueId: string }[], every: number | false): GameView[] {
+  const seasons = [...new Set(games.map((g) => g.seasonId))];
+  const reads = useSeasonsGames(seasons, every);
+  const running = reads.flatMap((r) => r.data?.games ?? []);
+  const gone = games.filter((g) => {
+    const r = reads[seasons.indexOf(g.seasonId)];
+    return !!r?.data && !r.data.games.some((x) => x.leagueId === g.leagueId);
+  });
+  const pages = useQueries({
+    queries: gone.map((g) => ({
+      queryKey: ["new-design", "game", g.seasonId, null, g.leagueId],
+      queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${g.seasonId}/games?only=${encodeURIComponent(g.leagueId)}`),
+      staleTime: 60_000,
+    })),
+  });
+  return [...running, ...pages.flatMap((q) => q.data?.games ?? [])];
+}
+
 export type { ArchivedGame, SeasonRecord };
 export interface ArchivePage {
   seenThrough: number | null;
@@ -1143,7 +1164,7 @@ function useBs<T>(page: string, seasonId: string, couchId: string | null, enable
 export const useWaiversAdmin = (seasonId: string, couchId: string | null) => useBs<{ games: WaiverAdminGame[] }>("waivers", seasonId, couchId);
 export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("settings", seasonId, couchId, enabled);
 export const useScoringRules = (seasonId: string, couchId: string | null) => useBs<ScoringRules>("rules", seasonId, couchId);
-export const useMembers = (seasonId: string, couchId: string | null) => useBs<Members>("members", seasonId, couchId);
+export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
 /** Backstage home's Reminders card (backstage-remind.ts): who still has a move open in the games you run here, and who heard lately. */
 export const useRemindPreview = (seasonId: string, couchId: string | null, enabled = true) => useBs<RemindPreview>("remind", seasonId, couchId, enabled);
 

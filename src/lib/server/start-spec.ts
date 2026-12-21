@@ -291,7 +291,7 @@ export async function startFromSpec(
   // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
   // and number ("Pick'em · Game 13": the user, 2026-12-03).
   const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : null;
-  const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim());
+  const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim(), { userId: user.id, name: personName(user) });
   const starter = personName(user);
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
   const copy = await copyOf(here.map((g) => g.leagueId));
@@ -450,8 +450,11 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
 
 /** A league's slate's episode by its own name ("Week 13"), or null for any other season. */
 async function slateEpisodeName(seasonId: string, n: number): Promise<string | null> {
+  // Lane 6 part 24: an event's too (a tennis or golf tour's: "Bracket · US Open", never "Game 1"), its one linked event with no teams.
   const { rows } = await pool.query(
-    "SELECT e.title FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2 AND EXISTS (SELECT 1 FROM sports_slates s WHERE s.season_id = $1)",
+    `SELECT e.title FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2
+        AND (EXISTS (SELECT 1 FROM sports_slates s WHERE s.season_id = $1)
+          OR (SELECT count(*) FROM season_events v WHERE v.season_id = $1 AND v.episode = $2 AND v.teams IS NULL) = 1)`,
     [seasonId, n]
   );
   const t = typeof rows[0]?.title === "string" ? (rows[0].title as string).trim() : "";

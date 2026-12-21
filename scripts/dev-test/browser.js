@@ -10,6 +10,9 @@
 //
 // `BASE` (default http://localhost:3000) is the dev server; start it with `npm run dev` first.
 //
+// `phone: "<file>.json"` keeps one phone between runs (its storage: cookies and localStorage, Playwright's storageState), read
+// if the file is there and written back on close: a person's own-pace clock and anything else the app keeps on the device.
+//
 // Off Windows (a cloud session's Linux container): Playwright is whatever `require("playwright")` resolves to, and the
 // browser is `PLAYWRIGHT_CHROME` or /opt/pw-browsers/chromium when that exists, else Playwright's own.
 const fs = require("fs");
@@ -56,7 +59,7 @@ function findChrome() {
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -66,6 +69,7 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     isMobile: width < 600,
     reducedMotion: motion === "reduce" ? "reduce" : "no-preference",
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
+    ...(phone && fs.existsSync(phone) ? { storageState: phone } : {}),
   });
   await motionTools.install(context, { mode: motion, watch });
   // Shot hygiene (the main session, 2026-12-21): Next's dev indicator (the "N" button, its portal) never shows in a frame. Added to
@@ -101,7 +105,11 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (/\/favicon\.ico$/.test(url)) return;
     errors.push(url ? `${m.text()} ${url}` : m.text());
   });
-  return { page, errors, BASE, close: () => browser.close(), settle: () => motionTools.settle(page), motion: motionTools.motionApi(page) };
+  const close = async () => {
+    if (phone) await context.storageState({ path: phone }).catch(() => {});
+    await browser.close();
+  };
+  return { page, errors, BASE, close, settle: () => motionTools.settle(page), motion: motionTools.motionApi(page) };
 }
 
 // The API as one signed-in user, without a browser: for checks that only need the routes (claims,

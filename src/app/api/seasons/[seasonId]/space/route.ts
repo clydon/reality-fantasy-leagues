@@ -9,6 +9,7 @@ import { latestAired, latestEnded, seasonSchedules, titledFor, upNext } from "@/
 import { seenItAsk } from "@/lib/server/keep-up";
 import { LEAGUE_SEASON_JOIN } from "@/lib/server/league-season";
 import { readOnlyFor } from "@/lib/server/read-only";
+import { sportsFor, sportsProviders } from "@/lib/server/sports";
 
 // A show space's frame (docs/PLAN-new-design.md step 0b; the screens are steps 0d and 1): the show bar's
 // header, the schedule (Up next, the episodes and when they air), where you are, and the games on it, with
@@ -22,7 +23,9 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const { seasonId } = await params;
   const user = await requireAuth(req);
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const header = (await seasonHeaders([seasonId])).get(seasonId);
+  // A check's stand-in for the sports provider (its header) names a team's games by its own calendar; else the providers as they are.
+  const sports = sportsFor(req);
+  const header = (await seasonHeaders([seasonId], sports ? sportsProviders({ base: sports }) : undefined)).get(seasonId);
   if (!header) throw new HttpError(404, "Season not found");
   const couchId = new URL(req.url).searchParams.get("couch");
   if (couchId) await requireCouch(user, couchId);

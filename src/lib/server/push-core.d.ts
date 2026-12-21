@@ -63,10 +63,14 @@ export interface PushMessage {
   /** The episode whose results the words give away, and the words for someone not past it (the bell reads rows back through
    *  the guard). */
   spoils?: number | null;
-  safe?: { title: string; body: string; events?: string[] } | null;
+  /** `until` (lane 6 part 34, Squares' pays): the bell leaves the notice out while your own clock on `event` is short of `at` (a
+   *  moment on the game's clock: its period's end), then shows it, new from when your clock got there. */
+  safe?: { title: string; body: string; events?: string[]; until?: { event: string; at: number } } | null;
   /** Push the safe words, not the result (a sports game's held result: lane 6, sports/game-pushes.ts). With `safe.events`, the bell
    *  shows the result once every one of those games is shown (sports_shown) or the season's scores aren't held. */
   pushSafe?: boolean;
+  /** Kept in the bell, never pushed (a pay held for someone behind on their own clock: a push can't wait for their clock). */
+  bellOnly?: boolean;
   /** Any of these types being on is enough to push it. */
   anyOf?: NotificationType[];
 }

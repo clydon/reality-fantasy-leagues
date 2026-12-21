@@ -6,6 +6,7 @@ import { sharingOf, visibleFollows, type FollowShare } from "./guard";
 import type { LeagueRole } from "./roles";
 import { viewAsFor } from "./view-as";
 import { sportsGameNames } from "./sports/game-names";
+import type { SportsProvider } from "./sports/types";
 import { artOf } from "@/lib/sports/league-art";
 import { cadenceWord } from "@/lib/sports/slate";
 import type { GameLabel } from "@/lib/game/show-words";
@@ -61,8 +62,10 @@ export interface SeasonHeader {
   sportsSlate?: true;
 }
 
-/** Each season's header (show, number, status, art), by season id. */
-export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, SeasonHeader>> {
+/** Each season's header (show, number, status, art), by season id. `providers`: a request's own (a check's stand-in), for a team's
+ *  games' names (lane 6 part 32: the stand-in league's calendar read from ESPN found nothing, so Bills at Chiefs was "Week 3" on its
+ *  pages and "Week 12" on its Call it). */
+export async function seasonHeaders(seasonIds: string[], providers?: SportsProvider[]): Promise<Map<string, SeasonHeader>> {
   const out = new Map<string, SeasonHeader>();
   const ids = [...new Set(seasonIds)];
   if (!ids.length) return out;
@@ -121,7 +124,7 @@ export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, Se
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
   // (sportsGameNames takes only a team's season, by its key: a league's slate and a matchup keep their own names.)
   const teams = rows.filter((r) => r.kind === "sport").map((r) => r.id as string);
-  if (teams.length) for (const [id, names] of await sportsGameNames(teams)) out.get(id)!.gameNames = names;
+  if (teams.length) for (const [id, names] of await sportsGameNames(teams, providers)) out.get(id)!.gameNames = names;
   return out;
 }
 
@@ -143,6 +146,8 @@ export interface Game {
   solo: "public" | "practice" | null;
   /** Archived (step 10 part 2b, settings.archivedAt): on the couch and the trophy shelf as it stood; nothing scores it. */
   archived: boolean;
+  /** Who started it (leagues.created_by): a second of its kind on one episode carries its maker's name (start-game.ts gameName). */
+  madeBy?: string | null;
   /** A game over a span (settings.startEpisode through settings.endEpisode; docs/PLAN-sports-data.md step 6), or null: to the
    *  season's end (or a game still waiting for its phase: its span isn't known yet). */
   span: { from: number; to: number } | null;
@@ -186,7 +191,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
   if (filter.seasonId) where.push(`ss.id = $${params.push(filter.seasonId)}`);
   if (filter.leagueId) where.push(`l.id = $${params.push(filter.leagueId)}`);
   const { rows } = await pool.query(
-    `SELECT l.id, l.name, l.couch_id, l.group_id, l.solo, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, me.role AS your_role,
+    `SELECT l.id, l.name, l.created_by, l.couch_id, l.group_id, l.solo, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, me.role AS your_role,
             COALESCE(l.settings->>'archivedAt', '') <> '' AS archived,
             l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
             l.settings->>'startPhase' AS start_phase, l.stage_of,
@@ -223,6 +228,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
     yourRole: asPlayer && r.your_role ? "member" : r.your_role,
     solo: r.solo ?? null,
     archived: !!r.archived,
+    madeBy: (r.created_by as string | null) ?? null,
     span: Number.isInteger(r.end_episode) && startOf(r) !== null ? { from: startOf(r) as number, to: r.end_episode } : null,
     start: startOf(r),
     stageOf: r.stage_of ?? null,

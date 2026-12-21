@@ -53,6 +53,14 @@ test("each period's end from the plays: the 76ers' opener's quarters, an NFL gam
   assert.deepEqual(nba.periodScores(half).map((e) => [e["20"], e["5"]]), [[18, 35], [45, 69]]);
   half.header.competitions[0].status.type.name = "STATUS_IN_PROGRESS";
   assert.equal(nba.periodScores(half).length, 1, "still in the second quarter: only the first has ended");
+  // The live test (2026-12-20, Lions at Vikings): the 2nd quarter under way before its first play (ESPN "15:00 - 2nd", every play
+  // still the 1st's): the 1st has ended, so its pay is in.
+  const q2start = clone(OPENER);
+  q2start.plays = q2start.plays.filter((p) => p.period.number <= 1);
+  q2start.header.competitions[0].status = { period: 2, type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false, detail: "12:00 - 2nd" } };
+  assert.deepEqual(nba.periodScores(q2start).map((e) => [e["20"], e["5"]]), [[18, 35]]);
+  // As of an earlier moment only the plays say (the status is now's).
+  assert.equal(nba.periodScores(q2start, q2.at).length, 0);
   // No plays: nothing read (the spec's unread says what then).
   assert.deepEqual(periodEnds([], ["a", "b"], { final: true }), []);
   // A game called after five innings: five ends read, the sixth to the ninth never (the spec's unread says what then).

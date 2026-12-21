@@ -26,7 +26,7 @@ function statOf(league: string, key: string, v: CategoriesView): Stat {
   return { short: s?.short ?? key, label: s?.label ?? key, rate: v.rates?.includes(key) || s?.kind === "rate" };
 }
 
-const pts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const pts = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");
 
 /** The strip: a cell a category, its short name, its state in a rule over it (Prime Time's white rule = yours; theirs grey; a tie
  *  none), the name lit where it's yours. */

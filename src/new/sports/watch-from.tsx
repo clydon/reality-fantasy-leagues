@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
+import { recapStanding } from "@/lib/sports/game-glance";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useCouchGames, useGameSeasons, useLeagueRoom, useMySportsGames, useRedditBest, useSeasonsGames, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -14,6 +15,9 @@ import { MoreAction, PlayPlate, TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf } from "./play-words";
 import { periodOf } from "./scorebug";
+import { startWord } from "@/lib/sports/make-game";
+import { useResults } from "./results";
+import { SquaresBoard } from "./squares";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
 // - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and
@@ -27,7 +31,6 @@ import { periodOf } from "./scorebug";
 /** How long away before Welcome back asks (the user, 2026-11-30: "15 minutes"). */
 export const AWAY_MS = 15 * 60_000;
 
-const START: Record<string, string> = { football: "kickoff", basketball: "tip-off", hockey: "puck drop", soccer: "kickoff", baseball: "the first pitch" };
 const NOT_YET = "That part of the game hasn't been played yet. Check the clock on your screen.";
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
@@ -89,11 +92,11 @@ export function WatchFrom(p: {
   const valid = !text || /^\d{1,2}:\d{2}$/.test(text);
   const label = baseball
     ? per === 1
-      ? `Watch from ${START.baseball}`
+      ? `Watch from ${startWord("baseball")}`
       : `Watch from the top of the ${ordinal(per)}`
     : !text
       ? per === 1
-        ? `Watch from ${START[sportId] ?? "the start"}`
+        ? `Watch from ${startWord(sportId)}`
         : halfAt && per === halfAt + 1
           ? "Watch from the 2nd half"
           : `Watch from the start of the ${words.words}`
@@ -308,12 +311,21 @@ export function partsOf(league: string, plays: Play[]): { from: number; to: numb
 
 type Item = { id: string; at: number; kind: "score" | "couch" | "reddit"; play?: Play; by?: string | null; line?: RoomLine; c?: RedditComment };
 
-/** Your games on this game, how each stands now (the recap's first look: the top and your place). */
-function useRecapGames(league: string, event: string) {
-  const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
-  const reads = useSeasonsGames([...new Set(mine.map((g) => g.seasonId))], false);
+/** Your games on this game, how each stands now (the recap's first look: the top and your place), each with how many of the games
+ *  its table counts are held from you (lane 6 part 31: a week's Pick'em counts the week's other games; the shield is the results
+ *  read's, the Games tab's own). */
+function useRecapGames(league: string, mine: { seasonId: string; leagueId: string }[]) {
+  const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), false);
+  const res = useResults(league, null);
   const leagues = new Set(mine.map((g) => g.leagueId));
-  return reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
+  return views
+    .filter((g) => leagues.has(g.leagueId))
+    .map((g) => {
+      const r = res.seen.find((s) => s.r.leagueId === g.leagueId);
+      // Unknown yet (the read or the Hide setting): held, as the Games tab is until it knows.
+      const held = !res.ready ? 1 : (r?.games ?? []).filter((x) => (x.final || (!!x.at && Date.parse(x.at) <= Date.now())) && res.heldOf(x.id)).length;
+      return { g, held };
+    });
 }
 
 /** The couch's games on this game that you're not in (BACKLOG 306 slice 2): a season the game is in, inside the game's span. */
@@ -336,22 +348,33 @@ export function Recap(p: {
   sides: Side[];
   score: Record<string, number>;
   couchId: string | null;
+  /** Your games on it, the row's (lane 6 part 31: the sports list of yours carries only games with a pick, so Squares and Pick a few
+   *  were missing here). */
+  mine: { seasonId: string; leagueId: string }[];
+  /** The game whose door brought you here, opened (a squares game to its board). */
+  focus: string | null;
   startsAt: string | null;
   /** Where you'd got to before you skipped to the end, if you did. */
   stoppedAt: number | null;
   text: (t: string) => string;
   onWatchFrom: (at: number) => void;
+  /** Your calls on it, how each came out (lane 6 part 30: the Calls row's door had no card at the final), after your games. */
+  yours?: ReactNode;
 }) {
   const plays = p.plays.filter((x) => !x.final);
   const [a, b] = p.sides;
   const room = useLeagueRoom(p.league, p.couchId).data;
   const parts = partsOf(p.league, plays);
   const best = useRedditBest(p.league, p.sides.map((s) => s.abbr ?? "").filter(Boolean), p.sides.map((s) => s.short), p.startsAt, parts, parts.length > 0).data?.best ?? [];
-  const games = useRecapGames(p.league, p.event);
+  const games = useRecapGames(p.league, p.mine);
   const others = useCouchOthers(p.league, p.event, p.couchId);
   const nav = useNav();
   const [only, setOnly] = useState<"all" | "couch" | "reddit" | "scores">("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openGame, setOpenGame] = useState<string | null>(p.focus);
+  // A door is an event from the row above (the watch along's lookInto, which brings its row into view: data-sport-card): it opens its game.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- once a door, not on every render
+  useEffect(() => setOpenGame(p.focus), [p.focus]);
   if (!a || !b) return null;
   const x = p.score[a.id] ?? 0;
   const y = p.score[b.id] ?? 0;
@@ -392,19 +415,38 @@ export function Recap(p: {
       {games.length + others.length > 0 && (
         <div data-recap-games className="mx-4 mt-4">
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
-          {games.map((g) => {
-            const top = g.table.find((r) => r.place === 1) ?? null;
-            const won = !!g.you && g.you.place === 1;
-            return (
-              <div key={g.leagueId} data-recap-game={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
+          {games.map(({ g, held }) => {
+            const { sub, badge, won } = recapStanding(g, held);
+            const seasonId = p.mine.find((m) => m.leagueId === g.leagueId)?.seasonId ?? null;
+            // Squares opens to its board (lane 6 part 31: its door at the final landed here, on a row with no board): the pays and whose
+            // squares won, as on its page. Its row's door opens it; a tap folds it.
+            const board = !!g.squares && !!seasonId;
+            const open = board && openGame === g.leagueId;
+            const row = (
+              <>
                 <span className="grid size-9 flex-none place-items-center rounded-[6px] bg-secondary">
                   <Gamepad2 className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-row">{g.name}</b>
-                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`}</small>
+                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{sub}</small>
                 </span>
-                {g.you && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{won ? "You're 1st" : `You: ${ordinal(g.you.place)} of ${g.players}`}</span>}
+                {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
+              </>
+            );
+            if (!board)
+              return (
+                <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
+                  {row}
+                </div>
+              );
+            return (
+              <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 rounded-[8px] bg-card px-3.5 py-2.5">
+                <button type="button" aria-expanded={open} onClick={() => setOpenGame(open ? null : g.leagueId)} className="flex min-h-11 w-full items-center gap-3 text-left">
+                  {row}
+                  <ChevronDown className={`size-5 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+                </button>
+                {open && <SquaresBoard g={g} seasonId={seasonId!} league={p.league} inset />}
               </div>
             );
           })}
@@ -432,6 +474,7 @@ export function Recap(p: {
           ))}
         </div>
       )}
+      {p.yours}
       <div role="radiogroup" aria-label="Show" className="mx-4 mt-4 flex gap-1.5">
         {(
           [

@@ -1,6 +1,6 @@
 // A player's stat line as the couch says it (lane 6 part 7: moved from src/new/show/rule-text.tsx so a check can load it): a box
 // score's words in the sport's own order. Pure.
-import { sportOf } from "@/lib/sports";
+import { ordinal, sportOf } from "@/lib/sports";
 
 /** A stat's noun for more than one: its head word made plural, the one before a qualifier ("interceptions thrown", "yds lost to a
  *  sack", "field goals from 40-49 yards", "tackles for loss"), else the last ("pass TDs", "carries"). */
@@ -32,7 +32,9 @@ export function statWords(stats: { key: string; value: number }[], league: strin
     if (/^\d/.test(def.short)) return `FG ${def.short}`;
     return BOX_LOWER.has(def.short) ? def.short.toLowerCase() : def.short;
   };
+  // A place leads, said as one (lane 6 part 25: golf's "Won · 21 BIR", "3rd · 19 BIR"), never "3 POS".
   const order = (key: string) => {
+    if (sport?.stat(key)?.place) return -1;
     const i = sport ? sport.stats.findIndex((s) => s.key === key) : -1;
     return i < 0 ? 999 : i;
   };
@@ -41,6 +43,7 @@ export function statWords(stats: { key: string; value: number }[], league: strin
     .map((x) => {
       const def = sport?.stat(x.key);
       const n = Math.round(x.value * 10) / 10;
+      if (def?.place && Number.isInteger(n) && n > 0) return n === 1 ? "Won" : ordinal(n);
       // A game's bracket (a team defense's "game allowing 14 to 20"): what it is, never "1 game".
       const bracket = def && n === 1 ? /^game (.+)$/.exec(def.noun) : null;
       return bracket ? bracket[1] : `${n} ${def ? box(def, n) : x.key}`;

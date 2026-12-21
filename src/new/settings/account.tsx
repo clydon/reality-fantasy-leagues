@@ -10,6 +10,7 @@ import { paths } from "../routes";
 import { useMe } from "../session";
 import { ADD_TO_HOME_ART } from "../show/remind";
 import { useNow } from "../ui/bars";
+import { useHydrated } from "../welcome/hooks";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -47,7 +48,10 @@ export function AccountGroup({ p, onPassword, onPhones, onInstall }: { p: Profil
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
   const notifyCount = phones.data?.notify.length ?? 0;
   const signedIn = phones.data?.signedIn.length ?? 0;
-  const computer = kindHere() === "computer";
+  // A phone's words until the page has hydrated: the server can't tell a phone from a computer (Node has a navigator of its own), and
+  // reading it in the render said "Install the app" on the server and "Add to your Home Screen" on an iPhone, a hydration mismatch
+  // (release 1's final cut, check-new-notify.js). Phones first, so only a computer's words change after.
+  const computer = useHydrated() && kindHere() === "computer";
   return (
     <Group id="account" title="Account">
       <Panel data="settings-account">

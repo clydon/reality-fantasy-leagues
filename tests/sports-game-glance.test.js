@@ -226,3 +226,53 @@ test("a one-game pick missed at kickoff is no pick (rule 2, lane 6 part 19): sai
   assert.equal(matchupWords([live]), "No pick");
   assert.equal(matchupWords([live, { shape: "place", line: "22 squares · digits drawn", chip: "", watcher: "", fact: "" }]), "No pick · 22 squares");
 });
+
+test("Pick a few (lane 6 part 23): your picks by surname, held, then how many were right and whom; a matchup counts each pick", () => {
+  const few = (game, outcomes, more = {}) => ({
+    events: ["bk"], games: [game], asks: true, over: false, players: 3, you: { points: 0, place: null }, seats: [], winners: [], held: none,
+    picks: [["espn:1", "Travis Kelce"], ["espn:2", "James Cook III"], ["espn:3", "Khalil Shakir"]].map(([mine, name], i) => ({ q: "few", answer: "person", event: null, mine, name, outcome: outcomes[i] ?? "waiting" })),
+    ...more,
+  });
+  assert.equal(sportGlance(few(BK, [])).line, "Your picks: Kelce, Cook III, Shakir", "before kickoff: the three, not one of them");
+  assert.equal(sportGlance(few({ ...BK, live: true }, [], { held: () => true })).line, "3 picks · game score hidden");
+  assert.equal(sportGlance(few({ ...BK, live: true }, [])).line, "3 picks · under way");
+  const done = sportGlance(few(finalBK, ["right", "wrong", "wrong"]));
+  assert.deepEqual([done.line, done.chip, done.outcome], ["1 of 3 right · Kelce", "1 of 3", "right"]);
+  assert.equal(sportGlance(few(finalBK, ["right", "wrong", "wrong"], { held: () => true })).line, "3 picks · game score hidden", "held at the final: nothing of it");
+  // Beside a Call it on the same matchup: each of the three counts as a pick, settled or not.
+  const call = { shape: "call", line: "You were right · Chiefs won by 3", chip: "Right", watcher: "", fact: "", outcome: "right" };
+  assert.equal(matchupWords([call, done]), "2 of 4 right");
+  assert.equal(matchupWords([{ ...call, line: "Your pick: Chiefs · under way", outcome: null }, sportGlance(few({ ...BK, live: true }, []))]), "4 picks · under way");
+});
+
+test("the recap's game: no place and no top while a game its table counts is hidden (lane 6 part 31)", () => {
+  const { recapStanding } = jiti("../src/lib/sports/game-glance.ts");
+  const g = { table: [{ place: 1, name: "Riley Park", you: true }, { place: 1, name: "Alex Moss" }, { place: 3, name: "Sam Lee" }], you: { place: 1 }, players: 3 };
+  assert.deepEqual(recapStanding(g, 0), { sub: "Top: you and Alex", badge: "Tied 1st", won: true });
+  // Riley holds Bengals at Ravens, a game the week's table counts: "Tied 1st" would tell it.
+  assert.deepEqual(recapStanding(g, 1), { sub: "1 result hidden", badge: null, won: false });
+  assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
+  const second = { ...g, table: [{ place: 1, name: "Alex Moss" }, { place: 2, name: "Riley Park", you: true }], you: { place: 2 }, players: 2 };
+  assert.deepEqual(recapStanding(second, 0), { sub: "Top: Alex Moss", badge: "You: 2nd of 2", won: false });
+  // Everyone level: one fact, no badge (lane 6 part 32); three of four level, a list.
+  const all = { ...g, table: g.table.map((r) => ({ ...r, place: 1 })) };
+  assert.deepEqual(recapStanding(all, 0), { sub: "All 3 tied", badge: null, won: true });
+  const three = { ...g, players: 4, table: [...g.table.map((r) => ({ ...r, place: 1 })), { place: 4, name: "Jo Day" }] };
+  assert.deepEqual(recapStanding(three, 0), { sub: "Top: you, Alex and Sam", badge: "Tied 1st", won: true });
+});
+
+test("a one-game game's final: your picks first, then the lead, the tie said once (lane 6 part 32)", () => {
+  const { oneGameFinal } = jiti("../src/lib/sports/game-glance.ts");
+  const row = (place, name, total, you) => ({ place, name, total, ...(you ? { you: true } : {}) });
+  const tied = { table: [row(1, "Sam Lee", 3, true), row(1, "Alex Moss", 3), row(3, "Riley Park", 0)], players: 3 };
+  assert.equal(oneGameFinal(tied, "1 of 3 right"), "1 of 3 right · Tied 1st with Alex");
+  const won = { table: [row(1, "Alex Moss", 24.8, true), row(2, "Riley Park", 18.64), row(3, "Sam Lee", 9)], players: 3 };
+  assert.equal(oneGameFinal(won, "24.8 points"), "24.8 points · Won by 6.2 over Riley");
+  const second = { table: [row(1, "Alex Moss", 24.8), row(2, "Riley Park", 18.6, true), row(3, "Sam Lee", 9)], players: 3 };
+  assert.equal(oneGameFinal(second, "18.6 points"), "18.6 points · 2nd of 3 · 6.2 behind Alex");
+  const twoTop = { table: [row(1, "Alex Moss", 6), row(1, "Jordan Ray", 6), row(3, "Riley Park", 0, true)], players: 3 };
+  assert.equal(oneGameFinal(twoTop, "0 of 3 right"), "0 of 3 right · 3rd of 3 · 6 behind Alex and Jordan");
+  // Alone: nobody to lead; no seat (a watcher): no outcome of yours either.
+  assert.equal(oneGameFinal({ table: [row(1, "Sam Lee", 3, true)], players: 1 }, "1 of 3 right"), "1 of 3 right");
+  assert.equal(oneGameFinal({ table: [row(1, "Alex Moss", 3)], players: 2 }, null), "Final");
+});

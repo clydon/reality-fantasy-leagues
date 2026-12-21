@@ -6,9 +6,11 @@ import { answersApi, useEpisodeGames, type GameQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { liveClock } from "./matchup/hero";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
+import { startWord } from "@/lib/sports/make-game";
 
 // A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
 // it's on as its card with Watch along (the one yellow), the couch's picks side by side (yours outlined; everyone's once it locks), how
@@ -59,7 +61,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
-  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${game.detail}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
+  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${liveClock(game, league)}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
   return (
     <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">
@@ -99,7 +101,8 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
           <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <b className="block text-body font-semibold">Watch along</b>
-            <span className="block truncate text-body-small text-muted-foreground">The plays and the couch&rsquo;s chat, from kickoff</span>
+            {/* Two lines rather than cut ("…from kick…" at 390: the NBA live test), the start in the sport's own word. */}
+            <span className="line-clamp-2 block text-body-small text-muted-foreground">The plays and the couch&rsquo;s chat, from {startWord(league)}</span>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
@@ -108,7 +111,7 @@ function GameCardOf({ league, event, onShown }: { league: string; event: string;
         data="sport-game-live"
         caps
         title={over && !held ? "The watch along" : "Watch along"}
-        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays hidden" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
+        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays hidden" : game.status === "in" ? "The plays and the couch's chat, live" : `The plays and the couch's chat, from ${startWord(league)}`}
         onClick={() => openLive(league, event)}
       />
       )}

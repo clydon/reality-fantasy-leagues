@@ -53,7 +53,7 @@ export function pickPlan(games: MatchupCouchGame[], couchId: string | null) {
 
 /** "Call it", "Week 12 Pick'em", "Riley's Pick'em": a game here by what people call it. */
 export function gameName(g: MatchupCouchGame, week: string | null): string {
-  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, Build a team; a week's sheet by its lock.
+  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, a draft by its kind; a week's sheet by its lock.
   if (g.kind === "week" && !g.join.on && week) return playName({ ...g.join, on: { what: week }, kickoff: g.locksAt });
   return playName(g.kind === "week" ? { ...g.join, kickoff: g.locksAt ?? g.join.kickoff } : g.join);
 }
@@ -189,7 +189,7 @@ function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; m
 }
 
 /** The clock in words (the cold read: "Q1 4:12" wasn't read): "4:12 left · 1st quarter"; halftime as the feed says it. */
-function liveClock(g: MatchupGame, league: string): string {
+export function liveClock(g: Pick<MatchupGame, "detail">, league: string): string {
   const m = /^(\d{1,2}:\d{2})\s*-\s*(\d)(?:st|nd|rd|th)/.exec(g.detail ?? "");
   if (m) return `${m[1]} left · ${periodOf(league, Number(m[2]), false, null).words}`;
   return g.detail ?? "Live";

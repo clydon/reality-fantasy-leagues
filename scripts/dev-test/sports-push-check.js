@@ -49,13 +49,22 @@ const KEYS = arg("games", PICKS ? "callCG,week" : "callBK,callLast,callEJ,week")
   // The world's stand-in ESPN (its teams' short names, and a game on's live lines: live-lines.ts), never the real one.
   const providers = sportsProviders({ base: WORLD.headers?.["x-gys-sports"] });
   if (WORLD.headers?.["x-gys-sports"]) jiti("../../src/lib/server/sports/live-lines.ts").setLiveBase(WORLD.headers["x-gys-sports"]);
+  // A key the world wasn't brought up with is said, never a silent "0 games" (lane 6 part 29: fewBK on a world up without --few).
+  const missing = KEYS.filter((k) => !WORLD.games[k]?.leagueId);
+  if (missing.length) console.warn(`not in this world: ${missing.join(", ")} (its games: ${Object.keys(WORLD.games).join(", ")}; bring it up with the flag that makes them)`);
   const only = KEYS.map((k) => WORLD.games[k]?.leagueId).filter(Boolean);
+  if (!only.length) process.exit(1);
   const names = new Map((await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\\_%' OR username LIKE '%\\_ztgb%'`)).rows.map((r) => [r.id, r.username]));
   const send = async (_pool, userIds, type, message) => {
     for (const id of userIds) {
       const w = await message({ userId: id, ui: "new", tz: null, chat: "all" });
       if (!w) continue;
       const pushed = w.pushSafe && w.safe ? w.safe : w;
+      // A pay held for an own clock (lane 6 part 34): no push; the bell shows it once their clock reaches the period's end.
+      if (w.bellOnly) {
+        console.log(`${names.get(id) ?? id} [${type}] no push; bell once their clock reaches ${new Date(w.safe?.until?.at ?? 0).toISOString()}: ${w.title} · ${w.body}   (${w.key})`);
+        continue;
+      }
       console.log(`${names.get(id) ?? id} [${type}] push: ${pushed.title} · ${pushed.body}${w.pushSafe ? `\n    bell once shown: ${w.title} · ${w.body}` : ""}   (${w.key})`);
     }
     return { sent: 0, removed: 0, kept: userIds.length };

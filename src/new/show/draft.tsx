@@ -47,7 +47,7 @@ const SLOW_MS = 3 * 60 * 1000;
 // game page names them (sports/faces.ts useCastNames); a show's cast by first name, no position.
 const NO_CAST: DraftFace[] = [];
 const CastNames = createContext<{ name: (n: string | null | undefined) => string; role: (n: string | null | undefined) => string | null }>({ name: (n) => (n ? first(n) : ""), role: () => null });
-const pts = (n: number) => `${Math.round(n * 10) / 10} ${Math.abs(n) === 1 ? "point" : "points"}`;
+const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
 /** What the draft page shows: `?game=`, else the first draft of this kind that needs you, else the first. */
 function pickGame(games: DraftGame[], asked: string | null): DraftGame | null {
@@ -1078,11 +1078,14 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
   const [looking, setLooking] = useState<DraftFace | null>(null);
   const owner = looking ? game.owners[looking.id]?.[0] : null;
   const picks = game.teams.reduce((n, t) => n + t.castawayIds.length, 0);
+  // Rule 2 for a draft (lane 6 part 22): a one-game draft its game's kickoff closed with picks unmade says so, and how many it made.
+  const all = game.seats.length * game.size;
+  const shut = !!game.shut && picks < all;
   return (
-    <div data-draft-done className="pb-6">
+    <div data-draft-done={shut ? "shut" : ""} className="pb-6">
       <div className="px-4 pb-4 pt-10">
         <span className="type-caption inline-block bg-chyron py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
-          Draft complete
+          {shut ? "Closed at kickoff" : "Draft complete"}
         </span>
         <h1 className="type-caption mt-3 text-[52px] leading-[.9]">
           {game.name}
@@ -1090,7 +1093,7 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
           is set
         </h1>
         <p className="mt-2 text-muted-foreground">
-          {picks} {picks === 1 ? "pick" : "picks"}
+          {shut ? (picks ? `${picks} of ${all} picks made · the game began before the rest` : "Nobody picked before the game began") : `${picks} ${picks === 1 ? "pick" : "picks"}`}
           {game.madeFor ? ` · ${game.madeFor} made for someone else` : ""}
         </p>
       </div>

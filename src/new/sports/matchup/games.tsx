@@ -12,6 +12,7 @@ import { openMakeGame } from "../make-open";
 import { TeamMark } from "../parts";
 import { openSports } from "../sheets";
 import { gameName } from "./hero";
+import { surname } from "@/lib/sports/matchup-game";
 import { usePickWriters, type Moment } from "./model";
 
 // The games it's part of (docs/design-round/matchup-spec.md, a shared part): a row a couch game this game counts in, the whole list,
@@ -85,6 +86,13 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                   <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
                 </>
+              ) : x.named?.mine.length ? (
+                <span>Your picks: {x.named.mine.map((m) => surname(m.name)).join(", ")}</span>
+              ) : x.kind === "other" ? (
+                // A game this one counts in that isn't a pick of a side (Squares, a draft, an over/under; Pick a few above, by your picks):
+                // you're in it, never "No pick yet", and its page says how you stand (the live tests, 2026-12-20: "Squares · No pick" for
+                // someone holding 40 squares; on the NBA's, four games alex had played all said it).
+                <span>You&rsquo;re in</span>
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}
@@ -100,9 +108,9 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           );
           const end = x.you.playing ? (
             result ? (
-              <b className={`type-num text-num tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "pt" : "pts"}` : "0 pts"}</b>
+              <b className={`type-num text-num tabular-nums ${result === "right" ? "text-good" : "text-muted-foreground"}`}>{result === "right" ? `+${x.points ?? 1} ${x.points === 1 || x.points == null ? "point" : "points"}` : "0 points"}</b>
             ) : !held && x.kind === "week" && x.yours != null && moment !== "pre" ? (
-              <span className="type-num text-num-row tabular-nums">{x.yours} {x.yours === 1 ? "pt" : "pts"}</span>
+              <span className="type-num text-num-row tabular-nums">{x.yours} {x.yours === 1 ? "point" : "points"}</span>
             ) : null
           ) : before && here && yourPick ? (
             // Quiet text, never a button shape: before kickoff the two teams are the page's only buttons (the check). It says what
