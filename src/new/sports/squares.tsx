@@ -8,8 +8,7 @@
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Eye } from "lucide-react";
-import { sportOf } from "@/lib/sports";
-import { cellOf } from "@/lib/sports/squares-view";
+import { cellOf, payNames, squaresLead } from "@/lib/sports/squares-view";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
@@ -28,39 +27,31 @@ type Seat = { id: string; name: string; short: string; you: boolean; points: num
 const first = (name: string) => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
-function payNames(league: string): (at: SquaresPay["at"]) => { tag: string; words: string; when: string } {
-  const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
-  const word = p?.word ?? "period";
-  const reg = p?.regulation ?? 4;
-  const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
-  return (at) => {
-    if (at === "final") return { tag: "Final", words: "the final", when: "the final" };
-    if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half", when: "halftime" };
-    return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}`, when: `the end of the ${nth(at)} ${word}` };
-  };
-}
-
 /** Each seat's short name on the board: its first letter, two where two seats share one. */
-function seatsOf(g: GameView): Map<string, Seat> {
-  // Your own squares carry your initial too (the white rule says they're yours); "You" is the name beside it.
-  const rows = g.table.map((r) => ({ id: r.playerId, face: r.userId ?? r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: r.total }));
+function seatsOf(g: GameView, totals?: Record<string, number>): Map<string, Seat> {
+  // Your own squares carry your initial too (the white rule says they're yours); "You" is the name beside it. `totals`: the points at
+  // your own moment (the watch along's door behind live: lane 6 part 32), else the table's.
+  const rows = g.table.map((r) => ({ id: r.playerId, face: r.userId ?? r.playerId, real: first(r.name), name: r.you ? "You" : first(r.name), you: r.you, points: totals ? (totals[r.playerId] ?? 0) : r.total }));
   const key = (r: { real: string }) => r.real[0]?.toUpperCase() ?? "?";
   const firsts = new Map<string, number>();
   for (const r of rows) firsts.set(key(r), (firsts.get(key(r)) ?? 0) + 1);
   return new Map(rows.map((r) => [r.id, { ...r, short: (firsts.get(key(r)) ?? 0) > 1 ? r.real.slice(0, 2) : key(r) }]));
 }
 
+/** The board at your own moment (the watch along behind live: watch-yours.ts squaresMoment): its pays, the points they make and the
+ *  score you've reached, in place of the account's hold and the live score (lane 6 part 32, the NFL live test's bug 3). */
+export type SquaresMomentIn = { pays: SquaresPay[]; totals: Record<string, number>; score: Record<string, number>; started: boolean; over: boolean };
+
 /** The board. `inset`: inside a card of its own (the watch along's door, lane 6 part 30: the grid with the period's winner, never the
- *  table of four at 0), so no card or margin of its own. */
-export function SquaresBoard({ g, seasonId, league, inset = false }: { g: GameView; seasonId: string; league: string; inset?: boolean }) {
+ *  table of four at 0), so no card or margin of its own. `moment`: read at your own moment. */
+export function SquaresBoard({ g, seasonId, league, inset = false, moment = null }: { g: GameView; seasonId: string; league: string; inset?: boolean; moment?: SquaresMomentIn | null }) {
   const ev = useEpisodeGames(seasonId, g.squares?.episode ?? null).data?.games.find((x) => x.league === league) ?? null;
   if (!g.squares) return null;
   if (!ev) return <div aria-busy className={`${inset ? "mt-2" : "mx-4 mt-4"} h-[460px] animate-pulse rounded-[8px] bg-card motion-reduce:animate-none`} />;
-  return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} inset={inset} />;
+  return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} inset={inset} moment={moment} />;
 }
 
-function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; seasonId: string; league: string; ev: { event: string }; inset: boolean }) {
+function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: View; seasonId: string; league: string; ev: { event: string }; inset: boolean; moment: SquaresMomentIn | null }) {
   const game = useLiveGame(league, ev.event);
   const sides = useSides(league, game);
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
@@ -69,15 +60,15 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
   const [draft, setDraft] = useState<Set<number> | null>(null);
   const [saving, setSaving] = useState(false);
   const names = payNames(league);
-  const seats = seatsOf(g);
+  const seats = seatsOf(g, moment?.totals);
   // Everyone's face on their colour, one each on the board (BACKLOG 600: "it makes user's squares more identifiable").
   const look = usePeopleLook([...seats.values()].map((s) => ({ id: s.face, name: s.real })));
   const me = g.playerId;
   // The sides: down the side the first's last digit (the engine's: ESPN's first, the home side), across the top the other's.
   const down: Side | null = sides.find((s) => s.id === v.rows) ?? sides.find((s) => s.home) ?? null;
   const across: Side | null = sides.find((s) => s.id === v.cols) ?? sides.find((s) => s !== down) ?? null;
-  const held = sc.started && !sc.open;
-  const live = !held && game?.status === "in";
+  const held = !moment && sc.started && !sc.open;
+  const live = moment ? moment.started && !moment.over : !held && game?.status === "in";
   const n = v.grid * v.grid;
   const mine = new Set(v.mine);
   const picked = draft ?? mine;
@@ -89,12 +80,13 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
   let now: { cell: number; score: [number, number]; seat: string | null } | null = null;
   if (live && game && v.digits && down && across) {
     const st = game.stateAt(Infinity);
-    const score = game.situation?.status === "in" ? { ...st.score, ...game.situation.scores } : st.score;
+    const score = moment ? moment.score : game.situation?.status === "in" ? { ...st.score, ...game.situation.scores } : st.score;
     const s: [number, number] = [score[down.id] ?? 0, score[across.id] ?? 0];
     const cell = cellOf(v.digits, s[0], s[1]);
     now = { cell, score: s, seat: v.holders[cell] ?? null };
   }
-  const pays = held ? [] : v.pays;
+  const pays = moment ? moment.pays : held ? [] : v.pays;
+  const tiles = moment ? moment.pays : v.pays;
   // Each settled pay's square: its tag, green where it paid someone, muted where nobody had it.
   const paidTo = new Map<number, { tag: string; paid: boolean }>();
   for (const p of pays) {
@@ -102,44 +94,22 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
     const was = paidTo.get(p.cell);
     paidTo.set(p.cell, { tag: was ? `${was.tag}+` : names(p.at).tag, paid: (was?.paid ?? false) || p.state === "paid" });
   }
-  const mineWon = pays.filter((p) => p.state === "paid" && p.seat === me);
   const settled = pays.filter((p) => p.state === "paid" || p.state === "empty" || p.state === "void");
+  const over = moment ? moment.over : game?.status === "post" && !held;
   const nextPay = pays.find((p) => p.state === "waiting");
-  const over = game?.status === "post" && !held;
-  const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
   // "Open" is a square you can take before the lock; after it, a square nobody holds is nobody's (part 15's check).
   const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
   // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
   const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
+  const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
 
   // Over and shown: the score people talk about, under the lead (the board comes first, so the scoreboard is a screen down).
-  const fin = over && game && down && across ? game.stateAt(Infinity).score : null;
+  const fin = over && game && down && across ? (moment ? moment.score : game.stateAt(Infinity).score) : null;
   const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
-  // The lead: the one sentence that answers the state; the line under it, when.
-  let lead: string;
-  let when: string | null;
-  const next = nextPay ? `a square wins at ${names(nextPay.at).when}` : null;
-  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0];
-  if (v.open) {
-    lead = picked.size ? `You have ${plural(picked.size, "square")}` : "Take your squares";
-    when = kick ? `Locks at ${startWord(league)}, ${kick}` : `Locks at ${startWord(league)}`;
-  } else if (held) {
-    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = "The points show with the score";
-  } else if (now) {
-    lead = `On ${whose(now.seat)} · ${digits(now.score)}`;
-    when = next ? `Live · ${next}` : "Live";
-  } else if (mineWon.length) {
-    const pts = mineWon.reduce((t, p) => t + p.points, 0);
-    lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
-    when = over ? finalLine : next ? `Next, ${next}` : null;
-  } else if (settled.length) {
-    lead = over && leader && leader.points > 0 ? `${leader.name} won ${plural(leader.points, "point")} · none for you` : "No points for you yet";
-    when = over ? finalLine : next ? `Next, ${next}` : null;
-  } else {
-    lead = mine.size ? `Your ${plural(mine.size, "square")}` : "You have no squares";
-    when = v.digits ? `Digits drawn${kick && !game?.status?.match(/in|post/) ? ` · ${startWord(league)} ${kick}` : ""}` : null;
-  }
+  // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same),
+  // in the sport's start word (the live test's fix: "Locks at tip-off", "Digits drawn · tip-off").
+  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0] ?? null;
+  const { lead, when } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me, picked: picked.size, held, now, over, begun: moment ? moment.started : !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine, start: startWord(league) });
 
   const tap = (c: number) => {
     const theirs = others(c);
@@ -192,9 +162,10 @@ function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; se
       )}
 
       {/* The pays: the game in its beats, yours under the white rule. Held: hidden, as the score is. */}
-      {v.pays.length > 0 && (
-        <ol className="mt-3 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.min(v.pays.length, 5)}, minmax(0, 1fr))` }} data-squares-pays>
-          {v.pays.map((p, i) => {
+      {/* At your own moment (lane 6 part 32), the moment's pays; else the view's (held: each its points, the rest hidden). */}
+      {tiles.length > 0 && (
+        <ol className="mt-3 grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.min(tiles.length, 5)}, minmax(0, 1fr))` }} data-squares-pays>
+          {tiles.map((p, i) => {
             const nm = names(p.at);
             const yours = !held && p.state === "paid" && p.seat === me;
             const paid = !held && p.state === "paid";

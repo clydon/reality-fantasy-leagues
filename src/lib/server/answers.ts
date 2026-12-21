@@ -77,6 +77,9 @@ export interface QuestionFace {
   /** A draft of teams nobody shares (Outlast): whose team they're on as you've seen it ("Yours", "Drive-by's", "Free"): in Outlast
    *  that's what a call on them stakes (round e3o). Absent elsewhere. */
   team?: string;
+  /** An athlete's jersey number, where a reader has it from the game's own cast (lane 6 part 32: a closed question carries no pick
+   *  stats, so "Travis" stood for Kelce #87): the words then name them by surname and number. Absent from the route. */
+  number?: string | null;
 }
 
 /** A13: one question of a trivia round (its key's, the bot's trivia research), as the round shows it: the right answer, why and its

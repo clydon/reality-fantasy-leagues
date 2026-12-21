@@ -45,7 +45,7 @@ export interface WeekCard {
   note?: string;
   /** Lane 6 part 22 (S7, fresh picks): a question of several picks' own picks, each its face and, once it's settled as far as you've
    *  seen, right (its points) or not; null while it isn't (held, or still to play). */
-  picks?: { id: string; name: string; photo: string | null; right: boolean | null; points: number }[];
+  picks?: { id: string; name: string; photo: string | null; right: boolean | null; points: number; scored?: number | null }[];
   last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string; /** Who can still change it (their own pace). */ open?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;

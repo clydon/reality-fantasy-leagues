@@ -514,7 +514,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
 export function chipForm(g: Pick<Game, "lead" | "life">): { word: string | null; num: string; unit: string; tone: "ink" | "good" | "muted" } {
   const life = g.life && g.life.state !== "final" ? g.life : null;
   const form = (life?.chip || g.lead.chip || "–").trim();
-  const tone = form === "Won" ? "good" : form === "Out" || form === "Starts" ? "muted" : "ink";
+  const tone = form === "Won" || form === "Yours" ? "good" : form === "Out" || form === "Starts" ? "muted" : "ink";
   const m = /^(\d+(?:\.\d+)?)(st|nd|rd|th)?(?: (.+))?$/.exec(form);
   if (!m) return { word: form, num: "", unit: "", tone };
   return { word: null, num: m[2] ? `${m[1]}${m[2]}` : m[1], unit: m[3] ?? "", tone };

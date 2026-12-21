@@ -5,7 +5,7 @@ import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
-import { plural } from "@/lib/game/glance";
+import { num, plural } from "@/lib/game/glance";
 /** "Ep 5's", "Bills at Chiefs'": a name ending in s takes the apostrophe alone (lane 6 part 26: "Chiefs's"). */
 const possessive = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
 import { useGameArt } from "./game-art";
@@ -40,13 +40,14 @@ import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
-import { openMoves } from "./moves";
+import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { kickerOf } from "../ui/title-card";
 import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
 import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
+import { oneGameFinal } from "@/lib/sports/game-glance";
 import { oneGame, thisWeek } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
@@ -73,7 +74,13 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   // B3: a finished game isn't in the running read; its page reads it by itself.
   const inPlay = show.play?.find((x) => x.leagueId === leagueId) ?? null;
   const one = useSeasonGame(seasonId, show.couch?.id ?? null, leagueId, !!show.play && !inPlay && !show.readOnly);
-  const g = useWithRoles(inPlay ?? one.data?.games[0] ?? null, seasonId, show.header?.show.kind === "sport");
+  // Lane 6 part 32: a game shown over as you've seen it (Show the score at its final) leaves the running read for its own; until that
+  // read is in, the page it was stays drawn, never a blank page between the tap and the result (lifted in place, as Squares' is).
+  const fresh = inPlay ?? one.data?.games[0] ?? null;
+  const [kept, setKept] = useState(fresh);
+  if (fresh && fresh !== kept) setKept(fresh);
+  const bridging = !fresh && one.isLoading && kept?.leagueId === leagueId;
+  const g = useWithRoles(fresh ?? (bridging ? kept : null), seasonId, show.header?.show.kind === "sport");
   // A call (BACKLOG 308) is a moment of a game's watch along, not a season's game: its page is the call (sports/call-page.tsx).
   const couchCalls = useCouchGames(show.couch?.id ?? null, !!show.couch && show.header?.show.kind === "sport", { calls: true });
   const asCall = (couchCalls.data?.games ?? []).find((x) => x.leagueId === leagueId && x.call !== undefined) ?? null;
@@ -91,7 +98,7 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   if (asCall) return <CallPage c={asCall} couchId={show.couch?.id ?? null} onBack={() => nav.back(paths.home)} />;
   // Until the show's header is in (a read of its own), Loading: it says whether this is a show's game (the league page) or a sport's
   // (today's page), and a sports game opened from a link would otherwise draw the league page first (show-games-build.md).
-  if (!show.play || !show.header || (!inPlay && !show.readOnly && (one.isLoading || couchCalls.isLoading))) return <Loading onBack={back} />;
+  if (!show.play || !show.header || (!inPlay && !show.readOnly && ((one.isLoading && !bridging) || couchCalls.isLoading))) return <Loading onBack={back} />;
   if (!g)
     return (
       <>
@@ -372,6 +379,22 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
   const liveHeld = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1) ? "Hidden: show the score to count the points as it goes." : null;
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.` : liveHeld;
+  // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
+  // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
+  const teamRow =
+    !picksRow && sportLeague && singleGame && !wg.squares && !wg.lineup && week?.label !== "The draft" && wg.you?.team.length
+      ? wg.you.team.map((id) => {
+          const c = faceIn(wg, id);
+          const counting = !heldWords && (wg.through >= (wg.from ?? 1) || wg.early != null);
+          return { id, name: c?.name ?? "someone", photo: c?.photo ?? null, right: null, points: 0, scored: counting ? (c?.points ?? 0) : null };
+        })
+      : null;
+  const plateFaces = picksRow ?? teamRow;
+  // A sport's one-game game at its final (lane 6 part 32: the reveal lands on it): what your picks did, then the lead.
+  const sportFinal =
+    sportLeague && singleGame && !wg.squares && wg.over && wg.you
+      ? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null)
+      : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
   // reveal is primary again with the move's line beside it.
@@ -583,14 +606,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   : bracketQ?.bracket && !wg.over && week.kind === "standing"
                   ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
                   : wg.over && week.kind === "standing"
-                    ? { ...week, state: finalLine(wg), ...(picksRow ? { picks: picksRow } : {}) }
+                    ? { ...week, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: picksRow ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(picksRow ? { picks: picksRow } : {}) }
-                      : picksRow
-                        ? { ...week, picks: picksRow }
+                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      : plateFaces
+                        ? { ...week, picks: plateFaces }
                         : week
               }
               colour={week.tone === "out" ? null : colour}
@@ -655,7 +678,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
       {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
+      {/* Lane 6 part 32: a sport's one-game game keeps its table at the final (the reveal's lead moving: the table reorders in place). */}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over && !sportLeague) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (

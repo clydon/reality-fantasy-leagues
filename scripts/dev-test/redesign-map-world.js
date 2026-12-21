@@ -28,7 +28,7 @@
 //   a season     a Season league on the slate (lineups, head to head) when the stand-in can hold one (--season; see the run's notes)
 //   squares      with --squares (lane 6 S5): Squares on Bills at Chiefs (played: every pay paid), Eagles at Jets (on) and Cowboys at
 //                Giants (to come: alex's move), alex's, riley, jordan and sam in, 22 squares each taken before kickoff
-//   night        with --night (lane 6 part 21, S6): the Game-night draft on Eagles at Jets (drafted, live) and Cowboys at Giants
+//   night        with --night (lane 6 part 21, S6): the Game-night draft on Bills at Chiefs (drafted, played), Eagles at Jets (drafted, live) and Cowboys at Giants
 //                (alex on the clock; another not started); one on Eagles at Jets its kickoff closed mid-draft (part 22, rule 2)
 //   few          with --few (lane 6 part 22, S7): Pick a few (three players by receiving yards) on Bills at Chiefs (played), Eagles at
 //                Jets (on) and Cowboys at Giants (to come: alex's move)
@@ -277,6 +277,8 @@ async function up(pool, o = {}) {
   // game's route, its draft through the draft route (Start, then each turn's pick: the first player left in the pool's own order):
   //   nightEJ   Eagles at Jets: alex's, riley and sam in, drafted before kickoff, on once the game's begun (its live view's chip, row
   //             and door; the page mid-game)
+  //   nightBK   Bills at Chiefs (played): alex's, riley and sam in, drafted before kickoff (lane 6 part 32: a finished draft's reveal,
+  //             show-nightBK)
   //   nightCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in, the draft started and on alex's turn (on the clock)
   //   nightCGb  Cowboys at Giants: jordan's, alex and sam in, the draft not started (before)
   //   nightEJs  Eagles at Jets: riley's, alex and sam in, started and stopped on sam's turn (lane 6 part 22, rule 2 for a draft): the
@@ -285,6 +287,7 @@ async function up(pool, o = {}) {
   if (o.night) {
     for (const [key, event, home, maker, others, stop] of [
       ["nightEJ", EJ, J, "alex", ["riley", "sam"], null],
+      ["nightBK", BK, KC, "alex", ["riley", "sam"], null],
       ["nightEJs", EJ, J, "riley", ["alex", "sam"], "sam"],
       ["nightCG", CG, G, "alex", ["jordan", "sam"], "alex"],
       ["nightCGb", CG, G, "jordan", ["alex", "sam"], "start"],
@@ -413,7 +416,10 @@ async function up(pool, o = {}) {
     const kick = Date.parse(ej.at);
     const plays = [[1, E, "Passing Touchdown", 0, 7], [1, J, "Field Goal Good", 3, 7], [2, J, "Rushing Touchdown", 10, 7], [3, E, "Passing Touchdown", 10, 14], [3, J, "Passing Touchdown", 17, 14], [4, E, "Field Goal Good", 17, 17]].filter(([q]) => q <= o.quarter);
     const last = plays[plays.length - 1];
-    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
+    // Each play its game clock too, as ESPN's has it (lane 6 part 32: "Where are you?" places your own clock by it, so a holder on a
+    // delay is shot before and after a pay): a quarter's first scoring play at 9:12, its second at 2:47.
+    const clockOf = (q, i) => (plays.slice(0, i).some(([x]) => x === q) ? "2:47" : "9:12");
+    ej.drives = plays.map(([q, team, type, home, away], i) => ({ id: `${EJ}d${i}`, team: { id: team }, plays: [{ id: `${EJ}p${i}`, text: type, type: { text: type }, period: { number: q }, clock: { displayValue: clockOf(q, i) }, homeScore: home, awayScore: away, wallclock: new Date(kick + ((q - 1) * 35 + 8 + i * 3) * 60_000).toISOString(), scoringPlay: true, start: { team: { id: team } } }] }));
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }

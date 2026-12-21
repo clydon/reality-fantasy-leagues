@@ -4796,3 +4796,43 @@ Left (BACKLOG 612's rest and 615). Long checks on dd42bf4d plus the batch's work
 14,140 reads every one the same (dropping side bets moved no total; Below Deck 11 and 12 can't start a game in this database, as
 before); blind.js --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166, 165), each's one problem tracker
 game 35's computer player not answering trivia (BACKLOG 571). scoring-shapes "every read the same" against 483026d3.
+
+## 2026-12-20 · Lane 6 (sports), part 31: Squares at your moment
+
+Impeccable clarify and shape over the Squares row, its chip, its door at the final and its reveal (phone first at 390).
+
+- **The recap holds a week you hide:** the watch along's recap read a week's Pick'em table at one matchup's end; the table counts the
+  week's other games, so a seat holding one read "Tied 1st". While any game a table counts is held, the row says only how many wait
+  ("1 result hidden", the Games tab's rule), with no badge beside it (game-glance.ts recapStanding, tested).
+- **One sentence for Squares:** the board's lead moved to squares-view.ts squaresLead (pure, tested), read by the board and by the
+  watch along's row at your moment ("On your square · 4–7"; "Riley won 3 points · none for you" at the final; "Your 22 squares"
+  behind live, as the board holds). Decided: the chips compare games, so Squares' chip keeps the place, but for one fact worth the
+  glance: "Yours", green, while the score is on your square.
+- **A finished game stays in the watch along:** a game over as far as you've seen leaves the running read (it's the archive's), so at
+  the final every chip read "–" and the row "Nothing scored yet". Such a game is now read alone, as its page reads it (data.ts
+  useGameViews). The recap lists your games from the matchup (the sports list of yours carries only games with a pick: Squares and
+  Pick a few were missing), and a game's door at the final opens its row there (data-sport-card); Squares' row opens to its board.
+- **Squares' reveal at the final** is the page lifted in place, its lead first (riley, show-squaresBK): marked B on that frame, as
+  part 30 marked the slate's. The reveal while a game is on stays M.
+
+Grid: squares wa mid/final B, door final B, reveal final B. Story: https://claude.ai/artifact/5tBxQG1qebtbb7va5vNcgT.
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,018 pass, 0 fail, 1 skip (sports-hold's database case).
+No long checks: no scoring, rulebook or result read changed (squaresLead is the board's words moved, not the pays).
+
+## 2026-12-21 · Lane 6 (sports), part 32: reveals that land, and Squares at your own moment
+
+Impeccable shape (the reveal) and clarify (the words), phone first at 390; the main session's bug 3 and bug 2 ahead of the grid.
+
+- **What Show the score lands on, a one-game game at its final:** the page lifted in place (never a blank page between the tap and
+  the result), your picks first (Pick a few's ticked or faded; a draft's team as faces with their points), then one line: what they
+  did, then the lead (game-glance.ts oneGameFinal). The standings stay at a sport's one-game final (the shows' "the card says how it
+  ended" kept for shows): the table reordering is the lead moving.
+- **A tie said once:** "Top: you and Alex" beside "Tied 1st"; everyone level "All 3 tied", no badge.
+- **Squares behind live pays at your moment** (bug 3): the board's pays' rule is nobody's spoiler, so it rides the view
+  (CARDS_FORMAT 20) and the phone pays the board with the engine's own rule over the quarters your clock has passed. Which side runs
+  down the board is no spoiler either (taken from the game as it stands when a seat's copy has no score).
+- **Bug 2 needs no code here:** every input of the shield's rule is the account's (the setting, sports_shown, places, recordings,
+  windows); the per-phone 36-hour "seen" hold was master's and 861bc11d ended it.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,007 pass, 0 fail, 1 skip; scoring-shapes every read the
+same. No long checks: no scoring, rulebook or result read changed.
