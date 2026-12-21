@@ -501,7 +501,7 @@ export function oneGameFinal(g: { table: { place: number; name: string; total: n
  * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it (no badge beside it: the line says it).
  */
 export function recapStanding(
-  g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number },
+  g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number; over?: boolean },
   heldCount: number
 ): { sub: string; badge: string | null; won: boolean } {
   if (heldCount > 0) return { sub: `${heldCount} ${heldCount === 1 ? "result" : "results"} hidden`, badge: null, won: false };
@@ -512,7 +512,11 @@ export function recapStanding(
   const level = won ? g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]) : [];
   // Everyone level is one fact, said once with no badge ("All 3 tied": part 32's frame read "Top: you and Alex and Riley · Tied 1st").
   const all = won && g.players > 2 && level.length === g.players - 1;
-  const sub = all ? `All ${g.players} tied` : level.length ? `Top: ${level.length > 2 ? `you, ${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.length === 2 ? `you, ${level[0]} and ${level[1]}` : `you and ${level[0]}`}` : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
+  // A game that's over says who won, as its page does (lane 6 part 37: the week's door at its final said "Top: Jordan" beside the
+  // page's "It's over: you finished 3rd"); others level at the top, "Alex and Jordan tied for 1st".
+  const tops = g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]);
+  const ended = !won && g.over && tops.length ? (tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`) : null;
+  const sub = all ? `All ${g.players} tied` : level.length ? `Top: ${level.length > 2 ? `you, ${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.length === 2 ? `you, ${level[0]} and ${level[1]}` : `you and ${level[0]}`}` : ended ? ended : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
   const badge = g.you && !all ? (won ? (level.length ? "Tied 1st" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`) : null;
   return { sub, badge, won };
 }

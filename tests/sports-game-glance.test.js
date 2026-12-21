@@ -258,6 +258,7 @@ test("the recap's game: no place and no top while a game its table counts is hid
   assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
   const second = { ...g, table: [{ place: 1, name: "Alex Moss" }, { place: 2, name: "Riley Park", you: true }], you: { place: 2 }, players: 2 };
   assert.deepEqual(recapStanding(second, 0), { sub: "Top: Alex Moss", badge: "You: 2nd of 2", won: false });
+  assert.deepEqual(recapStanding({ ...second, over: true }, 0), { sub: "Alex won", badge: "You: 2nd of 2", won: false }, "over: who won, as the page says (lane 6 part 37)");
   // Everyone level: one fact, no badge (lane 6 part 32); three of four level, a list.
   const all = { ...g, table: g.table.map((r) => ({ ...r, place: 1 })) };
   assert.deepEqual(recapStanding(all, 0), { sub: "All 3 tied", badge: null, won: true });
