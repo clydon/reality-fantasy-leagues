@@ -221,6 +221,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   // (game-glance.ts), so a place from every final is the place from the finals you've shown.
   const weekRight = new Map<string, number>();
   let weekSettled = 0;
+  let weekEp: number | null = null;
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
   // Your answer rows (a Betting pool's stakes: lane 6 part 49).
   let yours: { answer: unknown }[] = [];
@@ -248,6 +249,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
             const own = ev as Verdict | undefined;
             if (!own || own.state !== "known") continue;
             weekSettled++;
+            weekEp = a.episode;
             const one: Verdict = { state: "known", right: [], each: { [event]: own } } as Verdict;
             for (const r of list) if (isObj(r.answer) && r.answer[event] != null && Spec.isRight(q, one, r, list, w.facts)) weekRight.set(r.playerId, (weekRight.get(r.playerId) ?? 0) + 1);
           }
@@ -294,13 +296,19 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).
   const scored = g.table.some((r) => r.total !== 0 || (!!r.record && r.record.wins + r.record.losses + r.record.ties > 0));
   // Mid-week (nothing scored by the engine yet, a final settled): the table as the page counts it, places shared on a tie.
-  const table = !scored && weekSettled > 0 && g.players > 1
+  // Head to head on a week's picks (lane 6 part 51, the gallery's Head-to-head pick'em): the season is the record's, never a table by
+  // this week's picks ("4th · 1 point behind Jordan"); this week's right picks so far are the matchup's race instead (match.live), a
+  // seat against its opponent, as a lineup's week as it's played is (GameView.weekLive).
+  const next = asks && g.matchups?.next ? g.matchups.next : null;
+  const race = next && weekSettled > 0 && weekEp === next.episode ? { episode: next.episode, you: weekRight.get(h.playerId) ?? 0, them: next.opponent ? (weekRight.get(next.opponent) ?? 0) : null, players: {} } : null;
+  const gv: GameView = race ? { ...g, weekLive: race } : g;
+  const table = !scored && weekSettled > 0 && g.players > 1 && !g.matchups
     ? g.table.map((r) => {
         const points = weekRight.get(r.playerId) ?? 0;
         return { ...r, total: points, place: 1 + g.table.filter((o) => (weekRight.get(o.playerId) ?? 0) > points).length };
       })
     : null;
-  const part = table ? partOf(h, g, table, picks, asks, true) : partOf(h, g, g.table, picks, asks, scored);
+  const part = table ? partOf(h, gv, table, picks, asks, true) : partOf(h, gv, g.table, picks, asks, scored);
   // A Betting pool (lane 6 part 49): your stakes, so its row says your bank, never one bet as the game's pick.
   const bankSpec = Spec.bankOf(StateLogic.gameOf(h.state)) as { start: number } | null;
   const bank: GlanceBank | undefined = bankSpec ? bankOfRows(bankSpec.start, yours) : undefined;

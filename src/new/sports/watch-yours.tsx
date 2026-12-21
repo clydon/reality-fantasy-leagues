@@ -21,7 +21,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead, matchLead, matchNow, resultsHidden, weekEndFact, weeksLead } from "@/lib/sports/game-glance";
+import { catsLead, matchLead, matchNow, raceAt, raceEnd, resultsHidden, weekEndFact, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
@@ -41,7 +41,9 @@ export type Holding = { id: string; name: string; role: string | null; number: s
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
 type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null;
   /** What this game put in each seat's total once it's settled (matchup-couch.ts), taken back out behind live (atYourMoment). */
-  counted: Record<string, number> | null };
+  counted: Record<string, number> | null;
+  /** Head to head (lane 6 part 51): this week's opponent, so at your moment the lead is the race against them (atYourMoment). */
+  against?: { id: string; name: string } | null };
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
@@ -103,13 +105,21 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const said = cats ? catsLead(cats) : null;
     // Head to head by points (lane 6 part 47): the matchup ("Ann · up 1.9" under "Up 1.9", "The championship · Ann next"), as Home's row
     // says it (game-glance.ts matchLead), never "Tied 2nd · 2 wins, 1 loss" with nothing of whom you play.
-    const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchLead(matchNow(v, v.table)) : null;
+    // On the watch along the week is being played (lane 6 part 51: "Playing Sam", never "Sam next" or "4th" before a week is decided).
+    const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchLead(matchNow(v, v.table), { on: true }) : null;
     // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
     // weeks ("2nd" · "1 week won · 2 behind Ann"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
+    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v) };
   });
+}
+
+/** Head to head: this week's opponent from the view (its next matchup), by name (null: none, a bye, or not head to head). */
+function againstOf(v: Pick<GameView, "matchups" | "table"> | undefined): Game["against"] {
+  const id = v?.matchups?.next?.opponent ?? null;
+  const r = id ? v?.table.find((x) => x.playerId === id) : null;
+  return r ? { id: r.playerId, name: r.name } : null;
 }
 
 /** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
@@ -465,6 +475,13 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
     return { ...g, lead: { ...g.lead, line: "", chip: n ? `${n} on it` : "None on it", fact: n ? `${n} of yours on it` : "None of yours on it" } };
   }
   const rows = tableAtMoment(g.rows, g.counted, at.over, share).map((r) => ({ ...r, you: !!g.me && r.playerId === g.me }));
+  // Head to head (lane 6 part 51): your week so far against this week's opponent at your moment ("Down 2 to Sam", the chip "Down 2"),
+  // never a place by this week's points ("4th"); before anything of it counts at your moment, whom you're playing.
+  if (g.lead.module === "head-to-head" && g.against) {
+    const you = rows.find((r) => r.you)?.total ?? 0;
+    const them = rows.find((r) => r.playerId === g.against!.id)?.total ?? 0;
+    return { ...g, rows, lead: { module: g.lead.module, ...raceAt(you, them, g.against.name.split(" ")[0], rows.some((r) => r.total)) }, held: false };
+  }
   const words = leadWords({ lead: g.lead.module, seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.total, you: r.you, lives: null, record: null })) });
   const lead = rows.some((r) => r.total) ? { module: g.lead.module, line: words.line, chip: words.chip, fact: words.fact } : { module: g.lead.module, line: "", chip: "–", fact: "" };
   return { ...g, rows, lead, held: false };
@@ -526,6 +543,8 @@ export function gameKicker(g: Game, week = false): string {
   if (g.held) return g.lead.fact || "Nothing scored yet";
   // A categories game: your latest week ("Beat Cy · took 8 of 9"), or none played yet.
   if (g.lead.module === "categories") return g.lead.fact || "No week played yet";
+  // Head to head: whom you play and how the week stands ("Playing Sam", "Up 1 on Sam"; lane 6 part 51), never "Nobody's right yet".
+  if (g.lead.module === "head-to-head" && g.lead.fact) return g.lead.fact;
   // A week of picks counts picks right, not a score (lane 6 part 44: "Nothing scored yet" read as the game's).
   if (!g.rows.some((r) => r.total)) return week ? "Nobody's right yet" : "Nothing scored yet";
   // The lead's own fact first: beside a chip saying the shared place ("Tied 3rd") it names who, never "tied" again (lane 6 part 44:
@@ -544,6 +563,12 @@ export function weekHeld(g: Game, held: number): Game {
 /** A week whose every game is over at your moment and seen (lane 6 part 44): the row says who won (game-glance.ts weekEndFact). */
 export function weekEnded(g: Game, over: boolean): Game {
   if (!over || g.held || !g.rows.some((r) => r.total)) return g;
+  // Head to head (lane 6 part 51): the week against your opponent ("You beat Sam · 3 right to 2"), never who topped everyone.
+  if (g.lead.module === "head-to-head" && g.against) {
+    const you = g.rows.find((r) => r.you)?.total ?? 0;
+    const them = g.rows.find((r) => r.playerId === g.against!.id)?.total ?? 0;
+    return { ...g, lead: { module: g.lead.module, ...raceEnd(you, them, g.against.name.split(" ")[0]) } };
+  }
   const fact = weekEndFact(g.rows);
   return fact ? { ...g, lead: { ...g.lead, fact } } : g;
 }

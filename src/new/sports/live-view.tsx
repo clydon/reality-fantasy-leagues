@@ -1632,14 +1632,15 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const roto = cats?.by === "roto" ? rotoMine(g) : null;
     // Head to head by points (lane 6 part 47): the matchup ("Playing Ann · The championship"), never the season's points.
     // Held (lane 6 part 48): its matchup and season through your mark are yours ("Out of the playoffs"), the week's points aren't.
-    const h2h = !g.categories && g.matchups && !g.over ? matchLead(matchNow(g, g.table, hold)) : null;
+    const h2h = !g.categories && g.matchups && !g.over ? matchLead(matchNow(g, g.table, hold), { on: true }) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
       fact: bankNow?.fact ?? tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
       // Head to head's place is its record through your mark, so it stands held too (lane 6 part 48).
-      place: you && (!hold || h2h) && (bank ? banksMoved : table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: race ? "this week" : `of ${g.players}` } : null,
+      // Head to head's place is its record's: none before any week is decided (lane 6 part 51: "4th of 4" by this week's picks).
+      place: you && (!hold || h2h) && (h2h ? decided(g.table) : bank ? banksMoved : table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: race ? "this week" : `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1679,7 +1680,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 </div>
               </div>
             ) : h2h && you ? (
-              <MatchHere g={g} held={hold} />
+              <MatchHere g={g} held={hold} seasonId={seasonOf(g.leagueId)} watching={event} />
             ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />
@@ -1830,10 +1831,13 @@ function CatsHere({ g, cats, league, episode }: { g: NonNullable<ReturnType<type
   );
 }
 
+/** Whether any head-to-head week is decided (a seat has a win, loss or tie): before, no place is said. */
+const decided = (table: { record?: { wins: number; losses: number; ties: number } | null }[]) => table.some((r) => !!r.record && r.record.wins + r.record.losses + r.record.ties > 0);
+
 /** A head to head season's card in the door (lane 6 part 47, S3): your place and record, then this week's matchup under its round
  *  ("The championship"), each side's points as it's played; out of the playoffs, who plays for it; the table by record, never the
  *  season's points (a Season league's door listed "Ann 531.1 · You 449.1" while Bo led the title game). */
-function MatchHere({ g, held = false }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; held?: boolean }) {
+function MatchHere({ g, held = false, seasonId = null, watching = null }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; held?: boolean; seasonId?: string | null; watching?: string | null }) {
   const m = matchNow(g, g.table, held);
   const me = g.table.find((r) => r.you);
   const mv = g.matchups;
@@ -1846,8 +1850,15 @@ function MatchHere({ g, held = false }: { g: NonNullable<ReturnType<typeof useSe
   const recordOf = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins} ${r.record.wins === 1 ? "win" : "wins"}, ${r.record.losses} ${r.record.losses === 1 ? "loss" : "losses"}${r.record.ties ? `, ${r.record.ties} tied` : ""}` : "");
   return (
     <div data-sport-card-match className="pointer-events-none relative">
+      {/* No place before any week is decided (lane 6 part 51: "1st of 4 · 0 wins, 0 losses"). */}
       <p className="mt-1 text-detail text-muted-foreground">
-        <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordOf(me)}
+        {decided(g.table) ? (
+          <>
+            <b className="text-foreground">{ordinalOf(me.place)}</b> of {g.players} · {recordOf(me)}
+          </>
+        ) : (
+          "No week decided yet"
+        )}
       </p>
       {m.match?.out ? (
         <p className="mt-3 text-body-small">
@@ -1857,6 +1868,9 @@ function MatchHere({ g, held = false }: { g: NonNullable<ReturnType<typeof useSe
       ) : them && round ? (
         <>
           <p className="mt-3 type-label text-muted-foreground">{round}</p>
+          {/* A head-to-head pick'em (lane 6 part 51): the week's games against this week's opponent, their pick on each (WeekHere), never
+              each side's record where the week's score goes ("You 0-0 · Sam 0-0"). A game with a team (a lineup's) draws the two sides. */}
+          <WeekHere seasonId={g.table.some((r) => r.team?.length) ? null : seasonId} leagueId={g.leagueId} watching={watching} against={{ id: them.playerId, name: them.name, userId: them.userId ?? null }} otherwise={<>
           <ol className="mt-1">
             {[
               { r: me, pts: m.live?.you ?? null },
@@ -1871,13 +1885,14 @@ function MatchHere({ g, held = false }: { g: NonNullable<ReturnType<typeof useSe
           </ol>
           {/* Held, the two sides by record, and when the week's points come (lane 6 part 48). */}
           {held && <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">Points show when your clock reaches the final.</p>}
+          </>} />
         </>
       ) : null}
       <p className="mt-3 type-label text-muted-foreground">The season</p>
       <ol className="mt-1">
         {g.table.map((r) => (
           <li key={r.playerId} className={`flex items-center gap-2.5 py-1 text-detail ${r.you ? "font-bold" : ""}`}>
-            <span className="type-num w-6 text-muted-foreground">{r.place}</span>
+            <span className="type-num w-6 text-muted-foreground">{decided(g.table) ? r.place : ""}</span>
             <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
             <span className="type-num tabular-nums">{rec(r)}</span>
           </li>

@@ -69,7 +69,7 @@ export interface GlanceMatch {
 /** A head to head season's glance in the head-to-head module's words (modules.ts leadWords, the shows' grammar): live "Ann · up 1.9"
  *  under the chip "Up 1.9"; between weeks "2nd · Ann next", the last result on the chip; "Out of the playoffs". A sport's last round is
  *  the championship (the matchup sheet's word), never "Final", which reads as a game's final. */
-export function matchLead(m: GlanceMatch): LeadWords {
+export function matchLead(m: GlanceMatch, o: { on?: boolean } = {}): LeadWords {
   const match = m.match ? { ...m.match, round: m.match.round === "Final" ? "The championship" : m.match.round } : null;
   const words = leadWords({
     lead: "head-to-head",
@@ -80,12 +80,64 @@ export function matchLead(m: GlanceMatch): LeadWords {
   });
   // While it's played: the chip keeps your place (the chip column asks one question down every row) and the words say the matchup and
   // its round, one line on every view ("The championship · up 1.9 on Ann"; the module's "Up 1.9" chip read "UP1.9" in the chip's caps).
+  // No week decided yet for anyone (the season's first week): no place to keep, so the chip is the race ("Up 1", "Level"), never
+  // "Tied 1st" or a place by points (lane 6 part 51: a head-to-head pick'em's chip said "4th" with everyone 0-0); with no race read
+  // here either, "–" and whom you play ("Playing Sam" while the week is on, `o.on`; else "Sam next").
+  const played = m.seats.some((s) => s.record && s.record.wins + s.record.losses + s.record.ties > 0);
+  if (!played && !m.live && match?.next && !match.round) {
+    const line = o.on ? `Playing ${match.next.split(" ")[0]}` : `${match.next.split(" ")[0]} next`;
+    return { ...words, chip: "–", line, fact: line };
+  }
   if (!match?.next || !m.live) return words;
   const d = Math.round((m.live.you - m.live.them) * 10) / 10;
   const who = match.next.split(" ")[0];
-  const how = d > 0 ? `up ${num(d)} on ${who}` : d < 0 ? `down ${num(-d)} to ${who}` : `level with ${who}`;
-  const line = match.round ? `${match.round} · ${how}` : how.charAt(0).toUpperCase() + how.slice(1);
-  return { ...words, line, fact: line };
+  const how = raceWords(m.live.you, m.live.them, who);
+  const line = match.round ? `${match.round} · ${how.charAt(0).toLowerCase()}${how.slice(1)}` : how;
+  return { ...words, line, fact: line, ...(played ? {} : { chip: d > 0 ? `Up ${num(d)}` : d < 0 ? `Down ${num(-d)}` : "Level" }) };
+}
+
+/** Your week against your opponent's as it's played, one grammar for points and picks (lane 6 parts 47 and 51): "Up 1.9 on Ann",
+ *  "Down 1 to Sam", "Level with Sam". */
+export function raceWords(you: number, them: number, who: string): string {
+  const d = Math.round((you - them) * 10) / 10;
+  return d > 0 ? `Up ${num(d)} on ${who}` : d < 0 ? `Down ${num(-d)} to ${who}` : `Level with ${who}`;
+}
+
+/** Head to head's week at your moment on the watch along (lane 6 part 51): the race against this week's opponent once anything of it
+ *  counts ("Down 2 to Sam", the chip "Down 2"), whom you're playing before ("Playing Sam", "–"); never a place by the week's points. */
+export function raceAt(you: number, them: number, who: string, counts: boolean): { line: string; chip: string; fact: string } {
+  if (!counts) return { line: `Playing ${who}`, chip: "–", fact: `Playing ${who}` };
+  const d = Math.round((you - them) * 10) / 10;
+  const line = raceWords(you, them, who);
+  return { line, chip: d > 0 ? `Up ${num(d)}` : d < 0 ? `Down ${num(-d)}` : "Level", fact: line };
+}
+
+/** Head to head's week once it's over at your moment (lane 6 part 51): the result against your opponent and the count it's read from
+ *  ("You beat Sam · 3 right to 2", "Sam beat you", "You and Sam tied"), the chip the result. */
+export function raceEnd(you: number, them: number, who: string): { line: string; chip: string; fact: string } {
+  const line = `${you > them ? `You beat ${who}` : you < them ? `${who} beat you` : `You and ${who} tied`} · ${num(you)} right to ${num(them)}`;
+  return { line, chip: you > them ? "Won" : you < them ? "Lost" : "Tied", fact: line };
+}
+
+/** Head to head on a week's picks (lane 6 part 51, the gallery's Head-to-head pick'em: every game picked each week, the most right
+ *  wins the week against one of the couch). Before the week begins, your picks stay the row's move and it names whom you play ("All 7
+ *  picked · against Sam"); a begun game held here, only how many wait (weekWords: the race would move when it's shown); once a pick
+ *  has settled, the race ("Up 1 on Sam", results.ts match.live: right picks so far, a seat each); begun with none settled, whom you're
+ *  playing. The chip keeps the place by record once anyone has one (matchLead). */
+function pickMatchWords(x: SportGlanceIn, m: GlanceMatch): SportGlance | null {
+  const w = weekWords(x);
+  const who = m.match?.next?.split(" ")[0] ?? null;
+  if (!w || !who || m.match?.out) return w;
+  const begun = x.games.some((g) => g.final || g.live);
+  if (begun && x.games.some((g) => (g.final || g.live) && x.held(g.id))) return w;
+  if (!begun) {
+    const line = `${w.line} · against ${who}`;
+    return { ...w, line, fact: line, watcher: line };
+  }
+  const lead = matchLead(m);
+  if (m.live) return { shape: "week", ...lead };
+  const line = `Playing ${who} · under way`;
+  return { shape: "week", ...lead, line, fact: line };
 }
 
 /** Head to head by points as the seat stands (lane 6 part 47): its view's matchup for the glance (results.ts, watch-yours.tsx).
@@ -649,7 +701,7 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (x.bank) return bankGlance(x, x.bank);
   const shape = shapeOf(x);
   if (shape === "call") return callWords(x);
-  if (shape === "week") return weekWords(x);
+  if (shape === "week") return x.match && !x.over ? pickMatchWords(x, x.match) : weekWords(x);
   // By place only. The seats are read through your mark (results.ts: the view at it), so a standing says nothing past it, and a row
   // says it as the page one tap down does (the main session, 2026-12-20: roto Ann "1st of 3 · 23 roto points", not "Score hidden"; a
   // mark only moves forward, unlike a week's holds that skip around). "Score hidden" only while a game you hold is on and nothing's

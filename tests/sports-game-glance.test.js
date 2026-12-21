@@ -376,6 +376,43 @@ test("head to head by points (lane 6 part 47): the matchup, never a points race;
   assert.doesNotMatch(sportGlance({ ...live, over: true }).line, /up 1\.9/);
 });
 
+// Lane 6 part 51: the gallery's Head-to-head pick'em (every game picked each week, the most right wins the week against one of the
+// couch): a week's picks with a matchup, never a points race ("4th · 1 point behind Jordan" with everyone 0-0).
+test("head to head on a week's picks: the picks before, the race once a pick settles, held the count, no place before a record", () => {
+  const seats0 = [["Alex", true], ["Sam", false], ["Riley", false], ["Jordan", false]].map(([name, you]) => ({ name, place: 1, you, record: { wins: 0, losses: 0, ties: 0 } }));
+  const match = (live, seats = seats0) => ({ match: { next: "Sam", round: null, out: false, bye: null, last: null }, live, result: null, seats });
+  const games = [G("a", { final: true }), G("b", { final: true }), G("c", { live: true }), G("d")];
+  const picks = [["a", "aa", "right"], ["b", "bh", "wrong"], ["c", "ca"], ["d", "dh"]];
+  // Before the week: your picks are the move, then whom you play.
+  const before = sportGlance(week([G("a"), G("b")], [["a", "aa"]], { match: match(null) }));
+  assert.equal(before.line, "1 of 2 picked · against Sam");
+  // A pick settled, nothing held: the race, and no place before anyone has a record (its chip the race).
+  const on = sportGlance(week(games, picks, { match: match({ you: 1, them: 1 }), seats: [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 4, you: true }] }));
+  assert.equal(on.line, "Level with Sam");
+  assert.equal(on.chip, "Level");
+  assert.doesNotMatch(on.line, /point|4th/);
+  assert.equal(sportGlance(week(games, picks, { match: match({ you: 2, them: 1 }) })).chip, "Up 1");
+  // A record: the chip keeps the place by it.
+  const rec = seats0.map((r) => ({ ...r, place: r.you ? 2 : 1, record: r.you ? { wins: 1, losses: 1, ties: 0 } : { wins: 2, losses: 0, ties: 0 } }));
+  assert.equal(sportGlance(week(games, picks, { match: match({ you: 0, them: 1 }, rec) })).chip, "2nd");
+  assert.equal(sportGlance(week(games, picks, { match: match({ you: 0, them: 1 }, rec) })).line, "Down 1 to Sam");
+  // Begun, none settled: whom you're playing.
+  assert.equal(sportGlance(week([G("c", { live: true }), G("d")], [["c", "ca"]], { match: match(null) })).line, "Playing Sam · under way");
+  // A begun game held here: only how many wait.
+  assert.equal(sportGlance(week(games, picks, { match: match({ you: 1, them: 1 }), held: (e) => e === "b" })).line, "1 result hidden");
+  // No week decided and no race read (the watch along's view): "–", never a place; whom you play.
+  const { matchLead } = jiti("../src/lib/sports/game-glance.ts");
+  assert.deepEqual([matchLead(match(null)).chip, matchLead(match(null)).line], ["–", "Sam next"]);
+  assert.equal(matchLead(match(null), { on: true }).fact, "Playing Sam");
+  // The watch along at your moment: the race, else whom you play; the week's end against your opponent.
+  const { raceAt, raceEnd } = jiti("../src/lib/sports/game-glance.ts");
+  assert.deepEqual(raceAt(0, 2, "Sam", true), { line: "Down 2 to Sam", chip: "Down 2", fact: "Down 2 to Sam" });
+  assert.deepEqual([raceAt(0, 0, "Sam", false).line, raceAt(0, 0, "Sam", false).chip], ["Playing Sam", "–"]);
+  assert.equal(raceAt(1, 1, "Sam", true).chip, "Level");
+  assert.deepEqual([raceEnd(3, 2, "Sam").line, raceEnd(3, 2, "Sam").chip], ["You beat Sam · 3 right to 2", "Won"]);
+  assert.equal(raceEnd(1, 4, "Sam").line, "Sam beat you · 1 right to 4");
+});
+
 test("head to head held (lane 6 part 48): the matchup and season through your mark stand, the week's points so far never show", () => {
   const { matchNow, matchLead } = jiti("../src/lib/sports/game-glance.ts");
   const table = [
