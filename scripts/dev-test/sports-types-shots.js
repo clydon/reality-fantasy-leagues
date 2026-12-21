@@ -3,6 +3,7 @@
 // redesign-map-world.js's football week (its world.json: alex's week Pick'em, the couch's Call its last week, final tonight, live and
 // to come, and with --season a Season league), real teams, players and logos through real-pictures.js:
 //   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
+//   home-due    Home's hero plate tapped while a sport's lineup is due: the sheet it opens
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)            players    the league's Players tab (its rows)
 //   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
@@ -126,6 +127,8 @@ async function lineupOf(p, key) {
 
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
+  // Home's hero plate tapped while a sport's lineup is due (lane 6 part 57): where one tap lands.
+  "home-due": { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("a").filter({ hasText: /(Set|Fix) your .* lineup/ }).first())) ? settle(p, 5000) : "none") },
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.

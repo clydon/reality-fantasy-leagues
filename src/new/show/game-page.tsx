@@ -325,7 +325,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
   // A set lineup still open, said as one plain line to change it (its words behind or early: not seen the results yet).
   // A sport's says which week it changes, never a question (lane 6 part 7, the main session: the page above is the held week's).
-  const changeWords = week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? (wg.lineup ? `Set ${epName(show.words, wg.lineup.episode, "short")}'s lineup` : "Change your lineup") : "Not watched it yet? Change your lineup") : "Change your lineup";
+  const changeWords = week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? (wg.lineup?.locked && wg.ahead ? `Change your ${epName(show.words, wg.ahead.episode, "short")} lineup` : wg.lineup ? `Set ${epName(show.words, wg.lineup.episode, "short")}'s lineup` : "Change your lineup") : "Not watched it yet? Change your lineup") : "Change your lineup";
   // BACKLOG 469's listed item (found again by the preseason's runs, 2026-12-12): optional add/drops open took the line's place, so a
   // set lineup opened only from the matchup. Both are said: the lineup's line first, the add/drops' under it.
   // Out of the championship, a lineup still open is still yours to change: its week counts in your points (BACKLOG 469 i, the user
@@ -352,7 +352,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // tag gone quiet, and says its own week where the plate above is another's ("Wk 13 · Who wins?" under Wk 12's matchup).
   const movePartOf = (quiet: boolean) =>
     week && lineupMove && !strip.due ? (
-      over || !wmove || !("tab" in wmove.go) || (!!wg.lineup && !lineupChangeable(wg.lineup)) ? plain(null) : plain(
+      over || !wmove || !("tab" in wmove.go) || (!!wg.lineup && !lineupChangeable(wg.lineup)) ? (
+        // The held week's locked, and a later one's open (rule 2, lane 6 part 57): its lineup, one line, always a way to it.
+        plain(sportLeague && wg.ahead && !over ? changeButton : null)
+      ) : plain(
         <button
           type="button"
           data-week-change

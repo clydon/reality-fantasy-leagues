@@ -4,13 +4,14 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { stampAirTimes } from "../air-times";
-import { stampCastProps } from "../cast-props";
+import { stampLineupDue } from "./lineup-stamp";
 import { lineupPush } from "@/lib/sports/game-push";
-import { dueNeeds, lineupNeeds, needKey, needName, toldIn, type LineupNeed } from "@/lib/sports/lineup-due";
+import { dueNeeds, lineupNeeds, needKey, toldIn, type LockedNeed } from "@/lib/sports/lineup-due";
+import { problemOf } from "@/lib/sports/lineup-words";
 import { weekName } from "./game-pushes";
 
 // A sports lineup's reminder (lane 6 part 56; the main session, 2026-12-21): only when it needs you (an empty starter's slot, a starter
-// on a bye, with no game or ruled out, no lineup at all: src/lib/sports/lineup-due.ts), never a weekly buzz for a lineup that's fine.
+// on a bye, with no game or ruled out, no lineup at all: src/lib/sports/lineup-due.js, the one rule Home and the game's page read too), never a weekly buzz for a lineup that's fine.
 // From the hourly sports job (matchup.ts refreshSportsEvents, after the picks' pushes), in the LEAD_MS before the first affected lock:
 // once a problem (the key names the problems told, `slineup:<league>:w<week>-<ids>:<lock ms>`, and a problem already in a key of the
 // seat's for that week isn't told again), never after its lock (the bell drops it then: notify-prefs.ts reminderHolds). db/reminders.js
@@ -43,16 +44,16 @@ export async function pushSportsLineups(opts: { now?: Date; only?: string[]; db?
   let told = 0;
   for (const r of rows) {
     try {
-      const state = r.state as LeagueState;
+      let state = r.state as LeagueState;
       // The week's games, each holding's and the byes (air-times.ts), each player's injury and last name (cast-props.ts), as a read has them.
       await stampAirTimes(db as typeof pool, state, r.league_id);
-      await stampCastProps(state);
+      state = await stampLineupDue(state);
       const { rows: members } = await db.query(
         `SELECT m.user_id, m.player_id FROM league_memberships m WHERE m.league_id = $1 AND m.player_id IS NOT NULL`,
         [r.league_id]
       );
       const { rows: keys } = await db.query(`SELECT user_id, key FROM notifications WHERE key LIKE $1`, [`slineup:${r.league_id}:%`]);
-      const due = new Map<string, { key: string; needs: LineupNeed[]; week: number }>();
+      const due = new Map<string, { key: string; needs: LockedNeed[]; week: number }>();
       for (const m of members) {
         if (leftOutOfBroadcasts(state, m.player_id)) continue;
         const read = lineupNeeds(state, m.player_id, at);
@@ -67,7 +68,7 @@ export async function pushSportsLineups(opts: { now?: Date; only?: string[]; db?
       const message = (reader: { userId: string; tz?: string | null }): PushMessage | null => {
         const d = due.get(reader.userId);
         if (!d) return null;
-        const problems = d.needs.map((n) => ({ kind: n.kind, slot: n.slot, code: n.code, name: n.castawayId ? needName(state, n.castawayId) : undefined }));
+        const problems = d.needs.map(problemOf);
         const words = lineupPush({ game: String(r.name ?? "Your game"), week: weekName(r.episode_term, d.week), problems, lock: new Date(d.needs[0].lock), lastLock: new Date(d.needs[d.needs.length - 1].lock), now, tz: reader.tz || "America/New_York" });
         return { ...words, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `slineup-${r.league_id}`, key: d.key, seasonId: r.season_id };
       };

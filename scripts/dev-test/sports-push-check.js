@@ -103,7 +103,7 @@ const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "
     const user = WORLD.games[KEYS[0]]?.users?.[who] ?? WORLD.people?.[who];
     const { api } = require("./browser");
     const { stampAirTimes } = jiti("../../src/lib/server/air-times.ts");
-    const { openWeek } = jiti("../../src/lib/sports/lineup-due.ts");
+    const { openWeek } = jiti("../../src/lib/sports/lineup-due.js");
     const S = jiti("../../src/lib/game/state-logic.js");
     const league = only[0];
     const { rows } = await pool.query(
@@ -115,7 +115,10 @@ const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "
     await stampAirTimes(pool, state, league);
     const ep = openWeek(state, now.getTime());
     if (!ep) throw new Error(`no week open at ${now.toISOString()}`);
-    const lineup = S.ActiveRosterLogic.lineupFor(state, ep.id, rows[0].player_id);
+    // Out of a full lineup, whatever it holds now (its starters, then their bench), so a second run leaves as many empty as it asks.
+    const now0 = S.ActiveRosterLogic.lineupFor(state, ep.id, rows[0].player_id);
+    const bench = state.castaways.filter((c) => (c.ownerIds ?? []).includes(rows[0].player_id) && !now0.includes(c.id)).map((c) => c.id);
+    const lineup = [...now0, ...bench].slice(0, S.ActiveRosterLogic.activeSlots(state));
     const me = await api({ user, pass: WORLD.password, headers: WORLD.headers ?? {} });
     const r = await me.call("PUT", `/api/leagues/${league}/episodes/${ep.id}/lineups/${rows[0].player_id}`, { castawayIds: lineup.slice(0, Math.max(0, lineup.length - Number(n || 1))) });
     console.log(`${who}'s Week ${ep.number} lineup without ${n || 1}: ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 160)}`}`);

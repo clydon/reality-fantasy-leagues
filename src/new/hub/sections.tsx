@@ -33,6 +33,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { NoSignal } from "../show/getting-ready";
 import { gameDoor, toTheMove } from "../sports/sheets";
+import { lineupDueLine } from "@/lib/sports/lineup-words";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
@@ -277,6 +278,8 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     plate = {
       tag: draft
         ? "Draft"
+        : move.needs?.length // (its title says the week)
+          ? MOVE_TAG.lineup
         : moveEp != null && !game && up && moveEp !== up.number && lockAt != null
           ? new Date(lockAt).toLocaleDateString("en-US", { weekday: "short" })
           : moveEp != null && !game
@@ -289,6 +292,9 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
           ? `${move.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"} · ${move.leagueName}`
           : move.kind === "draftTurn"
             ? move.leagueName
+            : move.needs?.length
+              ? // A sport's lineup says why and its lock, as its game's page does (lineup-words.ts), the head's time or not: that's a start.
+                `${move.leagueName} · ${lineupDueLine(move.needs, (ms) => new Date(ms).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }))}`
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
               [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),

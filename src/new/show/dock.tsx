@@ -47,6 +47,9 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const one = only ? ((show.play ?? []).find((g) => g.leagueId === leagueId) ?? null) : null;
   // A sport's week as the sheet's only move: titled by it ("Week 2 lineup": round e3n).
   const sportOne = sheetTabs(show.play ?? []).length === 1 ? ((show.play ?? []).find((g) => g.lineup?.games) ?? null) : null;
+  // A sport's own week locked while a later one is open (behind; rule 2, lane 6 part 57): the sheet is that week's lineup, straight.
+  const asked1 = one ?? sportOne ?? (show.play ?? []).find((g) => g.leagueId === leagueId) ?? null;
+  const next = show.header?.show.kind === "sport" && tab === "lineup" && asked1?.lineup?.locked && asked1.ahead && !asked1.over ? asked1 : null;
   const closeRef = useRef<(() => void) | null>(null);
   // Opened from the address (`?moves=<tab>&game=<leagueId>`): the hub's next thing goes straight to its move, one tap (the design
   // round's step 7). Once the games are read, then the address drops it, so back and a reload don't open it again.
@@ -113,6 +116,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
         : up
           ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
+  if (next) return <AheadSheet show={show} seasonId={seasonId} game={next} open={open} onClose={closeMoves} />;
   return (
     // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
     // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
@@ -173,18 +177,12 @@ export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonI
 export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const a = game.ahead!;
   const [open, setOpen] = useState(false);
-  const closeRef = useRef<(() => void) | null>(null);
-  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, open);
-  const g = data.data?.games[0] ?? null;
   const ep = epName(show.words, a.episode, "short");
   const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
   // A pool's pick the same way (E3's pool, the user 2026-12-09): no pick is a miss, which costs a life where there are lives.
   const isPick = !game.lineup && !!game.pick;
   const lives = !!game.twists?.pool?.livesOf;
   const state = isPick ? (a.has ? "your pick is in" : lives ? "no pick yet: a miss costs a life" : "no pick yet: it counts as a miss") : a.has ? "your lineup carries over" : "nothing set: it scores nothing";
-  const note = isPick
-    ? <>Who&rsquo;s still in as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If your pick has gone home since, your first backup still in stands instead.</>
-    : <>Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.</>;
   return (
     <>
       <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
@@ -198,17 +196,38 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
           {isPick ? "Pick" : "Set"} {ep}
         </button>
       </div>
-      <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+      <AheadSheet show={show} seasonId={seasonId} game={game} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** That lineup (or pick) in its sheet: AheadRow's button, and for a sport the moves sheet itself. A sport's says no word about spoilers:
+ *  nobody goes home there, so it's the week's lineup as it stands (game-view.ts `aheadBlind`). */
+function AheadSheet({ show, seasonId, game, open, onClose }: { show: ShowData; seasonId: string; game: GameView; open: boolean; onClose: () => void }) {
+  const a = game.ahead!;
+  const closeRef = useRef<(() => void) | null>(null);
+  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, open);
+  const g = data.data?.games[0] ?? null;
+  const ep = epName(show.words, a.episode, "short");
+  const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
+  const isPick = !game.lineup && !!game.pick;
+  const sport = show.header?.show.kind === "sport";
+  const note = isPick
+    ? <>Who&rsquo;s still in as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If your pick has gone home since, your first backup still in stands instead.</>
+    : <>Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.</>;
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : onClose())} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+      {!sport && (
         <p data-ahead-blind-note className="mt-1 text-detail leading-snug text-muted-foreground">
           {note}
         </p>
-        {g && (g.lineup || g.pick?.blind) ? (
-          <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
-        ) : (
-          <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
-        )}
-      </Sheet>
-    </>
+      )}
+      {g && (g.lineup || g.pick?.blind) ? (
+        <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={onClose} />
+      ) : (
+        <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
+      )}
+    </Sheet>
   );
 }
 

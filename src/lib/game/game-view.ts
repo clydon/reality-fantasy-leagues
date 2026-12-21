@@ -15,6 +15,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { lineupNeeds, sportLineup, type LineupNeed } from "../sports/lineup-due";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
@@ -421,6 +422,9 @@ export interface GameView extends GameRefIn {
   /** Lane 6 part 6: the week a sport's projections (each CastFace's `projected`) are for, so a matchup shows them only on it. */
   projFor?: number | null;
   lineup: LineupMove | null;
+  /** A sport's season lineup only: what the week still open needs of you, by the one rule Home and the reminder read
+   *  (sports/lineup-due.js), wherever your mark is (rule 2); null when it's fine, or for any other game. Never a result. */
+  lineupDue: { episode: number; needs: LineupNeed[] } | null;
   /** A seat behind in a game played together whose own week has locked while a later episode's lineup is still open (E3, BACKLOG 448:
    *  "Ep 6 · Locked" hid the Ep 8 move): that episode, when it locks, and whether any lineup stands for it. Spoiler-safe: never who's in
    *  it or who's still in (opening it is the seat's choice: GET .../games?only=&ahead=1). */
@@ -588,13 +592,15 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const pick0 = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
   // A pool's pick open ahead of the week the seat is on, the same way (E3's pool, the user 2026-12-09).
   const ahead0 =
-    lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full)
+    lineup && lineup.locked && (sportLineup(full) || !StateLogic.GhostLogic.ownPace(full))
       ? aheadOf(full, me, lineup.episode, now)
       : !lineup && pick0 && !pick0.open && !StateLogic.GhostLogic.ownPace(full)
         ? aheadPickOf(full, me, pick0.episode, now)
         : null;
   // Set without spoilers: that lineup, on the team as this seat has seen it, in place of the locked week's (asked for by the seat).
-  const blind = ahead0 && own?.aheadBlind && lineup ? blindLineupOf(view, full, me, now) : null;
+  // A sport's is the open week's lineup as it stands (rule 2): nobody goes home there, so who's on your team gives nothing away.
+  const blind = ahead0 && own?.aheadBlind && lineup ? (sportLineup(full) ? lineupOf(full, me, now) : blindLineupOf(view, full, me, now)) : null;
+  const due0 = seat && !drafting ? lineupNeeds(full, me, now ?? Date.now()) : null;
   const ahead = ahead0;
   // Or that pick, from who the seat has seen still in.
   const pick = ahead0 && own?.aheadBlind && !lineup ? (blindPickOf(view, full, me, now) ?? pick0) : pick0;
@@ -692,6 +698,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
       return l && last != null && l.episode <= last && seen !== null && seen >= last ? { ...l, locked: true } : l;
     })(),
     ahead,
+    lineupDue: due0?.needs.length && !over0 ? { episode: due0.episode, needs: due0.needs } : null,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,
     call: calls?.move ?? null,

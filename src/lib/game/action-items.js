@@ -6,6 +6,8 @@
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { pickAskOf } = require("./move-words.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const LineupDue = require("../sports/lineup-due.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -26,7 +28,7 @@ function actionItems(state, playerId, seenThrough, opts = {}) {
   // An archived game (docs/PLAN-new-design.md step 10 part 2b) stands still: nothing's due in it.
   if (state.settings && state.settings.archivedAt) return [];
   const due = opts.commissioner ? resultsDueEpisode(state, opts.now) : null;
-  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough)].map((it) => ({
+  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough, opts.now)].map((it) => ({
     ...it,
     who: it.kind === "results" ? "commish" : "you",
     deadline: it.deadline ?? null,
@@ -189,7 +191,7 @@ function resultsItem(state, ep) {
 }
 
 // A player's own to-dos.
-function playerItems(state, playerId, seenThrough) {
+function playerItems(state, playerId, seenThrough, now) {
   // A late joiner (StateLogic.GhostLogic): first, choose where to start. While catching up, these
   // checks would read the league's real latest episode, which is ahead of them (an alert about it
   // would be a spoiler) -- so they're run on the league as THEY see it, ending at their own week
@@ -197,12 +199,39 @@ function playerItems(state, playerId, seenThrough) {
   // (`seenThrough`, from the membership -- the reminder job has none) there's nothing to say.
   const G = StateLogic.GhostLogic;
   if (G.needsStart(state, playerId)) return [{ kind: "lateJoin", text: "Choose where to start", href: "/late-join" }];
+  // A sport's season lineup is due by the live state, wherever this seat is (rule 2: it locks at the real starts for everyone), by the
+  // reminder's own rule (lineup-due.js): never "All set" while the open week needs them.
+  const sport = LineupDue.sportLineup(state) ? sportLineupItems(state, playerId, now) : null;
+  const withSport = (items) => (sport ? [...items.filter((it) => it.kind !== "lineup"), ...sport] : items);
   if (G.isCatchingUp(state, playerId)) {
-    if (!Number.isInteger(seenThrough)) return [];
+    if (!Number.isInteger(seenThrough)) return sport ?? [];
     const view = G.viewFor(state, playerId, seenThrough);
-    return liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick");
+    return withSport(liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick"));
   }
-  return [...liveItems(state, playerId), ...waiverItems(state, playerId, seenThrough)];
+  return [...withSport(liveItems(state, playerId)), ...waiverItems(state, playerId, seenThrough)];
+}
+
+// What a sport's season lineup needs of this player on its open week (lineup-due.js), as one move: `needs` for the words
+// (sports/lineup-words.ts), its deadline the first of their locks. The state needs its week's games and its people's injuries stamped
+// (server/sports/lineup-stamp.ts).
+function sportLineupItems(state, playerId, now) {
+  const read = LineupDue.lineupNeeds(state, playerId, now || Date.now());
+  if (!read || !read.needs.length) return [];
+  const { needs, episode } = read;
+  const unset = needs[0].kind === "unset";
+  const empty = unset ? StateLogic.ActiveRosterLogic.activeSlots(state) : needs.filter((n) => n.kind === "empty").length;
+  const why = unset || empty === needs.length ? `${empty} empty slot${empty === 1 ? "" : "s"}` : `${needs.length} to fix`;
+  const lock = LineupDue.firstLock(needs);
+  return [
+    {
+      kind: "lineup",
+      text: `${empty ? "Set" : "Fix"} your episode ${episode} lineup (${why})`,
+      href: "/lineup",
+      episode,
+      deadline: lock === null ? null : new Date(lock).toISOString(),
+      needs,
+    },
+  ];
 }
 
 // Waivers (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md): only someone you can replace, the one

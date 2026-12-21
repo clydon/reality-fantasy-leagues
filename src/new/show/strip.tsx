@@ -168,6 +168,13 @@ export function stripState(show: ShowData): StripState | null {
   // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
   // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
   const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  // A sport's lineup that needs you, whatever week your mark is on (rule 2; lane 6 part 57): Home's own words and rule.
+  const needs = show.moves.find((m) => m.kind === "lineup" && !!m.needs?.length);
+  if (needs) {
+    const c = moveCard(needs, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names);
+    const more = open.filter((m) => m !== needs).length;
+    return { tone: "due", tag: "Lineup", title: `${c.title}${more ? ` · ${more} more` : ""}`, line: c.line, open: { tab: "lineup", leagueId: needs.leagueId } };
+  }
   // Behind in a game played together, your week locked and a later lineup still open (E3, BACKLOG 448): its deadline, to the game page
   // (its row asks before showing who's still in). Never straight to the lineup: that would give away who went home.
   const ahead = (show.play ?? []).find((g) => g.ahead && !g.over);

@@ -7,6 +7,7 @@ import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
 import type { DraftSoon } from "@/lib/game/draft-soon";
+import type { LineupNeed } from "@/lib/sports/lineup-due";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
@@ -233,6 +234,8 @@ export interface Move {
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;
+  /** A sport's lineup: what it needs (lib/sports/lineup-due.js), said by lib/sports/lineup-words.ts. */
+  needs?: LineupNeed[];
   /** "draftStart" (whoever runs the game's: action-items.js runnerItems): the draft's kind, for which room it opens. */
   draft?: string | null;
   /** "draftStart": its time is set after the game's first episode (`episode`) airs. */

@@ -1,4 +1,5 @@
 import { ordinal } from "../game/modules";
+import { problemsShort, type LineupProblem } from "./lineup-words";
 
 // The push and the bell's line when a sports game of picks is over (lane 6 of the game-type plan, BACKLOG 590 (a); the table in
 // docs/design-round/l6-glance-spec.md): one at a Call it's final, one at a week's last final, never one a score or a game of a slate.
@@ -160,45 +161,22 @@ export function callDuePush(x: { ask: string; game: string; picked: string[]; lo
   return { title: `${ask} ${x.game}?`, body: [x.picked.length ? `${names(x.picked)} picked` : null, `locks ${lockWords(x.lock, x.now, x.tz)}`].filter(Boolean).join(" · ") };
 }
 
-// ---------- a lineup that needs you (lane 6 part 56: lineup-due.ts says when) ----------
-
-/** One problem in a lineup, named: a starter by surname (`name`), a slot by its label. */
-export interface LineupProblem {
-  kind: "unset" | "empty" | "bye" | "idle" | "out";
-  name?: string;
-  slot?: string | null;
-  code?: string;
-}
+// ---------- a lineup that needs you (lane 6 part 56: lineup-due.js says when, lineup-words.ts the short list) ----------
 
 const problemTitle = (p: LineupProblem): string =>
   p.kind === "unset"
     ? "Your lineup is empty"
     : p.kind === "empty"
-    ? p.slot ? `Your ${p.slot} spot is empty` : "A starting spot is empty"
+    ? p.slot ? `Your ${p.slot} slot is empty` : "A starting slot is empty"
     : p.kind === "bye"
     ? `${p.name} is on a bye`
     : p.kind === "idle"
     ? `${p.name} has no game`
     : `${p.name} is ${p.code === "SUSP" ? "suspended" : "out"}`;
 
-const problemShort = (p: LineupProblem): string =>
-  p.kind === "bye" ? `${p.name} on a bye` : p.kind === "idle" ? `${p.name} no game` : `${p.name} ${p.code === "SUSP" ? "suspended" : "out"}`;
-
-/** The several problems listed short, empty slots of one label counted together ("2 RB spots empty", "2 spots empty"), starters by name. */
-function problemsShort(problems: LineupProblem[]): string[] {
-  const empties = new Map<string, number>();
-  const out: string[] = [];
-  for (const p of problems) {
-    if (p.kind !== "empty") out.push(problemShort(p));
-    else empties.set(p.slot ?? "", (empties.get(p.slot ?? "") ?? 0) + 1);
-  }
-  for (const [slot, n] of empties) out.push(n === 1 ? `${slot ? `${slot} spot` : "a spot"} empty` : `${n} ${slot ? `${slot} ` : ""}spots empty`);
-  return out;
-}
-
 /**
  * A lineup that needs you, before its lock: "Kelce is on a bye · locks 1:00 PM" over "Couch Cup lineup · Week 12"; several, "3 lineup
- * spots need you · first locks 1:00 PM" over "Couch Cup lineup · Week 12: Kelce on a bye, Hill out, RB spot empty". The fact and its lock
+ * slots need you · first locks 1:00 PM" over "Couch Cup lineup · Week 12: Kelce on a bye, Hill out, 1 empty RB slot". The fact and its lock
  * first (a pick left's way), where it is under it. Never a score or a result: a holder on a delay gets the same words.
  */
 export function lineupPush(x: { game: string; week: string; problems: LineupProblem[]; lock: Date; lastLock?: Date; now: Date; tz?: string }): PushLine {
@@ -210,7 +188,7 @@ export function lineupPush(x: { game: string; week: string; problems: LineupProb
   const more = short.length - listed.length;
   // "first locks" only where they lock at different times (a pick left's way).
   const first = x.lastLock && x.lastLock.getTime() !== x.lock.getTime() ? "first locks" : "locks";
-  return { title: `${x.problems.length} lineup spots need you · ${first} ${when}`, body: `${where}: ${listed.join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
+  return { title: `${x.problems.length} lineup slots need you · ${first} ${when}`, body: `${where}: ${listed.join(", ")}${more > 0 ? ` and ${more} more` : ""}` };
 }
 
 // ---------- a season-long game's week (lane 6 part 15, S3 and S4: docs/design-round/l6-p15-week-push-shape.md) ----------

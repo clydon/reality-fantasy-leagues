@@ -1,4 +1,4 @@
-// A sports lineup's reminder (lane 6 part 56; the main session, 2026-12-21): only when the lineup needs you (src/lib/sports/lineup-due.ts),
+// A sports lineup's reminder (lane 6 part 56; the main session, 2026-12-21): only when the lineup needs you (src/lib/sports/lineup-due.js),
 // once a problem, in the hour or so before its lock (src/lib/server/sports/lineup-pushes.ts), in game-push.ts lineupPush's words. Pure:
 // no database. Run: node --test tests/sports-lineup-remind.test.js
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the tests */
@@ -8,7 +8,9 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const S = require("../src/lib/game/state-logic.js");
 const { defaultsFor, specContextOf, sportOf } = jiti("../src/lib/sports/index.ts");
-const { lineupNeeds, dueNeeds, needName, needKey, toldIn } = jiti("../src/lib/sports/lineup-due.ts");
+const { lineupNeeds, dueNeeds, needKey, toldIn } = require("../src/lib/sports/lineup-due.js");
+const { needName, lineupDueTitle, lineupDueLine } = jiti("../src/lib/sports/lineup-words.ts");
+const { actionItems } = require("../src/lib/game/action-items.js");
 const { lineupPush } = jiti("../src/lib/sports/game-push.ts");
 
 const H = 3_600_000;
@@ -95,7 +97,7 @@ test("a bye: a starter whose team has no game this week", () => {
   assert.deepEqual(kinds(r), ["bye"]);
   assert.equal(r.needs[0].castawayId, kelce);
   assert.equal(r.needs[0].lock, SUN1);
-  assert.equal(needName(s, kelce), "Kelce");
+  assert.equal(needName(r.needs[0]), "Kelce");
 });
 
 test("ruled out: a starter the roster lists out (or on IR, suspended), told by his own game's start; questionable still plays", () => {
@@ -117,7 +119,8 @@ test("after the lock: a starter whose game has begun isn't told; a week past its
   s.castInjuries = { [hurts]: { code: "O", status: "Out", date: null } };
   assert.equal(lineupNeeds(s, "ann", SUN1 - H).needs[0].lock, SUN1);
   assert.deepEqual(lineupNeeds(s, "ann", SUN1 + H).needs, [], "Hurts's game is on: he can't move");
-  assert.equal(lineupNeeds(s, "ann", SUN4 + H), null, "the week locked at its last game, and Week 2 has no games stamped yet: nothing open");
+  const next = lineupNeeds(s, "ann", SUN4 + H);
+  assert.equal(next.episode, 2, "the week locked at its last game: Week 2, its games not listed yet");
   s.castInjuries = { [allen]: { code: "O", status: "Out", date: null } };
   // Due only within the lead, and never once its lock has passed.
   const needs = lineupNeeds(s, "ann", SUN1 - H).needs;
@@ -153,15 +156,15 @@ test("the words: the fact and its lock, then where; several counted, never a sco
   assert.equal(lineupPush({ ...at, problems: [{ kind: "idle", name: "Kelce" }] }).title, "Kelce has no game · locks 1:00 PM");
   assert.equal(lineupPush({ ...at, problems: [{ kind: "out", name: "Allen", code: "IR" }] }).title, "Allen is out · locks 1:00 PM");
   assert.equal(lineupPush({ ...at, problems: [{ kind: "out", name: "Allen", code: "SUSP" }] }).title, "Allen is suspended · locks 1:00 PM");
-  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: "RB" }] }).title, "Your RB spot is empty · locks 1:00 PM");
-  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: null }] }).title, "A starting spot is empty · locks 1:00 PM");
+  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: "RB" }] }).title, "Your RB slot is empty · locks 1:00 PM");
+  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: null }] }).title, "A starting slot is empty · locks 1:00 PM");
   assert.equal(lineupPush({ ...at, problems: [{ kind: "unset" }] }).title, "Your lineup is empty · locks 1:00 PM");
   assert.deepEqual(lineupPush({ ...at, lastLock: new Date(SUN4), problems: [{ kind: "bye", name: "Kelce" }, { kind: "out", name: "Hill", code: "O" }, { kind: "empty", slot: "RB" }] }), {
-    title: "3 lineup spots need you · first locks 1:00 PM",
-    body: "Couch Cup lineup · Week 14: Kelce on a bye, Hill out, RB spot empty",
+    title: "3 lineup slots need you · first locks 1:00 PM",
+    body: "Couch Cup lineup · Week 14: Kelce on a bye, Hill out, 1 empty RB slot",
   });
   // Empties of one label counted together; one lock for all says "locks".
-  assert.deepEqual(lineupPush({ ...at, lastLock: new Date(SUN1), problems: [{ kind: "empty", slot: null }, { kind: "empty", slot: null }] }), { title: "2 lineup spots need you · locks 1:00 PM", body: "Couch Cup lineup · Week 14: 2 spots empty" });
-  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: "RB" }, { kind: "empty", slot: "RB" }, { kind: "bye", name: "Kelce" }] }).body, "Couch Cup lineup · Week 14: Kelce on a bye, 2 RB spots empty");
+  assert.deepEqual(lineupPush({ ...at, lastLock: new Date(SUN1), problems: [{ kind: "empty", slot: null }, { kind: "empty", slot: null }] }), { title: "2 lineup slots need you · locks 1:00 PM", body: "Couch Cup lineup · Week 14: 2 empty slots" });
+  assert.equal(lineupPush({ ...at, problems: [{ kind: "empty", slot: "RB" }, { kind: "empty", slot: "RB" }, { kind: "bye", name: "Kelce" }] }).body, "Couch Cup lineup · Week 14: Kelce on a bye, 2 empty RB slots");
   assert.equal(lineupPush({ ...at, now: new Date(THU - H), problems: [{ kind: "bye", name: "Kelce" }] }).title, "Kelce is on a bye · locks Sun 1:00 PM");
 });

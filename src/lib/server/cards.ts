@@ -23,6 +23,7 @@ import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
 import { sportCard, type SportCard } from "./sports/results";
+import { stampLineupDue } from "./sports/lineup-stamp";
 import { partOf } from "./sports/score";
 import { stampedLeague } from "./league-read";
 import { gamesCard, lateOf, liveAt, markOver, standingHere, type GameHere, type GamesPart } from "./season-games";
@@ -88,7 +89,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // athlete's line led by the place that scored ("Won · 21 BIR").
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
-export const CARDS_FORMAT = 20;
+// 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
+export const CARDS_FORMAT = 21;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -1035,7 +1037,7 @@ export async function homeList(
   o: CardOf
 ): Promise<{ list: HomeList; view: string | null; mark: number; nextAt: number | null; final: boolean; kept: boolean; readsLive: boolean }> {
   const s0 = copyState(state);
-  const s1 = copyState(state);
+  let s1 = copyState(state);
   // Air times that can't be stamped: dueMoves leaves the moves out (its catch, below), the runner's moves go on without them (the home's
   // own `.catch(() => {})`).
   const unstamped = await stampAirTimes(pool, s1, leagueId).then(
@@ -1071,6 +1073,7 @@ export async function homeList(
     const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
+      s1 = await stampLineupDue(s1); // as dueMoves (sports/lineup-due.js)
       moves = actionItems(s1, player, seen, { commissioner: false });
       if (runs) {
         try {

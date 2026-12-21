@@ -1,5 +1,6 @@
 // Types for action-items.js (plain CommonJS so db/reminders.js can require it under bare node).
 import type { Episode, LeagueState } from "./types";
+import type { LineupNeed } from "../sports/lineup-due";
 
 export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "results" | "pickup" | "squares";
 
@@ -26,6 +27,8 @@ export interface ActionItem {
   /** "invite" only (from /api/me/actions, not actionItems): which invite, and who sent it. */
   inviteId?: string;
   invitedBy?: string | null;
+  /** "lineup" in a sport's season only: what it needs (sports/lineup-due.js), for the words (sports/lineup-words.ts). */
+  needs?: LineupNeed[];
   /** "draftStart" only (runnerItems): the draft's kind, for which room it opens. */
   draft?: DraftKindOf | null;
   /** "draftStart" only: its time is set at or after the game's first episode airs (that's `episode`): move it, or start it now. */

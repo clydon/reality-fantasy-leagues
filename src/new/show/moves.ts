@@ -1,13 +1,14 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
 import { surname } from "@/lib/sports/matchup-game";
 import { chipLines } from "@/lib/sports/game-glance";
+import { lineupDueLine, lineupDueTitle, lineupDueWhy } from "@/lib/sports/lineup-words";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -61,6 +62,9 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   }
   switch (m.kind) {
     case "lineup":
+      // A sport's says its week and what it needs, as its game's page does (your-move.ts), whichever screen it's on.
+      if (m.needs?.length && m.episode != null)
+        return { key, title: lineupDueTitle(m.needs, epAt(m.episode)), line: `${lineupDueLine(m.needs, lockTime)}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
       return { key, title: "Set your lineup", line: `${plural(slotsOf(m), "open slot")}${when ? ` · locks ${when}` : paced ? " · until you start watching" : ""}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
     case "pick":
       // What the game asks (l4-shape.md A1: action-items.js's pickAsk), then when it locks: "Pick who stays · locks Wed 8:00 PM".
@@ -228,7 +232,7 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
 /** The dock's one line: "1 open slot · no pick · 2 calls". */
 export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
-    if (m.kind === "lineup") return plural(slotsOf(m), "open slot");
+    if (m.kind === "lineup") return m.needs?.length ? lineupDueWhy(m.needs) : plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";

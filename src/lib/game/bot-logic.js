@@ -23,6 +23,7 @@ const StateLogic = require("./state-logic.js");
 const Formats = require("./formats/index.js");
 const Spec = require("./game-spec/index.js");
 const { copyState } = require("./copy-state.js");
+const { ruledOut } = require("../sports/ruled-out.js");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const {
@@ -311,11 +312,6 @@ function lineups(state) {
 // reserve or an injured list, a suspension: state.castInjuries), or with no game in the episode (their team on a bye or idle that
 // day: ep.byeTeams; on a lineup locking at each game, none of theirs listed: ep.holdingGames). Questionable, doubtful and day to day
 // still play, as most managers start them.
-const SITS = new Set(["O", "IR", "SUSP", "PUP"]);
-/** Whether a roster's injury code rules a player out of a game (the lineup's reminder reads the same: lineup-due.ts). */
-function ruledOut(code) {
-  return typeof code === "string" && (SITS.has(code) || /^IL\d+$/.test(code));
-}
 function sitsOut(state, ep, id) {
   const hurt = state.castInjuries && state.castInjuries[id];
   if (hurt && ruledOut(hurt.code)) return true;
