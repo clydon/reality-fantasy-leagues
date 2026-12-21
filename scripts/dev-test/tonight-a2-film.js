@@ -46,9 +46,10 @@ const PROBE = () => {
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
 };
 
+// The motion recorder (watch) only for a clip: it stalls an animation a tap starts, so a still's opened list would sit at its first frame.
 async function phone({ video, motion }) {
   const asked = Date.now();
-  const b = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: W, height: H, motion, watch: true, keep: true, ...(video ? { video } : {}) });
+  const b = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: W, height: H, motion, watch: !!video, keep: true, ...(video ? { video } : {}) });
   // The video starts with the page: its first document's time origin, read before the page's clock is moved to the stage's.
   const origin = await b.page.evaluate(() => performance.timeOrigin).catch(() => 0);
   b.origin = origin > asked - 60_000 && origin <= Date.now() ? origin : asked;
@@ -166,14 +167,14 @@ async function stills() {
     await lookAt(page, "[data-recap-pager]", 150, false);
     await page.waitForTimeout(500);
     await card.locator("button[aria-expanded]").click();
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1800);
     await lookAt(page, "[data-recap-pager]", 30, false);
     await page.waitForTimeout(400);
     await shot("box");
   }
   if (await page.locator("[data-a2-trivia] button[aria-expanded]").count()) {
     await page.locator("[data-a2-trivia] button[aria-expanded]").click();
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(1800);
     await lookAt(page, "[data-a2-trivia]", 60, false);
     await page.waitForTimeout(400);
     await shot("trivia");

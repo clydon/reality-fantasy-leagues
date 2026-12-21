@@ -92,12 +92,14 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   for (const g of show.play ?? []) for (const c of g.cast ?? []) if (c.tribe) tribes.set(c.tribe.name, c.tribe.colour);
   for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
   let cast = castOf(show.play, extra.stats ?? null, tribes);
-  // A watcher's cast is the stats read's, whose groups can lag a merge (the check: Casey's roster split Toka and Savu under a merged
-  // recap): when the latest person out was on a group none of those still in are on, it's the group everyone left is on now.
-  if (!show.play?.some((g) => g.cast?.length)) {
-    const latest = [...eps].filter((e) => e.status === "seen" && e.out?.some((o) => o.tribe)).sort((a, b) => b.number - a.number)[0];
-    const merged = latest?.out?.find((o) => o.tribe)?.tribe;
-    if (merged && !cast.some((c) => !c.left && c.tribe?.name === merged.name)) cast = cast.map((c) => (c.left ? c : { ...c, tribe: { name: merged.name, colour: merged.colour ?? "#6b778f" } }));
+  // A watcher's reads carry the starting tribes after a merge (the check: Casey's roster split Toka and Savu under a merged recap,
+  // where a player's showed one wall): once the season's own turn to one group ("Merged", the stats read's turns) is at or before
+  // your mark, everyone still in is on it, by the merged tribe's name and colour where any read carries them.
+  const merge = extra.book?.turns?.find((t) => /merg/i.test(t.label) && t.from <= (n ?? 0));
+  if (merge) {
+    const named = [...tribes].find(([k]) => /merg/i.test(k));
+    const group = { name: named?.[0] ?? merge.label, colour: named?.[1] ?? "#6b778f" };
+    cast = cast.map((c) => (c.left ? c : { ...c, tribe: group }));
   }
   const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));

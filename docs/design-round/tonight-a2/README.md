@@ -56,6 +56,39 @@ mask, no bounce), played only on news since your last look; reduced motion is a 
 Never: a loop, a bounce, confetti, anything past your mark, or a control waiting on motion (everything is in place and tappable from
 the first frame: the boxes start at 35% opacity, never invisible).
 
+## The check, and its one batch
+
+Once each, on every situation's frames (`check/`: premiere, pre, after, after as the watcher, complete, The Traitors, Below Deck):
+
+- **Impeccable critique** (`critique.md`): 24 of 36 (error recovery n/a). P0: Box score and last week's answers opened to empty panels.
+  P1: Danny Kilby named two ways in one card; a watcher's places and tribes differing from a player's; the Earlier cue cut to "ier".
+- **PFD evaluate** (`pfd-eval.md`): 65 of 100. R1 met everywhere; R5 failed where the recap's headline peeked into the first view and
+  said the night's departure a second time; R4 strained by the app's own strip lines.
+- **Cold read** (`cold-read.md`): the strip's faces read as the box's under them; game words in the due strip ("Pool Party: pick who
+  stays", "waivers"); empty drill-downs; numbers without units; facts differing across screens.
+
+The batch: the opened lists start their rows at 35%, never invisible (the stills had caught them at their first frame); one name a
+person, by how the season's words use each name alone; a watcher's roster after a merge is the merged group; standout moments whole;
+the strip's edge pills a 44 px tap area and no Earlier cue; trivia's bars by rate; the Games tab's ties by total, "Finished 2nd", its
+place at the row's size, and Tonight's own words for where you are in place of the app's progress row; the first view ends before Last
+time (the art taking the room). Then one confirming run of every situation (the story's clips and stills).
+
+## Left open, and noticed (for the main session)
+
+- **The app's own parts on these frames, unchanged here:** the due strip's game words ("Pool Party: pick who stays", "You run Couch Cup
+  · +1 more · Waivers close Wed 6:29 PM"), the red tab badge (against "red only for leaving"), the app's progress row's bare countdown
+  ("3:01:13", kept off A 2.0's Games tab), and on Below Deck the app's progress row saying "You finished it" with Ep 6 to come.
+- **A shared vote's places differ by read:** a player's read has Kilby 11th and Kristin 12th, a watcher's the other way (noted in the
+  Impeccable-only pass too). A 2.0 now names the two in the episode's own order everywhere, but the places come from the reads.
+- **Names drift by mark:** the name a person goes by is read from the write-ups up to your mark, so before Episode 8 Kilby is "Danny".
+  A name field on the cast (the show's own "goes by") would settle it for every screen.
+- **Three or more out in one episode** is built (a count over their faces) but no real season here has one accepted: The Traitors 5's
+  Ep 12 ("Kriste, Katie and Victor were banished") isn't in its accepted results, and its research accepted four exits twice (the copy
+  keeps the first).
+- **Research headlines' case varies** by show ("Rob Quit, Patt Was Blindsided" against "Joe was banished, Ben was murdered").
+- **A watcher's Games tab** says "You're not in a game on this show yet" and offers Start a game; the couch's games to join aren't
+  listed there (the app's Games tab lists them).
+
 ## Running it
 
 ```
