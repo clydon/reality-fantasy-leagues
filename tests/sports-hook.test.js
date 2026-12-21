@@ -897,3 +897,21 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
 });
+
+test("a square after the lock (lane 6 part 35, squares-view.ts cellSays; the NBA live test): never 'open', and every tap answers", () => {
+  const { cellSays, squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const start = "tip-off";
+  // Open: an empty square is open and a tap takes it (no words); someone else's says whose.
+  assert.deepEqual(cellSays({ open: true, yours: false, holder: null, start }), { who: "open", tap: null });
+  assert.deepEqual(cellSays({ open: true, yours: true, holder: null, start }), { who: "yours", tap: null });
+  assert.deepEqual(cellSays({ open: true, yours: false, holder: "Sam", start }), { who: "Sam's", tap: "Sam's square" });
+  // Locked: nobody's, and the tap says why it can't be taken, in the sport's word; yours says so.
+  assert.deepEqual(cellSays({ open: false, yours: false, holder: null, start }), { who: "nobody's", tap: "Nobody's square · locked at tip-off" });
+  assert.deepEqual(cellSays({ open: false, yours: true, holder: null, start }), { who: "yours", tap: "Your square" });
+  assert.deepEqual(cellSays({ open: false, yours: false, holder: "Sam", start }), { who: "Sam's", tap: "Sam's square" });
+  // The lead's lock in the sport's word.
+  const v = { open: true, mine: [], digits: null, pays: [] };
+  const base = { v, me: "p1", picked: 0, held: false, now: null, over: false, begun: false, seatName: () => "Sam", leader: null, names: payNames("basketball/nba"), kick: "Tue 10:00 PM", finalLine: null };
+  assert.equal(squaresLead({ ...base, start }).when, "Locks at tip-off, Tue 10:00 PM");
+  assert.equal(squaresLead({ ...base, kick: null, start: "puck drop" }).when, "Locks at puck drop");
+});

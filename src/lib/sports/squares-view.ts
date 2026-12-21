@@ -146,6 +146,17 @@ export function payNames(league: string): (at: PayAt) => { tag: string; words: s
 }
 
 /**
+ * A square's word for a screen reader, and what a tap on it says (release 1.1, the NBA live test: after the lock an empty square
+ * still read "open" and a tap said nothing; human guards: every tap answers). `holder` the first name of whoever else holds it,
+ * `start` the sport's start word (make-game.ts startWord). `tap` null: the tap takes it or gives it back (the board is open).
+ */
+export function cellSays(o: { open: boolean; yours: boolean; holder: string | null; start: string }): { who: string; tap: string | null } {
+  if (o.holder) return { who: `${o.holder}'s`, tap: `${o.holder}'s square` };
+  if (o.open) return { who: o.yours ? "yours" : "open", tap: null };
+  return o.yours ? { who: "yours", tap: "Your square" } : { who: "nobody's", tap: `Nobody's square · locked at ${o.start}` };
+}
+
+/**
  * The board's lead, the one sentence that answers a squares game's state, and the line under it (the page's board and the watch along's
  * row kicker say the same: lane 6 part 31, the row said "Nothing scored yet" under a board saying "On Sam's square · 7–3"). `now`: the
  * square the score is on (live and shown, or at your moment in the watch along), its two scores down then across; `held`: the score
