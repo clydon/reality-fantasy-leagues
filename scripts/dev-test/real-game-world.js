@@ -69,14 +69,8 @@ async function moveStart(pool, league, event, at) {
 
 const short = (r) => `${r.status} ${typeof r.body === "string" ? r.body.slice(0, 160) : JSON.stringify(r.body).slice(0, 200)}`;
 
-async function up(pool, o = {}) {
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("real-game-world runs against a local database only");
-  const league = o.league ?? "football/nfl";
-  const event = String(o.event ?? "");
-  if (!/^\d+$/.test(event)) throw new Error("--event=<ESPN event id>");
-  const ev = await eventOf(league, event);
-  const notes = [];
-  const refusals = [];
+/** The zt_nd couch cut to alex, sam and casey, first names on the plates, each one's hub this couch (alex shows sports scores). */
+async function couchUp(pool, notes) {
   await fixture.up(pool);
   const couch = (await pool.query("SELECT id FROM couches WHERE name = 'ZT Survivor 51' ORDER BY created_at DESC LIMIT 1")).rows[0]?.id;
   if (!couch) throw new Error("the zt_nd couch didn't come up");
@@ -98,6 +92,19 @@ async function up(pool, o = {}) {
     const r = await (await call(who)).call("PUT", "/api/me/profile", { hubCouch: couch, ...(who === "alex" ? { hideSportsScores: false } : {}) });
     if (r.status !== 200) notes.push(`${who}'s profile didn't take: ${short(r)}`);
   }
+  return { couch, call };
+}
+
+async function up(pool, o = {}) {
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("real-game-world runs against a local database only");
+  const league = o.league ?? "football/nfl";
+  const event = String(o.event ?? "");
+  if (!/^\d+$/.test(event)) throw new Error("--event=<ESPN event id>");
+  const ev = await eventOf(league, event);
+  const notes = [];
+  const refusals = [];
+  const { couch, call } = await couchUp(pool, notes);
+  if (o.couchOnly) return { couch, league, event, ev, games: {}, notes, refusals, password: fixture.PASSWORD, headers: {}, events: { EJ: event, live: event }, people: Object.fromEntries(PEOPLE.map((p) => [p, fixture.username(p)])) };
   const { home, away } = ev;
   const alex = await call("alex");
   const sam = await call("sam");
@@ -368,6 +375,23 @@ async function job(w) {
   }
 }
 
+/** The couch's games on the world's event, read back into `w.games` by kind (a world whose games were made through the screens). */
+async function collect(pool, w) {
+  // The couch's games as the app lists them (alex's read), those on this event or its slate.
+  const me = await signIn({ user: w.people.alex, pass: w.password });
+  const list = (await me.call("GET", `/api/couches/${w.couch}/games`)).body;
+  const rows = (list?.games ?? list?.leagues ?? []).filter((g) => g.seasonId).map((g) => ({ id: g.leagueId ?? g.id, name: g.name ?? "", season_id: g.seasonId }));
+  const kinds = [["callIt", /call it|who wins/i], ["total", /total|over/i], ["squares", /squares/i], ["few", /pick a few|few/i], ["draft", /draft/i], ["pickem", /pick.?em|^week \d+ picks/i]];
+  const games = {};
+  for (const r of rows) {
+    const k = kinds.find(([key, re]) => !games[key] && re.test(r.name));
+    if (k) games[k[0]] = { leagueId: r.id, seasonId: r.season_id, name: r.name, event: w.event };
+    else (w.notes ??= []).push(`collect: ${r.name} (${r.id}) not sorted`);
+  }
+  if (games.pickem) games.week = games.pickem;
+  return { ...w, games };
+}
+
 async function down(pool) {
   await fixture.down(pool);
   await preDown(pool);
@@ -379,10 +403,10 @@ async function status(league, event) {
   const j = await r.json();
   const c = j.header?.competitions?.[0];
   if (!c) return eventOf(league, event);
-  return { state: c.status.type.state, detail: c.status.type.shortDetail, period: c.status.period, clock: c.status.displayClock, score: c.competitors.map((x) => `${x.team.abbreviation} ${x.score}`).join(" ") };
+  return { state: c.status.type.state, detail: c.status.type.shortDetail, period: c.status.period, clock: c.status.displayClock, score: c.competitors.map((x) => `${x.team.abbreviation} ${x.score ?? "-"}`).join(" ") };
 }
 
-module.exports = { up, down, status, eventOf, moveStart, beforeKickoff, pickFew, preUp, preDown, lock, job };
+module.exports = { up, collect, down, status, eventOf, moveStart, beforeKickoff, pickFew, preUp, preDown, lock, job };
 
 if (require.main === module) {
   const { Pool } = require("pg");
@@ -410,7 +434,15 @@ if (require.main === module) {
         const names = Object.fromEntries(["alex", "sam"].map((p) => [p, arg(p, "").split(",").filter(Boolean)]).filter(([, n]) => n.length));
         return console.log(JSON.stringify(await pickFew(pool, w, names)));
       }
-      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl") });
+      // couch --event=<a game still to come>: the couch alone, no games (they're made through the screens: real-pre-kickoff-shots.js
+      // --pre=<this world>); `collect` then writes the couch's games into the world, as `up` would have.
+      if (args[0] === "collect") {
+        const file = arg("out", ".ui-atlas/real-game/world.json");
+        const w = await collect(pool, JSON.parse(fs.readFileSync(file, "utf8")));
+        fs.writeFileSync(file, JSON.stringify(w, null, 2));
+        return console.log(JSON.stringify(w.games, null, 2));
+      }
+      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl"), couchOnly: args[0] === "couch" });
       const out = arg("out", ".ui-atlas/real-game/world.json");
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify(w, null, 2));

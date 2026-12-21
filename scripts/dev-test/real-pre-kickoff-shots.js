@@ -89,6 +89,23 @@ async function takeSquares(p, n) {
   return took;
 }
 
+/** Pick a few's three: the rings of the visible rows at `at` tapped (a row itself opens the player), then the sheet's save. */
+async function pickRows(p, at) {
+  let n = 0;
+  // With nothing to rank by yet (before tip-off, or numbers held), the players sit folded under "Everyone else in this game".
+  if (!(await p.locator("[data-ring] >> visible=true").count())) await tap(p, "[data-pick-rest]", 1200);
+  for (const i of at) {
+    const row = p.locator("[data-ring] >> visible=true").nth(i);
+    if (!(await row.count())) break;
+    await row.scrollIntoViewIfNeeded().catch(() => {});
+    if (await row.click({ timeout: 4000 }).then(() => true, () => false)) n++;
+    await settle(p, 700);
+  }
+  await tap(p, "[data-sheet-save]", 3000);
+  return n;
+}
+const onGame = async (p, name, then) => { const g = await gamePage(p, name); return g ? (await goto(p, g), then ? then() : true) : false; };
+
 /** Join a couch game from Home's Games sheet: its row by name (a "join" row), tapped; the sheet's answer shot. */
 async function joinFromSheet(p, name) {
   await goto(p, "/home");
@@ -110,8 +127,10 @@ async function joinByLink(p, name) {
   if (!rows[0]) return "no game";
   await goto(p, `/join/${rows[0].join_code}`);
   // The invite page lists the couch's games, each with its Join (opening the join sheet); the sheet's own Join seats you.
-  const title = name === "squares" ? "Football squares" : "Game-night draft";
-  const open = p.locator(`xpath=//*[normalize-space(text())="${title}"]/following::*[@data-join-button][1]`);
+  // The row's title says the kind in any sport's words (Football squares, Basketball squares, Game-night draft, Pick a few).
+  const title = { squares: "squares", draft: "draft", few: "pick a few", over: "over", "pick.?em|week": "pick" }[name] ?? name;
+  const lower = "translate(normalize-space(text()),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+  const open = p.locator(`xpath=//*[contains(${lower},"${title}")]/following::*[@data-join-button][1]`);
   if (!(await open.count())) return `no ${title} row`;
   await open.click({ timeout: 5000 });
   await settle(p, 2500);
@@ -140,6 +159,19 @@ const STEPS = {
       ["squares-taken", async (p) => { const g = await gamePage(p, "squares"); return g ? (await goto(p, g), takeSquares(p, 6)) : false; }],
       ["draft-setup", async (p) => (await goto(p, MATCHUP), (await tap(p, "[data-more-ways]", 1500)) && (await tap(p, "[data-matchup-start]", 500)) ? (await sheetReady(p), tap(p, "[data-gallery-base=sp-game-draft]", 3000)) : false)],
       ["draft-made", (p) => tap(p, "[data-gallery-start]", 6000)],
+      // Pick a few isn't on the game's own short list: Every kind of game, then its tile.
+      ["few-setup", async (p) => (await goto(p, MATCHUP), (await tap(p, "[data-more-ways]", 1500)) && (await tap(p, "[data-matchup-start]", 500)) ? (await sheetReady(p), (await tap(p, "[data-gallery-base=sp-pick-a-few]", 3000)) || ((await tap(p, "[data-gallery-every]", 2500)) && tap(p, "[data-gallery-tile=sp-pick-a-few]", 3000))) : false)],
+      ["few-made", (p) => tap(p, "[data-gallery-start]", 6000)],
+      ["few-page", async (p) => { const g = await gamePage(p, "few"); return g ? goto(p, g) : false; }],
+      // The over/under as Start a game makes it (its Total points tile, the line it offers), Over.
+      ["total-setup", async (p) => (await goto(p, MATCHUP), (await tap(p, "[data-more-ways]", 1500)) && (await tap(p, "[data-matchup-start]", 500)) ? (await sheetReady(p), tap(p, "[data-gallery-base=make-ou-score]", 3000)) : false)],
+      ["total-made", (p) => tap(p, "[data-gallery-start]", 6000)],
+      ["total-over", (p) => onGame(p, "over", () => tap(p, "[data-sport-pick=over]", 3000))],
+      ["few-pick", (p) => onGame(p, "few", () => pickRows(p, [0, 2, 4]))],
+      // The week's Pick'em, where the slate still has games to come: This week, its Pick'em tile, Start it.
+      ["pickem-setup", async (p) => (await goto(p, MATCHUP), (await tap(p, "[data-more-ways]", 1500)) && (await tap(p, "[data-matchup-start]", 500)) ? (await sheetReady(p), await tap(p, "[data-gallery-chip=week]", 2500), (await tap(p, "[data-gallery-base=sp-pickem]", 3000)) || ((await tap(p, "[data-gallery-every]", 2500)) && tap(p, "[data-gallery-tile=sp-pickem]", 3000))) : false)],
+      ["pickem-made", (p) => tap(p, "[data-gallery-start]", 6000)],
+      ["pickem-likely", (p) => onGame(p, "pick.?em|week", () => tap(p, "text=Pick the likely winners", 3000))],
     ],
     sam: [
       ["matchup", (p) => goto(p, MATCHUP)],
@@ -150,6 +182,13 @@ const STEPS = {
       ["squares-join", (p) => joinByLink(p, "squares")],
       ["squares-taken", async (p) => { const g = await gamePage(p, "squares"); return g ? (await goto(p, g), takeSquares(p, 6)) : false; }],
       ["draft-join", (p) => joinByLink(p, "draft")],
+      ["total-join", (p) => joinByLink(p, "over")],
+      ["total-under", (p) => onGame(p, "over", () => tap(p, "[data-sport-pick=under]", 3000))],
+      ["few-join", (p) => joinByLink(p, "few")],
+      ["few-pick", (p) => onGame(p, "few", () => pickRows(p, [1, 3, 5]))],
+      ["pickem-join", (p) => joinByLink(p, "pick.?em|week")],
+      ["pickem-likely", (p) => onGame(p, "pick.?em|week", () => tap(p, "text=Pick the likely winners", 3000))],
+      ["ask-under", async (p) => (await goto(p, MATCHUP), await p.locator("[data-ask-answer=under]").first().scrollIntoViewIfNeeded().catch(() => {}), tap(p, "[data-ask-answer=under]", 3000))],
     ],
   },
   draft: {
@@ -174,11 +213,18 @@ const STEPS = {
       ["late-pick", (p) => tap(p, `[data-matchup-pick="${home.id}"]`, 3000)],
       ["squares-late", async (p) => { const g = await gamePage(p, "Squares"); return g ? (await goto(p, g), takeSquares(p, 1)) : false; }],
       ["draft-late", async (p) => { const g = await gamePage(p, "draft"); return g ? goto(p, g) : false; }],
+      // A pick in the draft room itself, as alex's turn stood at tip-off (the room's first open player, Draft).
+      ["draft-room-late", (p) => draftRoom(p)],
+      ["draft-open-late", (p) => tap(p, "[data-open-row]", 2500)],
+      ["draft-pick-late", (p) => tap(p, "text=^Draft [A-Z]", 5000)],
+      ["squares-drawn", async (p) => { const g = await gamePage(p, "Squares"); return g ? goto(p, g) : false; }],
     ],
     sam: [
       ["matchup", (p) => goto(p, MATCHUP)],
       ["total-none", async (p) => (await p.locator("[data-ask-answer=over]").first().scrollIntoViewIfNeeded().catch(() => {}), settle(p, 800))],
       ["late-pick", (p) => tap(p, `[data-matchup-pick="${away.id}"]`, 3000)],
+      ["squares-late", async (p) => { const g = await gamePage(p, "Squares"); return g ? (await goto(p, g), takeSquares(p, 1)) : false; }],
+      ["squares-drawn", async (p) => { const g = await gamePage(p, "Squares"); return g ? goto(p, g) : false; }],
     ],
   },
 };
