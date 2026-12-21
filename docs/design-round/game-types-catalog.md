@@ -417,7 +417,8 @@ Bingo, squares and what happens to a season (a merge, a bounty, secret roles).
 - **F:** The board: digits, owners, payouts a period
 - **Grandma:** Your numbers, and when they pay. **Data lover:** Every square's odds from the score.
 - **Turned on by:** `main:board`, `family:squares`, `dial:get.by=squares`, `dial:score.by=squares`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BMBM`; Tonight's card `--DD--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `B-BMMM`; Home plate + strip `--MM--`; Bell + push `--BB--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BMBM`; Tonight's card `--DD--`; Watch along: chip + row `--MM--`; Watch along: its door `--BM--`; Games sheet row `B-BMMM`; Home plate + strip `--MM--`; Bell + push `--BB--`; Reveal's game slide `--MM--`
+- Lane 6 part 30: the watch along's door for Squares is its board (squares.tsx SquaresBoard inset, in the game's card): "On Sam's square · 7–3 · Live · a square wins at the end of the 1st quarter", the pays as tiles, faces on their squares, the score's square ringed; never the table of four at 0. Left: the row's kicker ("Nothing scored yet": the board's sentence needs the live score and the digits in the row's read), the chip, the door's final column and the reveal.
 - Lane 6 part 15 (S5): the live glance "On your square · 7–3" (beside a matchup's picks "· on your square"; never counted as a pick); the bell: the final to everyone ("Bills at Chiefs · You won 3 points", held "Bills at Chiefs is over"), a pay to its winner who sees the score ("Bills at Chiefs · Your square won the half", within the hour: unwitnessed mid-game); the plate "Take squares · the score's last digits win" with faces in one row.
 - Lane 6 part 14 (S5, sports): the page's board (sports/squares.tsx): taking squares before kickoff, the digits, the pays as tiles, the live square, who has what; held, the board and no points. The Games row's move "Take your squares" and "6 squares · digits at kickoff". The live glance ("Your square 7–3 · pays at halftime") and the bell are left (BACKLOG 590).
 
@@ -603,7 +604,7 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 | Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 31 / 12 / 0 / 0 | 27 / 12 / 0 / 5 | 22 / 10 / 0 / 11 | 6 / 16 / 0 / 21 |
 | Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 13 / 12 / 2 / 14 | 12 / 12 / 2 / 16 | 4 / 9 / 0 / 5 | — |
 | Watch along: chip + row | 3 / 0 / 0 / 13 | — | 12 / 6 / 0 / 20 | 12 / 7 / 0 / 20 | 1 / 0 / 0 / 15 | — |
-| Watch along: its door | 3 / 0 / 0 / 13 | — | 8 / 12 / 0 / 19 | 7 / 7 / 0 / 26 | 0 / 0 / 0 / 16 | — |
+| Watch along: its door | 3 / 0 / 0 / 13 | — | 9 / 12 / 0 / 18 | 7 / 7 / 0 / 26 | 0 / 0 / 0 / 16 | — |
 | Games sheet row | 5 / 8 / 0 / 9 | 1 / 1 / 0 / 1 | 16 / 11 / 0 / 7 | 7 / 17 / 0 / 11 | 5 / 11 / 0 / 8 | 4 / 13 / 0 / 7 |
 | Home plate + strip | 9 / 1 / 0 / 12 | 2 / 0 / 0 / 1 | 11 / 13 / 0 / 13 | 8 / 14 / 0 / 16 | 3 / 1 / 0 / 18 | — |
 | Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 3 / 12 / 0 / 20 | 8 / 10 / 0 / 18 | 2 / 1 / 0 / 19 | — |

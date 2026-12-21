@@ -34,6 +34,7 @@ import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { WeekHere } from "./week-here";
+import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
@@ -1592,6 +1593,11 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
               </span>
             </div>
             {/* A week's Pick'em says its week, a game a line (lane 6 part 29: its table read "1st of 4", "T1" at 0 with results hidden). */}
+            {/* Squares' door is its board (lane 6 part 30): the faces on their squares, the score's square ringed, the pays; never a
+                table of everyone at 0. Behind live it holds itself as the page's does (useGameScore). */}
+            {g.squares && seasonOf(g.leagueId) ? (
+              <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset />
+            ) : (
             <WeekHere seasonId={seasonOf(g.leagueId)} leagueId={g.leagueId} otherwise={<>
             {held ? (
               <p data-sport-card-held className="mt-1 text-detail leading-snug text-muted-foreground">
@@ -1617,6 +1623,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
               ))}
             </ol>
             </>} />
+            )}
             <TeamHere g={g} episode={episodeOf(g.leagueId)} sides={sides} league={league} held={held} />
             {named && <PicksHere ask={named.ask} worth={named.points} answers={picksNow} />}
           </article>

@@ -50,14 +50,16 @@ function seatsOf(g: GameView): Map<string, Seat> {
   return new Map(rows.map((r) => [r.id, { ...r, short: (firsts.get(key(r)) ?? 0) > 1 ? r.real.slice(0, 2) : key(r) }]));
 }
 
-export function SquaresBoard({ g, seasonId, league }: { g: GameView; seasonId: string; league: string }) {
+/** The board. `inset`: inside a card of its own (the watch along's door, lane 6 part 30: the grid with the period's winner, never the
+ *  table of four at 0), so no card or margin of its own. */
+export function SquaresBoard({ g, seasonId, league, inset = false }: { g: GameView; seasonId: string; league: string; inset?: boolean }) {
   const ev = useEpisodeGames(seasonId, g.squares?.episode ?? null).data?.games.find((x) => x.league === league) ?? null;
   if (!g.squares) return null;
-  if (!ev) return <div aria-busy className="mx-4 mt-4 h-[460px] animate-pulse rounded-[8px] bg-card motion-reduce:animate-none" />;
-  return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} />;
+  if (!ev) return <div aria-busy className={`${inset ? "mt-2" : "mx-4 mt-4"} h-[460px] animate-pulse rounded-[8px] bg-card motion-reduce:animate-none`} />;
+  return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} inset={inset} />;
 }
 
-function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId: string; league: string; ev: { event: string } }) {
+function Board({ g, v, seasonId, league, ev, inset }: { g: GameView; v: View; seasonId: string; league: string; ev: { event: string }; inset: boolean }) {
   const game = useLiveGame(league, ev.event);
   const sides = useSides(league, game);
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
@@ -176,7 +178,7 @@ function Board({ g, v, seasonId, league, ev }: { g: GameView; v: View; seasonId:
 
   return (
     <LookProvider look={look}>
-    <section data-squares={v.open ? "open" : held ? "held" : live ? "live" : over ? "final" : "locked"} className="mx-4 mt-4 rounded-[8px] bg-card px-3 pb-3 pt-3">
+    <section data-squares={v.open ? "open" : held ? "held" : live ? "live" : over ? "final" : "locked"} className={inset ? "relative mt-2" : "mx-4 mt-4 rounded-[8px] bg-card px-3 pb-3 pt-3"}>
       <b className="block px-0.5 text-[18px] font-semibold leading-snug" data-squares-lead>
         {lead}
       </b>
