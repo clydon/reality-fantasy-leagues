@@ -4665,6 +4665,24 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 48: wrong states on a Season league's championship; what a held seat's door says
+
+Story https://claude.ai/artifact/4n6nXAKSyWrHhKc31E3U7J. Impeccable critique on Ann's page (single context: a two-control fix to an existing page), clarify on
+On TV's words, shape on the held door (no new component: MatchHere's own rows).
+- **A finished week never says "next" and never offers its lineup.** Here the cause was the test world (a played week's games
+  starting after the clock), fixed in sports-cats-world.js; the product read its data right.
+- **One Show a page.** A held week's reveal is the page's one Show while the week waits behind your mark; the card's own outlined Show
+  appears only where there's no reveal (this-week.ts weekShowOf).
+- **On TV never says "Nothing of yours" while a sport of yours is on this week.** Sports stay off the row (they're on the scores strip
+  under it); its words say "No shows of yours on this week".
+- **A held seat may be told its matchup and season through its mark**: place and record, "Out of the playoffs · Ann and Bo play for
+  the title", the round and the two sides by record. Never the week's points so far: "Points show when your clock reaches the final".
+- **Letters:** none changed; frames p48/*.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set with glance, couch-standings, watch-along and tonight
+1,106 pass, 1 skip (0 fail; new cases in game-week, sports-game-glance); guide.test.js 12 pass. No long checks: nothing scores
+differently (no engine, rulebook or results read touched).
+
 ## 2026-12-21 · Lane 6 (sports), part 47: best ball's last week; a head to head season's championship said as a matchup
 
 Story https://claude.ai/artifact/HicX7hbPuHHD73UfeLAXNP. Impeccable critique on best ball's frames; shape for head to head by points' glances (no new component: the
