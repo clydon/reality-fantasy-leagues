@@ -4665,6 +4665,26 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 46: a season's end, said right everywhere
+
+The end of a sports season on the grid's views (story https://claude.ai/artifact/MsAsuZu6g4G6HuZUwtxMAi). Impeccable critique on the reveal at the end (the categories and best
+ball slides) and clarify on the held row's words; no new component.
+- **A season's end you hold says it's held.** Over as the read has it while a begun game of it is held on your phone: the row says
+  the held count alone ("6 results hidden", the shield's words, beside Show all), never who won nor your place. "Season over ·" before
+  it wrapped at 390, and the page one tap down says it.
+- **A categories game's tally is its record** ("You won · 28 categories won, 25 lost, 1 tied"); roto's its roto points; never points.
+- **The reveal of the episode that ends a game says how it ended.** Head to head under the week's result ("Took 6 of 9 · Bo won the
+  season · you finished 3rd"), a table game as its headline ("You won the season" over the gap); the champion first with playoffs.
+  Never "Still 1st" as if more were to come.
+- **A sport's reveal cover says "Results from"**: "Last time on" is a TV show's idiom (sports aren't shows).
+- **A season's graph plots what decides its winner** (the main session's call, the user's rule): ranked by categories, running
+  categories won (a tie a half); by record, wins (with the Wins | Points switch); roto, roto points; else points.
+- **Letters:** categories' page end B, reveal final and end B (frames p46-*). Best ball's reveal at the end recorded for the sports
+  side; its letters stay the shows'.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,074 pass, 1 skip (0 fail; 4 new cases);
+scoring-shapes --diff --ref=320b67ab every read the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 45: roto at your moment, a categories season's final week
 
 The grid's thin categories views (story https://claude.ai/artifact/7P9KPbjrj8FNZiYKCMqUYX). Impeccable shape on the final week's line (one
