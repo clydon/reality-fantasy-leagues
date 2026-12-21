@@ -5074,6 +5074,22 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 55: one yellow on the held page; a call says what it's worth; a lineup's reveal by surname
+
+Story https://claude.ai/artifact/85hzZkdtvatk3tFbfea9nL. Impeccable critique on the held h2h page (two yellows; a bare "+1"; a plate with another week's time) and on
+S3's reveal slide (first names), clarify on the call's words.
+- **Under the held week's Show, a due call goes quiet**: the Show is the page's yellow; the call keeps its plate and place, its tag the quiet grey, and names its own
+  week where the plate above is another's ("Wk 13 · Who wins?").
+- **A call's points say what they're for**: "+1 for each one right" (a week of games), "+3 if right" (one call), never a bare "+1".
+- **A matchup's plate says only its own week's time**: never the next week's open picks' "First game".
+- **A sport's starters on the reveal are surnames**, never cut, the number under each where the roster has one; a show's castaways keep first names.
+- **A lineup's reminder only when it needs you** (the main session, for next part): an empty slot, a bye, a player ruled out, or never set; once, an hour before
+  the first affected lock.
+- **Letters:** none changed; frames p55-*.
+
+Checks: tsc, eslint (style baseline) on touched files; the sports unit set 1,174 pass, 2 skip (0 fail); scoring-shapes --diff every read the same. No long checks:
+nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 54: whose pick is whose, what each game did to the race; the week's end agrees with its reveal
 
 Story https://claude.ai/artifact/Gamzrm3qSCJHnHMEa1XLK2. Impeccable shape on the door (existing Avatar and TeamMark; assumptions marked, no one to confirm in the loop), critique on its
