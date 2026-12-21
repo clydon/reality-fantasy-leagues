@@ -1,9 +1,7 @@
 "use client";
 
-import { GameBoard, JoinChip } from "./board";
 import { useOnce } from "./night-once";
 import { EpisodeGames } from "./game-week";
-import { LookProvider, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
@@ -835,7 +833,28 @@ export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; pa
 /** A group's label inside the section: "One-episode games", "Longer games". */
 const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type-label pb-1.5 text-muted-foreground">{children}</p>;
 
-/** Block 4: the night in two groups, the shortest first (the user, 2026-11-21): the one-episode games that played it, each led by who
+/** The one-episode games that played episode `n`, a row each led by who won; three, or two and a fold. On a show's Games tab
+ *  (games-list.tsx) and in a sport's night. */
+export function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all || quick.length <= 3 ? quick : quick.slice(0, 2);
+  const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
+  return (
+    <>
+      {shown.map((a) => (
+        <QuickCard key={a.leagueId} a={a} show={show} n={n} open={open} />
+      ))}
+      {quick.length > shown.length && (
+        <button type="button" data-night-quick-fold={quick.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2 border-t border-border text-left">
+          <b className="min-w-0 flex-1 truncate text-row font-semibold">{`${quick.length - shown.length} more${firsts ? ` · you won ${firsts} of ${quick.length}` : ""}`}</b>
+          <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Block 4, a sport's (a show's games are its Games tab's cards since Tonight A 2.0: board.tsx GameCard): the night in two groups, the shortest first (the user, 2026-11-21): the one-episode games that played it, each led by who
  *  won, and the longer games, soonest to end first, each led by its name and length. Someone who only watches has none of it (bingo
  *  and trivia come with every episode: Last time's EpisodeExtras). */
 /** `inChapter`: inside Tonight's You last watched chapter (docs/PLAN-tonight-e.md), whose heading names the episode: a small
@@ -844,11 +863,8 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   const n = latestSeen(show);
   const playing = show.games.some((g) => g.yourRole);
   const seasonId = show.header?.seasonId ?? "";
-  // The board's people, one colour each across the couch (people-look.tsx), as on a game's page.
-  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   const couchId = show.couch?.id ?? null;
   const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId && playing);
-  const [quickAll, setQuickAll] = useState(false);
   if (!n || !show.header) return null;
   // Someone who only watches: no game's night (bingo and trivia are Last time's, for everyone).
   if (!playing) return null;
@@ -867,8 +883,6 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   // Your pace: games held at your mark while later episodes are out.
   const behind = n < show.latestAired;
   const quick = (archive.data?.pages[0]?.games ?? []).filter((a) => a.ended === n && a.from === a.to && !!a.you);
-  const quickShown = quickAll || quick.length <= 3 ? quick : quick.slice(0, 2);
-  const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
   const short = quick.length > 0;
   return (
     // Early results (the final ones land at noon the next day): every number here is so far, said once.
@@ -887,30 +901,15 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         {short && (
           <div data-night-group="one-episode">
             {ordered.length > 0 && <GroupLabel>One-episode games</GroupLabel>}
-            {quickShown.map((a) => (
-              <QuickCard key={a.leagueId} a={a} show={show} n={n} open={open} />
-            ))}
-            {quick.length > quickShown.length && (
-              <button type="button" data-night-quick-fold={quick.length} onClick={() => setQuickAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2 border-t border-border text-left">
-                <b className="min-w-0 flex-1 truncate text-row font-semibold">{`${quick.length - quickShown.length} more${firsts ? ` · you won ${firsts} of ${quick.length}` : ""}`}</b>
-                <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
+            <QuickResults quick={quick} show={show} n={n} open={open} />
           </div>
         )}
         {ordered.length > 0 && (
           <div data-night-group="longer" className={short ? "mt-5" : undefined}>
-            {short && <GroupLabel>{show.header.show.kind === "sport" ? "Longer games" : "Season games"}</GroupLabel>}
-            {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. A sport's
-                games keep today's cards (sports keep today's: show-games-build.md). */}
-            {show.header.show.kind === "sport" ? (
-              ordered.map((x) => <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={sportName(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />)
-            ) : (
-            <LookProvider look={look}>
-              {/* One name per game (show-games-journey.md, round 1): its own name; its kind is the small word on its card and page. */}
-              <GameBoard show={show} n={n} open={open} games={ordered.map((x) => ({ g: x.g, parent: x.parent, name: (x.parent ?? x.g).solo === "public" ? "Everyone" : (x.parent ?? x.g).name }))} />
-            </LookProvider>
-            )}
+            {short && <GroupLabel>Longer games</GroupLabel>}
+            {ordered.map((x) => (
+              <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={sportName(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />
+            ))}
           </div>
         )}
       </div>
@@ -930,7 +929,7 @@ function Stamp({ words, quiet }: { words: string; quiet: boolean }) {
 // ---------- the couch's games, for someone who watches ----------
 
 /**
- * In You last watched, for someone who plays no game on the show (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
+ * In a sport's You last watched (a show's are its Games tab's cards: games-list.tsx), for someone who plays no game on it (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
  * the couch's games"): the couch's games here that are still on, each read at your own mark by the server (couchOthers, the castaway
  * sheet's read), so nothing past the episode you've seen. A row a game: its night in its own words ("sam had the night", "jordan's
  * pick went home"), who leads; it opens to everyone's standing. A game you could still join says so; joining is above, with the
@@ -942,41 +941,12 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const couchId = show.couch?.id ?? null;
   const playing = show.games.some((g) => g.yourRole);
   const on = !playing && !!n && !!couchId && !show.solo && !show.readOnly;
-  const sport = show.header?.show.kind === "sport";
-  // A show's board keeps an ended game until it's archived (BACKLOG 576 (f)); a sport's rows are what's still on.
-  const others = useCouchOthers(seasonId, on ? couchId : null, !sport);
+  const others = useCouchOthers(seasonId, on ? couchId : null);
   const joins = useCouchGames(couchId, on);
-  const [joining, setJoining] = useState<JoinGame | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   if (!on || !n) return null;
   const games = (others.data?.games ?? []).filter((g) => !g.stageOf && !oneGame(g));
   if (!games.length) return null;
-  // A show's: Tonight's board as the couch's (show games slice 3; the mock's tonight-watch): who leads in place of you, the night's
-  // best, each row opening in place to the night and the way into the game. A sport's keeps today's rows.
-  if (!sport) {
-    const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
-    const behind = n < show.latestAired;
-    // Join where your place would be (BACKLOG 576 (h)), from the episode a new player starts at; Ask or Asked where the game asks.
-    const joinOf = new Map((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing).map((j) => [j.leagueId, j]));
-    const fromOf = (j: JoinGame) => (j.ownPace ? epName(show.words, n + 1, "short") : j.underway ? epName(show.words, j.latest + 1, "short") : null);
-    const joinOn = (id: string) => {
-      const j = joinOf.get(id);
-      return j && couchId ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoining} /> : null;
-    };
-    return (
-      <section data-couch-games={n} className="mt-[22px] px-4">
-        <p className="mb-2 flex items-center justify-between gap-2 type-label text-muted-foreground">
-          The couch&rsquo;s games after {epName(show.words, n, "short")}
-          <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
-        </p>
-        <LookProvider look={look}>
-          <GameBoard show={show} games={games.map((g) => ({ g, parent: null, name: g.name }))} n={n} open={open} watcher join={joinOn} />
-        </LookProvider>
-        {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
-      </section>
-    );
-  }
   const joinable = new Set((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing && (j.mode === "open" || (j.mode === "ask" && !!j.you?.letIn))).map((j) => j.leagueId));
   return (
     <section data-couch-games={n} className="mt-[22px] px-4">

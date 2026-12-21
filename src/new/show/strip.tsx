@@ -19,6 +19,7 @@ import { BusyBits, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
+import { paceMove } from "./card-words";
 import { catchingUpIn, hasPacePlate, movedIn, moveWordOf } from "./pace-plate";
 import { showLabel } from "./react";
 import { moveWords } from "./pick-words";
@@ -33,7 +34,8 @@ import { startRun } from "./moves-run-store";
 // one yellow). All set, locked, or waiting on a reveal: the same shape on a night panel, no yellow. Nothing to set: no strip.
 // A game at your own pace on an aired episode (pace-plate.tsx catchingUpIn) has its move for that episode here, from the game
 // itself (the plate's Set step, folded in: "Before you reveal it"), and its reveal in the control. A game with a plate of its own
-// (drafting together, picking your team, a waiver moment: hasPacePlate) says its move there, so it isn't counted here.
+// (drafting together, picking your team, a waiver moment: hasPacePlate) says its move there, so it isn't counted here: a sport's, on its
+// Tonight; a show's is its Games tab's card (docs/PLAN-tonight-a2.md part 3), so the strip says it and lands on the card.
 // A draft that hasn't started (docs/design-round/draft-start-spec.md): whoever runs the game has it as their move ("Start the draft",
 // due, first); everyone else sees it waiting, quiet with an hourglass ("Waiting for Riley to start the draft"), never "All set".
 
@@ -48,6 +50,8 @@ export interface StripState {
   open?: { tab: MovesTab; leagueId: string };
   /** Or a page: the draft room of a draft that hasn't started. */
   href?: string;
+  /** A game's card on the Games tab, before anything else a tap would open. */
+  card?: string;
   /** The move as an action, where the title says a state ("2 of 3 starting"): "Fill your Ep 11 lineup · 1 spot empty". For a button
    *  that offers the strip's move (the reveal's end, round e3f). */
   act?: string;
@@ -150,6 +154,12 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   return { tone: "set", tag, title: names.length ? `${names.join(", ")} ${names.length === 1 ? "starts" : "start"}` : `All set for ${epName(show.words, L.episode, "short")}`, line: until, open: lineup };
 }
 
+/** How many moves are left past the ones named, of what (BACKLOG 623: "3 more" said nothing): on a show, after the lock on the second line
+ *  ("Due Tue 8:00 PM · 1 more move"), so the title stays whole on one; a sport's stays in its title, as it was. */
+const isSport = (show: ShowData) => show.header?.show.kind === "sport";
+const moreIn = (show: ShowData, k: number) => (k > 0 && isSport(show) ? ` · ${k} more` : "");
+const moreLine = (show: ShowData, line: string | null, k: number) => (k > 0 && !isSport(show) ? [line, `${k} more ${k === 1 ? "move" : "moves"}`].filter(Boolean).join(" · ") : line);
+
 /** What the strip says, or null for no strip. Pure: the show as Tonight reads it. */
 export function stripState(show: ShowData): StripState | null {
   if (show.readOnly || !show.games.some((g) => g.yourRole)) return null;
@@ -168,6 +178,15 @@ export function stripState(show: ShowData): StripState | null {
   // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
   // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
   const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  // A draft together, a team to pick, waivers everyone's here for: nothing of that game plays until it's done, so it leads.
+  if (show.header?.show.kind !== "sport") {
+    const seasonId = show.header?.seasonId ?? "";
+    const page = (g: GameView) => `${paths.show(seasonId, "games")}?game=${g.leagueId}`;
+    for (const g of show.play ?? []) {
+      const m = g.yourRole ? paceMove(g, (k) => epName({ ...show.words, ep: show.words.episode }, k, "short"), { draftHref: page(g), waiversHref: page(g) }) : null;
+      if (m?.due) return { tone: "due", tag: m.kind === "pace-team" ? "Team" : m.kind === "pace-draft" ? "Draft" : "Waivers", title: m.title, line: g.name, card: page(g) };
+    }
+  }
   // Behind in a game played together, your week locked and a later lineup still open (E3, BACKLOG 448): its deadline, to the game page
   // (its row asks before showing who's still in). Never straight to the lineup: that would give away who went home.
   const ahead = (show.play ?? []).find((g) => g.ahead && !g.over);
@@ -197,9 +216,9 @@ export function stripState(show: ShowData): StripState | null {
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
-      title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${more > 0 ? ` · ${more} more` : ""}`,
+      title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${moreIn(show, more)}`,
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
-      line: "Until you start watching",
+      line: moreLine(show, "Until you start watching", more),
       ...(sheetMove ? {} : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
     };
   }
@@ -230,8 +249,8 @@ export function stripState(show: ShowData): StripState | null {
     return {
       tone: "due",
       tag: "Draft",
-      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : "Start the draft"}${more ? ` · ${more} more` : ""}`,
-      line: `${late ? "It's set for after it airs" : "Nobody can pick until you do"}${twin ? ` · ${start.leagueName}` : ""}`,
+      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : "Start the draft"}${moreIn(show, more)}`,
+      line: moreLine(show, `${late ? "It's set for after it airs" : "Nobody can pick until you do"}${twin ? ` · ${start.leagueName}` : ""}`, more),
     };
   }
   if (open.length) {
@@ -243,7 +262,8 @@ export function stripState(show: ShowData): StripState | null {
     // Two titles only while they fit two lines at 390 (lane 3 part 5: "Best Ball Bash: replace Carter · Couch Cup: replace Carter · 2
     // more" ran to three); else the first and how many more.
     const two = titles.length > 1 && titles.slice(0, 2).join(" · ").length <= 44 ? 2 : 1;
-    const title = titles.slice(0, two).join(" · ") + (titles.length > two ? ` · ${titles.length - two} more` : "");
+    const rest = titles.length - two;
+    const title = titles.slice(0, two).join(" · ") + (rest > 0 && isSport(show) ? ` · ${rest} more` : "");
     const dues = open.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).filter((d): d is number => d != null);
     const first = dues.length ? Math.min(...dues) : up?.airAt ? Date.parse(up.airAt) : null;
     // A move for an episode already out (a claim after Ep 5) is tagged by its deadline's day, as Home's plate tags it (lane 3 part 5:
@@ -251,7 +271,7 @@ export function stripState(show: ShowData): StripState | null {
     const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues)).toLocaleDateString("en-US", { weekday: "short" }) : null;
     // A due move whose game waits on results you haven't revealed comes after the reveal (the control holds it, and the yellow).
     const waitsOn = open.map((m) => (m.late ? null : (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null))).find((x) => x != null) ?? null;
-    if (waitsOn != null) return { tone: "waits", tag: dayTag ?? tag, title, line: `After you reveal ${epName(show.words, waitsOn, "short")}` };
+    if (waitsOn != null) return { tone: "waits", tag: dayTag ?? tag, title, line: moreLine(show, `After you reveal ${epName(show.words, waitsOn, "short")}`, rest) };
     const lockWord = open.some((m) => m.kind === "pickup") ? "due" : open.length > 1 ? "first locks" : "locks";
     // One lock, one form (round e3r §8; e3p's "words agree" check): the time, even at airtime ("Locks when it airs" beside the sheet's
     // "Locks Wed 8:19 AM" was two forms of one instant).
@@ -261,7 +281,7 @@ export function stripState(show: ShowData): StripState | null {
     // Not until the games have loaded: before that a game's pace isn't known (E3: own pace's strip said "Locks when it airs" on its
     // first paint).
     const line = first == null || show.play == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
-    return { tone: "due", tag: dayTag ?? tag, title, line: turn ? "Your pick now" : line };
+    return { tone: "due", tag: dayTag ?? tag, title, line: moreLine(show, turn ? "Your pick now" : line, rest) };
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you
   // have no team yet). Not one that can't open yet (a later stage's, waiting on the results before it: its game's page says when).
@@ -314,6 +334,7 @@ export function useStripGo(show: ShowData): (s: StripState) => void {
   const nav = useNav();
   return (s: StripState) => {
     const seasonId = show.header?.seasonId ?? "";
+    if (s.card) return nav.push(s.card);
     const open = show.moves.filter(isRequired);
     const lead = open[0];
     const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;

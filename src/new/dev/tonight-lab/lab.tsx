@@ -15,8 +15,6 @@ import { MovesRun } from "../../show/moves-run";
 import { ProgressControl } from "../../show/progress";
 import { MovesStrip } from "../../show/strip";
 import { useGameDrill } from "../../show/game-sheets";
-import { YourNight } from "../../show/night";
-import { OwnPacePlates } from "../../show/pace-plate";
 import { Games } from "../../show/games";
 import { useNav } from "../../nav";
 import { useNow } from "../../ui/bars";
@@ -62,7 +60,7 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
     <div data-lab={d} data-stage={lab.stage} data-tab={tab}>
       <main style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom, 0px))" }}>
         {tab === "games" ? (
-          <LabGames show={show} lab={lab} open={drill.open} a2={d === "A2"} />
+          <LabGames show={show} lab={lab} a2={d === "A2"} />
         ) : (
           // Tonight in motion (docs/design-round/tonight-motion/): the look decides whether the first paint plays (news) or not.
           // Only the two directions the motion pass chose (A, C); B and D paint as the Impeccable-only pass left them.
@@ -106,11 +104,10 @@ function A2Where({ show, lab }: { show: ShowData; lab: Lab }) {
 
 /**
  * The Games tab with the cards Tonight gives up (the user, 2026-12-21: "the game cards should live in one spot", and nothing of
- * them lost): the frame every other tab has (the compact bar, where you are, the strip), then the last episode's board for your
- * games as Tonight drew it (night.tsx YourNight: each game's night, its lineup's points one tap open; at the season's end, the
- * finished games' places), then the Games tab as it is.
+ * them lost): the frame every other tab has (the compact bar, where you are, the strip), then the
+ * real Games tab (one card a game since the build's part 3); A 2.0's is the approved mock it was built to (a2-games.tsx).
  */
-function LabGames({ show, lab, open, a2 }: { show: ShowData; lab: Lab; open: ReturnType<typeof useGameDrill>["open"]; a2?: boolean }) {
+function LabGames({ show, lab, a2 }: { show: ShowData; lab: Lab; a2?: boolean }) {
   const nav = useNav();
   const h = show.header!;
   return (
@@ -125,14 +122,7 @@ function LabGames({ show, lab, open, a2 }: { show: ShowData; lab: Lab; open: Ret
       {a2 ? (
         <A2Games show={show} lab={lab} />
       ) : (
-        <>
-      <div data-moved-cards={lab.stage}>
-        {/* The finished games' places ("You won", "Jordan won", See the final): Tonight's own-pace plates (pace-plate.tsx). */}
-        <OwnPacePlates show={show} />
-        <YourNight show={show} open={open} />
-      </div>
-      <Games show={show} />
-        </>
+        <Games show={show} />
       )}
     </>
   );

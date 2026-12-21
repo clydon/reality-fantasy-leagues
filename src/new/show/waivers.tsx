@@ -24,6 +24,8 @@ import { useGameDrill, type Door } from "./game-sheets";
 import { first } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
+import { epName } from "@/lib/game/show-words";
+import { swapWindowWords, waiversAheadWords } from "./card-words";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
 import { runSaved } from "./moves-run-store";
@@ -226,6 +228,37 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
   // far and a window, from what you've seen; the card says the same when it's the one asking (seen-it.tsx).
   const behind = resultsAsk(show) ? [] : (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
   if (!open.length && !behind.length) return null;
+  // A show's Tonight: one row each, however many games (Tonight A 2.0's part 3: each game's own is its card's, on Games). A sport's keeps
+  // a row a game.
+  if (show.header?.show.kind !== "sport") {
+    const waiversAt = (gs: { leagueId: string }[]) => `${paths.showPage(seasonId, "waivers")}${gs.length === 1 ? `?game=${gs[0].leagueId}` : ""}`;
+    const soonest = (gs: { closes: string | null }[]) => lockTime(Math.min(...gs.map((g) => Date.parse(g.closes!))));
+    const ahead = behind.length ? waiversAheadWords(behind.map((g) => ({ name: g.name, soFar: g.soFar ?? 0, window: g.window?.swaps ?? null, revealFirst: g.revealFirst! })), soonest(behind), (n) => epName(show.words, n, "short")) : null;
+    const window = open.length ? swapWindowWords(open.map((g) => ({ name: g.name, left: g.window!.left! }))) : null;
+    const row = (words: { title: string; line: string }, href: string, data: Record<string, string | number>, until?: string) => (
+      <NavLink href={href} {...data} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
+        <IconBox icon={ArrowLeftRight} />
+        <span className="min-w-0 flex-1">
+          <b className="block text-row font-bold leading-tight">{words.title}</b>
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
+            {until && (
+              <>
+                Until <b className="whitespace-nowrap font-bold text-foreground">{until}</b> ·{" "}
+              </>
+            )}
+            {until ? words.line.replace(/^Optional/, "optional") : words.line}
+          </small>
+        </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      </NavLink>
+    );
+    return (
+      <>
+        {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
+        {window && row(window, waiversAt(open), { "data-swap-window": open.length }, soonest(open))}
+      </>
+    );
+  }
   return (
     <>
       {behind.map((g) => (

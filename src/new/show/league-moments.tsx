@@ -336,7 +336,7 @@ function Champion({ wg, children }: { wg: GameView; children: ReactNode }) {
 
 /** How the champion won, one line under the podium for every seat (round e3r §5; E3: "nothing says how the champion won"): the margin,
  *  since when they led, their best night. A points game's; head to head's podium says its final already. */
-function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+export function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
   // Last one standing (round e3p): who lasted, in the pool's own terms.
   if (wg.table.some((r) => r.lives !== undefined)) {
     const seats = [...wg.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, wg.from ?? 1), wg.through));

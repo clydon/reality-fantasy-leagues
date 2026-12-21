@@ -10,13 +10,15 @@
 //   route    with --route (PLAN-tonight-a2.md part 1, build to the mock): the real Tonight (/show/<id>) beside the lab's approved frame, each
 //            at 390x844 and 390x667: <name>-route-first.png, -route-first-667.png, -lab-first.png, -lab-first-667.png, -route-whole.png;
 //            -route-box.png and -route-trivia.png (part 2: the last card's box score and trivia's answers, opened);
+//            -route-games.png, -route-games-667.png, -route-games-whole.png, -route-games-open.png (part 3: every game card's night
+//            opened) and -lab-games.png (the Games tab, /show/<id>/games); --only=games or --only=tonight for one tab;
 //            the route's frames go to --out (default .ui-atlas/ti/a2-route), and prints what the first view holds above the tab bar
 // Frames for review go in <out>/frames. Needs the app at BASE with its fake clock (fake-clock.cjs); the browser's clock is set from
 // the same file. Reads only (the swipes are the rails' own scroll; the taps open nothing that writes). zt people only; the clips carry
 // real show pictures, so they stay in .ui-atlas (ignored) and are never committed.
 //
 //   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --stage=after [--who=alex] [--reduce] [--no-clip] [--out=.ui-atlas/ti/a2]
-//   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --route [--who=casey] [--show=<seasonId>] [--name=<label>]
+//   BASE=http://localhost:3031 node scripts/dev-test/tonight-a2-film.js --route [--who=casey] [--show=<seasonId>] [--name=<label>] [--only=games|tonight]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -205,6 +207,41 @@ async function route() {
     await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(1800);
   };
+  /** The Games tab: its first views, its whole page, every card's night opened, the lab's frame beside it. */
+  const games = async () => {
+    // The page at its own height, the tab bar hidden (as Tonight's whole).
+    const whole = async (s) => {
+      const full = await page.evaluate(() => {
+        document.querySelectorAll("nav").forEach((n) => getComputedStyle(n).position === "fixed" && (n.style.display = "none"));
+        return document.documentElement.scrollHeight;
+      });
+      await page.setViewportSize({ width: W, height: Math.min(full, 12000) });
+      await page.waitForTimeout(700);
+      await shot(s);
+    };
+    for (const h of [667, 844]) {
+      await go(`${BASE}/show/${SEASON}/games`, "[data-whats-on], [data-play-it]", h);
+      await shot(`route-games${h === 844 ? "" : `-${h}`}`);
+      const cards = await page.evaluate(() => {
+        const bar = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed")?.getBoundingClientRect().top ?? innerHeight;
+        const wide = document.documentElement.scrollWidth > innerWidth ? ["SIDEWAYS SCROLL"] : [];
+        return [...wide, ...[...document.querySelectorAll("[data-game-card], [data-game-row], [data-glance-row], [data-finish-card]")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return `${(el.querySelector(".type-head, [data-finish-head], b")?.textContent ?? "").slice(0, 24)} ${Math.round(r.top)}-${Math.round(r.bottom)}${r.bottom <= bar ? "" : " (below)"}`;
+        })];
+      });
+      console.log(`[a2-film] ${NAME} games ${W}x${h}:`, JSON.stringify(cards));
+    }
+    await whole("route-games-whole");
+    const nights = page.locator("[data-card-night]:not([disabled]), [data-board-toggle]:not([disabled])");
+    for (let i = 0; i < (await nights.count()); i++) await nights.nth(i).click();
+    if (await nights.count()) {
+      await page.waitForTimeout(900);
+      await whole("route-games-open");
+    }
+    await go(lab("look=settled&tab=games"), "[data-lab]", H);
+    await shot("lab-games");
+  };
   // What the first view holds: each part's top and bottom against the tab bar's top.
   const holds = () =>
     page.evaluate(() => {
@@ -215,7 +252,9 @@ async function route() {
       };
       return { bar: Math.round(bar), answer: at("[data-a2-answer]"), strip: at("[data-season-strip]"), couch: at("[data-a2-couch]"), due: at("[data-strip], [data-night-plate]"), action: at("[data-tonight-action] > *") };
     });
-  for (const h of [844, 667]) {
+  const only = arg("only", null);
+  if (only !== "tonight") await games();
+  for (const h of only === "games" ? [] : [844, 667]) {
     const tag = h === 844 ? "" : `-${h}`;
     await go(`${BASE}/show/${SEASON}`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
     await shot(`route-first${tag}`);
