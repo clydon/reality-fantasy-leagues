@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal } = jiti("../src/lib/sports/game-glance.ts");
 
 const BK = { id: "bk", final: false, sides: [{ id: "buf", short: "Bills", score: null }, { id: "kc", short: "Chiefs", score: null }] };
 const finalBK = { ...BK, final: true, sides: [{ id: "buf", short: "Bills", score: 24, winner: false }, { id: "kc", short: "Chiefs", score: 27, winner: true }] };
@@ -199,7 +199,7 @@ test("squares while the game's on and shown: the square the score is on, away fi
   assert.equal(sportGlance(x).line, "On your square · 7–3", "row 3 (KC 13), column 7 (BUF 17): square 37");
   assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 18 }, live.sides[1]] }] }).line, "On Sam's square · 8–3");
   assert.equal(sportGlance({ ...x, games: [{ ...live, sides: [{ ...live.sides[0], score: 10 }, live.sides[1]] }] }).line, "On nobody's square · 0–3");
-  assert.equal(sportGlance({ ...x, held: () => true }).line, "6 squares · digits drawn", "held: the live square waits as the score does");
+  assert.equal(sportGlance({ ...x, held: () => true }).line, "6 squares · score hidden", "held: the live square waits as the score does, in the shield's word (lane 6 part 37: a held final said \"digits drawn\")");
   // On a matchup's row its Squares isn't a pick.
   const call = { shape: "call", line: "You're winning · Bills up 4", chip: "Winning", watcher: "", fact: "", outcome: null };
   const sq = { shape: "place", line: "6 squares · digits drawn", chip: "", watcher: "", fact: "" };
@@ -289,4 +289,20 @@ test("how a call stands live, one way on the glance, the game's page and the mat
   assert.equal(callStanding({ answer: "overUnder", mine: "over", label: "Over 41.5", sides: sides(7, 3) }), "Your pick: Over 41.5 · 10 so far");
   assert.equal(callStanding({ answer: "side", mine: "phi", label: "Eagles", sides: sides(null, 3) }), null, "no score read: nothing, never a 0");
   assert.equal(sportGlance(call({ ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 10 }, { id: "kc", short: "Chiefs", score: 3 }] }, "kc")).line, "You're losing · Bills up 7", "the glance reads the same words");
+});
+
+test("squares at a final you've seen say the board's lead, never a points race (lane 6 part 37)", () => {
+  const { payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const names = payNames("football/nfl");
+  const paid = [{ at: 1, points: 1, who: "Sam", digits: "7–3" }, { at: "half", points: 1, who: "you", digits: "7–0" }, { at: 3, points: 1, who: "Sam", digits: "4–7" }, { at: "final", points: 1, who: null, digits: "7–4" }];
+  assert.equal(squaresFinal(paid, names), "You won the half · 1 point");
+  assert.equal(squaresFinal(paid.map((p) => (p.at === 3 ? { ...p, who: "you" } : p)), names), "You won 2 points · Half, Q3");
+  assert.equal(squaresFinal(paid.map((p) => (p.who === "you" ? { ...p, who: "Alex" } : p)), names), "Sam won 2 points · none for you");
+  assert.equal(squaresFinal([{ at: 1, points: 1, who: "Alex", digits: "" }, { at: 2, points: 1, who: "Sam", digits: "" }], names), "Alex and Sam won 1 point each · none for you");
+  assert.equal(squaresFinal([{ at: 1, points: 1, who: null, digits: "" }], names), null, "nobody paid: the place says it");
+  const sq = { events: ["bk"], games: [{ ...finalBK }], picks: [], asks: false, over: true, players: 4, you: { points: 1, place: 3 }, winners: [{ name: "Sam", you: false }],
+    seats: [{ name: "Sam", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: false }, { name: "Riley", points: 1, place: 2, you: true }],
+    held: none, squares: { mine: 22, drawn: true, paid }, league: "football/nfl" };
+  assert.equal(sportGlance(sq).line, "You won the half · 1 point");
+  assert.notEqual(sportGlance({ ...sq, held: () => true }).line, "You won the half · 1 point", "held: nothing of the pays");
 });

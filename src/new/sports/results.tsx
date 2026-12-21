@@ -194,6 +194,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
       bracket: s.r.bracket,
       week: s.r.h2h?.episode ?? null,
       start: startWord(league),
+      league: league ?? null,
     });
     if (words) out.set(s.r.leagueId, words);
   }

@@ -2,6 +2,7 @@ import { num } from "../game/glance";
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
+import { payNames } from "./squares-view";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
 // and `answers`; docs/design-round/l6-glance-spec.md): what the league's Games tab, Home's Games sheet and sports rows and the watch
@@ -81,6 +82,8 @@ export interface SportGlanceIn {
   week?: number | null;
   /** The sport's start in its own word (make-game.ts startWord: "tip-off"), for squares' lock ("6 squares · digits at tip-off"). */
   start?: string;
+  /** The league ("football/nfl"), for squares' pays in its own periods ("the half", "the 3rd inning"); none, a period's word. */
+  league?: string | null;
 }
 
 export interface SportGlance extends LeadWords {
@@ -377,6 +380,24 @@ function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undef
   return `On ${whose} · ${away.score % 10}–${home.score % 10}`;
 }
 
+/** A squares game's final in the board's words (squares-view.ts squaresLead's): yours, "You won the half · 1 point", "You won 3 points ·
+ *  Q1, Half, Q3"; else whoever won most, "Riley won 3 points · none for you" (tied: "Alex and Sam won 2 points each"); nobody paid, null. */
+export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: ReturnType<typeof payNames>): string | null {
+  const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+  const mine = paid.filter((p) => p.who === "you");
+  if (mine.length) {
+    const won = mine.reduce((t, p) => t + p.points, 0);
+    return mine.length === 1 ? `You won ${names(mine[0].at).words} · ${pts(won)}` : `You won ${pts(won)} · ${mine.map((p) => names(p.at).tag).join(", ")}`;
+  }
+  const by = new Map<string, number>();
+  for (const p of paid) if (p.who) by.set(p.who, (by.get(p.who) ?? 0) + p.points);
+  const top = Math.max(0, ...by.values());
+  if (!top) return null;
+  const lead = [...by].filter(([, n]) => n === top).map(([who]) => who);
+  const who = lead.length > 2 ? `${lead.slice(0, -1).join(", ")} and ${lead.at(-1)}` : lead.join(" and ");
+  return `${who} won ${pts(top)}${lead.length > 1 ? " each" : ""} · none for you`;
+}
+
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (x.bracket) return bracketRow(x, x.bracket);
@@ -394,12 +415,18 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (sq) return { shape, line: sq, chip: "Live", watcher: sq, fact: sq, mine: x.squares!.mine ? count : undefined };
   // Squares before a pay (lane 6 S5): your squares and the lock ("6 squares · digits at tip-off"); none yet is the row's move.
   if (x.squares && !seated && !x.over && x.squares.mine > 0) {
-    const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${x.squares.drawn ? "digits drawn" : `digits at ${x.start ?? "the start"}`}`;
+    // Begun and held (the shield): its score is hidden, never "digits drawn" over a game that's been played (lane 6 part 37).
+    const heldOn = x.events.some((e) => x.held(e) && x.games.some((g) => g.id === e && (g.final || g.live)));
+    const line = `${x.squares.mine} ${x.squares.mine === 1 ? "square" : "squares"} · ${heldOn ? "score hidden" : x.squares.drawn ? "digits drawn" : `digits at ${x.start ?? "the start"}`}`;
     return { shape, line, chip: "", watcher: line, fact: line };
   }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   if (!x.over && !seated) return null;
   const words = x.cats && x.cats.by !== "roto" ? catsWords(x, x.cats) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
+  // Squares at a final you've seen (lane 6 part 37): the board's own lead, as its page and the watch along say it (squares-view.ts
+  // squaresLead), never a points race ("Alex and Sam tied for 1st · you were 3rd" over riley's "You won the half · 1 point").
+  const board = x.over && x.squares?.paid?.length && !x.events.some((e) => x.held(e)) ? squaresFinal(x.squares.paid, payNames(x.league ?? "")) : null;
+  if (board && words) return { ...words, line: board, fact: board, watcher: board };
   // Roto ranks by roto points (a category's rank earns them): "3rd · 4 roto points behind Cy", never bare points.
   return words && !x.over ? throughWeek(x, words) : words;
 }

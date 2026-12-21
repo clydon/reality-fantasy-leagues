@@ -88,7 +88,8 @@ function LeagueRows({ league, art }: { league: string; art: string | null }) {
     const title = g && g.sides.length === 2 ? `${g.sides.find((s) => !s.home)?.short ?? g.sides[0].short} at ${g.sides.find((s) => s.home)?.short ?? g.sides[1].short}` : xs[0].name;
     const words = xs.map((x) => glance.get(x.r.leagueId)).filter((w): w is SportGlance => !!w);
     // Under a final, a pick still to settle (a stat, a leader) says so, never "to go" (the main session: what's to go after FINAL?).
-    const said = g?.final ? matchupWords(words).replace(/ · (\d+) to go$/, " · $1 settling") : matchupWords(words);
+    // Nothing settled yet at a final reads "2 picks · settling", never "2 picks in" (lane 6 part 37: in after the final?).
+    const said = g?.final ? matchupWords(words).replace(/ · (\d+) to go$/, " · $1 settling").replace(/^(\d+ picks?) in$/, "$1 · settling") : matchupWords(words);
     return { event, title, ids: xs.map((x) => x.r.leagueId), words: said, live: !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !xs[0].held, held: xs.some((x) => x.held) };
   });
   // Several held: one Show all at the card's head (part 4's check: three Show buttons stacked), its rows their chevrons; one held
