@@ -63,6 +63,14 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   return { big: `${name} · ${when(n.at, now)}`, door, after: until(n.at, now) };
 }
 
+/** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
+ *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "Not started". `total`: the season's episodes, 0 while nobody knows how many. */
+export function markWords(mark: number, aired: number, total: number): string {
+  if (mark <= 0) return "Not started";
+  if (total && mark >= total) return `Watched all ${total}`;
+  return mark < aired ? `Watched Ep ${mark} · ${aired - mark} behind` : `Watched Ep ${mark}`;
+}
+
 // ---------- the season strip's boxes ----------
 
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every

@@ -1,9 +1,10 @@
 "use client";
 
+import { called as firstOf } from "@/lib/game/cast-name.js";
 import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
-import { dayDiff, lockTime } from "../clock";
+import { dayDiff, hourOf, lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { gameColour } from "../games";
 import { useNav } from "../nav";
@@ -77,7 +78,6 @@ export function useStartSituation(show: ShowData): StartSit | null {
   return startSituation(show, now);
 }
 
-const hourOf = (t: number) => new Date(t).toLocaleString("en-US", { hour: "numeric", minute: "2-digit" });
 const dayOf = (t: number) => new Date(t).toLocaleString("en-US", { weekday: "short" });
 
 /** When it aired, calmly: "Aired tonight at 8:00 PM", "Aired last night", "Aired Wed". */
@@ -387,7 +387,6 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   return { tone, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }
 
-const firstOf = (name: string) => name.split(" ")[0];
 const listOf = (xs: string[]) => {
   const f = xs.map(firstOf).filter(Boolean);
   return f.length < 3 ? f.join(" and ") : `${f.slice(0, -1).join(", ")} and ${f.at(-1)}`;

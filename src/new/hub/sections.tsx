@@ -291,7 +291,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             ? move.leagueName
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
-              [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       to: show.sportsLeague ? toTheMove(gameDoor(moveHref(move, show.seasonId), show.seasonId, move.leagueId), move.kind) : moveHref(move, show.seasonId),
     };

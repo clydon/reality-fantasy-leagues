@@ -638,7 +638,7 @@ function PoolTile({ f, week, taken }: { f: WaiverFace; week: WaiverWeek; taken: 
         <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
         <HolderFaces who={who} />
       </span>
-      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
+      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).replace(/ D\/ST$/, "")}</span>
       <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} points`}</small>
     </li>
   );
@@ -848,7 +848,7 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name).split(" ")[0]} went home`}
+          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>

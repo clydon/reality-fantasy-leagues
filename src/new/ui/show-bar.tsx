@@ -174,11 +174,15 @@ export function TabBar({
   current,
   badges = {},
   labels = {},
+  sport = false,
 }: {
   seasonId: string;
   tabs: readonly ShowTab[];
   current: ShowTab;
+  /** How many things wait on a tab: Tonight's are moves to make and a reveal waiting, Chat's are messages you haven't read. A quiet count
+   *  on a show (yellow is the strip's, red is for leaving), none on the tab you're on; a sport keeps its red. */
   badges?: Partial<Record<ShowTab, number>>;
+  sport?: boolean;
   /** The show's own words for a tab ("Schedule", "Players": lib/game/show-words.ts); null until the show's in (its tabs
    *  keep their places, unnamed, rather than saying "Cast" and then "Castaways"). */
   labels?: Partial<Record<ShowTab, string>> | null;
@@ -195,7 +199,7 @@ export function TabBar({
         const { icon: Icon } = TAB_META[tab];
         const label = tabLabel(tab, labels);
         const on = tab === current;
-        const badge = badges[tab];
+        const badge = !sport && on ? 0 : badges[tab];
         return (
           <NavLink
             key={tab}
@@ -211,8 +215,12 @@ export function TabBar({
             {/* Unseen, not gone: the tab keeps its name for a screen reader. */}
             <span className={labels === null ? "opacity-0" : undefined}>{label}</span>
             {!!badge && (
-              <span className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-badge font-extrabold text-live-foreground">
+              <span
+                data-tab-badge={badge}
+                className={`absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] px-[5px] text-badge font-extrabold ${sport ? "bg-live text-live-foreground" : "bg-foreground text-background"}`}
+              >
                 {badge}
+                {!sport && <span className="sr-only">{tab === "chat" ? " unread" : " to do"}</span>}
               </span>
             )}
           </NavLink>

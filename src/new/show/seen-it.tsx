@@ -147,7 +147,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
         </small>
         {stakes.map((g) => (
           <small key={g.leagueId} data-seen-it-waivers={g.leagueId} className="text-detail leading-snug text-muted-foreground">
-            {g.name} · waivers run <b className="font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
+            {g.name} · {w.names ? "waivers run" : g.soFar > 0 ? "choose replacements by" : "choose any replacements by"} <b className="font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
             {g.soFar > 0 ? ` · ${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : ""}
             {g.window ? ` · an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : ""}
           </small>

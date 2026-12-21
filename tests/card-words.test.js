@@ -168,9 +168,11 @@ test("an own-pace game's moment is its card's move: draft, team, waivers togethe
   assert.equal(paced(pace({ draft: "live" })).title, "The draft's on");
   assert.match(paced(pace({ team: { need: 3, pool: [] } })).line, /^3 from who was still in before Episode 4/);
   const wait = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "Sam", yours: false }], waiting: ["Riley", "Jordan"], open: false } }));
-  assert.equal(wait.line, "Jenna went home from Sam's team. Wait for Riley and Jordan before you watch on, so they're fair");
+  assert.equal(wait.line, "Jenna went home from Sam's team. Wait for Riley and Jordan before you watch on, so it's fair");
+  assert.equal(wait.title, "Replacements after Episode 4");
   assert.deepEqual([wait.due, wait.action], [false, null]);
-  assert.equal(paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "You", yours: true }], waiting: [], open: true } })).due, true);
+  const open = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "You", yours: true }], waiting: [], open: true } }));
+  assert.deepEqual([open.due, open.title, open.action], [true, "Everyone's here: choose who comes in", "Choose"]);
   assert.equal(paced(pace({ draft: "live" }, { archived: true })), null);
   // And it stands alone on the card: nothing else can be set until it's done.
   assert.equal(moves([mv()], now(), { pace: runs }).length, 1);
@@ -211,6 +213,8 @@ test("one-episode games with nothing to do are one row", () => {
 test("Tonight's one add/drop row, however many games", () => {
   assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 2 }]), { title: "Add/drop window open · Couch Cup", line: "2 add/drops you haven't used · optional" });
   assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 1 }, { name: "Rivals", left: 1 }]), { title: "Add/drop windows open · 2 games", line: "Optional · Couch Cup, Rivals" });
-  const ahead = W.waiversAheadWords([{ name: "Couch Cup", soFar: 1, window: null, revealFirst: 7 }, { name: "Rivals", soFar: 1, window: 2, revealFirst: 7 }], "Tue 8:00 PM", (k) => `Ep ${k}`);
-  assert.deepEqual(ahead, { title: "Waivers run Tue 8:00 PM · 2 games", line: "2 spots to fill so far · up to 2 add/drops, optional · watch Ep 7 first" });
+  const ahead = W.waiversAheadWords([{ name: "Couch Cup", soFar: 1, window: null, revealFirst: 7 }, { name: "Rivals", soFar: 1, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`);
+  assert.deepEqual(ahead, { title: "Choose replacements by Tue 8 PM · 2 games", line: "2 spots to fill so far · up to 2 add/drops, optional · watch Ep 7 first" });
+  // Nothing owed yet as far as you've seen: never a word that someone of yours has gone.
+  assert.deepEqual(W.waiversAheadWords([{ name: "Couch Cup", soFar: 0, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`), { title: "Any replacements by Tue 8 PM · Couch Cup", line: "up to 2 add/drops, optional · watch Ep 7 first" });
 });

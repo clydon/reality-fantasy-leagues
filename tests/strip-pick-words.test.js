@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { pickWords } = jiti("../src/new/show/pick-words.ts");
+const { pickWords, dueWords } = jiti("../src/new/show/pick-words.ts");
 
 const game = (leagueId, gameType, name, gameName, span = null, extra = {}) => ({ leagueId, gameType, name, gameName, span, couchId: "c", seasonId: "s", groupId: null, yourRole: "member", ...extra });
 const pool = game("pool", "pickem", "Pool Party", "Survival Pool");
@@ -44,4 +44,21 @@ test("Two season pools: each by its own name, as the Games tab's rows", () => {
 
 test("Not a pick: nothing", () => {
   assert.equal(pickWords({ games: [pool, lineup] }, { kind: "lineup", leagueId: "lineup", episode: 7 }), null);
+});
+
+test("a show's due strip: the thing to do in plain words, then its game and by when (PLAN-tonight-a2 part 4)", () => {
+  const quick = { leagueId: "q7", name: "Who goes home? Ep 7", gameName: "Survival Pool", gameType: "pickem", archived: false, yourRole: "member", span: { from: 7, to: 7 } };
+  const cup = { leagueId: "cup", name: "Couch Cup", gameName: "Outlast", gameType: "classic-draft", archived: false, yourRole: "member", span: null };
+  const party = { leagueId: "party", name: "Pool Party", gameName: "Survival Pool", gameType: "pickem", archived: false, yourRole: "member", span: null };
+  const due = (kind, leagueId, title) => ({ kind, leagueId, title, episode: 7, deadline: null });
+  const show = { games: [cup, party] };
+  const replace = due("pickup", "cup", "Replace Kilby"), pickOne = due("pick", "party", "Pick who stays");
+  assert.deepEqual(dueWords(show, [replace, pickOne], { by: "Tue 8 PM" }), { title: "Replace Kilby · 1 more move", line: "Couch Cup · choose by Tue 8 PM" });
+  assert.deepEqual(dueWords(show, [pickOne], { by: "Wed 8 PM" }), { title: "Pick who stays", line: "Pool Party · by Wed 8 PM" });
+  assert.deepEqual(dueWords({ games: [cup] }, [replace], { by: "Tue 8 PM" }), { title: "Replace Kilby", line: "Choose by Tue 8 PM" }, "one game: never named");
+  assert.deepEqual(dueWords(show, [pickOne], { by: null, own: true }), { title: "Pick who stays", line: "Pool Party · before you start watching" });
+  assert.deepEqual(dueWords(show, [pickOne], { by: "Wed 8 PM", after: "Ep 7" }), { title: "Pick who stays", line: "Pool Party · after you reveal Ep 7" });
+  assert.deepEqual(dueWords(show, [replace, pickOne, due("draftTurn", "cup", "Your turn in the draft")], { by: null }), { title: "Your turn in the draft · 2 more moves", line: "Couch Cup · your pick now" }, "a turn leads");
+  assert.deepEqual(dueWords({ games: [cup, party, quick] }, [due("pick", "q7", "Pick who goes home")], { by: "Wed 8 PM" }), { title: "Who goes home?", line: "By Wed 8 PM" }, "a one-episode pick is its own name");
+  assert.deepEqual(dueWords(show, [pickOne], { by: null }), { title: "Pick who stays", line: "Pool Party" });
 });

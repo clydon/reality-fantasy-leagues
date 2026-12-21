@@ -27,7 +27,7 @@ import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
 import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
 import { WatchRow } from "./tonight/parts";
-import { clock } from "./tonight/words";
+import { clock, markWords, until, when } from "./tonight/words";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -36,39 +36,47 @@ import { clock } from "./tonight/words";
 // heading. The reveal is yellow only while nothing is due (the strip holds the yellow then).
 
 export interface ProgressWords {
-  /** "Through Ep 4", "Through Ep 3 · 2 behind", "Not started", "You finished it"; null when your mark isn't yours to show. */
+  /** "Watched Ep 4", "Watched Ep 3 · 2 behind", "Not started", "Watched all 13" (a sport: "Through Ep 4", "You finished it"); null when
+   *  your mark isn't yours to show. */
   mark: string | null;
-  /** What's next, once: "Ep 5 · Sun 8:00 PM · in 2 days", "Ep 5 · on air now", "Ep 5 results are in", "Ep 4 and 5 are out". */
+  /** What's next, once: "Ep 5 · Sun 8 PM, in 2 days", "Ep 5 · on now", "Ep 5 results are in", "Ep 4 and 5 are out". */
   next: string | null;
   live: boolean;
 }
 
-/** The control's words, from the show as Tonight reads it. Pure but for the clock (`now`). */
+/** The control's words, from the show as Tonight reads it. Pure but for the clock (`now`). A show's bar (Episodes, Games, the cast) says
+ *  where you are and what's to come in Tonight's own words (tonight/words.ts: one fact, one phrase); a sport keeps its own. */
 export function progressWords(show: ShowData, now: number): ProgressWords {
   const ep = show.words.ep;
   const seen = knownMark(show);
-  const total = episodesOf(show);
+  const sport = show.header?.show.kind === "sport";
+  // A show whose length isn't listed is over only when its season says so (Below Deck read "You finished it" with Ep 6 to come).
+  const count = show.header?.episodeCount ?? null;
+  const total = sport ? episodesOf(show) : (count ?? (show.header?.status === "completed" ? show.latestAired : 0));
   const aired = show.latestAired;
   const up = show.upNext;
   let mark: string | null = null;
   if (seen != null) {
-    if (seen <= 0) mark = "Not started";
+    if (!sport) mark = markWords(seen, aired, total);
+    else if (seen <= 0) mark = "Not started";
     else if (total > 0 && seen >= total && (show.ownPace || seen >= aired)) mark = "You finished it";
     else if (seen < aired) mark = `Through ${epName(show.words, seen, "short")} · ${aired - seen} behind`;
     else mark = `Through ${epName(show.words, seen, "short")}`;
   }
+  const at = (t: number) => (sport ? `· ${calmWhen(t, now)}` : `· ${when(t, now)}, ${until(t, now)}`);
+  const over = sport ? "Season over" : "The season's over";
   let next: string | null = null;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
-  if (show.dropAt != null && show.dropAt > now) next = `Drops ${airTime(show.dropAt)}`;
-  else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · on air now`;
-  else if (total > 0 && seen != null && seen >= total && seen >= aired) next = "Season over";
+  if (show.dropAt != null && show.dropAt > now) next = sport ? `Drops ${airTime(show.dropAt)}` : `Drops ${at(show.dropAt).slice(2)}`;
+  else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
+  else if (total > 0 && seen != null && seen >= total && seen >= aired) next = over;
   else if (show.plays && show.episodes?.reveal) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
   else if (show.plays && show.episodes?.waiting) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   else if (seen != null && seen < aired) next = aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)
-  else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${calmWhen(t, now)}`;
+  else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} ${at(t)}`;
   else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = `All ${total} are out`;
-  else if (seasonOver(show)) next = "Season over";
+  else if (seasonOver(show)) next = over;
   return { mark, next, live: !!up?.live && !(seen != null && seen >= up.number) };
 }
 
@@ -236,6 +244,23 @@ export function ProgressControl({
           aria-label={words.mark ? `${words.mark}: change where you are` : "Where you are"}
           className="nd-press -mx-1 flex min-h-11 min-w-0 flex-1 items-center gap-1 px-1 text-left"
         >
+          {/* A show's, in one line while it fits (A 2.0's approved Games frame): your mark, its chevron, then what's next; under it when
+              the action or a long word needs the room. */}
+          {show.header?.show.kind !== "sport" && words.mark ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <b className="flex items-center gap-1 text-row font-bold leading-tight">
+                {words.mark}
+                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </b>
+              {words.next && (
+                <span data-progress-next className="flex items-center gap-1.5 text-body-small leading-tight text-muted-foreground">
+                  {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
+                  {words.next}
+                </span>
+              )}
+            </span>
+          ) : (
+          <>
           <span className="min-w-0">
             {/* No mark (results show as they come: a sport by default): what's next is the line. */}
             <b className="block truncate text-row font-bold leading-tight">{words.mark ?? words.next ?? "Where you are"}</b>
@@ -247,6 +272,8 @@ export function ProgressControl({
             )}
           </span>
           <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          </>
+          )}
         </button>
         {act}
         {paced.node}
