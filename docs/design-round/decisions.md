@@ -4665,6 +4665,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 49: the Betting pool says your bank; an athlete in a result by surname and number
+
+Story https://claude.ai/artifact/7s3912jRTyN2859u1XG8FW. Impeccable shape on the bank's watch along (chip, row, door; no new component: the Calls list's line,
+a stake on its right), critique on the frames (the finished row's words keep whole, the place gives way), clarify on the bell and the rows' words.
+- **A Betting pool says your bank, never a Prop sheet's tally or one bet as the game's pick.** Before anything settles at your moment, what's riding
+  ("250 riding on 3 bets"); once one has, the bank ("Bank 550 · 2 bets open"); all settled, up or down ("Bank 550 · up 50").
+- **Each bet settles at your moment**: an Over once the total passes its line, everything else at your clock's final, the engine's verdict first.
+- **Everyone's bank shows only once one has moved**: before, it's everyone at the start.
+- **The bell at a bank's final**: who won it, then your bank and place; held, "Your bank is hidden".
+- **Bets aren't picks**: a Betting pool stays out of "Your picks this season".
+- **An athlete in a result is surname and number** ("Mahomes #15"), one source (athleteWords); a suffix stays with the surname ("Cook III #4"),
+  as matchup-game.ts surname already rules. Dropping suffixes would be its own decision.
+- **Letters:** none changed (the bank is the shows' module too); frames p49-*.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set with glance, couch-standings, watch-along, tonight and guide
+1,126 pass, 1 skip (0 fail; new tests/sports-bank-view.test.js); scoring-shapes --diff every read the same. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 48: wrong states on a Season league's championship; what a held seat's door says
 
 Story https://claude.ai/artifact/4n6nXAKSyWrHhKc31E3U7J. Impeccable critique on Ann's page (single context: a two-control fix to an existing page), clarify on

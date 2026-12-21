@@ -345,6 +345,7 @@ const MODULES = [
     G: '"Bank 640 · 2 bets open"', C: 'Open bets with what each pays', E: 'Settled bets', F: 'My bets and Bets',
     grandma: 'Money now, bets waiting.', lover: 'Return on each kind of bet.',
     s: V('B-BBPM', '--PP--', '--MM--', '--MM--', '--PP--', '--PP--', '--MM--', '--BB--'),
+    notes: [`Lane 6 part 49 (sports only; the shows' letters unchanged: redesign-map-world.js --bank, the gallery's sp-bank on three NFL games): the watch along's chip "250 riding" then "Bank 550", its row "250 riding on 3 bets" then "Bank 550 · up 50" over a chip a bet, its door your bets a line each with each stake and what it did, everyone's bank once one has moved (bank-view.ts: each bet at your moment); the recap "Bank 550 · up 50"; the bell "Jordan won the Betting pool on Bills at Chiefs" over "Your bank 550 · up 50 · tied 2nd of 3" (game-push.ts bankPush); the Games rows "3 bets · 250 riding", over "Bank 550 · up 50 · tied 2nd" (game-glance.ts bankGlance). Frames p49-before, p49-after, p49-after-final, p49-rows.`],
   },
   {
     id: 'payoff', group: 'answers', name: 'Payoff rules',
