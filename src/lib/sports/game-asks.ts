@@ -65,6 +65,9 @@ export interface AskFacts {
   sides: [{ id: string; name: string }, { id: string; name: string }];
   /** The game's line's total points, when the book has one. */
   total?: number | null;
+  /** The line's read is still coming: the total waits for it rather than ask the sport's points a game (a quick tap would make the
+   *  couch's game on that: the NBA live test's "More than 214" against ESPN's 225.5). */
+  lineComing?: boolean;
   /** Who leads each stat going in, away's then home's (mostOf: from the read's leaders), one question a stat, in this order. */
   most?: { stat: string; words: string; people: AskPerson[] }[] | null;
 }
@@ -127,7 +130,7 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   ];
   const out: GameAsk[] = [];
   const whole = { label: "Whole game", in: "in the game", the: "the game", closes: "at the start" };
-  const line = totalLine(league, f.total);
+  const line = f.lineComing ? null : totalLine(league, f.total);
   if (line !== null) {
     const word = scoreWord(league);
     out.push({

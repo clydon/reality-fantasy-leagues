@@ -51,15 +51,17 @@ export type MatchupAsk = GameAsk & { game: CouchAsk | null };
 /** The questions on a game: its offers (from its line, parts and leaders going in), each with the couch's game on it; a question the
  *  couch has that today's offers don't (a line that moved) keeps its own words. A most the couch has keeps its own two leaders (as
  *  its first answer found them: asks.ts), so its plates stand once the read names the game's leaders instead, kickoff to the final. */
-export function asksOf(league: string, game: MatchupGame | null, matchup: PickMatchup | null, couch: CouchAsk[]): MatchupAsk[] {
+export function asksOf(league: string, game: MatchupGame | null, matchup: PickMatchup | null | undefined, couch: CouchAsk[]): MatchupAsk[] {
   if (!game) return [];
+  // The line's read still coming (`matchup` undefined): the total waits for it (game-asks.ts lineComing), unless the couch asked it.
+  const lineComing = matchup === undefined && !couch.some((c) => c.id === "total");
   const [a, h] = game.sides;
   const going = game.leadersOf === "season" ? mostOf(game.leaders) : [];
   const most = LEADER_STATS.flatMap((c) => {
     const kept = couch.find((x) => x.id === `most.${c.stat}`)?.people;
     return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept }] : going.filter((m) => m.stat === c.stat);
   });
-  const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, most });
+  const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, lineComing, most });
   return offers.map((o) => {
     const g = couch.find((c) => c.id === o.id) ?? null;
     if (!g || o.id !== "total" || g.line === null || g.line === o.line) return { ...o, game: g };
@@ -97,7 +99,7 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
     games: cq.data?.games ?? [],
     watching: (wq.data?.watching ?? []).filter((w) => w.game === event).map((w) => ({ userId: w.userId, name: w.name })),
     matchup: mq.data ?? null,
-    asks: asksOf(league, game, mq.data ?? null, cq.data?.asks ?? []),
+    asks: asksOf(league, game, mq.isFetched || !game ? (mq.data ?? null) : undefined, cq.data?.asks ?? []),
     projection: game ? projectionOf(league, lineFromMatchup(mq.data?.line, game.sides[0].id, game.sides[1].id)) : null,
     players: mq.data?.players ?? [],
   };
