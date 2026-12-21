@@ -1,6 +1,7 @@
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { raceStep } from "@/lib/sports/race";
 import { recordWords as recordInWords } from "@/lib/game/glance";
 import { castName } from "./moves";
 
@@ -159,7 +160,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
   const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First game" : "Airs"} ${c.next.when}` : null);
+  // A tour's tournament starts (lane 6 part 25: one event, no first of its games).
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? (raceStep(W.episode) === "week" ? "First game" : "Starts") : "Airs"} ${c.next.when}` : null);
   // Round e3n: a sport's last round is the championship; a show's, the final.
   const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;

@@ -13,7 +13,8 @@
 //   live        Eagles at Jets' watch along (the sports live view)
 //   live-<key>  a world game's matchup watched with its chip chosen (live-nightEJ); door-<key> its row's door opened too
 //               (--clock=live: jumped to live instead of watched from kickoff)
-//   show-<key>  a world game's page with its Show the score tapped (the sports reveal: it shows on the account, so shoot it last)
+//   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
+//               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
@@ -243,7 +244,7 @@ async function sheetWhole(p, file) {
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score]").first())) ? settle(q, 3000) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button").first())) ? settle(q, 3000) : "none") }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);

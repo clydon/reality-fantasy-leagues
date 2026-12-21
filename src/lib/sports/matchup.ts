@@ -152,6 +152,13 @@ export function leagueName(league: string, named?: { name: string; short: string
     .join(" ");
 }
 
+/** A league's word for one of its episodes when it plays no games between two teams (lane 6 part 25): a tour's tournaments (golf,
+ *  tennis), a series' races; null for a sport of games (its show says "Game") and a card's events ("Event"). Vocabulary only. */
+export function eventWord(league: string): string | null {
+  const sport = String(league).split("/")[0];
+  return sport === "golf" || sport === "tennis" ? "Tournament" : sport === "racing" ? "Race" : sport === "mma" ? "Event" : null;
+}
+
 /** A matchup's key: its games, whoever asked and in whatever order ("espn:basketball/nba:401909093"). */
 export function matchupKey(provider: string, league: string, events: string[]): string {
   return `${provider}:${league}:${[...new Set(events)].sort().join(",")}`;

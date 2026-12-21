@@ -214,7 +214,9 @@ const weekName = (term: unknown, n: number) => `${typeof term === "string" && te
 async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush }): Promise<{ games: number; told: number }> {
   const { r, state, from, to, now, db, send } = o;
   const { rows: eps } = await db.query(
-    `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids FROM season_events e
+    `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids,
+            count(*)::int AS n, min(e.name) FILTER (WHERE e.teams IS NULL OR jsonb_typeof(e.teams) <> 'array' OR jsonb_array_length(e.teams) = 0) AS event
+       FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
       WHERE e.season_id = $1 AND e.episode >= $2 AND ($3::int IS NULL OR e.episode <= $3)
       GROUP BY e.episode ORDER BY e.episode DESC`,
@@ -237,7 +239,8 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
   const seats = members.filter((m) => behind(m.player_id) || !leftOutOfBroadcasts(state, m.player_id));
   if (!seats.length) return { games: 0, told: 0 };
   const words = new Map<string, PushMessage>();
-  const week = weekName(r.episode_term, ep);
+  // A tour's week is its one tournament, by its name (lane 6 part 25: "Cedar Ridge Invitational · You're 1st", never "Tournament 3").
+  const week = done.n === 1 && typeof done.event === "string" && done.event.trim() ? done.event.trim() : weekName(r.episode_term, ep);
   for (const m of seats) {
     const got = await resultForGame({ id: m.user_id, name: m.name } as SessionUser, r.season_id as string, r.league_id as string).catch((e) => (console.error(`[sports-push] ${r.league_id}:`, e), null));
     if (!got) continue;

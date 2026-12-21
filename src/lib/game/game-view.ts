@@ -1141,11 +1141,14 @@ function athleteLines(view: LeagueState): Map<string, { key: string; value: numb
   // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week).
   out.ep = new Map();
   const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
+  // A place that scored leads (lane 6 part 25: a golf season by place, "Won · 21 BIR"), whatever the counts beside it scored.
+  const byPlace = ((StateLogic.gameOf(view) as { score?: { byPlace?: Record<string, unknown> } } | null)?.score?.byPlace ?? {}) as Record<string, unknown>;
+  const placeFirst = (x: { stat: string }) => (Object.prototype.hasOwnProperty.call(byPlace, x.stat) ? 0 : 1);
   for (const c of view.castaways) {
     for (const ep of eps) {
       const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[] } | null;
       if (!line) continue;
-      const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
+      const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => placeFirst(a) - placeFirst(b) || Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
       if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
       if (parts.length) out.ep!.set(c.id, ep.number);
       break;

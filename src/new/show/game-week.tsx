@@ -6,6 +6,7 @@ import { useWeekShow } from "../sports/week-show";
 import { ShowButton } from "../sports/scores";
 import { airTime, dayOf, timeOf } from "../clock";
 import { epName } from "@/lib/game/show-words";
+import { raceStep } from "@/lib/sports/race";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PriceEnd } from "./price-end";
@@ -788,13 +789,14 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
   const countedLast = new Set(lastWeek?.started.map((x) => x.id) ?? []);
   const weeksCounted = new Map<string, number>();
   if (best) for (const w of r.weeks) for (const x of w.started) weeksCounted.set(x.id, (weeksCounted.get(x.id) ?? 0) + 1);
+  const oneRole = new Set(g.cast.map((c) => c.role).filter(Boolean)).size <= 1;
   return (
     <section className="mt-8 px-4" data-your-team data-game-you>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Your team</h2>
         {/* A game on one game has no weeks to go through (lane 6 part 21). */}
         {!(g.from != null && g.last != null && g.from === g.last) && <button type="button" data-door-you onClick={onSheet} className="inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
-          Week by week
+          {raceStep(words.episode) === "week" ? "Week by week" : `Each ${raceStep(words.episode)}`}
           <ChevronRight className="size-4" aria-hidden />
         </button>}
       </div>
@@ -820,7 +822,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           // A whole team's captain says it beside the name (C) and under the points; a lineup's in the line, as before.
           const captain = isCap && !cap ? `Captain ×${g.twists!.captain!.times}` : null;
           const rate = best && yours && r.weeks.length ? `counted ${weeksCounted.get(id) ?? 0} of ${r.weeks.length}` : null;
-          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || "Still in";
+          // A position every player shares (golf's one: "G") says nothing (lane 6 part 25), nor does a sport's "Still in".
+          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, oneRole ? null : c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || (league ? null : "Still in");
           // A whole team's captain: their points as they count (times the captain's multiplier).
           const points = lineup ? (counted.get(id) ?? 0) : (c.points ?? 0) * (isCap && cap ? cap.times : 1);
           // Before kickoff, anyone else on your team can be made captain in one tap (nothing's scored yet: the tap takes the points' place).
@@ -857,13 +860,14 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                       </span>
                     )}
                   </b>
-                  <small className="block text-detail text-muted-foreground">{offer && proj !== null ? `${line} · proj ${fmt(proj)}` : line}</small>
+                  {(line || (offer && proj !== null)) && <small className="block text-detail text-muted-foreground">{offer && proj !== null ? [line, `proj ${fmt(proj)}`].filter(Boolean).join(" · ") : line}</small>}
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
                     <small className="line-clamp-2 text-detail text-foreground/85" data-team-stats={id}>
                       {/* Its week named (the part 10 cold read: a week under way mixes this week's lines with last week's). */}
-                      {c.statsOf != null && <span className="text-muted-foreground">{`${epName(words, c.statsOf, "short")}: `}</span>}
-                      {statWords(c.stats, league)}
+                      {c.statsOf != null && <span className="text-muted-foreground">{`${epName(words, c.statsOf, raceStep(words.episode) === "week" ? "short" : "tag")}: `}</span>}
+                      {/* A number never wraps from its stat ("19 / BIR" at 390, lane 6 part 25). */}
+                      {statWords(c.stats, league).replace(/(\d) (?=\S)/g, "$1\u00a0")}
                     </small>
                   ) : null}
                 </span>

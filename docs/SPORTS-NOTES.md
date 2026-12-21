@@ -111,6 +111,13 @@ still can't start a sports game.
   real ESPN under a check. tennis-bracket-world.js serves a draw through fake-espn.js `boards`, and keeps an event's final by inserting
   its sports_events row final (saveFinals keeps only rows already marked final).
 
+- **A tour's season names each event by its own name** (game-names.ts: a season_events row with no teams and a name), its show's word
+  "Tournament" or "Race" (sports/matchup.ts eventWord, at the show's making); a read that says "Week" or "First game" for a sport asks
+  race.ts raceStep(words.episode) first. golf-season-world.js builds one (five tournaments from two recordings, fake-espn.js `boards`
+  and `leaderboards`); a shuffled recording carries a made-up name, never a real tournament's.
+- **A season at its own pace shows a tournament through the catch-up route**, not the shield: `POST /api/sports/shown` alone leaves the
+  page on "Show TOUR Championship's results" (the world's `--shown` does both).
+
 ## Testing on the tape
 
 docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the commands. What has bitten:

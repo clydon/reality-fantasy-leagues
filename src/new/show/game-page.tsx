@@ -17,6 +17,7 @@ import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
 import { SeasonRace } from "../sports/season-race";
+import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -168,6 +169,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const strip = atAir ? { ...strip0, title: "Set your lineup", line: wg.lineup!.carried ? "Locks when it airs · last week's stands in till then" : "Locks when it airs" } : strip0;
   // When the page opened (a game that locks game by game is "under way" from its first game's start), read once, not every render.
   const [openedAt] = useState(() => Date.now());
+  // A tour's tournament (lane 6 part 25): it starts and is under way, one event, never a week's "first game".
+  const tour = raceStep(show.words.episode) !== "week";
   const week = thisWeek(wg, {
     words: show.words,
     sport: show.header?.show.kind === "sport",
@@ -177,8 +180,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         ? `Under way · all locked by ${wg.lineup.eachGame.until ? when(wg.lineup.eachGame.until) : "its last game"}`
         : wg.sheet?.games
           ? Date.parse(wg.sheet.games.first) <= openedAt
-            ? `Under way · last game ${when(wg.sheet.games.last)}`
-            : `First game ${when(wg.sheet.games.first)}`
+            ? tour
+              ? "Under way"
+              : `Under way · last game ${when(wg.sheet.games.last)}`
+            : `${tour ? "Starts" : "First game"} ${when(wg.sheet.games.first)}`
           : // Round e3x: a sport's game that has kicked off is under way, never "First kickoff" at a time already past.
             show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt
             ? "Under way"
@@ -634,7 +639,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
       {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} /> : null} />}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (

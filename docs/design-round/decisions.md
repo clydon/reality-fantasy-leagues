@@ -3542,6 +3542,24 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 25: S9 a golf season by place
+
+Shaped in the session (Intent, PFD and impeccable shape over the before frames; no one to interview in the loop), one critique and its
+batch; the story https://claude.ai/artifact/XjDPCSxF351PqG597UTQh3.
+
+- **The page answers where you stand in the season and whether your six are set for the next tournament:** the plate names the next
+  tournament ("Harbor Point · Starts Tue") over your place and the gap; "Change your lineup" stays quiet while a lineup carries (no
+  yellow: nothing's due).
+- **A tour's episode is its tournament, by name** (Intent: a golf fan says "the Memorial", never "game 4"): the plate's chip, the grid's
+  columns, the race's steps, the line under a golfer, the bell and the reveal's ask; the show's word "Tournament" where a number is all
+  there is. A team's season keeps "Wk 3" on its race (its game names would crowd the axis).
+- **The race is tournament by tournament**, yours the white line over the field faded behind it (the user's ask, 2026-12-20), each line
+  ending in its face and total; the whole season at the end.
+- **Why a golfer scored leads with the place** (PFD: the number that decided most comes first): "3rd · 18 BIR · 49 PAR", "Won"; a place
+  is said as a place, never "3 POS". The critique cut the full tournament name before the line (it took a line of its own) for its tag,
+  kept a number with its stat, and found How it plays never said the place scores: it does now, with the table.
+- **No watch along for golf:** no live view of a tournament's holes yet, so its chip, row and door stay a gap for the plan, as tennis's.
+
 ## 2026-12-20 · Lane 6 (sports), part 24: S8 a tennis bracket
 
 Shaped in the session (Intent, PFD and impeccable shape over the before frames; the brief's assumptions marked, no one to interview in

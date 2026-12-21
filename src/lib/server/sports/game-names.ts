@@ -1,5 +1,5 @@
 import { easternDay } from "@/lib/game/tv-listings";
-import type { GameLabel } from "@/lib/game/show-words";
+import { eventLabel, type GameLabel } from "@/lib/game/show-words";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
 import { teamOfKey } from "./team-season";
@@ -26,6 +26,16 @@ function nickOf(name: string, nicks: Map<string, string>, id: string): string {
 export async function sportsGameNames(seasonIds: string[], providers: SportsProvider[] = sportsProviders()): Promise<Map<string, Record<number, GameLabel>>> {
   const out = new Map<string, Record<number, GameLabel>>();
   if (!seasonIds.length) return out;
+  // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
+  // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
+  const { rows: events } = await pool.query(
+    `SELECT season_id, episode, name FROM season_events
+      WHERE season_id = ANY($1::uuid[]) AND part IS NULL AND name IS NOT NULL AND btrim(name) <> ''
+        AND (teams IS NULL OR jsonb_typeof(teams) <> 'array' OR jsonb_array_length(teams) = 0)
+      ORDER BY season_id, episode`,
+    [seasonIds]
+  );
+  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
   const { rows } = await pool.query(
     `SELECT m.season_id, m.key, m.provider, m.league, m.regular_through, e.episode, COALESCE(f.teams, e.teams) AS teams, COALESCE(f.starts_at, e.starts_at) AS starts_at, e.note
        FROM sports_matchups m JOIN season_events e ON e.season_id = m.season_id
@@ -104,7 +114,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
         sides: [String(a.id), String(b.id)],
       };
     }
-    if (Object.keys(names).length) out.set(seasonId, names);
+    if (Object.keys(names).length) out.set(seasonId, { ...(out.get(seasonId) ?? {}), ...names });
   }
   return out;
 }

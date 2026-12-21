@@ -30,6 +30,23 @@ export interface GameLabel {
   sides?: string[];
 }
 
+// The kind words a tournament's name ends in, which its tag leaves out ("Cedar Ridge Invitational" is "Cedar Ridge"): never "Open"
+// ("US Open" is no "US").
+const EVENT_KIND = /\s+(Championship|Invitational|Classic|Tournament|Masters Tournament)$/i;
+
+/**
+ * An event of a field or a draw (a golf tournament, a tennis major: no teams) by its own name (lane 6 part 25), never "Game 3": `long`
+ * and `short` its name, `tag` without its kind word ("Cedar Ridge", "TOUR"), `col` a narrow column's (its words' initials, "CR", or
+ * the one word whole up to five letters, "TOUR", else its first three, "LAK").
+ */
+export function eventLabel(name: string): GameLabel {
+  const full = name.replace(/\s+/g, " ").trim();
+  const tag = full.replace(EVENT_KIND, "").trim() || full;
+  const words = tag.split(" ").filter((w) => /[A-Za-z0-9]/.test(w));
+  const col = words.length > 1 ? words.map((w) => w[0].toUpperCase()).join("").slice(0, 4) : tag.length <= 5 ? tag : tag.slice(0, 3).toUpperCase();
+  return { long: full, short: full, tag, col };
+}
+
 /**
  * An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"; `short` "at Bengals", `tag` "@CIN"), else the
  * show's word and its number ("Episode 4", "Ep 4"). Never "Game 10" for a game that has a name (docs/design-round/props-table-spec.md).
