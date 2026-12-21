@@ -5,15 +5,15 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 352 cells (231 missing, 121 partly, 0 designed). Rerun after every part.
+Open: 347 cells (226 missing, 121 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 31 |
-| Reveal's game slide | 18 |
+| Reveal's game slide | 17 |
 | Home plate + strip | 25 |
 | Watch along: chip + row | 11 |
-| Watch along: its door | 11 |
+| Watch along: its door | 9 |
 | Games sheet row | 18 |
 | Tonight's card | 28 |
 | Game page | 18 |
@@ -31,7 +31,7 @@ Open: 352 cells (231 missing, 121 partly, 0 designed). Rerun after every part.
 | Fantasy league | Before the start (`before-start`) | before **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
 | Fantasy league | The win / end card (`end-card`) | end **M** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
 | Fantasy league | The draft card (`draft-card`) | draft **P** | Outlast; Head-to-head league; Best ball; Salary cap; Out of a hat; Secret Traitors |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M**, final **M**, end **M** | Head-to-head league |
+| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M**, end **M** | Head-to-head league |
 | Fantasy league › Knockouts | Lives and still in (`still-in`) | before **M**, end **M** | Survival pool › Last one standing |
 | Fantasy league › Team battle | Couch teams (`teams`) | before **M**, mid **P**, final **M**, end **M** |  |
 | Fantasy league › Race to a target | Race to a target (`race`) | before **M**, final **M**, end **M** |  |
@@ -61,7 +61,6 @@ Open: 352 cells (231 missing, 121 partly, 0 designed). Rerun after every part.
 | Fantasy league | Left on the bench (`bench-left`) | final **M**, end **M** | Head-to-head league |
 | Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | mid **P**, final **P** |  |
 | Fantasy league | Waivers (claims) (`claims`) | final **M** |  |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | final **M**, end **M** | Head-to-head league |
 | Fantasy league › Knockouts | Lives and still in (`still-in`) | end **P** | Survival pool › Last one standing |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **M**, end **M** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
@@ -129,11 +128,9 @@ Open: 352 cells (231 missing, 121 partly, 0 designed). Rerun after every part.
 |---|---|---|---|
 | Fantasy league | Left on the bench (`bench-left`) | final **M** | Head-to-head league |
 | Fantasy league | The finale card (`finale-card`) | final **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | final **M** | Head-to-head league |
 | Fantasy league › Race to a target | Race to a target (`race`) | final **M** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
 | Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Survival pool › Head-to-head picks | Head to head (`head-to-head`) | end **M** | Head-to-head league |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
 | Best ball | Best ball (counted) (`best-ball`) | before **M**, mid **P**, final **P**, end **M** |  |
 | Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |

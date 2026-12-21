@@ -169,14 +169,15 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
         // Head to head's night first (PFD R5): tonight's two lineups, the ladder under them.
         <div data-tonight-vs={vs.name} className="mt-3">
           <p className="type-label text-muted-foreground">Tonight · {vs.name}</p>
-          <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={[me, vs]} lead />
+          <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={[me, vs]} everyone={season} lead />
         </div>
       )}
       {own && !tonight && <p className="type-label mt-4 text-muted-foreground">Standings</p>}
       {tonight && (
         <p className="type-label mt-4 flex justify-between text-muted-foreground">
           <span>Standings</span>
-          <span>Won–lost–tied</span>
+          {/* Once the playoffs are on, each row says what orders it (lane 7 part 11). */}
+          {!season.some((r) => r.ran) && <span>Won–lost–tied</span>}
         </p>
       )}
       <ol className={`relative ${tonight || own ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
@@ -212,10 +213,18 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
               />
             </span>
             )}
+            {r.ran ? (
+              // How far they went leads, the record under it (l7-p11-end-shape.md A5): the record alone read as the order being wrong.
+              <span data-ran className="text-right leading-tight">
+                <b className={`block text-detail ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.ran}</b>
+                <small className="type-num block text-badge text-muted-foreground">{r.shown}</small>
+              </span>
+            ) : (
             <span className={`text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
               {r.shown ?? <Count value={r.total} delay={moving ? 900 : 300} />}
               {!r.shown && unit && <span className="sr-only">{unit}</span>}
             </span>
+            )}
           </li>
         ))}
       </ol>
@@ -351,14 +360,14 @@ function Moments({ f, sc, owners, onFace }: { f: LineupFace; sc: ScoreIt; owners
 
 /** Yours against theirs (Round 2i; lane 7 part 10, l7-p10-wa-shape.md A5–A9): the two lineups' totals, the starters both have on one
  *  quiet line, the pairs that differ read across (each opens to its moments), then everyone's bench tonight. */
-function Compare({ pic, me, vs, sc, onFace, rows, lead = false }: { pic: Picture; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void; /** The bench table's seats, in the ladder's order. */ rows: Row[]; /** Head to head: the totals are the card's lead numbers. */ lead?: boolean }) {
+function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false }: { pic: Picture; /** Every seat, for who else started someone (a head to head's `rows` are its two: "Also started by" named nobody). */ everyone?: Row[]; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void; /** The bench table's seats, in the ladder's order. */ rows: Row[]; /** Head to head: the totals are the card's lead numbers. */ lead?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   if (pic.kind !== "lineup") return null;
   const mine = pic.players.find((p) => p.playerId === me.playerId);
   const theirs = pic.players.find((p) => p.playerId === vs.playerId);
   if (!mine || !theirs) return null;
   const c = compareOf(mine, theirs);
-  const named = [me, vs, ...rows];
+  const named = [me, vs, ...everyone];
   const nameOf = (id: string) => (id === me.playerId ? "you" : (named.find((r) => r.playerId === id)?.name ?? ""));
   const n = Math.max(c.mine.length, c.theirs.length);
   const num = lead ? "text-num-lead" : "text-num-row";
@@ -491,7 +500,7 @@ function BenchSeason({ bench, rows, sc }: { bench: NonNullable<NonNullable<Game[
   const first = (n: string) => (sc ? firstOf(sc, n) : n.split(" ")[0]);
   return (
     <div data-bench-season className="mt-4">
-      <p className="type-label text-muted-foreground">Bench this season</p>
+      <p className="type-label text-muted-foreground">Scored on the bench this season</p>
       <ul className="mt-1">
         {rows.map((r) => {
           const b = bench.find((x) => x.playerId === r.playerId);

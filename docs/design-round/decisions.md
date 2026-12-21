@@ -4991,6 +4991,40 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 11: head to head's final and its end (the redesign lane, session 61; BACKLOG 622)
+
+The checks' P0 from part 10 ("Jordan won · you were 4th" over a ladder with Ada 1st), and the main session's cut words on the watch along.
+Intent l7-p11-end-intent.md (intent:articulate), PFD l7-p11-end-pfd.md (solve), Impeccable shape l7-p11-end-shape.md (A1 to A10); the
+check l7-p11-critique.md (21/32, Nielsen; error prevention and recovery n/a), l7-p11-pfd-eval.md (43 before, 69 after),
+l7-p11-cold-read.md, then one batch. Story https://claude.ai/artifact/RK9TuU2oRU1EJEPNyBzQVs; the grid version 20 (352 open to 347).
+
+- **What was really wrong:** not the ranking. The game wasn't over. The watch along asked tonight's draft whether the game had ended, so on
+  the night of a game's own last episode the first moment scored read as the final's result, and its rows were then tonight's lineups in
+  tonight's order. Every game that ends on the episode you're watching had it (a short game's last night, a race).
+- **Over means its last night's results are in (A1):** live-games.ts reads what's settled (over, who's next, how far each went) from the
+  league as you've seen it, never the draft. A game over before tonight ranks by its season, and tonight's moments don't move it.
+- **What orders a head to head (named choice, decided):** how far each seat went in the playoffs, then the record: the engine's order
+  already (Seq.recordKey), so no place moves. Each row says it: "Won the final", "Lost the final", "Out in the semifinal", "In the final",
+  "Missed the playoffs". The record steps back, headed "before the playoffs"; its wins chart stops where it does; "points for" is the
+  matchups' (what splits a level record), never the season's total. One reader: src/lib/game/playoff-runs.ts (tests/playoff-runs.test.js),
+  for the page, the door, the reveal's ladder and slide, the end card, Home and the Games row ("Alex won the final").
+- **A level playoff game** goes to the better seed; the words are "better season" ("Level with Jordan in the final, 8 to 8 · you had the
+  better season"), since "seed" explained nothing to the cold read. "You won by 0" and "on the tiebreak" are gone.
+- **The final's night:** "The final · down 1.5 to Jordan"; whoever's out sees the final's two and their points, not their own starters.
+- **A race reached tonight:** "You reached 50", never "0 points to the finish". A game's end on the watch along now says how it was won, as
+  Home does ("Alex reached 50 first").
+- **No cut words on the watch along (A10):** a first name on the cast row steps down in size and is never cut (ui/fit-line.tsx, measured);
+  a mark is the moment's segment, its twist's thing or the rulebook's short name (lib/game/moment-mark.ts: "Immunity", "Idol", "Journey");
+  a scored moment's games lead its line and wrap, in place of "Scored by y…".
+- **Also fixed on the way:** the opened pair in a head to head said "Also started by" and named nobody; Matchup shows the points no starter
+  carries ("Beside the lineup +2"), so its rows add up; the bracket says each side's points and who won.
+- **Not taken:** place numbers hidden for the final's two while it plays (every ladder on the watch along stands as it is so far, under
+  "Early"); the reveal's slide and its winner's slide as one beat (every game has both).
+
+Checks: tsc; eslint on the touched files (each at HEAD's count or under: live-cast-card 9 to 7); the unit files 3,474 of 3,476 (2 skipped,
+0 failing). No scoring, rulebook, engine or ranking read changed (state-logic.js untouched), so scoring-shapes is unaffected and no long
+checks ran.
+
 ## 2026-12-21 · Lane 7, part 10: a lineup game's night on the watch along (the redesign lane, session 60; BACKLOG 622)
 
 The watch along's leftovers (parts 4 and 5), the slice that closes the most cells with one design: Fantasy league's and Head-to-head

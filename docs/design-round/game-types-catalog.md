@@ -59,7 +59,7 @@ One leads every game: the plate, the chip, the card's second line, the Standings
 - **F:** Matchup (this week), Schedule (every week's opponent, the result, the record, the playoff line; a bracket after the cut), Standings by record with points for as the tiebreak
 - **Grandma:** "You're playing Riley this week, and you're winning." **Data lover:** Points for and against, the schedule ahead, the playoff picture, each slot's duel.
 - **Turned on by:** `main:matchup`, `rank:matchups`, `dial:rank.by=matchups`, `dial:rank.odd=median`, `dial:rank.odd=bye`, `dial:rank.quiet=skip`, `dial:rank.quiet=tie`
-- **Status** (before, draft, mid, final, end, archived): Game page `M-BBBB`; Tonight's card `M-BBB-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBM-`; Games sheet row `B-BBBB`; Home plate + strip `M-PPP-`; Bell + push `M-BBM-`; Reveal's game slide `--BBB-`
+- **Status** (before, draft, mid, final, end, archived): Game page `M-BBBB`; Tonight's card `M-BBB-`; Watch along: chip + row `B-BBB-`; Watch along: its door `B-BBB-`; Games sheet row `B-BBBB`; Home plate + strip `M-PPP-`; Bell + push `M-BBM-`; Reveal's game slide `--BBB-`
 - Lane 6 part 16 (S3): the bell's week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17's result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed's place (results' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590's part 16 note).
 - Built: this week's opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along's opponent line (BACKLOG 572.2), W/L in the reveal.
 
@@ -473,7 +473,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** The ladder's cut and playoff lines
 - **Grandma:** Safe or not. **Data lover:** Who can still make it.
 - **Turned on by:** `dial:rank.cut.at=every`, `dial:rank.cut.at=episode`, `dial:rank.cut.at=phase`, `dial:rank.cut.tie=keep`, `dial:rank.cut.tie=all`, `dial:rank.cut.quiet=cut`, `dial:rank.cut.quiet=skip`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBP`; Tonight's card `--BBP-`; Watch along: chip + row `--BBB-`; Watch along: its door `--BMB-`; Games sheet row `--BBBB`; Home plate + strip `--PPM-`; Bell + push `--MMM-`; Reveal's game slide `--BMM-`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBP`; Tonight's card `--BBP-`; Watch along: chip + row `--BBB-`; Watch along: its door `--BBB-`; Games sheet row `--BBBB`; Home plate + strip `--PPM-`; Bell + push `--MBM-`; Reveal's game slide `--BBB-`
 
 ### Group slots (`group-slots`)
 
@@ -612,8 +612,8 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 | Game page | 17 / 3 / 0 / 9 | 2 / 1 / 0 / 0 | 38 / 5 / 0 / 0 | 32 / 7 / 0 / 5 | 31 / 6 / 0 / 6 | 21 / 7 / 0 / 15 |
 | Tonight's card | 3 / 0 / 0 / 14 | 0 / 0 / 0 / 2 | 22 / 5 / 2 / 11 | 15 / 10 / 2 / 14 | 4 / 9 / 0 / 5 | — |
 | Watch along: chip + row | 10 / 0 / 0 / 6 | — | 28 / 2 / 0 / 7 | 25 / 4 / 0 / 9 | 12 / 0 / 0 / 4 | — |
-| Watch along: its door | 10 / 0 / 0 / 6 | — | 31 / 2 / 0 / 5 | 26 / 3 / 0 / 10 | 11 / 0 / 0 / 5 | — |
+| Watch along: its door | 10 / 0 / 0 / 6 | — | 31 / 2 / 0 / 5 | 27 / 3 / 0 / 9 | 12 / 0 / 0 / 4 | — |
 | Games sheet row | 14 / 2 / 0 / 6 | 2 / 0 / 0 / 1 | 27 / 2 / 0 / 5 | 17 / 10 / 0 / 8 | 18 / 2 / 0 / 4 | 16 / 3 / 0 / 5 |
 | Home plate + strip | 11 / 0 / 0 / 11 | 2 / 0 / 0 / 1 | 14 / 12 / 0 / 11 | 13 / 11 / 0 / 14 | 8 / 2 / 0 / 12 | — |
-| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 22 / 6 / 0 / 7 | 12 / 8 / 0 / 16 | 2 / 2 / 0 / 18 | — |
-| Reveal's game slide | — | — | 25 / 4 / 0 / 11 | 20 / 4 / 0 / 17 | 11 / 2 / 0 / 8 | — |
+| Bell + push | 0 / 8 / 0 / 14 | 0 / 2 / 0 / 0 | 22 / 6 / 0 / 7 | 13 / 8 / 0 / 15 | 2 / 2 / 0 / 18 | — |
+| Reveal's game slide | — | — | 25 / 4 / 0 / 11 | 21 / 4 / 0 / 16 | 12 / 2 / 0 / 7 | — |

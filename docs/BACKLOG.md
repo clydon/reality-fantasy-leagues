@@ -122,7 +122,20 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347).
+- **Part 11 done (session 61): head to head's final and its end** (decisions.md "Lane 7, part 11"; 352 open to 347). A game is over only once
+  its last night's results are in; a head to head's ladder says how far each seat went on every view; the watch along's cut names and marks
+  are whole. Left from it:
+  - Out of the playoffs, the page and the Games row still ask for a move that counts for nothing ("Fill the spot", "Fill a spot · locks
+    Tue"): a seat beaten in the bracket or never seeded has no move due.
+  - The mark "Learned" (Survivor's rulebook short for "Learned of an idol or advantage") says nothing alone: the rulebook's own short name,
+    the desk's to change.
+  - "Final" is the last round, a finished game's tab and any settled week's stamp on Matchup (the Ep 12 semifinal is stamped FINAL).
+  - The page's finale week says "Ep 13 · Next" while Ep 13 is playing at your clock ("Playing now").
+  - The season grid's key never says what a dash is, and "Champ" replaces the winner's seed.
+  - Matchup: a schedule's past byes say "You sit out" ("sat out"); both sides with the same starters could fold as the door does.
+  - The row's first line sits tight under the chips on the watch along (every game's row; the held height).
+  - A feed line of five people is cut before its verb ("Carter, Eric, Mike, Sharonda, Th…").
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -245,10 +258,6 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   watch along's chip and row 13 modules open to 11, its door 14 to 12). The row signs each starter and pins your bench; the door folds
   the starters both have, compares the pairs that differ with a reason, opens a pair to its moments by sign with who else started
   them, and lists everyone's bench (a game over: its season's). Left from it:
-  - **Head to head over (the checks' P0):** Rivals over before the finale says "Jordan won · you were 4th" (the playoffs' champion,
-    lifeWords' winners) while the door's ladder is the season table (Ada 1st, Alex 5th at 4–1–3 under "Won–lost–tied"). The row,
-    the ladder and its column must agree: order a finished head to head by its final (the champion first), or title the ladder by
-    what orders it. The part 5 leftover, now on a frame (l7p10-after/final-riley/door-W4-whole). Head to head's door end: M.
   - Bench-left at the finale (chip and door, final): the witness's finale benches nobody (every lineup is its last three), so no
     frame shows it; the design is mid-season's (P/M left).
   - The opened pair is taller than the door's window at 390 (the critique's P1): the batch hid the repeated reason and tightened the

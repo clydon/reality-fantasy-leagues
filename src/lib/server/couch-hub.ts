@@ -181,7 +181,7 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
   const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
-  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out })), unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut }) : null;
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out })), unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
   const lw0 = lifeWords({
     life,
     game: g.name,

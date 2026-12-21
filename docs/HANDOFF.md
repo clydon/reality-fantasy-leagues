@@ -737,6 +737,17 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 61, 2026-12-21: lane 7, part 11, head to head's final and its end** (BACKLOG 622; decisions.md "Lane 7, part 11"; Intent
+  l7-p11-end-intent.md (intent:articulate), PFD l7-p11-end-pfd.md (solve), Impeccable shape l7-p11-end-shape.md; the check
+  l7-p11-critique.md 21/32, l7-p11-pfd-eval.md 43 before / 69 after, l7-p11-cold-read.md, and one batch; story
+  https://claude.ai/artifact/RK9TuU2oRU1EJEPNyBzQVs; the grid version 20; the list 352 open to 347). The watch along called a game over on the night
+  of its own last episode, from the draft's first moment ("Jordan won" 15 minutes into the final): live-games.ts leadOfLive takes the league
+  as you've seen it (`view`) for what's settled. src/lib/game/playoff-runs.ts (how far each seat went; LEVEL_WORDS "better season") is read
+  by the page's ladder, the door (`ran`), the reveal's ladder and slide, the end card, Home and the Games row. The main session's cut words:
+  lib/game/moment-mark.ts, ui/fit-line.tsx (score-it.ts sends `marks`). tonight-motion's src/new/show/tonight/words.ts has a like rule
+  (`shortMoment`) for its boxes: at the merge keep both, or point its boxes at `marks`. Frames
+  .ui-atlas/stories/game-types/l7p11-before|after|batch/. Passing: tsc; eslint (each at HEAD's count or under); the unit files 3,474 of
+  3,476 (2 skipped). No long checks (no engine, scoring or ranking read changed). No migration.
   **Session 60, 2026-12-21: lane 7, part 10, a lineup game's night on the watch along** (BACKLOG 622; decisions.md "Lane 7, part
   10"; Intent l7-p10-wa-intent.md (intent:articulate), PFD l7-p10-wa-pfd.md (solve), Impeccable shape l7-p10-wa-shape.md; the check
   l7-p10-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p10-pfd-eval.md 49 before / 73 after, l7-p10-cold-read.md,

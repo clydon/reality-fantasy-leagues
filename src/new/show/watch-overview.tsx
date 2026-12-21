@@ -6,6 +6,7 @@ import { Check, ChevronRight, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
 import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, type GameQuestions, type LiveGames, type LiveSeen, type QuestionView, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
+import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
 import { signed } from "@/lib/game/glance";
@@ -725,6 +726,19 @@ export function YoursRow({
       // The sheet's news, else the standing; the finale named first either way (lane 7 part 5).
       kicker = s.kicker ? (game.life?.state === "final" ? `Finale · ${s.kicker.charAt(0).toLowerCase()}${s.kicker.slice(1)}` : s.kicker) : factOf(game);
       people = s.people;
+    } else if (game.door?.final && pic) {
+      // Out of the playoffs on the final's night (lane 7 part 11): the two playing it and their points, never your own starters under
+      // their names (the cold read took them for the finalists'). The door still has everyone's night.
+      kicker = "The final";
+      people = game.door.final.map((p) => (
+        <span key={p.playerId} data-wa-finalist={p.name} className="flex h-11 flex-none items-center gap-1.5 pr-1">
+          <Avatar id={p.userId ?? p.playerId} name={p.name} size={28} />
+          <span className="flex flex-col leading-tight">
+            <b className="block text-detail font-semibold">{p.name.split(" ")[0]}</b>
+            <b className={`type-num text-detail ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</b>
+          </span>
+        </span>
+      ));
     } else if (sc && me && pic?.kind === "lineup") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       kicker = factOf(game);
@@ -923,6 +937,9 @@ function said(r: LiveSeen, sc: ScoreIt) {
   return { face: r.result!.group ? null : (r.result!.people[0] ?? null), group: r.result!.group ?? null, by, stage: w.what, line: r.result!.group ? `${w.who} ${w.what}`.trim() : w.who };
 }
 
+/** The games a scored moment names before the rest is a count: two lines at 390. */
+const MOVED_SHOWN = 4;
+
 /**
  * A scored moment as a card in the chat at its time: the time and the stage, what happened, who scored it and each of your games it
  * moved ("LL +5"). Covered: the hatch and "A result · covered" (a tap opens Tonight at it). Research's isn't a button.
@@ -962,14 +979,17 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>
           <b className="block truncate text-row font-semibold">{s.line}</b>
-          <span className="flex items-center gap-2 text-detail text-muted-foreground">
-            <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>
-            {moved.map((m) => (
+          {/* With games it moved, the marks and the time carry it (lane 7 part 11: "Scored by y…" cut beside them): who scored it is a tap
+              away on Tonight. They wrap to a second line, then the rest as a count. */}
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-detail text-muted-foreground">
+            {!moved.length && <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>}
+            {moved.slice(0, MOVED_SHOWN).map((m) => (
               <span key={m.id} data-moment-moved={m.id} className="flex flex-none items-center gap-1">
                 <FoldMarkSmall id={m.id} name={m.name} />
                 <b className="type-num text-[12.5px] font-normal text-good">+{num(m.plus)}</b>
               </span>
             ))}
+            {moved.length > MOVED_SHOWN && <span data-moment-more>and {moved.length - MOVED_SHOWN} more</span>}
           </span>
         </span>
         {onTap && <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}

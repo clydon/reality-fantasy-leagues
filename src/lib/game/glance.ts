@@ -361,7 +361,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   }
   if (facts.raceTo) lines.push({ kind: "finish", at: facts.raceTo, label: `First to ${num(facts.raceTo)}` });
   const po = g.matchups?.playoffs ?? null;
-  if (page.rank === "matchups" && po && field.length > po.teams) lines.push({ kind: "playoffs", after: po.teams, label: `Top ${po.teams} make the playoffs` });
+  if (page.rank === "matchups" && po && field.length > po.teams) lines.push({ kind: "playoffs", after: po.teams, label: po.seeds?.length ? "Missed the playoffs" : `Top ${po.teams} make the playoffs` });
 
   // ---- the standing line: the nearest goal, in the game's own words ----
   let standing = "";

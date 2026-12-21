@@ -98,7 +98,7 @@ const MODULES = [
     F: 'Matchup (this week), Schedule (every week\'s opponent, the result, the record, the playoff line; a bracket after the cut), Standings by record with points for as the tiebreak',
     grandma: '"You\'re playing Riley this week, and you\'re winning."',
     lover: 'Points for and against, the schedule ahead, the playoff picture, each slot\'s duel.',
-    s: V('M-BBBB', 'M-BBB-', 'B-BBB-', 'B-BBM-', 'B-BBBB', 'M-PPP-', 'M-BBM-', '--BBB-'),
+    s: V('M-BBBB', 'M-BBB-', 'B-BBB-', 'B-BBB-', 'B-BBBB', 'M-PPP-', 'M-BBM-', '--BBB-'),
     notes: ['Lane 6 part 16 (S3): the bell\'s week result witnessed on the taped season (sports-push-check.js --run=nfl-couch-own): held "Week 17\'s result is ready", shown "Week 17 · You won the championship" over "Fantasy football · beat Forgetter · 156.6 to 116.3"; a playoff round "playoffs round 1", never the seed\'s place (results\' h2h.final). Own pace: a seat behind the week is never told it (BACKLOG 590\'s part 16 note).', 'Built: this week\'s opponent, W–L, the Matchup tab (league-page.tsx:869, 1738). Missing: the season schedule, a bracket, the watch along\'s opponent line (BACKLOG 572.2), W/L in the reveal.'],
   },
   {
@@ -420,7 +420,7 @@ const MODULES = [
     on: ['dial:rank.cut.at=every', 'dial:rank.cut.at=episode', 'dial:rank.cut.at=phase', 'dial:rank.cut.tie=keep', 'dial:rank.cut.tie=all', 'dial:rank.cut.quiet=cut', 'dial:rank.cut.quiet=skip'],
     G: '"Above the cut by 3"', C: 'The cut on the rail', E: 'The cut on the line graph', F: 'The ladder\'s cut and playoff lines',
     grandma: 'Safe or not.', lover: 'Who can still make it.',
-    s: V('--BBBP', '--BBP-', '--BBB-', '--BMB-', '--BBBB', '--PPM-', '--MMM-', '--BMM-'),
+    s: V('--BBBP', '--BBP-', '--BBB-', '--BBB-', '--BBBB', '--PPM-', '--MBM-', '--BBB-'),
   },
   {
     id: 'group-slots', group: 'marks', name: 'Group slots',
@@ -879,7 +879,15 @@ const FRAMES = [
   { file: 'game-types/l7p10-after/final-alex/chip-W1.png', view: 'wa', state: 'final', module: 'point-why', game: 'W1 Lineup League, the finale under way (alex)', say: `"Finale · 6 points behind Jordan", Jelly "+0.5", Mike and Devin "0"; nobody on the bench at the finale, so no bench cell.` },
   { file: 'game-types/l7p10-after/final-alex/door-W1-whole.png', view: 'door', state: 'final', module: 'point-why', game: 'W1 Lineup League, the finale under way (alex)', say: `"Both started Jelly +0.5 · Mike 0", Devin 0 "Nothing yet" against Sharonda +1.5 "Reward".` },
   { file: 'game-types/l7p10-after/final-alex/pair-W1.png', view: 'door', state: 'final', module: 'ownership', game: 'W1 Lineup League, the finale, a pair opened (alex)', say: `"Only you started Devin"; Sharonda "+1.5 Won the Reward challenge" (before the batch: the cell repeated "Nothing yet" over the moments; the batch hides the reason line once open).` },
-  { file: 'game-types/l7p10-after/final-riley/door-W4-whole.png', view: 'door', state: 'end', module: 'bench-left', game: 'W4 Rivals, over before the finale (riley)', say: `"Bench this season" (then titled "On the bench this season"): a row a seat, "Most in Ep 3: Ori +2.5", the season's signed sum. Left: the ladder disagrees with "Jordan won" (head to head's end, BACKLOG 622).` },
+  { file: 'game-types/l7p10-after/final-riley/door-W4-whole.png', view: 'door', state: 'end', module: 'bench-left', game: 'W4 Rivals, over before the finale (riley)', say: `"Bench this season" (then titled "On the bench this season"): a row a seat, "Most in Ep 3: Ori +2.5", the season's signed sum. (Its ladder was fixed in part 11.)` },
+  // Lane 7 part 11 (l7-p11-end-shape.md): head to head's playoffs, the final's night and the end; Survivor 51 as it happened.
+  { file: 'game-types/l7p11-batch/mid-riley/door-W4-whole.png', view: 'door', state: 'end', module: 'head-to-head', game: `W4 Rivals, a short game over with Ep 5, on Ep 6's watch along (riley)`, say: `"Jordan won the final · you were 5th"; the ladder by how far each went ("Won the final · better season", "Lost the final", "Out in the semifinal", "Missed the playoffs"), the record under it; "Scored on the bench this season".` },
+  { file: 'game-types/l7p11-batch/final-alex/door-W4-whole.png', view: 'door', state: 'final', module: 'cut-line', game: `W4 Rivals, the final under way (alex, in it)`, say: `"The final · down 1.5 to Jordan", both lineups, then the ladder: "In the final · 2", "In the final · 0.5", "Out in the semifinal", "Missed the playoffs".` },
+  { file: 'game-types/l7p11-batch/final-riley/door-W4-whole.png', view: 'wa', state: 'final', module: 'cut-line', game: `W4 Rivals, the final under way (riley, out)`, say: `The chip "Out"; the row "The final" with its two and their points (Jordan +2, Alex +0.5), never riley's own starters.` },
+  { file: 'game-types/l7p11-batch/final-held-riley/beats-8.png', view: 'reveal', state: 'final', module: 'cut-line', game: `W4 Rivals, the semifinal's slide (riley)`, say: `"Semifinal · you lost to Alex by 7 points", the ladder saying who is in the final, who went out and who missed the playoffs.` },
+  { file: 'game-types/l7p11-batch/end-held-alex/beats-11.png', view: 'reveal', state: 'end', module: 'cut-line', game: `W4 Rivals, the final's slide (alex)`, say: `"You won", "Level with Jordan in the final, 8 to 8 · you had the better season", the ladder by how far each went.` },
+  { file: 'game-types/l7p11-batch/final-held-riley/bell.png', view: 'bell', state: 'final', module: 'cut-line', game: `The bell after the semifinal (riley)`, say: `"Rivals: semifinal · you lost to Alex by 7 points" over "Down to 4th · You 3.5, Alex 10.5".` },
+  { file: 'game-types/l7p11-batch/end-alex/page-W4-whole.png', view: 'page', state: 'end', module: 'head-to-head', game: `W4 Rivals over (alex)`, say: `The end card "Level with Jordan in the final, 8 to 8 · you had the better season"; Final's ladder by how far each went, the record headed "before the playoffs".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

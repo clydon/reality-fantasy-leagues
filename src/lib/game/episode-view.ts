@@ -6,6 +6,7 @@ import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
+import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, weekFor } from "../sports/categories-view";
@@ -355,6 +356,8 @@ export interface RevealTable {
   rows: { playerId: string; userId: string | null; name: string; you: boolean; before: { place: number; rank: string; total: number }; after: { place: number; rank: string; total: number };
     /** Head to head ranks by record: its number after the episode ("2–0–2"), said in place of the points. */
     record?: string | null;
+    /** Head to head once the playoffs are seeded (lane 7 part 11): how far the seat went by this episode ("Lost the final"). */
+    ran?: string | null;
     /** A pool on lives (A15): lives before and after the episode, drawn as hearts in place of the totals. */
     lives?: { before: number; after: number; of: number } | null }[];
   /** What its totals count when it isn't points (BACKLOG 613.4): bingo's lines, Weekly Calls' right calls ("3 lines ahead of Riley"). */
@@ -705,7 +708,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const b = at(was, r.playerId) ?? r;
       const livesOf = StateLogic.PickEmLogic.parts(full)?.lives ?? null;
       const lives = typeof livesOf === "number" && livesOf > 0 && r.lives != null ? { before: b.lives ?? livesOf, after: r.lives, of: livesOf } : null;
-      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}) };
+      const run = playoffRun(nowView.matchups?.playoffs, r.side?.id ?? r.playerId);
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(run ? { ran: runWords(run) } : {}), ...(lives ? { lives } : {}) };
     }),
     // The game's own unit, as its page counts it (glance.ts: a line a point unless bingo pays more; Weekly Calls' right calls).
     ...(nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : {}),
@@ -845,6 +849,17 @@ function nightOf(o: {
     const place = words.head.replace(moved, "").replace(/^tied /, "");
     const tied = / tied /.test(` ${words.head} `);
     Object.assign(words, { head: `${team ? "your team" : "you"} ${place === "1st" && !tied ? "won" : `finished ${tied ? "tied " : ""}${place}`}` });
+  }
+  // Head to head's last night is its matchup (lane 7 part 11's check: "Still 1st" under the final it had just won): how you finished,
+  // then the final ("You beat Jordan by 3 points in the final").
+  if (last && o.match && !moved.test(words.head) && o.match.result) {
+    const me = table.rows.find((r) => r.you);
+    const at = me ? placeWords(me.after.place, table.rows.some((r) => r !== me && r.after.place === me.after.place)).toLowerCase() : null;
+    const final = /^Final · y/.test(o.match.words);
+    const how = (final ? `${o.match.words.replace(/^Final · y/, "Y")} in the final` : o.match.words).replace(/ by ([\d.]+)( |$)/, (_, d, end) => ` by ${d} ${d === "1" ? "point" : "points"}${end}`);
+    // Level on points: said first, then whose season split it.
+    const level = final && o.match.score && o.match.score.you === o.match.score.them ? `Level with ${o.match.score.vs} in the final, ${num(o.match.score.you)} to ${num(o.match.score.them)} · ${o.match.result === "win" ? "you" : o.match.score.vs} had the ${LEVEL_WORDS}` : null;
+    if (at) Object.assign(words, { head: at === "1st" ? "you won" : `you finished ${at}`, body: level ?? how });
   }
   // A night of moments that nets to nothing says "0 points", never "No points" over rows of +6 and −3 (the check).
   const moments = !!lineup?.starters.some((x) => x.items?.length);

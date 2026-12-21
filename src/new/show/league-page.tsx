@@ -47,6 +47,7 @@ import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLife } from "@/lib/game/modules";
+import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
 import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
@@ -2206,7 +2207,10 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
     );
   // The week in words, in the ink (lane 2, l2-shape.md §D: "You lost it" in grey was the page's quietest thing).
   const gap = me && them ? num(Math.abs(me.total - them.total)) : "";
-  const result = l?.result === "win" ? `You won by ${gap}` : l?.result === "loss" ? `${them?.person.first ?? "They"} won by ${gap}` : l?.result === "tie" ? "Tied" : "";
+  // A playoff game level on points goes to whoever had the better season (lane 7 part 11: "You won by 0").
+  const by = gap === "0" ? ` on the ${LEVEL_WORDS}` : ` by ${gap}`;
+  const result = l?.result === "win" ? `You won${by}` : l?.result === "loss" ? `${them?.person.first ?? "They"} won${by}` : l?.result === "tie" ? "Tied" : "";
+  const restOf = (r: (typeof rows)[number]) => (r.plays.length ? Math.round((r.total - r.plays.reduce((t, x) => t + x.pts, 0)) * 10) / 10 : 0);
   const benchLine = (r: typeof me) => (r && r.bench.some((x) => x.pts !== 0) ? `${benchWords(r.bench, (id) => firstName(castOf(id)?.name))} on the bench` : null);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -2231,6 +2235,17 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
                 {slot(b[i])}
               </div>
             ))}
+            {/* The points no starter carries (predictions, the rest), so the rows add up to the totals (the check: +10.5 over 8.5). */}
+            {(restOf(me) !== 0 || restOf(them) !== 0) && (
+              <div data-matchup-rest className="grid grid-cols-2 gap-2 border-t border-border py-1.5 text-detail text-muted-foreground">
+                {[me, them].map((r) => (
+                  <span key={r.person.playerId} className="flex justify-between gap-2">
+                    <span>Beside the lineup</span>
+                    <b className="type-num">{restOf(r) ? signed(restOf(r)) : "0"}</b>
+                  </span>
+                ))}
+              </div>
+            )}
             {/* Both benches, each under its side (lane 2: head to head's E, "both lineups side by side with their benches"). */}
             {(benchLine(me) || benchLine(them)) && (
               <div data-matchup-bench className="grid grid-cols-2 gap-2 border-t border-border py-1.5 text-detail text-muted-foreground">
@@ -2336,10 +2351,10 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
                         return (
                           <li key={k} className="flex items-center gap-2 text-[13.5px]">
                             {A && <PersonTile id={A.userId ?? A.playerId} name={A.name} size={22} bot={A.bot} you={A.you} />}
-                            <span className={won(g.a) ? "font-semibold text-foreground" : "text-muted-foreground"}>{A?.you ? "You" : (A?.first ?? "")}</span>
+                            <span className={won(g.a) ? "font-semibold text-foreground" : "text-muted-foreground"}>{A?.you ? "You" : (A?.first ?? "")}{round.played && B && g.aPoints != null ? <b className="type-num ml-1.5">{num(g.aPoints)}</b> : null}{round.played && B && won(g.a) ? " won" : ""}</span>
                             <span className="text-muted-foreground">and</span>
                             {B && <PersonTile id={B.userId ?? B.playerId} name={B.name} size={22} bot={B.bot} you={B.you} />}
-                            <span className={won(g.b) ? "font-semibold text-foreground" : "text-muted-foreground"}>{B ? (B.you ? "You" : B.first) : "a bye"}</span>
+                            <span className={won(g.b) ? "font-semibold text-foreground" : "text-muted-foreground"}>{B ? (B.you ? "You" : B.first) : "a bye"}{round.played && A && B && g.bPoints != null ? <b className="type-num ml-1.5">{num(g.bPoints)}</b> : null}{round.played && A && won(g.b) ? " won" : ""}</span>
                           </li>
                         );
                       })}
@@ -3020,13 +3035,16 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const [lit, setLit] = useState<string | null>(null);
   const banked = typeof wg.page.facts.bank === "number";
   const firstEp = Math.max(1, wg.from ?? 1);
+  // Head to head with its playoffs seeded: they order the ladder, and the record beside is the season's before them.
+  const decided = v === "record" && !!wg.matchups?.playoffs?.seeds?.length;
   const race =
     // A market ranks by worth (lane 3 part 3, W18): its plays are points, so no points race over it (one number a fact; worth by
     // episode isn't in the read yet: BACKLOG 579).
     // Points that go below zero race too (lane 4, A20: W6's −3 and −6 had bars and no race), the floor at the lowest line.
     !wg.over && !pool && !fin && v !== "worth" && gl.field.length > 1 && (v === "record" || bars)
       ? seasonRaceOf({
-          episodes: Array.from({ length: Math.max(0, wg.through - firstEp + 1) }, (_, i) => firstEp + i),
+          // Head to head's wins are the record's: the regular season's (the cold read: 4–1–3 beside 6.5, the semifinal's win in it).
+          episodes: Array.from({ length: Math.max(0, (decided ? Math.min(wg.through, wg.matchups!.playoffs!.from - 1) : wg.through) - firstEp + 1) }, (_, i) => firstEp + i),
           rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
           table: wg.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
           you: gl.you?.playerId ?? null,
@@ -3044,7 +3062,13 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   // A friend's Nudge (BACKLOG 321): a pool's lives on Picks' next episode (lane 4, l4-shape.md A3), off its ladder.
   const { nudgeable: canNudge, nudgeChip } = useNudge(show, wg);
   const nudgeable = (x: GPerson) => wg.page.main !== "ladder" && canNudge(x);
+  // Head to head once the playoffs are seeded (lane 7 part 11, l7-p11-end-shape.md A4): how far each seat went orders the ladder, so it
+  // leads the row's second line and the record steps down beside it, its points for under it.
+  const runOf = (x: GPerson) => (v === "record" ? playoffRun(wg.matchups?.playoffs, x.row.side?.id ?? x.playerId) : null);
   const sub = (x: GPerson): ReactNode => {
+    const run = runOf(x);
+    // Who missed them sits under the line that says so; what split a level final is the end card's, just above (cut off here at 390).
+    if (run) return run.how === "missed" && po ? null : <span data-ran className="font-semibold text-foreground">{runWords({ ...run, level: false })}</span>;
     const ps = pool?.by.get(x.playerId);
     // A pool with lives (lane 4, l4-shape.md A8): the latest thing that happened to the seat, in words ("Lost a life Ep 5 · mulligan used
     // Ep 2", "Bought back in Ep 5 · −2 points"); the hearts beside say how many; points only to split a tie.
@@ -3127,7 +3151,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     // (A game that ended before the season did, a stage among them, names its last episode: "+4 in Ep 4", never "in the finale".)
     const lastEp = wg.to ?? gl.through;
     if (x.week != null && v !== "record" && v !== "worth") bits.push(wg.over ? `${x.week ? signed(x.week) : "+0"} ${lastEp >= episodesOf(show) ? "in the finale" : `in ${epName(show.words, lastEp, "short")}`}` : `${x.week ? signed(x.week) : "+0"} ${epName(show.words, gl.through, "short")}`);
-    if (v === "record") bits.push(`${plural(x.total, "point")} for`);
+    // The points in its matchups, which split a level record (never the whole season's: a night sat out isn't in them).
+    if (v === "record") bits.push(`${plural(x.record?.for ?? x.total, "point")} for`);
     const mv = x.was != null ? x.was - x.place : 0;
     // In words, never a glyph (lane 4, A20: "−3 Ep 5 · down 1").
     if (mv) bits.push(<span key="mv" className={mv > 0 ? "text-good" : "text-muted-foreground"}>{mv > 0 ? `up ${mv}` : `down ${-mv}`}</span>);
@@ -3174,7 +3199,14 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           ) : (
             // No swatch beside the total (the sports lane's settled fix, decisions.md "Lane 6 (sports), part 10": it read as a minus).
             <span className="inline-flex items-center gap-2">
-              <b className="type-num block text-num leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+              {decided ? (
+                <span data-record-under className="block text-muted-foreground">
+                  <b className="type-num block text-num-row leading-none">{rec(x.record)}</b>
+                  <small className="mt-0.5 block text-detail">{plural(x.record?.for ?? x.total, "point")} for</small>
+                </span>
+              ) : (
+                <b className="type-num block text-num leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+              )}
             </span>
           )}
         </span>
@@ -3267,7 +3299,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       {v === "record" && (
         <p className="px-3.5 pt-2 text-right text-muted-foreground">
           <span className="type-label">Won · lost · tied</span>
-          <span className="text-detail"> · a tie is half a win</span>
+          <span className="text-detail">{decided ? " · before the playoffs" : " · a tie is half a win"}</span>
         </p>
       )}
       {out}
