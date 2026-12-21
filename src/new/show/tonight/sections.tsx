@@ -4,7 +4,7 @@
 // last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
 // struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
 // side, names whole). Dev only (the lab).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m } from "@/components/motion";
 import { useTrivia, type SeasonStats } from "../../data";
@@ -17,7 +17,7 @@ import { placeOf, placeWord, statColour } from "../../show/cast-sheet";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
 import { triviaAnswers, type Answered } from "./words";
-import { ColourShift, EASE, Enter, Rise, STEP, T, useLook } from "./motion";
+import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
 
@@ -245,9 +245,8 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
   const [w, ...rest] = order;
   const finalists = rest.filter((c) => c.place != null && c.place <= 3);
   const others = rest.filter((c) => !(c.place != null && c.place <= 3));
-  const { look } = useLook();
   return (
-    <section className="mt-6 px-4" data-final-order>
+    <Waits className="mt-6 px-4" data-final-order="">
       <Head aside={`${lab.cast.length} ${lab.cast.length === 1 ? "castaway" : "castaways"}`}>The final order</Head>
       {w && (
         // The crowning: the plate rises in, her photo blooms from grey into colour, the name rises, the green tag snaps in last.
@@ -285,19 +284,11 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
       )}
       <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">
         {others.map((c, i) => (
-          <m.button
-            key={c.id}
-            type="button"
-            onClick={() => open(c.name)}
-            className="nd-press min-w-0 text-left"
-            initial={look === "news" ? { opacity: 0.3 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}
-          >
+          <Placed key={c.id} i={i} onClick={() => open(c.name)}>
             <Photo c={c} gone className="aspect-square w-full" />
             <span className="mt-1 block break-words text-badge font-semibold leading-tight text-muted-foreground">{short(c.name)}</span>
             <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
-          </m.button>
+          </Placed>
         ))}
       </div>
       {lab.finals.length > 0 && (
@@ -305,7 +296,18 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
           <FinalsLine lab={lab} seasonId={seasonId} />
         </div>
       )}
-    </section>
+    </Waits>
+  );
+}
+
+/** Everyone else in the final order, brightening in 12 ms steps after the finalists. */
+function Placed({ i, onClick, children }: { i: number; onClick: () => void; children: ReactNode }) {
+  const { look, hold } = useLook();
+  const news = look === "news";
+  return (
+    <m.button type="button" onClick={onClick} className="nd-press min-w-0 text-left" initial={news ? { opacity: 0.3 } : false} animate={hold && news ? undefined : { opacity: 1 }} transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}>
+      {children}
+    </m.button>
   );
 }
 

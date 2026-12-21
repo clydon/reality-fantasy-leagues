@@ -57,7 +57,9 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
   // and slides in, so the rail's first width isn't its last, and a scroll set in pixels at the first lands on an early card after
   // (it opened on Ep 2 of 8, Ep 3 of 13).
   const atNow = useRef(at);
-  atNow.current = at;
+  useLayoutEffect(() => {
+    atNow.current = at;
+  }, [at]);
   useLayoutEffect(() => {
     const el = rail.current;
     if (!el) return;

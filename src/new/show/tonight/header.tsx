@@ -15,7 +15,7 @@ import { knownMark, marksOf } from "../../couch/where";
 import { labOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
 import { SeasonStrip } from "./strip";
-import { Enter, Rise } from "./motion";
+import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
 
 const NO_TITLES: Record<number, string> = {};
@@ -55,6 +55,7 @@ export function TonightHeader({
   line?: ReactNode;
 }) {
   const now = useNow(true);
+  const { play } = useLook();
   const h = show.header!;
   const a = lab ? answerFor(show, lab, now) : null;
   const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
@@ -62,10 +63,11 @@ export function TonightHeader({
     // The art's room: at least the phone's height less Due, the one action and the tab bar (so on a tall phone the first view ends at
     // the one action, the art filling the rest), never less than its content (fix 1: on a short phone the art band is its content,
     // and the strip's boxes shorten, so the strip, Due and the one action stay in the first view).
-    <ArtField show={show} wash="side" className="flex min-h-[min(calc(100svh-300px),560px)] flex-col pb-3">
+    // `nd-showbar`: the show's header on every tab, which the Tune in bumper folds into (and lifts off, going back) and a tab move morphs.
+    <ArtField show={show} wash="side" className="nd-showbar flex min-h-[min(calc(100svh-300px),560px)] flex-col pb-3">
       <GlassBar title={chip ? undefined : title} back={back} right={chip} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
-      <div className="px-4 pt-4" data-a2-answer>
+      <div key={`answer${play}`} className="px-4 pt-4" data-a2-answer>
         {a ? (
           <>
             {/* The answer first, at the title's size (PFD R1): the next episode and when. */}
@@ -95,7 +97,7 @@ export function TonightHeader({
           </div>
         )}
       </div>
-      <div className="mt-auto">
+      <div key={`strip${play}`} className="mt-auto">
         {lab ? (
           <>
             <SeasonStrip show={show} lab={lab} now={now} />

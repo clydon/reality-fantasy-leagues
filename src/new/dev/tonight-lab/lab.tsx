@@ -28,7 +28,6 @@ import { RundownDirection } from "./d-rundown";
 import { CouchDirection2, answerOf } from "./a2-couch";
 import { MarkDoor } from "../../show/tonight/parts";
 import { A2Games } from "./a2-games";
-import { MotionConfig } from "motion/react";
 import { LookProvider } from "../../show/tonight/motion";
 
 const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection, A2: CouchDirection2 } as const;
@@ -64,15 +63,15 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
         ) : (
           // Tonight in motion (docs/design-round/tonight-motion/): the look decides whether the first paint plays (news) or not.
           // Only the two directions the motion pass chose (A, C); B and D paint as the Impeccable-only pass left them.
-          <MotionConfig reducedMotion="user">
+          <>
             {d === "A" || d === "C" || d === "A2" ? (
-              <LookProvider key={`${lab.mark}:${lab.stage}`} id={`${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
+              <LookProvider key={`${lab.mark}:${lab.stage}`} id={`lab:${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
                 <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
               </LookProvider>
             ) : (
               <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
             )}
-          </MotionConfig>
+          </>
         )}
       </main>
       <TabBar

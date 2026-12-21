@@ -48,6 +48,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
 import { TonightBody } from "./tonight/body";
+import { useLook } from "./tonight/motion";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -79,6 +80,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const drill = useGameDrill(show);
   const sit = useStartSituation(show);
   const lab = useTonightLab(show);
+  const { play } = useLook();
   const seen = latestSeen(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
@@ -97,6 +99,8 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <FinalStretch show={show} />
       {lab ? (
         <TonightBody
+          // News played (a reveal closing back onto Tonight with your mark moved): the body opens on the new episode.
+          key={play}
           show={show}
           lab={lab}
           open={open}

@@ -38,8 +38,10 @@ const FocusContext = createContext<Focus>({ at: null, by: null, set: () => {} })
 export const useEpisodeFocus = () => useContext(FocusContext);
 
 export function EpisodeFocus({ start, children }: { start: number | null; children: ReactNode }) {
-  const [state, setState] = useState<{ at: number | null; by: Focus["by"] }>({ at: null, by: null });
-  const set = useCallback((n: number, by: "strip" | "pager") => setState((s) => (s.at === n && s.by === by ? s : { at: n, by })), []);
+  const [state, setState] = useState<{ at: number | null; by: Focus["by"]; start: number | null }>({ at: null, by: null, start });
+  // A new last episode (your mark moved): both open on it, wherever they'd been.
+  if (state.start !== start) setState({ at: null, by: null, start });
+  const set = useCallback((n: number, by: "strip" | "pager") => setState((s) => (s.at === n && s.by === by ? s : { ...s, at: n, by })), []);
   // Until the strip or the pager moves it, your last episode (the real Tonight's frame mounts before it's known).
   const value = useMemo(() => ({ at: state.at ?? start, by: state.by, set }), [state, start, set]);
   return <FocusContext.Provider value={value}>{children}</FocusContext.Provider>;
@@ -66,7 +68,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const people: Person[] = (show.people ?? []).map((p) => ({ id: p.userId, name: p.userId === me.id ? "You" : (lab.short[p.name] ?? first(p.name)), at: p.userId === me.id ? mine : (p.seen ?? null), you: p.userId === me.id }));
   const on = new Map<number, Person[]>();
   for (const p of people) if (p.at != null && p.at > 0) on.set(p.at, [...(on.get(p.at) ?? []), p].sort((a, b) => Number(b.you) - Number(a.you)));
-  const { look, ride, priorMark, priorPeople } = useLook();
+  const { look, ride, hold, priorMark, priorPeople } = useLook();
   const focus = useEpisodeFocus();
   const rail = useRef<HTMLDivElement>(null);
   // Which episodes are on screen whole (the edge hints are for anyone outside them).
@@ -92,6 +94,9 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
     if (focus.by !== "pager" || focus.at == null) return;
     if (focus.at < view[0] || focus.at > view[1]) scrollTo(focus.at);
   }, [focus.at, focus.by]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What a tap on a seen episode's box does: its card in the pager below. The Episodes round has a box open that episode's page
+  // instead (not built until the user picks it): this is the one place to change.
+  const openEpisode = (n: number) => focus.set(n, "strip");
   // The wave across the boxes on a news look: only the ones on screen (the 1/3 rule: a few in motion, never thirteen).
   const waveFrom = home + 1;
   const boxDelay = (n: number) => 0.18 + Math.max(0, n - waveFrom) * STEP.standard;
@@ -133,7 +138,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
                       className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.you ? "shadow-[0_0_0_2px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"}`}
                       style={{ zIndex: 10 - k }}
                       initial={moves ? { x: back * STEP_PX, opacity: back ? 1 : 0, y: back ? 0 : 6 } : look === "reduced" ? { opacity: 0 } : false}
-                      animate={{ x: 0, y: 0, opacity: 1 }}
+                      animate={hold && (moves || look === "reduced") ? undefined : { x: 0, y: 0, opacity: 1 }}
                       transition={moves ? { duration: back ? T.slow : T.standard, delay: newsAt - 0.1 + (p.you ? 0.12 : 0) + k * STEP.micro, ease: EASE } : { duration: T.quick }}
                     >
                       <Avatar id={p.id} name={p.name} size={22} />
@@ -143,10 +148,10 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
               </div>
               <m.div
                 initial={plays ? { y: 10, opacity: 0.35 } : false}
-                animate={{ y: 0, opacity: 1 }}
+                animate={hold && plays ? undefined : { y: 0, opacity: 1 }}
                 transition={{ duration: T.standard, delay: boxDelay(n), ease: EASE }}
               >
-                <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? nextWhen(lab.next!.at, now) : null} onOpen={e ? () => focus.set(n, "strip") : undefined} />
+                <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? nextWhen(lab.next!.at, now) : null} onOpen={e ? () => openEpisode(n) : undefined} />
               </m.div>
               <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/45" : "text-white"}`}>EP {n}</b>
               {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/40" : "text-white/70"}`}>{date}</small>}
@@ -268,7 +273,7 @@ function Plate({ children, sub }: { children: ReactNode; sub?: string | null }) 
 /** Who's off screen at one edge, grouped by the episode they're on (one pill an episode, faces overlapped: "Sam · 6"; you too, once
  *  you've swiped away from your own), each a tap to that episode; or a quiet cue that the season goes on that way. */
 function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: Person[]; go: (n: number) => void; cue: string | null }) {
-  const { look } = useLook();
+  const { look, hold } = useLook();
   if (!people.length && !cue) return null;
   const Chev = side === "left" ? ChevronLeft : ChevronRight;
   const eps = [...new Set(people.map((p) => p.at!))].sort((a, b) => (side === "left" ? b - a : a - b)).slice(0, 2);
@@ -282,7 +287,7 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
             type="button"
             onClick={() => go(n)}
             initial={look === "news" ? { x: side === "left" ? -12 : 12, opacity: 0 } : false}
-            animate={{ x: 0, opacity: 1 }}
+            animate={hold && look === "news" ? undefined : { x: 0, opacity: 1 }}
             transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
             className={`nd-press pointer-events-auto relative flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
             aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on Episode ${n}: go there`}
