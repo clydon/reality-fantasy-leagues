@@ -328,7 +328,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--BM--', '--BB--', '--MM--', '--BM--', '--BM--', '--MM--', '--MM--'),
+    s: V('--PPPM', '--BM--', '--BB--', '--BM--', '--BM--', '--BM--', '--MB--', '--MB--'),
     notes: ['Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -336,7 +336,7 @@ const MODULES = [
     on: ['main:slate', 'dial:closes=daily', 'dial:closes=weekly', 'dial:closes=game'],
     G: '"5 of 8 picked · next locks 1:00 PM"', C: 'Matchup heads with your pick', E: 'The week\'s slate, results as they land', F: 'Piece 2\'s slate: heads, the couch\'s picks, standings, what must happen',
     grandma: 'Tap who wins.', lover: 'Each game\'s split, projections, the week\'s math.',
-    s: V('B-BBBM', '--BD--', '--PP--', '--MM--', 'P-BPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
+    s: V('B-BBBM', '--BD--', '--PP--', '--BM--', 'P-BPMM', 'B-BBM-', 'P-PPM-', '--MM--'),
     notes: [`Lane 6: a sport's Tonight is its league's Games tab (a sport has no Tonight: night.tsx leaves one-game games out); its rows, Home's Games sheet and Home's sports rows say a week in lib/sports/game-glance.ts's words ("3 results hidden", "Tied 2nd · 1 point behind Jordan", "You won · 5 of 7 right").`],
   },
   {
@@ -633,6 +633,13 @@ const FRAMES = [
   { file: 'game-types-sports/p14-batch/alex/page-S5-final-whole.png', view: 'page', state: 'mid', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, held)', say: `"Your 22 squares · The points show with the score", the board and digits.` },
   { file: 'game-types-sports/p14-batch-shown/alex/page-S5-final-whole.png', view: 'page', state: 'end', module: 'squares', game: 'S5 NFL squares, Bills at Chiefs final (alex, shown)', say: `"You won the half · 1 point", the Half tile under the white rule.` },
   { file: 'game-types-sports/p14-batch/alex/games.png', view: 'games', state: 'before', module: 'squares', game: 'S5 NFL squares (alex, none yet)', say: `"Take your squares · locks Wed 1:00 PM" with the needs-you dot.` },
+  // Lane 6 part 29 (the big 4's thin views): redesign-map-world.js --night, sports-types-shots.js --label=p29-thin-after (--clock=live), sports-push-check.js --games=callBK --send.
+  { file: 'game-types-sports/p29-thin-after/alex/door-callEJ.png', view: 'door', state: 'mid', module: 'live-line', game: `S2 Call it and the couch's questions on Eagles at Jets, live (alex)`, say: `The Calls row's door opens "Your calls": each call, what it answers where the label doesn't say ("Total points", "Most passing yards"), how it stands at your moment ("Up 4", "10 so far"), the total's bar toward 41.5; folded, "5 on this game" or how many came true.` },
+  { file: 'game-types-sports/p29-thin-after/riley/door-callEJ.png', view: 'door', state: 'mid', module: 'live-line', game: 'S2 Call it on Eagles at Jets, live (riley, the other side)', say: `"NYJ to win · Down 4", "Under 41.5 · Total points · 10 so far".` },
+  { file: 'game-types-sports/p29-thin-after/alex/bell.png', view: 'bell', state: 'final', module: 'live-line', game: 'S2 Call it, Bills at Chiefs final, held (alex)', say: `"Bills at Chiefs is over" over "Your pick's result is hidden" (game-push.ts finalPush, from the hourly job).` },
+  { file: 'game-types-sports/p29-thin-after-shown/riley/bell.png', view: 'bell', state: 'final', module: 'live-line', game: 'S2 Call it, Bills at Chiefs final, after Show the score (riley)', say: `The held line turned into the result: "You were right: Bills won" over "27 to 24 · Jordan and Alex had the Chiefs".` },
+  { file: 'game-types-sports/p29-thin-after-shown/riley/show-callBK.png', view: 'reveal', state: 'final', module: 'live-line', game: 'S2 Call it, Bills at Chiefs, Show the score tapped (riley)', say: `Show the score asks first ("Show the score? Just for you"), then the final: "You called it · +1 in each game", each question "+1 point" or "0 points" (never pts).` },
+  { file: 'game-types-sports/p29-thin-after/alex/door-week@callEJ.png', view: 'door', state: 'mid', module: 'slate', game: `S1 Pick'em · Week 12 from Eagles at Jets' watch along (alex)`, say: `The Pick'em row's door opens the week, a game a line (sports/week-here.tsx): both teams, your pick underlined, "Hidden", "Live" or its kickoff, a tick once right; over them "2 hidden" ("2 of 3 right · 1 hidden"). Never the table of four at 0 ("1st of 4", "T1").` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
