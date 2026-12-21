@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, EyeOff, Gamepad2, Plus, UserPlus } from "lucide-react";
-import { episodeLine, eveningAt, guideWeek, nextUpAfter, type GuideCard, type GuideDay, type GuidePlan, type GuideShow } from "@/lib/game/guide";
+import { episodeLine, eveningAt, guideWeek, nextUpAfter, onTvRow, type GuideCard, type GuideDay, type GuidePlan, type GuideShow } from "@/lib/game/guide";
 import { epName, showWords } from "@/lib/game/show-words";
 import { alsoOn, hitOfListing, listingLine, type AlsoOnDay, type AlsoOnItem } from "@/lib/game/tv-listings";
 import { guide as guideApi, useListingsWeek, useOnNow, useSetGuideHidden, type Couch, type CouchShow, type HiddenShow, type Home } from "../data";
@@ -689,7 +689,7 @@ export function OnTvRow({ home: read, couch }: { home: Home; couch: Couch | null
   const along = useOnNow(couch?.id ?? null).data?.now ?? [];
   // A sport's games are on the scores strip under this row (hub/scores-strip.tsx): a game is on the hub once.
   const sport = new Set([...home.shows, ...(home.couchShows ?? [])].filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
-  const cards = week.flatMap((d) => cardsOf(d).filter((c) => (d.offset > 0 || c.endsAt > now) && !sport.has(c.seasonId)).map((c) => ({ c, offset: d.offset })));
+  const { cards, empty } = onTvRow(week, sport, now);
   const live = cards.some(({ c }) => c.live && !(quietSports.has(c.seasonId) && c.at < now));
   return (
     <HiddenSports.Provider value={quietSports}>
@@ -745,7 +745,7 @@ export function OnTvRow({ home: read, couch }: { home: Home; couch: Couch | null
           </div>
         ) : (
           <button type="button" onClick={() => page.show()} className="flex min-w-0 flex-1 items-center px-3 text-left text-detail leading-snug text-muted-foreground">
-            Nothing of yours on this week. See what&rsquo;s on TV
+            {empty}
           </button>
         )}
       </section>
