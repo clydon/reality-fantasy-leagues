@@ -469,6 +469,7 @@ export class Football extends TeamSport {
   readonly periods: Periods = { word: "quarter", plural: "quarters", regulation: 4, extra: "overtime" };
   readonly runtime: number = 195;
   readonly leaders: SportLeaders | null = FOOTBALL_LEADERS;
+  readonly oneStarts = ["QB"];
   readonly lock: LockCadence = "weekly";
   // College football's play-by-play is written otherwise (jersey numbers, "pass complete ... caught at", "QB hurried by") and
   // its box score has no sacks taken or targets: CollegeFootball (college-football.ts).

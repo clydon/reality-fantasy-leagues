@@ -27,6 +27,8 @@ import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/s
 import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
 import { startWord } from "@/lib/sports/make-game";
+import { sportOf } from "@/lib/sports";
+import { backupsOf } from "@/lib/sports/leaders";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -410,7 +412,13 @@ function DraftList({
   // spoiler, and the season's numbers wait while the spoiler shield holds last week); else the season's.
   const projected = useMemo(() => (list.some((c) => c.projected != null) ? new Map(list.map((c) => [c.id, c.projected ?? null])) : null), [list]);
   const values = useMemo(() => projected ?? (lead ? new Map(sortRows(rows, null, lead).map((x) => [x.row.id, x.value])) : new Map<string, number | null>()), [rows, lead, projected]);
-  const best = projected || lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
+  // A backup goalie or quarterback, who most likely sits, after everyone else (leaders.ts backupsOf); a projection knows it already.
+  const backups = useMemo(() => {
+    if (projected) return new Set<string>();
+    const by = new Map(rows.map((r) => [r.id, r]));
+    return backupsOf((league ? sportOf(league)?.oneStarts : null) ?? [], cast.map((c) => ({ id: c.id, team: c.team, position: c.position ?? null, games: by.get(c.id)?.games ?? 0 })));
+  }, [cast, rows, league, projected]);
+  const best = projected || lead ? Math.max(0, ...[...values].map(([id, v]) => (backups.has(id) ? 0 : (v ?? 0)))) : 0;
   const at = (r: string) => (POSITION_ORDER.indexOf(r) < 0 ? 99 : POSITION_ORDER.indexOf(r));
   const positions = [...new Set(list.map(posOf).filter(Boolean))].sort((a, b) => at(a) - at(b));
   const term = q.trim();
@@ -420,7 +428,7 @@ function DraftList({
     // A name, a team or a jersey number ("bills 17"; the user, 2026-12-12).
     .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || playerMatches(term, { name: c.name, number: c.number ?? byId.get(c.id)?.number, teams: [c.tribe?.name] })))
     // A search's own words first: a player named for it before his team's ("Pitts" is Kyle Pitts before the Steelers: round e3n).
-    .sort((a, b) => (term ? Number(!nameAnswers(term, a.name)) - Number(!nameAnswers(term, b.name)) : 0) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
+    .sort((a, b) => (term ? Number(!nameAnswers(term, a.name)) - Number(!nameAnswers(term, b.name)) : 0) || Number(backups.has(a.id)) - Number(backups.has(b.id)) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
   return (
     <div data-draft-list className="px-4 pb-5 pt-3">
       <label className="relative block">
@@ -486,7 +494,7 @@ function DraftList({
               row={row as TableRow}
               col={lead}
               value={v}
-              bar={best > 0 && v ? v / best : 0}
+              bar={best > 0 && v ? Math.min(1, v / best) : 0}
               lead={!!v && v === best}
               onOpen={() => onTap(c)}
               data={{ "data-tile": c.id, "data-draft-row": c.id, "aria-current": on ? "true" : undefined }}

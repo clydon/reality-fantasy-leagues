@@ -472,6 +472,8 @@ export abstract class Sport {
   /** Its leaders (leaders.ts: the Players tab's chips and the provider's league-wide numbers in the sport's keys); null for a
    *  sport whose places come from its results (a field's, a card's), or one not mapped yet. */
   readonly leaders: SportLeaders | null = null;
+  /** The positions one man of a team plays a whole game at, his backup sitting (a goalie, a quarterback: leaders.ts backupsOf). */
+  readonly oneStarts: string[] = [];
 
   private byKey: Map<string, StatDef> | null = null;
 

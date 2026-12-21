@@ -22,6 +22,7 @@
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
+//   draft-<key> a world game's draft room (its season's: lane 6 part 59)
 //   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
@@ -359,6 +360,8 @@ async function sheetWhole(p, file) {
           STEPS[v] ??
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
+            : v.startsWith("draft-") && game(v.slice(6))
+            ? { whole: true, go: (q) => goto(q, `/show/${game(v.slice(6)).seasonId}/draft?game=${game(v.slice(6)).leagueId}`) }
             : v.startsWith("show-") && game(v.slice(5))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), Number(arg("slides", 0)) && (await q.getByText(/^Skip$/).first().waitFor({ timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
               : v.startsWith("bar-") && game(v.slice(4))
