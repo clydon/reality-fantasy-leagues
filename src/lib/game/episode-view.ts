@@ -6,7 +6,7 @@ import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
-import { matchLastWords, matchOf } from "./modules";
+import { amountOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -653,3 +653,47 @@ export function slidesOf(parts: RevealPart[]): RevealSlide[] {
   const ids = new Set(parts.map((p) => p.leagueId));
   return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null }));
 }
+
+/**
+ * A team game's night in the bell (lane 7 part 1, l7-p1-bell-intent.md): the reveal slide's own words, said once at your reveal, as a
+ * pool's and a game of questions' nights are. Title's news, then the standing: "up to 2nd" / "+21 points · 1 point behind Jordan";
+ * head to head "you lost to Riley by 2" / "Down to 3rd · 3 wins, 2 losses"; a whole team "you lost Ori" / "Down to 3rd · …"; a
+ * lineup whose bench outscored a starter "Jenna scored 9 on your bench · …"; Knockouts "you were cut" / "Lowest score in Ep 6", or
+ * "Sam was cut". Null for a watcher, a night before anyone's scored, or a part with no table of yours.
+ */
+export function teamNightWords(
+  part: RevealPart,
+  n: number,
+  extra: { bench?: { name: string; points: number; gain: number } | null; cut?: { you: boolean; names: string[] } | null; lead?: { module: string; raceTo?: number | null; unit?: string } | null; values?: Map<string, number> | null } = {}
+): { head: string; body: string } | null {
+  const t = part.table;
+  const me = t.rows.find((r) => r.you);
+  if (!me || t.rows.every((r) => r.after.total === 0)) return null;
+  const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  const tied = t.rows.some((r) => r !== me && r.after.place === me.after.place);
+  const at = placeWords(me.after.place, tied).toLowerCase();
+  const change = me.after.place < me.before.place ? `up to ${at}` : me.after.place > me.before.place ? `down to ${at}` : `still ${at}`;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  if (extra.cut?.you) return { head: "you were cut", body: `Lowest score in Ep ${n}` };
+  // The game's own lead where it counts something else (a race's finish, episodes won, worth); points otherwise.
+  const own = extra.lead && ["race", "weeks-won", "worth"].includes(extra.lead.module) ? extra.lead : null;
+  // Episodes won are counted apart from the table's points (StateLogic.computeScores' weeks.won): `values` by player.
+  const seats = t.rows.map((r) => ({ name: r.name, place: r.after.place, value: (own && extra.values?.get(r.playerId)) ?? r.after.total, you: r.you }));
+  // Couch teams: your place is your team's, so a gap to one person would contradict it (said on the page, not here).
+  const gap = extra.lead?.module === "teams" ? "" : leadWords({ lead: (own?.module ?? "points-race") as Parameters<typeof leadWords>[0]["lead"], seats, unit: (own?.unit ?? t.unit) as Parameters<typeof leadWords>[0]["unit"], raceTo: own?.raceTo ?? null }).fact;
+  if (part.match) return { head: lower(part.match.words), body: [cap(change), part.match.record].filter(Boolean).join(" · ") };
+  const scored = me.after.total - me.before.total;
+  const night = `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), t.unit)}`;
+  const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
+  const lost = part.game?.faces?.some((f) => f.fate === "out") && !part.game.streak ? lower(part.game.title) : null;
+  const head = cut ?? lost ?? change;
+  // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.
+  const above = t.rows.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
+  const bench = extra.bench && !own && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
+  // A night's points only where points are what it counts (episodes won or worth say their own).
+  const points = own && own.module !== "race" ? null : night;
+  const first = bench ? `${bench.name} scored ${bench.points} on your bench` : head === change ? points : cap(change);
+  // Two facts at most (l7-p1-bell-pfd.md R3): the night, then the gap; a tie the title already says isn't said again.
+  return { head, body: [first, ...gap.split(" · ")].filter(Boolean).slice(0, 2).join(" · ") };
+}
+const andNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
