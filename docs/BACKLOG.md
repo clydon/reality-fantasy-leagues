@@ -154,6 +154,13 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
 - **The Tonight round ran (session 55, BACKLOG 623) and the user picked A; Tonight's card cells leave this list** (they move to the
   Games tab with the Tonight build). The list resumes: Home's hero rule (.session-loop/notes.md, 10:20 AM), then the game page's
   open cells, then the watch along's leftovers.
+- **Part 7 (1) done (session 56): Home's hero names the week under way** (decisions.md "Lane 7, part 7 (1)"; schedule.ts onNow; a
+  sport's week with a game in progress is on now, never the week after; tests/on-now.test.js). Left from it, for the sports lane at
+  the merge:
+  - Under the live hero, On TV says "Nothing of yours on this week" while your week is on.
+  - Home's plate row for a sport held by the spoiler shield: "Season league · Starts Ep 1" three weeks in (the hub's standing reads a
+    held season as before the start, and lifeWords says "Ep" on a sport).
+  - The repro's scripts (sports-cats-live.js, sports-cats-world.js `--games=season`) come with the sports merge.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

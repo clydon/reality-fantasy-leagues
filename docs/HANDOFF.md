@@ -737,6 +737,13 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 56, 2026-12-21: lane 7, part 7 (1), Home's hero names the week under way** (BACKLOG 622; decisions.md "Lane 7, part 7
+  (1)"). A sport's week with a game in progress is on now (schedule.ts onNow, the schedule's `underway` from sports_events), never the
+  week after: Home's hero said "All set for Wk 4" with the week's game live on the strip (notes.md 10:20 AM). Home and the show's
+  header read it; frames .ui-atlas/stories/l7-p7/hero-before|hero-after; reproduced on the sports lane's scripts, borrowed for the run
+  and put back. Impeccable alone (detector clean). Passing: tsc; eslint (the test file's require() as every test file's); the unit
+  files (see the hand-off); tests/on-now.test.js. No long checks: Up next's episode only, no scoring, rulebook or results read. No
+  migration.
   **Session 55, 2026-12-21: Tonight, round 2, the show's night with every game card on Games: mocks for the user's pick** (BACKLOG
   623; decisions.md "Tonight, round 2"; Intent tonight-r2-intent.md, PFD tonight-r2-pfd.md, Impeccable shape tonight-r2-shape.md; the
   check tonight-r2-critique.md (A 23, B 26, C 22, D 24 of 36), tonight-r2-pfd-eval.md (today 41, A 70, B 64, C 56, D 74), and

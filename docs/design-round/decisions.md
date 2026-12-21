@@ -4991,6 +4991,27 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 7 (1): Home's hero names the week under way (the redesign lane, session 56; BACKLOG 622)
+
+From the main session's note (.session-loop/notes.md, 10:20 AM: the sports lane's part 48 saw "Tue 10:11 AM · All set for Wk 4" while
+the week's game was live on the strip). Reproduced on sports-cats-world.js `--games=season --completed=3 --ann=2` and
+sports-cats-live.js `--game=season` (both the sports lane's, borrowed from redesign-sports for the run and put back: they aren't on
+`redesign` yet): "Up next · Tue 11:47 AM · All set for Wk 4 · Season league · Starts Ep 1 · 3 playing" over BUF–NE "Started 11:07 AM".
+Frames: .ui-atlas/stories/l7-p7/hero-before|hero-after/season-ann/home.png. Impeccable alone (a small fix: the detector clean; a
+degraded single-context critique).
+
+- **Why:** a sport's week takes its first game's start as its air time (sports/slate.ts) and the schedule's window ends with that
+  game, so a week whose later games are on read as over and Up next named the week after (production's NFL Sunday after a Thursday
+  game; the fixture's week moved under it the same way).
+- **The rule (schedule.ts onNow):** a week with a linked game in progress (sports_events in, not final; read in the schedule's own
+  query as `underway`) is the one on now, live, never a later one; else upNext as before. Home's hero (both its reads) and the show's
+  header (the space route) use it; the moves' nudges, the desk and the watch along's own reads keep upNext (nothing else moves).
+- **After:** "On now · Wk 4", the season, Watch along; no plate, so no "All set". "All set" still needs a move that exists and is made
+  (the plate's `asks`, part 6's rule). Unit cases: tests/on-now.test.js.
+- **Left (BACKLOG 622):** under the live hero, On TV says "Nothing of yours on this week" while your week is on; the before frame's
+  plate row "Season league · Starts Ep 1" (a sport held by the spoiler shield reads as before the start, and says "Ep" on a sport).
+  Both the sports lane's to take at the merge.
+
 ## 2026-12-21 · Lane 7, part 6: the Games sheet's row for the kept tiles (the redesign lane, session 54; BACKLOG 622)
 
 Intent (intent:articulate: l7-p6-games-intent.md), PFD (solve: l7-p6-games-pfd.md), Impeccable (shape: l7-p6-games-shape.md); the
