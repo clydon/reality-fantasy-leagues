@@ -4535,3 +4535,55 @@ still lets a seat behind draw on its bank (sam's plate "Bets placed · 100 of yo
 Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), the explorer
 lane 5 and bench runtime tests, scoring-shapes "every read the same". e2e-play.js's bank driver reads `[data-bank-bar]`'s attributes,
 which BankRows keeps; its slider steps on the page are gone (BACKLOG 612).
+
+## 2026-12-20 · Lane 5, part 7: every glance view, the bell and the reveal (l5-shape.md C33 to C41)
+
+Built (2cca4076, 8b7b9de0, 39a5cf92 and the bingo push's name; frames .ui-atlas/stories/game-types/l5p7-wip/ (mid, alex: chips,
+rows, doors, Tonight), l5p7-wip3/ and l5p7-wip4/ (mid-held-alex: the reveal's beats)):
+1. **C33, chips carry the whole name**: `chipWord` goes; the chip's tag is the game's name in `type-caption text-badge`, each chip
+   sized to it (72 px at least), the row fading under 24 px once it's wider than the strip (the main session's decision 3). The
+   champion plate's narrow column takes the name on two lines (`wrap`).
+2. **C34, the row by game**: live-games' picture `sheet` for a game of questions; the row reads its sheet for tonight as its page
+   does (`sheetTonight`): W8 your answers (a face for a person, the rest in words) with marks landing at your moment (who left
+   tonight, a moment that came up) or the sheet's own; W12 "3 bets open · 170 on the line" and each bet's stake; W13 "Carter went
+   home · your 1st" once your moment has the boot, else your top three; W9 "Your winner: Sharonda · still in · you said Cristian
+   next" with your winner and final three. **Deviation:** while the sheet's open and nothing of yours is in, the row offers the move
+   as the calls' answer button ("Answer 4 questions", "Place your bets", "Rank who goes home"), never "No answers"; once you start
+   watching at your own pace it's locked and says "No answers from you for Ep 6".
+3. **C35, the door by game** (questions.tsx `SheetDoor`): a sheet a row a question (your answer wearing its mark, everyone's after
+   the lock as 20 px faces, the verdict line once it's in); the season calls as My calls has them; a bank's bets tonight with what
+   each wins; a ranking's top three. No ladder and no "Early" stamp. W10's and W11's doors were part 5's.
+4. **C36, Tonight's card** (board.tsx peopleOf): a game of questions' picture is `SheetNight` (the sheet's marks, four at most; a
+   bank's settled bets "Carter +100 · No idol +50 · and 2 more"; season calls' faces, an out one dimmed) and bingo's `CardNight`
+   (Ep 5's mini and its lines). **Left (BACKLOG 613):** the opened card's own views (each question's split, everyone's cards and bets);
+   it opens to Standings and the episode's plays as every card does.
+5. **C37, the move's words** (answers.ts sheetMoveText, glance.ts nowOf): "Answer 4 questions", "Answer 1 more (3 of 4
+   answered)" (**deviation**: the shape's "3 of 4 answered" as a title isn't a move; it's the small line), "Rank who goes home",
+   "Make your 3 season calls", "Place your bets (100 bonus bets)" (the bonus bets in the small line, never the title). The due push
+   reads them ("Called It: answer 4 questions"); the push keeps its brackets (a dot would run into the next game's).
+6. **C38, the bell** (push-events.ts `notifyPoolNight` is `notifyGameNight`; answers.ts `sheetNightWords`, tests/game-night-words.test.js):
+   at your reveal, a game of questions' night: "Called It: 2 of 2 right / +3 points", "Sure Thing: Carter, your 1st / +18 points",
+   "Bank Night: +180 / Bank 1,047", "Long Game: Jenna, your winner, is out" only when one busts. Seen through `notices`. **Left
+   (613):** the place in the sheet's line ("· still 1st"), the day-of bonus bets push ("Bank Night: 100 bonus bets · use by 8:00 PM"),
+   W10's "2 of 2 right" (Weekly Calls' night is the calls store's), the end lines in the game's own words. **Fixed with it:** bingo's
+   line push named the caller by username ("Bingo: zt_nd_sam got a line"); now `personName` (their first name).
+7. **C39, the reveal's guesses**: season-episodes' reveal sheet carries `answers` (answers.ts `revealAnswers`: the sheet read at mark
+   n); `GameSlide` draws them (56 px face or the answer in words, what it asked, the payoff: "+100", "Only you · +6", "A tie · no
+   points"), each mark landing 250 ms apart, then the ladder. **Found and fixed:** the reveal's table for a game scored by calls or
+   bingo lines read every seat 0 ("Still tied 1st"): it now reads them before and after the episode (`gameView`'s calls, as the page
+   does): Bingo Night "Still 1st · 11", Weekly Calls "Still 2nd". No place before a point on the slide (C13): a game where nobody's
+   scored says so, Long Game "Your calls all still in", no ladder of zeros. Whole numbers from 100 with a separator ("1,047").
+   **Left (613):** W11's squares lighting and the line drawing, W10's calls turning, W12's bank counting up, bingo's fact in lines
+   ("3 points ahead of Riley" says points).
+8. **C40, fresh picks' slide** (609.1): episode-view's fresh-picks branch returns the night's picks as a lineup's starters (44 px
+   faces, "+2"), the table's change over them.
+9. **C41, the reveal's sizes** (609.4's reveal part): `text-headline` (40) and `text-headline-card` (30) in globals.css's scale and
+   DESIGN.md's Headline; the fact line `type-body`, the ladder's totals `text-num-row`/`text-num`, the winner's 48/40/34 and 26/30 to
+   the two steps; league-page.tsx's Early/Final chip `text-badge`.
+
+**Release 1 (the main session, 2026-12-20):** the bet route holds a seat behind to its bonus bets (answers.ts `bankBehindProblem`,
+tests/bank-behind.test.js): "Bonus bets only until you've seen Ep 5: your bank waits", the page's words. Through the route as sam on
+W12: 150 refused, 40 placed. The world keeps sam's bets on unseen episodes inside his bonus bets (BACKLOG 612's found item closed).
+
+Checked: tsc, eslint on the touched files (the suppressions pruned), the unit files (the local round trip in game-spec fails before
+and after), scoring-shapes "every read the same" against 2cca4076's parent.
