@@ -738,7 +738,7 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
   **Session 49, 2026-12-21: lane 7, parts 0 and 1** (cb3ac069, 6bbf6207 and the batch; BACKLOG 622; decisions.md "Lane 7, part 1";
-  the list docs/design-round/l7-open-cells.md, 543 open at the start, 534 after). Part 0: the walker's route g, 18 of 21, was casey's
+  story https://claude.ai/artifact/7mbgkHXqCsCLtaAX7dZzjy; the grid republished (version 8); the list docs/design-round/l7-open-cells.md, 543 open at the start, 534 after). Part 0: the walker's route g, 18 of 21, was casey's
   walk and the check's fault (casey plays neither game, so the page rightly shows Join): player steps are skipped where Join shows,
   alex 21 of 21, casey none failing. Part 1: the bell's night for the team games at your reveal, in the reveal slide's words
   (episode-view.ts teamNightWords, push-events.ts notifyGameNight): "Lineup League: up to tied 2nd / +3 points · 1 point behind

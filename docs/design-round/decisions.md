@@ -4995,7 +4995,7 @@ No long checks: no scoring, rulebook or engine-scored results read changed.
 
 Intent (intent:articulate: l7-p1-bell-intent.md), PFD (solve: l7-p1-bell-pfd.md), Impeccable (shape: l7-p1-bell-shape.md); the check
 (Impeccable critique 26/40: l7-p1-critique.md; PFD evaluate 63/100: l7-p1-pfd-eval.md; a cold read: l7-p1-cold-read.md) and one batch.
-Frames: .ui-atlas/stories/game-types/l7-before|l7-after/mid-alex|mid-riley/bell.png, on game-types-world.js `--pairwise` at mid,
+Story: https://claude.ai/artifact/7mbgkHXqCsCLtaAX7dZzjy (the grid: version 8). Frames: .ui-atlas/stories/game-types/l7-before|l7-after/mid-alex|mid-riley/bell.png, on game-types-world.js `--pairwise` at mid,
 written through the reveal route (`notices`).
 
 - **A team game tells its night at your reveal, as pools and question games do** (the eye, the nights' key): the news, then the
