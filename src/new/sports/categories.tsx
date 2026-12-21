@@ -146,6 +146,43 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   );
 }
 
+/** Roto's strip: your place in each category (white where you're first), its cell's words your place, roto points and value. Null
+ *  without your row. The page's card and the watch along's door (lane 6 part 41) draw the same one. */
+function rotoCells(g: Pick<GameView, "you" | "playerId">, v: CategoriesView, league: string) {
+  const rows = v.roto ?? [];
+  const me = g.you?.playerId ?? g.playerId;
+  const mine = rows.find((r) => r.playerId === me);
+  if (!mine) return null;
+  const n = rows.length;
+  /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
+  const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
+  const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));
+  return v.stats.map((k) => {
+    const st = statOf(league, k, v);
+    return {
+      key: k,
+      short: st.short,
+      top: ordinal(placeIn(k)),
+      tone: placeIn(k) === 1 ? ("yours" as const) : ("theirs" as const),
+      aria: `${st.label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], st)}`,
+    };
+  });
+}
+
+/** A roto game's strip alone (the watch along's door, lane 6 part 41): your place in each category, as the page's card draws it. */
+export function RotoStrip({ g, league }: { g: Pick<GameView, "you" | "playerId" | "categories">; league: string }) {
+  const cells = g.categories?.by === "roto" ? rotoCells(g, g.categories, league) : null;
+  return cells ? <Strip cells={cells} /> : null;
+}
+
+/** Your roto points and place, for a line ("1st of 3 · 22 roto points"); null without your row. */
+export function rotoMine(g: Pick<GameView, "you" | "playerId" | "categories">): { total: number; words: string } | null {
+  const v = g.categories;
+  const me = g.you?.playerId ?? g.playerId;
+  const mine = v?.by === "roto" ? v.roto?.find((r) => r.playerId === me) : undefined;
+  return mine ? { total: mine.total, words: `${pts(mine.total)} roto ${mine.total === 1 ? "point" : "points"}` } : null;
+}
+
 /** Roto: your roto points by category, then everyone's values a category a row. */
 function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string }) {
   const [open, setOpen] = useState(false);
@@ -153,16 +190,12 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   const me = g.you?.playerId ?? g.playerId;
   const mine = rows.find((r) => r.playerId === me);
   if (!mine || !rows.length) return null;
-  const n = rows.length;
   const nameOf = (id: string) => (id === me ? "You" : first(g.table.find((r) => r.playerId === id)?.name ?? "?"));
   // The head over it says your place and points; the card says where they come from: your place in each category (the check: a
   // cell's roto points, "1", read as 1st when it meant last), the leader named.
   const top = Math.max(...rows.map((r) => r.total));
   const leaders = rows.filter((r) => r.total === top);
   const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
-  /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
-  const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
-  const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   // You first, then everyone by their total.
   const order = [mine, ...rows.filter((r) => r.playerId !== me)];
@@ -172,15 +205,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
-      <Strip
-        cells={v.stats.map((k) => ({
-          key: k,
-          short: stats[k].short,
-          top: ordinal(placeIn(k)),
-          tone: placeIn(k) === 1 ? "yours" : "theirs",
-          aria: `${stats[k].label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k])}`,
-        }))}
-      />
+      <Strip cells={rotoCells(g, v, league) ?? []} />
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
       {open && (
         <div data-cat-table className="-mx-3.5 overflow-x-auto px-3.5 pb-2">

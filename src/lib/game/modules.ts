@@ -649,7 +649,8 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
     result: g.matchups?.last?.result ?? null,
     match: matchOf(g.matchups, g.table.find((r) => r.you)?.playerId ?? null, (id) => g.table.find((r) => r.playerId === id)?.name ?? null),
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
-    unit: gl.design.value === "lines" ? "lines" : gl.design.value === "worth" ? "worth" : "points",
+    // Roto ranks by roto points (lane 6 part 41: the watch along said "1 point ahead of Cy", where game-glance says "roto points").
+    unit: g.page.rank === "roto" ? "roto" : gl.design.value === "lines" ? "lines" : gl.design.value === "worth" ? "worth" : "points",
   });
 }
 

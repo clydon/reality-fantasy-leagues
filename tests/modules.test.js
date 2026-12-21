@@ -215,3 +215,18 @@ test("the finale card keeps head to head's own next ('Final · Jordan next'), ne
   assert.equal(M.cardWords({ chip: "Out", fact: "Out of the playoffs" }, { life: "final", line: "Finale next" }, { place: 5 }).fact, "Out of the playoffs");
   assert.equal(M.cardWords({ chip: "2nd", fact: "2 points behind Jordan" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 2 points behind Jordan");
 });
+
+test("a roto game's lead says roto points wherever it's read (glanceLead: the watch along, Tonight, the Games tab; lane 6 part 41)", () => {
+  // The watch along said "1 point ahead of Cy" for a roto game, where game-glance says "1 roto point ahead of Cy".
+  const field = [
+    { playerId: "a", name: "Ann", place: 1, value: 22, you: true, out: false },
+    { playerId: "c", name: "Cy", place: 2, value: 21, you: false, out: false },
+    { playerId: "b", name: "Bo", place: 3, value: 17, you: false, out: false },
+  ];
+  const g = (rank) => ({ page: { rank, main: "categories", facts: {} }, matchups: null, coop: null, table: field.map((p) => ({ playerId: p.playerId, name: p.name, you: p.you })) });
+  const gl = { field, design: { value: "points" }, now: { opponent: null } };
+  const roto = M.glanceLead(gl, g("roto"));
+  assert.match(roto.line, /1 roto point ahead of Cy/);
+  assert.doesNotMatch(`${roto.line} ${roto.fact ?? ""} ${roto.watcher}`, /\b1 point\b/);
+  assert.match(M.glanceLead(gl, g("points")).line, /1 point ahead of Cy/, "a points race keeps points");
+});

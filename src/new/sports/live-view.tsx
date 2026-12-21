@@ -45,7 +45,7 @@ import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, weekFor } from "@/lib/sports/categories-view";
-import { CategoryStrip } from "./categories";
+import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
@@ -515,7 +515,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
   // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
   const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${clockEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
-  const here = !last ? liveClock : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
+  // On with no plays in and no clock to say (baseball: lane 6 part 41 read "Starting" in the 5th inning), ESPN's own words ("Top 5th").
+  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
   // Nothing said until ESPN's first answer is in (a game on would read "Starts soon" for a moment).
   const over = game.final || game.status === "post";
   const where = !clock
@@ -1618,10 +1619,12 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     // A categories game (lane 6 part 40, S4): its place and latest week in categories, never a points table it doesn't have.
     const cats = !hold ? glanceCats(g) : undefined;
     const catsSaid = cats && cats.by !== "roto" ? catsLead(cats) : null;
+    // Roto (lane 6 part 41): its roto points, never a bare total ("22 roto points").
+    const roto = cats?.by === "roto" ? rotoMine(g) : null;
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
-      fact: tally ?? picksLine ?? catsSaid?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
+      fact: tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
       place: you && !hold && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
     };
@@ -1648,6 +1651,18 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 table of everyone at 0. Behind live it holds itself as the page's does (useGameScore). */}
             {catsSaid && cats ? (
               <CatsHere g={g} cats={cats} league={league} episode={episodeOf(g.leagueId)} />
+            ) : roto && you ? (
+              // Roto's door (lane 6 part 41): your place and roto points, then your place in each category over the page's strip, never
+              // a bare table of totals ("You 22 · Cy 21").
+              <div data-sport-card-roto className="pointer-events-none relative">
+                <p className="mt-1 text-detail text-muted-foreground">
+                  <b className="text-foreground">{ordinalOf(you.place)}</b> of {g.players} · {roto.words}
+                </p>
+                <p className="mt-3 text-body-small text-muted-foreground">Your place in each category, the season so far</p>
+                <div className="mt-2">
+                  <RotoStrip g={g} league={league} />
+                </div>
+              </div>
             ) : g.squares && seasonOf(g.leagueId) ? (
               // Behind live on your own clock, the board at your moment (lane 6 part 32): its pays as you've reached them.
               <SquaresBoard g={g} seasonId={seasonOf(g.leagueId)!} league={league} inset moment={squaresMoment({ squares: g.squares, held }, atMoment, league)} />

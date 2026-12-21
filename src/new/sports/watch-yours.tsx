@@ -81,7 +81,7 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total }));
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
-    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
+    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })), unit: v?.page.rank === "roto" ? "roto" : undefined });
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
     // A categories game (lane 6 part 40, S4) says its place and your latest week in categories ("1st" · "Beat Cy · took 8 of 9"), the
