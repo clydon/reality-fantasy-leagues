@@ -499,6 +499,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
     halftime: !!sit?.half,
   };
+  // Your calls here at your moment: the Calls row's chips and its door's card (YourGames) read the same answers.
+  const yourCalls = callAnswers(model, at);
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
   // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
@@ -610,7 +612,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
+            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -651,7 +653,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // yours here with your place, the Calls chip for the couch's calls on it, the chosen one's answers with how each stands at your
   // moment) over the field, never hidden at any stop. Plays · Stats sit under it, a door's look away.
   const overviewOn = !!clock && !away;
-  const yourCalls = callAnswers(model, at);
   // A call just made on the game that you're not in yet (YourGames' three minutes, at your moment): the Calls chip's dot, and Answer
   // leads its row.
   const hereT = clock?.mode === "live" ? now : m;
@@ -677,7 +678,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     setTab(part);
     setDeep({ part, focus });
     widen(0.8);
-    scrollUnder(focus === "calls" ? ["[data-sport-cards]"] : focus ? [`[data-sport-card="${CSS.escape(focus)}"]`, `[data-sport-line="${CSS.escape(focus)}"]`, "[data-sport-cards]"] : ['[data-wa-part="game"]']);
+    scrollUnder(focus === "calls" ? ["[data-sport-yours-calls]", "[data-sport-cards]"] : focus ? [`[data-sport-card="${CSS.escape(focus)}"]`, `[data-sport-line="${CSS.escape(focus)}"]`, "[data-sport-cards]"] : ['[data-wa-part="game"]']);
   };
   // Answer, for a call waiting on you: its card in the strip (Plays), opened and brought into view.
   const answerCall = (id: string) => {
@@ -1449,7 +1450,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * `held`: you're behind live on your own clock, and the server's tables are live's, so each game's card holds its table and place
  * until you're through; a call's card holds what happened until you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"] }[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"] }[]; calls: Answer[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
   // draft beside a Call it on the same game had no card here (lane 6 part 21).
@@ -1523,10 +1524,12 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
   const folds = useFolds(`${league}:${event}`, [
     // Open for a watcher with no games on it (once that's known); a status said in the game is its change.
     { id: PLAYERS, first: !!myGames && !mine.length, change: cast.change },
+    ...(yourCalls.length ? [{ id: YOUR_CALLS, change: null }] : []),
     ...cards.map((c) => (c.call ? { id: c.key, waiting: waiting.has(c.key), change: (shown[c.call.leagueId] ?? stateOf(c.call.leagueId)) === "settled" ? { key: "settled" } : null } : { id: c.key, change: changes[c.game!.leagueId]?.change ?? null })),
   ]);
   // A row's door opens its game's card (the door's look: the card, not its folded line).
-  const doorTo = focus && focus !== "calls" && cards.some((c) => c.key === `g:${focus}`) ? `g:${focus}` : null;
+  // The Calls row's door opens your calls' card (lane 6 part 29: it opened the stack with no card for them).
+  const doorTo = focus === "calls" && yourCalls.length ? YOUR_CALLS : focus && cards.some((c) => c.key === `g:${focus}`) ? `g:${focus}` : null;
   useEffect(() => {
     if (doorTo) folds.open(doorTo);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a door, not on every read of the folds
@@ -1628,6 +1631,7 @@ function YourGames({ onIt, focus, league, event, sides, on, held, couchId, momen
       <FoldCard id={PLAYERS} folds={folds} line={playersLine(cast)} attrs={{ "data-players-fold": "" }}>
         {(f) => <PlayersCard league={league} game={players.game} sides={sides} now={cast} lines={players.lines} here={players.here} onFold={f.fold} just={f.just} />}
       </FoldCard>
+      {yourCalls.length > 0 && <CallsHere answers={yourCalls} folds={folds} league={league} />}
       {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
       {stack}
     </section>
@@ -1702,8 +1706,64 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
   );
 }
 
+/** Your calls on this game (the Calls row's door: lane 6 part 29, live-line's expander): each one, what it answers and how it stands at
+ *  your moment, a total's progress toward its line drawn as a bar (yours white, green once it's come true); ticked once right, faded
+ *  once not. Folded, how many came true, else how many there are. The chips' answers, so the two never disagree. */
+function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: ReturnType<typeof useFolds>; league: string }) {
+  const decided = answers.filter((a) => a.state);
+  const right = decided.filter((a) => a.state === "right").length;
+  const fact = decided.length ? `${right} of ${decided.length} right${decided.length < answers.length ? ` · ${answers.length - decided.length} to settle` : ""}` : `${answers.length} on this game`;
+  const { letters, color } = gameMark(YOUR_CALLS, "Your calls");
+  return (
+    <FoldCard id={YOUR_CALLS} folds={folds} line={{ mark: <FoldMark color={color}>{letters}</FoldMark>, name: "Your calls", fact }} attrs={{ "data-sport-yours-calls": "" }}>
+      {(f) => (
+        <article data-sport-calls-card className="relative rounded-[12px] bg-card p-4">
+          <div className="flex items-center gap-2">
+            <b className="type-head min-w-0 truncate">Your calls</b>
+            {f.just && <JustNow />}
+            <span className="ml-auto">
+              <FoldButton onFold={f.fold} label="Your calls" />
+            </span>
+          </div>
+          <p className="mt-1 text-detail text-muted-foreground">{fact}</p>
+          <ul className="mt-1.5">
+            {answers.map((a) => (
+              <li key={a.key} data-call-here={a.key} data-call-state={a.state ?? undefined} className={`flex items-center gap-2.5 py-1.5 ${a.state === "wrong" ? "opacity-55" : ""}`}>
+                {a.mark && "team" in a.mark ? (
+                  <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-8" />
+                ) : a.mark ? (
+                  <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
+                ) : (
+                  <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[4px] bg-secondary text-detail font-bold">
+                    O/U
+                  </span>
+                )}
+                <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                  <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
+                    <span className="truncate">{a.person?.name ?? a.label}</span>
+                    {a.person?.number && <span className="type-num text-detail font-normal text-muted-foreground">#{a.person.number}</span>}
+                  </span>
+                  <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second].filter(Boolean).join(" · ")}</span>
+                  {a.toward && (
+                    <span aria-hidden data-call-toward className="relative mt-1.5 block h-1 overflow-hidden rounded-full bg-secondary">
+                      <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />
+                    </span>
+                  )}
+                </span>
+                {a.state === "right" ? <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden /> : a.state === "wrong" ? <b className="type-num flex-none text-muted-foreground">–</b> : null}
+              </li>
+            ))}
+          </ul>
+        </article>
+      )}
+    </FoldCard>
+  );
+}
+
 /** The Players card's id in the fold stack. */
 const PLAYERS = "players";
+/** Your calls' card's id there. */
+const YOUR_CALLS = "yours-calls";
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const fmt = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");
 

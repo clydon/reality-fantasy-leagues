@@ -216,15 +216,20 @@ async function watch(p, event) {
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
 async function liveOf(p, k, door) {
-  const g = game(k);
-  if (!g?.event) return "none";
-  if ((await watch(p, g.event)) === "none") return "none";
+  // A game on no one matchup (a week's Pick'em) is watched on another's (lane 6 part 29: live-week@callEJ, the week's chip on Eagles
+  // at Jets); a Call it's chip is the matchup's shared "calls" chip.
+  const [key, on] = k.split("@");
+  const g = game(key);
+  const ev = on ? game(on)?.event : g?.event;
+  if (!g || !ev) return "none";
+  if ((await watch(p, ev)) === "none") return "none";
   // Your games' chips come with the matchup's read, after the overview.
-  await p.locator(`[data-wa-chip="${g.leagueId}"]`).first().waitFor({ timeout: 20000 }).catch(() => {});
-  if (!(await tap(p.locator(`[data-wa-chip="${g.leagueId}"]`).first()))) return "none";
+  await p.locator(`[data-wa-chip="${g.leagueId}"], [data-wa-chip="calls"]`).first().waitFor({ timeout: 20000 }).catch(() => {});
+  const id = (await p.locator(`[data-wa-chip="${g.leagueId}"]`).count()) ? g.leagueId : "calls";
+  if (!(await tap(p.locator(`[data-wa-chip="${id}"]`).first()))) return "none";
   await settle(p, 1500);
   if (door) {
-    if (!(await tap(p.locator(`[data-wa-door="${g.leagueId}"]`).first()))) return "none";
+    if (!(await tap(p.locator(`[data-wa-door="${id}"]`).first()))) return "none";
     await settle(p, 2500);
   }
 }
@@ -276,7 +281,7 @@ async function sheetWhole(p, file) {
               ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
               : v.startsWith("settings-") && game(v.slice(9))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
-              : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, ""))
+              : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, "").split("@")[0])
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);
         if (!step) throw new Error(`no view ${v}: ${Object.keys(STEPS).join(", ")}`);

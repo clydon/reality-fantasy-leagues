@@ -110,6 +110,10 @@ export type Answer = {
   rank?: number;
   /** A person's surname and number apart (the label has them as one: "Kelce #87"). */
   person?: { name: string; number: string | null };
+  /** What it answers, for the door's card where the chip's label alone doesn't say ("Total points", "Most passing yards"). */
+  about?: string;
+  /** A total's progress toward its line at your moment (the door's bar: lane 6 part 29, live-line's expander). */
+  toward?: { now: number; line: number };
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -140,7 +144,7 @@ function totalAnswer(key: string, answer: string, line: number, at: AtMoment): A
   const over = answer === "over";
   const state = total > line ? (over ? "right" : "wrong") : at.over ? (over ? "wrong" : "right") : null;
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
-  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
@@ -187,7 +191,7 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   // Before it begins, or nothing read at your moment: who they are ("WR · PHI") where that's known, so a face still says who it is.
   const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : who;
   const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
-  return { key, label, second, state, mark: { photo: x.photo, name }, opens: "stats", rank: at.started && read && v > 0 ? rank : undefined, person: { name, number: x.jersey }, aria: `${ask.replace(/\?$/, "")}: ${name}${x.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label, second, state, mark: { photo: x.photo, name }, opens: "stats", about: ask.replace(/\?$/, ""), rank: at.started && read && v > 0 ? rank : undefined, person: { name, number: x.jersey }, aria: `${ask.replace(/\?$/, "")}: ${name}${x.jersey ? `, number ${x.jersey}` : ""}${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** Your answers in a game on this matchup: its pick of who wins, where it asks (a week's Pick'em, a pick). */
