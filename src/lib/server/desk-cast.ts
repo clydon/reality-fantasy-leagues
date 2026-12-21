@@ -410,7 +410,7 @@ async function waitingAnswer(db: Db, seasonId: string): Promise<{ id: string; pe
 }
 
 const castNow = async (seasonId: string) =>
-  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => ({ id: r.id, name: r.name, group: r.tribe_name, photo: r.photo_url, locked: !!r.locked_at }));
+  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at, goes_by FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => ({ id: r.id, name: r.name, goesBy: r.goes_by, group: r.tribe_name, photo: r.photo_url, locked: !!r.locked_at }));
 
 /**
  * Noticed bh: an Override settles that person's line in a waiting answer. The admin has said what their name (or starting

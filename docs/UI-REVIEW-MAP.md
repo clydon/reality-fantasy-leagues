@@ -48,6 +48,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | **A new dial value** (a twist, a scoring rule, a lock, a pace) | Game page places (its grammar); How it plays; Game settings; Tonight's change or line if it changes what an episode does; the reveal if it has a moment | **fails**: `tests/game-page.test.js` (a dial value with no place is a hole) |
 | **A new square or block kind** (`GridKind`, `BlockKind` in `game-plays.ts`) | The season grid; the person sheet's strip and episode block; the episode sheet; Tonight's faces and change (`picksOf`, `changeOf` in `night.tsx`) | by hand |
 | **A new move** (a pick, a lineup, answers, a claim, a draft turn) | Its editor (`EDITOR_OF` in `glance.ts`) and the league page's My tab that draws it in place or opens it; the strip and Your moves; the Games tab card's moves (`card-words.ts` cardMoves); Tonight's next-episode rows; notifications; the catch-up sheet | **fails**: tsc (`EDITOR_OF` is a `Record<MoveKind, …>`); `tests/glance.test.js` (a move with no editor) |
+| **A season's own people** (a name, what they go by, a photo, a group, the merge) | Every screen that names or colours someone: they read one helper (`src/lib/game/cast-name.js`) and one rule for groups after a merge (`src/lib/game/one-group.ts`); a new screen reads those, never a name's first word. The desk's cast page and its review (`src/new/desk/castaway.tsx`, `cast.tsx`), the cast research | `tests/cast-name.test.js`, `tests/one-group.test.js`; the rest by hand |
 | **Pace, locks or spoilers** (who sees what when, own pace, live only) | The progress control; the reveal; Tonight's night at your mark (rows for whoever hasn't watched); every drill sheet; notifications' words | by hand; `tests/dst.test.js` for times |
 | **Who sees others' moves** (privacy, secret roles, lock-time reveals) | Tonight's everyone rows and news line; the game page's table; the episode and matchup sheets; waivers' everyone's moves | by hand |
 | **Spans and stages** (a game over some episodes, a game in stages) | the Games tab's order (`card-words.ts` orderGames: one-episode first, a draft waiting, just ended, soonest to end) and its archive; a sport's length words and groups; the game page's stages | by hand |
@@ -89,3 +90,9 @@ every kind game-types-world.js makes (W1 to W20, as alex, casey the watcher and 
 archived, at your own pace (draft together, pick your team, waivers together: check-own-pace.js) and with one-episode games
 (check-whats-on.js); the after, pre, complete, Below Deck and premiere evenings. Not seen on a real game: a public pool's card, a
 watcher's staged game once its stage changes.
+
+Reviewed at 390 for Tonight A 2.0's part 4 (2026-12-21; frames in .ui-atlas/ti/a2-route/p4, not committed): the strip, the cards' moves,
+every tab's bar, the tab bar's counts, Home's plate, Seen it? and a runner's line on the after, pre, complete, Below Deck, Traitors and
+premiere evenings, as alex, casey and sam; Episodes, the cast, Chat, Waivers and five games' pages for the names. A sport's Tonight and
+Games compared before and after: the same words. The reveal's first four slides for Episode 8, as alex and casey: the same places and
+one merged colour.

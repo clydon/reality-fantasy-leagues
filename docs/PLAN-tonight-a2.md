@@ -243,6 +243,57 @@ draws A 2.0's art header in place of the tall ShowBar and its ProgressControl.
 - A fix that touches the results reads a game is scored from (the shared vote's places, possibly the merge) runs the long checks once,
   last: golden.js, blind.js and season-forward.js's rehearsal.
 
+**Part 4, as built (2026-12-21, branch tonight-motion).** The words: Impeccable clarify. Decisions: docs/design-round/decisions.md,
+"Tonight A 2.0, part 4".
+- **The merge, in every read** (`src/lib/game/one-group.ts`). Survivor 51's own merge moves were rejected in research, so on production a
+  player's reads split the tribes as a watcher's did; only the season's confirmed phase start knew.
+  - The rule is the rulebook's: from the phase that ends the groups (`groupsEnd`: "Merged"), everyone still in is on one group, named by
+    the moves research recorded, else by the phase. A phase nobody has confirmed starts at the first episode the results say came after it.
+  - A season's facts apply it (season-stats.ts: the stats, the episodes read, a watcher's reveal). A game's reads show it from a stamp on
+    its state (cast-props.ts `groupsOver`, never saved): the cast's faces, the episodes', the reveal's plates. Nothing is scored from it,
+    and nobody behind the merge sees it.
+  - The couch's games seen from outside were right already: they read the game's own state.
+- **A shared vote's places.** The engine, its sync and the stats all order a night's exits by when the season accepted them, and no real
+  pair ties (80 checked). What differed was ours: the fixture gave the season its results in cast order and its games theirs in exit order
+  (new-fixture.js now follows the games), and Tonight's roster guessed a watcher's places (CastStat has `place` now). A watcher's groups
+  wear the couch's games' colours too.
+- **What someone goes by:** `season_cast.goes_by` (0489), null for a first name.
+  - Filled on the desk's cast page (Goes by, with History and Undo) and by the cast research (`goesBy` in the prompt; a nickname billed in
+    quotes counts): it fills in where nobody has said, and the desk's stands.
+  - Brought to every game's own people as their name and photo are (StateLogic.syncSeasonCast), so pushes and jobs have it too.
+  - Read through one helper (`src/lib/game/cast-name.js`: calledOf a person or a face, called a name alone). About 20 copies of "the first
+    word" are gone. A name that arrives alone is looked up from the season's header (`called`), noted on the phone as it arrives.
+  - tonight/data.ts calledBy guesses from the write-ups only where the season says nothing. A crew's job no longer reads as an athlete's
+    position (a Below Deck cast would have read by surname).
+- **The words, on a show** (a sport's strip, row, Tonight and Games are the same text as before, compared on a drafting football season):
+  - The strip: "Replace Kilby · 1 more move" / "Couch Cup · choose by Tue 8 PM"; "Pick who stays" / "Pool Party · by Wed 8 PM"
+    (pick-words.ts dueWords).
+  - The card: "Replace Kilby" / "Choose by Tue 8 PM", button Choose; made: "Maggie for Kilby" / "You find out Tue 8 PM · change it until
+    then". "Waivers" and "claims" are left to the Waivers page. The same on Home's plate, Seen it?, the row for someone behind, an own-pace
+    game's moment, and a runner's line ("You run Couch Cup" / "0 of 1 replaced · by Wed 6:29 PM").
+  - A whole hour is "8 PM" on every show's lock and airing (clock.ts); a sport's pages keep "1:00 PM" (clockFor, said by useShow).
+  - Every tab's bar: "Watched Ep 8 ›  Ep 9 · Wed 8 PM, in 6 days", "Watched Ep 6 · 2 behind", "Watched all 13". A season whose length isn't
+    listed is never finished by a guess (Below Deck).
+  - The tab bar's count on Tonight is moves to make plus a reveal waiting. It's a quiet count now, on a show: red is for leaving, and the
+    yellow is the strip's. None on the tab you're on.
+- Fixtures: tonight-lab-world.js `--merge=unrecorded` (the merge as Survivor 51's records have it), the fill file's `goesBy`, and
+  new-fixture's games linked to the season's cast (linkCast).
+- Unit cases: one-group, cast-name, strip-pick-words (dueWords), tonight-a2-words (markWords), your-move, card-words, new-nav.
+- Frames: .ui-atlas/ti/a2-route/p4 (after for alex, casey and sam; pre; Below Deck; The Traitors; complete; premiere).
+- Checks run: check-own-pace.js, check-whats-on.js, check-moves-run.js and check-desk-cast.js (which has the Goes by steps now, and waits
+  out the toast's half-second guard before it taps Undo) pass.
+- The long checks weren't run: no read a game is scored from changed (the places were the fixture's and the roster's; the merge is shown,
+  never scored; a season's facts feed the stats alone).
+- Noticed, left for later parts:
+  - (part 5) The season strip cuts a pair of longer names ("Alexis & Lin…"), and the reveal's small plates cut "Sharon…".
+  - (part 5, from the main session) The final cards say Race to 50 was won "by 5 points" and Guillotine "by 3.5 points". Lane 7 has one rule
+    for how a game was won (modules.ts endHowOf on redesign, a22075be) and one for a seat that can't score any more (seat-done.js), which
+    is never asked to do anything. The main session merges redesign in before part 5; use both on the cards and Tonight.
+  - (part 5) Sam's Seen it? card still has a line a game (parts 1 and 3's note), now in plain words.
+  - (lane 7) A show's game page still says "Claims close Tue 8 PM · you claim 2nd of 4" (league-moments.tsx) where its card says "Choose by".
+  - (the desk) Survivor 51 on production has no goes-by names. Danny Kilby and Thien An Nguyen want them once this is released.
+  - (the desk) A season's cast answers from before this don't carry it; the next ask does.
+
 **Part 5: motion, states, the check, the story.**
 - The look:
   - a per-viewer "last look" kept on the device, as the lab keeps it;
@@ -285,7 +336,7 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
   art, the glass bar, the title)**; the answer, the strip and the couch take their held places when known; WaitBar's "Still loading
   what's next · Try again" **→ under the answer**.
 - ProgressControl's mark line ("Through Ep 8", "· 2 behind", "You finished it", "Not started"), a door to Where you are **→ the answer's
-  door** ("Watched Ep 8 ›", "Watched all 13 ›", "Not started ›").
+  door** ("Watched Ep 8 ›", "Watched all 13 ›", "Not started ›"), and the same words on every other tab's bar (part 4).
 - What's next (on air now with the red dot; Ep N results are in / early results; Ep N aired · results soon; Ep X and Y are out; Ep N
   and when; Drops …; All N are out; Season over) **→ the answer's big line and the line under it** (time in words, never a bare clock);
   the results-in and aired states also show as the one action below (Reveal, Seen it?), so the answer may say them in words only.
@@ -324,7 +375,8 @@ chapter (AfterEpisode, FillItIn, LastTime, YourNight, CouchGames, CallsAfter), S
   stays ReadOnlyPanel.
 - CouchText: "Your couch · 3 games", "2 on the couch watch", "Watching solo", the Streaming and Not a game yet tags **→ the couch in
   words** ("Watching solo"; nobody else: nothing), the two tags beside it; the games count **→ the Games tab**.
-- The Tonight tab's badge (moves due + a waiting reveal) **→ kept**; what it counts is part 4's.
+- The Tonight tab's badge (moves due + a waiting reveal) **→ kept on every other tab**, a quiet count (part 4); on Tonight the strip and
+  the one action say it.
 
 ### tonight.tsx's body (part 2 unless it says Games)
 

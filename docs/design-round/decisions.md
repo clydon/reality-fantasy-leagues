@@ -5475,3 +5475,29 @@ Part 39's left list (story https://claude.ai/artifact/PuDuXXN8wyLsDdQhZBwZUG).
 Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,038 pass, 1 skip (0 fail; 8 new cases). scoring-shapes
 --diff --ref=HEAD: every read the same at each slice. No long checks: no scoring, rulebook or engine-scored results read changed (a push
 reading the live score and a glance read moved into a shared module).
+
+## 2026-12-21 · Tonight A 2.0, part 4: one name a person, and the words
+
+docs/PLAN-tonight-a2.md, "Part 4, as built". Impeccable clarify, phone first at 390.
+- **One name a person, and how a screen picks it.** Two columns, two rules, never mixed:
+  - `season_cast.goes_by` (0489) is a show's: what the show calls someone where it isn't their first name ("Kilby" for Danny Kilby, "Thien
+    An"). A person sets it, or the cast research does. Null, the default, is the first name.
+  - `season_cast.last_name` (0488, on redesign-sports) is an athlete's: the roster's surname, written at every roster read, never by hand.
+  - A screen asks one place. `castName(face, game)` (moves.ts) where a game's cast is at hand: a defense by its nickname; else `goesBy`;
+    else a face with a sport's position by surname (`last` where the roster gives it); else the first name, with an initial only when two
+    would read the same. `calledOf(person)` or `called(name)` (cast-name.js) anywhere else on a show. A new screen never takes a name's
+    first word itself.
+  - A crew's job isn't a position: a show's cast is never read by surname because it has one.
+- **After a merge, one group, whoever's asking.** The rulebook's phase says when, whatever research recorded. Named by the recorded moves,
+  else by the phase ("Merged").
+- **The due strip says what to do, then which game and by when:** "Replace Kilby · 1 more move" over "Couch Cup · choose by Tue 8 PM". The
+  game led before ("Couch Cup: replace Danny"), and the cold read didn't know what a Pool Party was. "Waivers" and "claims" stay on the
+  Waivers page, where the rule is explained (the user finds waivers confusing). A sport keeps them: its players know the words.
+- **One fact, one phrase:** where you are is "Watched Ep 8" on every tab. A season nobody has given a length is never "finished".
+- **A whole hour is "8 PM"** on a show. A sport's pages keep "1:00 PM", beside a slate's 4:25s.
+- **The tab bar's counts aren't red on a show.** Red is for leaving, yellow is the one move (the strip's), so a count is quiet, and the tab
+  you're on has none. A sport's stay as they were, for its own round.
+
+Checks: tsc, eslint (style baseline) on touched src files, the unit set. No long checks: no scoring, rulebook or engine-scored results read
+changed.
+

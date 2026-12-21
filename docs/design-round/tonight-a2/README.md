@@ -79,6 +79,8 @@ time (the art taking the room). Then one confirming run of every situation (the 
 
 ## Left open, and noticed (for the main session)
 
+(2026-12-21, the build's part 4: the first four are settled in the app; docs/PLAN-tonight-a2.md, "Part 4, as built".)
+
 - **The app's own parts on these frames, unchanged here:** the due strip's game words ("Pool Party: pick who stays", "You run Couch Cup
   · +1 more · Waivers close Wed 6:29 PM"), the red tab badge (against "red only for leaving"), the app's progress row's bare countdown
   ("3:01:13", kept off A 2.0's Games tab), and on Below Deck the app's progress row saying "You finished it" with Ep 6 to come.

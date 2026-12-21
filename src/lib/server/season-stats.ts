@@ -22,6 +22,7 @@ import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyV
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonBlocks } from "./phase-starts";
+import { once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
@@ -113,6 +114,9 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
   return { blocks, aliases: row.aliases as StatsBook["aliases"] };
 }
 
+/** The season's rules as blocks, read once a request: the facts and the turning points both ask. */
+const blocksOf = (seasonId: string) => once(`blocks:${seasonId}`, () => seasonBlocks(seasonId));
+
 /** The facts a viewer's stats are counted from, and how to name and score them. */
 export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
   const seen = await seenThrough(user.id, seasonId);
@@ -165,7 +169,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
 
   // The season's results, or (none accepted yet) the game's own as you've seen them. Once the phase that ends the groups has begun (the
   // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
-  const phases = await seasonBlocks(seasonId).catch(() => null);
+  const phases = await blocksOf(seasonId).catch(() => null);
   const over = phases ? groupsOverOf(phases.blocks, phases.phaseStarts) : [];
   // A group in the couch's games' own colour, so every read draws it alike.
   const colours = Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color]));
@@ -250,7 +254,7 @@ async function turningPoints(seasonId: string, facts: LeagueState, mark: number,
   const at = Number.isFinite(mark) ? mark : Infinity;
   const out = new Map<number, string>();
   if (over && over.from > 1) out.set(over.from, over.name);
-  for (const p of phasesFrom(await seasonBlocks(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
+  for (const p of phasesFrom(await blocksOf(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
   const group = (blocks as { cast?: { groups?: { singular?: string } } } | undefined)?.cast?.groups?.singular;
   const word = group ? pluralWord(group) : "groups";
   for (const e of facts.episodes) if (e.number > 1 && e.number <= at && (e.groups ?? []).length && !out.has(e.number)) out.set(e.number, `${word.charAt(0).toUpperCase()}${word.slice(1)} changed`);
