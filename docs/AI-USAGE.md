@@ -153,8 +153,30 @@ people's answers, but a second run still pays its searches. The saving comes fro
 
 All five seasons together, at the low load: $26 today, $22 with the second full run skipped.
 
-`scripts/dev-test/ai-baseline.js` reruns it on any `restore_*` copy, read-only. The counted history (production's own
-`bot_research_runs`, totals only) is the next step: a read-only `scripts/ai-usage-history.js`, then `--from=<file>` into this report.
+`scripts/dev-test/ai-baseline.js` reruns it on any `restore_*` copy, read-only.
+
+### Counted instead: `scripts/ai-usage-history.js`
+
+Production's own `bot_research_runs` has every run since the bot started. This script counts them, read-only and totals only: runs,
+seconds and stored sizes, by show and season, episode and kind, and how many were the 'missing' kind (asked only for what had no
+answer). The database measures the text a run holds and never sends it; no name or id comes back.
+
+1. **Run it** through `.session-loop/ai-usage-history-window.ps1` (this machine's, not in git). It takes production's connection string
+   from the clipboard and clears it, and refuses any other database. The totals land in `.session-loop/ai-usage-history.json`.
+2. **Price it:** `node scripts/dev-test/ai-baseline.js --db=restore_aiuse --from=.session-loop/ai-usage-history.json`. A season in the
+   file uses its counted runs an episode, averaged over the episodes that have a run, and the mean size of the answers those runs stored.
+   Its row says "counted"; the rest stay "rebuilt".
+
+What the counted numbers still can't say:
+
+- **Prompts and searches aren't stored**, so those stay rebuilt and assumed.
+- **A full run stores its counts, not its answer.** Its answer's size is the episode's stored research.
+- **A 'missing' run that failed outright stored nothing**, so it counts as a plain full run. One that got an answer is priced as a whole
+  full run, a little high.
+- **A failed run that stored nothing isn't priced** (the bot was down, or it was too early to ask), though some did reach the AI.
+
+Check: `node scripts/dev-test/check-ai-usage-history.js` (made-up runs on `restore_aiuse`, removed after) and
+tests/ai-usage-history.test.js.
 
 ## Noticed and left alone
 
