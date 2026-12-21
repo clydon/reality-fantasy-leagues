@@ -312,9 +312,13 @@ function lineups(state) {
 // day: ep.byeTeams; on a lineup locking at each game, none of theirs listed: ep.holdingGames). Questionable, doubtful and day to day
 // still play, as most managers start them.
 const SITS = new Set(["O", "IR", "SUSP", "PUP"]);
+/** Whether a roster's injury code rules a player out of a game (the lineup's reminder reads the same: lineup-due.ts). */
+function ruledOut(code) {
+  return typeof code === "string" && (SITS.has(code) || /^IL\d+$/.test(code));
+}
 function sitsOut(state, ep, id) {
   const hurt = state.castInjuries && state.castInjuries[id];
-  if (hurt && (SITS.has(hurt.code) || /^IL\d+$/.test(hurt.code))) return true;
+  if (hurt && ruledOut(hurt.code)) return true;
   if (Array.isArray(ep.byeTeams) && ep.byeTeams.length) {
     const c = Core.getCastaway(state, id);
     const team = c && c.tribeId ? Core.getTribe(state, c.tribeId) : null;
@@ -1175,4 +1179,4 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };

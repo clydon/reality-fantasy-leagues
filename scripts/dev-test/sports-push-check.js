@@ -16,6 +16,13 @@
 // the lane's VAPID keys are blank), so the bell's line can be shot (sports-types-shots.js --views=bell); redesign-map-world.js down
 // takes them away with the players. zt rows only.
 //
+// --lineups (lane 6 part 56): a season lineup's reminder before its next lock (lineup-pushes.ts pushSportsLineups: an empty starter's
+// slot, a starter on a bye, with no game or ruled out, no lineup at all), told to who it needs and nobody else. On sports-cats-world.js's
+// S3, `--world=.ui-atlas/sports-cats/world.json --games=season --lineups --now=<an hour before a week's game>`; leave a slot empty with
+// --empty=ann:2 (her lineup set again through the real route, PUT /api/leagues/<id>/lineup, without her last two starters). Its made-up
+// athletes aren't linked to the season's rows, so no injury or bye reaches them (the unit cases carry those: tests/sports-lineup-remind).
+// --send keeps each in the bell (sports-types-shots.js --views=bell); the world's `down` takes them away.
+//
 // --calls (lane 6 part 40): a call on one game that came true before its final (game-pushes.ts pushCallsSettled: an Over past its line,
 // a part's winner at its end), on the couch's questions (the world's `questions`: no keys of their own, so every game on the world's
 // couch is asked unless --games names some), e.g. `redesign-map-world.js up --quarter=3` (Jets 10-7 at the half: riley's 1st half).
@@ -47,7 +54,8 @@ function runWorld(run) {
 }
 const PICKS = process.argv.includes("--picks");
 const CALLS = process.argv.includes("--calls");
-const KEYS = arg("games", PICKS ? "callCG,week" : CALLS ? "" : "callBK,callLast,callEJ,week").split(",").filter(Boolean);
+const LINEUPS = process.argv.includes("--lineups");
+const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "" : "callBK,callLast,callEJ,week").split(",").filter(Boolean);
 
 (async () => {
   const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
@@ -88,8 +96,34 @@ const KEYS = arg("games", PICKS ? "callCG,week" : CALLS ? "" : "callBK,callLast,
       console.log(`${who} joins ${k}: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 120)}`}`);
     }
   }
+  // --empty=<who>:<n>: their open week's lineup set again without its last n starters (the real route), so n slots are empty.
+  for (const spec of arg("empty", "").split(",").filter(Boolean)) {
+    const [who, n] = spec.split(":");
+    // The sports-cats world names its people per game (games.<key>.users); the redesign world, once (people).
+    const user = WORLD.games[KEYS[0]]?.users?.[who] ?? WORLD.people?.[who];
+    const { api } = require("./browser");
+    const { stampAirTimes } = jiti("../../src/lib/server/air-times.ts");
+    const { openWeek } = jiti("../../src/lib/sports/lineup-due.ts");
+    const S = jiti("../../src/lib/game/state-logic.js");
+    const league = only[0];
+    const { rows } = await pool.query(
+      `SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id JOIN "user" u ON u.id = m.user_id WHERE l.id = $1 AND u.username = $2`,
+      [league, user]
+    );
+    if (!rows[0]) throw new Error(`${who} isn't on ${league}`);
+    const state = rows[0].state;
+    await stampAirTimes(pool, state, league);
+    const ep = openWeek(state, now.getTime());
+    if (!ep) throw new Error(`no week open at ${now.toISOString()}`);
+    const lineup = S.ActiveRosterLogic.lineupFor(state, ep.id, rows[0].player_id);
+    const me = await api({ user, pass: WORLD.password, headers: WORLD.headers ?? {} });
+    const r = await me.call("PUT", `/api/leagues/${league}/episodes/${ep.id}/lineups/${rows[0].player_id}`, { castawayIds: lineup.slice(0, Math.max(0, lineup.length - Number(n || 1))) });
+    console.log(`${who}'s Week ${ep.number} lineup without ${n || 1}: ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 160)}`}`);
+  }
   // --pays: Squares' pays while a game is on (game-pushes.ts pushSquaresPays), with --games=squaresEJ (the live one).
-  const out = CALLS
+  const out = LINEUPS
+    ? await jiti("../../src/lib/server/sports/lineup-pushes.ts").pushSportsLineups({ now, only, ...(process.argv.includes("--send") ? {} : { send }) })
+    : CALLS
     ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushCallsSettled({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })
     : process.argv.includes("--pays")
     ? await jiti("../../src/lib/server/sports/game-pushes.ts").pushSquaresPays({ now, only, providers, ...(process.argv.includes("--send") ? {} : { send }) })

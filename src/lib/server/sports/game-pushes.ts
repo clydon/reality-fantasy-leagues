@@ -227,7 +227,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
 }
 
 /** A game's week as it names it: "Week 4" (a sport's episode word "Game" says Week, as the picks' pushes do). */
-const weekName = (term: unknown, n: number) => `${typeof term === "string" && term && term !== "Game" ? term : "Week"} ${n}`;
+export const weekName = (term: unknown, n: number) => `${typeof term === "string" && term && term !== "Game" ? term : "Week"} ${n}`;
 
 /**
  * A season-long game by place (S3 head to head by points, S4 by categories or roto): its latest week whose every game went final in the

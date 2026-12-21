@@ -376,6 +376,13 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`pick pushes: ${(e as Error).message.slice(0, 160)}`);
   }
+  // And a lineup that needs you before its next lock (lineup-pushes.ts, lane 6 part 56: an empty slot, a bye, a starter ruled out).
+  try {
+    const { pushSportsLineups } = await import("./lineup-pushes");
+    await pushSportsLineups({ now });
+  } catch (e) {
+    errors.push(`lineup pushes: ${(e as Error).message.slice(0, 160)}`);
+  }
   return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors };
 }
 

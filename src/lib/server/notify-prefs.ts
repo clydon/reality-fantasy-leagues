@@ -283,8 +283,9 @@ const NEEDS = new Set(["joinRequest"]);
  */
 export function reminderHolds(key: string | null, seen: (seasonId: string) => number, airedAt: (seasonId: string, n: number) => number | null, now = Date.now()): boolean {
   if (!key) return true;
-  // A waiver's claims due, or a sports pick's lock (sports/pick-pushes.ts `spick:<league>:<kind>:<lock ms>`): gone once it's passed.
-  const w = /^(?:wremind|spick):[^:]+:[^:]+:(\d+)$/.exec(key);
+  // A waiver's claims due, a sports pick's lock (sports/pick-pushes.ts `spick:<league>:<kind>:<lock ms>`) or a lineup's (lineup-pushes.ts
+  // `slineup:<league>:w<week>-<problems>:<lock ms>`): gone once it's passed.
+  const w = /^(?:wremind|spick|slineup):[^:]+:[^:]+:(\d+)$/.exec(key);
   if (w) return now < Number(w[1]);
   const r = /^remind:([^:]+):(\d+):(before|aired):/.exec(key);
   if (!r) return true;
