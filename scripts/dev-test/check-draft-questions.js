@@ -125,7 +125,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     // The home's moves: Couch Cup's sheet is due, its two questions (its finale predictions an extra beside it, never a move).
     const homeMoves = async (who) => ((await as[who].call("GET", "/api/me/home")).body.moves ?? []).filter((m) => m.kind === "questions" && m.leagueId === L);
     let moves = await homeMoves("alex");
-    check(moves.length === 1 && moves[0].text === "Fill in your sheet (2 questions)" && moves[0].episode === 6, "  the home's moves: alex's sheet is due, its two questions (not the finale predictions)", JSON.stringify(moves));
+    check(moves.length === 1 && moves[0].text === "Answer 2 questions" && moves[0].episode === 6, "  the home's moves: alex's sheet is due, its two questions (not the finale predictions)", JSON.stringify(moves));
     const stillIn = st.castaways.filter((c) => c.status !== "eliminated");
     const goner = stillIn.find((c) => alexTeam.has(c.id)) ?? stillIn[0];
     const other = stillIn.find((c) => c.id !== goner.id);

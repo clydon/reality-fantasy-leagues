@@ -840,6 +840,49 @@ html[data-nav="right"] .nd-dock {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 18%, transparent), transparent);
   animation: nd-sweep 1.6s ease-in-out var(--d, 0s) infinite;
 }
+/* Busy buttons (src/new/ui/busy.tsx, docs/design-round/busy-buttons-shape.md): a waited write's button held pressed from the tap,
+   Reveal's band crossing it after a beat (in the button's own ink, so it reads on the yellow, the bone and the outline), and the
+   ring a tap blocked by it sends out. Reduced motion: no band or ring; static dots after the label. */
+.nd-held {
+  transform: scale(0.98);
+  filter: brightness(0.94);
+}
+.nd-busy-band {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  /* The grace: a write that answers inside 150 ms shows only the press. */
+  animation: nd-busy-in 0.2s ease-out 0.15s both;
+}
+@keyframes nd-busy-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.nd-busy-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, currentColor 24%, transparent), transparent);
+  animation: nd-sweep 1.2s ease-in-out infinite;
+}
+@keyframes nd-busy-ring {
+  from { outline-offset: 0; outline-color: color-mix(in srgb, var(--foreground) 55%, transparent); }
+  to { outline-offset: 8px; outline-color: transparent; }
+}
+.nd-busy-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid transparent;
+  pointer-events: none;
+  animation: nd-busy-ring 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.nd-busy-dots {
+  display: none;
+}
 @keyframes nd-face-in {
   from { transform: translateY(8px) scale(0.6); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -897,10 +940,15 @@ html[data-nav="right"] .nd-dock {
     animation: none;
   }
   .nd-sweep::after,
+  .nd-busy-band::after,
+  .nd-busy-ring,
   .nd-roll,
   .nd-bar-run {
     animation: none;
     opacity: 0;
+  }
+  [data-busy] .nd-busy-dots {
+    display: inline;
   }
 }
 

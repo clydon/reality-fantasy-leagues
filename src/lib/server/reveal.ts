@@ -8,7 +8,7 @@ import { switchOn } from "./guard";
 import { lateMark, revealAcrossGroup } from "./late-join";
 import { markResultsSeen } from "./results-seen";
 import { seatMark } from "./shared-seats";
-import { notifyFinaleNext, notifyGameEnded, notifyPoolNight } from "./push-events";
+import { notifyFinaleNext, notifyGameEnded, notifyGameNight } from "./push-events";
 import { after } from "next/server";
 
 // One member's "Reveal": they've now seen results through episode n in a league (StateLogic.SpoilerLogic). Forward
@@ -94,8 +94,8 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
       for (const r of mine) await notifyGameEnded(user.id, r.id, n, false).catch((e) => console.error("[reveal] game ended:", e));
       // A game whose finale is next says where you stand going in, once (l2-shape.md §F).
       for (const r of mine) await notifyFinaleNext(user.id, r.id, n, false).catch((e) => console.error("[reveal] finale next:", e));
-      // A pool's night in its own words, a line a game (lane 4, A16).
-      for (const r of mine) await notifyPoolNight(user.id, r.id, n, false).catch((e) => console.error("[reveal] pool night:", e));
+      // A game's night in its own words, a line a game (a pool's: lane 4, A16; a game of questions': lane 5, C38).
+      for (const r of mine) await notifyGameNight(user.id, r.id, n, false).catch((e) => console.error("[reveal] game night:", e));
     });
 
   if (before !== null && n > before) {

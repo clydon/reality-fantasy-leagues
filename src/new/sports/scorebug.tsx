@@ -194,7 +194,9 @@ export function Scorebug({
           {hm || "TBD"}
           {ampm && <span className={`ml-0.5 font-bold ${wide ? "text-[12px]" : "text-badge"}`}>{ampm}</span>}
         </b>
-        {g.network && <small className={small}>{g.network}</small>}
+        {/* A long network ("NBA League Pass") stops at the column's edge rather than over the record (the NBA live test); the
+            whole name is in the bug's spoken words. */}
+        {g.network && <small className={`${small} max-w-full overflow-hidden text-ellipsis`}>{g.network}</small>}
         {g.line && (
           <small data-bug-line className={`${small} ${tiny}`}>
             {g.line}

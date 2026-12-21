@@ -18,6 +18,9 @@ export interface Me {
   impersonatingUntil?: string | null;
   /** A site admin seeing the app as a player or a commissioner (view-as.ts): isSuperAdmin is false meanwhile. */
   viewingAs?: "player" | "commissioner" | null;
+  /** Your own face as the layout read it with your session (release 1.3: lib/server/own-face.ts), for your avatar before the home
+   *  read is in. Null where it couldn't be read. The home read's copy wins once it's in (it follows a change you make here). */
+  face?: { colour: string | null; face: string | null; picture: number | null } | null;
 }
 
 const MeContext = createContext<Me | null>(null);
@@ -89,4 +92,8 @@ export function useMe(): Me {
   const me = useContext(MeContext);
   if (!me) throw new Error("useMe outside the signed-in layout");
   return me;
+}
+/** You, where a part is drawn both inside the signed-in layout and outside it (the invite page, /join/<code>): null outside. */
+export function useMeMaybe(): Me | null {
+  return useContext(MeContext);
 }

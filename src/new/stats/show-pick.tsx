@@ -56,6 +56,7 @@ export function ShowPick({
   game = null,
   onlyPickable = false,
   verb = "Pick",
+  plain = false,
 }: {
   seasonId: string;
   couchId: string | null;
@@ -74,6 +75,9 @@ export function ShowPick({
   onlyPickable?: boolean;
   /** The ring's and the foot's word: Pick, Answer. */
   verb?: string;
+  /** Lane 5, C4 (a question's picker sheet): the Pick side is the plates as given, in the cast's order, with no number under them
+   *  (nothing jumps, no "0×"); the numbers stay on the Stats side. */
+  plain?: boolean;
 }) {
   const q = useSeasonStats(seasonId, couchId);
   const d = q.data ?? null;
@@ -109,7 +113,9 @@ export function ShowPick({
   return (
     <div data-show-pick>
       <PickStatsSwitch view={view} onView={setView} picked={pickedName ? firstName(pickedName) : null} />
-      {view === "pick" ? (
+      {view === "pick" && plain ? (
+        <div className="pt-3">{plates}</div>
+      ) : view === "pick" ? (
         <>
           <p className="pb-1 pt-3 text-detail text-muted-foreground">
             {noStats ? (

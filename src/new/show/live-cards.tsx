@@ -7,6 +7,9 @@ import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
+import { BingoDoor } from "./bingo";
+import { SheetDoor } from "./questions";
+import { CallRows } from "./calls";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -371,9 +374,10 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                 <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : what}</small>
               </span>
               <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} aria-label={p.castaway ? `${p.castaway}, ${r.you ? "your" : `${r.name}'s`} pick` : undefined} className={`nd-press relative grid ${p.out ? "grayscale" : ""}`}>
-                {/* Sealed (A4) or none: a quiet square, never a "?". */}
+                {/* Two picks, two faces (lane 4 part 5's check: "Eric and Devin" beside Eric alone). Sealed (A4) or none: the words say
+                    it, no empty square (it read as a picture that failed to load), never a "?". */}
                 {p.castaway ? (
-                  scored && p.second ? (
+                  p.second ? (
                     <span className="flex -space-x-2">
                       <CastFace name={p.castaway} sc={sc} size={28} />
                       <CastFace name={p.second} sc={sc} size={28} />
@@ -382,7 +386,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                     <CastFace name={p.castaway} sc={sc} size={32} />
                   )
                 ) : (
-                  <span aria-hidden className="size-8 rounded-[4px] bg-background/40" />
+                  <span aria-hidden className="size-8" />
                 )}
               </button>
               <span className="flex w-[64px] justify-end">
@@ -561,7 +565,25 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
   ));
   const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
     <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
-      {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
+      {(f) =>
+        // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls; a game of questions
+        // its sheet's own card (SheetDoor), never the ladder.
+        cast && g.picture?.kind === "sheet" ? (
+          <section data-game-door="sheet" className="rounded-[4px] bg-card p-3.5">
+            <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} />
+          </section>
+        ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
+          <section data-game-door={g.picture.kind} className="rounded-[4px] bg-card p-3.5">
+            {g.picture.kind === "card" ? (
+              <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+            ) : (
+              <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+            )}
+          </section>
+        ) : (
+          <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />
+        )
+      }
     </FoldCard>
   ) }));
   const castEl = castId ? (

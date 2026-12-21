@@ -22,7 +22,9 @@ const eslintConfig = defineConfig([
   {
     files: ["src/new/**/*.{ts,tsx}"],
     plugins: { "design-system": designSystem },
-    rules: { "design-system/no-hand-typed-size": "error" },
+    // The busy ratchet (docs/design-round/busy-buttons-shape.md): a write from a tap goes through Btn action / useAction; today's
+    // count per file is in the same baseline.
+    rules: { "design-system/no-hand-typed-size": "error", "design-system/waited-write": "error" },
   },
 ]);
 

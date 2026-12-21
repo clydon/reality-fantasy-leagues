@@ -1,7 +1,7 @@
 // Types for action-items.js (plain CommonJS so db/reminders.js can require it under bare node).
 import type { Episode, LeagueState } from "./types";
 
-export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "prediction" | "results" | "pickup" | "squares";
+export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "results" | "pickup" | "squares";
 
 /** A game's draft as the draft room runs it; null for a game with nothing to draft. */
 export type DraftKindOf = "snake" | "blind" | "draw" | "auction";
@@ -12,7 +12,7 @@ export interface ActionItem {
   text: string;
   /** Where doing it happens, within the league. Hash targets an Overview section. */
   href: string;
-  /** Weekly items (lineup, pick, prediction, results): the episode number it's for. */
+  /** Weekly items (lineup, pick, results): the episode number it's for. */
   episode?: number;
   /** "pickup": the deadline (ISO), shown in the viewer's own time ("by Tue 8 PM"); null when there's none. */
   by?: string | null;

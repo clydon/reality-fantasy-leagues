@@ -112,7 +112,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
           </section>
           {inv.seasons.map((s) => (
             <section key={s.seasonId} className="mt-7 px-4" data-join-season={s.seasonId}>
-              <SectionHead title={`${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""} games`} aside={s.next ? `Episode ${s.next} is next` : undefined} flush />
+              <SectionHead title={`${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""} games`} aside={s.next && !s.games.some((g) => g.sport) ? `Episode ${s.next} is next` : undefined} flush />
               {inv.onIt ? (
                 s.games.map((g) => <JoinGameRow key={g.leagueId} couchId={inv.couch.id} g={g} strong onJoin={setJoining} />)
               ) : (

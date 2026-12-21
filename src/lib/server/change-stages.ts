@@ -380,6 +380,8 @@ async function makeCopy(g: Read, e: ChangePlanEntry): Promise<boolean> {
       if (problems.length) throw new Error(problems.map((p: { problem: string }) => p.problem).join("; "));
       // A stage's own league says it is one: its Outlast counts boots from the stage's start (BACKLOG 62).
       s.settings.stageOf = g.parentId;
+      // Release 1: a show's lineup is always full, from the stage's start (start-game.ts applyPace's rule; never a sport's).
+      if (StateLogic.piecesOf(s).hasActiveRoster && !StateLogic.StatsLogic.on(s) && s.settings.benchFill === undefined) s.settings.benchFill = e.from as number;
       await client.query("UPDATE leagues SET stage_of = $2, stage_key = $3 WHERE id = $1", [leagueId, g.parentId, e.key]);
       if (StateLogic.readsPhases(s) || StateLogic.endPhase(s)) settleIn(s, await leaguePhases(client, leagueId, g.season.id), await scheduleOf(g.season.id));
       await recordChange(client, leagueId, s, {

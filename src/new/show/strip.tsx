@@ -15,6 +15,7 @@ import { knownMark } from "../couch/where";
 import type { GameView } from "../data";
 import { Face } from "./parts";
 import { Btn } from "../ui/parts";
+import { BusyBits, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
@@ -545,10 +546,11 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
   const go = (g: NightGroup) => (g.go ? g.go() : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
-  const lockIn = () => {
-    setAsk(false);
-    void lock(n, `Locked in for ${s.night!.name ?? `Episode ${n}`}. ${s.night!.onAir ? "Enjoy the episode." : "Results when they're in."}`);
+  // A waited write (busy buttons): the button shows it's working and the page is held until the lock lands; the ask closes after.
+  const lockIn = async () => {
+    if (await lock(n, `Locked in for ${s.night!.name ?? `Episode ${n}`}. ${s.night!.onAir ? "Enjoy the episode." : "Results when they're in."}`)) setAsk(false);
   };
+  const locking = useAction();
   return (
     <section className={`px-3 pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-night-plate data-night-games={groups.length}>
       <div className={`overflow-hidden rounded-[3px] ${due ? "bg-plate text-plate-foreground shadow-plate" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}>
@@ -565,13 +567,16 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
             <button
               type="button"
               data-lock-in={n}
-              onClick={() => (unset.length ? setAsk(true) : lockIn())}
-              className={`nd-press flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] ${
+              data-busy={locking.state === "busy" || undefined}
+              aria-busy={locking.state === "busy" || undefined}
+              onClick={() => (unset.length ? setAsk(true) : void locking.run(lockIn))}
+              className={`nd-press relative flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] ${locking.state !== "idle" ? "nd-held" : ""} ${
                 due ? "text-plate-foreground outline-plate-foreground/50" : "text-foreground outline-foreground/60"
               }`}
             >
-              <Lock className="size-4" aria-hidden />
-              Lock in
+              <BusyBits state={locking.state} id={locking.id} />
+              <Lock className="relative size-4" aria-hidden />
+              <span className="relative">Lock in</span>
             </button>
           </span>
           )}
@@ -624,7 +629,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
           <Btn tone="must" wide className="mt-1" data-lock-in-first onClick={() => (setAsk(false), unset[0] && go(unset[0]))}>
             Set {unset.length === 1 ? "it" : "them"} first
           </Btn>
-          <Btn wide data-lock-in-anyway onClick={lockIn}>
+          <Btn wide data-lock-in-anyway action={lockIn} busyLabel="Locking in…">
             Lock in anyway
           </Btn>
         </div>

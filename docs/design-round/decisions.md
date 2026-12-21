@@ -4386,6 +4386,50 @@ the session loop, the user's to overturn on lane 4's story:
 Checks: tsc, eslint on the touched files (lineup-sheet.tsx's Date.now error predates), the unit files with coop.test.js (the local
 round trip in game-spec fails, as before), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the
 walker's g and h. Left for part 5 (BACKLOG 608 (d)): the check, the after frames, the grid, the story, the long checks.
+
+## 2026-12-20 · Lane 4, part 5: the after frames, the check and its batch, the catalog, the story
+
+The after frames on every state as alex, casey and sam (.ui-atlas/stories/game-types/l4-after/; W16 and the tier-3 witnesses at mid
+under l4-after-pairwise/; the pre-batch set kept as l4-check/). The check ran on them: Impeccable critique (A 23/40, the detector B as
+its own sub-agent: clean for the lane, two older false positives), PFD evaluate (66/100), a cold read. Its batch, decided in the
+session loop, the user's to overturn on lane 4's story:
+
+1. **A lives pool's place is the engine's everywhere** (glance.ts, and modules.ts for the Games row): both ranked by lives alone, so sam's Games row said "Tied
+   1st with Alex and Riley" where Standings said "Tied 2nd with Riley" (points break a tie on lives). The gap stays in lives.
+2. **Two picks, two faces.** The watch along's door draws both of a two-pick night's faces ("Eric and Devin" sat beside Eric alone);
+   Every pick draws a counted second pick as a second face and name (its pip was a white bar laid over the first name), its rows
+   taller only where a second pick counted.
+3. **No empty square in the door** for a sealed or missing pick: the words say it ("Picked · shows at the lock", "No pick"); the
+   square read as a picture that failed to load. Tonight's card keeps its due square (A2: it is the move's place).
+4. **A watcher's card for a pool on lives shows each player's hearts** in place order (it showed their runs, "5 5 5 3", under "3 lives").
+5. **Keys in words under the season's cells:** the run chart ("Pick stayed", "Went home or no pick", "Best run" where a run is
+   drawn), the lives rows ("Lives left after each episode", "Mulligan used" where one was), and the grid's next column ("In", "Your
+   move", "Not in yet": the cold read took the ring and the dash for one thing). The top square's sample is a small "+4" tile, not a
+   box that looked like a checkbox.
+6. **A lives plate:** the place on the first line, its hearts and the gap on the second ("Tied 1st with Sam" / hearts "1 life ahead
+   of Riley"); the points left the plate (a fourth fact; they stay on Standings' rows, where a buyback's cost is read).
+7. **The head says the move while it's due** in every pick game: "Pick 2 for Ep 6" with the due dot on Pick Two (it said "Ep 6 · your
+   picks" with no dot, so it read as done), its rule line then only "They score what they do in Ep 6"; a pool with a second pick says
+   "Pick 2 who stay in Ep 6", as its Games row does.
+8. **One word for a missed pick:** the watch along's row says "counts as a miss", as the dock and the page do (it said "a wrong pick").
+9. **Fresh picks' reveal slide is the table's change** ("Still 2nd · 1 point behind Riley"), not a pool's night: episode-view.ts drew
+   Pick Two (scored by moments) as "Maggie stayed · 5 in a row". A slide with the night's two faces and their points (as a lineup's
+   starters) is BACKLOG 609.
+10. **Kept, against the check** (decided before, named on the story): the door's "No pick" for yours beside others' "Not yet" (part
+    4: watching locks yours, others may still pick at their own pace); the "Early" tag on fresh picks' door (part 4: points are early,
+    then final); the chips' one word of a game's name ("PICK", "NINE": the catalog's chip form); the bell carrying results, not due
+    moves (the strip carries those); Tonight's due square.
+11. **The shots' board frame** scrolls 150 px above the board (130 left its label under the sticky bar).
+
+Left (BACKLOG 609): an extra on a glance view has no witness (nobody holds a mulligan at mid-season); "0.0 an episode" under every
+fresh pick; the Games sheet's five due dots; the lives place slot as a number beside hearts elsewhere; a watcher's points cards in the
+night's order beside "Alex leads"; Home's and Tonight's counts of what's due (6 against 5); the lane's hand-typed sizes the detector's
+cross-check found (league-page.tsx's lock chip 12px, reveal-slides.tsx's totals 17/19px).
+
+Checks: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), check-moves-run,
+check-reveal-wait (pace, airing, steps), check-h2h, check-mini-stages, the walker's g and h; then the long checks once (golden, blind,
+the rehearsal), the lane's last work.
+
 ## 2026-12-20 · Release 1's unit tests: the 21 failures, each intended (release prep, step 1)
 
 On `release-prep` (from `redesign` at f651d90e); the table is docs/design-round/release1-tests.md. Decided in the session loop, the
@@ -4410,6 +4454,348 @@ user's to overturn:
 Checks: the full suite 3,283 tests, 0 fail (9 skipped, no .env.local); tsc clean but for Next's generated route types, which this
 folder never generates; compare-totals on prod-2026-12-20, no league moves (this branch and the would-be merge). No long checks: no
 engine code changed.
+
+## 2026-12-20 · Lane 5, part 1: side bets dropped, their points kept (BACKLOG 607)
+
+The user, verbatim: "yes, drop side bets in lane 5" (relayed by the main session, its reasons: a third way to say "predict tonight"
+beside Calls and the question games; typing your own prediction is already whole games, Rotating host and Prediction sheet; they blur
+how a lineup game is won; "bets" in games not about money). Built, the user's to overturn on lane 5's story:
+
+1. **Nobody posts or calls a new side bet.** The routes answer 410 (bets/route.ts, bets/[betId]/predictions/route.ts): "Side bets have
+   ended: you can't post a new one" / "make a new call", each with "Points from earlier ones stay in the totals". Marking a call
+   ([predId]) and the AI's settling stay, so a bet posted before the release still settles on the calls already in (it pays only once
+   two have called, as ever). The engine (BetLogic, addSideLayers) is untouched: replays and the bench's runtime still play bets, so
+   golden reads the same and no total moves.
+2. **No game starts with them.** Start a game's Side bets tile, its "With bets" shortcut for a draft (Make it…'s fourth is now In teams)
+   and the search words go; every base, typed game, game made again and stage starts with `extras.bets: null` (start-gallery
+   noSideBets, called by baseSpec and the server's startFromSpec), whatever the preset carries (Outlast's and Weekly Lineup's did). The
+   presets themselves keep BETS: a stored game that leans on its preset keeps counting what its bets paid.
+3. **A game that had them keeps them, read-only.** betOn and offBets no longer see extras.bets, so Settings' bets row reads "No bets"
+   and No bets never takes their points away. The game page's Side bets row and its sheet go (game-week.tsx's SideBetsRow, BetsBody,
+   BetItem, Calls, Settled, PostBet; game-sheets' `bets` level; data.ts's writes). The read is now history
+   (week-view.ts sideBetHistory: each episode you've seen whose bets paid, each seat's points, from Seq.betLines, the lines the table
+   counts). Where it shows: Scores at that episode, "Side bets +2" under a row (bold in yours, as your why-lines); Your season's row
+   "Side bets" (was "Predictions"); the matchup sheet "Side bets in Ep 4: you +2 (in the totals)", only the sides they paid; an
+   Outlast's night split "+2 still in · +2 side bets" now from the history, never the rest of the total guessed. Rules: "Side bets have
+   ended; any made earlier keep their points." The details row only where a game had them.
+4. **Nothing asks you to call one.** The strip's and Your moves' guess (action-items' `prediction` item, game-view's `predictions`,
+   the dock's Predictions tab, Tonight's PredictionRow, the hub's "your prediction closes") goes; the bell's "New prediction" push
+   (`newBet`) is retired in moments.js (old ones stay in the bell).
+5. **Impeccable clarify** on the words: the refusals take the Rules sheet's verb ("have ended") and name the action; the matchup line
+   names only sides that scored ("Riley +0" was noise).
+
+Checked: scripts/dev-test/check-side-bets.js (the world's new `--bets`: W1 with two bets settled on Ep 4 and one open on Ep 6; the
+410s, nothing written, Ep 4 still +2 for alex and riley in the engine, no row, "Side bets +2" under the rows at Ep 4, no move), 11 of
+11; tests/side-bets-dropped.test.js. The explorer's three side-bet situations restated as history (gameplay-situations.test.js,
+situations.cjs; story-situations' bet flows removed). Frames: .ui-atlas/stories/game-types/l5-607-before/ and l5-607-after/ (mid,
+alex). Noticed, left: the game page's compact bar at 390 runs "LINEUP LEAGUE" together as "LINEUPLEAGUE" when scrolled (BACKLOG 610).
+The classic app (components/overview) still draws its side-bets section; its post and guess now meet the 410 (classic is behind the
+new app for every real account).
+
+
+## 2026-12-20 · Lane 5, part 2: the explorer's adapters, the witnesses, the before frames and the round
+
+What lane 5 builds on, made in this part (863ab4c4, adc52583, 692a44c9, c579ecab, b5e5f764 and the shape and docs commit); the build
+comes in the parts after it (BACKLOG 612).
+
+1. **The explorer runs every predictions, bets and quiz base** (core-runtime-51; docs/GAMEPLAY-EXPLORER.md "Lane 5's bases";
+   tests/gameplay-explorer-lane5.test.js). Of the fourteen bases (Prediction sheet, Season predictions, Boot order, The show's calls,
+   Bingo, Betting pool, Parlay, Double or nothing, Split the pot, Confidence picks, Trivia, Match the majority, Objectives, Bingo &
+   trivia), eleven ran already; GAMEPLAY-BENCH.md's "gaps" line was the v1 pilot's. Three were blocked: the Betting pool (the
+   profile refused a question's `split` and a ticket's `legs` and `pays`: now taken, the engine checks and grades them) and Trivia
+   with Bingo & trivia (no fact provider in a generated world: a world with `context.bank` now carries a trivia round after each
+   aired episode, runtime-data.cjs triviaRound). Decided: no campaign for these (the unit test pins them); the witnesses play on the
+   real routes instead.
+2. **The witnesses** (`game-types-world.js --predict`, every state but the draft): W8 Called It (the Prediction sheet, immunity
+   only-right, "Who will most of us say goes home?" on the boot answers), W9 Long Game (Season predictions and the boot order, asked
+   once), W10 Weekly Calls, W11 Bingo Night, W12 Bank Night (the Betting pool with Split the pot's question rolling over), W13 Sure
+   Thing (Confidence picks). Answers are written as the answers route stores them, each checked first by the engine's
+   `answerProblem` (one it refuses is printed and left out); calls and bingo go through the server's own writers (calls.ts
+   callEpisode, bingo.ts episodeBingo, tickBingo, callBingo) at a clock set to the episode's own time, so the server checks them as
+   it would have. Decided: W11's cards are dealt from new-fixture's season bank of eight (the honour system: only a called line
+   counts, once two ticks agree), as production deals them, not the moments of a card from before the banks. W19 (Bingo then trivia)
+   isn't made: the gallery pass drops it from Start a game and existing games are the only ones left; the explorer runs it.
+3. **BACKLOG 611 fixed**: check-mini-stages moved Episode 6 to 8:00 PM ET today (aired only when the check ran in the evening); five
+   days back now, ALL PASS. Not a code change.
+4. **The before frames** (.ui-atlas/stories/game-types/l5-before/mid-alex/, 43 frames: Home, the Games sheet, Tonight, the board,
+   each witness's page and tabs, the watch along, each chip and door). What they showed is in l5-intent.md "What today's frames
+   show"; the worst: Long Game's page empty of its own calls, Weekly Calls' "2 calls" above "Nothing open right now", the majority
+   question's "It was a tie: it doesn't count either way: it doesn't count", the bank's "1046.7" three times, and no lane 5 game
+   saying what happened to your guess on any glance view.
+5. **The round**, each step its own sub-agent on the before frames: Intent (design-round/l5-intent.md, B1 to B41, with
+   intent:organize, journey and articulate), PFD (l5-pfd.md, solve: P1 to P7), Impeccable shape (l5-shape.md: C1 to C41 in build
+   parts 3 to 7: Called It and the sheet; Long Game's season calls; Weekly Calls and bingo on the watch along; the bank and Sure
+   Thing; every glance view, the bell and the reveal, BACKLOG 609.1 and 609.4 folded in). Decided, the user's to overturn on lane 5's
+   story (l5-shape.md "Named choices"): a yes/no question opens its sheet like the rest (Intent; PFD would answer it in its row: one
+   prop); a ranking starts blank (PFD would fill it "for you"); full game names on the watch along's chips (about four show at
+   once); bingo ticked on the watch along only (the page's My card a preview and the history); someone behind on Bank Night bets
+   from bonus bets only until caught up; several games locking at once is lane 4's choice A again.
+
+
+## 2026-12-20 · Lane 5, part 3: Called It and the sheet (l5-shape.md C1 to C11)
+
+**The main session decided part 2's six named choices (2026-12-20 ~8:20 PM, .session-loop/notes.md; the user can overturn any):**
+a yes/no question is answered in its row with one tap and Undo (only more than two answers open a sheet); a ranking starts filled
+with the likely order, nothing saved until you save (part 4, C15, and part 6, C31); chips keep full names, about four visible with a
+visible scroll; bingo is ticked on the watch along only; someone behind on Bank Night bets from bonus bets only until caught up, said
+where they bet; several games locking at once keep their own moves (lane 4's choice A). They replace l5-shape.md's "built as
+Intent's" for A and B.
+
+Built (frames .ui-atlas/stories/game-types/l5p3-wip/ and l5p3-wip2/, mid, alex, sam and casey):
+1. **C1, the ask under the name** (glance.ts `askLine`, the glance's `kind`): "4 questions an episode", "2 calls an episode", "Winner,
+   final three and boot order, called once", "Rank who goes home, surest first", "A bingo card an episode", "Bet from your bank · 100
+   bonus bets an episode"; every other game keeps kindOf's two words. tests/glance.test.js takes the ask for a game of questions.
+2. **C2, the game's noun on its tabs** (tabsOf): My answers/Answers, My calls/Calls (asked once or scored by calls), My
+   ranking/Rankings (one question of confidence), My bets/Bets, My card/Cards. Bingo's key stays `scores` (only the label is new).
+3. **C3, My answers as rows** (questions.tsx `SheetRows`, `rowsFit`; league-page.tsx MineTab): the head "Ep 6 · answer 4 questions"
+   with the due dot while any is blank, then the pips, "2 of 4 answered" and the lock on one line (beside the head it wrapped at 390:
+   polish), then a row a question (its ask, its payoff, your face or word, or "Answer ›"). Yes/no, over/under and a choice of two are
+   the pair in the row (choice A as decided). Every save toasts what it saved with Undo; a failed one "Not saved · Try again". Loading:
+   four rows at their height. A game whose sheet isn't plain (a bank, a week's picks, a card, trivia, a ticket, beat the bot, season
+   calls, a parlay) keeps its form until its own part. Behind (sam): "1 answered · 3 after Ep 5", the rest "See Ep 5 first".
+4. **C4, the picker sheet**: the question and its payoff, the faces four across in the cast's order (answer-controls' `plain`: no tick,
+   no stat line; ShowPick's `plain` keeps Pick · Stats with the plates as given). One person, group or choice saves on the tap and
+   closes; several names or a number save with the sheet's button.
+5. **C5, payoffWords** ("2 points", "2 points · only if you're the only one right", "1 point · match the couch": shortened from the
+   shape's "match the couch's most-said boot" so it stays one line at 390; "Pot N points · split between everyone right").
+6. **C6, the last episode under the rows** (SheetResultRow, MarkedAnswer): "Ep 5: 2 right · +3 points" (right and wrong counted, a
+   void neither: polish, "2 of 2 right" over four answers read wrong), your answers as 32 px faces or words with the Win Green tick
+   or the muted cross (the face at 55%), "No points" under a void. On the game page it opens Answers at that episode (league-page's
+   `resultsOpenAt`); elsewhere the sheet, as before. The recap row goes for these games (the row is it).
+7. **C7, Answers opens on the next episode while it's open** (ResultsTab's `ahead` for answers, NextPicks `said`): who has answered,
+   "Answers show at the lock", your "Not yet" opening My answers; the old foot line goes.
+8. **C8, one verdict line**: questions.tsx `offReason` says an off verdict's reason once ("A tie · no points"; "It was a tie: it
+   doesn't count either way: it doesn't count" is gone) and `verdictLine` an only-right or tie-all question's line; a plain call keeps
+   "You called it: Carter went home · +2". **Deviation, the user's to overturn:** the engine's off reasons in game-spec/answers.js keep
+   ": it doesn't count either way" (twelve test files, the capabilities fixture and the sports call card read them); the screen
+   strips it in one place (offReason), so no recorded read moves.
+9. **C9, the couch's tally** under a majority question (SaidBody: "The couch said", each answer's face and count, then "You guessed"):
+   the engine's verdict already carried it (playersVerdict's `tally`, of the boot answers), so no read changed.
+10. **C10, the grid**: a game of questions has no next column and no boxed "Top that episode"; the episode's top is its figure in
+    full ink, the rest muted (game-page-parts.tsx Tile `ink`).
+11. **C11, sizes**: questions.tsx's 17, 14.5, 11.5, 22 and 24 px to named roles (9 hand-typed sizes to 4; the 44, 20 and 56 px wait
+    for C26 and C41).
+
+Impeccable polish (the frames above): the head's lock moved under it, the last episode's count, the tally's names (44 to 64 px so
+"Sharonda" isn't cut), behind's count, the loading rows. Checked: tsc, eslint on the touched files, the unit files (the local round
+trip in game-spec fails before and after), scoring-shapes "every read the same".
+
+
+## 2026-12-20 · Lane 5, part 4: Long Game's season calls (l5-shape.md C12 to C15)
+
+Built (frames .ui-atlas/stories/game-types/l5p4-wip/ and l5p4-wip2/, mid, alex and sam):
+1. **C12, My calls** (questions.tsx `SeasonCalls`, league-page.tsx MineTab once the calls have locked): "Your season calls", a row a
+   call: the winner's 44 px face and "Sharonda · still in" (or "out Ep 4"), the final three as 40 px faces with "All 3 still in",
+   the boot order as its slots (filled ink once that boot has gone, a Win Green foot where yours landed in place) and "5 of 5 in
+   place · you said Cristian next"; "Called before Ep 1 · pays at the finale". A busted call greys at 45% with "Out Ep 4". Each
+   stands at your mark (GameView.cast's `left`/`out`), so sam's winner is "still in" at Ep 3. Before the lock the calls are the move:
+   rowsFit takes a game whose questions are all asked once, the head "Make your 3 season calls" (shot at the lane's end, on the
+   before world). The recap row ("Ep 5: 0 points") goes for these games.
+2. **C13, no place before a point**: the server hands a game of season calls only your own calls (season-games.ts `view.calls`, yours
+   only, never anyone else's before or after the lock); glance.ts `seasonWinnerOf` and the standing "Your winner: Sharonda", goal
+   "still in", the plate reading them; modules.ts glanceLead the same for the board and the Games rows (chip "Still in" or "Out"; a
+   watcher "Nobody scores till the finale"). **Left (BACKLOG 612):** Standings' "Still in play · up to 18 points" a row a person (a
+   read of each seat's live calls' most) and the watcher's "Sharonda and Mike picked to win, 2 each" (everyone's calls in the view).
+3. **C14, Calls as one board** (questions.tsx `CallsBoard`, league-page.tsx `CallsTab`), never under an episode: the winner as one
+   row across (each person's name over their pick's face: polish, four answers at a glance), the final three a row a person, the boot
+   order a grid (positions down, people across, a Win Green disc where one landed, faces out of place dimmed); "Calls show at the
+   lock" before it.
+4. **C15, the ranking control** (answer-controls.tsx Order): the order so far in words under the faces ("1 Carter · 2 Mike · …").
+   **The main session's choice B (filled with the likely order) is not built for the boot order:** before Ep 1 nothing says what's
+   likely, and a preset from the cast's order would herd every seat to the same list; it starts blank until there's a basis (W13's,
+   mid-season, comes in part 6, C31). The user's to overturn.
+
+Checked: tsc, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", the bench runtime
+and lane 5 explorer tests (49 pass).
+
+## 2026-12-20 · Lane 5, part 5: Weekly Calls and bingo on the watch along (l5-shape.md C16 to C24)
+
+Built (frames .ui-atlas/stories/game-types/l5p5-wip/ to l5p5-wip3/, mid, alex):
+1. **C16, "Nothing open" only when nothing is** (league-page.tsx `firstOf`): a move of this game's in the show's moves draws nothing
+   there (the strip has it); past the first results "Nothing open right now" says only when the next episode airs, never "Every move
+   so far has locked · your reveals show how it went" (the main session's item 6, 2026-12-20).
+2. **C17, one unit a game**: glance.ts's value `calls` for a game scored by the show's calls ("2nd · 2 right calls behind Jordan"),
+   modules.ts `amountOf` unit "calls"; the plate says the place and the gap for calls and lines too (no total: "2nd · 2 lines behind
+   Sam"); Standings' graph "Right calls after each episode" and "Lines after each episode".
+3. **C18, My calls** (calls.tsx `CallRows`, league-page.tsx MineTab): "Ep 6 · make 2 calls" with the due dot, the pips, "0 of 2 made"
+   and the lock; Who goes home? opens its faces (a tap saves and closes), a moment is Yes or No in its row (the main session's choice
+   A); each save toasts with Undo. Under them "Ep 5: 1 of 2 right" with the calls wearing their marks (`CallResultLine`, `MarkedCall`),
+   opening Calls at Ep 5. The strip over it goes (the rows are the move); the recap row goes for these games.
+4. **C19, Calls reads the calls store** (calls.tsx `CallsSaid`, ResultsTab `byCalls`): each call, one verdict line ("Carter Krull
+   went home", "It didn't happen") and everyone's answer as a 44 px face or word, marked; the next episode its own page ("3 have called
+   it · calls show at the lock").
+5. **C20 and C22, the watch along's row** (watch-overview.tsx `CallsTonight`, `CardTonight`; live-games.ts): the live read ranks a
+   calls or bingo game by its calls and lines (it ranked them on nothing: every chip "1st", "Tied with Riley and 2 more") and hands
+   them a picture `calls` or `card`; the row is "Tonight's calls" with your calls (a face for the boot, the moment in words), each
+   marked at your moment (who left tonight, a moment that came up), or "Your card" with the 3 by 3 mini and "2 squares from a line".
+6. **C21, bingo's door is the card** (bingo.tsx `BingoDoor`, live-cards.tsx): the card itself in the top; Weekly Calls' door is its
+   calls (`CallRows`). Squares by fill alone: a tick and the free square the `chosen` lift (they were yellow and a white block).
+   "Call bingo", toast "Called · 1 line", the banner "A line!": no caps BINGO.
+7. **C23, My card and Cards** (bingo.tsx `MyCard`, `CardResultLine`, `PersonCard`, BingoNight `cards`): Ep 6's card read-only with
+   "Plays on the watch along · Thu 8:00 PM" once, then "Ep 5: 1 line · 4 squares" with its mini; Cards everyone's minis four across,
+   lines in Win Green, a face and name and "1 line" under each, "First line: you".
+8. **C24, the line held** (couch-hub.ts, push-events.ts `notifyBingoCall`): the feed and the push wait until the reader has seen the
+   episode (a card of their own is no longer an exception); "got a line in Ep 5", the push "Bingo: Riley got a line" · "ZT Survivor
+   51 · Episode 5". check-bingo-bank.js and check-new-notify.js take the new words and the hold.
+
+**A bug fixed on the way:** every bingo read for a past episode answered 500 ("Cannot access 'FLAGGED_OUT' before initialization":
+desk-bingo.ts and bingo.ts import each other and desk-bingo read FLAGGED_OUT at load), so Cards never loaded (the before frame's empty
+skeleton). desk-bingo.ts's query is a function now.
+
+Not built here (part 7 or the end): C20's "Answer: Idol found?" lead for a call opened mid-episode (that's the show's own calls, the
+Calls chip already does it); C21's line stroke drawn by scaleX and "Counts when two of you tick it"; the door's 40-word cap.
+
+Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), scoring-shapes
+"every read the same", the explorer lane 5 and bench runtime tests (60 pass).
+
+## 2026-12-20 · Lane 5, part 6: the bank and Sure Thing (l5-shape.md C25 to C32)
+
+Built (frames .ui-atlas/stories/game-types/l5p6-wip/, l5p6-wip2/, mid, alex; sam's My bets and the Ep 5 Bets and Rankings by hand):
+1. **C25, whole points**: questions.tsx `n0` and league-page.tsx's bank words (`whole`) say "1,047", never "1046.7".
+2. **C26, My bets** (questions.tsx `BankRows`): "Your bank 1,047" and "100 bonus bets for Ep 6 · use by Thu 8:00 PM" (the due dot
+   while any are unplaced); Your slip (each bet "Cristian goes home", "100 · wins 200", Remove with Undo; "No bets yet"); the pot; On
+   offer (each bet and what it wins, opening its sheet). The four grids, sliders, the 44 px "100" and the bank switch go from the page
+   (the old form stays in the sheet opened from elsewhere). **Deviation, the user's to overturn:** "wins what you bet" / "wins twice
+   what you bet" and "100 · wins 200", never the shape's "pays 2×" / "pays 100": a bonus bet's stake isn't won back (the review of
+   2026-12-12), so the figure is the win.
+3. **C27, the bet sheet** (`BetSheet`): the faces (or Yes and No), "Can't decide? Pick two" for a split, the stake as chips 25, 50,
+   "All 100" (one connected choice, preset to the bonus bets this bet can take), "Cristian goes home · 100 · wins 200 if right" above
+   "Place it", "N more than you have" with the button off; toast "Bet placed · Undo". Shot end to end (alex's Ep 6 bet stays in the
+   world: W12's made slip, a witness Intent listed as missing).
+4. **C28, the pot**: "The pot" its own row ("Who goes home? · 10 points · split between everyone right"); the "Rollovers" tag goes
+   (game-page/model.ts). The rolled-over words ("Pot 20 points · rolled over from Ep 5") wait for a world with a rollover.
+5. **C29, a ticket from the slip** (`TicketSheet`): "Put 2 on a ticket" once the slip has its legs, the ticket's stake chips and
+   "20 · wins 60 if all 2 hit"; the slip's ticket row "Ticket: Devin or Eric goes home and Jelly or Jenna wins immunity · 20 · all must
+   hit · wins 60". **Left:** the Bets tab's ticket as its legs with ✓ ✗ (it still reads "2 on a ticket (20 staked)").
+6. **C30, Bets**: each block headed by what happened ("Carter went home", "Is an idol found? No", "Who wins immunity? It didn't
+   happen · every stake back"); a row "Carter · 50", a loss covered "· from bonus bets"; the rule sentence after each block and "Bonus
+   bets covered" go. The ahead page says "Bets show at the lock" and "Bet placed" (rankings, calls the same by the game's noun).
+7. **C31, My ranking** (questions.tsx `RankingRows`, `useLikelyOrder`): "Rank who goes home · surest first", "13 of 13 ranked" and the
+   lock, "1st · 18 points · 2nd · 17 points · 3rd · 16 points … if they go home" (the engine's weight is the spec's pick, 18, from the
+   top: the shape's 13 was the cast left), the faces **filled with the likely order** (the main session's choice 2: the question's lead
+   stat over the season, votes received, most first; "Filled in from the season so far · yours to change"), "Start blank", "Save my
+   ranking" (nothing saved until then). Order's own hint hides when plain. The Ep 5 mark shows the boot's face ("Carter, your 1st"),
+   never the whole order in a line.
+8. **C32, Rankings** (league-page.tsx SaidBody): "Carter went home", a row a person (face 20 and name, a 1-to-N scale, a dot at the
+   boot's place, yours ringed, Win Green where it scored, "+18"); a tap toasts that person's order (the shape's sheet with "Points
+   left" is left). "Right ✓" goes.
+
+**Behind on Bank Night (choice 5):** the page's bet sheet takes bonus bets only while a bet waits on an episode you haven't seen, and
+says so under the head ("Bonus bets only until you've seen Ep 5 · your bank waits"). **Found, not fixed (BACKLOG 612):** the server
+still lets a seat behind draw on its bank (sam's plate "Bets placed · 100 of your bank on Ep 6"); the engine's rule is the step's.
+
+Checked: tsc, eslint on the touched files, the unit files (the local round trip in game-spec fails before and after), the explorer
+lane 5 and bench runtime tests, scoring-shapes "every read the same". e2e-play.js's bank driver reads `[data-bank-bar]`'s attributes,
+which BankRows keeps; its slider steps on the page are gone (BACKLOG 612).
+
+## 2026-12-20 · Lane 5, part 7: every glance view, the bell and the reveal (l5-shape.md C33 to C41)
+
+Built (2cca4076, 8b7b9de0, 39a5cf92 and the bingo push's name; frames .ui-atlas/stories/game-types/l5p7-wip/ (mid, alex: chips,
+rows, doors, Tonight), l5p7-wip3/ and l5p7-wip4/ (mid-held-alex: the reveal's beats)):
+1. **C33, chips carry the whole name**: `chipWord` goes; the chip's tag is the game's name in `type-caption text-badge`, each chip
+   sized to it (72 px at least), the row fading under 24 px once it's wider than the strip (the main session's decision 3). The
+   champion plate's narrow column takes the name on two lines (`wrap`).
+2. **C34, the row by game**: live-games' picture `sheet` for a game of questions; the row reads its sheet for tonight as its page
+   does (`sheetTonight`): W8 your answers (a face for a person, the rest in words) with marks landing at your moment (who left
+   tonight, a moment that came up) or the sheet's own; W12 "3 bets open · 170 on the line" and each bet's stake; W13 "Carter went
+   home · your 1st" once your moment has the boot, else your top three; W9 "Your winner: Sharonda · still in · you said Cristian
+   next" with your winner and final three. **Deviation:** while the sheet's open and nothing of yours is in, the row offers the move
+   as the calls' answer button ("Answer 4 questions", "Place your bets", "Rank who goes home"), never "No answers"; once you start
+   watching at your own pace it's locked and says "No answers from you for Ep 6".
+3. **C35, the door by game** (questions.tsx `SheetDoor`): a sheet a row a question (your answer wearing its mark, everyone's after
+   the lock as 20 px faces, the verdict line once it's in); the season calls as My calls has them; a bank's bets tonight with what
+   each wins; a ranking's top three. No ladder and no "Early" stamp. W10's and W11's doors were part 5's.
+4. **C36, Tonight's card** (board.tsx peopleOf): a game of questions' picture is `SheetNight` (the sheet's marks, four at most; a
+   bank's settled bets "Carter +100 · No idol +50 · and 2 more"; season calls' faces, an out one dimmed) and bingo's `CardNight`
+   (Ep 5's mini and its lines). **Left (BACKLOG 613):** the opened card's own views (each question's split, everyone's cards and bets);
+   it opens to Standings and the episode's plays as every card does.
+5. **C37, the move's words** (answers.ts sheetMoveText, glance.ts nowOf): "Answer 4 questions", "Answer 1 more (3 of 4
+   answered)" (**deviation**: the shape's "3 of 4 answered" as a title isn't a move; it's the small line), "Rank who goes home",
+   "Make your 3 season calls", "Place your bets (100 bonus bets)" (the bonus bets in the small line, never the title). The due push
+   reads them ("Called It: answer 4 questions"); the push keeps its brackets (a dot would run into the next game's).
+6. **C38, the bell** (push-events.ts `notifyPoolNight` is `notifyGameNight`; answers.ts `sheetNightWords`, tests/game-night-words.test.js):
+   at your reveal, a game of questions' night: "Called It: 2 of 2 right / +3 points", "Sure Thing: Carter, your 1st / +18 points",
+   "Bank Night: +180 / Bank 1,047", "Long Game: Jenna, your winner, is out" only when one busts. Seen through `notices`. **Left
+   (613):** the place in the sheet's line ("· still 1st"), the day-of bonus bets push ("Bank Night: 100 bonus bets · use by 8:00 PM"),
+   W10's "2 of 2 right" (Weekly Calls' night is the calls store's), the end lines in the game's own words. **Fixed with it:** bingo's
+   line push named the caller by username ("Bingo: zt_nd_sam got a line"); now `personName` (their first name).
+7. **C39, the reveal's guesses**: season-episodes' reveal sheet carries `answers` (answers.ts `revealAnswers`: the sheet read at mark
+   n); `GameSlide` draws them (56 px face or the answer in words, what it asked, the payoff: "+100", "Only you · +6", "A tie · no
+   points"), each mark landing 250 ms apart, then the ladder. **Found and fixed:** the reveal's table for a game scored by calls or
+   bingo lines read every seat 0 ("Still tied 1st"): it now reads them before and after the episode (`gameView`'s calls, as the page
+   does): Bingo Night "Still 1st · 11", Weekly Calls "Still 2nd". No place before a point on the slide (C13): a game where nobody's
+   scored says so, Long Game "Your calls all still in", no ladder of zeros. Whole numbers from 100 with a separator ("1,047").
+   **Left (613):** W11's squares lighting and the line drawing, W10's calls turning, W12's bank counting up, bingo's fact in lines
+   ("3 points ahead of Riley" says points).
+8. **C40, fresh picks' slide** (609.1): episode-view's fresh-picks branch returns the night's picks as a lineup's starters (44 px
+   faces, "+2"), the table's change over them.
+9. **C41, the reveal's sizes** (609.4's reveal part): `text-headline` (40) and `text-headline-card` (30) in globals.css's scale and
+   DESIGN.md's Headline; the fact line `type-body`, the ladder's totals `text-num-row`/`text-num`, the winner's 48/40/34 and 26/30 to
+   the two steps; league-page.tsx's Early/Final chip `text-badge`.
+
+**Release 1 (the main session, 2026-12-20):** the bet route holds a seat behind to its bonus bets (answers.ts `bankBehindProblem`,
+tests/bank-behind.test.js): "Bonus bets only until you've seen Ep 5: your bank waits", the page's words. Through the route as sam on
+W12: 150 refused, 40 placed. The world keeps sam's bets on unseen episodes inside his bonus bets (BACKLOG 612's found item closed).
+
+Checked: tsc, eslint on the touched files (the suppressions pruned), the unit files (the local round trip in game-spec fails before
+and after), scoring-shapes "every read the same" against 2cca4076's parent.
+
+## 2026-12-21 · Lane 5, the lane's end: the shot notes, the check and its batch, the catalog, the story
+
+Built (dd42bf4d, 123a3234's line endings alone, and the batch's commit; frames .ui-atlas/stories/game-types/l5-after/ on every state as
+alex, casey and sam at mid; the pre-batch set kept as l5-check/). The main session's shot notes, each through Impeccable (polish,
+clarify) at 390, decided in the session loop and the user's to overturn on lane 5's story (https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU):
+
+1. **Long Game's Calls grouped by pick** (questions.tsx `CallsBoard`): a row an answer, its faces then who said it ("Sharonda: You,
+   Riley · Mike: Jordan, Sam"), yours first then the most said; the same final three said by three people is one row. First names
+   whole (the face's column grows to the name; "Shar…" gone).
+2. **The boot order** (`BootBoard`, new): "Went home" first, face and first name, the real order so far; each person's column at 28 px;
+   a call in place wears a Win Green ring on the face itself (the dot floated between columns). A tap on any face names it and lights
+   it in every column with each person's place for it ("Ori · went home 4th · You 4th, Riley 7th"); "Tap a face to see who it is"
+   until then. **Deviation from the check** (PFD 6, critique 8: fold the future rows, name every face): kept the whole grid, since
+   the data lover's question is where each put everyone; folding is BACKLOG 615.
+3. **No place before a point, every surface:** the plate wears your winner's own face beside "still in" (league-page.tsx; "still in"
+   beside your face read as you); a watcher's plate says who the couch picked to win ("Mike and Sharonda picked to win · 2 each",
+   season-games.ts `view.winners` once the calls have locked); Standings is "Still in play" a row a person, "up to 44 points" (the most
+   each one's calls can still score: a pick still standing, a boot slot still in reach), "Points at the finale", no graph or grid of
+   zeros (`StillInPlay`); Home's Games row hides the place and says "No points yet" in a points game nobody has scored in (couch-hub.ts);
+   the watch along's chip says "Finale" for a game of season calls, "New" for any other points game before a point (live-games.ts).
+4. **My calls' boot slots on one row** (a grid sized to the cast; 16 and 17 wrapped alone). The caption printed twice was already
+   fixed (014).
+5. **"Nothing open right now"** already said only when the next episode airs (part 5); no frame shows the old two lines.
+6. **The sports lane's part 27, show side:** a starter's tag on the lineup sheet's grid is quiet (white hairline on the dark plate), so
+   Save keeps the one yellow; the sheet's foot ("Saving doesn't lock anything. Airtime does.") goes where its subtitle already says
+   when the moves lock (`lockSaid`); "points" for "pts" on every show screen (dock, draft, game sheets, game week, games, moments,
+   the page, night, pace plate, watch along, what's on); Settings say "Anyone can join until the draft starts" / "Nobody new after
+   the draft: everyone keeps their own team" and "2 optional swaps each time waivers open". The thousands separator is the sports
+   lane's (decided).
+7. **613.4:** the reveal's table carries its unit (episode-view.ts `RevealTable.unit`): bingo "11 lines ahead of Jordan", Weekly Calls
+   right calls.
+
+The check on the after frames: Impeccable critique 26/40 (A), its detector as an isolated agent (B: no anti-patterns; two advisory
+`#000` mask stops, false positives; two hand-typed sizes lane 5 added in watch-overview.tsx, now `text-detail` and the parent's size),
+PFD evaluate 64/100, a cold read. Its batch:
+
+8. **A bank is whole everywhere:** the page model's values and unit ("Bank", whole with a comma: the list said 1046.7 under the chart's
+   1,047), the race's unit, the end card ("You won · Bank 1,952 · 900 ahead of Riley", it said "1951.66 points"), Your season's
+   line; a bank's gap is a bare number in every glance ("Alex leads by 380", "380 ahead of Riley").
+9. **Bank Night's plate gives the gap**, never the bonus bets My bets' head says a line below ("Ep 6" wrapped alone).
+10. **Sure Thing's ranking says "Filled in · not saved yet"** until it's saved (it said "13 of 13 ranked" while nothing was saved:
+    the main session's decision 2 keeps the save).
+11. **The bell's night in the page's words:** "2 right" while some of the night's questions are waiting or void; "2 of 3 right" only
+    where all it asked is settled (tests/game-night-words.test.js).
+12. **The finale card for a game that holds nobody** (a sheet, a bank, a ranking) says who's still in; it said "None of yours are
+    still in".
+13. **One yellow on the watch along:** the door's move is a quiet button (Score it keeps the yellow; the row above offers the move with
+    its dot). The cast rail's names use the gap beside their face ("Sharo…" whole).
+14. **Kept, against the check:** Sure Thing's grid in the cast's order with rank badges (part 6's control, C15; a rank-ordered list
+    with drag is BACKLOG 615); the plate's "Your winner: Sharonda · still in" beside My calls' winner row (the plate is every tab's);
+    "100 bonus bets" (the user's own word, 2026-12-11).
+
+Left (BACKLOG 612's rest and 615). Long checks on dd42bf4d plus the batch's working tree: golden.js against dc719db7, 118 games and
+14,140 reads every one the same (dropping side bets moved no total; Below Deck 11 and 12 can't start a game in this database, as
+before); blind.js --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166, 165), each's one problem tracker
+game 35's computer player not answering trivia (BACKLOG 571). scoring-shapes "every read the same" against 483026d3.
 
 ## 2026-12-20 · Lane 6 (sports), part 31: Squares at your moment
 
@@ -4450,6 +4836,29 @@ Impeccable shape (the reveal) and clarify (the words), phone first at 390; the m
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,007 pass, 0 fail, 1 skip; scoring-shapes every read the
 same. No long checks: no scoring, rulebook or result read changed.
+
+## 2026-12-21 · Busy buttons (the redesign lane, session 45; BACKLOG 616 what's left)
+
+The user, 2026-12-20, 10:05 PM: "an action button should indicate that it's been pressed and we are in a "loading" state,
+additionally more button taps are blocked while we have submitted." The main session put it before the gallery pass. The shape is
+busy-buttons-shape.md (Intent, PFD and Impeccable in one note; no human at the keyboard, so its assumptions are marked there).
+Decided here (the user can overturn any):
+1. **One look for every wait: Reveal's band**, drawn in the button's own ink (`currentColor`), so it reads on the yellow, the bone
+   and the outline. The button keeps its colour and width; a held button never takes the disabled grey (it read as refused).
+2. **A 150 ms grace** before the band (in CSS, on the band's fade-in); the press shows at once and is held until it settles.
+3. **The page is held, not dimmed.** No overlay or dim (PFD: it pulls the eye from the locus and reads as an error); taps, Enter,
+   Space, Escape and Back do nothing (Back's popstate stopped in the capture phase and the entry stepped forward, as phone-back.tsx
+   does for its floor); scrolling stays free.
+4. **A blocked tap pings the busy button** (a ring out from it): never "nothing happens".
+5. **A failure keeps the sheet and the choice;** the toast says why, above the button (an action button is the toast's floor: the
+   check found the old toast covering Place it, so the retry tapped the toast).
+6. **20 seconds with no answer** lets go and says "No answer yet · check your connection. It may still have saved."
+7. **One-tap picks stay optimistic** with Undo; Show the score isn't held (it may ask first and wait on the answer).
+8. **Place it now waits for the bet** before closing its sheet (it closed at once and a failure lost the bet).
+9. **The ratchet is a lint rule** (`design-system/waited-write`) in the size ratchet's baseline: a tap whose handler awaits,
+   fetches, chains `.then` or fires `void write(…)`, and a hand-made busy flag. 386 at the start, 379 left.
+Check: scripts/dev-test/check-busy-buttons.js (lineup, bet) all pass; 11 lines fail on b9e2df61. Reveal's wait stays
+check-reveal-wait.js's (it now reads the shared band). No long checks: nothing scores differently.
 
 ## 2026-12-21 · Lane 6 (sports), part 33: your games and the bell at your own moment
 

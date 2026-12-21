@@ -138,6 +138,12 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
         ],
       },
+      // Everyone's faces (release 1.3: src/lib/faces.ts faceSrc): a versioned folder, so a phone keeps each drawing for good and a
+      // face never waits on it twice. A new set is a new folder.
+      {
+        source: "/art/faces/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };

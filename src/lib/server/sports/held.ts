@@ -138,8 +138,10 @@ export async function forget(userId: string, league: string, event: string, db: 
 }
 
 /**
- * Each sport season you follow in these leagues, marked seen through its last game before the league's window (forward only).
- * Answers how many marks moved.
+ * Each sport season you follow in these leagues, marked seen through its last episode whose every game began before the league's
+ * window (forward only). Answers how many marks moved. An episode with a game in the window isn't seen by its age: a season of weeks
+ * on a league held by the day (a week's Pick'em on the NBA) had its whole week marked seen once its first day's games were older
+ * than the latest day, a game still on that night included (release 1's final cut: check-holder-moment.js).
  */
 export async function ageMarks(userId: string, windows: Record<string, string>, db: Queryable = pool): Promise<number> {
   const leagues = Object.keys(windows);
@@ -150,6 +152,8 @@ export async function ageMarks(userId: string, windows: Record<string, string>, 
                FROM season_events e
                JOIN unnest($2::text[], $3::timestamptz[]) AS w(league, since) ON w.league = e.league AND e.starts_at < w.since
               WHERE e.season_id IN (SELECT season_id FROM show_follows WHERE user_id = $1)
+                AND NOT EXISTS (SELECT 1 FROM season_events x
+                                 WHERE x.season_id = e.season_id AND x.episode = e.episode AND x.league = e.league AND x.starts_at >= w.since)
               GROUP BY e.season_id) a
       WHERE f.user_id = $1 AND f.season_id = a.season_id AND COALESCE(f.seen_through, 0) < a.ep`,
     [userId, leagues, leagues.map((l) => windows[l])]

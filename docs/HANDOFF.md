@@ -368,6 +368,8 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Release 1: the final cut is `release-prep`, checked and waiting on the user's go-ahead** (2026-12-21, release prep step 3; [RELEASE-1.md](RELEASE-1.md) has every check's result). The redesign, redesign-sports to part 34 (all of the live tests' bug 3), both live tests' fixes, the busy buttons and release prep's fixes: two spoiler holes closed (a past week's final on the Games tab, a day-held league's week aged whole), the chips' whole names, the double-tap gate (check-double-taps.js, ALL PASS) and check-new-notify brought to the page (185/185). Migrations 0483 to 0487; the Neon rehearsal (e32efa9b) stands. The release is the main session's `release.sh` on the user's word; not on a Wednesday.
+
 **Lane R (Reddit in the watch along)** (folder rfl-reddit, branch `redesign-reddit` from `redesign`, port 3031, database rfl_rfl_reddit;
 the main session merges it). Done 2026-12-20: the finder for every show (season, edition, date, finale, any age; none set on the desk
 finds it by name; scripts/dev-test/reddit-finder-check.ts, 19 real cases right), the thread up to your mark on opening, Reddit's
@@ -415,7 +417,12 @@ behaviour and passes on `redesign`; lane 1 of the game-type plan owns both (docs
    the first card the moment it's ready, no blank frame; a failure said in place, everything unlocked. Check:
    `scripts/dev-test/check-reveal-wait.js` (a slow filmstrip from the press to the first card; a tap on Watch along during the wait
    does nothing).
-3. **Migration 0485 (faces) rehearsed** on a restored backup (`scripts/rehearse-migrations.js`) with the others the redesign adds.
+3. **Busy buttons** (the user, 2026-12-20, 10:05 PM: every action button shows it was pressed and blocks more taps until it
+   settles; a double effect blocks the release). Check: `scripts/dev-test/check-busy-buttons.js` (the lineup Save and Place it: a
+   forced failure, a slow double tap, the X, the tab bar and Back during the wait). Built 2026-12-21 (session 45): all pass on
+   `redesign`; on b9e2df61 11 lines fail (a lineup double tap and the X made 3 writes; Place it's sheet gone before the write, a
+   failure losing the bet).
+4. **Migration 0485 (faces) rehearsed** on a restored backup (`scripts/rehearse-migrations.js`) with the others the redesign adds.
 
 Status (2026-12-20, lane 1 part 2): **both built and passing on `redesign`.** check-moves-run.js: 22 of its steps fail on the code
 before the fix, all pass after. check-reveal-wait.js `--path=pace` (the user's own-pace reveal): 6 fail before (no motion, nothing kept
@@ -424,11 +431,40 @@ me" and the reveal screen): 5 fail before (its loading frame among them), all pa
 `BASE=... node scripts/dev-test/check-moves-run.js` and `check-reveal-wait.js --path=pace`, then `--path=airing`, then `--path=steps`
 (lane 1 part 3: the one-at-a-time guard, sam two behind; 5 fail on the guard before its fix, all pass after).
 
-**Release 1's notes: behaviour changes so far (lanes 4 and 5 add theirs).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
-comments); lane 4 adds none. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
+**Release 1's notes: behaviour changes so far (lane 5 adds its own).** Migrations: 0485 (faces), 0486 (Hide names in Reddit
+comments); lane 4 adds none; lane 5 none so far. **First: side bets are dropped** (BACKLOG 607, lane 5 part 1): nobody can post or
+call a new one (the routes say "Side bets have ended"), Start a game and Settings no longer offer them, and no new game has them;
+every earlier bet's points stay in its game's totals and show as "Side bets +2" in that episode's Scores; a bet still open at the
+release settles on the calls already in; the "New prediction" push is retired. Lane 4: a pool's streak counts nights, not picks (a night with two picks is one in a row); every game's
 standings say "down 1" for "▼1" and "Points" for "Pts"; a pool's night lands in the bell at your reveal ("Pool Party: Ori stayed");
 "All set" only where a game asks something of you (best ball and Outlast after its draft say where you stand instead); the season
 grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a co-op game's night in the bell and its reveal slide.
+Lane 4, done (session 38): a pool on lives says the place Standings says everywhere (lives, then points: the Games row and Tonight's
+card ranked by lives alone); a fresh-picks game's reveal slide says its place ("Still 2nd · 1 point behind Riley"), never a pool's
+"stayed · 5 in a row"; a two-pick night shows both faces; keys in words under a pool's season cells and the grid's next column; a
+pick game's head says the move while it's due ("Pick 2 for Ep 6").
+Lane 5, parts 3 and 4: a game of questions says what it asks under its name ("4 questions an episode") and names its tabs by its
+noun (My calls, My bets, My ranking, Cards); My answers is a row a question, a yes/no answered in its row and every save undoable; a
+tie or a void says "A tie · no points" once (never "it doesn't count either way: it doesn't count"); a season-calls game (Long Game)
+shows no place before a point ("Your winner: Sharonda · still in") and its calls on one board, never under an episode.
+Lane 5, parts 5 to 7: Weekly Calls' My calls a row a call with Undo, and bingo ticked on the watch along only (its row your card's
+mini, its door the card); a bingo line's news held until you've seen it, its push naming the caller by first name; Bank Night's My
+bets as your bank, a slip and what's on offer, each bet its own sheet (stake chips, Place it, Undo), tickets from the slip, whole
+bank numbers everywhere ("1,047"), the "Rollovers" tag gone; a seat behind bets from its bonus bets only, on the page and the
+route ("Bonus bets only until you've seen Ep 5: your bank waits"); Sure Thing's ranking prefilled with the likely order, nothing
+saved until you save; the watch along's chips carry each game's whole name; a game of questions' row, door and Tonight card show
+your answers, bets or calls with their marks; its move says the verb and the count ("Answer 4 questions", "Rank who goes home",
+"Make your 3 season calls"); its night lands in the bell at your reveal ("Called It: 2 of 2 right"); the reveal draws your answers
+on its slide, fresh picks' slide the night's two faces, and a calls or bingo game's slide its real table (it read every seat 0).
+Lane 5's end: a game of season calls (Long Game) shows no place anywhere before a point: its plate wears your winner's face,
+a watcher's says who the couch picked to win ("Mike and Sharonda picked to win · 2 each"), Standings is "Still in play · up to 44
+points", the Games row "No points yet", the watch along's chip "Finale"; Calls groups the couch by pick and starts the boot order with
+what went home, a face named on a tap; a bank is a whole number with a comma everywhere ("Bank 1,047", "Alex leads by 380", the end
+"You won · Bank 1,952"); Sure Thing's prefilled ranking says "Filled in · not saved yet" until saved; the bell says "2 right" while some
+of a night's questions wait; the finale card for a game that holds nobody says who's still in; "points" never "pts" on show screens;
+the lineup sheet's starters quiet (Save the one yellow) and its lock said once; Settings' joining and waivers in plain words; the
+reveal's fact in lines or right calls for bingo and Weekly Calls.
+No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names in Reddit comments) only.
 
 - **The general redesign** (the user's ask of 2026-12-18 11:58 PM; lane `redesign`, branch `redesign`, worktree rfl-redesign, port
   3027, database rfl_redesign). Session 1, the map of today, done 2026-12-19: [design-round/redesign-map.md](design-round/redesign-map.md)
@@ -692,6 +728,86 @@ grid's next column is a tick, a ring for your own move and a dash, no DUE/SET; a
   touched files, the unit files (125 of 126: the local database's round trip, as noted before), check-h2h.js and the walker's g and
   h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched). No long checks:
   nothing scores differently (screens, words and read-only views; the engine untouched).
+  **Session 45, 2026-12-21: busy buttons** (7a11f471 and the docs; the main session's order: before the gallery pass; decisions.md "Busy buttons";
+  BACKLOG 616 what's left; story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). The shared control (`src/new/ui/busy.tsx`:
+  `useAction`, `useHeld`, `BusyBits`, `PageLock` in the shell; `Btn action`), wired into the main flows (the moves sheet's Save and the
+  Pick button, Lock in, Reveal's Yes, Place it and the ticket's, Sure Thing's Save, Join and Join with these, the invite's join, Start
+  it, a waiver claim, draft picks, Squares' Take, the profile's Save and face, the desk's Correct); the ratchet
+  (`design-system/waited-write`, 386 at the start, 379 left in 129 files); check-busy-buttons.js all pass. tsc, eslint on the touched
+  files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
+  check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
+  migration.
+  **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
+  batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
+  notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'
+  words, the reveal's unit), the after frames on every state (.ui-atlas/stories/game-types/l5-after/), the check (critique 26/40 with
+  its detector, PFD 64/100, a cold read) and one batch, the catalog's letters and FRAMES (`game-types-grid.js check` clean), the grid
+  https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd (version 7), lane 5's story https://claude.ai/artifact/QxPZYvdQtT4DcGjfizXEkU.
+  Long checks: golden.js against dc719db7, 118 games, 14,140 reads every one the same (Below Deck 11, 12 can't start here); blind.js
+  --bots on The Challenge 41 (124 of 125) and Survivor 49 (165 of 166), the one problem each BACKLOG 571. tsc, eslint on the touched
+  files, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", check-moves-run,
+  check-reveal-wait (pace, airing, steps), check-mini-stages, check-h2h and check-side-bets pass. Not run: check-new-notify (no VAPID
+  private key in this worktree); the rehearsal (the main session's). No migration.
+  **Session 43, 2026-12-20: lane 5, part 7: every glance view, the bell and the reveal** (2cca4076, 8b7b9de0, 39a5cf92, the
+  bingo push's name and the docs; BACKLOG 612 says what's left: the main session's shot notes and the lane's end; 613 part 7's
+  leftovers). Chips with whole names, a game of questions' row and door by game, Tonight's card with the sheet's marks, the bets or
+  the calls and bingo's mini, the move's words, the bell's night a game (notifyGameNight), the reveal's answers, fresh picks'
+  starters and named sizes; the reveal's table for calls and bingo games (every seat read 0); the bet route holding a seat behind to
+  its bonus bets (the main session's release-1 item, confirmed through the route as sam). decisions.md "Lane 5, part 7". tsc, eslint
+  on the touched files, the unit files (the local round trip fails before and after), scoring-shapes "every read the same",
+  check-bingo-bank, check-h2h, check-mini-stages, check-side-bets, the walker's g and h, check-moves-run and check-reveal-wait (pace,
+  airing, steps) all pass. Not run: check-new-notify (no VAPID private key in this
+  worktree's .env.local); no long checks (the lane's end). No migration.
+  **Session 42, 2026-12-20: lane 5, parts 5 and 6: Weekly Calls and bingo on the watch along; the bank and Sure Thing** (0dc575ef,
+  2d4c7e8a, 22cec1a1, c17a664b; BACKLOG 612 says what's left: part 7 and the lane's end). My calls a row a call with Undo, Calls from
+  the calls store, right calls and lines as the unit; the live read ranks calls and bingo games by them (every chip read "1st"), and
+  the watch along's row and door show your calls and your card; My card and Cards as minis; a line's news held until you've seen it;
+  the bingo read's 500 (an import cycle at load) fixed, so Cards loads. My bets as the bank, a slip, the pot and offers, each bet its
+  own sheet (stake chips, Place it, Undo), tickets from the slip, Bets headed by what happened, whole numbers; My ranking filled with
+  the likely order (the season's lead stat) and saved when you say; Rankings as where each put the boot. decisions.md "Lane 5, part
+  5" and "part 6". tsc, eslint on the touched files, the unit files (the local round trip fails before and after), scoring-shapes
+  "every read the same", the bench runtime and lane 5 explorer tests, check-mini-stages, check-h2h, check-side-bets and the walker's g
+  and h pass. Not run: check-moves-run and check-reveal-wait (Tonight, the strip, the sheets and the reveal untouched: part 7 runs
+  them); no long checks (lane 5's end). No migration.
+  **Session 41, 2026-12-20: lane 5, parts 3 and 4: Called It and the sheet, Long Game's season calls** (03f6dc1e, 6a855a33; BACKLOG
+  612 says what's left: parts 5 to 7 and the lane's end). The ask under a game's name, the game's noun on its tabs, My answers a row
+  a question (yes/no in the row, a picker sheet for the rest, Undo on every save), payoffs said once, the last episode's answers
+  wearing ticks and crosses, Answers opening on the next episode with who's answered, one verdict line (a tie said once), the couch's
+  tally under a majority question; Long Game's calls where each stands at your mark, "Your winner: Sharonda · still in" before a
+  point, Calls as one board. Built with the main session's decisions on part 2's six choices. decisions.md "Lane 5, part 3" and
+  "part 4". tsc, eslint on the touched files, the unit files (the local round trip fails before and after), scoring-shapes "every
+  read the same", the bench runtime and lane 5 explorer tests, check-h2h, check-mini-stages, check-side-bets, check-moves-run and the
+  walker's g and h pass. Not run: check-reveal-wait (the reveal untouched); no long checks (lane 5's end). No migration.
+  **Session 40, 2026-12-20: lane 5, part 2: the adapters, the witnesses, the frames and the round** (863ab4c4 to the docs; BACKLOG
+  611 closed, 612 the rest). The explorer runs every predictions, bets and quiz base (core-runtime-51: split bets, a ticket's legs
+  and pays, trivia rounds on a world with context.bank; tests/gameplay-explorer-lane5.test.js); W8 Called It, W9 Long Game, W10
+  Weekly Calls, W11 Bingo Night, W12 Bank Night, W13 Sure Thing in game-types-world.js `--predict` (answers checked by the engine,
+  calls and bingo through the server's writers at the episode's time; W19 not made); before frames
+  .ui-atlas/stories/game-types/l5-before/mid-alex/; the round (l5-intent.md B1-B41, l5-pfd.md P1-P7, l5-shape.md C1-C41 in build
+  parts 3 to 7, each step its own sub-agent); BACKLOG 611 was check-mini-stages' clock (ALL PASS now). decisions.md "Lane 5, part
+  2". The explorer, bench-runtime, gameplay-runtime and both sports replay test files pass (228); check-mini-stages passes. No
+  src change, so tsc, eslint, the unit files, the walker and the moves/reveal checks weren't rerun; no long checks (lane 5's end).
+  No migration; release 1's notes unchanged.
+  **Session 39, 2026-12-20: lane 5, part 1: side bets dropped** (0e28b457; BACKLOG 607 closed, 610 and 611 added). Nobody posts or calls
+  a new one (410s), no game starts with them, the page's row and sheet and Your moves' tab go; each earlier bet's points stay, said as
+  "Side bets +2" under the episode's Scores rows (week-view.ts sideBetHistory, the table's own lines). decisions.md "Lane 5, part 1";
+  frames .ui-atlas/stories/game-types/l5-607-before/ and l5-607-after/. tsc, eslint on the touched files, the full unit suite (3,294 of
+  3,295: the one the local round trip in game-spec, as before), scoring shapes (every read the same),
+  check-side-bets (new), check-moves-run, check-reveal-wait (pace, airing, steps), check-h2h and the walker's g and h pass;
+  check-mini-stages fails two bingo lines with these changes set aside too (BACKLOG 611). No long checks yet: the engine is untouched
+  and they run once at lane 5's end (golden must show every total the same).
+  **Session 38, 2026-12-20: lane 4, part 5, its last** (04906ab6 and the hand-off; BACKLOG 608 closed, 609 its leftovers; lane 4
+  done). The after frames on every state as alex, casey and sam (.ui-atlas/stories/game-types/l4-after/; W16 at mid under
+  l4-after-pairwise/; the pre-batch set l4-check/); the check (Impeccable critique 23/40 with the detector as its own sub-agent, clean
+  for the lane; PFD evaluate 66/100; a cold read) and its batch (a lives pool's place the engine's on every glance view, two picks two
+  faces, keys in words, the lives plate, the move said while due, "counts as a miss", fresh picks' reveal slide the table's change);
+  the catalog's lane 4 letters and FRAMES, `game-types-grid.js check` clean (lane 6's frames copied from rfl-sports-l6), the grid
+  republished (version 6), lane 4's story https://claude.ai/artifact/GMgdVQTw9BxnMKEmToL6Ui. decisions.md "Lane 4, part 5". tsc,
+  eslint on the touched files, the unit files (the local round trip in game-spec fails, as before), the scoring shapes (every read
+  the same), check-h2h, check-mini-stages, check-moves-run, check-reveal-wait (pace, airing, steps) and the walker's g and h pass.
+  **The long checks, once, on 04906ab6:** golden.js against 49b55b33~1 (the branch before lane 4): 118 games, 14,140 reads, every one
+  the same (Below Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run --bots on The Challenge 41 (125 games, 124 played through) and Survivor 49 (166 games, 165 played through), each's one problem tracker game 35's computer player not answering trivia (BACKLOG 571, as before); season-forward's rehearsal
+  not run (it needs a production backup, which lives in the main folder: the main session's to run, as for lane 3).
   **Session 37, 2026-12-20: lane 4, part 4** (a730b00d, b3dfa311, the door's words and the docs; BACKLOG 608 current: only (d)
   left). The main session's "All set" rule (action-items.js asksOf, Home's plate and the game page), W6's world scoring, A19's rest
   ("Double points" on Scores' head, "2×" under the grid's Ep 1, "Finale counts double"), A20's rest (tick, ring, dash), A21 (fresh

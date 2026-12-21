@@ -19,6 +19,7 @@ import { Faces } from "../ui/bars";
 import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
+import { BusyBits, useAction } from "../ui/busy";
 
 type View = NonNullable<GameView["squares"]>;
 /** `face`: whose face the seat wears (its account, else the seat: BACKLOG 600); `real`: its first name, for its letter. */
@@ -59,6 +60,8 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   const after = useAfterSquares();
   const [draft, setDraft] = useState<Set<number> | null>(null);
   const [saving, setSaving] = useState(false);
+  // Take: a waited write (busy buttons, ui/busy.tsx).
+  const taking = useAction();
   const names = payNames(league);
   const seats = seatsOf(g, moment?.totals);
   // Everyone's face on their colour, one each on the board (BACKLOG 600: "it makes user's squares more identifiable").
@@ -106,7 +109,8 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   // Over and shown: the score people talk about, under the lead (the board comes first, so the scoreboard is a screen down).
   const fin = over && game && down && across ? (moment ? moment.score : game.stateAt(Infinity).score) : null;
   const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
-  // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same).
+  // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same),
+  // in the sport's start word (the live test's fix: "Locks at tip-off", "Digits drawn · tip-off").
   const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0] ?? null;
   const { lead, when } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me, picked: picked.size, held, now, over, begun: moment ? moment.started : !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine, start: startWord(league) });
 
@@ -284,11 +288,15 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
           {changed ? (
             <button
               type="button"
-              disabled={saving}
-              onClick={() => void save()}
-              className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-row font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+              data-squares-go
+              data-busy={taking.state === "busy" || undefined}
+              aria-busy={taking.state === "busy" || undefined}
+              disabled={saving && taking.state === "idle"}
+              onClick={() => void taking.run(save)}
+              className={`nd-press relative inline-flex h-11 flex-none items-center rounded-[4px] bg-chyron px-4 text-row font-bold text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${taking.state !== "idle" ? "nd-held" : ""}`}
             >
-              {saving ? "Saving…" : draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}
+              <BusyBits state={taking.state} id={taking.id} />
+              <span className="relative">{draft && draft.size === 0 ? "Give them back" : `Take ${plural(draft?.size ?? 0, "square")}`}</span>
             </button>
           ) : (
             <span className="text-detail text-muted-foreground">{picked.size ? "Tap one to change" : "Tap the open ones"}</span>

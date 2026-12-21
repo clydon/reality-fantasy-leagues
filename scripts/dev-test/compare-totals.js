@@ -20,6 +20,9 @@
 // --detail        for each league that moves: which episodes' lineups differ for the seats that moved (a lineup game).
 //
 // Prints what it read, then each league that moves, then "no league's totals move" (exit 0) or how many do (exit 1).
+//
+// Required as a module it runs nothing and gives engineAt (a ref's engine) and totalsOf (a state's table by an engine), for a check
+// that scores a state before a data migration by one engine and after it by another (check-bench-fill.js, rehearse-migrations.js).
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -65,16 +68,29 @@ async function leagues() {
   }
 }
 
-(async () => {
+/** A state's table by an engine: its migrated copy and each seat's total, in order ([playerId, total]). */
+function totalsOf(S, state) {
+  const s = S.migrateLeagueState(JSON.parse(JSON.stringify(state)));
+  return { s, rows: S.computeScores(s).map((r) => [r.playerId, r.total]) };
+}
+
+/** Whether two tables differ: the seats whose totals moved, and whether the order did. */
+function moves(a, b) {
+  const am = Object.fromEntries(a.rows), bm = Object.fromEntries(b.rows);
+  const seats = Object.keys({ ...am, ...bm }).filter((k) => Math.abs((am[k] ?? 0) - (bm[k] ?? 0)) > 1e-9);
+  const order = JSON.stringify(a.rows.map((r) => r[0])) !== JSON.stringify(b.rows.map((r) => r[0]));
+  return { seats, order, am, bm };
+}
+
+module.exports = { engineAt, totalsOf, moves };
+
+if (require.main === module) (async () => {
   const was = engineAt(ref);
   const now = { S: require(path.join(root, "src/lib/game/state-logic.js")) };
   let moved = 0;
   try {
     const list = (await leagues()).filter((l) => l.state && Array.isArray(l.state.episodes));
-    const table = (S, state) => {
-      const s = S.migrateLeagueState(JSON.parse(JSON.stringify(state)));
-      return { s, rows: S.computeScores(s).map((r) => [r.playerId, r.total]) };
-    };
+    const table = totalsOf;
     let errors = 0;
     for (const { state, deleted } of list) {
       let a, b;
@@ -86,9 +102,7 @@ async function leagues() {
         console.log(`  could not score a ${state.settings?.leagueTypeId ?? "?"} on ${state.settings?.showId ?? "?"} ${state.settings?.wikiSeason ?? ""}: ${e.message}`);
         continue;
       }
-      const am = Object.fromEntries(a.rows), bm = Object.fromEntries(b.rows);
-      const seats = Object.keys({ ...am, ...bm }).filter((k) => Math.abs((am[k] ?? 0) - (bm[k] ?? 0)) > 1e-9);
-      const order = JSON.stringify(a.rows.map((r) => r[0])) !== JSON.stringify(b.rows.map((r) => r[0]));
+      const { seats, order, am, bm } = moves(a, b);
       if (!seats.length && !order) continue;
       moved++;
       const rank = (rows, id) => rows.findIndex((r) => r[0] === id) + 1;

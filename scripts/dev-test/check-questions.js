@@ -25,7 +25,7 @@
 //     show's research moments, Who wins?...), the recommended ones on; refused for a question it doesn't offer, none, or the
 //     season's in a game over a span. In the browser jordan starts one by taps (Who goes home?, Played an idol?, Who wins?; with
 //     --api, the same through the API); riley and sam join it. Its spec carries just those questions.
-//   - The home's moves: a sheet still blank is due ("Fill in your sheet (3 questions)"), one half filled says what's left; the
+//   - The home's moves: a sheet still blank is due ("Answer 3 questions"), one half filled says what's left; the
 //     Games read's `sheet` says how many are open; sam's waits on Episode 5.
 //   - Backstage > Game settings lists its questions (its own on, the rest the show can ask off), switchable by jordan until it
 //     starts (added, taken off), refused for riley; read only once it's started, saying why.
@@ -224,9 +224,9 @@ function check(ok, what, detail = "") {
     const homeMoves = async (who) => (await as[who].call("GET", "/api/me/home")).body.moves ?? [];
     let moves = await homeMoves("jordan");
     const due = moves.find((m) => m.kind === "questions" && m.leagueId === QS);
-    check(!!due && due.text === "Fill in your sheet (3 questions)" && due.episode === 6 && !!due.deadline && !moves.some((m) => m.kind === "questions" && m.leagueId === QG), "the home's moves: jordan's new sheet is due (3 questions, Episode 6, its lock); the one he's filled in isn't", JSON.stringify(moves.filter((m) => m.kind === "questions")));
+    check(!!due && due.text === "Answer 3 questions" && due.episode === 6 && !!due.deadline && !moves.some((m) => m.kind === "questions" && m.leagueId === QG), "the home's moves: jordan's new sheet is due (3 questions, Episode 6, its lock); the one he's filled in isn't", JSON.stringify(moves.filter((m) => m.kind === "questions")));
     moves = await homeMoves("riley");
-    check(moves.some((m) => m.kind === "questions" && m.leagueId === QG && m.text === "Finish your sheet (1 to go)"), "  riley's half-filled sheet says what's left", JSON.stringify(moves.filter((m) => m.kind === "questions")));
+    check(moves.some((m) => m.kind === "questions" && m.leagueId === QG && m.text === "Answer 1 more (2 of 3 answered)"), "  riley's half-filled sheet says what's left", JSON.stringify(moves.filter((m) => m.kind === "questions")));
     const sheetOfGame = async (who, lid) => ((await as[who].call("GET", `/api/seasons/${sid}/games${q}`)).body.games ?? []).find((x) => x.leagueId === lid)?.sheet;
     let sh = await sheetOfGame("jordan", QS);
     check(sh?.of === 3 && sh.answered === 0 && sh.episode === 6 && !!sh.closesAt && sh.finale === false, "  the Games read's sheet: 3 open, none answered, when it locks", JSON.stringify(sh));

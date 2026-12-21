@@ -219,7 +219,7 @@ test("2c: a sport's weeks come from its stat lines (BACKLOG 74), and a week's li
   assert.ok(g.castWeeks && Object.keys(g.castWeeks.points).length > 100, "the whole pool, held or not");
 });
 
-test("a draft under way (lane 6 part 21): your picks so far as faces and in words, never a bare You; none yet, where your team comes from", () => {
+test("a draft under way (lane 6 part 21): your picks so far as named faces (no words line repeating them), never a bare You; none yet, where your team comes from", () => {
   const { g } = card("show-solo");
   const me = g.you;
   const [a, b] = g.cast;
@@ -229,9 +229,11 @@ test("a draft under way (lane 6 part 21): your picks so far as faces and in word
   assert.equal(none.state, "Your team comes from the draft");
   assert.equal(none.mine, null);
   const one = at([a.id]);
-  assert.equal(one.state, `Your 1st pick: ${castName(a, g)}`);
+  // The faces carry the names: no words line repeating them (the NBA live test's review).
+  assert.equal(one.state, "");
   assert.deepEqual(one.mine, [a.id]);
-  assert.equal(at([a.id, b.id]).state, `Your picks so far: ${castName(a, g)}, ${castName(b, g)}`);
+  assert.equal(at([a.id, b.id]).state, "");
+  assert.deepEqual(at([a.id, b.id]).mine, [a.id, b.id]);
 });
 
 test("a week's games still to start, counted whole (release 1.1: the setup said all 15 of the NBA's 53)", () => {

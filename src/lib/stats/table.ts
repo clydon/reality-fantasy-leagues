@@ -118,6 +118,17 @@ const sum = (of: Record<string, number>, stats: Record<string, number>) => {
 };
 
 /** What a column's divisor is for a row (null for a total). */
+/** A player's season as a sheet shows it: the table's row, or where that row has no games (a hold answered before any games were kept:
+ *  its counts come back empty) the player's own game log summed, under the same hold. Neither: null, and nothing's said as a zero (the
+ *  NBA live test: "0 games this season" over a log of 24). */
+export function seasonFromLog(row: Pick<TableRow, "games" | "stats">, log: { stats: Record<string, number> }[]): { games: number; stats: Record<string, number> } | null {
+  if (row.games > 0) return { games: row.games, stats: row.stats };
+  if (!log.length) return null;
+  const stats: Record<string, number> = {};
+  for (const g of log) for (const k in g.stats) stats[k] = (stats[k] ?? 0) + (g.stats[k] ?? 0);
+  return { games: log.length, stats: { ...stats, GP: log.length } };
+}
+
 export function divisorOf(col: TableCol, row: Pick<TableRow, "games" | "stats">): number | null {
   if (!col.per) return null;
   return col.per === "game" ? row.games : sum(col.per, row.stats);

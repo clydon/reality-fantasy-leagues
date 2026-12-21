@@ -23,6 +23,8 @@ import { useOnce } from "./night-once";
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
 import { startRun } from "./moves-run-store";
+import { SheetNight } from "./questions";
+import { CardNight } from "./bingo";
 
 // Every game's glance at two more distances (docs/design-round/game-glance.md, "Three distances"): Tonight's card a game (the game-type
 // plan's lane 1, docs/design-round/l1-views-shape.md §1: its name with your place, the fact, your people; opening in place to the
@@ -157,6 +159,14 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
   }
   // Watching: everyone's night, best first, nobody ringed.
   if (watcher) {
+    // A pool on lives: each one's hearts in place order, never the run (lane 4 part 5's check: "5 5 5 3" under "3 lives" read as
+    // neither lives nor points).
+    const livesOf = g.page.facts.lives ?? null;
+    if (gl.design.goal === "alive" && livesOf) {
+      const by = [...gl.field].sort((a, b) => a.place - b.place);
+      const lifeWord = (k: number) => `${k} ${k === 1 ? "life" : "lives"}`;
+      return { chips: by.map((p) => person(p, p.out ? <b className="type-num text-detail text-muted-foreground">Out</b> : <Hearts left={Math.max(0, p.lives ?? 0)} of={livesOf} size={10} />)), bench: [], label: by.map((p) => `${p.first} ${p.out ? "out" : lifeWord(p.lives ?? 0)}`).join(", ") };
+    }
     // A pool's run is a count, never "+5": each one's run, the longest first.
     if (gl.design.value === "streak") {
       const runs = [...gl.field].sort((a, b) => b.value - a.value);
@@ -192,6 +202,14 @@ function peopleOf(show: ShowData, g: GameView, gl: GlanceM, n: number, life: Lif
         label: [ask, when].filter(Boolean).join(" · "),
       };
     }
+  }
+  // Lane 5 (C36): a game of questions or of bingo cards says its episode by its own picture (the sheet's marks, the bets, the calls; the
+  // card's mini), read as its page reads it.
+  const seasonId = show.header?.seasonId ?? "";
+  if (gl.you && !g.coop && seasonId && (g.page.main === "ballot" || g.page.main === "card")) {
+    const out = new Set(g.cast.filter((c) => c.left).map((c) => c.name));
+    const node = g.page.main === "card" ? <CardNight target={{ seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id }} /> : <SheetNight seasonId={seasonId} leagueId={g.leagueId} episode={n} out={out} />;
+    return { chips: [{ key: "night", node }], bench: [], label: `Your ${epName(show.words, n, "short")}` };
   }
   const me = playsOf(gl, g, n).find((r) => r.person.you);
   const you = gl.you;

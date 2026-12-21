@@ -122,7 +122,8 @@ export async function pushSportsPicks(opts: { now?: Date; only?: string[]; provi
           const soonest = left.filter((g) => Date.parse(g.startsAt!) === next).map((g) => nameOf.get(g.id) ?? g.name ?? "a game");
           due.set(m.user_id, { key: `spick:${r.league_id}:left:${next}`, words: (tz) => pickLeftPush({ week, left: left.length, lock: new Date(next), soonest, now, tz }) });
         } else if (none && first - at <= OPEN_MS && (first - at <= OPEN_NEAR_MS || (eastHour(at) >= 9 && eastHour(at) < 21))) {
-          due.set(m.user_id, { key: `spick:${r.league_id}:open:${first}`, words: (tz) => picksOpenPush({ week, games: open.length, firstLock: new Date(first), now, tz }) });
+          // Once a week (release 1's review): keyed on the first game still to start, it said "picks open" again after each kickoff.
+          due.set(m.user_id, { key: `spick:${r.league_id}:open:${from}`, words: (tz) => picksOpenPush({ week, games: open.length, firstLock: new Date(first), now, tz }) });
         }
       }
       if (!due.size) continue;

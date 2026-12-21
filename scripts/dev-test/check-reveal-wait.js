@@ -51,7 +51,7 @@ const frame = (p) =>
     const all = [...document.querySelectorAll("[data-reveal-yes],[data-pace-reveal-anyway],[data-seen-it-yes]")].filter(vis);
     const yes = all.find((el) => el.closest('[role="dialog"]')) || all[0] || null;
     const dialog = yes?.closest('[role="dialog"]') || null;
-    const sweep = yes?.querySelector("[data-reveal-sweep]");
+    const sweep = yes?.querySelector("[data-busy-band],[data-reveal-sweep]");
     // In a sheet, its Not yet and X; on Tonight's card (the airing reveal's "Seen it, show me"), its Not yet (no X to block).
     const card = yes?.closest("[data-seen-it]") || null;
     const no = dialog ? [...dialog.querySelectorAll("[data-reveal-no],[data-pace-move]")].find(vis) : card?.querySelector("[data-seen-it-not-yet]");
@@ -62,7 +62,7 @@ const frame = (p) =>
     return {
       ask: !!yes,
       busy: yes?.getAttribute("data-busy") === "true",
-      moving: !!sweep && sweep.getAnimations().some((a) => a.playState === "running"),
+      moving: !!sweep && sweep.getAnimations({ subtree: true }).some((a) => a.playState === "running"),
       noOff: !!no && no.disabled,
       // (A card has no X: the layer over the page blocks the rest, so its X is as blocked as its Yes is busy.)
       xOff: dialog ? !!x && x.disabled : yes?.getAttribute("data-busy") === "true",

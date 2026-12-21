@@ -42,6 +42,9 @@ const TRAITORS = "zt-nd-traitors";
 let EPISODES = 13;
 let CURSOR = 5; // results in through episode 5
 let SEEN = { alex: 5, riley: 5, jordan: 5, sam: 3 };
+// `finalists`: the finale as Survivor's ends (release 1.2's finale fix): the two before the winner lose the final vote (the format's
+// end-of-game exit), not Voted Out, so the season ends on a boot, two finalists and the winner.
+let FINALISTS = false;
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
 // The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users.
@@ -65,7 +68,8 @@ const dataOf = () => {
     groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
     castaways: cast.map((c, i) => ({
       key: `k${i}`, name: c.name, placement: i + 1, photoUrl: c.photo, groupKey: TRIBES[i % 3][0],
-      exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === cast.length - 1 ? "Sole Survivor" : "Voted Out",
+      exitEpisode: Math.min(i + 1, EPISODES),
+      exitMethod: i === cast.length - 1 ? "Sole Survivor" : FINALISTS && i >= cast.length - 3 ? "Lost Final Tribal (Jury Vote)" : "Voted Out",
     })),
   };
 };
@@ -153,9 +157,10 @@ async function down(pool) {
   await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`); // sessions, accounts, follows cascade
 }
 
-async function up(pool, { art = false, episodes = 13, through = 5, seen = null } = {}) {
+async function up(pool, { art = false, episodes = 13, through = 5, seen = null, finalists = false } = {}) {
   await down(pool);
   EPISODES = episodes;
+  FINALISTS = finalists;
   CURSOR = through;
   SEEN = seen || (episodes === 13 && through === 5 ? { alex: 5, riley: 5, jordan: 5, sam: 3 } : { alex: through, riley: through, jordan: through, sam: Math.max(0, through - 2) });
   const data = dataOf();

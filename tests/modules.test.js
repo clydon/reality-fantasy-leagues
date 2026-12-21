@@ -246,3 +246,10 @@ test("the reveal of a weeks-won game: who won the week, the season in weeks", ()
   assert.deepEqual(weeksRevealWords({ rows: rows(null), won: ["a"] }), { big: "Ann won the episode", fact: "Ann leads · 3 episodes won" });
   assert.equal(weeksRevealWords({ rows: rows("a"), won: [] }, week), null);
 });
+
+test("someone joining a game, as the bell says it: first names, no full stop (release 1's review of the NFL live test)", () => {
+  assert.deepEqual(M.joinedNotice(["Sam"], "Week 15 picks"), { title: "New league member", body: "Sam joined Week 15 picks" });
+  assert.deepEqual(M.joinedNotice(["Riley", "Sam", "Jordan"], "Build a team · Lions at Vikings"), { title: "New league members", body: "Riley, Sam and Jordan joined Build a team · Lions at Vikings" });
+  assert.deepEqual(M.joinedNotice(["Sam"], "Lineup League", true), { title: "Welcome back", body: "Sam rejoined Lineup League" });
+  for (const n of [M.joinedNotice(["Sam"], "X"), M.joinedNotice(["A", "B"], "X"), M.joinedNotice(["Sam"], "X", true)]) assert.ok(!/\.$/.test(n.body));
+});

@@ -34,6 +34,7 @@ import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
+import { exitTag } from "@/lib/game/exits";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -983,7 +984,8 @@ function VoteCards({ r }: { r: SeasonReveal }) {
   }
   // The finale (round e3r §6; E3: the show's winner was cropped off the slide): the winner first, as the hero card, everyone else
   // under it in smaller cards, all of it inside the phone's screen.
-  const winner = r.out.length > 2 ? r.out.find((c) => c.place === 1) : undefined;
+  // The winner by the format's end (lib/game/exits.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
+  const winner = r.out.find((c) => exitTag(c).tone === "won");
   if (winner) {
     const rest = r.out.filter((c) => c !== winner).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
     // "On your team" marks something only when some aren't (round e3r check: all five said it).
@@ -1031,8 +1033,9 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
           <div className="relative">
             <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            <span className="type-caption absolute bottom-0 left-0 bg-live py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-              {c.method ?? "Out"}
+            {/* Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag. */}
+            <span className={`type-caption absolute bottom-0 left-0 py-1.5 pl-3 pr-6 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+              {c.method ?? exitTag(c).word}
             </span>
           </div>
           <div className="relative px-3 pb-3 pr-9 pt-2">
@@ -1303,13 +1306,14 @@ function TeamBeat({ g }: { g: FacedGame }) {
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       <div className={`mt-4 grid gap-2 ${faces.length > 8 ? "grid-cols-5" : "grid-cols-4"}`}>
         {shown.map((f, i) => (
-          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs.
+          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs. A finalist
+          // is the format's (lib/game/exits.ts: `final`), not a place of 3rd or better.
           <PlateTile
             key={f.id}
             f={f}
             i={i}
             dense={faces.length > 8}
-            fate={f.fate === "out" && f.place != null && f.place <= 3 ? "in" : f.fate}
+            fate={f.fate === "final" ? "in" : f.fate}
             tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
           />
         ))}

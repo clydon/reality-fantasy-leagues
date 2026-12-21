@@ -20,7 +20,6 @@ import { useFinalWhen } from "../final-words";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { openMoves } from "./moves";
 import { Block, Face } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
@@ -44,6 +43,7 @@ import { PastChapter } from "./chapters";
 import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
 import { startWord } from "@/lib/sports/make-game";
+import { ExitTag } from "./exit-tag";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -339,10 +339,9 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
       <div data-last-time={n} className="flex flex-col gap-3">
         {(e?.out ?? []).map((c) => (
           <button key={c.id} type="button" data-last-out={c.name} data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-            <Face src={c.photo} name={c.name} className="w-16 flex-none text-2xl" />
-            <span className="type-caption -mr-[13px] flex items-center bg-live py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-              Out
-            </span>
+            <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />
+            {/* Reaching the end isn't going home (lib/game/exits.ts): the winner Won, a finalist their place, Out (red) only for a boot. */}
+            <ExitTag c={c} />
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
               <b className="type-caption text-[19px]">{c.name}</b>
               <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
@@ -575,7 +574,6 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
   const couchId = show.couch?.id ?? null;
   const seen = latestSeen(show);
   const call = toCall(show);
-  const predictions = show.moves.filter((m) => m.kind === "prediction");
   const finales = (show.play ?? []).filter((g) => g.sheet?.finale && !g.revealFirst);
   const sheets = seen && show.header ? show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived) : [];
   const more = false;
@@ -626,7 +624,6 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
         {/* Its quick games (tonight-night-spec.md block 5): yours with your move's state, then the couch's you could join. */}
         <TonightNights show={show} part="next" />
         <JoinRows show={show} ep={up.number} />
-        {more && predictions.map((m) => <PredictionRow key={m.leagueId} title={m.text} line={`Closes at airtime · ${m.leagueName}`} />)}
         {more && call && <CallRow target={{ seasonId, couchId, episode: call, label: showLabel(show), solo: show.solo }} />}
         {more && finales.map((g) => <SheetRow key={g.leagueId} move={g.sheet!} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.name, finale: true }} />)}
         {more && couchId && (polls.data?.polls ?? []).filter((p) => p.open).map((p) => <PollRow key={p.id} p={p} couchId={couchId} />)}
@@ -643,20 +640,6 @@ function airDay(t: number, now: number): string {
   if (d === 0) return "tonight";
   if (d === 1) return "tomorrow";
   return new Date(t).toLocaleString("en-US", { weekday: "short" });
-}
-
-/** A prediction still open (off with the other extras: see NextEpisode). */
-function PredictionRow({ title, line }: { title: string; line: string }) {
-  return (
-    <button type="button" onClick={() => openMoves("predict")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
-      <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">{title}</b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
-      </span>
-      <span className="text-detail font-semibold text-muted-foreground">Open</span>
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
 }
 
 const bingoTarget = (show: ShowData, episode: number): BingoTarget => ({

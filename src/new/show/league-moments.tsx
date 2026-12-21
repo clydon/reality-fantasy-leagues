@@ -156,7 +156,7 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
   }
   const list = gl.byPlace.filter((p) => p.place === gl.byPlace[0]?.place);
   const groups: [number, GPerson[], string][] = [];
-  const unit = gl.design.value === "streak" ? "in a row" : gl.design.value === "weeks" ? "won" : "pts";
+  const unit = gl.design.value === "streak" ? "in a row" : gl.design.value === "weeks" ? "won" : "points";
   // Last one standing (round e3p): each place by when it went out (or still in), never a streak as its score.
   const exit = (p: GPerson) => {
     const r = wg.table.find((x) => x.playerId === p.playerId);
@@ -208,7 +208,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
       <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
         <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-          <b className="text-row text-foreground">Final · {num(you.value)} pts</b> · {solo}
+          <b className="text-row text-foreground">Final · {num(you.value)} points</b> · {solo}
         </span>
       </div>
     );
@@ -570,7 +570,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const flat = banked && mine.every((v) => !v);
   return (
     <section data-your-season className={box}>
-      {head(N === 1 ? `${whose} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "point")}`, story)}
+      {head(N === 1 ? `${whose} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}`, story)}
       {/* Everyone's line behind yours (the user, 2026-12-20: "having some faded lines of other players ... could help the user track
           there strength and compare at the same time"): the sports lane's race graph, one component for both sides (decisions.md "Lane
           1, part 6"): yours the white line, the field grey, the leader a step stronger, a line's end its face and total, a face lighting
@@ -2069,17 +2069,18 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
   const places: number[] = [];
   rows.forEach((r, i) => places.push(i > 0 && r.total === rows[i - 1].total ? places[i - 1] : i + 1));
   // A row's number split where it holds more than its castaways' points (lane 3, l3-shape.md §B): "+2 still in · +4 side bets", from
-  // who they held then (the grid's square), only in a game with side bets and only when the rest is exactly theirs; never a guess.
+  // who they held then (the grid's square) and the side bets that paid them that episode (kept as history since they were dropped,
+  // BACKLOG 607: wg.bets, the lines the table counts); never a guess.
   const booted = boot.filter((c) => !c.won).length;
   const split = (pid: string, total: number): string | null => {
-    if (!wg.bets || rev) return null;
+    const bets = wg.bets?.episodes.find((e) => e.episode === ep)?.points[pid] ?? 0;
+    if (!bets || rev) return null;
     const q = wg.plays.rows[pid]?.find((x) => x.episode === ep);
     if (!q?.held) return null;
     const start = ep === Math.max(1, wg.from ?? 1) ? q.held.length : 0;
     const still = (q.held.length - (q.left?.length ?? 0)) * booted;
-    const rest = total - still - start;
-    if (rest <= 0) return null;
-    return [start ? `+${num(start)} to start` : null, still ? `+${num(still)} still in` : null, `+${num(rest)} side bets`].filter(Boolean).join(" · ");
+    if (start + still + bets !== total) return null;
+    return [start ? `+${num(start)} to start` : null, still ? `+${num(still)} still in` : null, `${signed(bets)} side bets`].filter(Boolean).join(" · ");
   };
   return (
     <>

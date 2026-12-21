@@ -26,6 +26,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
+import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -45,7 +46,7 @@ import { GameTitleCard } from "./game-title";
 import { kickerOf } from "../ui/title-card";
 import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
-import { lineupChangeable, SideBetsRow, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
+import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGameFinal } from "@/lib/sports/game-glance";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
@@ -148,7 +149,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const waivers = useSeasonWaivers(seasonId, couchId, !!show.header && playsWaivers(show)).data?.games;
   // A time as far off as it is: "Wed 8:00 PM" within the week, the date too past it (clock.ts lockTime).
   const when = (iso: string) => lockTime(Date.parse(iso));
-  const moveOf = (x: GameView) => yourMove(x, { seasonId, episode: show.words.episode, names: show.words.names, when, draft: x.leagueId === g.leagueId || x.stageOf === g.leagueId ? drafts?.find((d) => d.leagueId === x.leagueId) : undefined, waivers: waivers?.find((w) => w.leagueId === x.leagueId) });
+  const moveOf = (x: GameView) => yourMove(x, { seasonId, episode: show.words.episode, names: show.words.names, sport: show.header?.sportsLeague ?? null, when, draft: x.leagueId === g.leagueId || x.stageOf === g.leagueId ? drafts?.find((d) => d.leagueId === x.leagueId) : undefined, waivers: waivers?.find((w) => w.leagueId === x.leagueId) });
   const move = moveOf(g);
   // Secret roles and the top scorer's twist live on the server (their own routes): read only on a game that has them.
   const roles = useLeagueRoles(g.leagueId, has(g.page, "badge", "role")).data ?? null;
@@ -590,6 +591,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           sentence={slateQ || slatePending ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
+        {/* On the couch, playing none of it: the join in place, as a show game's page has it (BACKLOG 558's JoinStart; the live test,
+            2026-12-20: a sports game's page, the Games sheet's "join" row lands here, had no way in). */}
+        {watching && sportLeague && show.couch && <JoinHere couchId={show.couch.id} leagueId={g.leagueId} />}
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
         {g.plays.kind === "staged" && (
           <StagesDone games={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)} />
@@ -681,7 +685,6 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />
       ) : (
       <>
-      <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
@@ -811,4 +814,20 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
 /** The rules' first line when it introduces the rest ("... Answer one question:"), else null. */
 function ruleLead(rules: string[]): string | null {
   return rules.length > 1 && /:\s*$/.test(rules[0]) ? rules[0] : null;
+}
+
+/** The join in place on a sports game's page (BACKLOG 558's JoinStart, `inPlace`), for someone on the couch playing none of it: the
+ *  couch's games read says whether it's open to them; once they're in (or it's closed to newcomers, its line says why), it steps aside. */
+function JoinHere({ couchId, leagueId }: { couchId: string; leagueId: string }) {
+  const q = useCouchGames(couchId, true);
+  const now = useNow();
+  const jg = (q.data?.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
+  // A one-game sports game is joined before its kickoff only, as the Games sheet offers it (rule 2: picks close at the start).
+  const begun = !!jg?.kickoff && Date.parse(jg.kickoff) <= now;
+  if (!jg || jg.you?.playing || begun) return null;
+  return (
+    <section data-join-here={leagueId} className="relative mx-4 mt-2 rounded-[3px] bg-card px-3.5 py-3">
+      <JoinStart couchId={couchId} game={jg} inPlace />
+    </section>
+  );
 }

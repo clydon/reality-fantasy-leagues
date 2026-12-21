@@ -48,7 +48,6 @@ const list = () => [...Situations.list(), ...Situations.real()];
 const FLOWS = [
   { id: "matchup", tap: "[data-week-card] [data-open-matchup]", wait: '[role="dialog"]' },
   { id: "last", tap: "[data-week-card] [data-open-last]", wait: '[role="dialog"]' },
-  { id: "bets", tap: "[data-side-bets-row]", wait: '[role="dialog"]' },
   { id: "square", tap: "[data-game-grid] [data-square]", wait: '[role="dialog"]', last: true },
   // The drill levels (step 2b): the league's other games, a person's season, a cast member's or athlete's weeks, an episode.
   { id: "games", tap: "[data-week-game]", wait: '[role="dialog"]' },
@@ -82,19 +81,6 @@ const SEQUENCES = {
   // BACKLOG 88: a sport's waivers name athletes as the game page does (surname, a defense by its nickname) with their position.
   "nfl-waivers-open": [
     { id: "waivers", steps: [{ go: "waivers" }, { wait: "[data-wv-row]" }, { shot: "waivers-0" }, { tap: "[data-wv-row] [data-swap]" }, { wait: "[data-fa]" }, { pause: 800 }, { shot: "waivers-pick" }] },
-  ],
-  // BACKLOG 87: the AI's call on each of last episode's bets, who changed one, and the one it wasn't sure of.
-  "show-bets-settled": [
-    { id: "ai", steps: [{ tap: "[data-side-bets-row]" }, { wait: "[data-settled-by]" }, { scroll: '[data-settled-by="ai"]' }, { shot: "ai-settled" }, { scroll: '[data-settled-by="changed"]' }, { shot: "ai-changed" }, { tap: '[data-bet="bet-idol"] [aria-label^="Right"]' }, { wait: '[data-bet="bet-idol"] [data-settled-by="changed"]' }, { scroll: '[data-bet="bet-idol"] [data-settled-by]' }, { shot: "ai-challenged" }] },
-  ],
-  "show-bets-waiting": [
-    { id: "player", steps: [{ tap: "[data-side-bets-row]" }, { wait: "[data-settled-by]" }, { shot: "player-0" }, { scroll: '[data-settled-by="changed"]' }, { shot: "player-1" }] },
-  ],
-  "show-side-bets": [
-    { id: "settle", steps: [{ tap: "[data-side-bets-row]" }, { wait: "[data-settle]" }, { scroll: "[data-settle]" }, { shot: "settle-0" }, { tap: '[data-settle-answer="Yes"]' }, { shot: "settle-1" }, { tap: "[data-settle-save]" }, { wait: '[data-bet-state="settled"]' }, { scroll: '[data-bet-state="settled"]' }, { shot: "settle-2" }] },
-    { id: "call", steps: [{ tap: "[data-side-bets-row]" }, { wait: '[data-bet-state="open"]' }, { tap: '[data-bet-state="open"] [data-call]' }, { scroll: "[data-call-save]" }, { shot: "call-1" }, { tap: "[data-call-save]" }, { wait: '[data-bet-state="open"] >> text=/called/' }, { pause: 800 }, { shot: "call-2" }] },
-    { id: "post", steps: [{ tap: "[data-side-bets-row]" }, { wait: "[data-post-bet]" }, { scroll: "[data-post-bet]" }, { fill: ["[data-post-label]", "Will anyone cry at Tribal?"] }, { tap: '[data-post-worth="3"]' }, { shot: "post-1" }, { tap: "[data-post-save]" }, { wait: "text=Will anyone cry at Tribal?" }, { pause: 900 }, { scroll: '[data-bet-state="open"]' }, { shot: "post-2" }] },
-    { id: "row", steps: [{ pause: 600 }, { scroll: "[data-side-bets-row]" }, { shot: "row-after" }] },
   ],
 };
 

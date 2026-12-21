@@ -175,7 +175,7 @@ export function squaresLead(o: {
   names: (at: PayAt) => { tag: string; words: string; when: string };
   kick: string | null;
   finalLine: string | null;
-  /** The sport's start in its own word (make-game.ts startWord: "tip-off"). */
+  /** The sport's start in its own word (make-game.ts startWord: "tip-off"; the live test's fix, b7ae637b, then one source in part 35); "the start" where not given. */
   start?: string;
 }): { lead: string; when: string | null } {
   const { v, me, names } = o;
@@ -198,7 +198,8 @@ export function squaresLead(o: {
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   if (settled.length) {
-    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : "No points for you yet";
+    // Over with every pay on a square nobody took: no "yet" (the NBA live test's final read "No points for you yet"; 7bcc2bf8).
+    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : o.over ? "Nobody's square won" : "No points for you yet";
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: v.digits ? `Digits drawn${o.kick && !o.begun ? ` · ${o.start ?? "starts"} ${o.kick}` : ""}` : null };

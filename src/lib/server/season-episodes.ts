@@ -23,6 +23,9 @@ import type { MarkMemo } from "./own-pace-seats";
 import { seasonFactsFor } from "./season-stats";
 import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answer-points";
 import { remember } from "./sports/held";
+import { revealAnswers } from "./answers";
+import { leagueBingo } from "./bingo";
+import { leagueCalls } from "./calls";
 
 // A season's episodes and its one reveal, for the new design's show space (docs/PLAN-new-design.md step 2):
 //   GET  /api/seasons/[id]/episodes   every episode as far as you've seen (who went home, what happened, the top
@@ -94,7 +97,9 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
     const [was, now, nights] = await Promise.all([leagueAnswers({ ...o, mark: n - 1 }), leagueAnswers({ ...o, mark: n }), sheet ? sheetNights({ ...o, mark: n }) : new Map()]);
     // The seat's own calls asked once (Outlast's "Who wins?"), so the finale's beat says how its call went (round e3o).
     const called = Object.fromEntries(o.rows.filter((r) => r.playerId === h.playerId && r.episode === 0 && typeof r.answer === "string").map((r) => [r.question, r.answer as string]));
-    return { was, now, nights, called };
+    // Lane 5 (C39): a game of questions' answers that episode, for its slide (never a draft's own questions: its slide is its team's).
+    const answers = sheet && h.game.seasonId && !StateLogic.piecesOf(h.state).hasRoster && !StateLogic.piecesOf(h.state).hasActiveRoster ? await revealAnswers(h, h.game.seasonId, n).catch(() => undefined) : undefined;
+    return { was, now, nights, called, ...(answers?.length ? { answers } : {}) };
   } catch (e) {
     // The mark has moved already: the reveal goes on without the sheet's points rather than failing.
     console.error(`[season-episodes] reveal sheet ${h.game.leagueId}:`, e);
@@ -521,7 +526,20 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
 
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
-  const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => revealIn(h.ref, h.state, h.playerId, n, h.userOf, await revealSheet(h, n))))).filter((p) => !!p);
+  // A game scored by the show's calls or by bingo lines (lane 5): its reads before and after the episode (outside its state), as its
+  // page reads them (season-games.ts viewWithCalls), so its slide's table counts them.
+  const outside = async (h: GameHere): Promise<RevealSheet | undefined> => {
+    const p = StateLogic.piecesOf(h.state);
+    const calls = p.hasCalls && !StateLogic.pickEmCallsOn(h.state);
+    if (!p.hasBingo && !calls) return undefined;
+    const at = (mark: number) => {
+      const o = { state: h.state, couchId, seasonId, playerId: h.playerId, userId: user.id, mark, userOf: h.userOf };
+      return (p.hasBingo ? leagueBingo(o) : leagueCalls(o)).catch(() => null);
+    };
+    const [was, now] = await Promise.all([at(n - 1), at(n)]);
+    return now ? { was, now, nights: new Map() } : undefined;
+  };
+  const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => revealIn(h.ref, h.state, h.playerId, n, h.userOf, (await revealSheet(h, n)) ?? (await outside(h)))))).filter((p) => !!p);
   if (!parts.length) throw new HttpError(400, "Nothing to reveal for that episode yet");
   const beats = revealAcross(parts);
   const stage = beats.stage;

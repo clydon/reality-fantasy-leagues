@@ -21,6 +21,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
 import { begun, clockOf, dayOf, useGameScores, useNow, ShowButton } from "./scores";
+import { finishedMoment } from "@/lib/sports/hide";
 import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useGlances, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
@@ -419,9 +420,10 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const earlier = res.seen.filter((x) => x.done && !shownIds.has(x.r.leagueId)).length;
   const doneB = today.map((m) => {
     const g = m.g;
-    const sc = g ? scores({ id: g.id, at: g.at, state: g.state, final: g.final }) : null;
-    const held = !res.ready ? { when: "Final" } : sc && sc.started && !sc.open ? { when: sc.when } : null;
     const fin = res.byId.get(m.event) ?? null;
+    // Held as its game is, the week's or (a week gone by) the result's own; held too when neither is known (hide.ts finishedMoment).
+    const sc = scores(finishedMoment(g ? { id: g.id, at: g.at, state: g.state, final: g.final } : null, fin));
+    const held = !res.ready || !(g || fin) ? { when: "Final" } : sc.started && !sc.open ? { when: sc.when } : null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">
         <MatchupHead m={m} league={league} final={<FinalScore g={fin} held={held} league={league} />} />

@@ -46,7 +46,8 @@
 // box, then kept as the hourly job keeps it). Nothing is written to a game's answers or results by hand.
 //
 //   node scripts/dev-test/redesign-map-world.js up [--out=.ui-atlas/redesign-map/world.json] [--season] [--squares] [--night] [--few] [--props] [--bank] [--h2h] [--late] [--shown=alex,...]
-//        [--phase=today|before|over|tied|archived]   the football week's state (today, the default, is the list above): `before`
+//        [--phase=today|live|before|over|tied|archived]   the football week's state (today, the default, is the list above; `live`
+//        is today with nothing final yet but last week's, Eagles at Jets on): `before`
 //        nothing of the week begun and alex 3 picks short; `over` every game of the week final (home sides win; Jordan wins the
 //        Pick'em alone, alex 2nd); `tied` alex and Jordan level for 1st; `archived` `over` with the Pick'em and Bills at Chiefs'
 //        Call it archived by alex. Pass --shown for the results' words (held otherwise, the default)
@@ -54,6 +55,8 @@
 //        the quarters before (Eagles 7, Jets 3 at the 1st's end; Jets 10-7 at the half; 17-14 after the 3rd), so each quarter's end
 //        is read as a real game's is: sports-push-check.js --pays --games=squaresEJ tells the pay to a winner who sees the score
 //        leaves the stand-in ESPN running until Ctrl+C (the browser's requests carry its x-gys-sports header: the file says it)
+//   node scripts/dev-test/redesign-map-world.js up --real=<ESPN event id> [--league=football/nfl]   a live test on a REAL game instead
+//        (real-game-world.js, its header says what: the couch's games on that event, made as if before kickoff); `down --real=<id>`
 //   node scripts/dev-test/redesign-map-world.js down      the sports world's rows and the Below Deck follows (new-fixture's couch
 //        stays: `node scripts/dev-test/new-fixture.js down` takes it)
 //   const map = require("./redesign-map-world"); const w = await map.up(pool, { season }); ... await w.down();
@@ -135,7 +138,9 @@ function seasonOf(id) {
 }
 const withSeason = (teams) => teams.map((t) => (t.league === FB ? { ...t, season: seasonOf(t.id) } : t));
 
-const PHASES = ["today", "before", "over", "tied", "archived"];
+const PHASES = ["today", "live", "before", "over", "tied", "archived"];
+// `live`: today with nothing of the week final yet, Eagles at Jets on (release 1.2: Home's sports card with nothing settled).
+const TODAY = ["today", "live"];
 const OVER = ["over", "tied", "archived"];
 
 async function up(pool, o = {}) {
@@ -575,16 +580,16 @@ async function up(pool, o = {}) {
     ...(phase === "today" ? [[BK, [24, 27], 4 * HR], [CB, [23, 20], 3.5 * HR]] : []),
     ...(ended ? byKickoff.map((g) => { const i = open.indexOf(g); return [g.id, SCORES[i % SCORES.length], AGO[byKickoff.indexOf(g) % AGO.length]]; }) : []),
   ]);
-  if (phase === "today") await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
+  if (TODAY.includes(phase)) await w.kickoff(EJ, o.quarter ? 40 + (o.quarter - 1) * 35 : 40);
   // Rule 2 for a draft (lane 6 part 22): sam's pick on the draft Eagles at Jets' kickoff closed, refused (409), said in the notes.
-  if (phase === "today" && games.nightEJs) {
+  if (TODAY.includes(phase) && games.nightEJs) {
     const g = games.nightEJs;
     const d = (await (await w.call("sam")).call("GET", `/api/seasons/${g.seasonId}/draft?couch=${w.couch}`)).body.games?.find((x) => x.leagueId === g.leagueId);
     const free = (d?.cast ?? []).find((f) => !(d.owners?.[f.id] ?? []).length);
     const pk = free && (await (await w.call("sam")).call("POST", `/api/seasons/${g.seasonId}/draft`, { leagueId: g.leagueId, action: "pick", castawayId: free.id, n: (d?.made ?? 0) + 1 }));
     notes.push(`nightEJs after kickoff: phase ${d?.phase}, shut ${d?.shut ?? "no"}, ${d?.made} picks made; sam's pick: ${pk ? `${pk.status} ${JSON.stringify(pk.body).slice(0, 120)}` : "nobody free"}`);
   }
-  if (phase === "today" && o.quarter > 1) {
+  if (TODAY.includes(phase) && o.quarter > 1) {
     // Eagles at Jets in its o.quarter'th quarter (Jets at home first, as the stand-in's score is): its scoring plays so far.
     const ej = w.espn.events.find((x) => x.id === EJ);
     const kick = Date.parse(ej.at);
@@ -614,7 +619,7 @@ async function up(pool, o = {}) {
     [FB, w.game.seasonId]
   );
   dressMatchups(w.espn.events);
-  if (phase === "today") {
+  if (TODAY.includes(phase)) {
     const watching = await (await w.call("riley")).call("POST", `/api/sports/watching?couch=${w.couch}`, { league: FB, game: EJ, on: true });
     if (watching.status !== 200) notes.push(`riley's I'm watching didn't take: ${watching.status}`);
   }
@@ -789,6 +794,21 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
   (async () => {
+    // --real=<ESPN event id> [--league=football/nfl]: a live test on a real game instead (real-game-world.js: the zt_nd couch cut to
+    // three, the couch's games on that event made as if before kickoff, the refusals rule 2 gives now); `down --real` takes it down.
+    if (arg("real", "")) {
+      const real = require("./real-game-world");
+      if (args[0] === "down") await real.down(pool);
+      else {
+        const w = await real.up(pool, { event: arg("real", ""), league: arg("league", "football/nfl") });
+        const out = arg("out", path.join(".ui-atlas", "real-game", "world.json"));
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, JSON.stringify(w, null, 2));
+        console.log(JSON.stringify({ games: Object.keys(w.games), notes: w.notes, refusals: w.refusals }, null, 2));
+      }
+      await pool.end();
+      return;
+    }
     if (args[0] === "down") {
       await pool.query(
         `DELETE FROM show_follows WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'below-deck')
