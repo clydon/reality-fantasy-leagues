@@ -161,6 +161,17 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   return `${plural(each.length, "question")} an episode`;
 }
 
+/** Lane 5, C13: your call for the season's winner in a game of season calls (GameView.calls), as far as you've seen: who, and whether
+ *  they've gone home. Null in any other game, or with no call. */
+export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; out: boolean } | null {
+  const c = g.calls;
+  if (!c) return null;
+  const q = (g.page.questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
+  const id = q ? c[q.id] : null;
+  const f = typeof id === "string" ? g.cast.find((x) => x.id === id) : null;
+  return f ? { id: f.id, name: f.name, out: f.left && !f.won } : null;
+}
+
 // ---------- the model ----------
 
 export interface GPerson {
@@ -354,7 +365,13 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const below = (p: GPerson) => byPlace.filter((q) => q.value < p.value && !q.out).sort((a, b) => b.value - a.value)[0] ?? null;
   const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
-  if (design.measure === "hearts") {
+  const winner = !watcher ? seasonWinnerOf(g) : null;
+  if (winner && !field.some((p) => p.value !== 0)) {
+    // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
+    // your winner and whether they're still in.
+    standing = `Your winner: ${winner.name.split(" ")[0]}`;
+    goal = winner.out ? "out" : "still in";
+  } else if (design.measure === "hearts") {
     const c = g.coop;
     standing = c ? (c.result === "lost" ? "The couch lost" : c.result === "won" ? "The couch won" : "The couch together") : "";
     goal = c ? `${plural(c.lives, "life", "lives")} left of ${c.of}` : "";

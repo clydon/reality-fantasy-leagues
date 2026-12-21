@@ -29,7 +29,7 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, offReason, rowsFit, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
+import { answerWords, CallsBoard, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
 import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
@@ -198,7 +198,7 @@ export function LeaguePage(p: LeagueProps) {
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
         {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? <StandingsTab {...p} gl={gl} atEnd /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
-        {(on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
+        {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={wg} onPerson={(id) => p.drill.open({ kind: "you-them", playerId: id })} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} />)}
@@ -443,7 +443,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       // Lane 2 (l2-shape.md §A, §D): a points race's plate is the lead's line, "Tied 2nd · 1 point behind Jordan" (the total is
       // Standings' and the race's: with it the plate wrapped at 390); head to head's "5th · Riley next · 0 wins, 2 losses, 2 ties".
       // In the playoffs the round says it ("Final · Jordan next"), out of them "Out of the playoffs" (glance.ts's standing).
-      v === "record" && /^(Out of|Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)
+      (v === "record" && /^(Out of|Final|Semifinal|Quarterfinal|Round \d)/.test(gl.standing)) || /^Your winner: /.test(gl.standing)
         ? gl.standing
         : gl.design.goal === "line" && !you.out
           ? gl.standing
@@ -649,7 +649,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const parlayQ = useGameQuestions(seasonId, wg.leagueId, null, !!parlay);
   const parlayWorth = parlay ? (parlayQ.data?.questions ?? []).filter((q) => parlay.of.includes(q.id)).reduce((s, q) => s + (q.points ?? 0), 0) : 0;
   // Lane 5, C3: a sheet of plain questions reads as rows (questions.tsx SheetRows), its last episode under them (C6), not the recap.
-  const sheetQ = useGameQuestions(seasonId, wg.leagueId, null, m.inPlace === "questions" && !parlay && !!gl.you);
+  // Lane 5, C12: a game of season calls (every question asked once) shows its calls and where each stands once they've locked.
+  const seasonOnly = seasonCallsGame(wg);
+  const sheetQ = useGameQuestions(seasonId, wg.leagueId, null, (m.inPlace === "questions" || seasonOnly) && !parlay && !!gl.you);
+  const callsLocked = seasonOnly && !!sheetQ.data && !sheetQ.data.questions.some((q) => q.status !== "closed");
   const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
   // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
@@ -676,6 +679,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <LineupEntry {...p} />
     ) : n.editor === "pick" && wg.pick ? (
       <PickEntry {...p} />
+    ) : callsLocked ? (
+      <Panel data="calls">
+        <SeasonCalls d={sheetQ.data!} cast={wg.cast} />
+      </Panel>
     ) : !parlay && n.editor === "answers" && m.inPlace === "questions" && !!gl.you && sheetQ.isPending ? (
       // The rows' own loading (C3): four rows at their height, so the old form never flashes first.
       <Panel data="answers">
@@ -803,7 +810,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         <YourSeason {...p} gl={gl} />
       ) : (
         <>
-      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
+      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && !seasonOnly && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
       {wg.you && (wg.you.weeks.length > 0 || wg.you.picks.length > 0) && (
         <button type="button" data-week-by-week onClick={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} className="nd-press mt-2 flex min-h-12 w-full items-center justify-between px-1 text-left text-[14.5px] font-semibold">
           <span>
@@ -1494,6 +1501,24 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
         </section>
       )}
     </div>
+  );
+}
+
+/** A game of season calls only: every question asked once, nothing picked or drafted (lane 5, C12 to C14). */
+function seasonCallsGame(wg: GameView): boolean {
+  const qs = wg.page.questions ?? [];
+  return wg.page.get === "none" && wg.page.facts.bank == null && qs.length > 0 && qs.every((q) => q.section === "once");
+}
+
+/** Calls (C14): the season's calls as one board, never under an episode. */
+function CallsTab({ show, wg, gl }: LeagueProps & { gl: GlanceM }) {
+  const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null);
+  if (q.isPending) return <div aria-busy className="h-60 rounded-[4px] bg-card" />;
+  if (!q.data) return <Panel><p className="type-row text-muted-foreground">Couldn&apos;t load the calls · Try again</p></Panel>;
+  return (
+    <section data-results="calls" className="rounded-[4px] bg-card p-3.5">
+      <CallsBoard d={q.data} cast={wg.cast} people={gl.field} />
+    </section>
   );
 }
 

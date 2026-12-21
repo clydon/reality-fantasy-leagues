@@ -756,6 +756,11 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     const ep = view.sheet?.episode ?? (view.from !== null && view.from === view.to ? view.from : null);
     if (rows && ep != null) view.sheetIn = [...new Set(rows.filter((r) => r.episode === ep).map((r) => r.playerId))];
   }
+  // Lane 5, C13: a game of season calls only (every question asked once): your own calls by question, for its lead before a point
+  // ("Your winner: Sharonda · still in"). Yours only; everyone's show on Calls after the lock, from the answers read.
+  const qs = view.page?.questions ?? [];
+  if (rows && h.playerId && qs.length && qs.every((q) => q.section === "once"))
+    view.calls = Object.fromEntries(rows.filter((r) => r.playerId === h.playerId && r.episode === 0).map((r) => [r.question, r.answer]));
   return view;
 }
 

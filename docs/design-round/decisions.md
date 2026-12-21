@@ -4427,3 +4427,31 @@ Built (frames .ui-atlas/stories/game-types/l5p3-wip/ and l5p3-wip2/, mid, alex, 
 Impeccable polish (the frames above): the head's lock moved under it, the last episode's count, the tally's names (44 to 64 px so
 "Sharonda" isn't cut), behind's count, the loading rows. Checked: tsc, eslint on the touched files, the unit files (the local round
 trip in game-spec fails before and after), scoring-shapes "every read the same".
+
+
+## 2026-12-20 · Lane 5, part 4: Long Game's season calls (l5-shape.md C12 to C15)
+
+Built (frames .ui-atlas/stories/game-types/l5p4-wip/ and l5p4-wip2/, mid, alex and sam):
+1. **C12, My calls** (questions.tsx `SeasonCalls`, league-page.tsx MineTab once the calls have locked): "Your season calls", a row a
+   call: the winner's 44 px face and "Sharonda · still in" (or "out Ep 4"), the final three as 40 px faces with "All 3 still in",
+   the boot order as its slots (filled ink once that boot has gone, a Win Green foot where yours landed in place) and "5 of 5 in
+   place · you said Cristian next"; "Called before Ep 1 · pays at the finale". A busted call greys at 45% with "Out Ep 4". Each
+   stands at your mark (GameView.cast's `left`/`out`), so sam's winner is "still in" at Ep 3. Before the lock the calls are the move:
+   rowsFit takes a game whose questions are all asked once, the head "Make your 3 season calls" (shot at the lane's end, on the
+   before world). The recap row ("Ep 5: 0 points") goes for these games.
+2. **C13, no place before a point**: the server hands a game of season calls only your own calls (season-games.ts `view.calls`, yours
+   only, never anyone else's before or after the lock); glance.ts `seasonWinnerOf` and the standing "Your winner: Sharonda", goal
+   "still in", the plate reading them; modules.ts glanceLead the same for the board and the Games rows (chip "Still in" or "Out"; a
+   watcher "Nobody scores till the finale"). **Left (BACKLOG 612):** Standings' "Still in play · up to 18 points" a row a person (a
+   read of each seat's live calls' most) and the watcher's "Sharonda and Mike picked to win, 2 each" (everyone's calls in the view).
+3. **C14, Calls as one board** (questions.tsx `CallsBoard`, league-page.tsx `CallsTab`), never under an episode: the winner as one
+   row across (each person's name over their pick's face: polish, four answers at a glance), the final three a row a person, the boot
+   order a grid (positions down, people across, a Win Green disc where one landed, faces out of place dimmed); "Calls show at the
+   lock" before it.
+4. **C15, the ranking control** (answer-controls.tsx Order): the order so far in words under the faces ("1 Carter · 2 Mike · …").
+   **The main session's choice B (filled with the likely order) is not built for the boot order:** before Ep 1 nothing says what's
+   likely, and a preset from the cast's order would herd every seat to the same list; it starts blank until there's a basis (W13's,
+   mid-season, comes in part 6, C31). The user's to overturn.
+
+Checked: tsc, the unit files (the local round trip fails before and after), scoring-shapes "every read the same", the bench runtime
+and lane 5 explorer tests (49 pass).

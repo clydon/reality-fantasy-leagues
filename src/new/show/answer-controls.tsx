@@ -401,6 +401,12 @@ function Order({ q, value, onValue }: Props) {
           return <FaceButton key={f.id} f={f} label={short(f.name)} on={at >= 0} dim={at < 0 && order.length >= most} badge={at >= 0 ? String(at + 1) : null} onClick={() => tap(f.id)} />;
         })}
       </div>
+      {/* Lane 5, C15: the order so far in words under the faces, so a long ranking reads without counting badges. */}
+      {order.length > 0 && (
+        <p data-answer-order className="type-small mt-2.5 leading-snug text-muted-foreground">
+          {order.map((id, i) => `${i + 1} ${short((q.faces ?? []).find((f) => f.id === id)?.name ?? "")}`).join(" · ")}
+        </p>
+      )}
     </>
   );
 }

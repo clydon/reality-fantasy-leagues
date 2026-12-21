@@ -428,6 +428,8 @@ export interface GameView extends GameRefIn {
   linePoints: number | null;
   /** A sheet of questions to answer now (step A4 part 2): filled in by the server (season-games.ts), which reads the answers. */
   sheet: SheetMove | null;
+  /** Lane 5, C13: a game of season calls only, your own calls by question id (season-games.ts); absent elsewhere. */
+  calls?: Record<string, unknown> | null;
   /** Round 3's night row: the seats that have answered the sheet's episode (season-games.ts), never what they answered. */
   sheetIn?: string[] | null;
   progress: WeekProgress | null;

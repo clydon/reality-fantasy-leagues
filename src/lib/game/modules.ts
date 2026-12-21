@@ -2,7 +2,7 @@ import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
@@ -625,7 +625,13 @@ export function cutSide(seats: { value: number; you: boolean; out?: boolean }[],
 }
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
-export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams">>): LeadWords {
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams" | "cast" | "calls">>): LeadWords {
+  // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
+  const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
+  if (winner && !gl.field.some((p) => p.value !== 0)) {
+    const line = `Your winner: ${first(winner.name)} · ${winner.out ? "out" : "still in"}`;
+    return { line, chip: winner.out ? "Out" : "Still in", watcher: "Nobody scores till the finale", fact: line };
+  }
   // Your side of a cut to come, as glance.ts reads it for the page's plate.
   const line = gl.lines?.find((l) => l.kind === "cut");
   const me = gl.field.find((p) => p.you && !p.out);

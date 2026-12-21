@@ -853,6 +853,200 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
   );
 }
 
+// ---------- lane 5, part 4: a game of season calls (l5-shape.md C12, C14) ----------
+
+/** A castaway as the game's view sees them at your mark (GameView.cast): gone home or not, when, where they finished. */
+export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; out: number | null; place: number | null };
+type CallKind = "winner" | "top" | "order" | "other";
+const callKindOf = (q: QuestionView): CallKind =>
+  q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
+const callTitle = (q: QuestionView) => ({ winner: "Winner", top: `Final ${["", "one", "two", "three", "four", "five"][q.pick ?? 0] ?? q.pick}`, order: "Boot order", other: q.ask })[callKindOf(q)];
+const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+const gone = (c: CallCast | undefined) => !!c && c.left && !c.won;
+/** Who has gone home so far as you've seen, first out first (place: the first boot finished last). */
+export const bootsOf = (cast: CallCast[]) => cast.filter(gone).sort((a, b) => (a.out ?? 99) - (b.out ?? 99) || (b.place ?? 0) - (a.place ?? 0));
+
+/** Where a season call stands at your mark, in a line: "Sharonda · still in", "All 3 still in", "5 of 5 in place · you said Cristian next". */
+export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): string {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const ids = idList(mine);
+  if (!ids.length) return "No call";
+  const k = callKindOf(q);
+  if (k === "order") {
+    const boots = bootsOf(cast);
+    const right = boots.filter((b, i) => ids[i] === b.id).length;
+    const next = ids.slice(boots.length).find((id) => !gone(by.get(id)));
+    return `${right} of ${boots.length} in place${next ? ` · you said ${first(by.get(next)?.name ?? "someone")} next` : ""}`;
+  }
+  const alive = ids.filter((id) => !gone(by.get(id)));
+  if (k === "top") return alive.length === ids.length ? `All ${ids.length} still in` : `${alive.length} of ${ids.length} still in`;
+  const c = by.get(ids[0]);
+  return c ? `${first(c.name)} · ${gone(c) ? `out Ep ${c.out ?? "?"}` : "still in"}` : "No call";
+}
+
+/** A face in a season call: dimmed and greyed once out, with "Out Ep 4" under it (C12). */
+function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: number; label?: boolean }) {
+  if (!c) return null;
+  const out = gone(c);
+  return (
+    <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ width: Math.max(size, 60) }}>
+      <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
+      {label && <small className={`max-w-full truncate text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
+      {label && out && <small className="text-badge text-muted-foreground">Out Ep {c.out ?? "?"}</small>}
+    </span>
+  );
+}
+
+/** The boot order as slots (C12): one a boot, filled once that boot has gone, a Win Green foot where yours landed in place. */
+function BootSlots({ mine, cast }: { mine: string[]; cast: CallCast[] }) {
+  const boots = bootsOf(cast);
+  const n = Math.max(0, cast.length - 1);
+  return (
+    <span aria-hidden className="flex flex-wrap gap-0.5" data-boot-slots>
+      {Array.from({ length: n }, (_, i) => {
+        const b = boots[i];
+        return <i key={i} className={`size-5 rounded-[2px] ${b ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"} ${b && mine[i] === b.id ? "shadow-[inset_0_-2px_0_var(--good)]" : ""}`} />;
+      })}
+    </span>
+  );
+}
+
+/**
+ * My calls for a game of season calls once they've locked (C12): a row a call, your pick (or picks) and where it stands at your mark;
+ * the boot order as its slots. Called before Ep 1, it pays at the finale.
+ */
+export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] }) {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const qs = d.questions.filter((q) => q.asked === "once");
+  const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  return (
+    <div data-season-calls>
+      <b className="type-head block">Your season calls</b>
+      <ul className="mt-1.5">
+        {qs.map((q) => {
+          const ids = idList(mineOf(q));
+          const k = callKindOf(q);
+          return (
+            <li key={q.id} data-call={k} className="border-t border-border py-2.5 first:border-t-0">
+              <b className="type-label block text-muted-foreground">{callTitle(q)}</b>
+              <div className="mt-1.5 flex items-center gap-3">
+                {k === "order" ? (
+                  <BootSlots mine={ids} cast={cast} />
+                ) : k === "winner" || k === "top" ? (
+                  <span className="flex gap-2">
+                    {ids.map((id) => (
+                      <CallFace key={id} c={by.get(id)} size={k === "winner" ? 44 : 40} label={k === "top"} />
+                    ))}
+                  </span>
+                ) : null}
+                {k !== "top" && k !== "order" && <span className="type-row min-w-0">{k === "other" ? answerWords(q, mineOf(q), new Map(d.cast.map((c) => [c.id, c]))) : callStands(q, mineOf(q), cast)}</span>}
+              </div>
+              {k === "top" && <small className="type-small mt-1 block text-muted-foreground">{callStands(q, mineOf(q), cast)}</small>}
+              {k === "order" && <small className="type-small mt-1 block text-muted-foreground">{callStands(q, mineOf(q), cast)}</small>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="type-small mt-1 text-muted-foreground">Called before Ep 1 · pays at the finale</p>
+    </div>
+  );
+}
+
+/**
+ * Calls for a game of season calls (C14), never filed under an episode: a row a call with everyone's answer (their faces, dimmed once
+ * out, their name under); the boot order a grid, positions down and people across, a Win Green disc where one landed. Sealed until
+ * the lock.
+ */
+export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[] }) {
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const qs = d.questions.filter((q) => q.asked === "once");
+  const sealed = qs.every((q) => q.status !== "closed");
+  if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
+  const boots = bootsOf(cast);
+  const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
+  const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
+  const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
+  return (
+    <div data-calls-board className="grid gap-4">
+      {qs.map((q) => {
+        const k = callKindOf(q);
+        if (k === "order") {
+          const n = Math.max(0, cast.length - 1);
+          return (
+            <section key={q.id} data-calls={k}>
+              <b className="type-row block">{callTitle(q)}</b>
+              <div className="mt-1.5 overflow-x-auto">
+                <table className="border-separate border-spacing-0.5">
+                  <thead>
+                    <tr>
+                      <th />
+                      {order.map((p) => (
+                        <th key={p.playerId} className="type-label w-12 truncate text-center font-normal text-muted-foreground">
+                          {who(p)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: n }, (_, i) => (
+                      <tr key={i}>
+                        <td className="type-label pr-1 text-right text-muted-foreground">{i + 1}</td>
+                        {order.map((p) => {
+                          const id = said(q, p.playerId)[i];
+                          const c = id ? by.get(id) : undefined;
+                          const hit = !!boots[i] && boots[i].id === id;
+                          return (
+                            <td key={p.playerId} className="w-12 text-center">
+                              <span className="relative inline-grid">
+                                {c ? <Face src={c.photo} name={c.name} className={`size-5 rounded-[2px] text-badge ${gone(c) && !hit ? "opacity-45" : ""}`} /> : <span className="text-detail text-muted-foreground">–</span>}
+                                {hit && <i aria-label="in place" className="absolute -bottom-1 -right-1 size-2 rounded-full bg-good" />}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          );
+        }
+        // One pick each (the winner): everyone across in one row, so four answers read at a glance.
+        if (k === "winner")
+          return (
+            <section key={q.id} data-calls={k}>
+              <b className="type-row block">{callTitle(q)}</b>
+              <ul className="mt-1.5 flex flex-wrap gap-x-2 gap-y-3">
+                {order.map((p) => (
+                  <li key={p.playerId} className="grid w-[72px] justify-items-center gap-1">
+                    <span className="type-label max-w-full truncate text-muted-foreground">{who(p)}</span>
+                    {said(q, p.playerId).length ? <CallFace c={by.get(said(q, p.playerId)[0])} size={40} /> : <small className="type-small text-muted-foreground">No call</small>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        return (
+          <section key={q.id} data-calls={k}>
+            <b className="type-row block">{callTitle(q)}</b>
+            <ul className="mt-1">
+              {order.map((p) => (
+                <li key={p.playerId} className="flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
+                  <span className="type-row w-16 flex-none truncate">{who(p)}</span>
+                  <span className="flex flex-wrap gap-1.5">
+                    {said(q, p.playerId).length ? said(q, p.playerId).map((id) => <CallFace key={id} c={by.get(id)} size={32} />) : <small className="type-small text-muted-foreground">No call</small>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------- lane 5, part 3: a game of questions, a row a question (l5-shape.md C3, C4) ----------
 
 /** A question answered with one tap in its row (the main session's choice A, 2026-12-20: PFD's way, Undo after): yes or no, over or
@@ -871,7 +1065,8 @@ export function rowsFit(d: GameQuestions | null | undefined): boolean {
   const live = d.questions.filter((q) => q.status !== "closed");
   return (
     live.length > 0 &&
-    live.every((q) => q.asked !== "once" && !q.each && q.wager === null && !q.bot && !q.card && !q.trivia && !q.ticket && ["person", "group", "yesNo", "overUnder", "choice", "number"].includes(q.answer))
+    (live.every((q) => q.asked !== "once") || live.every((q) => q.asked === "once")) &&
+    live.every((q) => !q.each && q.wager === null && !q.bot && !q.card && !q.trivia && !q.ticket && ["person", "group", "yesNo", "overUnder", "choice", "number"].includes(q.answer))
   );
 }
 
@@ -916,7 +1111,7 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
     <div data-sheet-rows={target.leagueId} data-sheet-episode={d.episode ?? ""}>
       <b className="type-head block">
         {open.length > answered && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
-        {open.length ? `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}` : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
+        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}` : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
       </b>
       {/* The count and the lock on one line under the head (at 390 the head and the lock beside it wrapped). */}
       <p data-sheet-pips={`${answered}/${open.length}`} className="mt-1.5 flex items-center gap-2">
