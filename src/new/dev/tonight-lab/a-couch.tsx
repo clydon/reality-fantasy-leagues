@@ -4,7 +4,9 @@
 // friends, so Tonight opens on the couch riding the season: every episode a tick across the art's foot, each one's boot under it,
 // each person's face standing on the episode they're up to (the signature: the couch as a course over the season's terrain). Then
 // what's yours to do, then the last episode as the couch had it (their words, their GIFs) before what happened in it.
+import { useLayoutEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
+import { m } from "@/components/motion";
 import { useCouchChat } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
@@ -16,7 +18,8 @@ import { StatOfTheWeek, StatsCard } from "../../show/stats";
 import type { ShowData } from "../../screens/show-space";
 import { countdown, first, whereWords, type Lab } from "./data";
 import { RecapPager } from "./recap-pager";
-import { ArtField, Due, FinalsLine, GlassBar, Head, MarkDoor, Photo, Tag, WatchRow } from "./parts";
+import { ArtField, Due, FinalsLine, GlassBar, Head, MarkDoor, Photo, RollWords, Tag, WatchRow } from "./parts";
+import { ColourShift, Draw, EASE, Enter, Rise, STEP, T, useLook } from "./motion";
 
 export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const seasonId = show.header!.seasonId;
@@ -29,14 +32,29 @@ export function CouchDirection({ show, lab, open }: { show: ShowData; lab: Lab; 
       <ArtField show={show} wash="side" className="min-h-[352px] pb-4">
         <GlassBar />
         <div className="px-4 pt-5">
-          <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">{lab.show.name}</h1>
-          <p className="mt-1.5 type-row text-white/85">Season {lab.show.season}</p>
-          {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). */}
-          <MarkDoor show={show} className="mt-3 text-white">
-            {where.watched}
-          </MarkDoor>
-          {where.next && <b className="type-caption block text-headline-card leading-none">{where.next}</b>}
-          {where.when && <small className="mt-1 block type-small text-white/80">{where.when}</small>}
+          <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">
+            <Rise>{lab.show.name}</Rise>
+          </h1>
+          <Enter delay={0.08} y={6}>
+            <p className="mt-1.5 type-row text-white/85">Season {lab.show.season}</p>
+          </Enter>
+          {/* The first answer: where you are, then what's next and when (the user, 2026-12-21). Its number rolls up from your last
+              look's (motion.tsx): the answer says you moved, not only where you are. */}
+          <Enter delay={0.14} y={6}>
+            <MarkDoor show={show} className="mt-3 text-white">
+              <RollWords text={where.watched} delay={0.3} />
+            </MarkDoor>
+          </Enter>
+          {where.next && (
+            <b className="type-caption block text-headline-card leading-none">
+              <Rise delay={0.2}>{where.next}</Rise>
+            </b>
+          )}
+          {where.when && (
+            <Enter delay={0.28} y={6}>
+              <small className="mt-1 block type-small text-white/80">{where.when}</small>
+            </Enter>
+          )}
         </div>
         <CouchTrack show={show} lab={lab} />
       </ArtField>
@@ -89,19 +107,52 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
   const outAt = new Map(lab.seen.map((e) => [e.number, e.out?.[0] ?? null]));
   const behind = people.filter((p) => !p.you && p.at != null && p.at < mine);
   const level = people.filter((p) => !p.you && p.at === mine);
+  const { look, priorMark, priorPeople } = useLook();
+  // One episode's step across the track, measured before the first paint (a face rides whole steps).
+  const grid = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(0);
+  useLayoutEffect(() => {
+    const w = grid.current?.offsetWidth ?? 0;
+    setStep(w ? (w + 3) / total : 0);
+  }, [total]);
+  // The wave across the ticks keeps inside the skill's stagger budget (under half a second) at 13 episodes or 30.
+  const wave = Math.min(STEP.micro, 0.36 / Math.max(1, total - 1));
+  const ticksDone = 0.2 + wave * (total - 1) + T.quick;
+  // The couch's faces ride in one after another (the others first, yours last: the punctuation), each from its last look's mark.
+  const riders = people.filter((p) => p.at != null).sort((a, b) => Number(a.you) - Number(b.you));
+  const order = new Map(riders.map((p, i) => [p.id, i]));
+  const priorOf = (p: (typeof people)[number]) => (p.you ? priorMark : (priorPeople[p.id] ?? null));
+  const newsAt = ticksDone + riders.length * STEP.standard + 0.35;
+  // A news look waits the one layout pass it takes to measure a step, so each face mounts at its last look's mark.
+  const ready = look !== "news" || step > 0;
   return (
     <div className="mt-5 px-4" data-couch-track>
-      <div className="grid items-end gap-[3px]" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
+      <div ref={grid} className="grid items-end gap-[3px]" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
         {Array.from({ length: total }, (_, i) => {
           const n = i + 1;
           const here = at.get(n) ?? [];
           return (
             <div key={n} className="flex flex-col items-center gap-[3px]">
-              {here.map((p, k) => (
-                <span key={p.id} className={`rounded-[3px] ${p.you ? "shadow-[0_0_0_2px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"}`} style={{ zIndex: 10 - k }}>
-                  <Avatar id={p.id} name={p.name} size={22} />
-                </span>
-              ))}
+              {ready && here.map((p, k) => {
+                const from = priorOf(p);
+                // At most three episodes' ride (the 1/3 rule: a face never crosses a third of the screen in one move).
+                const back = from == null ? 0 : Math.max(-3, Math.min(3, from - n));
+                const delay = ticksDone - 0.1 + (order.get(p.id) ?? 0) * STEP.standard;
+                return (
+                  <m.span
+                    key={p.id}
+                    className={`rounded-[3px] ${p.you ? "shadow-[0_0_0_2px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"}`}
+                    style={{ zIndex: 10 - k }}
+                    // A face appears where it stood last time, holds a beat there, then rides to where it is now (a face that
+                    // hasn't moved just arrives). Reduced: a fade, in place.
+                    initial={look === "news" ? { x: back * step, opacity: 0, y: back ? 0 : 6 } : look === "reduced" ? { opacity: 0 } : false}
+                    animate={look === "news" && back ? { x: [back * step, back * step, 0], opacity: [0, 1, 1], y: 0 } : { x: 0, y: 0, opacity: 1 }}
+                    transition={look === "news" ? (back ? { duration: 0.72, times: [0, 0.3, 1], delay, ease: EASE } : { duration: T.standard, delay, ease: EASE }) : { duration: T.quick }}
+                  >
+                    <Avatar id={p.id} name={p.name} size={22} />
+                  </m.span>
+                );
+              })}
             </div>
           );
         })}
@@ -111,21 +162,40 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
           const n = i + 1;
           const out = n <= mine ? outAt.get(n) : null;
           const next = lab.next && n === lab.next.n;
+          // The episode you just watched carries the news: who left drains to grey, their red foot drawn after (the departure's
+          // weight); nobody leaving draws its quiet dash. Once the faces have arrived, so the news is the last beat.
+          const news = look === "news" && n === lab.mark;
           return (
             <div key={n} className="flex flex-col items-center">
-              {out ? (
-                <Photo c={out} gone className="aspect-[3/4] w-full !rounded-[2px] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-live" />
-              ) : (
-                <span className={`grid aspect-[3/4] w-full place-items-center rounded-[2px] ${next ? "bg-white/[.16] shadow-[inset_0_2px_0_#fff]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`}>
-                  {/* Seen, and nobody left in it (Below Deck most weeks): said, so it never reads as still loading. */}
-                  {n <= mine && !next && <i aria-label="Nobody left" className="h-[2px] w-2.5 rounded-[1px] bg-white/70" />}
-                </span>
-              )}
+              {/* The season drawn in: each tick rising from the art's foot in a wave, left to right (the season's direction). */}
+              <m.span
+                className="block w-full origin-bottom"
+                initial={look === "news" ? { scaleY: 0.2, opacity: 0 } : look === "reduced" ? { opacity: 0 } : false}
+                animate={{ scaleY: 1, opacity: 1 }}
+                transition={{ duration: T.quick, delay: look === "news" ? 0.2 + i * wave : 0, ease: EASE }}
+              >
+                {out && news && out.photo ? (
+                  <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-[2px] bg-secondary">
+                    <ColourShift src={out.photo} mode="drain" to={0} delay={newsAt} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" />
+                    <Draw className="absolute inset-x-0 bottom-0 h-[3px] bg-live" delay={newsAt + 0.45} />
+                  </span>
+                ) : out ? (
+                  <Photo c={out} gone className="aspect-[3/4] w-full !rounded-[2px] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-live" />
+                ) : (
+                  <span className={`relative grid aspect-[3/4] w-full place-items-center rounded-[2px] ${next ? "bg-white/[.16]" : n <= mine ? "bg-white/20" : "bg-white/[.07] outline-1 -outline-offset-1 outline-white/15"}`}>
+                    {/* The next episode's lit edge, drawn once the season is in. */}
+                    {next && <Draw className="absolute inset-x-0 top-0 h-[2px] bg-white" delay={ticksDone} />}
+                    {/* Seen, and nobody left in it (Below Deck most weeks): said, so it never reads as still loading. */}
+                    {n <= mine && !next && <Draw aria-label="Nobody left" className="h-[2px] w-2.5 rounded-[1px] bg-white/70" delay={news ? newsAt : 0} />}
+                  </span>
+                )}
+              </m.span>
               <span className={`mt-1 type-num text-badge ${next ? "text-white" : n <= mine ? "text-white/80" : "text-white/40"}`}>{n}</span>
             </div>
           );
         })}
       </div>
+      <Enter delay={ticksDone + riders.length * STEP.standard} y={4}>
       <p className="mt-2 type-small text-white/80">
         {lab.stage === "complete"
           ? behind.length
@@ -133,6 +203,7 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
             : "The whole couch has seen the finale"
           : [level.length ? `${level.map((p) => first(p.name)).join(", ")} ${level.length === 1 ? "is" : "are"} with you on ${mine}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
       </p>
+      </Enter>
     </div>
   );
 }
@@ -180,16 +251,29 @@ function LastOnTheCouch({ show, lab }: { show: ShowData; lab: Lab }) {
 /** The season's end: the winner, crowned, on the couch's own page. */
 function Crowned({ lab, open }: { lab: Lab; open: (name: string) => void }) {
   const w = lab.winner!;
+  // The season's end: the plate rises in under the track, the winner's colour blooms (the bloom is the celebration: no confetti),
+  // her name rises, and the green tag snaps in last.
   return (
-    <button type="button" onClick={() => open(w.name)} className="nd-press mx-4 mt-1 flex w-[calc(100%-32px)] items-stretch overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
-      <Photo c={w} className="w-[96px] flex-none" />
-      <span className="flex flex-1 flex-col justify-center gap-1.5 py-3 pl-4 pr-3">
-        <Tag tone="good" className="self-start">
-          Sole Survivor
-        </Tag>
-        <b className="type-caption text-headline-card leading-none">{w.name}</b>
-        <small className="type-small text-plate-muted">Season {lab.show.season} · outlasted {lab.cast.length - 1}</small>
-      </span>
-    </button>
+    <Enter delay={0.55} y={16} duration={T.slow} className="mx-4 mt-1">
+      <button type="button" onClick={() => open(w.name)} className="nd-press flex w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
+        {w.photo ? (
+          <span className="relative w-[96px] flex-none overflow-hidden rounded-[2px]">
+            <ColourShift src={w.photo} mode="bloom" delay={0.75} className="absolute inset-0" imgClassName="object-top" />
+            {w.tribe?.colour && <Draw className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: w.tribe.colour }} delay={1.1} />}
+          </span>
+        ) : (
+          <Photo c={w} className="w-[96px] flex-none" />
+        )}
+        <span className="flex flex-1 flex-col justify-center gap-1.5 py-3 pl-4 pr-3">
+          <Enter as="span" delay={0.9} x={-16} className="self-start">
+            <Tag tone="good">Sole Survivor</Tag>
+          </Enter>
+          <b className="type-caption text-headline-card leading-none">
+            <Rise delay={0.7}>{w.name}</Rise>
+          </b>
+          <small className="type-small text-plate-muted">Season {lab.show.season} · outlasted {lab.cast.length - 1}</small>
+        </span>
+      </button>
+    </Enter>
   );
 }

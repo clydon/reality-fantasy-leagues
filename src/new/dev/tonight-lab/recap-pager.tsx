@@ -8,8 +8,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
+import { m } from "@/components/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
+import { EASE, STEP, T, useLook } from "./motion";
+
+// The swipe's depth (the motion pass): each card's place on the rail is its own timeline (a scroll-driven view timeline, so it
+// follows the finger exactly and runs off the main thread): the card you're on is whole, the one peeking at the edge steps back
+// (dimmer, a touch smaller, its outer edge held where it was so the peek stays the same width). Transform and opacity only; none
+// under reduced motion, and a browser without view timelines simply shows every card whole.
+const DEPTH = `
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-recap-depth] > article { animation: recap-depth linear both; animation-timeline: view(inline); }
+  }
+}
+@keyframes recap-depth {
+  0% { opacity: .5; transform: translateX(-9px) scale(.95); }
+  40%, 58% { opacity: 1; transform: none; }
+  100% { opacity: .5; transform: translateX(9px) scale(.95); }
+}`;
 
 type Out = NonNullable<EpisodeRow["out"]>[number];
 
@@ -20,6 +38,9 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
   const cards = lab.seen;
   const rail = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(cards.length - 1);
+  const { active, reduced } = useLook();
+  // The episodes you've swiped to (each one's highlights cascade in the first time it arrives, never again in this look).
+  const [arrived, setArrived] = useState<Set<number>>(() => new Set());
   // Open on the newest (the last episode you've seen), before the first paint.
   useLayoutEffect(() => {
     const el = rail.current;
@@ -30,7 +51,11 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
     if (!el) return;
     const onScroll = () => {
       const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
-      setAt(Math.max(0, Math.min(cards.length - 1, Math.round((el.scrollLeft + 18) / (w + 10)))));
+      const i = Math.max(0, Math.min(cards.length - 1, Math.round((el.scrollLeft + 18) / (w + 10))));
+      setAt((was) => {
+        if (was !== i) setArrived((s) => (s.has(i) ? s : new Set(s).add(i)));
+        return i;
+      });
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
@@ -49,9 +74,10 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
   if (!cards.length) return null;
   return (
     <div className={className} data-recap-pager>
-      <div ref={rail} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
-        {cards.map((e) => (
-          <RecapCard key={e.number} e={e} title={lab.titles[e.number] ?? null} moments={lab.moments[e.number] ?? []} open={open} />
+      {active && <style>{DEPTH}</style>}
+      <div ref={rail} data-recap-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
+        {cards.map((e, i) => (
+          <RecapCard key={e.number} e={e} title={lab.titles[e.number] ?? null} moments={lab.moments[e.number] ?? []} open={open} arrive={active && !reduced && arrived.has(i)} />
         ))}
         {/* Room after the last card, so it can stand where every card stands (the one before it peeking at the left). */}
         <span aria-hidden className="w-3 flex-none" />
@@ -68,8 +94,12 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
               if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
               return (
               <li key={e.number}>
-                <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
-                  <span className={i === at ? "border-b-2 border-foreground pb-0.5" : ""}>{e.number}</span>
+                <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row transition-colors duration-200 ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className="relative pb-1">
+                    {e.number}
+                    {/* Where you are, gliding from number to number with the swipe (one mark, moved: never two at once). */}
+                    {i === at && (active ? <m.i aria-hidden layoutId="recap-at" className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" transition={{ duration: T.standard, ease: EASE }} /> : <i aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" />)}
+                  </span>
                 </button>
               </li>
               );
@@ -85,7 +115,7 @@ export function RecapPager({ lab, open, className = "" }: { lab: Lab; open: (nam
 }
 
 /** One episode: when and what it's called, its headline and write-up, who left, what stood out, the best of the night. */
-function RecapCard({ e, title, moments, open }: { e: EpisodeRow; title: string | null; moments: Lab["moments"][number]; open: (name: string) => void }) {
+function RecapCard({ e, title, moments, open, arrive }: { e: EpisodeRow; title: string | null; moments: Lab["moments"][number]; open: (name: string) => void; arrive: boolean }) {
   const [more, setMore] = useState(false);
   const outs = e.out ?? [];
   const gone = outs.filter((c) => kind(c) === "out");
@@ -148,25 +178,27 @@ function RecapCard({ e, title, moments, open }: { e: EpisodeRow; title: string |
         )}
       </div>
       {(highs.length > 0 || top.length > 0 || moments.length > 0) && (
-        <dl className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-          {highs.map((h) => (
-            <div key={h.label} className="flex items-start gap-3">
+        // The night's highlights, as a list arriving as a list the first time you swipe to the episode (a micro cascade, its rows a
+        // beat apart from the card's landing): re-keyed once, so it plays once.
+        <dl key={arrive ? "arrived" : "here"} className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+          {highs.map((h, k) => (
+            <Cascade key={h.label} i={k} play={arrive} className="flex items-start gap-3">
               <dt className="w-[76px] flex-none pt-0.5 type-label text-muted-foreground">{h.label}</dt>
               <dd className="min-w-0 flex-1 type-row">{names(h.winners.map((w) => (w.members ? w.name : first(w.name))), 3)}</dd>
-            </div>
+            </Cascade>
           ))}
           {moments.length > 0 && (
-            <div className="flex flex-col gap-1.5">
+            <Cascade i={highs.length} play={arrive} className="flex flex-col gap-1.5">
               {moments.map((m) => (
                 <div key={m.label} className="type-row">
                   <dt className="inline text-muted-foreground">{m.label}: </dt>
                   <dd className="inline">{names(m.who, 3)}</dd>
                 </div>
               ))}
-            </div>
+            </Cascade>
           )}
           {top.length > 0 && (
-            <div className="flex items-start gap-3">
+            <Cascade i={highs.length + 1} play={arrive} className="flex items-start gap-3">
               <dt className="w-[76px] flex-none pt-0.5 type-label text-muted-foreground">Most points</dt>
               <dd className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1">
                 {top.map((s) => (
@@ -175,10 +207,19 @@ function RecapCard({ e, title, moments, open }: { e: EpisodeRow; title: string |
                   </span>
                 ))}
               </dd>
-            </div>
+            </Cascade>
           )}
         </dl>
       )}
     </article>
+  );
+}
+
+/** One highlight row arriving: up 6px and in, a micro cascade's beat after the one before (the budget stays under 200ms). */
+function Cascade({ i, play, className, children }: { i: number; play: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <m.div className={className} initial={play ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: 0.08 + i * STEP.micro * 1.5, ease: EASE }}>
+      {children}
+    </m.div>
   );
 }

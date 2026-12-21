@@ -16,6 +16,7 @@ import { openWhere, type ShowData } from "../../screens/show-space";
 import { Avatar } from "../../ui/bars";
 import { useMe } from "../../session";
 import { first, nth, type Lab } from "./data";
+import { Enter, Roll, Settle, useLook } from "./motion";
 
 /** The show's colour, as its field (rest) and lit: the show owns its art as a team owns its half (DESIGN.md, Prime Time). */
 export function useShowField(show: ShowData) {
@@ -36,7 +37,10 @@ export function ArtField({ show, className = "", wash = "default", children, pos
   };
   return (
     <div className={`dark relative isolate overflow-hidden text-white ${className}`}>
-      <ShowArt seasonId={h.seasonId} artUrl={art} name={h.show.name} bare position={position ?? "70% 30%"} className="absolute inset-0 -z-[2] size-full" />
+      {/* The art settles in behind the type on a news look (motion.tsx: the ambient layer); otherwise it's simply there. */}
+      <Settle className="absolute inset-0 -z-[2]">
+        <ShowArt seasonId={h.seasonId} artUrl={art} name={h.show.name} bare position={position ?? "70% 30%"} className="size-full" />
+      </Settle>
       <span aria-hidden className="absolute inset-0 -z-[1]" style={{ background: washes[wash] }} />
       {children}
     </div>
@@ -68,7 +72,12 @@ export function GlassBar({ right }: { right?: ReactNode }) {
 
 /** What's yours to do now: the app's own strip (strip.tsx), unchanged. The quick actions stay on Tonight (the user, 2026-12-21). */
 export function Due({ show }: { show: ShowData }) {
-  return <MovesStrip show={show} tab="tonight" night />;
+  // The move arriving once the first answer has landed (motion.tsx): down from under the art, short and direct, never a loop.
+  return (
+    <Enter delay={0.36} y={-10}>
+      <MovesStrip show={show} tab="tonight" night />
+    </Enter>
+  );
 }
 
 /**
@@ -170,16 +179,32 @@ export function CouchLine({ show, lab, className = "" }: { show: ShowData; lab: 
   return (
     <div className={`flex items-center gap-2.5 px-4 pb-1 pt-3 ${className}`}>
       <span className="flex flex-none">
+        {/* The couch sliding in beside you, one face a beat (a micro cascade). */}
         {people.map((p, i) => (
-          <span key={p.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""} ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
-            <Avatar id={p.userId} name={p.name} size={24} />
-          </span>
+          <Enter as="span" key={p.userId} delay={0.5 + i * 0.04} x={-8} className={`relative rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""}`} style={{ zIndex: people.length - i }}>
+            <span className={`block ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
+              <Avatar id={p.userId} name={p.name} size={24} />
+            </span>
+          </Enter>
         ))}
       </span>
-      <span className="min-w-0 type-small text-muted-foreground">
+      <Enter as="span" delay={0.62} className="min-w-0 type-small text-muted-foreground">
         {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
-      </span>
+      </Enter>
     </div>
+  );
+}
+
+/** "You've watched Episode 8" with its number rolling up from your last look's (motion.tsx Roll): the answer says you moved. */
+export function RollWords({ text, delay = 0, lh }: { text: string; delay?: number; lh?: number }) {
+  const { priorMark } = useLook();
+  const hit = /^(.*?)(\d+)$/.exec(text);
+  if (!hit) return <>{text}</>;
+  return (
+    <>
+      {hit[1]}
+      <Roll from={priorMark} to={Number(hit[2])} delay={delay} lh={lh} />
+    </>
   );
 }
 

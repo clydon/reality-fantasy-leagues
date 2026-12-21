@@ -27,6 +27,8 @@ import { CouchDirection } from "./a-couch";
 import { WallDirection } from "./b-wall";
 import { CoverDirection } from "./c-cover";
 import { RundownDirection } from "./d-rundown";
+import { MotionConfig } from "motion/react";
+import { LookProvider } from "./motion";
 
 const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection } as const;
 type D = keyof typeof DIRECTIONS;
@@ -47,13 +49,30 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
     () => (show.header && show.known && (!watching || stats.data) ? labOf(show, now, forced as Stage | null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles }) : null),
     [show, now, forced, watching, stats.data, titles]
   );
+  // Where everyone on the couch was when you last looked (the motion's news: the couch's faces ride from there).
+  const peopleKey = (show.people ?? []).map((p) => `${p.userId}:${p.seen ?? ""}`).join(",");
+  const marks = useMemo(() => Object.fromEntries((show.people ?? []).map((p) => [p.userId, p.seen ?? null])), [peopleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!show.header || !lab) return <div aria-busy className="h-[352px] animate-pulse bg-card" />;
   const Direction = DIRECTIONS[d];
   const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;
   return (
     <div data-lab={d} data-stage={lab.stage} data-tab={tab}>
       <main style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom, 0px))" }}>
-        {tab === "games" ? <LabGames show={show} lab={lab} open={drill.open} /> : <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />}
+        {tab === "games" ? (
+          <LabGames show={show} lab={lab} open={drill.open} />
+        ) : (
+          // Tonight in motion (docs/design-round/tonight-motion/): the look decides whether the first paint plays (news) or not.
+          // Only the two directions the motion pass chose (A, C); B and D paint as the Impeccable-only pass left them.
+          <MotionConfig reducedMotion="user">
+            {d === "A" || d === "C" ? (
+              <LookProvider id={`${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
+                <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
+              </LookProvider>
+            ) : (
+              <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
+            )}
+          </MotionConfig>
+        )}
       </main>
       <TabBar
         seasonId={seasonId}
