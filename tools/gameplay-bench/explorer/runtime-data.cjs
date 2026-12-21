@@ -93,6 +93,26 @@ function participantName(document, i) {
 function label(document, value) {
   return document.content.labels === 'long' ? value + ' de la Cruz Montgomery-Wellington' : document.content.labels === 'unbroken' ? value + 'UnbrokenName'.repeat(5) : value;
 }
+// A world's trivia rounds (core-runtime-51, lane 5 of the game-type plan): on a world that asks for the server's own facts
+// (context.bank), each aired episode's results carry the round written after it, as the bot's trivia research files it
+// (trivia_questions: a question, its options and its answer, by name), for the episode after it: who went home, and who did one of
+// the night's moments, each from four names (the answer and three others still in that night, chosen by the seed). No round when
+// nothing happened to ask about.
+const ASKABLE = /^(Won|Found|Played|Got|Was) /;
+function triviaRound(document, context, event, participants, ids, outs, scoringEvents) {
+  const name = new Map(participants.map(p => [p.id, p.name])), round = [];
+  const ask = (key, question, answerId) => {
+    const others = ids.filter(id => id !== answerId).sort((x, y) => (J.digest([document.seed, context.id, event.number, key, x]) < J.digest([document.seed, context.id, event.number, key, y]) ? -1 : 1)).slice(0, 3);
+    if (others.length < 3) return;
+    const options = [answerId, ...others].map(id => name.get(id)).sort();
+    round.push({ id: 't-' + J.digest([context.id, event.number, key]).slice(0, 12), kind: 'person', question, options, answer: name.get(answerId) });
+  };
+  if (outs[0]) ask('out', 'Who went home?', outs[0].castawayId);
+  const label = new Map((context.engine.moments || []).map(m => [m.id, m.label || '']));
+  const m = scoringEvents.find(x => ASKABLE.test(label.get(x.type) || ''));
+  if (m) ask('moment', 'Who ' + label.get(m.type)[0].toLowerCase() + label.get(m.type).slice(1) + '?', m.castawayId);
+  return round;
+}
 function contextData(document, context, actors) {
   const participants = J.clone(document.world.participants.filter(p => p.contextId === context.id));
   if (!participants.length) {
@@ -136,7 +156,8 @@ function contextData(document, context, actors) {
     const outs = context.engine.results ? outcome(format, ids, pick, event.number === events.length) : [];
     const votes = bounties(document) ? voteFacts(format, ids, outs, pick) : undefined;
     const scoringEvents = moments.length ? participants.filter(p => active.has(p.id)).map((p, i) => ({ id: 'moment-' + J.digest([context.id, event.number, p.id]).slice(0, 16), type: moments[number(document.seed, event.number, i) % moments.length], castawayId: p.id })) : [];
-    facts.push({ id: 'fact-' + event.id, eventId: event.id, contextId: context.id, source: 'seeded-synthetic-v2', data: { events: outs, scoringEvents, noExit: !outs.length, ...(votes ? { votes } : {}), ...(event.resultStatus === 'partial' ? { resultsStage: 'early' } : {}) } });
+    const trivia = context.bank ? triviaRound(document, context, event, participants, ids, outs, scoringEvents) : null;
+    facts.push({ id: 'fact-' + event.id, eventId: event.id, contextId: context.id, source: 'seeded-synthetic-v2', data: { events: outs, scoringEvents, noExit: !outs.length, ...(votes ? { votes } : {}), ...(trivia ? { trivia } : {}), ...(event.resultStatus === 'partial' ? { resultsStage: 'early' } : {}) } });
     for (const out of outs) active.delete(out.castawayId);
   }
   const last = Math.max(0, ...events.filter(released).map(e => e.number));

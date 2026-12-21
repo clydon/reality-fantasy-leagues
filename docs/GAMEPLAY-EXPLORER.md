@@ -1038,6 +1038,24 @@ A game in stages (`spec.stages`, `overall`: "pre-merge and post-merge are separa
   3. **BACKLOG 62** (a question): an Outlast stage that starts mid-season starts everyone on points; its own page shows them before its first episode while the overall counts none, then all at once.
   4. **Designs needed item 33** (from the real pages): the game's page says "All set · Nothing to do before Ep 3" while its first stage asks for an Episode 3 lineup; the overall is one number, with nothing saying what each stage gave; a stage waiting for the merge ends up showing a "Draft · Not started yet" plate for a draft the server refuses to start; a new stage's first lineup says "last week's stands in"; "Redraft at merged" (the phase's id); and, undriven because the runtime makes the draft, everything about the next stage's draft opening mid-season. Only the desk's engine lab can start a game in stages.
 
+### Lane 5's bases: split bets, tickets and trivia (the game-type plan's lane 5, 2026-12-20, core-runtime-51)
+
+Every predictions, bets and quiz base in Start a game's gallery runs headless (tests/gameplay-explorer-lane5.test.js): Prediction
+sheet, Season predictions, Boot order, The show's calls, Bingo, Betting pool, Parlay, Double or nothing, Split the pot, Confidence
+picks, Trivia, Match the majority, Objectives, and Bingo & trivia (a game in stages, made live). Three were blocked before:
+- **The Betting pool's split bets and ticket:** the profile now takes a question's `split` (Spec.splitBet: a stake shared by up to
+  its most picks, answered `{ answer: [ids], stake }`) and a ticket's `legs` and `pays` (Spec.ticketOf, answered `{ legs: [question
+  ids], stake }`). The engine checks and grades both as the server does (`answerProblem`, the walk).
+- **Trivia (and Bingo & trivia's second stage):** a generated world carrying the server's own facts (`context.bank: true`) now gets
+  a trivia round in each aired episode's results (runtime-data.cjs `triviaRound`): who went home and who did one of the night's
+  moments (a moment whose label starts "Won", "Found", "Played", "Got" or "Was"), each from four names, for the episode after it
+  (as trivia-key.ts reads the batch written after the episode before). The materializer already files them (`trivia_questions`).
+  Without `context.bank` a trivia question is still a gap the profile names; every other world's facts and hashes are unchanged.
+
+Still gaps: a bank's bingo squares (written by research, settled by the couch's says), a talk show's calls and a public pool's Who
+goes home? (as before). No campaign was run for these: the unit test pins the three adapters; lane 5's witnesses play on the real
+routes through `scripts/dev-test/game-types-world.js --predict`.
+
 ### Capability: sports statistics (breadth program C, thirty-sixth capability, 2026-11-14)
 
 A game scored by a sport's stats (`score.by: 'stats'`): the largest block of specimens the explorer couldn't run (all of them were
