@@ -4665,6 +4665,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 51: a head-to-head pick'em says the matchup; a seat joining by code plays
+
+Story https://claude.ai/artifact/T3CrDU2Tjg6Tqe4gt2ejwJ. Impeccable shape on the door (no new component: WeekHere takes this week's opponent; their face on the team they picked
+keeps the list's height), clarify on the rows' and the chip's words.
+- **A seat joining by code is in the head-to-head schedule from the join's own write**: join-league.ts keeps it as every other write
+  does. A game whose answers live outside its state was never written again, so everyone but its maker sat out every week.
+- **A head-to-head pick'em is you against this week's opponent, never a race across everyone's picks**: "Down 2 to Sam" once a pick
+  settles, the chip "Down 2"; before the week your picks stay the move ("All 7 picked · against Sam"); held, only how many wait.
+- **The door shows the week pick by pick against the opponent**: the race over the finals you've seen and the count it's read from
+  ("0 right to 2"), their face on the team they picked; a held final counts for neither.
+- **No place before any week is decided**, for points head to head too: the chip is the race, or "–" with whom you play.
+- **Letters:** none changed (head-to-head is the shows' module); frames p51-*.
+
+Checks: tsc, eslint (style baseline) on touched src files; the sports unit set with glance, couch-standings, watch-along, tonight, guide
+and answer-matchups 1,138 pass, 1 skip (0 fail; new cases in answer-matchups, sports-game-glance); scoring-shapes --diff every read the
+same. Long checks (9e92e217 changes who a head-to-head schedule keeps), at 7a67f0a0 against 16b12bc2: golden.js 118 games and 14,140 reads every one the same (Below Deck 11 and 12 couldn't start a game in this lane's database, as before); blind.js run --bots The Challenge 41, 125 games, 124 played through (its one problem BACKLOG 571's trivia bot; the run stops at The Challenge 40, not loaded here); season-forward's rehearsal on prod-2026-12-20, every invariant holds, no read differs. The 12-20 backup has no answers head-to-head game (one head-to-head game, a lineup's, no seat missing): 9e92e217 rides with release 2.
+
 ## 2026-12-21 · Lane 6 (sports), part 50: a season won by weeks says weeks, everywhere; weeks as one rule
 
 Story https://claude.ai/artifact/XfLjbTd7NQ1WsgavNrctWu. Impeccable shape on the watch along's chip, row and door (no new component: the door's table and its line; decided in the loop,
