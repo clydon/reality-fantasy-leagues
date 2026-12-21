@@ -204,9 +204,10 @@ const STEPS = {
 async function watch(p, event) {
   await goto(p, `/league/${LEAGUE}/game/${event}`);
   // The matchup's own read can land after the page's (a cold server): its Watch waited for, not tapped at once.
-  await p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first().waitFor({ timeout: 20000 }).catch(() => {});
-  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final).
-  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first()))) return "none";
+  await p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final], [data-matchup-quiet=watch-pre]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final); a game not
+  // begun from its Watch along row (lane 6 part 41: the court before tip-off).
+  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final], [data-matchup-quiet=watch-pre]").first()))) return "none";
   await settle(p, 3000);
   // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else), or
   // with --clock=live jump to live (Show it: the score shown on this phone only for the visit).

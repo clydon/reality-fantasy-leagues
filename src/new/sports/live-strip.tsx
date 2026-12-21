@@ -36,10 +36,11 @@ const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
 
 /**
  * The strip for the plays you've reached; null when their sport has none. `rest` (the watch along's overview, wa-overview-shape.md
- * A3): before the first play, the sport's strip at rest at its own height (football's empty field), its head saying `words` (the
- * kickoff's time), so nothing moves when play starts.
+ * A3): before the first play, the strip's place at its own height, so nothing moves when play starts: football's field at rest, its
+ * head saying `words`; the diamond's, court's and rink's a card of the matchup and `words` (when it starts, or how it stands with no
+ * plays in yet), never an empty court (lane 6 part 41).
  */
-export function SpotStrip({ sides, plays, lines, people, onField, rest }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null } | null }) {
+export function SpotStrip({ sides, plays, lines, people, onField, rest }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null; matchup?: string | null } | null }) {
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
   if (sides.length !== 2) return null;
@@ -47,7 +48,7 @@ export function SpotStrip({ sides, plays, lines, people, onField, rest }: { side
     if (!rest || !STRIP_SPORTS.has(rest.sport)) return null;
     // Football's field, its turf drawn and nothing on it (the same Field the first play draws on, so it never remounts).
     if (rest.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
-    return <StripRest sport={rest.sport} words={rest.words} />;
+    return <StripRest sport={rest.sport} words={rest.words} matchup={rest.matchup ?? null} />;
   }
   if (spot.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
@@ -212,21 +213,19 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
   );
 }
 
-/** The diamond's, court's or rink's strip before the first play: its head saying when it starts, its body empty at its own height
- *  (each one's drawn size below), so the overview never changes height when play starts. */
-function StripRest({ sport, words }: { sport: string; words: string | null }) {
-  if (sport === "baseball")
-    return (
-      <section data-sport-strip={sport} data-sport-strip-rest aria-label={words ?? "The diamond"} className="mx-4 mt-2 flex h-[76px] items-center rounded-[8px] bg-card px-3">
-        <b className="type-caption text-[17px] leading-none text-muted-foreground">{words}</b>
-      </section>
-    );
+/** The diamond's, court's or rink's place before the first play: a card of the matchup ("Lynx at Liberty") and `words` ("Tip-off 7:30
+ *  PM", "Liberty lead 61–58 · no plays in yet") at the drawn strip's own height (the diamond's 76, the court's and rink's 80), so the
+ *  overview never changes height when play starts; never an empty court (the main session, 2026-12-21). */
+function StripRest({ sport, words, matchup }: { sport: string; words: string | null; matchup: string | null }) {
   return (
-    <section data-sport-strip={sport} data-sport-strip-rest aria-label={words ?? (sport === "hockey" ? "The rink" : "The court")} className="mx-4 mt-2">
-      <div className="flex min-h-7 items-center text-[13.5px]">
-        <b className="type-caption text-[17px] leading-none text-muted-foreground">{words}</b>
-      </div>
-      <div aria-hidden className={`mt-1.5 h-[46px] overflow-hidden ${sport === "hockey" ? "rounded-[23px] bg-[#1c2731]" : "rounded-[4px] bg-[#2a2219]"}`} />
+    <section
+      data-sport-strip={sport}
+      data-sport-strip-rest
+      aria-label={[matchup, words].filter(Boolean).join(", ") || (sport === "hockey" ? "The rink" : sport === "baseball" ? "The diamond" : "The court")}
+      className={`mx-4 mt-2 flex flex-col justify-center gap-0.5 rounded-[8px] bg-card px-3 ${sport === "baseball" ? "h-[76px]" : "h-[80px]"}`}
+    >
+      {matchup && <b className="truncate text-row font-semibold">{matchup}</b>}
+      {words && <span className="truncate text-detail text-muted-foreground">{words}</span>}
     </section>
   );
 }

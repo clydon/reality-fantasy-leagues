@@ -747,8 +747,20 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         said={null}
       />
     ) : null;
-  // Before the first play the strip holds its height at rest, its head saying when it starts (A3).
-  const restWords = started ? null : game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : null;
+  // Before the first play the strip holds its height at rest, saying what's coming or where it stands, never an empty court (A3; the
+  // main session, 2026-12-21: a basketball game with no plays drew an empty brown block): when it starts, in the sport's word; once on
+  // with no plays in (a provider with none yet), the score in words when you see it ("Liberty lead 61–58"), and that none are in.
+  const restWords = (() => {
+    if (!started) return game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Starts soon";
+    const [a, b] = sides;
+    const seen = scoresOpen && a && b && (atEnd || sit?.status === "in") ? [score[a.id], score[b.id]] : null;
+    const said = seen && seen[0] != null && seen[1] != null
+      ? seen[0] === seen[1]
+        ? `${atEnd ? "Ended tied" : "Tied"} at ${seen[0]}`
+        : ((w, x, y) => `${w.short} ${atEnd ? "won" : "lead"} ${x}–${y}`)(seen[0] > seen[1] ? a : b, Math.max(seen[0], seen[1]), Math.min(seen[0], seen[1]))
+      : null;
+    return atEnd ? `Final${said ? ` · ${said}` : ""}` : `${said ?? "Under way"} · no plays in yet`;
+  })();
 
   return (
     <Layer label={`Live: ${name}`}>
@@ -903,10 +915,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           <>
             <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5">
               {yoursEl}
-              {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx), at rest before
-                  the first play. */}
+              {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
+                  first play, the matchup and when it starts or how it stands. */}
               <div className="[&>section]:mt-0">
-                <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords }} />
+                <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
               </div>
             </div>
             <div data-wa-part="game" className="pb-4">
