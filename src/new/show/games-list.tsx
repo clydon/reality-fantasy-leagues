@@ -14,7 +14,7 @@ import { paths } from "../routes";
 import { episodesOf, seasonOver, type ShowData } from "../screens/show-space";
 import { usePushedPage } from "../ui/page";
 import { GameCard, JoinChip } from "./board";
-import { foldGames, orderGames } from "./card-words";
+import { foldGames, orderGames, waitingWords } from "./card-words";
 import type { Door } from "./game-sheets";
 import { latestSeen, QuickResults, quickName } from "./night";
 import { hasPacePlate } from "./pace-plate";
@@ -107,6 +107,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const [extras, setExtras] = useState(!playing);
   const [all, setAll] = useState(false);
   const [allCouch, setAllCouch] = useState(false);
+  const [allWaiting, setAllWaiting] = useState(false);
   const [joinSheet, setJoinSheet] = useState<JoinGame | null>(null);
 
   // ---- yours ----
@@ -121,7 +122,11 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
     seen
   );
   const dueOf = (g: GameView) => !!moves.get(g.leagueId)?.some((m) => m.due) || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of);
-  const { shown, folded } = foldGames(yours, (x) => dueOf(x.g) || x.id === asked.game, all);
+  // One-episode games with nothing to do now (answered and waiting on your reveal, or opening after one): a row for all of them, after
+  // the games you're playing, never nine cards above them.
+  const waits = yours.filter((x) => x.quick && !dueOf(x.g) && x.id !== asked.game && ((x.g.from as number) <= show.latestAired || !!x.g.sheet?.behind));
+  const waiting = waits.length ? waitingWords(waits.map((x) => x.g.from as number), show.latestAired, show.words.ep) : null;
+  const { shown, folded } = foldGames(yours.filter((x) => !waits.includes(x)), (x) => dueOf(x.g) || x.id === asked.game, all);
   // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
   const held = yours.filter((x) => !x.over && !x.archived && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
@@ -132,6 +137,12 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const aside = (n: number) => [`${n} ${n === 1 ? "game" : "games"}`, stage === "early" ? "early results" : behind ? `at ${epName(show.words, seen!, "short")}` : null].filter(Boolean).join(" · ");
   const card = (g: GameView) => (
     <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get((show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0]?.leagueId ?? g.leagueId)} draft={draftOf(g)} open={open} startOpen={asked.game === g.leagueId && asked.ep !== null} />
+  );
+
+  const quick = (g: GameView) => (
+    <InCard key={g.leagueId}>
+      <QuickRow show={show} g={g} move={moves.get(g.leagueId)?.[0] ?? null} length={epName(show.words, g.from as number, "short")} />
+    </InCard>
   );
 
   // ---- what ended with the last episode ----
@@ -203,19 +214,30 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
           {/* Behind, or at your own pace: no card asks for a move until the next results are seen, so it's said once. */}
           {revealFirst !== null && <p className="type-small -mt-1 mb-3 text-muted-foreground">{`Your next moves open once you reveal ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}</p>}
           <div data-games-season className="flex flex-col gap-2.5">
-            {shown.map((x) =>
-              x.quick ? (
-                <InCard key={x.id}>
-                  <QuickRow show={show} g={x.g} move={moves.get(x.id)?.[0] ?? null} length={epName(show.words, x.g.from as number, "short")} />
-                </InCard>
-              ) : (
-                card(x.g)
-              )
-            )}
+            {shown.map((x) => (x.quick ? quick(x.g) : card(x.g)))}
             {folded.length > 0 && <MoreRow n={folded.length} names={folded.map((x) => nameOf(x.g))} data={{ "data-games-fold": folded.length }} onClick={() => setAll(true)} />}
+            {waiting &&
+              (allWaiting ? (
+                waits.map((x) => quick(x.g))
+              ) : (
+                <button type="button" data-games-waiting={waits.length} onClick={() => setAllWaiting(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 rounded-[4px] bg-card px-3.5 py-2.5 text-left outline-1 -outline-offset-1 outline-border">
+                  <span className="min-w-0 flex-1">
+                    <b className="type-row block font-bold">{waiting.title}</b>
+                    <small className="type-small mt-0.5 block text-muted-foreground">{waiting.line}</small>
+                  </span>
+                  <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
+                </button>
+              ))}
           </div>
         </Block>
       )}
+      {!yours.length && !couch && (onCouch && others.isPending ? (
+        <div aria-busy className="mx-4 mt-[26px] h-48 animate-pulse rounded-[4px] bg-card" />
+      ) : (
+        <Block title={playing ? "Your games" : "The couch's games"}>
+          <p data-games-none className="type-small -mt-1 text-muted-foreground">{`No game on this show yet. One ${show.words.episode.toLowerCase()} is enough to start.`}</p>
+        </Block>
+      ))}
       {(results.length > 0 || last.length > 0) && (
         <section className="mt-5 px-4" data-night-results={seen ?? undefined}>
           {results.length > 0 && (

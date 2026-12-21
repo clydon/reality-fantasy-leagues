@@ -1,13 +1,17 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
 import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, type GameQuestions, type LiveGames, type LiveSeen, type QuestionView, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
+import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import { CastFace, firstOf, whatOf } from "./live-view";
+import { signed } from "@/lib/game/glance";
+import { benchLeft, splitOf } from "@/lib/game/lineup-night";
 import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, openSheet } from "./questions";
@@ -488,7 +492,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
       <Person key={key} name={name} sc={sc} tone={out ? "out" : tone(m)} second={second} onOpen={() => onFace(name)} label={`${label}${said(m)}`} />
     ) : (
       <span key={key} className="flex h-11 flex-none items-center text-detail font-semibold">
-        {name.split(" ")[0]}
+        {called(name)}
       </span>
     );
   const words = (key: string, head: string, answer: string, m: boolean | null, extra?: string) => (
@@ -534,7 +538,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
     const at = order.findIndex((id) => night.left.has(nameOf(id) ?? ""));
     if (at >= 0) {
       const name = nameOf(order[at])!;
-      return { kicker: `${name.split(" ")[0]} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
+      return { kicker: `${called(name)} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
     }
     const top = order.map(nameOf).filter((x): x is string => !!x).slice(0, 3);
     return { kicker: null, people: top.length ? top.map((name, i) => face(`${ranking.id}:${i}`, name, <span className="text-muted-foreground">Your {ordinal(i + 1)}</span>, null, `${name}, your ${ordinal(i + 1)}`)) : note(`No ranking for Ep ${n}`) };
@@ -563,7 +567,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
         people.push(face(`${q.id}:${id}`, name, out ? <b className="font-bold text-live">Out</b> : <span className="text-muted-foreground">{label}</span>, null, `${name}, your ${label.toLowerCase()} call${out ? ", out" : ""}`, out));
       }
     }
-    return { kicker: next ? `You said ${next.split(" ")[0]} goes next` : null, people: people.length ? people : note("No calls from you") };
+    return { kicker: next ? `You said ${called(next)} goes next` : null, people: people.length ? people : note("No calls from you") };
   }
   // A sheet (W8): your answers tonight.
   if (!tonight.length) {
@@ -644,6 +648,8 @@ export function YoursRow({
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
+  /** Pinned at the row's end, outside the people's scroller (lane 7 part 10, A2: a lineup's bench cell, always in view). */
+  let pinned: React.ReactNode = null;
   const [sips] = useSips();
   // Lane 5 (C34): a game of questions reads its sheet for tonight, as its page does.
   const sheetOn = !calls && !!night && game?.picture?.kind === "sheet";
@@ -721,6 +727,19 @@ export function YoursRow({
       // The sheet's news, else the standing; the finale named first either way (lane 7 part 5).
       kicker = s.kicker ? (game.life?.state === "final" ? `Finale · ${s.kicker.charAt(0).toLowerCase()}${s.kicker.slice(1)}` : s.kicker) : factOf(game);
       people = s.people;
+    } else if (game.door?.final && pic) {
+      // Out of the playoffs on the final's night (lane 7 part 11): the two playing it and their points, never your own starters under
+      // their names (the cold read took them for the finalists'). The door still has everyone's night.
+      kicker = "The final";
+      people = game.door.final.map((p) => (
+        <span key={p.playerId} data-wa-finalist={p.name} className="flex h-11 flex-none items-center gap-1.5 pr-1">
+          <Avatar id={p.userId ?? p.playerId} name={p.name} size={28} />
+          <span className="flex flex-col leading-tight">
+            <b className="block text-detail font-semibold">{p.name.split(" ")[0]}</b>
+            <b className={`type-num text-detail ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</b>
+          </span>
+        </span>
+      ));
     } else if (sc && me && pic?.kind === "lineup") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       kicker = factOf(game);
@@ -729,34 +748,52 @@ export function YoursRow({
         const i = sc.cast.findIndex((c) => c.name === name);
         return i < 0 ? 999 : i;
       };
-      people = [...(mine?.faces ?? [])].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
-        <Person
-          key={f.name}
-          name={f.name}
-          sc={sc}
-          second={<b className={`type-num text-detail font-normal ${f.points ? "" : "text-muted-foreground"}`}>{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
-          onOpen={() => onFace(f.name)}
-          label={`${f.name}, your starter, ${num(f.points)} points tonight. Opens their page.`}
-        />
-      ));
-      if (mine?.bench.length)
-        people.push(
-          <span key="bench" aria-hidden className="flex h-11 flex-none items-center border-l border-border pl-2 type-label text-muted-foreground">
-            Bench
-          </span>,
-          ...[...mine.bench].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => (
-            <span key={`b:${f.name}`} className="opacity-60">
-              <Person
-                name={f.name}
-                sc={sc}
-                tone="gone"
-                second={<b className="type-num text-detail font-normal text-muted-foreground">{f.points > 0 ? `+${num(f.points)}` : num(f.points)}</b>}
-                onOpen={() => onFace(f.name)}
-                label={`${f.name}, on your bench, ${num(f.points)} points tonight. Opens their page.`}
-              />
-            </span>
-          ))
+      // Each starter's night in numbers, signed (l7-p10-wa-shape.md A1): a mixed night shows each sign's part, the plus in the ink, the
+      // minus muted ("+1 −0.5"); the why is the door's.
+      people = [...(mine?.faces ?? [])].sort((a, b) => castAt(a.name) - castAt(b.name)).map((f) => {
+        const s = splitOf(f.moments);
+        const mixed = s.up > 0 && s.down < 0;
+        return (
+          <Person
+            key={f.name}
+            name={f.name}
+            sc={sc}
+            second={
+              mixed ? (
+                <span className="flex gap-1">
+                  <b className="type-num text-detail">{signed(s.up)}</b>
+                  <b className="type-num text-detail text-muted-foreground">{signed(s.down)}</b>
+                </span>
+              ) : (
+                <b className={`type-num text-detail ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</b>
+              )
+            }
+            onOpen={() => onFace(f.name)}
+            label={`${f.name}, your starter, ${signed(f.points)} tonight${mixed ? `: ${signed(s.up)} and ${signed(s.down)}` : ""}. Opens their page.`}
+          />
         );
+      });
+      // Your bench, one cell pinned in view (A2): its signed sum (A11); a tap opens the door at "On the bench tonight".
+      if (mine?.bench.length) {
+        const b = benchLeft(mine);
+        const said = [...b.faces.map((f) => `${f.name} ${signed(f.points)}`), ...b.rest.map((x) => `${x} 0`)].join(", ");
+        pinned = (
+          <button
+            type="button"
+            data-wa-bench={game.leagueId}
+            aria-label={`Your bench: ${said}. Opens ${game.name}.`}
+            onClick={() => {
+              onDoor();
+              setTimeout(() => document.querySelector(`[data-game-card="${game.leagueId}"] [data-bench-tonight]`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 450);
+            }}
+            className="nd-press my-auto flex h-11 flex-none flex-col items-start justify-center border-l border-border pl-2 pr-1"
+          >
+            <span className="type-label text-muted-foreground">Bench</span>
+            {/* Always muted (the cold read: in the ink it read as points you'd earned; a bench never counts). */}
+            <b className="type-num text-num-row text-muted-foreground">{signed(b.net)}</b>
+          </button>
+        );
+      }
     } else if (sc && me && pic?.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       const best = mine?.best ?? null;
@@ -860,7 +897,7 @@ export function YoursRow({
   // (Made only on the finale's eve, so it's said until the game ends; the live read's life is null while an episode airs.)
   // Season calls (W9, C34): "Your winner: Sharonda · you said Cristian next".
   const nextSaid = sheetOn && /^You said /.test(kicker) ? kicker.replace(/^You said (.+) goes next$/, "you said $1 next") : null;
-  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
+  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${called(game.call.name)} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
   return (
     <div data-wa-row={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
@@ -868,11 +905,12 @@ export function YoursRow({
           <span className="min-w-0 truncate">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</span>
         </small>
         {people.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-2 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className={`-mb-1.5 -mt-0.5 flex min-w-0 ${pinned ? "gap-1.5" : "gap-2"} overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} style={pinned && people.length <= 3 ? undefined : { maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {people}
           </div>
         )}
       </div>
+      {pinned}
       <button type="button" data-wa-door={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
@@ -899,6 +937,9 @@ function said(r: LiveSeen, sc: ScoreIt) {
   const by = r.research ? "research" : r.mine ? (r.by.length > 1 ? `you and ${r.by.length - 1} more` : "you") : r.names.length > 1 ? `${r.names[0]} and ${r.names.length - 1} more` : (r.names[0] ?? "");
   return { face: r.result!.group ? null : (r.result!.people[0] ?? null), group: r.result!.group ?? null, by, stage: w.what, line: r.result!.group ? `${w.who} ${w.what}`.trim() : w.who };
 }
+
+/** The games a scored moment names before the rest is a count: two lines at 390. */
+const MOVED_SHOWN = 4;
 
 /**
  * A scored moment as a card in the chat at its time: the time and the stage, what happened, who scored it and each of your games it
@@ -939,14 +980,17 @@ export function MomentCard({ r, sc, when, moved, onTap }: { r: LiveSeen; sc: Sco
             {(out || s.stage) && <span className={`truncate ${out ? "text-live" : ""}`}>{out ? "Out" : s.stage}</span>}
           </span>
           <b className="block truncate text-row font-semibold">{s.line}</b>
-          <span className="flex items-center gap-2 text-detail text-muted-foreground">
-            <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>
-            {moved.map((m) => (
+          {/* With games it moved, the marks and the time carry it (lane 7 part 11: "Scored by y…" cut beside them): who scored it is a tap
+              away on Tonight. They wrap to a second line, then the rest as a count. */}
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-detail text-muted-foreground">
+            {!moved.length && <span className="min-w-0 flex-1 truncate">Scored by {s.by}</span>}
+            {moved.slice(0, MOVED_SHOWN).map((m) => (
               <span key={m.id} data-moment-moved={m.id} className="flex flex-none items-center gap-1">
                 <FoldMarkSmall id={m.id} name={m.name} />
                 <b className="type-num text-[12.5px] font-normal text-good">+{num(m.plus)}</b>
               </span>
             ))}
+            {moved.length > MOVED_SHOWN && <span data-moment-more>and {moved.length - MOVED_SHOWN} more</span>}
           </span>
         </span>
         {onTap && <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}

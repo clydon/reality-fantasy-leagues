@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -2732,7 +2733,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       }
       if (pic?.kind === "picks") {
         const mine = pic.picks.find((x) => x.playerId === me.playerId);
-        const line = mine?.castaway ? `${mine.castaway.split(" ")[0]} ${mine.out ? "went home" : "survived"}` : "No pick tonight";
+        const line = mine?.castaway ? `${called(mine.castaway)} ${mine.out ? "went home" : "survived"}` : "No pick tonight";
         return { id: g.leagueId, mark, name: g.name, line, big: String(mine?.out ? 0 : (mine?.streak ?? 0)), small: "in a row" };
       }
       if (pic?.kind === "lineup") {

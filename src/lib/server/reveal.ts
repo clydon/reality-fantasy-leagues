@@ -8,7 +8,7 @@ import { switchOn } from "./guard";
 import { lateMark, revealAcrossGroup } from "./late-join";
 import { markResultsSeen } from "./results-seen";
 import { seatMark } from "./shared-seats";
-import { notifyFinaleNext, notifyGameEnded, notifyGameNight } from "./push-events";
+import { notifyReveal } from "./push-events";
 import { after } from "next/server";
 
 // One member's "Reveal": they've now seen results through episode n in a league (StateLogic.SpoilerLogic). Forward
@@ -39,8 +39,24 @@ export function paceRefusal(state: LeagueState, playerId: string): string | null
   return null;
 }
 
-/** `skip`: linked games the reveal mustn't carry into (the own-pace Reveal's games it couldn't read: catchUpRevealMany). */
-export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false, skip: readonly string[] = []): Promise<void> {
+/** The bell's rows for a reveal of `n` in these games and the ones linked to them, once the answer has gone (push-events.ts notifyReveal:
+ *  how a game ended, the finale next, a night in its own words). One call a reveal, however many games it moves, so the rows go in by how
+ *  much they matter across all of them (lane 7 part 12). Never before their reveal: it would say who won the show. */
+export function tellReveal(userId: string, leagueIds: string[], n: number) {
+  if (!leagueIds.length) return;
+  after(async () => {
+    const { rows: mine } = await pool.query<{ id: string }>(
+      `SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
+        WHERE l.id = ANY($1::uuid[]) OR (l.group_id IS NOT NULL AND l.group_id IN (SELECT group_id FROM leagues WHERE id = ANY($1::uuid[])))`,
+      [leagueIds, userId]
+    );
+    await notifyReveal(userId, mine.map((r) => r.id), n).catch((e) => console.error("[reveal] the bell:", e));
+  });
+}
+
+/** `skip`: linked games the reveal mustn't carry into (the own-pace Reveal's games it couldn't read: catchUpRevealMany). `tell`: a reveal
+ *  of several games adds this one to its list for one tellReveal, in place of telling the bell alone. */
+export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false, skip: readonly string[] = [], tell?: Set<string>): Promise<void> {
   let n = through;
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
   const before: number | null = rows[0]?.results_seen_through ?? null;
@@ -82,21 +98,11 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
     await revealAcrossGroup(user.id, leagueId, before, n, false, skip);
   }
 
-  // Each of their games (this one and its linked games) that ended by what they've now seen says how it ended, once, in the bell (the
-  // game-type plan's end card at G: "You won Lineup League"). Never before their reveal: it would say who won the show.
-  if (n > (before ?? 0))
-    after(async () => {
-      const { rows: mine } = await pool.query<{ id: string }>(
-        `SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
-          WHERE l.id = $1 OR (l.group_id IS NOT NULL AND l.group_id = (SELECT group_id FROM leagues WHERE id = $1))`,
-        [leagueId, user.id]
-      );
-      for (const r of mine) await notifyGameEnded(user.id, r.id, n, false).catch((e) => console.error("[reveal] game ended:", e));
-      // A game whose finale is next says where you stand going in, once (l2-shape.md §F).
-      for (const r of mine) await notifyFinaleNext(user.id, r.id, n, false).catch((e) => console.error("[reveal] finale next:", e));
-      // A game's night in its own words, a line a game (a pool's: lane 4, A16; a game of questions': lane 5, C38).
-      for (const r of mine) await notifyGameNight(user.id, r.id, n, false).catch((e) => console.error("[reveal] game night:", e));
-    });
+  // Each of their games (this one and its linked games) says in the bell what they've now seen of it, once.
+  if (n > (before ?? 0)) {
+    if (tell) tell.add(leagueId);
+    else tellReveal(user.id, [leagueId], n);
+  }
 
   if (before !== null && n > before) {
     const name = personName(user);

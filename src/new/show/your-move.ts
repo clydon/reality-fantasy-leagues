@@ -1,3 +1,4 @@
+import { called as first } from "@/lib/game/cast-name.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
 import type { DraftGame, GameView, WaiverWeek } from "../data";
 import { ordinal } from "../games";
@@ -43,7 +44,6 @@ export interface MoveContext {
   waivers?: WaiverWeek;
 }
 
-const first = (name: string) => name.split(" ")[0];
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** This game's moves, most pressing first. */
@@ -117,14 +117,16 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const by = (id: string) => first((w.team.find((f) => f.id === id) ?? w.free.find((f) => f.id === id))?.name ?? castName(id));
     const closes = w.period.due ? o.when(w.period.due) : null;
     const stillIn = w.team.filter((f) => f.out == null).map((f) => f.id);
+    // A show says it plainly ("Replace Kilby", "Choose by Tue 8 PM"); waivers and claims are the Waivers page's words, and a sport's.
+    const sport = !!(o.sport || o.names);
     if (w.replace.length && !w.nobodyFree) {
       const claims = w.replace.map((id) => ({ drop: id, add: w.spots.find((s) => s.dropId === id)?.addIds[0] ?? null }));
       if (claims.every((c) => c.add)) {
         const one = claims.length === 1;
         found.push({
           kind: "waivers",
-          title: one ? `${by(claims[0].add!)} for ${by(claims[0].drop)}` : "Your claims are in",
-          line: closes ? `Runs ${closes} · change until then` : "Change until it runs",
+          title: one ? `${by(claims[0].add!)} for ${by(claims[0].drop)}` : sport ? "Your claims are in" : "Your choices are in",
+          line: sport ? (closes ? `Runs ${closes} · change until then` : "Change until it runs") : closes ? `You find out ${closes} · change it until then` : "Change it until you find out",
           faces: one ? [claims[0].drop, claims[0].add!] : claims.map((c) => c.add!).slice(0, 3),
           out: one ? [claims[0].drop] : [],
           empty: 0,
@@ -136,11 +138,11 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         found.push({
           kind: "waivers",
           title: `Replace ${names(w.replace.map(by))}`,
-          line: closes ? `Claims close ${closes}` : "Pick who comes in",
+          line: sport ? (closes ? `Claims close ${closes}` : "Pick who comes in") : closes ? `Choose by ${closes}` : "Choose who comes in",
           faces: [...w.replace, ...stillIn].slice(0, 3),
           out: w.replace,
           empty: 0,
-          action: "Claim",
+          action: sport ? "Claim" : "Choose",
           due: true,
           go: { href },
         });

@@ -2,6 +2,7 @@
 
 // The Tonight lab's one read of a show (the Impeccable-only Tonight pass, 2026-12-21; docs/design-round/tonight-impeccable/): what each
 // direction draws, from the same reads Tonight has (useShow: the space, the episodes read, your games), nothing of its own. Dev only.
+import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
@@ -40,8 +41,8 @@ export interface Lab {
   /** Each seen episode's moments, from the season's stats (what the results recorded, by the rulebook's names): the rarest first,
    *  so a show with nobody leaving (Below Deck) still has its night's story. Never past your mark (the stats read stops there). */
   moments: Record<number, { label: string; who: string[] }[]>;
-  /** A 2.0: each person's short name as the stats read gives it (a first name, unless two share it), so every screen names them
-   *  alike; anyone it doesn't hold falls back to the first word. */
+  /** A 2.0: each person's short name: what the season says they go by (cast-name.js), else, until it says, what its own words call them
+   *  (calledBy); anyone neither holds falls back to the first word. */
   short: Record<string, string>;
   /** A 2.0: each seen episode's standout, for a show (or a week) with nobody leaving: who scored most by the show's own rulebook that
    *  episode, and their rarest moment in it. Never past your mark. */
@@ -52,7 +53,7 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
   // The game whose cast is the season's whole (every game's is; the longest list wins a game over a span).
   const g = (play ?? []).slice().sort((a, b) => (b.cast?.length ?? 0) - (a.cast?.length ?? 0))[0];
   if (g?.cast?.length) return g.cast.slice();
-  // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), places from the order they went.
+  // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), its places the season's.
   const all = stats ?? [];
   const gone = all.filter((c) => c.out != null).sort((a, b) => (a.out ?? 0) - (b.out ?? 0) || Number(a.finish === "won") - Number(b.finish === "won"));
   return all.map((c) => ({
@@ -64,7 +65,7 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
     won: c.finish === "won",
     knocked: c.out != null && !c.finish,
     out: c.out,
-    place: c.out != null ? all.length - gone.indexOf(c) : null,
+    place: c.out != null ? (c.place ?? all.length - gone.indexOf(c)) : null,
     points: null,
   }));
 };
@@ -89,20 +90,12 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const seen = eps.filter((e) => e.status === "seen" || (e.status === "aired" && e.watched)).sort((a, b) => a.number - b.number);
   const n = latestSeen(show);
   const last = (n && seen.find((e) => e.number === n)) || seen[seen.length - 1] || null;
-  // A tribe's colour, from any face that carries it (a watcher's cast has the names only).
-  const tribes = new Map<string, string | null>();
+  // A tribe's colour, from any face that carries it (a watcher's cast has the names only; the stats read's groups carry theirs).
+  const tribes = new Map<string, string | null>((extra.book?.groups ?? []).map((g) => [g.name, g.colour]));
   for (const g of show.play ?? []) for (const c of g.cast ?? []) if (c.tribe) tribes.set(c.tribe.name, c.tribe.colour);
   for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
-  let cast = castOf(show.play, extra.stats ?? null, tribes);
-  // A watcher's reads carry the starting tribes after a merge (the check: Casey's roster split Toka and Savu under a merged recap,
-  // where a player's showed one wall): once the season's own turn to one group ("Merged", the stats read's turns) is at or before
-  // your mark, everyone still in is on it, by the merged tribe's name and colour where any read carries them.
-  const merge = extra.book?.turns?.find((t) => /merg/i.test(t.label) && t.from <= (n ?? 0));
-  if (merge) {
-    const named = [...tribes].find(([k]) => /merg/i.test(k));
-    const group = { name: named?.[0] ?? merge.label, colour: named?.[1] ?? "#6b778f" };
-    cast = cast.map((c) => (c.left ? c : { ...c, tribe: group }));
-  }
+  // Everyone on one group after a merge, whoever's asking: the reads say so (lib/game/one-group.ts).
+  const cast = castOf(show.play, extra.stats ?? null, tribes);
   const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
@@ -154,7 +147,8 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
 
 /**
  * What the show calls each person (the defect "names that differ across screens": the strip said "Danny" where the episode's own
- * sentence and the couch said "Kilby"): the stats read's short name (a first name, unless two share it), unless the season's own
+ * sentence and the couch said "Kilby"): what the season says they go by (season_cast.goes_by), from Episode 1. Where it says nothing,
+ * a guess for Tonight alone: the stats read's short name (a first name, unless two share it), unless the season's own
  * words up to your mark (its headlines and write-ups) call them by their surname alone more often than by their first name alone
  * (a full name, "Danny Kilby", counts for neither: the check found "Danny" kept because the write-up named him in full once).
  */
@@ -165,6 +159,7 @@ function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> 
   const taken = new Set(cast.map((c) => c.first));
   return Object.fromEntries(
     cast.map((c) => {
+      if (c.goesBy) return [c.name, c.first];
       const parts = c.name.split(" ");
       const last = parts.length > 1 ? parts[parts.length - 1] : null;
       const full = last ? both(parts[0], last) : 0;
@@ -222,8 +217,8 @@ export function whereWords(lab: Lab, now: number): { watched: string; next: stri
   };
 }
 
-/** "Carter" from "Carter Krull". */
-export const first = (name: string) => name.split(" ")[0];
+/** "Carter" from "Carter Krull"; "Kilby" where the season says so (cast-name.js). */
+export const first = called;
 
 /** "14th". */
 export function nth(n: number): string {

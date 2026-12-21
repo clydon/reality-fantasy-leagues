@@ -4,6 +4,7 @@ import type { GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
+import { calledOf } from "./cast-name.js";
 import { finishOf, publicMediaSrc } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
@@ -29,6 +30,7 @@ export interface CastRow {
   name: string;
   tribeName: string | null;
   photoUrl: string | null;
+  goesBy?: string | null;
 }
 
 /**
@@ -72,14 +74,18 @@ export interface StatDef {
 
 export interface CastStat {
   name: string;
-  /** The first name, unless two share it. */
+  /** What they go by (cast-name.js: the season's word, else the first name); whole when two would read the same. */
   first: string;
+  /** What the season says they go by (absent: nothing; `first` is then their first name). */
+  goesBy?: string;
   photo: string | null;
   /** Their group now (as far as you've seen), and the one they started in. */
   group: string | null;
   start: string | null;
   /** The episode they left in, and how, when you've seen it. */
   out: number | null;
+  /** Where they finished, once out: the winner 1st (the season's own order: a night's exits as they came). */
+  place?: number;
   how: string | null;
   /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
    *  colour, never as going home. Absent for anyone in, or knocked out. */
@@ -221,11 +227,8 @@ function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
 
 const firstNames = (cast: Castaway[]) => {
   const count = new Map<string, number>();
-  for (const c of cast) {
-    const f = c.name.split(" ")[0];
-    count.set(f, (count.get(f) ?? 0) + 1);
-  }
-  return (c: Castaway) => (count.get(c.name.split(" ")[0])! > 1 ? c.name : c.name.split(" ")[0]);
+  for (const c of cast) count.set(calledOf(c), (count.get(calledOf(c)) ?? 0) + 1);
+  return (c: Castaway) => (count.get(calledOf(c))! > 1 ? c.name : calledOf(c));
 };
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -296,10 +299,12 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     return {
       name: c.name,
       first: first(c),
+      ...(c.goesBy ? { goesBy: c.goesBy } : {}),
       photo: publicMediaSrc(c.photoUrl),
       group: groupOf(c.tribeId),
       start: groupOf(c.startTribeId === undefined ? c.tribeId : c.startTribeId),
       out: left,
+      ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
       how: left !== null ? c.exitMethod || null : null,
       ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,

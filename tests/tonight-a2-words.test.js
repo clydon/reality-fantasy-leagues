@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -181,4 +181,14 @@ test("trivia's answers: this week's once played (yours said, a skip said), last 
   const fresh = triviaAnswers({ ...t, played: null });
   assert.equal(fresh.week, null);
   assert.equal(fresh.last.length, 3);
+});
+
+test("where you are, on every tab of a show, in the answer's words", () => {
+  assert.equal(markWords(0, 3, 13), "Not started");
+  assert.equal(markWords(8, 8, 13), "Watched Ep 8");
+  assert.equal(markWords(6, 8, 13), "Watched Ep 6 · 2 behind");
+  assert.equal(markWords(13, 13, 13), "Watched all 13");
+  // A season whose length isn't listed is never finished by a guess (Below Deck: "You finished it" with Ep 6 to come).
+  assert.equal(markWords(5, 5, 0), "Watched Ep 5");
+  assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: null }, Date.now()).door, markWords(8, 8, 13), "one fact, one phrase");
 });

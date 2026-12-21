@@ -93,6 +93,14 @@ export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match
   return say(`${last.words === "Won it" ? "you won it" : !unit && last.words === "0" ? "no change" : amount(last.words)}${unit}`, last.words === "Won it" ? null : best);
 }
 
+/** Who scored on your bench that night and beat someone you started: "On your bench: Jelly +5, Ori +2". Null when nobody did. */
+export function benchWords(row: { plays: { pts: number }[]; bench: { id: string; pts: number }[] } | null | undefined, name: (id: string) => string): string | null {
+  if (!row?.plays.length) return null;
+  const low = Math.min(...row.plays.map((x) => x.pts));
+  const better = row.bench.filter((b) => b.pts > 0 && b.pts > low).sort((a, b) => b.pts - a.pts);
+  return better.length ? `On your bench: ${better.map((b) => `${name(b.id)} ${signed(b.pts)}`).join(", ")}` : null;
+}
+
 // ---------- your people ----------
 
 type Cast = GameView["cast"][number];
@@ -154,8 +162,8 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
   if (p.team) return { ...base, key: "pace", kind: "pace-team", title: "Pick your team", line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
   if (p.gather) {
     const lost = list(p.gather.lost.map((l) => `${firstName(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`));
-    if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: waivers", line: `${lost}. Claims run once everyone's are in`, action: "Waivers", go: { href: o.waiversHref } };
-    return { ...base, key: "pace", kind: "pace-waivers", title: `Waivers after ${ep(p.gather.episode)}`, line: `${lost}. Wait for ${list(p.gather.waiting)} before you watch on, so they're fair`, action: null, due: false, go: { href: o.waiversHref } };
+    if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: choose who comes in", line: `${lost}. You find out once everyone has chosen`, action: "Choose", go: { href: o.waiversHref } };
+    return { ...base, key: "pace", kind: "pace-waivers", title: `Replacements after ${ep(p.gather.episode)}`, line: `${lost}. Wait for ${list(p.gather.waiting)} before you watch on, so it's fair`, action: null, due: false, go: { href: o.waiversHref } };
   }
   return null;
 }
@@ -247,6 +255,18 @@ export function foldGames<T>(games: T[], keep: (g: T) => boolean, all = false): 
   return folded.length === 1 ? { shown: games, folded: [] } : { shown, folded };
 }
 
+/** The one-episode games with nothing to do yet, folded into one row: answered and waiting on your reveal, or opening after one
+ *  ("6 one-episode games" / "Results when you reveal Eps 18 and 19"). `eps`: each one's episode; `aired`: the latest out. */
+export function waitingWords(eps: number[], aired: number, ep: string): { title: string; line: string } {
+  const out = [...new Set(eps.filter((n) => n <= aired))].sort((a, b) => a - b);
+  const later = eps.length - eps.filter((n) => n <= aired).length;
+  const named = out.length > 1 ? `${ep}s ${list(out.map(String))}` : out.length ? `${ep} ${out[0]}` : null;
+  return {
+    title: `${eps.length} one-episode ${eps.length === 1 ? "game" : "games"}`,
+    line: [named ? `Results when you reveal ${named}` : null, later ? (named ? `${later} ${later === 1 ? "opens" : "open"} after` : "Open once you've revealed the one before") : null].filter(Boolean).join(" · ") || "Nothing to do yet",
+  };
+}
+
 // ---------- Tonight's one row ----------
 
 /** The add/drop windows on Tonight, one row however many games have one: "Add/drop window open · Couch Cup" / "2 add/drops you haven't
@@ -256,14 +276,14 @@ export function swapWindowWords(games: { name: string; left: number }[]): { titl
   return { title: `Add/drop windows open · ${games.length} games`, line: `Optional · ${games.map((g) => g.name).join(", ")}` };
 }
 
-/** Someone behind: the games whose waivers run before they've caught up, one row: "Waivers run Tue 8 PM · 3 games" / "2 spots to fill so
- *  far · watch Ep 7 first". */
+/** Someone behind: the games whose replacements are due before they've caught up, one row: "Choose replacements by Tue 8 PM · 3 games" /
+ *  "2 spots to fill so far · watch Ep 7 first"; with none owed yet, the time alone. */
 export function waiversAheadWords(games: { name: string; soFar: number; window: number | null; revealFirst: number }[], when: string, ep: (n: number) => string): { title: string; line: string } {
   const spots = games.reduce((n, g) => n + (g.soFar || 0), 0);
   const swaps = games.reduce((n, g) => n + (g.window ?? 0), 0);
   const first = Math.min(...games.map((g) => g.revealFirst));
   return {
-    title: games.length === 1 ? `${games[0].name} · waivers run ${when}` : `Waivers run ${when} · ${games.length} games`,
+    title: `${spots ? "Choose replacements" : "Any replacements"} by ${when} · ${games.length === 1 ? games[0].name : `${games.length} games`}`,
     line: [spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? `up to ${plural(swaps, "add/drop")}, optional` : null, `watch ${ep(first)} first`].filter(Boolean).join(" · "),
   };
 }

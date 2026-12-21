@@ -388,6 +388,11 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
       const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px`);
     };
+    // The toast's Undo takes no tap in its first half second (toast.tsx UNDO_GUARD_MS).
+    const tapUndo = async () => {
+      await pg.waitForTimeout(600);
+      await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    };
     const toasted = async (re) => {
       try {
         await pg.waitForFunction((src) => new RegExp(src).test(document.querySelector("[data-toast]")?.textContent || ""), re.source, { timeout: 20000 });
@@ -449,7 +454,7 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     check(/Sent · its game has the cast/.test(await toasted(/Sent/)), "sent");
     await pg.locator("[data-desk-cast='sent']").waitFor({ timeout: 20000 });
     check((await pool.query("SELECT name FROM season_cast WHERE id = $1", [ids.cast["Cristian Chavez"]])).rows[0].name === "Kristian Chavez" && (await pool.query("SELECT tribe_name FROM season_cast WHERE id = $1", [ids.cast["Brady Booker"]])).rows[0].tribe_name === "Toka", "Kristian renamed, Brady on Toka");
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     await pg.waitForFunction(() => /Undone/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 20000 });
     await pg.locator("[data-desk-cast='review']").waitFor({ timeout: 20000 });
     check(JSON.stringify(await castNames(ids.s1)) === JSON.stringify(CAST), "Undo from the toast: as it was sent, the paste waiting again");
@@ -551,6 +556,17 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     check(noPhoto.body.text === "Danny's photo removed" && !(await dannyIn()), "No photo reaches the game too", String(await dannyIn()));
     await undoIt(noPhoto.body.changeId);
     check(/danny-kilby\.jpg$/.test((await dannyIn()) || ""), "Undo: the game has it back");
+    // What the show calls him (goes_by, 0489; PLAN-tonight-a2 part 4): every game's copy of him, none for a first name, and Undo
+    const callsHim = async () => (await leagueState()).castaways.find((x) => x.seasonCastId === danny)?.goesBy ?? null;
+    const by = await cpost(danny, { field: "goesBy", value: " Kilby " });
+    check(by.status === 200 && by.body.goesBy === "Kilby" && by.body.first === "Kilby" && by.body.text === "Danny Kilby goes by Kilby in 1 game" && by.body.history[0].text === "Goes by Kilby (was their first name)" && (await callsHim()) === "Kilby", "Goes by: Kilby, in the game too, a line in History", JSON.stringify({ t: by.body.text, h: by.body.history?.[0]?.text, g: await callsHim() }));
+    check((await cpost(danny, { field: "goesBy", value: "Kilby" })).status === 409 && (await cpost(danny, { field: "goesBy", value: "x".repeat(31) })).status === 400, "refused: what he goes by already, and too long a name");
+    const plain = await cpost(danny, { field: "goesBy", value: "danny" });
+    check(plain.status === 200 && plain.body.goesBy === null && plain.body.first === "Danny" && (await callsHim()) === null, "his first name is none of its own: back to it, in the game too", JSON.stringify(plain.body.text));
+    await undoIt(plain.body.changeId);
+    check((await callsHim()) === "Kilby", "Undo: Kilby again");
+    await undoIt(by.body.changeId);
+    check((await callsHim()) === null && (await read(ids.s1)).review?.changes.map((x) => x.change.k).join() === "group,spell,add,gone", "and undone: Danny, the paste still waiting as it was");
     const badO = await Promise.all([cpost(cristian, { field: "name", value: "  " }), cpost(cristian, { field: "photo", value: "not a link" }), cpost(cristian, { field: "age", value: "1" })]);
     check(badO.every((x) => x.status === 400), "refused: a blank name, a photo that isn't a link, a field that isn't", badO.map((x) => `${x.status} ${x.body.error}`).join(" | "));
     // Look on TMDB and TVmaze; a photo; Lock (Season 4's Remy)
@@ -588,7 +604,7 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     await fits("starting tribes");
     await pg.locator("[data-switch='hold']").scrollIntoViewIfNeeded();
     await shot("starting-tribes");
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     await pg.locator("[data-switch='hold'][data-on='off']").waitFor({ timeout: 20000 });
     check((await s1row()).tribes_from_episode === null, "Undo from the toast: not held");
     // Season 4: a role, not a tribe
@@ -608,7 +624,7 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     check(/Faithful and Traitor taken out/.test(await toasted(/taken out/)), "taken out: the toast");
     // Vic, Savu's only one, was removed above: no tribes left.
     await pg.waitForFunction(() => document.querySelectorAll("[data-group]").length === 0, null, { timeout: 20000 });
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     await pg.waitForFunction(() => document.querySelectorAll("[data-group]").length === 2, null, { timeout: 20000 });
     check((await read(ids.s4)).groups.length === 2, "Undo from the toast: both back");
     // Brady's page, from the cast
@@ -619,7 +635,7 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     const blt = await pg.locator("[data-lower-third]").innerText();
     check(/Still in/i.test(blt) && /Brady/i.test(blt) && /Started on Savu/.test(blt) && /On 1 team in 1 game/.test(await pg.locator("main, body").first().innerText()), "the lower third: Still in, started on Savu; on 1 team", blt);
     check((await pg.locator("[data-desk-back]").getAttribute("data-desk-back")) === "Cast" && (await pg.locator("[data-desk-row='part-of']").innerText()).includes("ZT DC Show 1's cast"), "Back says Cast; Part of the cast");
-    check((await pg.locator("[data-override='name'], [data-override='photo'], [data-override='group']").count()) === 3 && (await pg.locator("[data-lock]").count()) === 1, "Name, Photo, Starting tribe, each with Override; Lock");
+    check((await pg.locator("[data-override='name'], [data-override='goesBy'], [data-override='photo'], [data-override='group']").count()) === 4 && (await pg.locator("[data-lock]").count()) === 1, "Name, Goes by, Photo, Starting tribe, each with Override; Lock");
     const lastIsRemove = await pg.evaluate(() => {
       const del = document.querySelector("[data-delete-row='castaway']");
       return !!del && !del.nextElementSibling;
@@ -640,6 +656,19 @@ const S2 = castAnswer([["Eve One", "Red"], ["Fay Two", "Red"], ["Gus Three", "Bl
     check((await pg.locator("[data-override-input]").inputValue()) === "Brady Booker", "Override their name opens the name, as it is");
     await shot("override-name");
     await pg.keyboard.press("Escape");
+    // What the show calls him, on his page
+    await pg.locator("[data-override='goesBy']").waitFor({ timeout: 10000 });
+    check(/Goes by/.test(await pg.locator("[data-desk-castaway]").innerText()) && /Brady · their first name/.test(await pg.locator("[data-desk-castaway]").innerText()), "Goes by: Brady, their first name");
+    await pg.locator("[data-override='goesBy']").click();
+    await pg.locator("[data-field-input='cast-goes-by']").fill("Booker");
+    await pg.waitForTimeout(600);
+    await fits("goes by");
+    await shot("goes-by");
+    await pg.locator("[data-override-save]").click();
+    check(/Brady Booker goes by Booker/.test(await toasted(/goes by/)), "Goes by saved: the toast");
+    await tapUndo();
+    await pg.waitForFunction(() => /their first name/.test(document.querySelector("[data-desk-castaway]")?.innerText || ""), null, { timeout: 20000 });
+    check(true, "Undo from the toast: his first name again");
     // Remy's photo: Look on TMDB and TVmaze, then Save
     await pg.goto(`${BASE}/desk/season/${ids.s4}/c/${remy}`);
     await pg.locator("[data-override='photo']").click();

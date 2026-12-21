@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { holdsAt, holdsLine, holdingFact, ledger, type Holding, type HoldingFact } from "@/lib/game/holdings";
 import { holdingLabel, holdingType } from "@/lib/game/dated-fact-words";
 import { castStats, seasonFacts, type CastStats, type StatsBook } from "@/lib/game/cast-stats";
+import { groupsOverIn, groupsOverOf, onOneGroup } from "@/lib/game/one-group";
 import type { DecisionFact } from "@/lib/game/decision-apply";
 import { isBuiltInFormat } from "@/lib/game/formats/index.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
@@ -21,6 +22,7 @@ import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyV
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonBlocks } from "./phase-starts";
+import { once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
@@ -86,6 +88,8 @@ async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
 export interface SeasonFactsFor {
   /** The season's results as a league holds them, up to where you are (or the couch's game, as you've seen it). */
   facts: LeagueState;
+  /** The phase that ended the season's groups by your mark (the merge): its name and first episode; null while they stand. */
+  over: { name: string; from: number } | null;
   /** Where you are (EVERYTHING when you see it all), as a number to count up to. */
   seen: number;
   mark: number;
@@ -110,6 +114,9 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
   return { blocks, aliases: row.aliases as StatsBook["aliases"] };
 }
 
+/** The season's rules as blocks, read once a request: the facts and the turning points both ask. */
+const blocksOf = (seasonId: string) => once(`blocks:${seasonId}`, () => seasonBlocks(seasonId));
+
 /** The facts a viewer's stats are counted from, and how to name and score them. */
 export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
   const seen = await seenThrough(user.id, seasonId);
@@ -131,7 +138,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
-    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
+    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
     state ? fillPeople(pool, state) : null,
   ]);
@@ -160,17 +167,26 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
   }
 
-  // The season's results, or (none accepted yet) the game's own as you've seen them.
-  const facts =
+  // The season's results, or (none accepted yet) the game's own as you've seen them. Once the phase that ends the groups has begun (the
+  // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
+  const phases = await blocksOf(seasonId).catch(() => null);
+  const over = phases ? groupsOverOf(phases.blocks, phases.phaseStarts) : [];
+  // A group in the couch's games' own colour, so every read draws it alike.
+  const colours = Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color]));
+  const own = onOneGroup(
     season.approved && cast.length && (decisions.length || !view)
       ? seasonFacts({ settings, cast, withTribes: season.tribesFrom == null || mark >= season.tribesFrom, decisions, seen: mark })
-      : (view ?? seasonFacts({ settings, cast: season.approved ? cast : [], withTribes: false, decisions: [], seen: 0 }));
+      : (view ?? seasonFacts({ settings, cast: season.approved ? cast : [], withTribes: false, decisions: [], seen: 0 })),
+    over
+  );
+  const facts = { ...own, tribes: own.tribes.map((t) => ({ ...t, color: colours[t.name.toLowerCase()] ?? t.color })) };
   return {
     facts,
+    over: groupsOverIn(facts, over),
     seen,
     mark,
     book,
-    colours: Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color])),
+    colours,
     pointsFrom: game && moments(game) ? game.name : null,
     positions: Object.fromEntries(cast.filter((c) => c.role).map((c) => [String(c.name).toLowerCase(), c.role as string])),
     about: Object.fromEntries(cast.map((c) => [String(c.name).toLowerCase(), { props: propsOf(c.props), bio: bioOf(c.bio) }])),
@@ -223,7 +239,7 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),
     // "as far as you've watched" only when there's more you haven't (results past your mark).
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
-    turns: await turningPoints(seasonId, f.facts, f.mark, f.book.blocks).catch(() => []),
+    turns: await turningPoints(seasonId, f.facts, f.mark, f.book.blocks, f.over).catch(() => []),
   };
 }
 
@@ -231,12 +247,14 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
  * The season's turning points up to your mark (SeasonStats.turns): each phase that has begun (its first episode, confirmed on the desk
  * or fixed by the rulebook; never the season's first phase), named as the rulebook names it, and each episode whose group changes took
  * effect (state.episodes[].groups: GroupLogic's moves), named by the show's word for a group. One a start episode (a phase wins: a merge
- * moves everyone at once), latest first.
+ * moves everyone at once), latest first. `over`: the phase that ended the groups, whose start the results themselves can say
+ * before the desk has confirmed it (one-group.ts).
  */
-async function turningPoints(seasonId: string, facts: LeagueState, mark: number, blocks: RulebookBlocks | undefined): Promise<{ label: string; from: number }[]> {
+async function turningPoints(seasonId: string, facts: LeagueState, mark: number, blocks: RulebookBlocks | undefined, over: { name: string; from: number } | null): Promise<{ label: string; from: number }[]> {
   const at = Number.isFinite(mark) ? mark : Infinity;
   const out = new Map<number, string>();
-  for (const p of phasesFrom(await seasonBlocks(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
+  if (over && over.from > 1) out.set(over.from, over.name);
+  for (const p of phasesFrom(await blocksOf(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
   const group = (blocks as { cast?: { groups?: { singular?: string } } } | undefined)?.cast?.groups?.singular;
   const word = group ? pluralWord(group) : "groups";
   for (const e of facts.episodes) if (e.number > 1 && e.number <= at && (e.groups ?? []).length && !out.has(e.number)) out.set(e.number, `${word.charAt(0).toUpperCase()}${word.slice(1)} changed`);

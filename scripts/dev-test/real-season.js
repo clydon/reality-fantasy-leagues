@@ -12,6 +12,7 @@
 //   chat    { ep: [[game (outlast|lineup|pool), who, message|reveal, text, offset from its airing]] }: the couch's lines about what
 //           the research says happened (a fixture's; an offset starting '-' is before the airing)
 //   drop    episodes whose write-up the accepted results contradict (shown as no recap, never rewritten)
+//   goesBy  { name: what the show calls them } where it isn't their first name (season_cast.goes_by; the research hasn't said)
 //   noHeadline  episodes whose headline the research disagrees with itself on (a vote's count): the write-up kept, the line not
 //
 //   const real = await require("./real-season").load({ show: "survivor", season: 51, source: "restore_finale", fill: ".ui-atlas/ti/s51-fill.json" });
@@ -64,7 +65,7 @@ async function load({ show = "survivor", season = 51, source = null, fill = null
       episodes,
       tribes,
       chat: extra.chat ?? {},
-      cast: castRows.map((c) => ({ name: c.name, photo: photos(c.name), tribe: c.tribe_name ? slug(c.tribe_name) : null, ...(out.get(c.name) ?? { out: null, method: null, place: null }) })),
+      cast: castRows.map((c) => ({ name: c.name, photo: photos(c.name), tribe: c.tribe_name ? slug(c.tribe_name) : null, goesBy: extra.goesBy?.[c.name] ?? null, ...(out.get(c.name) ?? { out: null, method: null, place: null }) })),
       events: [...decisions.filter((d) => d.kind === "event" && names.has(d.name) && d.type).map((d) => [d.ep, d.name, d.type]), ...(extra.events ?? [])],
       recaps: Array.from({ length: episodes }, (_, i) => {
         const n = i + 1;

@@ -10,6 +10,8 @@
 // with it preloaded (below), and tonight-lab-shots.js sets the browser's from the same file.
 //
 //   node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete [--source=restore_finale] [--fill=.ui-atlas/ti/s51-fill.json]
+//     [--merge=unrecorded]  the merge as Survivor 51's own records have it: confirmed on the desk, its moves never accepted, so the
+//                           season's results and every game still have everyone on their old tribe (lib/game/one-group.ts reads it)
 //   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
 //   node scripts/dev-test/tonight-lab-world.js down     (the couch gone, the clock back to now)
 //
@@ -71,6 +73,15 @@ const real = require("./real-season");
     await pool.query("DELETE FROM league_memberships WHERE user_id = $1", [uid.casey]);
     await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [w.couchId, uid.casey]);
     await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [uid.casey, w.seasonId, w.through]);
+    if (arg("merge") === "unrecorded") {
+      await pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND kind = 'group'", [w.seasonId]);
+      const { rows } = await pool.query("SELECT id, state FROM leagues WHERE slug LIKE 'zt-nd-%' AND jsonb_array_length(COALESCE(state->'castaways', '[]'::jsonb)) > 0");
+      for (const { id, state } of rows) {
+        for (const c of state.castaways) if (c.startTribeId !== undefined) (c.tribeId = c.startTribeId), delete c.startTribeId;
+        for (const e of state.episodes) (e.groups = []), (e.postMerge = false);
+        await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [id, JSON.stringify(state)]);
+      }
+    }
     let seasonId = w.seasonId;
     if (s.copy) {
       // The other show, as it happened, followed by the couch at its own marks (nobody plays it: everyone here only watches it).

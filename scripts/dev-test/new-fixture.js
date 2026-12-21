@@ -155,21 +155,38 @@ function realize(state) {
   return state;
 }
 
-/** A season's accepted results, as an admin's review leaves them (season_decisions), from a league's episodes. */
+/** A season's accepted results, as an admin's review leaves them (season_decisions), from a league's episodes: a night's exits in the
+ *  order they went (the season's order is the order it had them, so a shared vote's places are its league's), the merge's moves, and
+ *  whether an episode came after it. */
 function decisionsFrom(state) {
-  const name = new Map(state.castaways.map((c) => [c.id, c.name]));
+  const by = new Map(state.castaways.map((c) => [c.id, c]));
+  const name = (id) => by.get(id)?.name;
+  const tribe = new Map((state.tribes || []).map((t) => [t.id, t.name]));
+  const went = (e) => by.get(e.castawayId)?.placementOrder ?? 0;
   return state.episodes.flatMap((ep) => [
-    ...(ep.events || []).map((e) => [ep.number, "elimination", name.get(e.castawayId), e.method, ""]),
-    ...(ep.scoringEvents || []).map((e) => [ep.number, "event", name.get(e.castawayId), "", e.type]),
+    ...[...(ep.events || [])].sort((a, b) => went(a) - went(b)).map((e) => [ep.number, "elimination", name(e.castawayId), e.method, "", !!ep.postMerge]),
+    ...(ep.groups || []).map((g) => [ep.number, "group", name(g.castawayId), tribe.get(g.tribeId) ?? "", "", !!ep.postMerge]),
+    ...(ep.scoringEvents || []).map((e) => [ep.number, "event", name(e.castawayId), "", e.type, !!ep.postMerge]),
   ]);
 }
 
+/** Each game's people as the season's rows, as a game started on an approved cast has them (seasonCastId): what's stamped from the season
+ *  (a crew's job, what someone goes by, the merge) reaches them. Again after more games are made: anyone linked stays as they are. */
+async function linkCast(pool, seasonId) {
+  await pool.query(
+    `UPDATE leagues l SET state = jsonb_set(l.state, '{castaways}', (SELECT jsonb_agg(COALESCE((SELECT jsonb_strip_nulls(jsonb_build_object('seasonCastId', sc.id, 'goesBy', sc.goes_by)) FROM season_cast sc WHERE sc.season_id = $1 AND sc.name = c->>'name'), '{}'::jsonb) || c ORDER BY i)
+        FROM jsonb_array_elements(l.state->'castaways') WITH ORDINALITY x(c, i)))
+      WHERE l.slug LIKE 'zt-nd-%' AND l.state->'settings'->>'showId' = $2 AND jsonb_array_length(COALESCE(l.state->'castaways', '[]'::jsonb)) > 0`,
+    [seasonId, SHOW]
+  );
+}
+
 async function insertResults(pool, seasonId, rows) {
-  for (const [n, kind, who, method, eventType] of rows) {
+  for (const [n, kind, who, method, eventType, postMerge = false] of rows) {
     await pool.query(
-      `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, status, from_research, decided_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'accepted', true, now())`,
-      [seasonId, n, kind, who, method, eventType]
+      `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, post_merge, status, from_research, decided_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'accepted', true, now())`,
+      [seasonId, n, kind, who, method, eventType, postMerge]
     );
   }
 }
@@ -310,8 +327,8 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
   // lineup league's own, so both agree. Results by leagues (the column's default), so no league is synced from them.
   const lineupState = (await one(`SELECT state FROM leagues WHERE id = $1`, [leagues.lineup])).state;
   for (const [i, c] of castOf().entries()) {
-    await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)`, [
-      season, c.name, REAL ? c.tribe : TRIBES[i % 3][1], c.photo, i,
+    await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order, goes_by) VALUES ($1, $2, $3, $4, $5, $6)`, [
+      season, c.name, REAL ? c.tribe : TRIBES[i % 3][1], c.photo, i, REAL?.cast.find((x) => x.name === c.name)?.goesBy ?? null,
     ]);
   }
   await pool.query(`UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1`, [season]);
@@ -336,6 +353,7 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
     await pool.query(`INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, $3)`, [extraCouch, users[who], who === "alex" ? "owner" : "member"]);
   }
   await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 5)`, [users.casey, season]);
+  await linkCast(pool, season);
 
   await seedChat(pool, { couch, season, traitorsSeason, leagues, users });
 
@@ -502,7 +520,7 @@ async function oftenIdols(pool, seasonId) {
 }
 oftenIdols.undo = (pool, seasonId) => pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND 'zt-often' = ANY(sources)", [seasonId]);
 
-module.exports = { up, down, realSeason, sideGame, moreGames, shape, oftenIdols, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
+module.exports = { up, down, linkCast, realSeason, sideGame, moreGames, shape, oftenIdols, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("new-fixture runs against a local database only");

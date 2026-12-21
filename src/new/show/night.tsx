@@ -193,7 +193,7 @@ function couchNews(g: GameView, n: number): { who: TableRow[]; words: string } |
   if (home.length) return { who: home, words: home.length > 2 ? `${home.length} picks went home` : `${pair(home)}'s ${home.length === 1 ? "pick" : "picks"} went home` };
   const lost = others.filter((r) => (at(r)?.left ?? []).length > 0);
   if (lost.length === 1) {
-    const gone = (at(lost[0])?.left ?? []).map((id) => first(castName(faceIn(g, id), g)));
+    const gone = (at(lost[0])?.left ?? []).map((id) => castName(faceIn(g, id), g));
     return { who: lost, words: `${name(lost[0])} lost ${gone.length === 1 ? gone[0] : `${gone.length}`}` };
   }
   if (lost.length > 1) return { who: lost, words: `${lost.length} of the couch lost someone` };
@@ -272,7 +272,7 @@ function PickFace({ g, p, size, onOpen, motion, named }: { g: GameView; p: PickO
     <>
       {face}
       {p.points !== undefined && <small className={`type-num mt-1 block text-center leading-none ${size >= 32 ? "text-detail" : "text-badge"} ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</small>}
-      {named && p.points === undefined && <small className="mt-1 block max-w-16 truncate text-center text-[12px] leading-none text-muted-foreground">{first(castName(c, g))}</small>}
+      {named && p.points === undefined && <small className="mt-1 block max-w-16 truncate text-center text-[12px] leading-none text-muted-foreground">{castName(c, g)}</small>}
     </>
   );
   return onOpen ? (

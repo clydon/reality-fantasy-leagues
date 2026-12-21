@@ -122,6 +122,8 @@ export interface SeasonCastRef {
   name: string;
   tribeName?: string | null;
   photoUrl?: string | null;
+  /** What they go by (cast-name.js); null: their first name; absent: this reader doesn't say. */
+  goesBy?: string | null;
 }
 
 export interface SeasonCastLinkPlan {

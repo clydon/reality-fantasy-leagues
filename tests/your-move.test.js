@@ -131,14 +131,17 @@ test("The mid-season draft: someone of yours to replace is due; your claim isn't
   const due = yourMove(game(), ctx({ waivers: waivers() }));
   assert.equal(due.kind, "waivers");
   assert.equal(due.title, "Replace Carter");
-  assert.equal(due.line, "Claims close at Mon");
+  // A show says what to do and by when; waivers and claims are the Waivers page's words (PLAN-tonight-a2 part 4), and a sport's.
+  assert.equal(due.line, "Choose by at Mon");
   assert.equal(due.due, true);
-  assert.equal(due.action, "Claim");
+  assert.equal(due.action, "Choose");
+  const sport = yourMove(game(), ctx({ sport: "football/nfl", waivers: waivers() }));
+  assert.deepEqual([sport.line, sport.action], ["Claims close at Mon", "Claim"]);
   assert.deepEqual(due.out, ["c0"]);
   assert.deepEqual(due.go, { href: "/show/S/waivers?game=L1" });
   const claimed = yourMove(game(), ctx({ waivers: waivers({ spots: [{ dropId: "c0", addIds: ["c6"] }] }) }));
   assert.equal(claimed.title, "Eric for Carter");
-  assert.equal(claimed.line, "Runs at Mon · change until then");
+  assert.equal(claimed.line, "You find out at Mon · change it until then");
   assert.equal(claimed.due, false);
   const swaps = yourMove(game(), ctx({ waivers: waivers({ replace: [], period: { id: "p", episode: 6, window: true, swaps: 2, due: "Mon", until: null }, swapsLeft: 2 }) }));
   assert.equal(swaps.kind, "swaps");

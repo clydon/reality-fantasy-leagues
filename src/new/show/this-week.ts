@@ -1,8 +1,10 @@
+import { called as first } from "@/lib/game/cast-name.js";
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { raceStep } from "@/lib/sports/race";
 import { recordWords as recordInWords } from "@/lib/game/glance";
+import { playoffRun, runWords } from "@/lib/game/playoff-runs";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
 // situation"; the first view's requirements, step2-game-page-first-view.md): the one block that changes with the situation.
@@ -129,7 +131,6 @@ export function scoreWords(a: number, b: number | null): string {
   if (b === null) return fmt(a);
   return a < 0 || b < 0 ? `${fmt(a)} to ${fmt(b)}` : `${fmt(a)}–${fmt(b)}`;
 }
-const first = (name: string) => name.split(" ")[0];
 
 /** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
  *  a categories game's, so "21–15–0" beside "20–15–1", never "21–15": lane 6 part 13). */
@@ -267,8 +268,10 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const round = next?.round ?? null;
     const roundName = round === null ? null : po && round >= po.rounds ? FINAL : `Playoffs · round ${round}`;
     const label = [roundName, next ? `${epName(W, next.episode, "tag")}` : nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, roundName ? null : when].filter(Boolean).join(" · ");
-    // Out of the playoffs once they're seeded (said as such, never OUT): the final's two still shown, small.
+    // Out of the playoffs once they're seeded (how far they went, in the ladder's words, never OUT): the final's two still shown, small.
     if (seeded && !me.record?.alive && !next) {
+      const run = playoffRun(po, me.side?.id ?? me.playerId);
+      const went = run && run.how !== "in" ? runWords(run) : "Out of the playoffs";
       const place = me.rank.startsWith("T") ? `tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
       const bracket = po?.bracket.at(-1) ?? null;
       const fin = bracket?.games[0] ?? null;
@@ -289,7 +292,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
         them: null,
         stand: null,
         ...(c.sport ? { big: `${place[0].toUpperCase()}${place.slice(1)} · ${you.record}` } : {}),
-        state: c.sport ? (won && won[0] ? `${first(won[0].name)} won the title` : bracket ? `The top two play for the title in ${epName(W, bracket.episode, "tag")}` : "The top two play for the title") : `Out of the playoffs · ${place} · ${recordInWords(me.record)}`,
+        state: c.sport ? (won && won[0] ? `${first(won[0].name)} won the title` : bracket ? `The top two play for the title in ${epName(W, bracket.episode, "tag")}` : "The top two play for the title") : `${went} · ${place} · ${recordInWords(me.record)}`,
         tone: "out",
         score: null,
         mine: null,

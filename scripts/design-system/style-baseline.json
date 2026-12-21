@@ -95,7 +95,7 @@
   },
   "src/new/couch/gallery-bold/menu.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 10
+      "count": 9
     }
   },
   "src/new/couch/gallery-bold/own-moments.tsx": {
@@ -143,7 +143,7 @@
   },
   "src/new/couch/start-game.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 6
     }
   },
   "src/new/couch/watch-plans.tsx": {
@@ -607,9 +607,6 @@
     }
   },
   "src/new/show/board.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 7
-    },
     "design-system/waited-write": {
       "count": 1
     }
@@ -804,7 +801,7 @@
       "count": 7
     },
     "design-system/waited-write": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/notify-sheet.tsx": {

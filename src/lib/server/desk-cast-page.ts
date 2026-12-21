@@ -93,10 +93,11 @@ interface Ours {
   locked: boolean;
   props: CastProps;
   bio: CastBio | null;
+  goesBy: string | null;
 }
 
 const castOf = async (id: string): Promise<Ours[]> =>
-  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [id])).rows.map((c) => ({
+  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at, props, bio, goes_by FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [id])).rows.map((c) => ({
     id: c.id,
     name: c.name,
     group: c.tribe_name,
@@ -104,6 +105,7 @@ const castOf = async (id: string): Promise<Ours[]> =>
     locked: !!c.locked_at,
     props: propsOf(c.props),
     bio: bioOf(c.bio),
+    goesBy: c.goes_by,
   }));
 
 interface AnswerRow {
@@ -400,6 +402,7 @@ async function readAnswer(s: SeasonRow, answer: string): Promise<TheirCastaway[]
     photo: c.photoUrl?.trim() || null,
     ...(Object.keys(c.props ?? {}).length ? { props: c.props } : {}),
     ...(c.bio ? { bio: c.bio } : {}),
+    ...(c.goesBy ? { goesBy: c.goesBy } : {}),
   }));
 }
 
@@ -541,6 +544,7 @@ export async function sendCast(
       ...plan.rename.map((x) => ({ face: face(x.id), icon: null, label: x.from, change: `Renamed ${first(x.to)}` })),
       ...plan.regroup.map((x) => ({ face: face(x.id), icon: null, label: first(x.name), change: `Starts on ${x.to}` })),
       ...plan.rephoto.map((x) => ({ face: { name: x.name, photo: publicMediaSrc(x.to) }, icon: null, label: first(x.name), change: "This season's photo" })),
+      ...(plan.recall ?? []).map((x) => ({ face: face(x.id), icon: null, label: x.name, change: `Goes by ${x.to}` })),
       ...(plan.reprops.length + plan.rebio.length > 4
         ? [{ face: null, icon: "user" as const, label: detailsLabel(plan.reprops.length, plan.rebio.length), change: "Shown on their sheets" }]
         : [
@@ -567,6 +571,7 @@ export async function sendCast(
     plan.rephoto.length && plural(plan.rephoto.length, "photo"),
     plan.reprops.length && `${plan.reprops.length} ${plan.reprops.length === 1 ? "person's details" : "people's details"}`,
     plan.rebio.length && plural(plan.rebio.length, "bio"),
+    plan.recall && plural(plan.recall.length, "name they go by", "names they go by"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -606,11 +611,15 @@ export async function sendCast(
         const { rowCount } = await c.query("UPDATE season_cast SET bio = $3::jsonb WHERE id = $1 AND season_id = $2 AND bio IS NOT DISTINCT FROM $4::jsonb", [x.id, id, JSON.stringify(x.to), x.from ? JSON.stringify(x.from) : null]);
         if (rowCount) await log(x.id, "bio", x.from ? JSON.stringify(x.from) : null, JSON.stringify(x.to));
       }
+      for (const x of plan.recall ?? []) {
+        const { rowCount } = await c.query("UPDATE season_cast SET goes_by = $3 WHERE id = $1 AND season_id = $2 AND goes_by IS NOT DISTINCT FROM $4", [x.id, id, x.to, x.from]);
+        if (rowCount) await log(x.id, "goesBy", x.from, x.to);
+      }
       for (const x of plan.add) {
         const { rows } = await c.query(
-          `INSERT INTO season_cast (season_id, name, tribe_name, photo_url, props, bio, sort_order)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, (SELECT COALESCE(max(sort_order), -1) + 1 FROM season_cast WHERE season_id = $1)) RETURNING id`,
-          [id, x.name, x.group, x.photo || found.get(x.name) || null, JSON.stringify(x.props ?? {}), x.bio ? JSON.stringify(x.bio) : null]
+          `INSERT INTO season_cast (season_id, name, tribe_name, photo_url, props, bio, goes_by, sort_order)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, (SELECT COALESCE(max(sort_order), -1) + 1 FROM season_cast WHERE season_id = $1)) RETURNING id`,
+          [id, x.name, x.group, x.photo || found.get(x.name) || null, JSON.stringify(x.props ?? {}), x.bio ? JSON.stringify(x.bio) : null, x.goesBy ?? null]
         );
         added.push(rows[0].id);
         await log(rows[0].id, "added", null, x.name);
@@ -629,7 +638,7 @@ export async function sendCast(
       entityId: id,
       action: "cast",
       text,
-      undo: { type: "castSend", seasonId: id, answerId: r.pending?.id ?? null, renamed: plan.rename, regrouped: plan.regroup, rephotoed: plan.rephoto, reprops: plan.reprops, rebio: plan.rebio, added, approved: !!s.cast_approved_at },
+      undo: { type: "castSend", seasonId: id, answerId: r.pending?.id ?? null, renamed: plan.rename, regrouped: plan.regroup, rephotoed: plan.rephoto, reprops: plan.reprops, rebio: plan.rebio, recalled: plan.recall ?? [], added, approved: !!s.cast_approved_at },
       userId: user.id,
     });
   });
@@ -639,16 +648,18 @@ export async function sendCast(
 
 /**
  * The catch-up's cast (catch-up.ts, docs/PLAN-cast-properties.md 6c): from the answer waiting, only what fills in what we lack,
- * written as the review's default picks write it (people's details we have none of, bios where there's none), so nothing a game
- * scores moves. The answer stays unsent: a new spelling, a starting group, a changed value or someone new still waits in the
- * review. Nothing goes to the games (details are read per request). How many people it filled in.
+ * written as the review's default picks write it (people's details we have none of, bios where there's none, what someone goes by where
+ * nobody has said), so nothing a game scores moves. The answer stays unsent: a new spelling, a starting group, a changed value or
+ * someone new still waits in the review. Only what they go by goes to the games (details are read per request). How many people it
+ * filled in.
  */
 export async function fillCastDetails(id: string): Promise<number> {
   const r = await reviewOf(id);
   if (!r.pending) return 0;
   const plan = castPlan(r.changes);
   const rebio = plan.rebio.filter((x) => !x.from);
-  if (!plan.reprops.length && !rebio.length) return 0;
+  const recall = (plan.recall ?? []).filter((x) => !x.from);
+  if (!plan.reprops.length && !rebio.length && !recall.length) return 0;
   const people = new Set<string>();
   await tx(async (c) => {
     const log = (castId: string, field: string, b: string | null, a: string | null) =>
@@ -667,10 +678,18 @@ export async function fillCastDetails(id: string): Promise<number> {
         await log(x.id, "bio", null, JSON.stringify(x.to));
       }
     }
-    const rest = r.changes.length > plan.reprops.length + rebio.length ? "; the rest of our bot's answer waits in Who's in it" : "";
+    for (const x of recall) {
+      const { rowCount } = await c.query("UPDATE season_cast SET goes_by = $3 WHERE id = $1 AND season_id = $2 AND goes_by IS NULL", [x.id, id, x.to]);
+      if (rowCount) {
+        people.add(x.id);
+        await log(x.id, "goesBy", null, x.to);
+      }
+    }
+    const rest = r.changes.length > plan.reprops.length + rebio.length + recall.length ? "; the rest of our bot's answer waits in Who's in it" : "";
     const text = `The catch-up filled in ${people.size === 1 ? "1 person's details" : `${people.size} people's details`}${rest}`;
     await logDesk(c, { entity: "season", entityId: id, action: "cast", text, userId: null });
   });
+  if (recall.length) await toGames(id);
   return people.size;
 }
 
@@ -698,6 +717,7 @@ export async function restoreCastSend(u: Record<string, unknown>, changeId: stri
   const rephotoed = (u.rephotoed ?? []) as { id: string; name: string; from: string | null; to: string }[];
   const reprops = (u.reprops ?? []) as { id: string; from: CastProps; to: CastProps }[];
   const rebio = (u.rebio ?? []) as { id: string; from: CastBio | null; to: CastBio }[];
+  const recalled = (u.recalled ?? []) as { id: string; from: string | null; to: string }[];
   const approved = !!u.approved;
   const added = (u.added ?? []) as string[];
   // Before its first send nobody in it was in a game: all of them go back out of the games (the cast it had stays, staged).
@@ -727,6 +747,7 @@ export async function restoreCastSend(u: Record<string, unknown>, changeId: stri
     // Properties and bios back to what they were, unless the desk set others since.
     for (const x of reprops) await c.query("UPDATE season_cast SET props = $3::jsonb WHERE id = $1 AND season_id = $2 AND props = $4::jsonb", [x.id, id, JSON.stringify(x.from), JSON.stringify(x.to)]);
     for (const x of rebio) await c.query("UPDATE season_cast SET bio = $3::jsonb WHERE id = $1 AND season_id = $2 AND bio = $4::jsonb", [x.id, id, x.from ? JSON.stringify(x.from) : null, JSON.stringify(x.to)]);
+    for (const x of recalled) await c.query("UPDATE season_cast SET goes_by = $3 WHERE id = $1 AND season_id = $2 AND goes_by = $4", [x.id, id, x.from, x.to]);
     if (added.length) await c.query("DELETE FROM season_cast WHERE id = ANY($1::uuid[]) AND season_id = $2", [added, id]);
     if (u.answerId) await c.query("UPDATE season_cast_answers SET sent_at = NULL, sent_by = NULL WHERE id = $1", [u.answerId]);
     await c.query(

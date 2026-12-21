@@ -31,6 +31,8 @@ export interface SeasonCastRow {
   name: string;
   tribeName: string | null;
   photoUrl: string | null;
+  /** What they go by, where it isn't their first name (goes_by, 0489: cast-name.js). */
+  goesBy?: string | null;
 }
 
 export interface CastApplyResult {
@@ -109,7 +111,7 @@ export async function renameInSeasonDecisions(db: Pool | PoolClient, seasonId: s
 /** The season's staged/approved cast, in the order an admin arranged it. */
 export async function seasonCastRows(seasonId: string): Promise<SeasonCastRow[]> {
   const { rows } = await pool.query(
-    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl"
+    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy"
        FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC`,
     [seasonId]
   );
@@ -175,7 +177,7 @@ export async function approvedCastFor(
 ): Promise<{ cast: SeasonCastRow[]; tribesFromEpisode: number | null } | null> {
   if (!showSlug || seasonNumber == null) return null;
   const { rows } = await client.query(
-    `SELECT sc.id, sc.name, sc.tribe_name AS "tribeName", sc.photo_url AS "photoUrl",
+    `SELECT sc.id, sc.name, sc.tribe_name AS "tribeName", sc.photo_url AS "photoUrl", sc.goes_by AS "goesBy",
             ss.tribes_from_episode AS "tribesFromEpisode"
        FROM season_cast sc
        JOIN show_seasons ss ON ss.id = sc.season_id

@@ -3,6 +3,7 @@ import { categoriesOf, type CategoriesView } from "../sports/categories-view";
 import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
+import { seatDone, type SeatDone } from "./seat-done.js";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
@@ -15,6 +16,8 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { calledOf } from "./cast-name.js";
+import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
@@ -31,6 +34,8 @@ import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type
 export interface CastFace {
   id: string;
   name: string;
+  /** What they go by where it isn't their first name ("Kilby": cast-name.js); a show's cast only. */
+  goesBy?: string;
   photo: string | null;
   /** Their group now, as far as you've seen. */
   tribe: { name: string; colour: string } | null;
@@ -384,6 +389,9 @@ export interface GameView extends GameRefIn {
   draftShut?: { at: string; mine: number; of: number; made: number } | null;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
+  /** Your seat can't score any more, as far as you've seen (seat-done.js): the page asks it for nothing and says how its season went.
+   *  Absent while it can, and on a read kept from before it. */
+  done?: SeatDone;
   /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
    *  the user 2026-12-09): not over yet (no champion), who leads, and who still has which episodes to play. Null otherwise. */
   waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
@@ -657,6 +665,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     last,
     early: earlyOf(view),
     over,
+    ...((d) => (d ? { done: d } : {}))(seat ? seatDone(view, me) : null),
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),
@@ -1156,7 +1165,10 @@ export function castOf(view: LeagueState): CastFace[] {
     return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
   };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
-  const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
+  // Their groups as they're shown: one group once the merge's phase has begun, whatever was recorded (one-group.ts).
+  const shown = shownGroups(view);
+  const tribes = new Map((shown.tribes || []).map((t) => [t.id, t]));
+  const groupIn = new Map(shown.castaways.map((c) => [c.id, c.tribeId]));
   // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
   // points, "6 points" each on W5's board).
   const moments = pieces.hasActiveRoster || pieces.hasBestBall;
@@ -1168,13 +1180,15 @@ export function castOf(view: LeagueState): CastFace[] {
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
   return view.castaways.map((c: Castaway) => {
-    const tribe = tribes.get(c.tribeId);
+    const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
     const p = props?.[c.id];
     const role = (p && ((mainKey && p[mainKey]) || p.position)) || null;
     return {
       id: c.id,
       name: c.name,
+      // A crew's job isn't a sport's position: their short name stays the first (moves.ts nameForms reads a role as an athlete's).
+      ...(c.goesBy ? { goesBy: c.goesBy } : role && !p?.position ? { goesBy: calledOf(c) } : {}),
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),

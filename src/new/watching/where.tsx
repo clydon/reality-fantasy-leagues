@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Face } from "../show/parts";
@@ -168,7 +169,7 @@ export function EpisodeLedger({
               )}
               <span className="min-w-0 flex-1">
                 <b className={`block truncate text-row font-semibold ${isSeen ? "" : "text-muted-foreground"}`}>
-                  {title ?? (out.length ? `${out.map((c) => c.name.split(" ")[0]).join(" and ")} out` : (dayOf(e?.airAt) ?? nameOf(s, n)))}
+                  {title ?? (out.length ? `${out.map((c) => calledOf(c)).join(" and ")} out` : (dayOf(e?.airAt) ?? nameOf(s, n)))}
                 </b>
                 <small className="block text-detail text-muted-foreground">
                   {[title || out.length ? dayOf(e?.airAt) : null, waiting ? "Results in · hidden" : isSeen ? "Seen" : "Aired · not seen yet"].filter(Boolean).join(" · ")}

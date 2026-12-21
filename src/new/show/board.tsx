@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
-import { firstName, glanceOf, num, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { firstName, glanceOf, num, playsOf, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceLead, glanceLife, leadOf, matchOf, ordinal, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf } from "@/lib/game/pool-words";
@@ -17,7 +17,7 @@ import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { PlaceChip } from "../ui/place-chip";
 import { CardNight } from "./bingo";
-import { cardMoves, finishFact, lineMarks, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
+import { benchWords, cardMoves, finishFact, lineMarks, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
 import { EpisodeGames } from "./game-week";
 import { NightPlays } from "./league-page";
@@ -27,7 +27,7 @@ import { openEditor } from "./moves-list";
 import { runSteps, startRun } from "./moves-run-store";
 import { useOnce } from "./night-once";
 import { TeamSheet } from "./pace-plate";
-import { Face } from "./parts";
+import { Face, moveButton } from "./parts";
 import { PersonTile } from "./people-look";
 import { SheetNight } from "./questions";
 import { bestLineup, slotsOf } from "./season-story";
@@ -177,10 +177,6 @@ function Couch({ gl, g, counted, watcher }: { gl: GlanceM; g: GameView; counted:
   );
 }
 
-/** A move's way in: due, the ink on the raised fill (the strip above has the tab's one yellow: BACKLOG 623's four yellow dots); set or
- *  optional, the words alone. */
-const way = (due: boolean) => `nd-press relative inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-[3px] text-row font-bold ${due ? "bg-secondary px-4" : "-mr-2 px-2 text-muted-foreground"}`;
-
 /** One of your moves on the card: what it is, until when, its way in. */
 function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM; m: CardMove }) {
   const nav = useNav();
@@ -232,7 +228,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
           aria-disabled={busy || undefined}
           aria-label={`${m.action}: ${g.name}, ${m.title}`}
           onClick={go}
-          className={way(m.due)}
+          className={moveButton(m.due)}
         >
           {busy ? "Starting…" : m.action}
         </button>
@@ -403,6 +399,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
 function NightOpen({ show, g, gl, whole, wholeGl, n, over, has, watcher, openDoor }: { show: ShowData; g: GameView; gl: GlanceM; whole: GameView; wholeGl: GlanceM; n: number; over: boolean; has: boolean; watcher: boolean; openDoor: Opener }) {
   const set = !watcher && !over && g.progress && g.progress.episode > n && g.progress.of > 1 ? g.progress : null;
   const champs = over ? championsOf(whole, wholeGl).list : [];
+  const bench = watcher || over || !has ? null : benchWords(playsOf(gl, g, n).find((r) => r.person.you), (id) => castName(g.cast.find((c) => c.id === id), g));
   const who = wholeGl.you ?? champs[0] ?? null;
   return (
     <div data-board-night className="border-t border-border pb-3 pt-3 motion-safe:animate-[nd-fade-in_.2s_ease-out_both]">
@@ -428,6 +425,7 @@ function NightOpen({ show, g, gl, whole, wholeGl, n, over, has, watcher, openDoo
             <>
               <h3 className="mb-1 mt-4 type-label text-muted-foreground">{epName(show.words, n, "long")}</h3>
               <NightPlays show={show} wg={g} gl={gl} ep={n} compact drill={{ open: (d) => openDoor({ ...d, game: g.leagueId }) }} />
+              {bench && <p className="mt-2 text-detail text-muted-foreground">{bench}</p>}
             </>
           )}
         </>
@@ -456,7 +454,7 @@ function BringBack({ g, seasonId, couchId }: { g: GameView; seasonId: string; co
       });
     });
   return (
-    <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={way(false)}>
+    <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={moveButton(false)}>
       {state === "idle" ? "Bring it back" : "Bringing it back…"}
     </button>
   );

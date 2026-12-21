@@ -129,7 +129,7 @@ export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
   const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
   const asks = asksWords(state);
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : "points", ...(asks ? { asks } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : StateLogic.piecesOf(state).hasCalls ? "calls" : "points", ...(asks ? { asks } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
 /** A turn-based draft on now: whose turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in

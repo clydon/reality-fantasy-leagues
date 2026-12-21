@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
@@ -23,8 +24,7 @@ import { tableOf } from "@/lib/game/game-view";
 import { revealIn } from "@/lib/game/episode-view";
 import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
-import { endNotice, finaleNotice, joinedNotice, leadWords, matchOf, placeWords } from "@/lib/game/modules";
-import { leadOfState } from "./hub-standing";
+import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -289,50 +289,118 @@ async function gamesOnSeason(userId: string, seasonId: string): Promise<number> 
   return rows[0]?.n ?? 1;
 }
 
-/** A game ranked by what's kept outside its state (Weekly Calls, Bingo, a game of questions: tableOf's `right`, the hub's answer and
- *  call reads): its table from the state alone ties everyone at 0, so the end and finale notices would say "tied for 1st" to all
- *  (release 1's review). Those games say nothing until the notices read the hub's standing (hub-standing.ts standingAt). */
-const rankedOutside = (state: LeagueState) => {
-  const p = StateLogic.piecesOf(state);
-  return !!(p.hasQuestions || p.hasCalls || p.hasBingo);
-};
+/** How much a team game's night is about you (episode-view.ts teamNightWords' head): what you won or lost and who of yours went home, over a
+ *  place that moved, over one that only held; being put out of the game over all of them. */
+const nightWeight = (head: string): Row["weight"] => (/^you(?:'re| were| missed) /i.test(head) ? 4 : / went home$|\byou (beat|lost|won)\b/i.test(head) ? 3 : /\bstill (tied )?\d|^no points/i.test(head) ? 1 : 2);
+
+/** A reveal's rows for one person (lane 7 part 12: one can write fourteen, and the bell lists the newest first), written from the least
+ *  about them to the most, so a game they won is on top and a place that only held at the foot. A game is one row
+ *  a reveal: its night and its finale next together (onEve). One that can't be made costs only itself. */
+export async function notifyReveal(userId: string, leagueIds: string[], seen: number): Promise<void> {
+  const made: Row[] = [];
+  const row = (make: typeof gameEndRow, id: string) =>
+    make(userId, id, seen).catch((err) => {
+      console.error(`[reveal] ${make.name} for ${id}:`, err);
+      return null;
+    });
+  for (const id of leagueIds) {
+    const [end, finale, night] = [await row(gameEndRow, id), await row(finaleRow, id), await row(gameNightRow, id)];
+    made.push(...[end, finale ? onEve(finale, night) : night].filter((r): r is Row => !!r));
+  }
+  made.sort((a, b) => a.weight - b.weight || (b.place ?? 0) - (a.place ?? 0));
+  for (const r of made) await sendRow(userId, r, false).catch((err) => console.error("[reveal] bell row:", err));
+  // A game played as each of you watches ends for everyone with its last seat (stillToPlay): whoever got there first hears now.
+  for (const id of leagueIds) await tellTheOthers(userId, id, seen).catch((err) => console.error("[reveal] the others' end:", err));
+}
+
+/** The night before a game's finale as one row (lane 7 part 12's check: Bank Night took two): the night's news, then the finale next and
+ *  where you stand ("Bank Night: +48" / "Finale next · 2nd · 775 behind Alex"); a night whose place only held is the finale's line. */
+function onEve(finale: Row, night: Row | null): Row {
+  if (!night || night.weight === 1) return finale;
+  const stand = finale.message.body.replace(/^The /, "the ").replace(/ · bank [\d,]+/, "");
+  const body = /^(Final|Points at the finale)\b/.test(stand) ? stand : `Finale next · ${stand}`;
+  return { ...finale, weight: night.weight, message: { ...finale.message, title: night.message.title, body } };
+}
+
+/** Whether a game's end can still move after one person has seen it: a game at your own pace, a late joiner catching up, or Bingo (a card
+ *  is ticked as you watch, and a square needs two of you to say it happened), while anyone with a seat hasn't reached its last episode.
+ *  Told then, the first to finish would keep a winner that changed (lane 7 part 12: "By 9 lines", then 8 once Riley had watched). */
+async function stillToPlay(state: LeagueState, leagueId: string, end: number): Promise<boolean> {
+  if (!playedAsYouWatch(state)) return false;
+  const { rows } = await pool.query<{ user_id: string; player_id: string }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND player_id IS NOT NULL", [leagueId]);
+  const playing = new Set((state.players ?? []).filter((p) => !p.automated && !p.disabled && !p.ghost && p.active !== false).map((p) => p.id));
+  const { seasonId } = await leagueSeason(leagueId);
+  for (const r of rows) if (playing.has(r.player_id) && (await markOf(r.user_id, seasonId, leagueId)) < end) return true;
+  return false;
+}
+const playedAsYouWatch = (state: LeagueState) => StateLogic.GhostLogic.ownPace(state) || StateLogic.GhostLogic.anyCatchingUp(state) || StateLogic.piecesOf(state).hasBingo;
+
+/** The end of a game played as each of you watches, to everyone else in it who has seen it, once the last of you has (each once: the
+ *  row's key). They're not in the app, so it's a push too. */
+async function tellTheOthers(userId: string, leagueId: string, seen: number): Promise<void> {
+  const { rows } = await pool.query<{ state: LeagueState | null }>("SELECT state FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId]);
+  if (!rows[0]?.state || !playedAsYouWatch(StateLogic.migrateLeagueState(structuredClone(rows[0].state)))) return;
+  if (!(await gameEndRow(userId, leagueId, seen))) return;
+  const { rows: others } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND user_id <> $2", [leagueId, userId]);
+  const { seasonId } = await leagueSeason(leagueId);
+  for (const o of others) await notifyGameEnded(o.user_id, leagueId, await markOf(o.user_id, seasonId, leagueId), true);
+}
+
+/** One row of the bell, made before it's written. */
+interface Row {
+  type: "episodeResults" | "finalScores";
+  /** How much it's about you: 4 a game you won or are out of, 3 what else you won or lost, 2 news, 1 a place that held. */
+  weight: 1 | 2 | 3 | 4;
+  /** Where you finished, so a run of endings reads best first. */
+  place?: number;
+  message: Omit<PushMessage, "url"> & { url?: string };
+}
+const sendRow = (userId: string, r: Row, push: boolean) => sendPush(pool, [userId], r.type, r.message as Parameters<typeof sendPush>[3], { seasonId: r.message.seasonId, push });
 
 /**
- * A game's end, said once to one person after they've seen it (the game-type plan's end card at G: "You won Lineup League", "Lineup
- * League: Riley won · you were 2nd"): at their reveal of its last episode (markRevealed: the bell only, they're in the app), or at the
- * results for someone who sees them straight away (`push`). Nothing before: a finale's "You won" would say who won the show.
+ * A game's end, said once to one person after they've seen it: at their reveal of its last episode (the bell only, they're in the app:
+ * notifyReveal), or at the results for someone who sees them straight away (`push`). Nothing before: a finale's "You won" would say who
+ * won the show.
  */
 export async function notifyGameEnded(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+  const r = await gameEndRow(userId, leagueId, seen);
+  if (r) await sendRow(userId, r, push);
+}
+
+/** Its row (lane 7 part 12, l7-p12-end-shape.md A5): "Jordan won Lineup League" / "By 8 points · you were 3rd", from the standing Home
+ *  reads (couch-hub.ts gameWordsAt), so a game of questions, Weekly Calls, Bingo and a game in stages are told as the rest are. */
+async function gameEndRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
     "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1 AND l.deleted_at IS NULL",
     [leagueId, userId]
   );
   const r = rows[0];
-  if (!r?.player_id || !r.state) return;
+  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return null;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
-  if (rankedOutside(state)) return;
-  const end = StateLogic.lastEpisode(state) ?? (StateLogic.seasonEnded(state) ? StateLogic.SpoilerLogic.latestWithResults(state) : null);
-  if (!StateLogic.gameOver(state) || end == null || end > seen) return;
-  const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
-  const me = table.find((x) => x.you) ?? null;
   // A stage of a game in stages (lane 7 part 1): its end is a night of a game still going, never a trophy or "final results"
   // ("Cut & Redraft: Jordan won the Guillotine" / "You were 4th · New draft from Ep 5"); the game's own end says how it ended.
   const stageOf = (state.settings as { stageOf?: string }).stageOf;
   if (stageOf) {
+    const end = StateLogic.lastEpisode(state) ?? (StateLogic.seasonEnded(state) ? StateLogic.SpoilerLogic.latestWithResults(state) : null);
+    if (!StateLogic.gameOver(state) || end == null || end > seen) return null;
+    const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
+    const me = table.find((x) => x.you) ?? null;
     const { rows: fam } = await pool.query<{ id: string; name: string; state: LeagueState; stage_of: string | null }>(
       "SELECT id, name, state, stage_of FROM leagues WHERE (id = $1 OR stage_of = $1) AND deleted_at IS NULL",
       [stageOf]
     );
     const parent = fam.find((x) => x.id === stageOf);
-    if (!parent?.state) return;
+    if (!parent?.state) return null;
     const whole = StateLogic.migrateLeagueState(structuredClone(parent.state));
-    if (StateLogic.gameOver(whole) && (StateLogic.lastEpisode(whole) ?? end) <= end) return;
+    if (StateLogic.gameOver(whole) && (StateLogic.lastEpisode(whole) ?? end) <= end) return null;
     const own = (name: string) => name.split(" · ").slice(1).join(" · ") || name;
     const next = fam
       .filter((x) => x.stage_of === stageOf && x.id !== leagueId && x.state)
       .map((x) => ({ name: own(x.name), from: StateLogic.startEpisode(StateLogic.migrateLeagueState(structuredClone(x.state))) as number | null }))
       .filter((x) => x.from != null && x.from > end)
       .sort((a, b) => a.from! - b.from!)[0];
+    // Seen past where the next stage starts (someone catching up, several episodes at once): the game has moved on, so its end is no news.
+    if (next && next.from! <= seen) return null;
     const winners = table.filter((x) => x.place === 1);
     const youWon = !!me && me.place === 1;
     const others = winners.filter((x) => !x.you).map((x) => x.name.split(" ")[0]);
@@ -342,28 +410,27 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
     const tail = next ? `${next.name} starts Ep ${next.from}` : "The game goes on";
     const body = youWon ? tail : me ? `You were ${placeWords(me.place, table.some((x) => x !== me && x.place === me.place)).toLowerCase()} · ${tail}` : tail;
     const ls = await leagueSeason(leagueId);
-    await sendPush(
-      pool,
-      [userId],
-      "episodeResults",
-      { title: `${parent.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${stageOf}` : "/home", tag: `stage-${leagueId}`, key: `stage:${leagueId}`, seasonId: ls.seasonId },
-      { seasonId: ls.seasonId, push }
-    );
-    return;
+    return {
+      type: "episodeResults",
+      weight: youWon ? 3 : 2,
+      message: { title: `${parent.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${stageOf}` : "/home", tag: `stage-${leagueId}`, key: `stage:${leagueId}`, seasonId: ls.seasonId },
+    };
   }
-  const words = endNotice(
-    r.name,
-    table.filter((x) => x.place === 1).map((x) => (x.you ? "You" : x.name)),
-    me ? { place: me.place, tied: table.some((x) => x !== me && x.place === me.place), won: me.place === 1 } : null
-  );
+  // Most games say they're over themselves; one of questions, calls or bingo, or in stages, only its standing does.
+  const pieces = StateLogic.piecesOf(state);
+  if (!pieces.hasQuestions && !pieces.hasCalls && !pieces.hasBingo && !StateLogic.StageLogic.on(state) && !StateLogic.gameOver(state)) return null;
+  const { gameWordsAt } = await import("./couch-hub");
+  const w = await gameWordsAt(userId, leagueId, seen);
+  if (!w?.end || (await stillToPlay(state, leagueId, w.standing.through))) return null;
+  const words = endNotice(r.name, w.end);
   const ls = await leagueSeason(leagueId);
-  await sendPush(
-    pool,
-    [userId],
-    "finalScores",
-    { title: words.title, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
-    { seasonId: ls.seasonId, push }
-  );
+  return {
+    type: "finalScores",
+    // Yours: a win or a tie for one, your team's, the couch's either way.
+    weight: w.end.coop ? 3 : w.end.you?.won ? 4 : 2,
+    place: w.end.you?.place,
+    message: { title: words.title, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `end-${leagueId}`, key: `end:${leagueId}`, seasonId: ls.seasonId },
+  };
 }
 
 /**
@@ -372,6 +439,12 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
  * who sees them straight away (`push`). Nobody is told they're out of it (out of the playoffs, out of a pool): no news to act on.
  */
 export async function notifyFinaleNext(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+  const r = await finaleRow(userId, leagueId, seen);
+  if (r) await sendRow(userId, r, push);
+}
+
+/** Its row, where you stand from the standing Home reads (gameWordsAt), every kind of game's (lane 7 part 12). */
+async function finaleRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null; episodes: number | null }>(
     `SELECT l.state, l.name, m.player_id, ss.episode_count AS episodes
        FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 ${LEAGUE_SEASON_JOIN}
@@ -379,37 +452,27 @@ export async function notifyFinaleNext(userId: string, leagueId: string, seen: n
     [leagueId, userId]
   );
   const r = rows[0];
-  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
+  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string; stageOf?: string } | undefined)?.archivedAt) return null;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
-  if (rankedOutside(state)) return;
+  // A stage's last night is its game's to say.
+  if ((state.settings as { stageOf?: string }).stageOf) return null;
   const last = StateLogic.endEpisode(state) ?? (Number.isInteger(r.episodes) ? r.episodes : null);
-  if (last == null || seen !== last - 1 || StateLogic.gameOver(state)) return;
-  const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
-  if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
-  const table = tableOf(view, r.player_id, () => null);
-  const me = table.find((x) => x.you);
-  if (!me || me.outAt != null || me.lives === 0) return;
-  const lead = leadOfState(state);
-  const match = StateLogic.MatchupLogic.on(view)
-    ? matchOf(StateLogic.MatchupLogic.view(view, r.player_id), r.player_id, (id) => table.find((x) => x.playerId === id)?.name ?? null)
-    : null;
-  if (match?.out) return;
-  const words = leadWords({
-    lead: lead.module,
-    seats: table.map((x) => ({ name: x.name, place: x.place, value: x.record ? x.record.wins + x.record.ties / 2 : x.total, you: x.you, out: x.outAt != null || x.lives === 0, lives: x.lives ?? null, record: x.record ?? null })),
-    raceTo: lead.raceTo,
-    match,
-    unit: lead.unit,
-  });
+  if (last == null || seen !== last - 1 || StateLogic.gameOver(state)) return null;
+  const pieces = StateLogic.piecesOf(state);
+  // Its night's results are in (Weekly Calls and Bingo keep none of their own).
+  if (!pieces.hasCalls && !pieces.hasBingo && !StateLogic.StageLogic.on(state) && StateLogic.SpoilerLogic.latestWithResults(StateLogic.GhostLogic.viewFor(state, r.player_id, seen)) < seen) return null;
+  const { gameWordsAt } = await import("./couch-hub");
+  const w = await gameWordsAt(userId, leagueId, seen);
+  if (!w || w.end || w.out || w.glance.life !== "final") return null;
   const ls = await leagueSeason(leagueId);
-  const n = finaleNotice(r.name, words.line);
-  await sendPush(
-    pool,
-    [userId],
-    "finalScores",
-    { title: n.title, body: n.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `finale-${leagueId}`, key: `finale:${leagueId}`, seasonId: ls.seasonId },
-    { seasonId: ls.seasonId, push }
-  );
+  // Nobody has a place before anyone has scored (Long Game, every call waiting on the finale): the row's own words then.
+  const n = finaleNotice(r.name, w.glance.chip ? w.lead : (w.glance.fact ?? w.lead));
+  return {
+    // A night of a game still going: the eye, as its nights have. The trophy says a game is over, and nothing else (lane 7 part 1).
+    type: "episodeResults",
+    weight: 2,
+    message: { title: n.title, body: n.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `finale-${leagueId}`, key: `finale:${leagueId}`, seasonId: ls.seasonId },
+  };
 }
 
 /**
@@ -419,95 +482,74 @@ export async function notifyFinaleNext(userId: string, leagueId: string, seen: n
  * 3 of 4 right", "Sure Thing: Carter, your 1st", "Bank Night: +170" / "Bank 1,217", "Long Game: Jenna, your winner, is out". Nothing on
  * a night with nothing of yours, or the game's last night (its end notice says it).
  */
-export async function notifyGameNight(userId: string, leagueId: string, seen: number, push: boolean): Promise<void> {
+async function gameNightRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
     "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1",
     [leagueId, userId]
   );
   const r = rows[0];
-  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return;
+  if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return null;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
   const pieces = StateLogic.piecesOf(state);
   // A game of questions (lane 5, C38): its sheet as you've now seen it, through the same read as its page. (A draft's or a pool's own
   // questions beside its team or picks aren't its night.)
   if (pieces.hasQuestions && !pieces.hasCoop && !pieces.hasRoster && !pieces.hasActiveRoster && !pieces.hasWeeklyPicks) {
-    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return;
+    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return null;
     const ls = await leagueSeason(leagueId);
-    if (!ls.seasonId) return;
+    if (!ls.seasonId) return null;
     const { gameQuestions, sheetNightWords } = await import("./answers");
     const d = await gameQuestions({ id: userId } as Parameters<typeof gameQuestions>[0], ls.seasonId, leagueId, seen).catch(() => null);
-    if (!d) return;
+    if (!d) return null;
     const epOf = new Map((state.episodes ?? []).map((e) => [e.id, e.number]));
     const outAt = new Map(state.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
     const words = sheetNightWords(d, seen, outAt);
-    if (!words) return;
-    await sendPush(
-      pool,
-      [userId],
-      "episodeResults",
-      { title: `${r.name}: ${words.head}`, body: words.body, next: `/show/${ls.seasonId}/game/${leagueId}`, tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
-      { seasonId: ls.seasonId, push }
-    );
-    return;
+    if (!words) return null;
+    return { type: "episodeResults", weight: 2, message: { title: `${r.name}: ${words.head}`, body: words.body, next: `/show/${ls.seasonId}/game/${leagueId}`, tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
   }
   // Co-op (lane 4, A27): the couch's night, the same for everyone ("Together: the couch kept its lives" / "Saved by Riley and Sam";
   // "the couch lost a life" / "1 left"); a night with nothing to answer for, nothing; the game's last night, its end notice.
   if (pieces.hasCoop) {
-    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return;
+    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return null;
     const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
-    if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+    if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return null;
     const answers = (
       await pool.query<{ player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [leagueId])
     ).rows.map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
     const c = StateLogic.AnswerLogic.walk(view, answers, StateLogic.AnswerLogic.facts(view))?.coop;
     const night = c?.nights?.find((x) => x.episode === seen);
-    if (!c || !night || !night.answers.length) return;
+    if (!c || !night || !night.answers.length) return null;
     const first = (id: string) => (id === r.player_id ? "you" : ((view.players ?? []).find((p) => p.id === id)?.name ?? "someone").split(" ")[0]);
     const right = night.answers.filter((a) => a.right).map((a) => first(a.seat));
     const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
     const [head, body] = night.saved ? ["the couch kept its lives", `Saved by ${and(right)}`] : ["the couch lost a life", `${c.lives} ${c.lives === 1 ? "life" : "lives"} left`];
     const ls = await leagueSeason(leagueId);
-    await sendPush(
-      pool,
-      [userId],
-      "episodeResults",
-      { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
-      { seasonId: ls.seasonId, push }
-    );
-    return;
+    return { type: "episodeResults", weight: night.saved ? 2 : 3, message: { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
   }
   // A team game (lane 7 part 1, l7-p1-bell-intent.md): a lineup, best ball, a whole team (Outlast, Salary cap, Out of a hat, Secret
   // Traitors), head to head, Knockouts, in the reveal slide's own words (episode-view.ts teamNightWords): "Lineup League: up to 2nd" /
   // "+21 points · 1 point behind Jordan". A game in stages isn't told by the night yet (its slide is the overall's; a stage's end is
   // notifyGameEnded's); its last night is its end notice's.
   if ((pieces.hasRoster || pieces.hasActiveRoster) && !pieces.hasWeeklyPicks && !StateLogic.StageLogic.on(state) && !(state.settings as { stageOf?: string }).stageOf) {
-    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return;
+    if (!StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return null;
     const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
-    if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+    if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return null;
     const ref = { leagueId, name: r.name, gameType: "", gameName: r.name, yourRole: null, solo: null };
     const part = revealIn(ref, state, r.player_id, seen, () => null);
-    if (!part) return;
+    if (!part) return null;
     // The night as the reveal's slide says it (episode-view.ts nightOf: who went home, the cut, the bench's pass, the game's unit).
     const words = part.night;
-    if (!words) return;
+    if (!words) return null;
     const ls = await leagueSeason(leagueId);
-    await sendPush(
-      pool,
-      [userId],
-      "episodeResults",
-      { title: `${r.name}: ${words.head}`, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
-      { seasonId: ls.seasonId, push }
-    );
-    return;
+    return { type: "episodeResults", weight: nightWeight(words.head), message: { title: `${r.name}: ${words.head}`, body: words.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
   }
-  if (!pieces.hasWeeklyPicks || StateLogic.PickEmLogic.byMoments(state) || !StateLogic.inPlay(state, seen)) return;
-  if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen) return;
+  if (!pieces.hasWeeklyPicks || StateLogic.PickEmLogic.byMoments(state) || !StateLogic.inPlay(state, seen)) return null;
+  if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen) return null;
   const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
-  if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return;
+  if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return null;
   const me = tableOf(view, r.player_id, () => null).find((x) => x.you);
   const k = me?.picks.find((x) => x.episode === seen);
-  if (!me || !k || !k.castawayId || k.correct === null) return;
-  const who = (view.castaways ?? []).find((c) => c.id === k.castawayId)?.name?.split(" ")[0] ?? "Your pick";
+  if (!me || !k || !k.castawayId || k.correct === null) return null;
+  const who = calledOf((view.castaways ?? []).find((c) => c.id === k.castawayId)) || "Your pick";
   const lives = (n: number) => `${n} ${n === 1 ? "life" : "lives"}`;
   let head: string, body: string;
   if (me.lives != null) {
@@ -525,13 +567,7 @@ export async function notifyGameNight(userId: string, leagueId: string, seen: nu
     [head, body] = k.correct ? [`${who} stayed`, `${run} in a row`] : [`${who} went home`, "your run starts again"];
   }
   const ls = await leagueSeason(leagueId);
-  await sendPush(
-    pool,
-    [userId],
-    "episodeResults",
-    { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId },
-    { seasonId: ls.seasonId, push }
-  );
+  return { type: "episodeResults", weight: me.lives != null ? (k.lifeLost || k.forgiven || typeof k.boughtBack === "number" ? 3 : 2) : k.correct ? 2 : 3, message: { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
 }
 
 // ---------- waivers ----------

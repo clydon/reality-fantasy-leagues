@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
-import { airTime, calm, justAired, ticks } from "../clock";
+import { airTime, calm, clockFor, justAired, ticks } from "../clock";
 import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useAiredEpisodes, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { leaveToDesk, ReadOnlyPanel, useReadOnly, type ReadOnlyGame } from "../read-only";
 import { READ_ONLY_SAYS } from "@/lib/read-only";
@@ -98,6 +98,8 @@ export function useShow(seasonId: string) {
   const couch = readOnly ? readOnlyCouch(readOnly, space.data) : yourCouch;
   const cached = readOnly ? undefined : home.data?.shows.find((s) => s.seasonId === seasonId);
   const header: SeasonHeader | undefined = space.data ?? cached;
+  // Its times as people say them ("Wed 8 PM"), a sport's with their minutes (clock.ts).
+  if (header) clockFor(header.show.kind === "sport");
   // Until the space comes back, the home's games for this show as the space picks them (show-space.ts games()): this
   // couch's and your own solo ones, not your games on another couch, so the count and your moves don't change once it's in.
   const games: GameRef[] = space.data?.games ?? cached?.games.filter((g) => (couchId ? g.couchId === couchId || (!!g.solo && !!g.yourRole) : !!g.yourRole)) ?? [];
@@ -383,6 +385,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         tabs={tabs}
         current={tab}
         badges={ro ? {} : { tonight: show.movesDue + (show.episodes?.reveal ? 1 : 0), chat: tab === "chat" ? 0 : (badge.data?.unread ?? 0) }}
+        sport={show.header?.show.kind === "sport"}
         labels={show.header ? { episodes: show.words.episodesTab, cast: show.words.peopleTab } : null}
       />
       {/* Read-only (src/new/read-only.tsx): only what's for looking, How it works and the stats page. */}

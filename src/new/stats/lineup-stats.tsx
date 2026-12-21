@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
 import { useSeasonStats } from "../data";
 import { PersonSheet } from "./show-pick";
@@ -45,7 +46,7 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
     return {
       id: c.id,
       name: c.name,
-      short: c.name.split(" ")[0],
+      short: calledOf(c),
       photo: c.photo,
       tag: c.tribe ? { label: c.tribe.name, colour: c.tribe.colour } : null,
       sub: c.role ?? null,

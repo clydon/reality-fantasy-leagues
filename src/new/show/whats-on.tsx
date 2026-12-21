@@ -8,7 +8,7 @@ import { airTime, lockTime } from "../clock";
 import { useCouchGames, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
-import { Block } from "./parts";
+import { Block, moveButton } from "./parts";
 import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool-words";
 import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
@@ -580,9 +580,17 @@ export function QuickRow({ show, g, move, length }: { show: ShowData; g: GameVie
     <LaunchRow
       data={{ "data-night-row": g.leagueId, "data-night-in": mineIn ? "yes" : "no" }}
       name={quickName(g.name)}
+      kind={!!length}
       length={length}
       href={paths.gamePage(seasonId, g.leagueId)}
       second={
+        // On a show's list of cards (`length`): the state whole on its own line, then who's in ("Answered · change bef…" never).
+        length ? (
+          <span className="flex min-w-0 flex-col gap-2">
+            <small className="text-detail text-muted-foreground">{state}</small>
+            <People faces={seats.map((r) => ({ id: r.userId ?? r.playerId, name: r.you ? "You" : r.name, bot: r.bot }))} you={g.you ? { id: g.you.userId ?? g.you.playerId, in: mineIn } : null} />
+          </span>
+        ) : (
         <>
           <People faces={seats.map((r) => ({ id: r.userId ?? r.playerId, name: r.you ? "You" : r.name, bot: r.bot }))} you={g.you ? { id: g.you.userId ?? g.you.playerId, in: mineIn } : null} />
           <small className="min-w-0 truncate text-detail text-muted-foreground">
@@ -590,13 +598,18 @@ export function QuickRow({ show, g, move, length }: { show: ShowData; g: GameVie
             <b className="font-semibold text-foreground">You&apos;re in</b> · {state}
           </small>
         </>
+        )
       }
       right={
-        action && go ? (
+        action && go ? (length ? (
+          <button type="button" data-night-move={g.leagueId} aria-label={`${action}: ${quickName(g.name)}`} onClick={go} className={moveButton(dueIn(g, new Map(move ? [[g.leagueId, move]] : [])))}>
+            {action}
+          </button>
+        ) : (
           <Btn tone="optional" className="h-10 flex-none px-4" data-night-move={g.leagueId} onClick={go}>
             {action}
           </Btn>
-        ) : null
+        )) : null
       }
     />
   );
