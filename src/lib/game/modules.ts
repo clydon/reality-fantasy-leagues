@@ -259,15 +259,17 @@ export function weeksRevealWords(t: { rows: { playerId: string; name: string; yo
 }
 
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
- *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Null before any game's played. */
+ *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Picks right (lane 6 part 52, the
+ *  Head-to-head pick'em) say the count, never a margin read as points: "You beat Sam · 6 right to 4". Null before any game's played. */
 export function matchLastWords(m: MatchIn | null | undefined): string | null {
   const l = m?.last;
   if (!l || !l.result) return null;
   const who = l.vs ? first(l.vs) : "the middle";
   // The margin bare, as Matchup's ink says it ("Riley won by 2").
   const by = n1(l.by);
-  const margin = l.by === 0 ? "on the tiebreak" : `by ${by}`;
-  const words = l.result === "win" ? `You beat ${who} ${margin}` : l.result === "loss" ? `You lost to ${who} ${margin}` : l.vs ? `You and ${who} tied` : "You tied the middle";
+  const count = m?.right && l.points != null && l.theirs != null ? `${n1(l.points)} right to ${n1(l.theirs)}` : null;
+  const margin = count ? `· ${count}` : l.by === 0 ? "on the tiebreak" : `by ${by}`;
+  const words = l.result === "win" ? `You beat ${who} ${margin}` : l.result === "loss" ? `You lost to ${who} ${margin}` : l.vs ? `You and ${who} tied${count ? ` · ${count}` : ""}` : "You tied the middle";
   return l.round ? `${l.round} · ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;
 }
 
@@ -447,7 +449,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // In the playoffs the round and whom say it (reaching it says you won); out of them, news first.
       if (m.round && !m.out) return { line, chip: chipPlace(you), watcher, fact: line };
       const l = m.last;
-      const by = (n: number) => (n === 0 ? "on the tiebreak" : `by ${n1(n)}`);
+      // Picks right (lane 6 part 52): the count, one grammar with the page and the bell ("You beat Sam · 6 right to 4"), never "by 2"
+      // read as points; past the row's room the news alone (the line says whom you play next).
+      const by = (n: number) => (m.right && l?.points != null && l.theirs != null ? (l.result === "loss" ? `· ${n1(l.theirs)} right to ${n1(l.points)}` : `· ${n1(l.points)} right to ${n1(l.theirs)}`) : n === 0 ? "on the tiebreak" : `by ${n1(n)}`);
       const news = l?.result && l.vs ? (l.result === "win" ? `You beat ${first(l.vs)} ${by(l.by)}` : l.result === "loss" ? `${first(l.vs)} won ${by(l.by)}` : `You and ${first(l.vs)} tied`) : null;
       const after = m.out ? "out of the playoffs" : tail;
       const both = [news, after].filter(Boolean).join(" · ");

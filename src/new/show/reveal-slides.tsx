@@ -39,8 +39,9 @@ function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) 
 /** The table's place as the reveal says it: "1st", "2nd", a tie the same place twice (never "T2"). */
 const placeOf = (rank: string, place: number) => ordinal(place || Number(rank.replace(/^T/, "")) || 0);
 
-/** How the night moved you, in words: "Up to 2nd", "Still 1st", "Down to 3rd" (a tie said: "Still tied 2nd"). */
-function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: string } | null {
+/** How the night moved you, in words: "Up to 2nd", "Still 1st", "Down to 3rd" (a tie said: "Still tied 2nd"). Head to head's first week
+ *  decided (`fresh`: nobody had a place before it, lane 6 part 52) says the place alone ("2nd"; it said "Down to 2nd" from everyone's 0-0). */
+function changeOf(t: NonNullable<RevealSlide["table"]>, fresh = false): { words: string; fact: string } | null {
   const me = t.rows.find((x) => x.you);
   const seats = t.rows.map((x) => ({ name: x.name, place: x.after.place, value: x.after.total, you: x.you }));
   if (!me) {
@@ -49,7 +50,7 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
   }
   const tied = t.rows.some((x) => x !== me && x.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
-  const words = me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
+  const words = fresh ? placeWords(me.after.place, tied) : me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
   return { words, fact: leadWords({ lead: "points-race", seats }).fact };
 }
 
@@ -62,7 +63,9 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
   const tail = episode ?? `Episode ${n}`;
   const name = s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game";
   const g = s.game;
-  const change = s.table ? changeOf(s.table) : null;
+  // Head to head before any week was decided: no place to move from (part 51's rule: no place before then).
+  const fresh = !!s.match && !!s.table && s.table.rows.every((r) => r.before.place === s.table!.rows[0].before.place);
+  const change = s.table ? changeOf(s.table, fresh) : null;
   // A pool's pick or a team's night says it in the game's own words; a lineup's, by the table.
   const own = g && (g.streak || g.faces?.length) ? g : null;
   const lost = !!own?.faces?.some((f) => f.fate === "out" && !g?.streak) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0 && !g.saved);

@@ -398,6 +398,14 @@ test("head to head on a week's picks: the picks before, the race once a pick set
   assert.equal(sportGlance(week(games, picks, { match: match({ you: 0, them: 1 }, rec) })).line, "Down 1 to Sam");
   // Begun, none settled: whom you're playing.
   assert.equal(sportGlance(week([G("c", { live: true }), G("d")], [["c", "ca"]], { match: match(null) })).line, "Playing Sam · under way");
+  // Between weeks (lane 6 part 52): last week's finals aren't this week under way. The glance reads the next week's own games: "2nd ·
+  // Sam next" (it said "Playing Sam · under way"), and the last week's news by its count, never "by 2" read as points.
+  const last = { result: "win", vs: "Riley", by: 2, episode: 12, round: null, points: 6, theirs: 4 };
+  const between = { match: { next: "Sam", round: null, out: false, bye: null, last, right: true }, live: null, result: "win", seats: rec, episode: 13, games: ["c", "d"] };
+  const done = sportGlance(week([G("a", { final: true }), G("b", { final: true }), G("c"), G("d")], [["a", "aa", "right"], ["b", "bh", "wrong"]], { match: between }));
+  assert.deepEqual([done.chip, done.line, done.fact], ["2nd", "2nd · Sam next", "You beat Riley · 6 right to 4 · Sam next"]);
+  // Without the week's games (an older read), as before.
+  assert.equal(sportGlance(week([G("a", { final: true }), G("c")], [["a", "aa", "right"]], { match: { ...between, games: undefined } })).line, "Playing Sam · under way");
   // A begun game held here: only how many wait.
   assert.equal(sportGlance(week(games, picks, { match: match({ you: 1, them: 1 }), held: (e) => e === "b" })).line, "1 result hidden");
   // No week decided and no race read (the watch along's view): "–", never a place; whom you play.

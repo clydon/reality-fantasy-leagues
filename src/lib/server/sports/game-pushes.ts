@@ -99,8 +99,9 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     const to = StateLogic.endEpisode(state);
     const asks = keepsAnswers(state) && !!StateLogic.piecesOf(state).hasQuestions;
     // A season-long game by place (head to head, roto: lane 6 part 15) is told its latest week; a season-long game of picks' weeks
-    // are its season page's.
-    if (!asks && (to == null || to !== from)) {
+    // are its season page's, but head to head on picks (lane 6 part 52, the Head-to-head pick'em) is told its week as a lineup's is:
+    // "Week 12 · You beat Sam" over "6 right to 4" (it was told nothing).
+    if ((!asks || StateLogic.MatchupLogic.on(state)) && (to == null || to !== from)) {
       const w = await tellWeek({ r, state, from, to, now, db, send });
       games += w.games;
       told += w.told;

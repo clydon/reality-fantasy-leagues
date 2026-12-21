@@ -1780,7 +1780,16 @@ class MatchupLogic {
         }
       }
     }
-    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null, schedule };
+    // Lane 6 part 52: head to head on picks each worth a point (the Head-to-head pick'em), whose week's points are its picks right, so
+    // its words say "6 right to 4" and "1–0 · 6 right", never points. A view only: the scoring is the walk's.
+    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null, schedule, ...(MatchupLogic.byRight(state) ? { right: true } : {}) };
+  }
+  // Lane 6 part 52: whether head to head's points are picks right: a game of questions alone (no bank, no lineup), every question one point.
+  static byRight(state){
+    const g = gameOf(state);
+    if(!Spec.questionsGame(g) || Spec.bankOf(g)) return false;
+    const qs = AnswerLogic.questions(state);
+    return qs.length > 0 && qs.every(q => !!q && q.points === 1);
   }
   // On every write (db.ts withLeagueLock): keeps when each seat joined the schedule (state.matchupSeats: the first time, everyone
   // there from their own start; after that, a seat new to it, or caught up, from the first episode still to play, never one

@@ -168,7 +168,7 @@ export interface WeekPushIn {
   name: string;
   over: boolean;
   /** Head to head by points: your week (whom, each side's points, how it went). */
-  h2h?: { against: string | null; median: boolean; round: number | null; final?: boolean; result: "win" | "loss" | "tie" | null; points: number | null; theirs: number | null } | null;
+  h2h?: { against: string | null; median: boolean; round: number | null; final?: boolean; result: "win" | "loss" | "tie" | null; points: number | null; theirs: number | null; right?: boolean } | null;
   /** Head to head by categories: your week's count, of how many. */
   cats?: { against: string | null; median: boolean; won: number; lost: number; n: number } | null;
   /** Head to head by points (lane 6 part 47): your next matchup as your seat stands after it (match-words.ts matchOf): the playoffs'
@@ -221,7 +221,8 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
   if (x.h2h) {
     const h = x.h2h;
     if (!h.result || h.points == null) return null;
-    const score = h.theirs != null ? `${pts(h.points)} to ${pts(h.theirs)}` : `${pts(h.points)} points`;
+    // Picks right (lane 6 part 52, the Head-to-head pick'em): the count, "6 right to 4", never "6 to 4" read as points.
+    const score = h.right ? (h.theirs != null ? `${pts(h.points)} right to ${pts(h.theirs)}` : `${pts(h.points)} right`) : h.theirs != null ? `${pts(h.points)} to ${pts(h.theirs)}` : `${pts(h.points)} points`;
     // The playoffs, as the page names them (lane 6 part 16: Week 17's "playoffs · you're 1st" where the page said "The championship ·
     // You won it"): the championship's result is the title, a round's number in the body, and never the place (a seed, not a result).
     const them = h.against?.split(" ")[0] ?? null;

@@ -492,7 +492,7 @@ function Beats({
         ...(hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
               ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} league={league} episode={episodeName} /> })),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
@@ -503,7 +503,7 @@ function Beats({
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // Each other game a beat of its own, in its own measure (never one list of everything else).
               ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
@@ -1132,7 +1132,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
 
 /** Round 3: the night's games in one beat (docs/design-round/round3-short-games-spec.md): what the night came to first, then a row each,
  *  its winners' faces and the result in words, your place at the right (teal when you came first), rising in one after another. */
-function NightBeat({ r }: { r: SeasonReveal }) {
+function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const nights = r.nights ?? [];
   const firsts = nights.filter((a) => !!a.you && a.you.place === 1 && !a.level && !a.nobody);
   const outright = firsts.filter((a) => a.winners.length === 1).length;
@@ -1146,7 +1146,8 @@ function NightBeat({ r }: { r: SeasonReveal }) {
         : "Nobody won outright";
   return (
     <div data-reveal-nights>
-      <Kicker>{`Episode ${r.episode}'s games`}</Kicker>
+      {/* A sport's own word for its week (lane 6 part 52: "Episode 12's games" on a football week). */}
+      <Kicker>{`${episode ?? `Episode ${r.episode}`}'s games`}</Kicker>
       <b className="type-caption block text-[30px] leading-[.95]">{sum}</b>
       <div className="mt-4 flex flex-col">
         {nights.slice(0, 5).map((a, i) => {

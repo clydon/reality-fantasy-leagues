@@ -130,6 +130,11 @@ export function scoreWords(a: number, b: number | null): string {
   if (b === null) return fmt(a);
   return a < 0 || b < 0 ? `${fmt(a)} to ${fmt(b)}` : `${fmt(a)}–${fmt(b)}`;
 }
+/** Head to head's week as its points are counted: picks right (lane 6 part 52, MatchupView.right: the Head-to-head pick'em) say the
+ *  count, "6 right to 4" ("6–4" read as a final score); any other, scoreWords. */
+export function matchScore(a: number, b: number | null, right = false): string {
+  return right ? (b === null ? `${fmt(a)} right` : `${fmt(a)} right to ${fmt(b)}`) : scoreWords(a, b);
+}
 const first = (name: string) => name.split(" ")[0];
 
 /** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
@@ -312,7 +317,9 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     // Both lineups as they stand (`open`: before the lock, the game showing starters once set), or as they locked.
     const both = c.locked && next && c.locked.episode === next.episode ? c.locked : null;
     const lock = both && !both.open ? both : null;
-    const theirsBefore = both?.open ? both.theirs : next?.opponent ? "hidden" : null;
+    // A game with no lineup (lane 6 part 52, the Head-to-head pick'em: picks, no starters) has no places to hold: two dashed boxes
+    // under the opponent read as a lineup still to come.
+    const theirsBefore = both?.open ? both.theirs : next?.opponent && g.lineup ? "hidden" : null;
     const mine = lock ? lock.mine : g.lineup && g.lineup.episode === next?.episode ? g.lineup.starters : null;
     let state: string;
     let tone: WeekTone;
@@ -445,11 +452,11 @@ function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>[
   // played the week yet can still change that lineup, so it's a lead, not a result, and never the win's colour.
   if (opp?.toPlay?.includes(l.episode)) {
     const lead = l.result === "win" ? `Ahead of ${who}` : l.result === "loss" ? `Behind ${who}` : `Level with ${who}`;
-    return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${scoreWords(l.points ?? 0, l.against)}`, result: "quiet", open: who };
+    return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: "quiet", open: who };
   }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
   // A categories game's plate says the verdict alone: the categories card under it opens on the same week and says how many ("You
   // took 8 of 9 against Cy" over its strip), so the plate's "8 of 9 categories" said it twice (lane 6 part 12's check, P1).
   if (g.categories) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb}`, result: l.result };
-  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${scoreWords(l.points ?? 0, l.against)}`, result: l.result };
+  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: l.result };
 }

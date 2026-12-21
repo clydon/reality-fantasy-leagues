@@ -64,6 +64,10 @@ export interface GlanceMatch {
   live: { you: number; them: number } | null;
   result: "win" | "loss" | "tie" | null;
   seats: { name: string; place: number; you: boolean; record: { wins: number; losses: number; ties: number } | null }[];
+  /** Lane 6 part 52: the next matchup's week, and its games once the read knows them (results.ts resultFrom), so a season's weeks
+   *  played before it never read as this week under way. */
+  episode?: number | null;
+  games?: string[];
 }
 
 /** A head to head season's glance in the head-to-head module's words (modules.ts leadWords, the shows' grammar): live "Ann · up 1.9"
@@ -128,8 +132,12 @@ function pickMatchWords(x: SportGlanceIn, m: GlanceMatch): SportGlance | null {
   const w = weekWords(x);
   const who = m.match?.next?.split(" ")[0] ?? null;
   if (!w || !who || m.match?.out) return w;
-  const begun = x.games.some((g) => g.final || g.live);
-  if (begun && x.games.some((g) => (g.final || g.live) && x.held(g.id))) return w;
+  // This week's games alone (lane 6 part 52: between weeks, last week's finals read "Playing Jordan · under way").
+  const week = m.games ? x.games.filter((g) => m.games!.includes(g.id)) : x.games;
+  const begun = week.some((g) => g.final || g.live);
+  if (begun && week.some((g) => (g.final || g.live) && x.held(g.id))) return w;
+  // Between weeks, once a week is decided: the season's matchup words ("2nd · Jordan next"); the next week's picks are the row's move.
+  if (!begun && m.seats.some((s) => s.record && s.record.wins + s.record.losses + s.record.ties > 0)) return { shape: "week", ...matchLead(m) };
   if (!begun) {
     const line = `${w.line} · against ${who}`;
     return { ...w, line, fact: line, watcher: line };
@@ -151,6 +159,7 @@ export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">
     match,
     live: lv ? { you: lv.you, them: lv.them ?? 0 } : null,
     result: g.matchups?.last?.result ?? null,
+    episode: g.matchups?.next?.episode ?? null,
     seats: table.map((r) => ({ name: r.name, place: r.place, you: !!r.you, record: r.record ? { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } : null })),
   };
 }

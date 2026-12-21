@@ -116,6 +116,8 @@ export interface WeekGame {
   result: "win" | "loss" | "tie" | null;
   points: number | null;
   theirs: number | null;
+  /** Lane 6 part 52: the points are picks right (MatchupView.right: the Head-to-head pick'em), said "6 right to 4". */
+  right?: boolean;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -355,6 +357,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
           result: last.result,
           points: last.points,
           theirs: last.against,
+          ...(g.matchups?.right ? { right: true } : {}),
         };
   // ...and as your seat stands (lane 6 part 47): next, the round, your week as it's played, everyone's record.
   const match = h2h !== undefined ? matchNow(g, table) : undefined;
@@ -409,7 +412,8 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     ...(p.bracket ? { bracket: p.bracket } : {}),
     ...(p.bank ? { bank: p.bank } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
-    ...(p.match ? { match: p.match } : {}),
+    // The next matchup's week's games (lane 6 part 52), so the glance reads this week alone.
+    ...(p.match ? { match: p.match.episode != null && events.byEp.has(p.match.episode) ? { ...p.match, games: events.byEp.get(p.match.episode)! } : p.match } : {}),
     ...(p.week ? { week: p.week } : {}),
   };
 }

@@ -1262,6 +1262,7 @@ declare const StateLogic: {
     run(state: LeagueState): MatchupWalk | null;
     apply(state: LeagueState, rows: ScoreRow[]): ScoreRow[];
     view(state: LeagueState, playerId: string): MatchupView | null;
+    byRight(state: LeagueState): boolean;
     settle(state: LeagueState): boolean;
     settleSeats(state: LeagueState): boolean;
     settlePlayoffs(state: LeagueState): boolean;
@@ -1698,6 +1699,8 @@ export interface MatchupView {
   /** Lane 2: the seat's regular season week by week (its opponent, a bye or the median; once played, both sides' points and the
    *  result), as far as this copy has it. */
   schedule: { episode: number; opponent: string | null; stand: "median" | "bye" | null; played: boolean; points: number | null; against: number | null; result: "win" | "loss" | "tie" | null }[];
+  /** Lane 6 part 52: its points are picks right (a game of questions alone, a point each: the Head-to-head pick'em), said "6 right to 4". */
+  right?: boolean;
 }
 
 /** A11 part 5: a team of players as it stands (TeamLogic.standings): its points (summed or the mean, episode by episode, of its

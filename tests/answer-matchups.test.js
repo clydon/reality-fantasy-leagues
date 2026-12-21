@@ -177,6 +177,33 @@ test("matchups on the answers' points: each episode's what the answers settled t
   assert.deepEqual(gameView(ref, s, "ann", null, () => null, { right, move: null }).matchups.record, { wins: 0, losses: 0, ties: 0, for: 0, against: 0 });
 });
 
+test("picks each worth a point are counted, never points (lane 6 part 52: the Head-to-head pick'em said 'You beat Sam by 2')", () => {
+  const s = league(h2h([BOOT]));
+  results(s, 1, [0]);
+  // Episode 1: C0 goes home. ann and bo right, cy and di wrong: ann beats di 1 to 0, bo beats cy.
+  const { v } = walked(s, said(s, "boot", 1, { ann: 0, bo: 0, cy: 1, di: 1 }));
+  assert.equal(M.byRight(v), true);
+  const view = M.view(v, "ann");
+  assert.equal(view.right, true);
+  const M2 = jiti("../src/lib/game/modules.ts");
+  const nm = (id) => id;
+  const m = M2.matchOf(view, "ann", nm);
+  assert.equal(m.right, true);
+  assert.equal(M2.matchLastWords(m), "You beat di · 1 right to 0");
+  // A week's bell (game-push.ts weekResultPush): the count, never "1 to 0" read as points.
+  const { weekResultPush } = jiti("../src/lib/sports/game-push.ts");
+  const said1 = weekResultPush({ week: "Week 1", name: "Head-to-head pick'em", over: false, place: 1, tied: true, standing: null, h2h: { against: "di", median: false, round: null, result: "win", points: 6, theirs: 4, right: true } }).result;
+  assert.deepEqual(said1, { title: "Week 1 · You beat di", body: "Head-to-head pick'em · 6 right to 4 · you're tied 1st" });
+  // The rules say it the same way.
+  const D = require("../src/lib/game/game-spec/index.js");
+  assert.ok(D.describeSpec(h2h([BOOT]), { ...CTX }).rules.join(" ").includes("more picks right that"));
+  // A question worth more than a point (or two questions of different worth) is points, as before.
+  const two = league(h2h([BOOT, IMMUNE]));
+  assert.equal(M.byRight(two), false);
+  assert.ok(!D.describeSpec(h2h([BOOT, IMMUNE]), { ...CTX }).rules.join(" ").includes("picks right"));
+  assert.equal(M2.matchLastWords({ ...m, right: false }), "You beat di by 1");
+});
+
 test("an episode's points are what settled by then: a question over two episodes in the one it ends, one about the game at the finale", () => {
   const s = league(h2h([BOOT, GONE, WINNER]), PLAYERS, 6);
   // Episode 1: C0 goes (bo called it). ann's "gone in the next two" (C1) and the winners (ann C5, di C4) wait.

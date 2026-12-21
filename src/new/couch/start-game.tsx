@@ -680,7 +680,9 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     <span className="line-clamp-2">{r.line}</span>
                   )}
                 </>,
-                r.one && !r.due && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
+                // The place beside a due move too, as a show's row keeps it (lane 6 part 52: the Head-to-head pick'em's "Make your 2 picks" with
+                // no "2nd" between weeks); a game with no place yet has no chip.
+                r.one && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
                 () => open(r.first),
                 leagueOf(r.first) ? (
                   <SportRowMarks league={leagueOf(r.first)!} leagueIds={r.all ?? [r.first.leagueId]} fallback={<ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />} />
