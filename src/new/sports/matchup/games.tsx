@@ -12,6 +12,7 @@ import { openMakeGame } from "../make-open";
 import { TeamMark } from "../parts";
 import { openSports } from "../sheets";
 import { gameName } from "./hero";
+import { surname } from "@/lib/sports/matchup-game";
 import { usePickWriters, type Moment } from "./model";
 
 // The games it's part of (docs/design-round/matchup-spec.md, a shared part): a row a couch game this game counts in, the whole list,
@@ -85,6 +86,12 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                   <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
                 </>
+              ) : x.named?.mine.length ? (
+                <span>Your picks: {x.named.mine.map((m) => surname(m.name)).join(", ")}</span>
+              ) : x.kind === "other" ? (
+                // Squares, a draft, an over/under: no side to show here, and never "No pick yet" for a game you're in (the NBA live
+                // test: four games alex had played all said it). Its page has the rest.
+                <span>You&rsquo;re in</span>
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}
