@@ -127,7 +127,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; name?: string | null }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; name?: string | null; number?: string | null }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -301,11 +301,12 @@ function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance
   const n = ps.length;
   const picks = `${n} picks`;
   const count = { picks: n, right: null };
-  if (!g || !(g.final || g.live)) return { ...same(`Your picks: ${ps.map((p) => (p.name ? surname(p.name) : "?")).join(", ")}`), chip: picks, count };
+  const said = (p: SportGlanceIn["picks"][number]) => (p.name ? athleteWords(p.name, p.number) : "?");
+  if (!g || !(g.final || g.live)) return { ...same(`Your picks: ${ps.map(said).join(", ")}`), chip: picks, count };
   if (x.held(g.id)) return { ...same(`${picks} · game score hidden`), chip: picks, count };
   if (ps.some((p) => p.outcome === "waiting")) return { ...same(`${picks} · ${g.final ? "settling" : "under way"}`), chip: picks, count };
   const right = ps.filter((p) => p.outcome === "right");
-  const line = `${right.length} of ${n} right${right.length ? ` · ${right.map((p) => (p.name ? surname(p.name) : "")).filter(Boolean).join(", ")}` : ""}`;
+  const line = `${right.length} of ${n} right${right.length ? ` · ${right.filter((p) => p.name).map(said).join(", ")}` : ""}`;
   return { ...same(line), chip: `${right.length} of ${n}`, outcome: right.length ? "right" : "wrong", count: { picks: n, right: right.length } };
 }
 
@@ -337,6 +338,12 @@ export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null 
   const tied = (x.seats ?? []).filter((s) => s.place === me.place).length > 1;
   const words = `Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"} · ${tied ? "tied " : ""}${ordinal(me.place)}`;
   return { ...line(words, `Bank ${n(me.points)}`), outcome: me.place === 1 && !tied ? "right" : null };
+}
+
+/** An athlete named in a row: surname and number where the roster has it ("Mahomes #15", "Cook III #4"; athlete-last-name-number),
+ *  never the full name (lane 6 part 49: the results rows said "Patrick Mahomes"). */
+export function athleteWords(name: string, number?: string | null): string {
+  return `${surname(name)}${number ? ` #${number}` : ""}`;
 }
 
 /** A bracket's row (lane 6 part 24): the glance, the page's plate line (bracket-words.ts); held, your champion and nothing more. */

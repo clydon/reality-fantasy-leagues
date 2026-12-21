@@ -13,8 +13,7 @@ import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { gameAsks } from "@/lib/sports/game-asks";
 import { scoreWord } from "@/lib/sports/make-game";
 import { sportOf } from "@/lib/sports";
-import { sportGlance } from "@/lib/sports/game-glance";
-import { surname } from "@/lib/sports/matchup-game";
+import { athleteWords, sportGlance } from "@/lib/sports/game-glance";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import { liveLines, keyOf, type LiveRow } from "./live-lines";
@@ -44,11 +43,11 @@ async function heldOn(userId: string, ids: string[], sees: boolean, words: { tit
 
 type Queryable = { query: typeof pool.query };
 
-/** A team's, a line's or a yes-or-no's words as its button said them ("Eagles", "Over 41.5", "Yes"); a person by surname. */
+/** A team's, a line's or a yes-or-no's words as its button said them ("Eagles", "Over 41.5", "Yes"); a person by surname and number. */
 function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): string | null {
   const team = g?.sides.find((s) => s.id === p.mine)?.short;
   if (team) return team;
-  if (p.name) return surname(p.name);
+  if (p.name) return athleteWords(p.name, p.number);
   if (p.mine === "over" || p.mine === "under") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
   if (p.mine === "yes" || p.mine === "no") return p.mine === "yes" ? "Yes" : "No";
   return p.mine;

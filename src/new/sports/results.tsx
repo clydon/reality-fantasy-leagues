@@ -23,7 +23,7 @@ import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
-import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
+import { athleteWords, listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
@@ -124,6 +124,8 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
     // The picks the record counts: each one's game open to you (a week's Pick'em counts its games one by one).
     const counted: Counted[] = [];
     for (const s of record) {
+      // A Betting pool's bets aren't picks (lane 6 part 49: they counted in "Your picks this season"); its bank is its own.
+      if (s.r.bank) continue;
       for (const p of s.r.picks) {
         if (heldOf(p.event)) continue;
         const game = p.event ? (byId.get(p.event) ?? null) : null;
@@ -131,7 +133,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
         counted.push({ p, r: s.r, kind: s.kind, game, at, week: weekOf(at, lnow) });
       }
     }
-    const heldCount = seen.filter((s) => s.held && s.r.picks.some(settled)).length;
+    const heldCount = seen.filter((s) => s.held && !s.r.bank && s.r.picks.some(settled)).length;
     const sides = new Map<string, Side>();
     for (const g of q.data?.games ?? []) for (const x of g.sides) sides.set(x.id, x);
     return { seen, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
@@ -232,7 +234,7 @@ function tally(picks: Counted[], seen: Seen[]) {
     if (c.p.outcome !== "right") break;
     run++;
   }
-  const missed = seen.filter((s) => !s.held && s.done && s.r.asks && s.r.picks.length === 0).length;
+  const missed = seen.filter((s) => !s.held && s.done && s.r.asks && !s.r.bank && s.r.picks.length === 0).length;
   return { right, wrong, decided, rate: decided ? Math.round((right / decided) * 100) : null, run, missed };
 }
 
@@ -249,6 +251,8 @@ export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   if (p.answer === "side") return sides.get(p.mine)?.short ?? p.mine;
   if (p.answer === "overUnder") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
   if (p.answer === "yesNo") return p.mine === "yes" ? "Yes" : "No";
+  // An athlete by surname and number ("Mahomes #15"; athlete-last-name-number), never the full name.
+  if (p.answer === "person" && p.name) return athleteWords(p.name, p.number);
   return p.name ?? p.mine;
 }
 

@@ -42,6 +42,8 @@ export interface SportPick {
   mine: string | null;
   /** A person's name when it named one. */
   name: string | null;
+  /** That person's jersey number, where the roster has one (lane 6 part 49: a row names an athlete by surname and number). */
+  number?: string | null;
   /** An over/under's line, as it played. */
   line: number | null;
   /** Right or wrong once known; off (a push, called off, a voided pick); waiting (not played or not settled yet). */
@@ -227,6 +229,9 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
     const qs = new Map<string, Question>(StateLogic.AnswerLogic.questions(w.view).map((q: Question) => [q.id, q]));
     const { verdicts, earned } = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
     const cast = new Map((w.view.castaways ?? []).map((c) => [c.id, c.name]));
+    // Each athlete's number (stamped per read: cast-props.ts castNumbers; the view's cast as a fallback).
+    const stamped = (w.view as { castNumbers?: Record<string, string> }).castNumbers ?? (h.state as { castNumbers?: Record<string, string> }).castNumbers ?? {};
+    const numberOf = (id: string | null) => (id ? (stamped[id] ?? g.cast.find((c) => c.id === id)?.number ?? null) : null);
     for (const a of w.rows.filter((r) => r.playerId === h.playerId)) {
       const q = qs.get(a.question);
       if (!q) continue;
@@ -275,14 +280,14 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
           const id = named(x);
           if (!id) continue;
           const each = !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : v.right.includes(id) ? "right" : "wrong";
-          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
+          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
         }
         continue;
       }
       const it = named(a.answer);
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, line: lineOf(v), outcome, points, episode: a.episode });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it) } : {}), line: lineOf(v), outcome, points, episode: a.episode });
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).
@@ -386,7 +391,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
     level: p.level,
-    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), line: x.line, outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),

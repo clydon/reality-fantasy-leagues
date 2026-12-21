@@ -104,3 +104,13 @@ test("a Betting pool's row says your bets, then your bank, never one bet as the 
   assert.equal(sportGlance(base({}, { bank: { start: 500, bets: 0, staked: 0 } })), null, "no bets before the start: the move says it");
   assert.equal(sportGlance(base({ final: true }, { bank: { start: 500, bets: 0, staked: 0 } })).line, "No bets");
 });
+
+const { athleteWords } = jiti("../src/lib/sports/game-glance.ts");
+
+test("an athlete in a row is surname and number, never the full name", () => {
+  assert.equal(athleteWords("Patrick Mahomes", "15"), "Mahomes #15");
+  assert.equal(athleteWords("James Cook III", "4"), "Cook III #4", "a suffix stays with the surname (matchup-game.ts surname)");
+  assert.equal(athleteWords("Josh Allen", null), "Allen", "no number on the roster: the surname alone");
+  const few = { events: ["bk"], games: [{ id: "bk", final: false, live: false, sides: [] }], asks: true, over: false, players: 3, you: { points: 0, place: null }, winners: [], held: () => false, picks: [["a", "Travis Kelce", "87"], ["b", "James Cook III", "4"]].map(([mine, name, number]) => ({ q: "few", answer: "person", event: null, mine, name, number, outcome: "waiting" })) };
+  assert.equal(sportGlance(few).line, "Your picks: Kelce #87, Cook III #4");
+});
