@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { glanceCats } = jiti("../src/lib/sports/categories-view.ts");
-const { catsLead, recordWords } = jiti("../src/lib/sports/game-glance.ts");
+const { catsLead, recordWords, sportGlance } = jiti("../src/lib/sports/game-glance.ts");
 
 const cell = (stat, won) => ({ stat, a: 1, b: 1, won });
 const nine = (wonA) => ["FG%", "FT%", "3PM", "PTS", "REB", "AST", "STL", "BLK", "TO"].map((k, i) => cell(k, i < wonA ? "a" : "b"));
@@ -69,4 +69,12 @@ test("catsLead: this week so far while it's on, winning, losing, level, before a
   for (const x of [said.line, "1st · losing to Bo · taking 3 of 9"]) assert.ok(x.length <= 38, `fits beside its chip at 390: ${x}`);
   // Nobody of yours this week (a watcher): the latest week's words, as before.
   assert.equal(glanceCats({ categories: now(nine(4), "bo", "cy"), table }).now, undefined);
+});
+test("Home's row (sportGlance): this week so far while it's on, when the read has it; the latest week otherwise and at the end", () => {
+  const now = { ...v, now: [{ episode: 5, a: "bo", b: "ann", median: false, cats: nine(4) }] };
+  const row = (categories, over = false) =>
+    sportGlance({ events: ["e5"], games: [{ id: "e5", live: true, final: false }], picks: [], asks: false, over, players: 3, you: { points: 0, place: 1 }, seats: table.map((r) => ({ name: r.name, points: 0, place: r.place, you: r.you })), winners: [], held: () => false, cats: glanceCats({ categories, table }) });
+  assert.equal(row(now).line, "1st · winning 5 of 9 against Bo");
+  assert.equal(row(now).chip, "1st");
+  assert.match(row(v).line, /^1st · (beat|lost to|tied) /, "no week on: the latest week, as before");
 });

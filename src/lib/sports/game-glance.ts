@@ -470,7 +470,9 @@ export function sportGlance(x: SportGlanceIn): SportGlance | null {
   }
   if (!seated && x.events.some((e) => x.held(e) && x.games.find((g) => g.id === e && (g.final || g.live)))) return { shape, line: "Score hidden", chip: "Hidden", watcher: "Score hidden", fact: "Score hidden" };
   if (!x.over && !seated) return null;
-  const words = x.cats && x.cats.by !== "roto" ? catsWords(x, x.cats) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
+  // Head to head by categories while a week is on (lane 6 part 43): this week so far, as the watch along says it (catsLead), when the read
+  // has it (a viewer shown everything: their read counts the games being played); else the latest week.
+  const words = x.cats && x.cats.by !== "roto" ? (x.cats.now && !x.over ? catsLead(x.cats) : catsWords(x, x.cats)) : placeLead(x, "place", null, x.cats?.by === "roto" ? "roto" : undefined);
   // Squares at a final you've seen (lane 6 part 37): the board's own lead, as its page and the watch along say it (squares-view.ts
   // squaresLead), never a points race ("Alex and Sam tied for 1st · you were 3rd" over riley's "You won the half · 1 point").
   const board = x.over && x.squares?.paid?.length && !x.events.some((e) => x.held(e)) ? squaresFinal(x.squares.paid, payNames(x.league ?? "")) : null;
