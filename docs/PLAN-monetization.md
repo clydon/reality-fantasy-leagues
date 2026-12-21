@@ -8,10 +8,10 @@
 - **Everything plays free, always.** Every AI job has a free do-it-yourself way (PLAN-diy.md).
 - **One thing is for sale: Autopilot for one show's season, $4.99, bought once by one person for their whole couch.** Results,
   write-ups and the rest arrive by themselves, and nobody on the couch does anything.
-- **The bot is asked only what nobody has answered yet, or what's disputed.** Every couch watching a show shares its answers, so a
-  show costs about the same whether one couch or a hundred watch it.
-- **Don't charge until that second part is built.** The way the bot works today, one show costs more than one payment covers. Asking
-  only what's open, one payment covers its show.
+- **The bot looks once an episode, and again only when something's open or disputed.** Every couch watching a show shares its
+  answers, so a show costs about the same whether one couch or a hundred watch it.
+- **Don't charge until that second part is built.** The way the bot works today, one show costs more than one payment covers. Looking
+  once, one payment covers its show.
 
 ## The user's words (2026-12-21)
 
@@ -49,21 +49,24 @@ choose how results get in (`results_plans`), and Autopilot is listed there at $5
 
 ## The price: $4.99
 
-**What a season costs us.** These are estimates until the tracker reports. They assume 14 episodes on the cheapest model that can
-search the web (OpenAI's gpt-6-luna), where the search fee is most of the bill.
+**What a season costs us,** on the cheapest model that can search the web (OpenAI's gpt-6-luna). The search fee is most of the bill,
+and every run pays it again.
 
-| How the bot asks | Asks an episode | A season |
+| How the bot works | A season | Where the number comes from |
 |---|---|---|
-| Today: nearly every run asks everything again | about 9 | $7 to $20 |
-| Asking only what's open | about 3 small ones | $1.30 to $2.70 |
+| Today: six runs an episode (a quick check, two full looks, facts, trivia, bingo), each searching afresh | $5 to $18 | Rebuilt by the tracking lane from five real show-seasons (AI-USAGE.md) |
+| Looking once: one full look an episode, a quick check only when nobody tapped who left, and the extras written from what's already stored, without searching | $1.30 to $3.50 | An estimate from the same per-run costs, until step 1 is measured |
+
+**Shrinking the question saves almost nothing (about 1%):** a run that asks two things searches as much as one that asks forty. The
+saving is in runs that don't happen.
 
 **What we keep of each payment,** on the web with Stripe (2.9% + 30¢), or with Stripe also handling sales tax and disputes (3.5% more):
 
-| Price | Stripe | Stripe handling tax | Covers one show's season when the bot asks... |
+| Price | Stripe | Stripe handling tax | Covers one show's season... |
 |---|---|---|---|
-| $2.99 | $2.60 | $2.50 | only what's open: barely |
-| **$4.99** | **$4.55** | **$4.37** | **only what's open: yes, from the first couch** |
-| $9.99 | $9.40 | $9.05 | everything, as today: only at the low end |
+| $2.99 | $2.60 | $2.50 | looking once: only at the low end |
+| **$4.99** | **$4.55** | **$4.37** | **looking once: yes, from the first couch** |
+| $9.99 | $9.40 | $9.05 | the way it works today: about half the range |
 
 **What fans pay elsewhere:** RealTVFantasy, the only paid reality-TV app found, charges $14.99 for live scoring in one league, and its
 free scores come 24 to 48 hours after the episode. Yahoo's paid tier is $39.99 a year. $4.99 for a whole couch is fair next to both.
@@ -87,8 +90,8 @@ bot is one more voice, asked last, and only about what's still open.
 3. **The couches' own taps,** from the watch along (Score it), and from fixes on the Episodes tab (add, remove, change, a second
    opinion: the design round now running). This is the crowd, and those two screens are how it speaks. Two different couches agreeing
    settles it for everyone.
-4. **The bot asks what's left:** nobody answered, only one voice, or voices that disagree. One small ask an episode, with every couch's
-   own moments in it, instead of one ask a couch.
+4. **The bot looks once,** in one ask that carries every couch's own moments, instead of one ask a couch. It looks again only when
+   something is still unanswered or disputed. Trivia, bingo and write-ups are written from the answers it already has.
 5. **Noon.** Whatever's settled is final. Later, a change needs a second look that agrees, as today.
 
 **Why this is more accurate, not only cheaper:** couches watched the episode, so they're reliable on what everybody saw (who went home,
@@ -98,15 +101,16 @@ who won immunity). The bot is better at what nobody tapped (who got the most con
 bot. There are no prizes, so there's little to gain from cheating. The tracker keeps how often each kind of voice matched the final, so
 we can later count a reliable one for more.
 
-**Where it stands today** (the tracking lane's finding, 2026-12-21): only a re-ask for missing answers reuses what's known. A second
-full look an episode asks every question again, and nothing narrows a couch's ask by another couch's answers yet.
+**Where it stands today** (the tracking lane's finding, 2026-12-21): only a re-ask for missing answers reuses what's known. The second
+full look an episode asks every question again, though the first left only 1 to 2% of answers unsure. Skipping it when nothing's open
+saves about 15% by itself; the rest of the saving is the quick check and the extras not searching.
 
 ## The order
 
 | Step | What | Size | Done when |
 |---|---|---|---|
 | 0 | **Track every AI ask** (release 1.4, building now): cost a show-season, an episode, a couch, a feature; how much was already answered. Findings in AI-USAGE.md | M | The desk shows real numbers for a full season |
-| 1 | **Ask only what's open:** the five rungs above, for every show | L | On the season tapes, results are at least as accurate as today's, and a typical episode takes about 3 small asks |
+| 1 | **Look once:** the five rungs above, for every show. No quick check when who left is already settled, no second look when nothing's open, extras written from stored answers | L | On the season tapes, results are at least as accurate as today's, and a season costs $1.30 to $3.50 by the tracker |
 | 2 | **A paid AI for paid shows.** Test the cheap models on the season tapes against results we already know, and pick by accuracy first | M | Its results match the finals at least as often as today's bot |
 | 3 | **The pass:** checkout, one check of what a couch has paid for, the offer and its words (a design round), refunds, the Terms | L | A couch can buy, use and refund it end to end |
 | 4 | **Switch it on at a new season's premiere.** Seasons already running stay free to their end | S | |
