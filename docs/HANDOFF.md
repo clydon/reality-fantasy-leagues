@@ -737,6 +737,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 50, 2026-12-21: lane 7, part 2, the reveal's game slide for the team games** (BACKLOG 622; decisions.md "Lane 7, part
+  2"; Intent l7-p2-slide-intent.md, PFD l7-p2-slide-pfd.md, Impeccable shape l7-p2-slide-shape.md; the check l7-p2-critique.md 24/40,
+  l7-p2-pfd-eval.md 64/100, l7-p2-cold-read.md, and one batch; story https://claude.ai/artifact/9Mc6P9CCPrsReDKnJ7v3bR; the grid
+  version 9; the list 534 open to 512). One read of a team game's night, `night` on the reveal's part (episode-view.ts nightOf), for
+  the slide and the bell (push-events.ts now reads it): the news (cut, went home, below the cut, the match, the move), the standing in
+  the game's own unit (a race, episodes won, worth, couch teams), the bench's pass, a replacement owed with the window's close; the
+  ladder in that unit (episodes won, $, a row a team, the next cut's Live Red rule, the cut seats "Out"); a starter a row (why with
+  points, "Also started" faces, Predictions so the rows add up); the last episode "You finished 2nd" / "Your team won"; a lineup
+  shared with an earlier slide says "Same lineup as Lineup League". Also: game-types-world.js's Together witness at the end state
+  (the finale's wrong answers had nobody to name), and game-types-grid.js html's frames now go to Python on stdin (190 paths passed
+  Windows' command line and the copy failed silently). Passing: tsc; eslint on the touched source (reveal.tsx's 51 hand-typed sizes
+  are HEAD's); the unit files (3,380 of 3,382, 0 failing); scoring-shapes --diff --ref=c5f6529c: every read the same. No long checks:
+  nothing scores differently (the reveal's and the bell's words and layout). No migration.
   **Session 49, 2026-12-21: lane 7, parts 0 and 1** (cb3ac069, 6bbf6207 and the batch; BACKLOG 622; decisions.md "Lane 7, part 1";
   story https://claude.ai/artifact/7mbgkHXqCsCLtaAX7dZzjy; the grid republished (version 8); the list docs/design-round/l7-open-cells.md, 543 open at the start, 534 after). Part 0: the walker's route g, 18 of 21, was casey's
   walk and the check's fault (casey plays neither game, so the page rightly shows Join): player steps are skipped where Join shows,

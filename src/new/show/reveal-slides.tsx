@@ -24,6 +24,9 @@ const first = (s: string) => String(s ?? "").split(" ")[0];
 /** A total as the app says numbers: whole with a thousands separator from 100 (a bank's "1,047"), one decimal under it. */
 const total = (x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString("en-US") : String(Math.round(x * 10) / 10));
 
+/** The table's unit as leadWords says it (episodes won are said by their lead's own words). */
+const unitOf = (u: NonNullable<RevealSlide["table"]>["unit"]) => (u === "episodes" ? undefined : u);
+
 /** The kicker: the game's square and "LINEUP LEAGUE · EPISODE 6". */
 function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
@@ -45,21 +48,21 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
   const me = t.rows.find((x) => x.you);
   const seats = t.rows.map((x) => ({ name: x.name, place: x.after.place, value: x.after.total, you: x.you }));
   if (!me) {
-    const w = leadWords({ lead: "points-race", seats, unit: t.unit });
+    const w = leadWords({ lead: "points-race", seats, unit: unitOf(t.unit) });
     return { words: w.watcher.split(" · ")[0], fact: w.watcher.split(" · ").slice(1).join(" · ") };
   }
   const tied = t.rows.some((x) => x !== me && x.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
   const words = me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
-  return { words, fact: leadWords({ lead: "points-race", seats, unit: t.unit }).fact };
+  return { words, fact: leadWords({ lead: "points-race", seats, unit: unitOf(t.unit) }).fact };
 }
 
 /**
  * One game's slide: the kicker, the change big ("UP TO 2ND"; a pool's "Danny stayed"; Outlast's "You lost Ori" in Live Red), the fact
  * under it, yours as faces with their points, and the ladder (everyone, six rows at most, yours lifted) that reorders after a beat.
  */
-export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
-  const name = s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game";
+export function GameSlide({ s, n, same = null }: { s: RevealSlide; n: number; /** An earlier slide's game with the same starters (the check's cold read: the same rows six times read as a stuck reveal). */ same?: string | null }) {
+  const name = s.table?.gameName === "Overall" && s.name ? `${s.name} · Overall` : (s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game");
   const g = s.game;
   const change = s.table ? changeOf(s.table) : null;
   // A pool's pick or a team's night says it in the game's own words; a lineup's, by the table.
@@ -77,8 +80,13 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   const none = !!s.table && s.table.rows.length > 1 && s.table.rows.every((x) => x.after.total === 0) && !m && !own && !s.lineup;
   const calls = none && g?.answers?.length ? g.answers : null;
   const noneWords = calls ? (calls.some((a) => a.mark === "wrong") ? `${calls.filter((a) => a.mark !== "wrong").length} of ${calls.length} calls still in` : "Your calls all still in") : "Nobody's scored yet";
-  const big = none ? noneWords : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = none ? "" : m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // A team game's night (lane 7 part 2): the bell's own words, from one read (episode-view.ts nightOf), the cost in Live Red.
+  const nt = !none && s.night ? s.night : null;
+  const big = nt ? cap(nt.head) : none ? noneWords : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
+  const fact = nt ? nt.standing : none ? "" : m ? [change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const red = nt ? nt.cost : lost;
+  // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces.
+  const rows = !!nt && !same && !!s.lineup && s.lineup.starters.length > 0 && s.lineup.starters.length <= 5;
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -100,13 +108,16 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={`Episode ${n}`} />
-      <Big lost={lost}>{big}</Big>
+      <Big lost={red}>{big}</Big>
       {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{fact}</p>}
-      {s.lineup && s.lineup.starters.length > 0 && (
+      {nt?.claim && <Claim c={nt.claim} />}
+      {rows && <Yours l={s.lineup!} passes={nt!.bench?.passes ?? null} />}
+      {same && <p className="type-small mt-4 text-muted-foreground">Same lineup as {same}</p>}
+      {!rows && s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {s.lineup.starters.map((x) => (
-            <span key={x.name} className="flex w-[64px] flex-col items-center gap-1">
-              <Face src={x.photo} name={x.name} className="size-11 rounded-[3px]" />
+            <span key={x.name} className={`flex w-[64px] flex-col items-center gap-1 ${same ? "mt-2" : ""}`}>
+              <Face src={x.photo} name={x.name} className={`size-11 rounded-[3px] ${x.out ? "grayscale" : ""}`} />
               <span className="w-full truncate text-center text-detail font-semibold">{first(x.name)}</span>
               <b className={`type-num text-num-row leading-none ${x.points > 0 ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>
             </span>
@@ -125,8 +136,96 @@ export function GameSlide({ s, n }: { s: RevealSlide; n: number }) {
           ))}
         </div>
       )}
+      {/* Everyone else's losses, quiet under yours (the night's others: "Riley's Danny went home"). */}
+      {nt && !s.lineup && own?.others && own.others.length > 0 && <p className="type-small mt-2 text-muted-foreground">{own.line}</p>}
       {s.table && s.table.rows.length > 1 && !none && <Ladder t={s.table} />}
     </div>
+  );
+}
+
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** A replacement owed (lane 7 part 2, the waivers' question 2): whom and by when, in the viewer's own time; ink, never yellow (the
+ *  slide's tap goes on). */
+function Claim({ c }: { c: NonNullable<NonNullable<RevealSlide["night"]>["claim"]> }) {
+  const names = c.names.length > 1 ? `${c.names.slice(0, -1).join(", ")} and ${c.names.at(-1)}` : c.names[0];
+  const by = c.by ? new Date(c.by) : null;
+  const when = by && !Number.isNaN(by.getTime()) ? ` by ${by.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", "")}` : "";
+  return (
+    <p data-reveal-claim className="type-body mt-1.5 font-semibold leading-snug">
+      {c.nobodyFree ? `Nobody's free to replace ${names}` : `Replace ${names}${when}`}
+    </p>
+  );
+}
+
+/** A moment list as the slide says it: what scored first, then what cost, each with its points ("Found an idol +3 · Voted out −2"). */
+const whyOf = (items: { label: string; points: number }[] | undefined) => {
+  const xs = [...(items ?? [])].sort((a, b) => Number(b.points < 0 ? 0 : 1) - Number(a.points < 0 ? 0 : 1));
+  return xs.length ? xs.map((i) => `${i.label} ${signed(i.points)}`).join(" · ") : "No points";
+};
+
+function Row({ x, line, look, also, points = true }: { x: NonNullable<RevealSlide["lineup"]>["starters"][number]; line: string; look: ReturnType<typeof usePeopleLook>; also: boolean; points?: boolean }) {
+  return (
+    <li className="flex items-center gap-3">
+      <Face src={x.photo} name={x.name} className={`size-10 flex-none rounded-[3px] ${x.out ? "grayscale" : ""}`} />
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{x.name}</b>
+        <small className="type-small line-clamp-2 text-muted-foreground">{line}</small>
+      </span>
+      {also && (
+        <span className="flex w-[58px] flex-none justify-end" aria-label={x.also?.length ? `Also started by ${x.also.map((y) => first(y.name)).join(" and ")}` : undefined}>
+          {(x.also ?? []).slice(0, 4).map((y, i) => (
+            <span key={y.id} className={i ? "-ml-1.5" : ""}>
+              <Avatar id={y.id} name={y.name} size={18} colour={look.colour(y.id)} />
+            </span>
+          ))}
+        </span>
+      )}
+      <b className={`type-num w-10 flex-none text-right text-num-row ${x.points > 0 ? "text-foreground" : x.points < 0 ? "text-live" : "text-muted-foreground"}`}>{points ? signed(x.points) : ""}</b>
+    </li>
+  );
+}
+
+/**
+ * Yours on a team game's slide (lane 7 part 2, l7-p2-slide-shape.md): a row a starter (face, full name, why they scored, who else
+ * started them, the points), then the bench's best at 55%, said as the pass it cost ("Starting Ori would've passed Jordan"), best ball's
+ * as not counted.
+ */
+function Yours({ l, passes }: { l: NonNullable<RevealSlide["lineup"]>; passes: string | null }) {
+  const people = l.starters.flatMap((x) => x.also ?? []);
+  const look = usePeopleLook(people);
+  const bench = l.bench?.[0] ?? null;
+  const also = people.length > 0;
+  return (
+    <ul data-reveal-yours="rows" className="mt-5 grid gap-2.5 px-2.5">
+      {/* The faces' column says what it is once (the check's cold read: every reader stopped on them). */}
+      {also && (
+        <li className="-mb-1.5 flex justify-end">
+          <small className="text-badge font-bold uppercase text-muted-foreground" style={{ marginRight: 40 + 12 }}>
+            Also started
+          </small>
+        </li>
+      )}
+      {l.starters.map((x) => (
+        <Row key={x.name} x={x} line={whyOf(x.items)} look={look} also={also} />
+      ))}
+      {/* What no row carries (predictions, the rest), so the rows add up to the night (the check's first finding). */}
+      {l.other?.map((o) => (
+        <li key={o.label} className="flex items-center gap-3">
+          <small className="type-small min-w-0 flex-1 text-muted-foreground" style={{ paddingLeft: 52 }}>
+            {o.label}
+          </small>
+          <b className={`type-num w-10 flex-none text-right text-num-row ${o.points < 0 ? "text-live" : "text-foreground"}`}>{signed(o.points)}</b>
+        </li>
+      ))}
+      {bench && (
+        <li data-reveal-bench className="list-none border-t border-edge pt-2.5 opacity-55">
+          <ul>
+            <Row x={bench} line={bench.out ? `Went home · ${l.best ? "not counted" : "on your bench"}` : l.best ? "Not counted" : (passes ?? "On your bench")} look={look} also={also} points={!(l.best && bench.out)} />
+          </ul>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -243,8 +342,25 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
   const order = [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.playerId);
   const ROW = 40;
   const n = Math.min(6, t.rows.length);
+  // The game's own unit (lane 7 part 2): worth in dollars, episodes won as a bare count, points otherwise.
+  const $ = t.unit === "worth";
+  const val = (v: number) => ($ ? `$${total(v)}` : total(v));
+  const delta = (d: number) => `${d > 0 ? "+" : "−"}${$ ? "$" : ""}${Math.abs(d) >= 100 ? Math.round(Math.abs(d)).toLocaleString("en-US") : Math.round(Math.abs(d) * 10) / 10}`;
+  if (t.teams?.length) return <TeamLadder t={t} moved={moved} />;
+  // Knockouts' next cut: a Live Red rule over the first seat below it, once the ladder has moved.
+  const going = new Set(t.cut?.going ?? []);
+  const line = t.cut ? order.findIndex((id) => going.has(id)) : -1;
+  const cutOut = new Set(t.outs ?? []);
+  // The cut's own room: the seats under it move down to make it, its words above the rule at the right.
+  const GAP = line > 0 && line < 6 ? 22 : 0;
+  const y = (i: number) => i * ROW + (GAP && i >= line ? GAP : 0);
   return (
-    <div data-reveal-ladder={moved ? "after" : "before"} className="relative mt-5" style={{ height: n * ROW }}>
+    <div data-reveal-ladder={moved ? "after" : "before"} className="relative mt-5" style={{ height: n * ROW + GAP }}>
+      {GAP > 0 && (
+        <div data-reveal-cut aria-label={`Cut after Ep ${t.cut!.after}`} className="absolute inset-x-0 flex items-end justify-end border-b border-live pb-0.5" style={{ top: line * ROW, height: GAP - 4 }}>
+          <span className="text-badge font-bold uppercase leading-none text-live">Cut after Ep {t.cut!.after}</span>
+        </div>
+      )}
       {t.rows.map((x) => {
         const i = order.indexOf(x.playerId);
         if (i >= 6) return null;
@@ -253,10 +369,10 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
         return (
           <div
             key={x.playerId}
-            className={`absolute inset-x-0 flex h-9 items-center gap-2.5 rounded-[3px] px-2.5 transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${x.you ? "z-[1] bg-secondary" : ""}`}
-            style={{ transform: `translateY(${i * ROW}px)` }}
+            className={`absolute inset-x-0 flex h-9 items-center gap-2.5 rounded-[3px] px-2.5 transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${x.you ? "z-[1] bg-secondary" : ""} ${cutOut.has(x.playerId) ? "opacity-45" : ""}`}
+            style={{ transform: `translateY(${y(i)}px)` }}
           >
-            <span className="type-num w-9 text-num-row">{placeOf(at.rank, at.place)}</span>
+            <span className="type-num w-9 text-num-row">{cutOut.has(x.playerId) ? "Out" : placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
             <b className="min-w-0 flex-1 truncate text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
             {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
@@ -265,10 +381,49 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
               <Hearts left={moved ? x.lives.after : x.lives.before} of={x.lives.of} size={14} />
             ) : (
               <>
-                {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{Math.abs(d) >= 100 ? `${d > 0 ? "+" : "−"}${Math.round(Math.abs(d)).toLocaleString("en-US")}` : signed(d)}</small>}
-                <span className={`type-num text-right ${x.record ? "text-num-row" : "min-w-10 text-num"}`}>{x.record ?? total(at.total)}</span>
+                {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{delta(d)}</small>}
+                <span className={`type-num text-right ${x.record ? "text-num-row" : "min-w-10 text-num"}`}>{x.record ?? val(at.total)}</span>
               </>
             )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Couch teams' ladder (lane 7 part 2): a row a team (its name, its people's faces, its points), yours lifted; it reorders as the
+ *  people's ladder does. */
+function TeamLadder({ t, moved }: { t: NonNullable<RevealSlide["table"]>; moved: boolean }) {
+  const teams = t.teams!;
+  const look = usePeopleLook(teams.flatMap((x) => x.members));
+  const key = moved ? "after" : "before";
+  const order = [...teams].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.id);
+  const ROW = 48;
+  return (
+    <div data-reveal-ladder={moved ? "after" : "before"} data-reveal-teams className="relative mt-5" style={{ height: Math.min(6, teams.length) * ROW }}>
+      {teams.map((x) => {
+        const i = order.indexOf(x.id);
+        if (i >= 6) return null;
+        const at = x[key];
+        const d = Math.round((x.after.total - x.before.total) * 10) / 10;
+        return (
+          <div
+            key={x.id}
+            className={`absolute inset-x-0 flex h-11 items-center gap-2.5 rounded-[3px] px-2.5 transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${x.you ? "z-[1] bg-secondary" : ""}`}
+            style={{ transform: `translateY(${i * ROW}px)` }}
+          >
+            <span className="type-num w-9 text-num-row">{ordinal(at.place)}</span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-row font-semibold">{x.name}</b>
+              <span className="mt-0.5 flex gap-1">
+                {x.members.map((y) => (
+                  <Avatar key={y.id} id={y.id} name={y.name} size={16} colour={look.colour(y.id)} />
+                ))}
+              </span>
+            </span>
+            {d !== 0 && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
+            <span className="type-num min-w-10 text-right text-num">{total(at.total)}</span>
           </div>
         );
       })}

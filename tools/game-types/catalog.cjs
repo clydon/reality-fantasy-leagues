@@ -59,7 +59,7 @@ const MODULES = [
     F: 'Standings: the line graph over the whole season (scrub an episode, the bars under it show that moment; at rest "now"), the bars, the season grid; a handicap is a head start on the line; reverse says "fewest wins" in the header',
     grandma: 'Your place and the gap in words; faces with names, no legend.',
     lover: 'Every episode\'s total and change on the line, the bars "now", the grid\'s per-episode points, points for and against.',
-    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBM-', '--BPB-'),
+    s: V('B-PPBB', 'B-BBB-', 'B-BB--', 'B-BB--', 'B-BBBB', 'B-BPB-', 'M-BBM-', '--BBB-'),
     notes: ["Lane 1 (parts 1 to 7, 2026-12-20): Tonight's card (the place chip, the gap in words, your people), the watch along's chip, row and door, the Games row, Home's plate and champion plate, and the reveal's slide a game, built on every state (frames: game-types/after/<state>-<who>/).", "The season graph is RaceChart (src/new/sports/race-chart.tsx, canonical for shows and sports): the end card's second card and Tonight's opened ended card. Standings during the season still has bars and the grid: L2 draws the race over its rows (a row lighting its line).", "The finale's 'you win if ...' needs finale scenarios at a glance (BACKLOG 576 (i), (k)): the views say 'Finale next · 2 points behind Jordan'. The bell's lines have no frames (the witness world sends none).", `Lane 6 part 25 (S9, a golf season by place: golf-season-world.js, five tournaments, three played): a tour's season names each tournament by its own name (game-names.ts eventLabel: "TOUR Championship", the tag "Cedar Ridge"), never "Game 1"; the plate "Harbor Point · Starts Tue" over "1st of 4 · 1113.8 points · 4.4 ahead of Sam"; the race "Points, tournament by tournament", each step a tournament, the field faded behind your white line; the grid's columns the tournaments. Over: "Sam won · you 4th of 4", the whole season's race. The Games row "Season league · 4.4 points ahead of Sam · 1st"; the bell "Cedar Ridge Invitational · You're 1st" (held "Cedar Ridge Invitational's result is ready"), over "Season league is over · Sam won · you were 4th"; the reveal "Ready for TOUR Championship's results?". Letters unchanged: they're the shows' too. Golf has no watch along (no live view of a tournament's holes): its chip, row and door stay M for a tour.`],
   },
   {
@@ -124,7 +124,7 @@ const MODULES = [
     F: 'Standings by weeks won, each week\'s winner and margin',
     grandma: 'Crowns you can count.',
     lover: 'Each week\'s points for everyone, the close calls.',
-    s: V('M-BMPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-BPPP', 'M-MMM-', 'M-BMM-', '--MMM-'),
+    s: V('M-BMPP', 'M-PPP-', 'M-MMM-', 'M-PMM-', 'M-BPPP', 'M-MMM-', 'M-BMM-', '--BBB-'),
   },
   {
     id: 'race', group: 'lead', name: 'Race to a target',
@@ -136,7 +136,7 @@ const MODULES = [
     F: 'Standings with the finish marked, the pace each needs',
     grandma: 'How far to the finish.',
     lover: 'Pace a week, episodes left, who can still get there.',
-    s: V('M-BBPP', 'M-BBP-', 'M-PPM-', 'M-PMM-', 'M-BBPP', 'M-PPM-', 'M-BMM-', '--MMM-'),
+    s: V('M-BBPP', 'M-BBP-', 'M-PPM-', 'M-PMM-', 'M-BBPP', 'M-PPM-', 'M-BMM-', '--BMM-'),
   },
   {
     id: 'co-op', group: 'lead', name: 'Together (co-op)',
@@ -156,7 +156,7 @@ const MODULES = [
     on: ['main:worth', 'rank:worth', 'dial:rank.by=worth'],
     G: '"2nd · worth 12.5 coins" (the market\'s own currency)', chip: '"2nd"', watcher: '"Jordan leads · worth 15 coins"', C: 'Your worth and its change, your top holding', E: 'Holdings with prices and cash', F: 'The market: holdings, prices over time, trades',
     grandma: 'One number and whether it went up.', lover: 'Prices over time, every trade.',
-    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMM-', 'M-BMM-', '--MMM-'),
+    s: V('M-BBMM', 'M-PPM-', 'M-PPM-', 'M-MMM-', 'M-PPMM', 'M-MMM-', 'M-BMM-', '--BBB-'),
   },
   {
     id: 'objectives', group: 'lead', name: 'Objectives',
@@ -177,7 +177,7 @@ const MODULES = [
     on: ['twist:teams', 'dial:rank.teams.made=draw', 'dial:rank.teams.made=choose', 'dial:rank.teams.score=sum', 'dial:rank.teams.score=mean', 'dial:rank.teams.unplaced=smallest', 'dial:rank.teams.unplaced=none'],
     G: '"Team Orchid 2nd · you added 6 points"', chip: '"2nd"', watcher: '"Team Lake leads · 4 points ahead"', C: 'Team totals with their members\' faces', E: 'Your team\'s members and what each added', F: 'Team standings, then people within teams',
     grandma: 'Which team you\'re on and where it is.', lover: 'Each member\'s share, the mean or sum rule.',
-    s: V('P-BMMM', 'M-MMM-', 'M-MMM-', 'M-MMM-', 'M-BMMM', 'M-MMM-', 'M-PMM-', '--MMM-'),
+    s: V('P-BMMM', 'M-MMM-', 'M-MMM-', 'M-MMM-', 'M-BMMM', 'M-MMM-', 'M-PMM-', '--BBB-'),
     notes: ['Only a picture before the start (first-look.tsx:64); the game data has teams, nothing draws them.'],
   },
 
@@ -191,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-BPM-', '--BPM-'),
+    s: V('B-BBPP', '--BB--', '--BB--', '--BB--', 'P-PPPP', 'B-BBM-', 'P-BPM-', '--BBB-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -203,7 +203,7 @@ const MODULES = [
     F: 'Scores: everyone\'s bench line under their row; Standings: a season column of points left on the bench, and the best lineup each could have started',
     grandma: 'One line saying who sat out and scored.',
     lover: 'Bench cost for everyone over the season, the optimal lineup a week.',
-    s: V('--BBBP', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--BMM-', '--MMM-'),
+    s: V('--BBBP', '--MMM-', '--PPM-', '--MMM-', '--MMMM', '--MMM-', '--BMM-', '--BMM-'),
     notes: ['Yours is on Scores (league-page.tsx:1386); everyone\'s only in sheets (game-week.tsx:805, lineup-sheet.tsx:326); "Bench cost" in the person sheet; the "Left on your bench" award is filtered out (league-page.tsx:1334). BACKLOG 575 designs Scores\' everyone\'s bench.'],
   },
   {
@@ -211,7 +211,7 @@ const MODULES = [
     on: ['base:best-ball', 'dial:count=best'],
     G: '"Your best 3 scored 14 points"', C: 'Your roster\'s faces, the counted ones ticked, the rest dimmed', E: 'Who counted and who just missed', F: 'The roster with each episode\'s counted marks',
     grandma: 'Ticks on who counted.', lover: 'The margin by which each missed, counted rate over the season.',
-    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPPP', 'M-PPM-', 'M-BPM-', '--BPM-'),
+    s: V('M-BBBP', 'M-BBP-', 'M-BBM-', 'M-PPM-', 'M-BPPP', 'M-PPM-', 'M-BPM-', '--BBB-'),
     notes: ['badge:counted is a spec-only placement in the matrix: nothing draws "counted".', `Lane 6 part 20 (S6, NFL best ball on the explorer's world: sports-cats-world.js --games=bb): the page's Your team says Counted | Missed, ticks who counted in the latest week, "counted 3 of 4" under the position (week-view.ts statWeeksOf reads the engine's count); the bell's week "Week 4 · You're 2nd · Best Ball · your best 9 scored 175.7 · 126.9 points behind Ann" (held: "your result is hidden"). Left: Home's plate "All set for Wk 5" for a game with no move; the Games row's line cut behind Show all; the watch along's chip, door and the reveal for a sport's best ball.`, `Lane 6 part 21: the watch along's row and door for a team game on its matchup carry best ball's "counts" (watch-yours.ts teamAnswers, live-view.tsx TeamHere: a tick on whoever's among your best this week); witnessed on the game-night draft (team-roster), not yet on a best-ball game on a real matchup.`],
   },
   {
@@ -265,7 +265,7 @@ const MODULES = [
     E: 'Who you can pick, shown not explained: exclusive, taken players greyed with their owner\'s face on them; shared, several faces on one player ("anyone can pick anyone"); everyone\'s claims after they run: who got whom',
     F: 'Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result',
     grandma: 'Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read.', lover: 'The order, every claim, what each bid, the window\'s every date.',
-    s: V('--BBPP', '--BB--', '------', '------', '--BB--', '--BB--', '--PP--', '--MM--'),
+    s: V('--BBPP', '--BB--', '------', '------', '--BB--', '--BB--', '--PP--', '--BM--'),
     test: ['Is a window open, and until when?', 'Can I replace someone who went home (how many owed, how many claims left)?', 'Is the pool shared or exclusive (taken players greyed with their owner\'s face; shared: several faces on one player)?'],
     notes: ['Today\'s Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven\'t used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game\'s spec (private claims; a replacement owed to every holder), never one game\'s words. The waiver pages go to L2 and L3.'],
   },
@@ -274,7 +274,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats', 'dial:score.by=answers'],
     G: '"4.5 points · won immunity"', C: 'The points with their reason under a face', E: 'Each player\'s events or stat line with points ("2 TD · 84 yds")', F: 'Castaways / Players: the stat table',
     grandma: 'One reason in words.', lover: 'The full stat line, the scoring table.',
-    s: V('--BBBP', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--PP--'),
+    s: V('--BBBP', '--PP--', '--PP--', '--PP--', '------', '------', '--PP--', '--BB--'),
     notes: [`Lane 6 part 25 (S9, golf by place): the place that scored leads a player's line, said as one ("Cedar Ridge: 3rd · 18 BIR · 49 PAR", "Won · 21 BIR"; box-words.ts statWords, game-view.ts athleteLines keeps it), never "3 POS" after the birdies; the tournament by its tag; no position every player shares ("G"). How it plays says the place scores ("from each player's stats and where they finish") and lists its table.`],
   },
 
@@ -285,7 +285,7 @@ const MODULES = [
     on: ['dial:score.by=moments', 'dial:score.by=stats'],
     G: 'On the lineup editor’s row: the last episode’s points split, "+4 · −1"', C: 'A mini chart: one bar an episode, scored-for stacked above the line and scored-against below, so a run of minuses shows at a glance', E: 'Each episode’s points as a number, then its moments split three ways: scored for (+, each with its points), neutral (0), scored against (−)', F: 'The person’s sheet in a game that scores them: every episode as E, the season’s for and against totals; the sign of a moment comes from the game’s own scoring table, never from the moment’s name',
     grandma: 'The sign and the number first: green plus, red minus.', lover: 'Every moment and its points, by episode, one tap down; for and against over the season.',
-    s: V('--BBBP', '--MM--', '------', '--MM--', '------', '------', '------', '--MM--'),
+    s: V('--BBBP', '--MM--', '------', '--MM--', '------', '------', '------', '--PP--'),
     notes: ['Today the person sheet lists each episode’s moments as a wall of words with no points ("Points an episode 1.8 · 3 of 16"); the lineup editor’s row shows only a total. Lane 2 builds it.'],
   },
 
@@ -420,7 +420,7 @@ const MODULES = [
     on: ['dial:rank.cut.at=every', 'dial:rank.cut.at=episode', 'dial:rank.cut.at=phase', 'dial:rank.cut.tie=keep', 'dial:rank.cut.tie=all', 'dial:rank.cut.quiet=cut', 'dial:rank.cut.quiet=skip'],
     G: '"Above the cut by 3"', C: 'The cut on the rail', E: 'The cut on the line graph', F: 'The ladder\'s cut and playoff lines',
     grandma: 'Safe or not.', lover: 'Who can still make it.',
-    s: V('--BBBP', '--BBP-', '--BBM-', '--PMM-', '--BBPP', '--PPM-', '--MMM-', '--MMM-'),
+    s: V('--BBBP', '--BBP-', '--BBM-', '--PMM-', '--BBPP', '--PPM-', '--MMM-', '--BMM-'),
   },
   {
     id: 'group-slots', group: 'marks', name: 'Group slots',
@@ -434,7 +434,7 @@ const MODULES = [
     on: ['dial:get.own=exclusive', 'dial:get.own=shared', 'twist:only'],
     G: '"Only you have Jenna"', C: '—', E: '"Also on Riley\'s and Sam\'s teams"', F: 'Castaways\' holders ("Everyone", "+2 more"); Scores\' "Only Sam started Jenna"',
     grandma: 'Said only when it matters.', lover: 'Ownership rates.',
-    s: V('--BBMM', '--MM--', '--MM--', '--MM--', '------', '------', '------', '--MM--'),
+    s: V('--BBMM', '--MM--', '--MM--', '--MM--', '------', '------', '------', '--BB--'),
   },
   {
     id: 'extras', group: 'marks', name: 'Extras left (mulligan, buyback)',
@@ -703,6 +703,24 @@ const FRAMES = [
   { file: 'game-types/l7-after/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'lineup', game: `The bell at alex's reveal of Ep 5 (13 games)`, say: `"Lineup League: still tied 2nd / Ori scored 2 on your bench · 1 point behind Jordan", "Couch Cup: you lost Carter / Still 1st · 2 points ahead of Jordan", "Rivals: you lost to Riley by 2 / Down to 5th · 0 wins, 2 losses, 2 ties", "Weeks Won: still tied 2nd / 3 episodes won · 1 behind Jordan", "Race to 50: still tied 2nd / +1 point · 29 points to the finish", "The Market: still 2nd / Worth $106", "Cut & Redraft: Jordan won the Guillotine / You were 4th · New draft from Ep 5" (the eye, never the trophy).` },
   { file: 'game-types/l7-after/mid-riley/bell.png', view: 'bell', state: 'mid', module: 'points-race', game: `The bell at riley's reveal of Ep 5`, say: `"Lineup League: up to tied 2nd / +3 points · 1 point behind Jordan", "Best Ball Bash: up to 2nd / +5.5 points · 1 point behind Alex", "Rivals: you beat Alex by 2 / Up to 1st · 2 wins, 2 ties", "Guillotine: still 3rd / +0 points · 3 points behind Alex".` },
   { file: 'game-types/l7-before/mid-alex/bell.png', view: 'bell', state: 'mid', module: 'stages', game: `Before: alex's bell at Ep 5`, say: `Nothing from his nine team games; a stage's end as the game's ("Jordan won Cut & Redraft · Guillotine / You were 4th · final results", a trophy).` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-4.png', view: 'reveal', state: 'mid', module: 'bench-left', game: `Lineup League's slide at alex's reveal of Ep 5`, say: `"STILL TIED 2ND / +1 point · 1 point behind Jordan", a row a starter (the why with its points, "Also started" faces, the points), the bench at 55%: "Ori Jean Charles · Starting Ori would've passed Jordan · +2".` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-4.png', view: 'reveal', state: 'mid', module: 'point-why', game: `Lineup League's slide, Ep 5`, say: `Each starter's why under the name: "Went on a journey +1", "No points".` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-4.png', view: 'reveal', state: 'mid', module: 'ownership', game: `Lineup League's slide, Ep 5`, say: `"ALSO STARTED": the couch's faces beside each starter who started them too.` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-3.png', view: 'reveal', state: 'mid', module: 'claims', game: `Couch Cup's slide, Ep 5`, say: `"CARTER WENT HOME" (Live Red) / "Still 1st · 2 points ahead of Jordan" / "Replace Carter by Thu 8:00 PM"; Best Ball Bash (beats-6) the same with Carter greyed, "Went home · not counted".` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-8.png', view: 'reveal', state: 'mid', module: 'cut-line', game: `Guillotine's slide, Ep 5`, say: `"YOU'RE BELOW THE CUT" (Live Red) / "1 point from safe · Cut after Ep 6", the ladder's Live Red rule "CUT AFTER EP 6" over alex, the cut seats faded "Out".` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-9.png', view: 'reveal', state: 'mid', module: 'race', game: `Race to 50's slide, Ep 5`, say: `"STILL TIED 2ND / +1 point · 29 points to the finish".` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-14.png', view: 'reveal', state: 'mid', module: 'teams', game: `Tribe Lineup's slide, Ep 5`, say: `"YOUR TEAM'S STILL 1ST / +1 point · 0.5 points ahead of Riley and Sam", the ladder a row a team ("You and Jordan", its faces, its points).` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-15.png', view: 'reveal', state: 'mid', module: 'weeks-won', game: `Weeks Won's slide, Ep 5`, say: `"STILL TIED 2ND / 3 episodes won · 1 episode behind Jordan", the ladder in episodes won (4, 3, 3, 3).` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-12.png', view: 'reveal', state: 'mid', module: 'worth', game: `The Market's slide, Ep 5`, say: `"CARTER WENT HOME / Team worth $106 · $74 behind Riley / Replace Carter by Thu 8:00 PM", the ladder in dollars ($180, −$38).` },
+  { file: 'game-types/l7p2-after/mid-alex/beats-10.png', view: 'reveal', state: 'mid', module: 'head-to-head', game: `Rivals' slide, Ep 5`, say: `"YOU LOST TO RILEY BY 2 POINTS / Down to 5th · You 1, Riley 3"; "Same lineup as Lineup League" with the faces.` },
+  { file: 'game-types/l7p2-after/final-alex/beats-4.png', view: 'reveal', state: 'final', module: 'lineup', game: `Lineup League's slide, Ep 12 (the finale next)`, say: `"STILL 2ND / +5.5 points · 2 points behind Jordan", the rows and "Predictions +2" so they add up to the night.` },
+  { file: 'game-types/l7p2-after/final-alex/beats-6.png', view: 'reveal', state: 'final', module: 'best-ball', game: `Best Ball Bash's slide, Ep 12`, say: `"STILL 2ND / +2 points · 12.5 points behind Jordan", the counted two at 0 and "Predictions +2".` },
+  { file: 'game-types/l7p2-after/final-alex/beats-14.png', view: 'reveal', state: 'final', module: 'teams', game: `Tribe Lineup's slide, Ep 12`, say: `"YOUR TEAM'S STILL 1ST / +4.5 points · 0.5 points ahead of Jordan and Sam", "You and Riley" 69.3 over "Jordan and Sam" 68.8.` },
+  { file: 'game-types/l7p2-after/final-alex/beats-15.png', view: 'reveal', state: 'final', module: 'weeks-won', game: `Weeks Won's slide, Ep 12`, say: `"STILL 2ND / 8 episodes won · 1 episode behind Jordan".` },
+  { file: 'game-types/l7p2-after/end-alex/beats-4.png', view: 'reveal', state: 'end', module: 'lineup', game: `Lineup League's slide, the finale (Ep 13)`, say: `"YOU FINISHED 2ND / 0 points · 2 points behind Jordan" (never "Still"), Sharonda +6, Mike and Ori −3 in Live Red.` },
+  { file: 'game-types/l7p2-after/end-alex/beats-14.png', view: 'reveal', state: 'end', module: 'teams', game: `Tribe Lineup's slide, the finale`, say: `"YOUR TEAM WON / 0 points · 2 points ahead of Jordan and Riley".` },
+  { file: 'game-types/l7p2-after/end-alex/beats-15.png', view: 'reveal', state: 'end', module: 'weeks-won', game: `Weeks Won's slide, the finale`, say: `"YOU FINISHED 2ND / 9 episodes won · 1 episode behind Jordan".` },
+  { file: 'game-types/l7p2-after/end-alex/beats-6.png', view: 'reveal', state: 'end', module: 'best-ball', game: `Best Ball Bash's slide, the finale`, say: `"YOU FINISHED 2ND / 0 points · 6.5 points behind Jordan".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

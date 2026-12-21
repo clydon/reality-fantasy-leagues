@@ -4991,6 +4991,33 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 2: the reveal's game slide for the team games (the redesign lane, session 50; BACKLOG 622)
+
+Intent (intent:articulate: l7-p2-slide-intent.md), PFD (solve: l7-p2-slide-pfd.md), Impeccable (shape: l7-p2-slide-shape.md); the check
+(Impeccable critique 24/40: l7-p2-critique.md; PFD evaluate 64/100: l7-p2-pfd-eval.md; a cold read: l7-p2-cold-read.md) and one batch.
+Story: https://claude.ai/artifact/9Mc6P9CCPrsReDKnJ7v3bR (the grid: version 9). Frames: .ui-atlas/stories/game-types/l7p2-before|l7p2-after,
+mid-alex, mid-riley, final-alex, end-alex, beats-N.png, on game-types-world.js `--pairwise`.
+
+- **One night, two sizes.** A team game's night is read once on the reveal's part (`night`, episode-view.ts nightOf) and said by both
+  the bell (head + body) and the slide (head big, the standing under it, the detail below). "Carter went home" in Live Red on the
+  slide, as the bell says it (part 1's open note: the slide's "You lost Ori" goes, everywhere a whole team's night is said).
+- **The head's order:** you were cut; one of yours went home; you're below the next cut (Live Red, "1 point from safe · Cut after Ep 6");
+  head to head's game; where it left you. The last episode never says "Still": "You finished 2nd", "You won", "Your team won". The
+  finale that crowns the show's winner sends nobody "home": a whole team keeps "Linnea finished 5th". A seat already cut: "You're out".
+- **Each game in its own unit, the ladder too:** a race "29 points to the finish"; weeks won in episodes won (the ladder 4, 3, 3); worth
+  in dollars ("$106 · $74 behind Riley", the ladder in $); couch teams a ladder row a team named by its people ("You and Jordan"),
+  your place your team's; Knockouts' next cut a Live Red rule with "CUT AFTER EP 6" in its own room, the cut seats faded "Out".
+- **Yours, quiet, below:** a starter a row (40 px face, full name, why with each moment's points, the points at one right edge with
+  the ladder's, a minus in Live Red); "Also started" once over the couch's faces who started them too; what no row carries
+  ("Predictions +2") so the rows add up to the night; the bench's best faded, said as the pass it cost ("Starting Ori would've passed
+  Jordan", a race's too), else "On your bench"; best ball's "Not counted", one who went home greyed ("Went home · not counted").
+- **A replacement owed** (waivers' question 2): "Replace Carter by Thu 8:00 PM", the window's close in the phone's time, ink, never a
+  button (the slide's tap goes on); "Nobody's free to replace Carter" when nobody is.
+- **Head to head's body:** where it left you, then the score: "Down to 5th · You 1, Riley 3" (the record is the ladder's).
+- **A lineup shared across games shows its rows once** (the cold read: the same rows six times read as a stuck reveal): later slides say
+  "Same lineup as Lineup League" with the faces. The check's other choices, taken with defaults: the bench row stays faded when it
+  cost nothing; Couch Cup keeps its team's faces; the slide's empty foot stays empty.
+
 ## 2026-12-21 · Lane 7, part 1: the bell's night for the team games (the redesign lane, session 49; BACKLOG 622)
 
 Intent (intent:articulate: l7-p1-bell-intent.md), PFD (solve: l7-p1-bell-pfd.md), Impeccable (shape: l7-p1-bell-shape.md); the check

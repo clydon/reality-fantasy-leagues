@@ -5,12 +5,12 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 534 cells (348 missing, 186 partly, 0 designed). Rerun after every part.
+Open: 512 cells (329 missing, 183 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 32 |
-| Reveal's game slide | 27 |
+| Reveal's game slide | 19 |
 | Home plate + strip | 30 |
 | Watch along: chip + row | 24 |
 | Watch along: its door | 26 |
@@ -59,31 +59,23 @@ Open: 534 cells (348 missing, 186 partly, 0 designed). Rerun after every part.
 
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
-| Fantasy league | Lineup (`lineup`) | final **P**, end **M** | Head-to-head league; Salary cap |
-| Fantasy league | Points race (`points-race`) | final **P** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
-| Fantasy league | Left on the bench (`bench-left`) | mid **M**, final **M**, end **M** | Head-to-head league |
-| Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
-| Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | mid **M**, final **M** |  |
-| Fantasy league | Who else has them (`ownership`) | mid **M**, final **M** | Salary cap |
-| Fantasy league | Waivers (claims) (`claims`) | mid **M**, final **M** |  |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M**, final **M**, end **M** | Head-to-head league |
+| Fantasy league | Left on the bench (`bench-left`) | final **M**, end **M** | Head-to-head league |
+| Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | mid **P**, final **P** |  |
+| Fantasy league | Waivers (claims) (`claims`) | final **M** |  |
+| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | final **M**, end **M** | Head-to-head league |
 | Fantasy league › Knockouts | Lives and still in (`still-in`) | end **P** | Survival pool › Last one standing |
-| Fantasy league › Team battle | Couch teams (`teams`) | mid **M**, final **M**, end **M** |  |
-| Fantasy league › Race to a target | Race to a target (`race`) | mid **M**, final **M**, end **M** |  |
+| Fantasy league › Race to a target | Race to a target (`race`) | final **M**, end **M** |  |
 | Fantasy league › A season of mini-games | Stages (`stages`) | mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
 | Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
 | Survival pool › Picks for points | Fresh picks (`fresh-picks`) | mid **P**, end **P** |  |
 | Survival pool › Weekly goals | Objectives (`objectives`) | mid **M**, final **M**, end **M** |  |
-| Survival pool › Weekly goals | Weeks won (`weeks-won`) | mid **M**, final **M**, end **M** |  |
 | Prediction sheet | Your answers against the results (`answers`) | mid **P**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
 | Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | final **P** |  |
 | Prediction sheet › Over or under | A line and where it stands (`live-line`) | mid **M** | Season predictions › The order they go |
 | Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
 | Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
 | Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
-| Best ball | Best ball (counted) (`best-ball`) | final **P**, end **M** |  |
 | Confidence picks | Stakes (confidence, chips) (`stakes`) | mid **M**, final **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | mid **M**, final **M**, end **M** |  |
 | Season predictions | Season calls (`season-calls`) | mid **M** |  |
 | Together vs the show | Together (co-op) (`co-op`) | final **M**, end **M** |  |
 

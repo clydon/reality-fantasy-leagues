@@ -153,9 +153,10 @@ function html() {
   const all = C.FRAMES.map((f, i) => ({ ...f, src: roots.map((r) => path.join(r, f.file)).find((p) => fs.existsSync(p)), img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
   const frames = all.filter((f) => f.src);
   for (const f of all) if (!f.src) console.error(`left out (no frame): ${f.file}`);
-  const py = `import sys\nfrom PIL import Image\nfor a in sys.argv[1:]:\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
-  const r = spawnSync("python", ["-c", py, ...frames.map((f) => `${f.src}::${path.join(dir, f.img)}`)], { encoding: "utf8" });
-  if (r.status) throw new Error(r.stderr);
+  // The list goes on stdin: 190 frames' paths passed Windows' command-line limit and the copy failed with no error (lane 7 part 2).
+  const py = `import sys\nfrom PIL import Image\nfor a in sys.stdin.read().splitlines():\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
+  const r = spawnSync("python", ["-c", py], { encoding: "utf8", input: frames.map((f) => `${f.src}::${path.join(dir, f.img)}`).join("\n") });
+  if (r.error || r.status) throw new Error(r.error?.message ?? r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
     modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, chip: m.chip || null, watcher: m.watcher || null, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: [...(m.test ? [`Its cold-read test: ${m.test.join(' ')}`] : []), ...(m.notes || [])] })),

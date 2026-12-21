@@ -19,8 +19,7 @@ import { sportsGameNames } from "./sports/game-names";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
-import { revealIn, teamNightWords } from "@/lib/game/episode-view";
-import { castawayEpisodeStats, rosterAtEpisode } from "@/lib/game/active-roster-rows";
+import { revealIn } from "@/lib/game/episode-view";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, leadWords, matchOf, placeWords } from "@/lib/game/modules";
 import { leadOfState } from "./hub-standing";
@@ -491,25 +490,8 @@ export async function notifyGameNight(userId: string, leagueId: string, seen: nu
     const ref = { leagueId, name: r.name, gameType: "", gameName: r.name, yourRole: null, solo: null };
     const part = revealIn(ref, state, r.player_id, seen, () => null);
     if (!part) return;
-    const ep = view.episodes.find((e) => e.number === seen);
-    // Knockouts: who the night cut (the engine's outs at this episode).
-    const outs = StateLogic.KnockoutLogic.on(view) ? (StateLogic.KnockoutLogic.outs(view) as Map<string, number>) : null;
-    const cutNow = outs ? [...outs].filter(([, at]) => at === seen).map(([id]) => id) : [];
-    const cut = outs ? { you: cutNow.includes(r.player_id), names: cutNow.filter((id) => id !== r.player_id).map((id) => ((view.players ?? []).find((p) => p.id === id)?.name ?? "Someone").split(" ")[0]) } : null;
-    // A lineup's bench: its best scorer, when it outscored your lowest starter.
-    let bench: { name: string; points: number; gain: number } | null = null;
-    if (pieces.hasActiveRoster && ep && part.lineup?.starters.length) {
-      const started = new Set(StateLogic.activeRosterLineupFor(view, ep.id, r.player_id) as string[]);
-      const low = Math.min(...part.lineup.starters.map((x) => x.points));
-      const best = rosterAtEpisode(view, r.player_id, ep.id)
-        .filter((c) => !started.has(c.id))
-        .map((c) => ({ name: c.name.split(" ")[0], points: castawayEpisodeStats(view, ep.id, c.id).total }))
-        .sort((a, b) => b.points - a.points)[0];
-      if (best && best.points > low) bench = { ...best, gain: best.points - low };
-    }
-    const lead = leadOfState(state);
-    const values = lead.module === "weeks-won" ? new Map((StateLogic.computeScores(StateLogic.spanView(view)) as { playerId: string; weeks?: { won?: number } }[]).map((x) => [x.playerId, x.weeks?.won ?? 0])) : null;
-    const words = teamNightWords(part, seen, { bench, cut, lead, values });
+    // The night as the reveal's slide says it (episode-view.ts nightOf: who went home, the cut, the bench's pass, the game's unit).
+    const words = part.night;
     if (!words) return;
     const ls = await leagueSeason(leagueId);
     await sendPush(

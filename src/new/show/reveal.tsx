@@ -484,7 +484,13 @@ function Beats({
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
-              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} /> })),
+              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s, i, all) => {
+                // A lineup shared across games shows its rows once; a later slide names the first (the check's cold read).
+                const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
+                const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
+                const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} /> };
+              }),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),

@@ -1,12 +1,12 @@
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 import type { GamePieces } from "./state-logic.js";
-import { castawayEpisodeStats } from "./active-roster-rows";
+import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
-import { amountOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
+import { amountOf, leadOf, leadWords, matchLastWords, matchOf, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -294,6 +294,12 @@ export interface RevealStarter {
   tribe?: FaceTribe | null;
   /** A backup who came in (a lineup set without spoilers, E3): whom for, and the episode they went home in. */
   cameInFor?: { name: string; episode: number | null } | null;
+  /** Lane 7 part 2: the moments behind the points, each with its own (the slide's why, for first then against). */
+  items?: { label: string; points: number }[];
+  /** Lane 7 part 2: everyone else on the couch who started them too (who else has them, at this episode). */
+  also?: { id: string; name: string }[];
+  /** Lane 7 part 2: went home in this episode (the slide greys them, as the team faces do). */
+  out?: boolean;
 }
 
 /** One of your answers on the reveal (lane 5, C39): what it asked, what you said (a person's photo), how it went, what it paid ("Only
@@ -346,7 +352,13 @@ export interface RevealTable {
     /** A pool on lives (A15): lives before and after the episode, drawn as hearts in place of the totals. */
     lives?: { before: number; after: number; of: number } | null }[];
   /** What its totals count when it isn't points (BACKLOG 613.4): bingo's lines, Weekly Calls' right calls ("3 lines ahead of Riley"). */
-  unit?: "lines" | "calls";
+  unit?: "lines" | "calls" | "worth" | "episodes";
+  /** Lane 7 part 2, couch teams: the ladder a row a team (your place is your team's), before and after the episode. */
+  teams?: { id: string; name: string; members: { id: string; name: string; you?: boolean }[]; you: boolean; before: { place: number; total: number }; after: { place: number; total: number } }[];
+  /** Lane 7 part 2, Knockouts: the next cut, the seats below its line (the ladder draws it) and the episode it falls after. */
+  cut?: { after: number; going: string[] } | null;
+  /** Knockouts: the seats already cut (the ladder fades them). */
+  outs?: string[];
 }
 
 export interface RevealPart {
@@ -360,12 +372,40 @@ export interface RevealPart {
   out: OutFace[];
   happened: Happened[];
   /** Weekly Lineup: your starters and what they scored. */
-  lineup: { gameName: string; starters: RevealStarter[]; total: number; soFar: boolean; empty?: { name: string; episode: number | null }[] } | null;
+  lineup: {
+    gameName: string;
+    starters: RevealStarter[];
+    total: number;
+    soFar: boolean;
+    empty?: { name: string; episode: number | null }[];
+    /** Lane 7 part 2: who sat out the episode (a lineup's bench, best ball's not counted), the most points first. */
+    bench?: RevealStarter[];
+    /** Best ball: the team's best counted on their own (its "bench" is who didn't count, never a choice). */
+    best?: boolean;
+    /** The check (l7-p2-critique.md 1): the night's points no row carries (predictions, the rest), so the rows add up to the night. */
+    other?: { label: string; points: number }[];
+  } | null;
+  /** Lane 7 part 2: a team game's night, the bell's and the slide's one read (teamNightWords): the news and the standing, and what
+   *  the slide draws under them: the bench's pass, a replacement owed. Null for a watcher or a game that's no team game. */
+  night?: {
+    head: string;
+    /** The bell's two facts: the bench's pass when it cost you a seat, else the standing. */
+    body: string;
+    /** The slide's: the standing always (the slide says the bench's pass on the bench's own row). */
+    standing: string;
+    /** The news cost you (one of yours went home, you were cut): the slide's Live Red. */
+    cost: boolean;
+    bench: { name: string; passes: string } | null;
+    /** Waivers owe a replacement for one who went home tonight: whom, and when the window closes (an instant). */
+    claim: { names: string[]; by: string | null; nobodyFree: boolean } | null;
+  } | null;
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
   /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
-  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string } | null;
+  match?: { words: string; result: "win" | "loss" | "tie" | null; record: string; score?: { you: number; them: number; vs: string } | null } | null;
+  /** The game's own name (a game in stages' slide says "Cut & Redraft · Overall"). */
+  name?: string;
 }
 
 /**
@@ -392,6 +432,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const stage = StateLogic.resultsStage(ep) ?? "final";
 
   let lineup: RevealPart["lineup"] = null;
+  const startedBy = new Map<string, string[]>();
+  let starterIds: string[] = [];
+  let predicted = 0;
   if (byMoments(pieces) && StateLogic.inPlay(after, n)) {
     const b = teamEpisodeBreakdown(after, ep.id, me);
     // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
@@ -408,12 +451,22 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     };
     const left = (ep as { lineupBackups?: Record<string, unknown> }).lineupBackups?.[me] ? chosen.filter((id) => !started.has(id)).map(goneOf) : [];
     const forOf = new Map(came.map((id, i) => [id, left[i] ?? null]));
+    // Lane 7 part 2: each one's moments with their points (the slide's why), and who else on the couch started them this episode.
+    const said = (l: (typeof b.started)[number]) => l.items.filter((i) => !tells(l.c, i.type ?? "") && i.points !== 0).map((i) => ({ label: i.label, points: i.points }));
+    for (const p of after.players.filter((x) => x.id !== me && !x.ghost && x.active !== false))
+      for (const s of teamEpisodeBreakdown(after, ep.id, p.id).started) startedBy.set(s.c.id, [...(startedBy.get(s.c.id) ?? []), p.id]);
+    starterIds = b.started.map((s) => s.c.id);
+    predicted = b.predictions;
+    const wentNow = (c: Castaway) => exitNumber(after, c) === n && isKnockedOut(after, c);
     lineup = {
       gameName: game.name || game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
+      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), items: said(s), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
       ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),
+      // Who sat out (gone home before it: not on the bench), the most points first.
+      ...(b.benched.length ? { bench: [...b.benched].filter((l) => !(l.c.status === "eliminated" && (exitNumber(after, l.c) ?? n) < n)).sort((x, y) => y.points - x.points).map((l) => ({ name: l.c.name, photo: publicMediaSrc(l.c.photoUrl), points: l.points, why: "", items: said(l), ...(wentNow(l.c) ? { out: true } : {}) })) } : {}),
+      ...(pieces.hasBestBall ? { best: true } : {}),
     };
   }
 
@@ -566,8 +619,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const still = team.filter((c) => c.status !== "eliminated").length;
     if (!crowned) part = {
       ...base,
-      title: lost.length ? `You lost ${names(lost.map((c) => first(c.name)))}` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
-      line: others.length ? others.map((x) => `${x.p.name} lost ${names(x.gone.map((c) => first(c.name)))}`).join(" · ") : "Nobody else lost anyone",
+      // One of yours going home in the pools' and the bell's words (lane 7 part 2), never "You lost Ori" beside head to head's "lost to".
+      title: lost.length ? `${names(lost.map((c) => first(c.name)))} went home` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
+      line: others.length ? others.map((x) => `${first(x.p.name)}'s ${names(x.gone.map((c) => first(c.name)))} went home`).join(" · ") : "Nobody else lost anyone",
       // Who went tonight first (the news), then who's still in, then who went before, the latest first.
       faces: team
         .map((c) => {
@@ -583,7 +637,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const calls = predictionsIn(game, after, me, ep);
   const predictions: RevealGame | null = calls ? { ...base, gameName: "Predictions", gameType: "predictions", title: calls.big.replace(/^(\d+) of (\d+)/, "$1 of $2 right"), line: calls.line } : null;
 
-  const was = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined).table;
+  const wasView = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined);
+  const was = wasView.table;
   const nowView = gameView(game, full, me, n, userOf, sheet?.now ?? undefined);
   const now = nowView.table;
   // Head to head: this episode's game for you, said as its result (a week you sat out says so).
@@ -592,7 +647,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   if (mv?.last && mv.last.episode === n) {
     const m = matchOf(mv, me, (id) => now.find((r) => r.playerId === id)?.name ?? null);
     const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? `You sat out Episode ${n}` : null);
-    if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null) };
+    const l = mv.last;
+    const score = m?.last?.vs && l.points != null && l.against != null ? { you: l.points, them: l.against, vs: first(m.last.vs) } : null;
+    if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null), score };
   }
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {
@@ -609,9 +666,150 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     ...(nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : {}),
   };
 
+  // Lane 7 part 2: who else started yours, named as the ladder names them (its colours are the people's).
+  if (lineup && starterIds.length) {
+    const who = (pid: string) => {
+      const r = at(now, pid);
+      return r ? { id: r.userId ?? r.playerId, name: r.name } : null;
+    };
+    lineup = { ...lineup, starters: lineup.starters.map((x, i) => ({ ...x, also: (startedBy.get(starterIds[i]) ?? []).map(who).filter((y) => !!y) })) };
+    const mineNow = at(now, me);
+    const night = mineNow ? Math.round((mineNow.total - (at(was, me)?.total ?? 0)) * 10) / 10 : null;
+    const rows = Math.round(lineup.starters.reduce((t, x) => t + x.points, 0) * 10) / 10;
+    const other: { label: string; points: number }[] = [];
+    if (predicted) other.push({ label: "Predictions", points: Math.round(predicted * 10) / 10 });
+    const rest = night === null ? 0 : Math.round((night - rows - (predicted || 0)) * 10) / 10;
+    if (rest) other.push({ label: "Everything else", points: rest });
+    if (other.length) lineup = { ...lineup, other };
+  }
+  const teamGame = (pieces.hasRoster || pieces.hasActiveRoster) && !pieces.hasWeeklyPicks;
+  const night = teamGame ? nightOf({ full, after, me, n, ep, pieces, lineup, part, nowView, wasView, table, match }) : null;
+  if (night) Object.assign(table, night.table);
+
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match };
+  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, night: night?.night ?? null, name: game.name || game.gameName };
+}
+
+/**
+ * A team game's night (lane 7 part 2, l7-p2-slide-intent.md), read once for the slide and the bell: who of yours went home, the cut,
+ * the bench's pass, a replacement owed, and the ladder in the game's own unit (episodes won, worth, couch teams, the next cut's line).
+ */
+function nightOf(o: {
+  full: LeagueState;
+  after: LeagueState;
+  me: string;
+  n: number;
+  ep: Episode;
+  pieces: GamePieces;
+  lineup: RevealPart["lineup"];
+  part: RevealGame | null;
+  nowView: ReturnType<typeof gameView>;
+  wasView: ReturnType<typeof gameView>;
+  table: RevealTable;
+  match: RevealPart["match"];
+}): { night: NonNullable<RevealPart["night"]> | null; table: Partial<RevealTable> } {
+  const { after, me, n, ep, pieces, lineup, nowView, wasView, table } = o;
+  const S = StateLogic;
+  const page = nowView.page;
+  const lead = { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : "points" };
+  const extra: Partial<RevealTable> = {};
+  // Episodes won (StateLogic.computeScores' weeks.won): the ladder's number in place of the points it doesn't rank by.
+  let values: Map<string, number> | null = null;
+  if (lead.module === "weeks-won") {
+    const won = (v: LeagueState) => new Map((S.computeScores(S.spanView(v)) as { playerId: string; weeks?: { won?: number } }[]).map((x) => [x.playerId, x.weeks?.won ?? 0]));
+    const now = won(after);
+    const then = won(S.GhostLogic.viewFor(o.full, me, n - 1));
+    values = now;
+    extra.unit = "episodes";
+    extra.rows = table.rows.map((r) => ({ ...r, before: { ...r.before, total: then.get(r.playerId) ?? 0 }, after: { ...r.after, total: now.get(r.playerId) ?? 0 } }));
+  } else if (lead.module === "worth") extra.unit = "worth";
+  // Couch teams: a row a team, your place your team's.
+  const tv = nowView.teams;
+  if (lead.module === "teams" && tv?.teams.length) {
+    const rowOf = (pid: string) => table.rows.find((r) => r.playerId === pid);
+    const was = new Map((wasView.teams?.teams ?? []).map((t) => [t.id, t]));
+    extra.teams = tv.teams.map((t) => {
+      const members = t.members.map((pid) => ({ id: rowOf(pid)?.userId ?? pid, name: rowOf(pid)?.name ?? "Someone", ...(rowOf(pid)?.you ? { you: true } : {}) }));
+      const b = was.get(t.id);
+      // Yours named with you in it ("You and Sam", the check's), the others by their people's first names.
+      const named = members.map((m) => (m.you ? "You" : first(m.name))).sort((a, b) => Number(b === "You") - Number(a === "You"));
+      return { id: t.id, name: t.name || andNames(named), members, you: t.id === tv.yours, before: { place: b?.place ?? t.place, total: b?.points ?? t.points }, after: { place: t.place, total: t.points } };
+    });
+  }
+  // Knockouts: the next cut's line under the last safe seat (glance.ts's reading), and who this episode cut.
+  const outs = S.KnockoutLogic.on(after) ? (S.KnockoutLogic.outs(after) as Map<string, number>) : null;
+  const next = nowView.twists.cut;
+  if (outs && next?.after) {
+    const alive = table.rows.filter((r) => !outs.has(r.playerId)).sort((a, b) => a.after.total - b.after.total);
+    const going = typeof next.out === "number" ? next.out : Math.floor(alive.length / 2);
+    if (going > 0 && alive.length > going) extra.cut = { after: next.after, going: alive.slice(0, going).map((r) => r.playerId) };
+  }
+  if (outs?.size) extra.outs = [...outs.keys()];
+  const cutNow = outs ? [...outs].filter(([, at]) => at === n).map(([id]) => id) : [];
+  // Cut before this episode: the game goes on without you (never "Still 3rd" to a seat that's out).
+  const outAt = outs?.get(me);
+  if (typeof outAt === "number" && outAt < n && table.rows.some((r) => r.you)) {
+    const words = { head: "you're out", body: `Cut after Ep ${outAt}` };
+    return { night: { ...words, standing: words.body, cost: false, bench: null, claim: null }, table: extra };
+  }
+  const cut = outs ? { you: cutNow.includes(me), names: cutNow.filter((id) => id !== me).map((id) => first(after.players.find((p) => p.id === id)?.name ?? "Someone")) } : null;
+  // Yours who went home this episode: a whole team's, a lineup's whole roster's (best ball's too).
+  const mine = pieces.hasActiveRoster ? rosterAtEpisode(after, me, ep.id) : teamOf(after, me);
+  // The finale crowns the winner: everyone left finishes with a place, never "went home" (the whole team's slide says "Linnea finished 2nd").
+  const crowned = after.castaways.some((c) => exitNumber(after, c) === n && S.isWinnerExit(after, c.exitMethod));
+  const gone = crowned ? [] : mine.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
+  // The bench's pass: your best bench player in for your lowest starter (a lineup's only: best ball counts its best on its own).
+  let bench: { name: string; points: number; gain: number } | null = null;
+  if (lineup && !lineup.best && lineup.starters.length && lineup.bench?.length) {
+    const low = Math.min(...lineup.starters.map((x) => x.points));
+    const best = lineup.bench[0];
+    if (best.points > low) bench = { name: first(best.name), points: best.points, gain: best.points - low };
+  }
+  // A game that ended before this episode (a race won, the last one standing) has no night of its own: as the bell, said by its table.
+  if (S.gameOver(after) && (S.lastEpisode(after) ?? n) < n) return { night: null, table: extra };
+  const read = { table: { ...table, ...extra }, match: o.match, game: o.part } as RevealPart;
+  const words = teamNightWords(read, n, { bench, cut, lead, values, gone: gone.map((c) => first(c.name)) });
+  if (!words) return { night: null, table: extra };
+  // A replacement owed for one who went home tonight (the waivers module's question 2), and when the window closes.
+  let claim: NonNullable<RevealPart["night"]>["claim"] = null;
+  const W = S.WaiverLogic;
+  const period = gone.length && W.enabled(after) ? W.current(after) : null;
+  if (period && !period.hidden) {
+    const owed = W.replacementsOwed(after, me, period);
+    const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => first(c.name));
+    if (names.length || owed.nobodyFree) {
+      const when = W.schedule(after, period);
+      claim = { names: names.length ? names : gone.map((c) => first(c.name)), by: when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
+    }
+  }
+  // Knockouts: below the next cut's line is the night's news (the check: "Still 2nd" hid it), in Live Red, with the distance to safe.
+  let danger = false;
+  if (extra.cut?.going.includes(me) && !cut?.you && !gone.length && !o.match) {
+    const mine = table.rows.find((r) => r.you)?.after.total ?? 0;
+    const safe = Math.min(...table.rows.filter((r) => !outs?.has(r.playerId) && !extra.cut!.going.includes(r.playerId)).map((r) => r.after.total));
+    const from = Math.round((safe - mine) * 10) / 10;
+    Object.assign(words, { head: "you're below the cut", body: [from > 0 ? `${amountOf(from)} from safe` : "Tied at the line", `Cut after Ep ${extra.cut.after}`].join(" · ") });
+    danger = true;
+  }
+  // The game's last episode: never "Still 2nd" (the check): "You won", "You finished 2nd", your team's the same.
+  const last = S.gameOver(after) && (S.lastEpisode(after) ?? n) === n;
+  const moved = /^(still|up to|down to|your team's (still|up to|down to)) /;
+  if (last && moved.test(words.head)) {
+    const team = words.head.startsWith("your team's ");
+    const place = words.head.replace(moved, "").replace(/^tied /, "");
+    const tied = / tied /.test(` ${words.head} `);
+    Object.assign(words, { head: `${team ? "your team" : "you"} ${place === "1st" && !tied ? "won" : `finished ${tied ? "tied " : ""}${place}`}` });
+  }
+  // A night of moments that nets to nothing says "0 points", never "No points" over rows of +6 and −3 (the check).
+  const moments = !!lineup?.starters.some((x) => x.items?.length);
+  if (moments) Object.assign(words, { body: words.body.replace(/^No points/, "0 points") });
+  // The finale's own news on a whole team ("Linnea finished 2nd", "Sharonda won it all"), where the part says it.
+  // With the news in the head, the body leads with where it left you ("Still 1st · 7 points ahead of Jordan").
+  if (crowned && o.part?.faces?.length && o.part.title) Object.assign(words, { head: o.part.title, body: teamNightWords(read, n, { cut, lead, values, gone: [o.part.title] })?.body ?? words.body });
+  const passes = bench && words.body.startsWith("Starting ") ? words.body : null;
+  const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: gone.map((c) => first(c.name)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
+  return { night: { head: words.head, body: words.body, standing, cost: !!cut?.you || gone.length > 0 || danger, bench: bench && passes ? { name: bench.name, passes } : null, claim }, table: extra };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -648,10 +846,12 @@ export interface RevealSlide {
   game: RevealPart["game"];
   table: RevealTable | null;
   match?: RevealPart["match"];
+  night?: RevealPart["night"];
+  name?: string;
 }
 export function slidesOf(parts: RevealPart[]): RevealSlide[] {
   const ids = new Set(parts.map((p) => p.leagueId));
-  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null }));
+  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null, night: p.night ?? null, name: p.name }));
 }
 
 /**
@@ -664,7 +864,7 @@ export function slidesOf(parts: RevealPart[]): RevealSlide[] {
 export function teamNightWords(
   part: RevealPart,
   n: number,
-  extra: { bench?: { name: string; points: number; gain: number } | null; cut?: { you: boolean; names: string[] } | null; lead?: { module: string; raceTo?: number | null; unit?: string } | null; values?: Map<string, number> | null } = {}
+  extra: { bench?: { name: string; points: number; gain: number } | null; cut?: { you: boolean; names: string[] } | null; lead?: { module: string; raceTo?: number | null; unit?: string } | null; values?: Map<string, number> | null; gone?: string[] } = {}
 ): { head: string; body: string } | null {
   const t = part.table;
   const me = t.rows.find((r) => r.you);
@@ -675,24 +875,40 @@ export function teamNightWords(
   const change = me.after.place < me.before.place ? `up to ${at}` : me.after.place > me.before.place ? `down to ${at}` : `still ${at}`;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   if (extra.cut?.you) return { head: "you were cut", body: `Lowest score in Ep ${n}` };
+  // Couch teams (lane 7 part 2): your place is your team's, said as the team's, and the gap to the team above.
+  const yours = t.teams?.find((x) => x.you);
+  if (yours && t.teams) {
+    const tiedT = t.teams.some((x) => x !== yours && x.after.place === yours.after.place);
+    const atT = placeWords(yours.after.place, tiedT).toLowerCase();
+    const moved = yours.after.place < yours.before.place ? `up to ${atT}` : yours.after.place > yours.before.place ? `down to ${atT}` : `still ${atT}`;
+    const d = Math.round((yours.after.total - yours.before.total) * 10) / 10;
+    const up = t.teams.filter((x) => x.after.total > yours.after.total).sort((a, b) => a.after.total - b.after.total)[0];
+    const down = t.teams.filter((x) => x !== yours && x.after.total <= yours.after.total).sort((a, b) => b.after.total - a.after.total)[0];
+    const gapT = up ? `${amountOf(Math.round((up.after.total - yours.after.total) * 10) / 10)} behind ${up.name}` : down && down.after.total < yours.after.total ? `${amountOf(Math.round((yours.after.total - down.after.total) * 10) / 10)} ahead of ${down.name}` : "";
+    const goneT = extra.gone?.length ? `${andNames(extra.gone)} went home` : null;
+    return { head: goneT ?? `your team's ${moved}`, body: [goneT ? `Your team's ${moved}` : d ? `${d < 0 ? "−" : "+"}${amountOf(Math.abs(d))}` : "No points", gapT].filter(Boolean).join(" · ") };
+  }
   // The game's own lead where it counts something else (a race's finish, episodes won, worth); points otherwise.
   const own = extra.lead && ["race", "weeks-won", "worth"].includes(extra.lead.module) ? extra.lead : null;
   // Episodes won are counted apart from the table's points (StateLogic.computeScores' weeks.won): `values` by player.
   const seats = t.rows.map((r) => ({ name: r.name, place: r.after.place, value: (own && extra.values?.get(r.playerId)) ?? r.after.total, you: r.you }));
   // Couch teams: your place is your team's, so a gap to one person would contradict it (said on the page, not here).
-  const gap = extra.lead?.module === "teams" ? "" : leadWords({ lead: (own?.module ?? "points-race") as Parameters<typeof leadWords>[0]["lead"], seats, unit: (own?.unit ?? t.unit) as Parameters<typeof leadWords>[0]["unit"], raceTo: own?.raceTo ?? null }).fact;
+  const gap = extra.lead?.module === "teams" ? "" : leadWords({ lead: (own?.module ?? "points-race") as Parameters<typeof leadWords>[0]["lead"], seats, unit: (own?.unit ?? unitOf(t.unit)) as Parameters<typeof leadWords>[0]["unit"], raceTo: own?.raceTo ?? null }).fact;
   // The check (l7-p1-critique.md): a margin says its unit ("by 2 points").
-  if (part.match) return { head: lower(part.match.words).replace(/ by ([\d.]+)$/, (_, d) => ` by ${d} ${d === "1" ? "point" : "points"}`), body: [cap(change), part.match.record].filter(Boolean).join(" · ") };
+  // Head to head: where it left you, then the game's score (the check: "You 1, Riley 3"; the record is the ladder's).
+  const score = part.match?.score ? `You ${num(part.match.score.you)}, ${part.match.score.vs} ${num(part.match.score.them)}` : part.match?.record;
+  if (part.match) return { head: lower(part.match.words).replace(/ by ([\d.]+)$/, (_, d) => ` by ${d} ${d === "1" ? "point" : "points"}`), body: [cap(change), score].filter(Boolean).join(" · ") };
   const scored = me.after.total - me.before.total;
-  const night = scored === 0 ? `No ${amountOf(2, t.unit).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), t.unit)}`;
+  const night = scored === 0 ? `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
   const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
   // One of yours going home, in the pools' words ("Carter went home"), never "you lost Carter" beside head to head's "you lost to".
-  const gone = !part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => f.name.split(" ")[0]) : [];
+  const gone = extra.gone ?? (!part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => f.name.split(" ")[0]) : []);
   const lost = gone.length ? `${andNames(gone)} went home` : null;
   const head = cut ?? lost ?? change;
   // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.
   const above = t.rows.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
-  const bench = extra.bench && !own && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
+  // The bench's pass for every game counting points (a race's too: the check found it said on Lineup League and not on Race to 50).
+  const bench = extra.bench && (!own || own.module === "race") && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
   // A night's points only where points are what it counts (episodes won or worth say their own).
   const points = own && own.module !== "race" ? null : night;
   // The bench as the pass it cost (the check: "Ori scored 2 on your bench" read as good news), naming the seat just above.
@@ -710,4 +926,7 @@ export function teamNightWords(
   // Two facts at most (l7-p1-bell-pfd.md R3): the night, then the gap; a tie the title already says isn't said again.
   return { head, body: [first, ...gap.split(" · ")].filter(Boolean).slice(0, 2).join(" · ") };
 }
+/** The table's unit as leadWords and amountOf say it (episodes won are said by the lead's own words, never as a unit). */
+export const unitOf = (u: RevealTable["unit"]) => (u === "episodes" ? undefined : u);
+const num = (x: number) => String(Math.round(x * 10) / 10);
 const andNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));

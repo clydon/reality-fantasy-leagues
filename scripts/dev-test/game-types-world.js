@@ -656,7 +656,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, 'boot', $3, $4::jsonb, $5, 0, 0) ON CONFLICT DO NOTHING", [leagues.W16, pid(w), n, JSON.stringify(cid), made.users[w]]);
     for (let n = 1; n <= through; n++) {
       const out = goes(n);
-      const others = still(n).filter((c) => c.id !== out?.id);
+      // The finale: everyone leaves in it, so a wrong answer is anyone there but the one who went (lane 7 part 2: the end state).
+      const others = still(n).filter((c) => c.id !== out?.id).concat(still(n).length > 1 ? [] : s16.castaways.filter((c) => epOf.get(c.exitEpisodeId) === n && c.id !== out?.id));
       for (const [k, w] of who.entries()) {
         const right = n !== 3 && n !== 9 && (k === n % 4 || k === (n + 2) % 4);
         await answer(w, n, right && out ? out.id : others[(n + k) % others.length].id);

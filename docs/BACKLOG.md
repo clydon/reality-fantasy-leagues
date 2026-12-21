@@ -65,7 +65,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534).
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512).
 - **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
   - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
     "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
@@ -75,8 +75,18 @@ open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 
   - Head to head's record names zeros in one row ("0 wins, 2 losses, 2 ties") and drops them in another ("2 wins, 2 ties"):
     glance.ts recordWords, every view.
   - The bell's before, final and end cells for the team games (the start, "Finale next", the end card's line): frames needed.
-- **Next:** the reveal's game slide for the team games (bench-left, player-scoring, ownership, claims, the cut, couch teams, a race,
-  stages), then Home's plate and strip, then the watch along's chip, row and door, as the list orders them.
+- **Part 2 done (session 50): the reveal's game slide for the team games** (decisions.md "Lane 7, part 2"; 534 open to 512). Left
+  from it:
+  - A game in stages' Overall slide has no night of its own (its parent isn't a team game to nightOf): no "+6 points", no news.
+  - The Market (a whole team bought at auction) draws none of your team on its slide; Outlast's faces are the only whole-team look.
+  - A player's scoring on the slide says what scored and what cost; the moments worth nothing aren't drawn (player-scoring: P).
+  - A game that ended before the episode (a race won, Knockouts down to one) keeps its old slide ("Still 1st · 2 points ahead of
+    Jordan" beside seats that are out); the bell says nothing for it.
+  - The bench's pass and "Same lineup": a game whose lineup was shown on an earlier slide shows faces only, so its own bench pass
+    (Guillotine's, Secret Roles') isn't said on its slide; the bell still says it.
+  - A seat cut from Knockouts gets "You're out / Cut after Ep 4" in the bell at every reveal after; quieter would be once.
+  - Bench-left, claims and cut-line at the final and the end, and stages, race at the final: no frame shows them yet.
+- **Next:** Home's plate and strip, then the watch along's chip, row and door, then Games, Tonight and the page, as the list orders them.
 [lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**

@@ -60,3 +60,21 @@ test("nothing before a point, and nothing for a watcher", () => {
   assert.equal(teamNightWords(part([row("Alex", at(1, 0), at(1, 0), true), row("Riley Cho", at(1, 0), at(1, 0))]), 6), null);
   assert.equal(teamNightWords(part(field(row("Sam Fox", at(2, 26), at(2, 30)))), 6), null);
 });
+
+// Lane 7 part 2 (l7-p2-slide-intent.md): the slide and the bell read one night (episode-view.ts nightOf).
+test("one of yours going home on a lineup or best ball (no team faces on the part): said from the night's own list", () => {
+  const w = teamNightWords(part(field(row("Alex", at(2, 30), at(2, 34), true))), 6, { gone: ["Carter"] });
+  assert.deepEqual(w, { head: "Carter went home", body: "Still 2nd · 6 points behind Jordan" });
+  assert.equal(teamNightWords(part(field(row("Alex", at(2, 30), at(2, 34), true))), 6, { gone: [] }).head, "still 2nd");
+});
+
+test("couch teams: your place is your team's, its night's points and the gap to the team above", () => {
+  const teams = [
+    { id: "a", name: "Jordan and Riley", members: [], you: false, before: { place: 1, total: 20 }, after: { place: 1, total: 29 } },
+    { id: "b", name: "Alex and Sam", members: [], you: true, before: { place: 2, total: 25 }, after: { place: 2, total: 28.5 } },
+  ];
+  const p = part(field(row("Alex", at(2, 30), at(2, 34), true)));
+  p.table.teams = teams;
+  assert.deepEqual(teamNightWords(p, 6, { lead: { module: "teams" } }), { head: "your team's still 2nd", body: "+3.5 points · 0.5 points behind Jordan and Riley" });
+  assert.deepEqual(teamNightWords(p, 6, { lead: { module: "teams" }, gone: ["Eric"] }), { head: "Eric went home", body: "Your team's still 2nd · 0.5 points behind Jordan and Riley" });
+});
