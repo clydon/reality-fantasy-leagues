@@ -15,6 +15,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
@@ -32,6 +33,8 @@ import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type
 export interface CastFace {
   id: string;
   name: string;
+  /** What they go by where it isn't their first name ("Kilby": cast-name.js); a show's cast only. */
+  goesBy?: string;
   photo: string | null;
   /** Their group now, as far as you've seen. */
   tribe: { name: string; colour: string } | null;
@@ -1179,6 +1182,8 @@ export function castOf(view: LeagueState): CastFace[] {
     return {
       id: c.id,
       name: c.name,
+      // A crew's job isn't a sport's position: their short name stays the first (moves.ts nameForms reads a role as an athlete's).
+      ...(c.goesBy ? { goesBy: c.goesBy } : role && !p?.position ? { goesBy: calledOf(c) } : {}),
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),

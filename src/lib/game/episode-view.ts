@@ -4,6 +4,7 @@ import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
+import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
@@ -30,6 +31,8 @@ export interface FaceTribe {
 export interface RevealFace {
   id: string;
   name: string;
+  /** What they go by where it isn't their first name (cast-name.js). */
+  goesBy?: string;
   photo: string | null;
   tribe: FaceTribe | null;
 }
@@ -37,6 +40,7 @@ export interface RevealFace {
 export interface OutFace {
   id: string;
   name: string;
+  goesBy?: string;
   photo: string | null;
   /** The tribe they left from (absent on a reveal made before plates carried it). */
   tribe?: FaceTribe | null;
@@ -91,6 +95,9 @@ export interface EpisodeSeen {
 
 const first = (name: string) => name.split(" ")[0];
 
+/** What someone goes by, for a face that carries it. */
+const goes = (c: Castaway) => (c.goesBy ? { goesBy: c.goesBy } : {});
+
 /** The tribe `c` was in for episode `n`, by its colour (the merged one once merged, recorded or not: one-group.ts). */
 function tribeIn(view: LeagueState, c: Castaway, n: number): FaceTribe | null {
   const v = shownGroups(view);
@@ -101,7 +108,7 @@ function tribeIn(view: LeagueState, c: Castaway, n: number): FaceTribe | null {
 
 /** Someone as the reveal's plates draw them in episode `n`. */
 export function faceIn(view: LeagueState, c: Castaway, n: number): RevealFace {
-  return { id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl), tribe: tribeIn(view, c, n) };
+  return { id: c.id, name: c.name, ...goes(c), photo: publicMediaSrc(c.photoUrl), tribe: tribeIn(view, c, n) };
 }
 
 /** "Brady", "Brady and Danny". */
@@ -115,6 +122,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
     .map((c) => ({
       id: c.id,
       name: c.name,
+      ...goes(c),
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribeIn(view, c, ep.number),
       method: c.exitMethod ?? null,
@@ -129,7 +137,7 @@ function happenedIn(view: LeagueState, ep: Episode): Happened[] {
     label: w.label,
     winners: [
       ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: t.members.map((c) => faceIn(view, c, ep.number)) })),
-      ...w.castaways.map((c) => ({ name: first(c.name), colour: null, face: faceIn(view, c, ep.number) })),
+      ...w.castaways.map((c) => ({ name: calledOf(c), colour: null, face: faceIn(view, c, ep.number) })),
     ],
   }));
 }
@@ -171,7 +179,7 @@ function finaleCall(view: LeagueState, sheet: RevealSheet | undefined, finished:
   if (!id) return "No call";
   const c = view.castaways.find((x) => x.id === id);
   if (!c) return null;
-  return StateLogic.isWinnerExit(view, c.exitMethod) ? `You called it: ${first(c.name)} · +${q.points ?? 0}` : `Your call: ${first(c.name)} · ${finished(c)} · +0`;
+  return StateLogic.isWinnerExit(view, c.exitMethod) ? `You called it: ${calledOf(c)} · +${q.points ?? 0}` : `Your call: ${calledOf(c)} · ${finished(c)} · +0`;
 }
 
 /** How a Prediction Sheet's night went for you, by episode (answer-points.ts sheetNights): what you answered, how many of those are
@@ -203,19 +211,19 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
   if (byMoments(pieces)) {
     const b = teamEpisodeBreakdown(view, ep.id, me);
     const soFar = StateLogic.resultsStage(ep) === "early";
-    const who = b.started.map((s) => `${first(s.c.name)} ${signed(s.points)}`).join(" · ");
+    const who = b.started.map((s) => `${calledOf(s.c)} ${signed(s.points)}`).join(" · ");
     return { ...base, big: `${signed(b.total)}${soFar ? " so far" : ""}`, line: who || "Nobody started", soFar, ...(who ? {} : { missed: true }) };
   }
   if (pieces.hasWeeklyPicks) {
     const row = StateLogic.pickEmHistory(view, me).rows.find((r) => r.episode === ep.number);
     const c = row?.castawayId ? StateLogic.getCastaway(view, row.castawayId) : null;
-    if (!row || row.correct === null) return { ...base, big: "Waiting", line: c ? `You picked ${first(c.name)}` : "No pick yet" };
+    if (!row || row.correct === null) return { ...base, big: "Waiting", line: c ? `You picked ${calledOf(c)}` : "No pick yet" };
     if (!c) return { ...base, big: "No pick", line: "Streak reset", missed: true };
     // Right, and gone all the same: a way out this pool doesn't count (docs/PLAN-at-risk.md).
-    if (row.correct && row.leftAnyway) return { ...base, big: "Safe", line: `${first(c.name)}: ${row.leftAnyway.toLowerCase()}, which doesn't count here · streak ${row.streak}` };
+    if (row.correct && row.leftAnyway) return { ...base, big: "Safe", line: `${calledOf(c)}: ${row.leftAnyway.toLowerCase()}, which doesn't count here · streak ${row.streak}` };
     return row.correct
-      ? { ...base, big: "Survived", line: `You picked ${first(c.name)} · streak ${row.streak}` }
-      : { ...base, big: "Went home", line: `You picked ${first(c.name)} · streak reset` };
+      ? { ...base, big: "Survived", line: `You picked ${calledOf(c)} · streak ${row.streak}` }
+      : { ...base, big: "Went home", line: `You picked ${calledOf(c)} · streak reset` };
   }
   // A game in stages has no team of its own (its stages hold them): its night is the stage it was played in, and the points that
   // stage gave you that episode (the walk's tables, stages.ts), never "0 of 0 still in" (docs/PLAN-game-preview.md, Noticed 3).
@@ -237,7 +245,7 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
   const team = teamOf(view, me);
   const lost = team.filter((c) => exitNumber(view, c) === ep.number && isKnockedOut(view, c));
   const still = team.filter((c) => c.status !== "eliminated" || (exitNumber(view, c) ?? 0) > ep.number).length;
-  return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => first(c.name)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
+  return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
 }
 
 /** Your predictions on an episode, once graded: "1 of 2 · +2". Null when you made none that are graded. */
@@ -293,6 +301,7 @@ export function seasonEpisodesSeen(facts: LeagueState): EpisodeSeen[] {
 
 export interface RevealStarter {
   name: string;
+  goesBy?: string;
   photo: string | null;
   points: number;
   /** What they did: "Individual immunity win · Found an idol". */
@@ -494,12 +503,12 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const wentNow = (c: Castaway) => exitNumber(after, c) === n && isKnockedOut(after, c);
     lineup = {
       gameName: game.name || game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), items: said(s), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
+      starters: b.started.map((s) => ({ name: s.c.name, ...goes(s.c), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), items: said(s), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
       ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),
       // Who sat out (gone home before it: not on the bench), the most points first.
-      ...(b.benched.length ? { bench: [...b.benched].filter((l) => !(l.c.status === "eliminated" && (exitNumber(after, l.c) ?? n) < n)).sort((x, y) => y.points - x.points).map((l) => ({ name: l.c.name, photo: publicMediaSrc(l.c.photoUrl), points: l.points, why: "", items: said(l), ...(wentNow(l.c) ? { out: true } : {}) })) } : {}),
+      ...(b.benched.length ? { bench: [...b.benched].filter((l) => !(l.c.status === "eliminated" && (exitNumber(after, l.c) ?? n) < n)).sort((x, y) => y.points - x.points).map((l) => ({ name: l.c.name, ...goes(l.c), photo: publicMediaSrc(l.c.photoUrl), points: l.points, why: "", items: said(l), ...(wentNow(l.c) ? { out: true } : {}) })) } : {}),
       ...(pieces.hasBestBall ? { best: true } : {}),
     };
   }
@@ -585,7 +594,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       // Picked without spoilers with backups (E3's pool, the user 2026-12-09): who stood in, and for whom ("In for Charlie, gone Ep 5"),
       // or the pick and its backups all gone before the episode (no pick stood: a miss).
       const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
-      const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
+      const stood = chose ? `In for ${calledOf(chose)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
       // The game's last episode (the finale): nothing starts again after it (BACKLOG 464); the season's best streak instead.
       const lastNight = StateLogic.lastEpisode(after) === n || (StateLogic.gameOver(after) && !rows.some((r) => r.episode > n));
       const best = Math.max(0, ...rows.map((r) => r.streak ?? 0));
@@ -604,8 +613,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       part = {
         ...base,
         // A15 (lane 4): "Ori stayed", the game's word for keeping a pick; a pool on lives says the night with what it cost.
-        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? (row.leftAnyway ? "Your pick is safe" : `${first(c.name)} stayed`) : `${first(c.name)} went home`,
-        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : lives ? livesLine(lives, row) : streakLine,
+        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? (row.leftAnyway ? "Your pick is safe" : `${calledOf(c)} stayed`) : `${calledOf(c)} went home`,
+        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${calledOf(chose)} and your backups had all gone`) : lives ? livesLine(lives, row) : streakLine,
         streak: { from: before, to: row.streak },
         ...(row.forgiven ? { saved: true } : {}),
         ...(lives ? { lives, pool: poolNews } : {}),
@@ -632,8 +641,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       part = {
         ...base,
         // Nobody of theirs in the finale: said as the season's end, not a count (round e3o's check: "0 of 3 still in" led finale night).
-        title: mine.length ? `${first(mine[0].name)} ${finished(mine[0])}` : still ? `${still} of ${team.length} still in` : team.length > 1 ? `All ${team.length} went before the finale` : "Yours went before the finale",
-        line: others.map((x) => `${x.p.name}'s ${first(x.best!.name)} ${finished(x.best!)}`).join(" · "),
+        title: mine.length ? `${calledOf(mine[0])} ${finished(mine[0])}` : still ? `${still} of ${team.length} still in` : team.length > 1 ? `All ${team.length} went before the finale` : "Yours went before the finale",
+        line: others.map((x) => `${x.p.name}'s ${calledOf(x.best)} ${finished(x.best!)}`).join(" · "),
         call: finaleCall(after, sheet, finished),
         faces: team
           .map((c) => {
@@ -662,8 +671,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     if (!crowned) part = {
       ...base,
       // One of yours going home in the pools' and the bell's words (lane 7 part 2), never "You lost Ori" beside head to head's "lost to".
-      title: lost.length ? `${names(lost.map((c) => first(c.name)))} went home` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
-      line: others.length ? others.map((x) => `${first(x.p.name)}'s ${names(x.gone.map((c) => first(c.name)))} went home`).join(" · ") : "Nobody else lost anyone",
+      title: lost.length ? `${names(lost.map((c) => calledOf(c)))} went home` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
+      line: others.length ? others.map((x) => `${first(x.p.name)}'s ${names(x.gone.map((c) => calledOf(c)))} went home`).join(" · ") : "Nobody else lost anyone",
       // Who went tonight first (the news), then who's still in, then who went before, the latest first.
       faces: team
         .map((c) => {
@@ -811,12 +820,12 @@ function nightOf(o: {
   if (lineup && !lineup.best && lineup.starters.length && lineup.bench?.length) {
     const low = Math.min(...lineup.starters.map((x) => x.points));
     const best = lineup.bench[0];
-    if (best.points > low) bench = { name: first(best.name), points: best.points, gain: best.points - low };
+    if (best.points > low) bench = { name: calledOf(best), points: best.points, gain: best.points - low };
   }
   // A game that ended before this episode (a race won, the last one standing) has no night of its own: as the bell, said by its table.
   if (S.gameOver(after) && (S.lastEpisode(after) ?? n) < n) return { night: null, table: extra };
   const read = { table: { ...table, ...extra }, match: o.match, game: o.part } as RevealPart;
-  const words = teamNightWords(read, n, { bench, cut, lead, values, gone: gone.map((c) => first(c.name)) });
+  const words = teamNightWords(read, n, { bench, cut, lead, values, gone: gone.map((c) => calledOf(c)) });
   if (!words) return { night: null, table: extra };
   // A replacement owed for one who went home tonight (the waivers module's question 2), and when the window closes.
   let claim: NonNullable<RevealPart["night"]>["claim"] = null;
@@ -824,10 +833,10 @@ function nightOf(o: {
   const period = gone.length && W.enabled(after) ? W.current(after) : null;
   if (period && !period.hidden) {
     const owed = W.replacementsOwed(after, me, period);
-    const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => first(c.name));
+    const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => calledOf(c));
     if (names.length || owed.nobodyFree) {
       const when = W.schedule(after, period);
-      claim = { names: names.length ? names : gone.map((c) => first(c.name)), by: when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
+      claim = { names: names.length ? names : gone.map((c) => calledOf(c)), by: when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
     }
   }
   // Knockouts: below the next cut's line is the night's news (the check: "Still 2nd" hid it), in Live Red, with the distance to safe.
@@ -855,7 +864,7 @@ function nightOf(o: {
   // With the news in the head, the body leads with where it left you ("Still 1st · 7 points ahead of Jordan").
   if (crowned && o.part?.faces?.length && o.part.title) Object.assign(words, { head: o.part.title, body: teamNightWords(read, n, { cut, lead, values, gone: [o.part.title] })?.body ?? words.body });
   const passes = bench && words.body.startsWith("Starting ") ? words.body : null;
-  const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: gone.map((c) => first(c.name)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
+  const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: gone.map((c) => calledOf(c)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
   return { night: { head: words.head, body: words.body, standing, cost: !!cut?.you || gone.length > 0 || danger, bench: bench && passes ? { name: bench.name, passes } : null, claim }, table: extra };
 }
 
@@ -949,7 +958,7 @@ export function teamNightWords(
   const night = scored === 0 ? `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
   const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
   // One of yours going home, in the pools' words ("Carter went home"), never "you lost Carter" beside head to head's "you lost to".
-  const gone = extra.gone ?? (!part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => f.name.split(" ")[0]) : []);
+  const gone = extra.gone ?? (!part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => calledOf(f)) : []);
   const lost = gone.length ? `${andNames(gone)} went home` : null;
   const head = cut ?? lost ?? change;
   // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.

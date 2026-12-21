@@ -1,5 +1,6 @@
 "use client";
 
+import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
@@ -205,6 +206,8 @@ export interface SeasonHeader {
     /** Where it airs, from its listing: the network, else the streaming service (step 14). */
     network?: string | null;
   };
+  /** Who in its cast goes by something else than their first name, by full name (cast-name.js; noted as it arrives, noteShows). */
+  called?: Record<string, string>;
   /** A team's season: each game's name by episode ("Week 11 at Bengals"; show-words.ts epName). */
   gameNames?: Record<number, { long: string; short: string; tag: string; col?: string; sides?: string[] }>;
   /** A sport's season: its league ("football/nfl"), for its art and its teams' pictures; absent for a show. */
@@ -396,7 +399,9 @@ const HOME_KEY = ["new-design", "home"] as const;
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
 export function useHome() {
-  return useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  const q = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  for (const s of q.data?.shows ?? []) noteCalled(s.called);
+  return q;
 }
 
 /** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
@@ -430,13 +435,15 @@ export function useCouchHub(couchId: string | null) {
 /** `enabled`: false until you know which couch to ask about (the home has to come back first). */
 export function useSpace(seasonId: string, couchId: string | null, enabled = true) {
   const query = couchId ? `?couch=${encodeURIComponent(couchId)}` : "";
-  return useQuery({
+  const q = useQuery({
     queryKey: ["new-design", "space", seasonId, couchId],
     queryFn: () => get<Space>(`/api/seasons/${seasonId}/space${query}`),
     staleTime: 60_000,
     enabled,
     retry: (n, e) => (e as { status?: number }).status !== 404 && n < 2,
   });
+  noteCalled(q.data?.called);
+  return q;
 }
 
 /** Your games on a show that are on (GET /api/seasons/[id]/games?running=1): moves, tables, rules and cast, as far as you've seen.

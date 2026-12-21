@@ -1,3 +1,4 @@
+import { called, calledOf } from "./cast-name.js";
 import type { MainBlock } from "./game-page/grammar";
 import type { GamePage } from "./game-page/compile";
 import type { RowPick } from "./game-plays";
@@ -82,7 +83,8 @@ export const num = (n: number) =>
 export const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");
 export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${Math.abs(n) === 1 ? one : many}`;
-export const firstName = (n: string | null | undefined) => String(n ?? "").split(" ")[0];
+/** Anyone's short name: a cast member's by what they go by (cast-name.js), else the first name. */
+export const firstName = (n: string | null | undefined) => called(n);
 /** A record: "4–3–1" (ties only when there are any). */
 export const rec = (r: TableRow["record"]) => (r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "0–0");
 /** A record in words (lane 2, l2-shape.md §D: never "0–2–2" at a first view): the wins always, losses and ties when there are some
@@ -164,13 +166,13 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
 
 /** Lane 5, C13: your call for the season's winner in a game of season calls (GameView.calls), as far as you've seen: who, and whether
  *  they've gone home. Null in any other game, or with no call. */
-export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; out: boolean } | null {
+export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; goesBy?: string; out: boolean } | null {
   const c = g.calls;
   if (!c) return null;
   const q = (g.page.questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
   const id = q ? c[q.id] : null;
   const f = typeof id === "string" ? g.cast.find((x) => x.id === id) : null;
-  return f ? { id: f.id, name: f.name, out: f.left && !f.won } : null;
+  return f ? { id: f.id, name: f.name, ...(f.goesBy ? { goesBy: f.goesBy } : {}), out: f.left && !f.won } : null;
 }
 
 // ---------- the model ----------
@@ -375,17 +377,17 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   if (!you && picked) {
     // "Sharonda and Mike picked to win · 2 each"; "All 4 picked Sharonda to win"; "Sharonda picked to win by 3 · Mike 1".
     const named = picked.slice(0, 2);
-    const firsts = named.map((w) => w.name.split(" ")[0]);
+    const firsts = named.map((w) => called(w.name));
     const all = picked.reduce((n, w) => n + w.n, 0);
     if (picked.length === 1) standing = `${all > 1 ? `All ${all}` : "1"} picked ${firsts[0]} to win`;
     else {
       standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
-      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${w.name.split(" ")[0]} ${w.n}`).join(", ");
+      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${called(w.name)} ${w.n}`).join(", ");
     }
   } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.
-    standing = `Your winner: ${winner.name.split(" ")[0]}`;
+    standing = `Your winner: ${calledOf(winner)}`;
     goal = winner.out ? "out" : "still in";
   } else if (design.measure === "hearts") {
     const c = g.coop;
@@ -531,7 +533,7 @@ export function bestWords(best: number | null | undefined, week: { episode: numb
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
-  const castName = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const castName = (id: string) => calledOf(g.cast.find((c) => c.id === id));
   const ownEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? g.bingo?.episode ?? null;
   const ep = ownEp ?? Math.max(ctx.next ?? 0, g.through + 1);
   const now: NowM = { ep, state: "none", title: "", sub: "", editor: null, opponent: null, short: "", thin: null, locks: null };
@@ -733,7 +735,7 @@ export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
   const out: Award[] = [];
   const played = rows.filter((r) => r.played);
   if (!played.length) return out;
-  const name = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const name = (id: string) => calledOf(g.cast.find((c) => c.id === id));
   const who = (r: PlayRow) => (r.person.you ? "You" : r.person.first);
   const top = Math.max(...played.map((r) => r.total));
   const best = played.filter((r) => r.total === top);

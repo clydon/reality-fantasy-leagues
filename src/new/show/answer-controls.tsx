@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
 import { surname } from "@/lib/sports/matchup-game";
@@ -34,7 +35,6 @@ import { PickNumberList, PickStatsSwitch, PlainPickList } from "../stats/pick-li
 import { StatsTableView, type TableSort } from "../stats/stats-table";
 import type { StatsTable, TableChip, TableCol, TableRow } from "@/lib/stats/table";
 
-const first = (name: string) => name.split(" ")[0];
 /** Short names for the people in one control: first names, unless two share one (a cast can: two Mikes); then the first name and
  *  last initial, and if even that's shared, the whole name. So no two choices ever read the same (the gameplay bench's
  *  indistinct-choices check, 2026-11-12). */
@@ -1153,7 +1153,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
               <Face key={f.id} src={f.photo} name={f.name} className={`size-14 rounded-[8px] text-[18px] ${i ? "-ml-3 ring-2 ring-card" : ""}`} />
             ))}
           </span>
-          <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => f.name.split(" ")[0]).join(" or ")}</b>
+          <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => first(f.name)).join(" or ")}</b>
           <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-body-small font-semibold underline underline-offset-[3px]">
             Change
           </button>

@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import { momentName } from "@/lib/game/moment-names";
 import StateLogic from "@/lib/game/state-logic.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
@@ -73,6 +74,8 @@ import { cadenceWord } from "@/lib/sports/slate";
 export interface QuestionFace {
   id: string;
   name: string;
+  /** What they go by where it isn't their first name (cast-name.js). */
+  goesBy?: string;
   photo: string | null;
   /** A draft of teams nobody shares (Outlast): whose team they're on as you've seen it ("Yours", "Drive-by's", "Free"): in Outlast
    *  that's what a call on them stakes (round e3o). Absent elsewhere. */
@@ -453,7 +456,8 @@ function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatG
   };
   return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).map((f) => {
     const team = teamOf(f.id);
-    return { id: f.id, name: f.name, photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
+    const goesBy = view.castaways.find((c) => c.id === f.id)?.goesBy;
+    return { id: f.id, name: f.name, ...(goesBy ? { goesBy } : {}), photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
   });
 }
 
@@ -908,7 +912,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   // A game that names nobody (a Pick'em, an over/under: Spec.needsPeople) sends no one and no groups: its answers are sides, numbers
   // and choices, named from its games. An NFL Pick'em's were the league's 2,673 players and 32 teams (docs/PLAN-settle-once.md step 1).
   const people = Spec.needsPeople(StateLogic.gameOf(view));
-  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, photo: publicMediaSrc(c.photoUrl) })) : [];
+  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: publicMediaSrc(c.photoUrl) })) : [];
   // Only the groups your copy has anyone on (where they started, or a swap you've seen): a tribe a later swap or the merge made is
   // in the league's list from the moment it's recorded, and its name would say it happened.
   const onAny = new Set(
@@ -1366,6 +1370,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const d = await readQuestions(r, n);
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
+  const shortOf = (id: string) => calledOf(d.cast.find((c) => c.id === id) ?? { name: nameOf(id) });
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
   const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
   const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -1382,12 +1387,12 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     const said =
       q.answer === "confidence"
         ? boot
-          ? `${nameOf(boot).split(" ")[0]}, your ${ord(order.indexOf(boot) + 1)}`
-          : `Your 1st: ${nameOf(order[0] ?? "").split(" ")[0]}`
+          ? `${shortOf(boot)}, your ${ord(order.indexOf(boot) + 1)}`
+          : `Your 1st: ${shortOf(order[0] ?? "")}`
         : q.answer === "yesNo"
           ? pick === "yes" ? "Yes" : "No"
           : q.answer === "person" || q.answer === "group"
-            ? ids(pick).map((id) => nameOf(id).split(" ")[0]).join(" or ")
+            ? ids(pick).map(shortOf).join(" or ")
             : typeof pick === "number" || typeof pick === "string" ? String(pick) : "Answered";
     const off = v?.state === "off";
     const mark: RevealAnswer["mark"] = off ? "off" : me.right === true ? "right" : me.right === false ? "wrong" : "open";
@@ -1409,7 +1414,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     const me = q.people.find((p) => p.you);
     for (const id of ids(me?.answer ?? q.mine)) {
       const left = StateLogic.getCastaway(r.view, id)?.status !== "active";
-      out.push({ ask: (q.pick ?? 1) > 1 ? `Final ${q.pick === 3 ? "three" : q.pick}` : "Winner", said: nameOf(id).split(" ")[0], photo: photo(id), mark: left ? "wrong" : "open", payoff: left ? "Out" : "Still in" });
+      out.push({ ask: (q.pick ?? 1) > 1 ? `Final ${q.pick === 3 ? "three" : q.pick}` : "Winner", said: shortOf(id), photo: photo(id), mark: left ? "wrong" : "open", payoff: left ? "Out" : "Still in" });
     }
   }
   return out;
@@ -1422,10 +1427,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
  * episode each person went home in (the league's state), for the season calls.
  */
 export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>): { head: string; body: string } | null {
-  const first = (s: string) => s.split(" ")[0];
   const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
   const points = (x: number) => `${x > 0 ? "+" : ""}${n0(x)} ${Math.abs(Math.round(x)) === 1 ? "point" : "points"}`;
-  const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? "";
+  const shortOf = (id: string) => calledOf(d.cast.find((c) => c.id === id));
   const mine = (q: QuestionView) => q.people.find((p) => p.you) ?? null;
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
   const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
@@ -1443,7 +1447,7 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     const right = (rank.verdict as { right?: string[] }).right ?? [];
     const boot = order.find((id) => right.includes(id));
     if (!boot) return null;
-    return { head: `${first(nameOf(boot))}, your ${ord(order.indexOf(boot) + 1)}`, body: me.earned ? points(me.earned) : "No points" };
+    return { head: `${shortOf(boot)}, your ${ord(order.indexOf(boot) + 1)}`, body: me.earned ? points(me.earned) : "No points" };
   }
   if (known.length) {
     const right = known.filter((q) => mine(q)!.right).length;
@@ -1461,8 +1465,8 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     const top = (q.pick ?? 1) > 1;
     const still = picks.filter((id) => !outAt.has(id)).length;
     return top
-      ? { head: `${first(nameOf(busted))}, one of your final ${q.pick === 3 ? "three" : q.pick}, is out`, body: `${still} of ${picks.length} still in` }
-      : { head: `${first(nameOf(busted))}, your winner, is out`, body: "Your other calls still stand" };
+      ? { head: `${shortOf(busted)}, one of your final ${q.pick === 3 ? "three" : q.pick}, is out`, body: `${still} of ${picks.length} still in` }
+      : { head: `${shortOf(busted)}, your winner, is out`, body: "Your other calls still stand" };
   }
   return null;
 }

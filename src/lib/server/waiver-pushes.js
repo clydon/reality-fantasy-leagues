@@ -17,6 +17,8 @@
 const StateLogic = require("../game/state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { waiversHref } = require("../game/action-items.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { sendPush } = require("./push-core.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -84,7 +86,7 @@ function andList(items) {
 
 function firstName(state, id) {
   const c = StateLogic.getCastaway(state, id);
-  return c ? c.name.split(" ")[0] : "someone";
+  return c ? calledOf(c) : "someone";
 }
 
 async function leagueName(db, leagueId) {

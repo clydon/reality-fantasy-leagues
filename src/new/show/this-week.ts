@@ -1,3 +1,4 @@
+import { called as first } from "@/lib/game/cast-name.js";
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -129,7 +130,6 @@ export function scoreWords(a: number, b: number | null): string {
   if (b === null) return fmt(a);
   return a < 0 || b < 0 ? `${fmt(a)} to ${fmt(b)}` : `${fmt(a)}–${fmt(b)}`;
 }
-const first = (name: string) => name.split(" ")[0];
 
 /** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
  *  a categories game's, so "21–15–0" beside "20–15–1", never "21–15": lane 6 part 13). */

@@ -174,7 +174,7 @@ function decisionsFrom(state) {
  *  (a crew's job, what someone goes by, the merge) reaches them. Again after more games are made: anyone linked stays as they are. */
 async function linkCast(pool, seasonId) {
   await pool.query(
-    `UPDATE leagues l SET state = jsonb_set(l.state, '{castaways}', (SELECT jsonb_agg(COALESCE((SELECT jsonb_build_object('seasonCastId', sc.id) FROM season_cast sc WHERE sc.season_id = $1 AND sc.name = c->>'name'), '{}'::jsonb) || c ORDER BY i)
+    `UPDATE leagues l SET state = jsonb_set(l.state, '{castaways}', (SELECT jsonb_agg(COALESCE((SELECT jsonb_strip_nulls(jsonb_build_object('seasonCastId', sc.id, 'goesBy', sc.goes_by)) FROM season_cast sc WHERE sc.season_id = $1 AND sc.name = c->>'name'), '{}'::jsonb) || c ORDER BY i)
         FROM jsonb_array_elements(l.state->'castaways') WITH ORDINALITY x(c, i)))
       WHERE l.slug LIKE 'zt-nd-%' AND l.state->'settings'->>'showId' = $2 AND jsonb_array_length(COALESCE(l.state->'castaways', '[]'::jsonb)) > 0`,
     [seasonId, SHOW]
@@ -327,8 +327,8 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
   // lineup league's own, so both agree. Results by leagues (the column's default), so no league is synced from them.
   const lineupState = (await one(`SELECT state FROM leagues WHERE id = $1`, [leagues.lineup])).state;
   for (const [i, c] of castOf().entries()) {
-    await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)`, [
-      season, c.name, REAL ? c.tribe : TRIBES[i % 3][1], c.photo, i,
+    await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order, goes_by) VALUES ($1, $2, $3, $4, $5, $6)`, [
+      season, c.name, REAL ? c.tribe : TRIBES[i % 3][1], c.photo, i, REAL?.cast.find((x) => x.name === c.name)?.goesBy ?? null,
     ]);
   }
   await pool.query(`UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1`, [season]);

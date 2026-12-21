@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
@@ -488,7 +489,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
       <Person key={key} name={name} sc={sc} tone={out ? "out" : tone(m)} second={second} onOpen={() => onFace(name)} label={`${label}${said(m)}`} />
     ) : (
       <span key={key} className="flex h-11 flex-none items-center text-detail font-semibold">
-        {name.split(" ")[0]}
+        {called(name)}
       </span>
     );
   const words = (key: string, head: string, answer: string, m: boolean | null, extra?: string) => (
@@ -534,7 +535,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
     const at = order.findIndex((id) => night.left.has(nameOf(id) ?? ""));
     if (at >= 0) {
       const name = nameOf(order[at])!;
-      return { kicker: `${name.split(" ")[0]} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
+      return { kicker: `${called(name)} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
     }
     const top = order.map(nameOf).filter((x): x is string => !!x).slice(0, 3);
     return { kicker: null, people: top.length ? top.map((name, i) => face(`${ranking.id}:${i}`, name, <span className="text-muted-foreground">Your {ordinal(i + 1)}</span>, null, `${name}, your ${ordinal(i + 1)}`)) : note(`No ranking for Ep ${n}`) };
@@ -563,7 +564,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
         people.push(face(`${q.id}:${id}`, name, out ? <b className="font-bold text-live">Out</b> : <span className="text-muted-foreground">{label}</span>, null, `${name}, your ${label.toLowerCase()} call${out ? ", out" : ""}`, out));
       }
     }
-    return { kicker: next ? `You said ${next.split(" ")[0]} goes next` : null, people: people.length ? people : note("No calls from you") };
+    return { kicker: next ? `You said ${called(next)} goes next` : null, people: people.length ? people : note("No calls from you") };
   }
   // A sheet (W8): your answers tonight.
   if (!tonight.length) {
@@ -860,7 +861,7 @@ export function YoursRow({
   // (Made only on the finale's eve, so it's said until the game ends; the live read's life is null while an episode airs.)
   // Season calls (W9, C34): "Your winner: Sharonda · you said Cristian next".
   const nextSaid = sheetOn && /^You said /.test(kicker) ? kicker.replace(/^You said (.+) goes next$/, "you said $1 next") : null;
-  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${game.call.name.split(" ")[0]} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
+  if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your winner: ${called(game.call.name)} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
   return (
     <div data-wa-row={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">

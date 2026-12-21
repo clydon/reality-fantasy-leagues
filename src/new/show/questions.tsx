@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
@@ -76,7 +77,6 @@ export function QuestionSheets() {
 
 // ---------- the words ----------
 
-const first = (name: string) => name.split(" ")[0];
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 /** An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"), else the season's word ("Episode 4", a slate's
  *  "Week 9": show-words.ts epName). */

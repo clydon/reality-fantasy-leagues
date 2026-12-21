@@ -1,5 +1,6 @@
 "use client";
 
+import { called as firstName } from "@/lib/game/cast-name.js";
 import { useCallback, useRef } from "react";
 import { lockIn as locks, useAfterSave } from "../data";
 import { gameColour } from "../games";
@@ -146,7 +147,6 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
   return out;
 }
 
-const firstName = (name: string) => name.split(" ")[0];
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** Who you've got, in words, every game: "Starting Kristin, Sam and Joe · picked Maggie" (A's locked line). */

@@ -205,6 +205,8 @@ export interface MadeCastRow {
   /** What the show sorts them by (the rulebook's cast.properties) and their bio, from a chat's answer (docs/PLAN-cast-properties.md). */
   props?: Record<string, string>;
   bio?: import("./formats/cast-prompt").CastBio | null;
+  /** What the show calls them for short, where it isn't their first name (season_cast.goes_by). */
+  goesBy?: string | null;
 }
 
 /** The parts of TVmaze's /shows/:id/cast the app reads. */

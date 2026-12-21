@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { useSyncExternalStore } from "react";
 import { airTime } from "../clock";
 import type { CastFace, GameView, Move } from "../data";
@@ -91,13 +92,14 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   }
 }
 
-/** First names: "Kristin". The couch's people; a cast member or athlete goes through castName. */
-export const first = (name: string) => name.split(" ")[0];
+/** Short names: the couch's people by first name, a show's cast by what they go by ("Kilby": cast-name.js). An athlete goes through
+ *  castName. */
+export const first = called;
 
-type Named = { name: string; role?: string | null };
+type Named = { name: string; role?: string | null; goesBy?: string | null };
 const DEFENSE = /^(DEF|DST|D\/ST)$/i;
 /** A cast member's or athlete's name where room is short, both forms: as it's read, and with an initial for when two in the game
- *  would read the same. A show's cast by first name ("Kristin", "Kristin F."); an athlete (a face with a sport's position) by
+ *  would read the same. A show's cast by what they go by ("Kilby", "D. Kilby": cast-name.js), else first name ("Kristin", "Kristin F."); an athlete (a face with a sport's position) by
  *  surname, as fantasy reads a matchup ("Love", "J. Love"; "St. Brown", "Harrison Jr."); a team's defense by its nickname
  *  ("Patriots D/ST": its name is the team's, so the first word was "New" or "Green"). */
 function nameForms(c: Named): [string, string] {
@@ -109,12 +111,15 @@ function nameForms(c: Named): [string, string] {
   }
   const parts = name.split(/\s+/);
   if (parts.length < 2) return [name, name];
-  if (c.role) {
+  // Someone the season gives a name of its own (a crew's too: their role is a job, not a position).
+  if (c.goesBy && c.goesBy !== parts[0]) return [c.goesBy, c.goesBy === parts.at(-1) ? `${parts[0][0]}. ${c.goesBy}` : `${c.goesBy} ${parts.at(-1)![0]}.`];
+  if (c.role && !c.goesBy) {
     // A leading initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
     const sur = (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
     return [sur, `${parts[0].includes(".") ? parts[0] : `${parts[0][0]}.`} ${sur}`];
   }
-  return [parts[0], `${parts[0]} ${parts.at(-1)![0]}.`];
+  const short = called(name);
+  return [short, short === parts.at(-1) ? `${parts[0][0]}. ${short}` : `${short} ${parts.at(-1)![0]}.`];
 }
 const clashes = new WeakMap<object, Map<string, number>>();
 /** A cast member's or athlete's name where room is short (nameForms), with the initial only when another of the game's cast

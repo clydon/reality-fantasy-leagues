@@ -1,3 +1,4 @@
+import { calledOf } from "./cast-name.js";
 import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 export { matchOf, roundName, type MatchIn } from "./match-words";
@@ -731,7 +732,7 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
   // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
   const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
   if (winner && !gl.field.some((p) => p.value !== 0)) {
-    const line = `Your winner: ${first(winner.name)} · ${winner.out ? "out" : "still in"}`;
+    const line = `Your winner: ${calledOf(winner)} · ${winner.out ? "out" : "still in"}`;
     return { line, chip: winner.out ? "Out" : "Still in", watcher: "Nobody scores till the finale", fact: line };
   }
   // Your side of a cut to come, as glance.ts reads it for the page's plate.

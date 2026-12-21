@@ -6,6 +6,8 @@
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { pickAskOf } = require("./move-words.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { calledOf } = require("./cast-name.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -224,7 +226,7 @@ function waiverItems(state, playerId, seenThrough) {
     const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
     if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
   }
-  const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
+  const names = owed.lossIds.map((id) => calledOf(StateLogic.getCastaway(state, id))).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.
   const text = W.fillsSpots(state, p)

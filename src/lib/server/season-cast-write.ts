@@ -99,7 +99,7 @@ async function loadSeason(client: PoolClient, showId: string, seasonNumber: numb
 
 async function rowsOf(client: PoolClient, seasonId: string): Promise<SeasonCastRow[]> {
   const { rows } = await client.query(
-    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl"
+    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy"
        FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC`,
     [seasonId]
   );

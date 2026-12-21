@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
@@ -507,7 +508,7 @@ export async function notifyGameNight(userId: string, leagueId: string, seen: nu
   const me = tableOf(view, r.player_id, () => null).find((x) => x.you);
   const k = me?.picks.find((x) => x.episode === seen);
   if (!me || !k || !k.castawayId || k.correct === null) return;
-  const who = (view.castaways ?? []).find((c) => c.id === k.castawayId)?.name?.split(" ")[0] ?? "Your pick";
+  const who = calledOf((view.castaways ?? []).find((c) => c.id === k.castawayId)) || "Your pick";
   const lives = (n: number) => `${n} ${n === 1 ? "life" : "lives"}`;
   let head: string, body: string;
   if (me.lives != null) {

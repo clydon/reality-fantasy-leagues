@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useEffect, useState } from "react";
 import { Check, Heart, X } from "lucide-react";
 import { Hearts } from "../ui/hearts";
@@ -21,7 +22,6 @@ import { CategoryStrip } from "../sports/categories";
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
 // a place in words ("Up to 2nd", never "T2"); going home in Live Red; nothing yellow.
 
-const first = (s: string) => String(s ?? "").split(" ")[0];
 /** A total as the app says numbers: whole with a thousands separator from 100 (a bank's "1,047"), one decimal under it. */
 const total = (x: number) => (Math.abs(x) >= 100 ? Math.round(x).toLocaleString("en-US") : String(Math.round(x * 10) / 10));
 

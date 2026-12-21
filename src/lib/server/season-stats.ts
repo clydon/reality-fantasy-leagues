@@ -134,7 +134,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
-    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
+    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
     state ? fillPeople(pool, state) : null,
   ]);
@@ -167,19 +167,22 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
   const phases = await seasonBlocks(seasonId).catch(() => null);
   const over = phases ? groupsOverOf(phases.blocks, phases.phaseStarts) : [];
-  const facts = onOneGroup(
+  // A group in the couch's games' own colour, so every read draws it alike.
+  const colours = Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color]));
+  const own = onOneGroup(
     season.approved && cast.length && (decisions.length || !view)
       ? seasonFacts({ settings, cast, withTribes: season.tribesFrom == null || mark >= season.tribesFrom, decisions, seen: mark })
       : (view ?? seasonFacts({ settings, cast: season.approved ? cast : [], withTribes: false, decisions: [], seen: 0 })),
     over
   );
+  const facts = { ...own, tribes: own.tribes.map((t) => ({ ...t, color: colours[t.name.toLowerCase()] ?? t.color })) };
   return {
     facts,
     over: groupsOverIn(facts, over),
     seen,
     mark,
     book,
-    colours: Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color])),
+    colours,
     pointsFrom: game && moments(game) ? game.name : null,
     positions: Object.fromEntries(cast.filter((c) => c.role).map((c) => [String(c.name).toLowerCase(), c.role as string])),
     about: Object.fromEntries(cast.map((c) => [String(c.name).toLowerCase(), { props: propsOf(c.props), bio: bioOf(c.bio) }])),
