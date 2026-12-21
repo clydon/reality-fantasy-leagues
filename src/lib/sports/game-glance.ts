@@ -140,6 +140,8 @@ export interface SportGlanceIn {
   cats?: GlanceCats;
   squares?: GlanceSquares;
   bracket?: GlanceBracket;
+  /** A Betting pool (lane 6 part 49): its start and your bets; its words are your bank's (bankGlance). */
+  bank?: GlanceBank;
   /** Head to head by points (lane 6 part 47): the matchup as your seat stands; its words lead while the season's on and nothing of it is
    *  held on this phone. */
   match?: GlanceMatch;
@@ -305,6 +307,36 @@ function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance
   const right = ps.filter((p) => p.outcome === "right");
   const line = `${right.length} of ${n} right${right.length ? ` · ${right.map((p) => (p.name ? surname(p.name) : "")).filter(Boolean).join(", ")}` : ""}`;
   return { ...same(line), chip: `${right.length} of ${n}`, outcome: right.length ? "right" : "wrong", count: { picks: n, right: right.length } };
+}
+
+/** A Betting pool's bets (lane 6 part 49): how many, and what's on them. */
+export interface GlanceBank {
+  start: number;
+  bets: number;
+  staked: number;
+}
+
+/**
+ * A Betting pool's row (lane 6 part 49, the bank module's G: "Bank 640 · 2 bets open"): your bank, never one of your bets as if it were
+ * the game's pick ("Your pick: Under 47.5", "You were wrong · Under 47.5"). Before and while it's on, your bets and what's riding
+ * ("3 bets · 250 riding": every bet settles at the final, so nothing's won till then); held, the shield's words; at a final you've seen,
+ * your bank and place ("Bank 550 · up 50 · tied 2nd"). No bets before the start: null (the row's move says it); after, "No bets".
+ */
+export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null {
+  const g = x.games.find((y) => y.id === x.events[0]);
+  const begun = !!g && (g.final || !!g.live);
+  const n = (v: number) => Math.round(v).toLocaleString("en-US");
+  const line = (words: string, chip: string): SportGlance => ({ shape: "call", line: words, chip, watcher: words, fact: words });
+  if (!b.bets) return begun ? line(x.held(g!.id) ? "No bets · game score hidden" : "No bets", "No bets") : null;
+  const riding = `${b.bets} ${b.bets === 1 ? "bet" : "bets"} · ${n(b.staked)} riding`;
+  if (!begun) return line(riding, `${n(b.staked)} riding`);
+  if (x.held(g!.id)) return line(`${riding} · score hidden`, "Hidden");
+  const me = (x.seats ?? []).find((s) => s.you);
+  if (!x.over || !me) return line(`${riding} · ${g!.final ? "settling" : "under way"}`, `${n(b.staked)} riding`);
+  const d = me.points - b.start;
+  const tied = (x.seats ?? []).filter((s) => s.place === me.place).length > 1;
+  const words = `Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"} · ${tied ? "tied " : ""}${ordinal(me.place)}`;
+  return { ...line(words, `Bank ${n(me.points)}`), outcome: me.place === 1 && !tied ? "right" : null };
 }
 
 /** A bracket's row (lane 6 part 24): the glance, the page's plate line (bracket-words.ts); held, your champion and nothing more. */
@@ -536,6 +568,7 @@ export function weekEndFact(table: { place: number; name: string; you?: boolean 
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */
 export function sportGlance(x: SportGlanceIn): SportGlance | null {
   if (x.bracket) return bracketRow(x, x.bracket);
+  if (x.bank) return bankGlance(x, x.bank);
   const shape = shapeOf(x);
   if (shape === "call") return callWords(x);
   if (shape === "week") return weekWords(x);

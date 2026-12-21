@@ -88,3 +88,19 @@ test("the bell at a Betting pool's final: who won, then your bank, never one bet
   const level = seats.map((s) => ({ ...s, place: 1, points: 500 }));
   assert.equal(bankPush({ game, start: 500, seats: level }).result.title, "Everyone tied the Betting pool on Bills at Chiefs");
 });
+
+const { sportGlance } = jiti("../src/lib/sports/game-glance.ts");
+
+test("a Betting pool's row says your bets, then your bank, never one bet as the game's pick", () => {
+  const base = (game, o = {}) => ({ events: ["bk"], games: [{ id: "bk", final: false, live: false, sides: [], ...game }], picks: [{ answer: "overUnder", event: "bk", mine: "under", outcome: "wrong", q: "total", line: 47.5 }], asks: true, over: false, players: 3, you: { points: 500, place: null }, winners: [], held: () => false, bank: { start: 500, bets: 3, staked: 250 }, ...o });
+  assert.equal(sportGlance(base({})).line, "3 bets · 250 riding", "before the start");
+  assert.equal(sportGlance(base({})).chip, "250 riding");
+  assert.equal(sportGlance(base({ live: true })).line, "3 bets · 250 riding · under way");
+  assert.equal(sportGlance(base({ live: true }, { held: () => true })).line, "3 bets · 250 riding · score hidden");
+  const seats = [{ name: "Jordan", points: 750, place: 1, you: false }, { name: "Alex", points: 550, place: 2, you: true }, { name: "Riley", points: 550, place: 2, you: false }];
+  const over = sportGlance(base({ final: true }, { over: true, seats, you: { points: 550, place: 2 } }));
+  assert.equal(over.line, "Bank 550 · up 50 · tied 2nd");
+  assert.equal(over.chip, "Bank 550");
+  assert.equal(sportGlance(base({}, { bank: { start: 500, bets: 0, staked: 0 } })), null, "no bets before the start: the move says it");
+  assert.equal(sportGlance(base({ final: true }, { bank: { start: 500, bets: 0, staked: 0 } })).line, "No bets");
+});

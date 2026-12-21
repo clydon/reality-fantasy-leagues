@@ -14,7 +14,7 @@ import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "..
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { matchNow, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
+import { matchNow, type GlanceBank, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
 import { drawNow } from "./score";
 import { sportsProviders } from "./index";
@@ -96,6 +96,8 @@ export interface SportResult {
   /** A season game by points with no matchup (lane 6 S6: best ball, a whole team): your latest week scored as far as you've seen, its
    *  points and best ball's n (null: every line counts); absent for any other game. The week's result push reads it. */
   week?: { episode: number; points: number; best: number | null } | null;
+  /** A Betting pool (lane 6 part 49): what every bank starts at, and your bets (how many, what's on them); absent for any other game. */
+  bank?: GlanceBank;
 }
 
 /** One seat's latest head-to-head week by points (MatchupView.last), turned to them. */
@@ -197,6 +199,7 @@ export interface SportPart {
    *  which names its own. */
   picks: (SportPick & { episode: number | null })[];
   asks: boolean;
+  bank?: GlanceBank;
   cats?: GlanceCats;
   squares?: GlanceSquares;
   bracket?: GlanceBracket;
@@ -216,8 +219,11 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   const weekRight = new Map<string, number>();
   let weekSettled = 0;
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
+  // Your answer rows (a Betting pool's stakes: lane 6 part 49).
+  let yours: { answer: unknown }[] = [];
   if (asks && h.playerId) {
     const w = await walked({ leagueId: h.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
+    yours = w.rows.filter((r) => r.playerId === h.playerId);
     const qs = new Map<string, Question>(StateLogic.AnswerLogic.questions(w.view).map((q: Question) => [q.id, q]));
     const { verdicts, earned } = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
     const cast = new Map((w.view.castaways ?? []).map((c) => [c.id, c.name]));
@@ -289,7 +295,10 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
       })
     : null;
   const part = table ? partOf(h, g, table, picks, asks, true) : partOf(h, g, g.table, picks, asks, scored);
-  return bracket ? { ...part, bracket } : part;
+  // A Betting pool (lane 6 part 49): your stakes, so its row says your bank, never one bet as the game's pick.
+  const bankSpec = Spec.bankOf(StateLogic.gameOf(h.state)) as { start: number } | null;
+  const bank: GlanceBank | undefined = bankSpec ? bankOfRows(bankSpec.start, yours) : undefined;
+  return { ...part, ...(bracket ? { bracket } : {}), ...(bank ? { bank } : {}) };
 }
 
 /** A squares game's glance facts (lane 6 S5): your squares, and once the digits are drawn the board (each square's holder by first name,
@@ -303,6 +312,12 @@ function squaresOf(g: GameView, v: NonNullable<GameView["squares"]>): GlanceSqua
     .filter((p) => (p.state === "paid" || p.state === "empty") && p.score)
     .map((p) => ({ at: p.at, points: p.points, who: p.state === "paid" && p.seat ? (names.get(p.seat) ?? "someone") : null, digits: `${p.score![1] % 10}–${p.score![0] % 10}` }));
   return { mine: v.mine.length, drawn: true, board: { rows: v.rows, digits: v.digits, holders }, paid };
+}
+
+/** A Betting pool's bets from a seat's answer rows: each wager's stake ({ answer, stake }, a ticket's { legs, stake }). */
+export function bankOfRows(start: number, rows: { answer: unknown }[]): GlanceBank {
+  const stakes = rows.map((r) => (r.answer && typeof r.answer === "object" && !Array.isArray(r.answer) ? Number((r.answer as { stake?: unknown }).stake) : NaN)).filter((n) => Number.isFinite(n) && n > 0);
+  return { start, bets: stakes.length, staked: stakes.reduce((n, x) => n + x, 0) };
 }
 
 function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"], picks: SportPart["picks"], asks: boolean, scored: boolean): SportPart {
@@ -376,6 +391,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),
     ...(p.bracket ? { bracket: p.bracket } : {}),
+    ...(p.bank ? { bank: p.bank } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
     ...(p.match ? { match: p.match } : {}),
     ...(p.week ? { week: p.week } : {}),

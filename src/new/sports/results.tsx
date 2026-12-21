@@ -193,6 +193,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
       match: s.r.match,
       squares: s.r.squares,
       bracket: s.r.bracket,
+      bank: s.r.bank,
       week: s.r.h2h?.episode ?? null,
       start: startWord(league),
       league: league ?? null,
@@ -305,6 +306,24 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
     </>
   );
   if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} pts</span>, mark: null, label: place ?? "" };
+  // A Betting pool (lane 6 part 49): your bank, then who won ("Bank 550 · up 50 · Jordan won · you 2nd"), never its bets counted as
+  // picks ("2 of 3 right · +550"); held, your bets and what's riding.
+  if (r.bank) {
+    const b = r.bank;
+    const n = (v: number) => Math.round(v).toLocaleString("en-US");
+    const d = r.you.points - b.start;
+    const words = !b.bets ? "No bets" : s.held ? `${b.bets} · ${n(b.staked)} riding` : !r.seats?.length ? `${b.bets} ${b.bets === 1 ? "bet" : "bets"} · ${n(b.staked)} riding` : `Bank ${n(r.you.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"}`;
+    return {
+      line: (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={`min-w-0 flex-none truncate ${s.held ? "text-muted-foreground" : ""}`}>{words}</span>
+          {placeEl}
+        </span>
+      ),
+      mark: null,
+      label: `${words}${s.held ? ": result hidden" : ""}${place ? `. ${place}` : ""}`,
+    };
+  }
   if (!r.picks.length) return { line: <span className="text-muted-foreground">No pick</span>, mark: <Mark outcome="off" />, label: "No pick" };
   if (r.picks.length === 1) {
     const p = r.picks[0];
@@ -392,7 +411,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
         <span className="mt-1 flex min-w-0 items-center gap-2 text-row font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
-          {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
+          {s.held && <span className="flex-none font-normal text-muted-foreground">{s.r.bank ? "Your bets:" : "Your pick:"}</span>}
           {o.line}
         </span>
       </span>
