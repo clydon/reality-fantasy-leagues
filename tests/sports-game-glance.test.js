@@ -120,6 +120,12 @@ test("a game's other questions say their own answer, never the game's winner as 
   assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
   const half = { ...call(finalBK, null), picks: [{ q: "part.half1", answer: "side", event: "bk", mine: "buf", outcome: "right" }] };
   assert.equal(sportGlance(half).line, "You were right · Bills", "a half's winner isn't the game's");
+  // Lane 6 part 41: a half that ends level has no winner (the verdict's "off"): said, and counted neither right nor to go.
+  const level = sportGlance({ ...half, picks: [{ ...half.picks[0], outcome: "off" }] });
+  assert.equal(level.line, "No winner · it doesn't count");
+  assert.equal(level.noContest, true);
+  const won = sportGlance(call(finalBK, "kc"));
+  assert.equal(matchupWords([won, won, won, level], { final: true }), "3 of 3 right", "a tied half isn't to go, settling or wrong");
 });
 
 test("a matchup's several picks say one line: hidden, under way, or right of settled", () => {
@@ -131,6 +137,14 @@ test("a matchup's several picks say one line: hidden, under way, or right of set
   assert.equal(matchupWords([w("Your pick: Chiefs · game score hidden"), w("Your pick: Under 44.5 · game score hidden")]), "2 picks · game score hidden");
   assert.equal(matchupWords([w("You were right · Chiefs won by 3", "right"), w("You were wrong · Over 44.5", "wrong"), w("Your pick: Smith · final")]), "1 of 2 right · 1 to go");
   assert.equal(matchupWords([w("Your pick: Eagles"), w("Your pick: Over 41.5")]), "2 picks in");
+  // Lane 6 part 41: after the final, a pick still to settle (a half the plays haven't scored yet) is settling, never "to go", on every
+  // caller (the Games sheet said "3 of 4 right · 1 to go" under FINAL; only Home's plate had the rule).
+  const five = [w("You were right · Chiefs won by 7", "right"), w("You were right · Under 44.5", "right"), w("You were right · Mahomes", "right"), w("You were wrong · Shakir", "wrong"), w("Your pick: Chiefs · final")];
+  assert.equal(matchupWords(five), "3 of 4 right · 1 to go", "still on: to go");
+  assert.equal(matchupWords(five, { final: true }), "3 of 4 right · 1 settling");
+  assert.equal(matchupWords([w("Your pick: Eagles"), w("Your pick: Over 41.5")], { final: true }), "2 picks · settling");
+  assert.equal(matchupWords(five.slice(0, 4), { final: true }), "3 of 4 right", "all settled: nothing more");
+  assert.equal(matchupWords([w("Your pick: Eagles · game score hidden"), w("Your pick: Over 41.5 · game score hidden")], { final: true }), "2 picks · game score hidden", "held: nothing said of the final");
 });
 
 test("a live total pick says its running points once shown, never while held (lane 6 part 6)", () => {

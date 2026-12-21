@@ -95,6 +95,9 @@ export interface SportGlance extends LeadWords {
   /** Several picks on one question (Pick a few's three): how many, and how many came right once they're settled as far as you've seen
    *  (null till then), so a matchup's row counts each ("7 picks", "4 of 7 right"), not the game as one. */
   count?: { picks: number; right: number | null };
+  /** Settled with no winner (a tie, a half tied, called off): it doesn't count, so a matchup's row counts it neither right nor to go
+   *  (lane 6 part 41: a tied 1st half read "3 of 4 right · 1 to go" under FINAL). */
+  noContest?: boolean;
 }
 
 /** What a game is played on: one game with your side on it, a week of games, or places only. */
@@ -167,11 +170,13 @@ function callWords(x: SportGlanceIn): SportGlance | null {
     if (!side) {
       // A part's winner, the total, a stat's leader: right or wrong with what you said (the matchup's head has the score).
       if (pick.outcome === "right" || pick.outcome === "wrong") return { ...same(`You were ${pick.outcome} · ${team}`), chip: pick.outcome === "right" ? "Right" : "Wrong", outcome: pick.outcome };
+      // A part with no winner (its half tied) or called off: it doesn't count (lane 6 part 41).
+      if (pick.outcome === "off") return { ...same("No winner · it doesn't count"), chip: "Off", outcome: null, noContest: true };
       return { ...same(`${yours} · final`), chip: team };
     }
     if (pick.outcome === "off" || tied) {
       const line = tied ? `Tied ${score(g, g.sides[0].id)} · no winner` : "Called off · it doesn't count";
-      return { ...same(line), chip: tied ? "Tied" : "Off", outcome: null };
+      return { ...same(line), chip: tied ? "Tied" : "Off", outcome: null, noContest: true };
     }
     const right = pick.outcome === "right" ? true : pick.outcome === "wrong" ? false : winner ? winner.id === pick.mine : null;
     const loser = winner ? g.sides.find((s) => s.id !== winner.id) : null;
@@ -340,9 +345,17 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
 
 /**
  * Several of your one-game picks on one matchup as one row (Home: "5 picks · game score hidden", "3 of 5 right"), so a game night's picks
- * don't each take a row: their own words when there's one, else how many and how they went as far as you've seen.
+ * don't each take a row: their own words when there's one, else how many and how they went as far as you've seen. `final`: the matchup
+ * has ended, so a pick still to settle (a stat, a part) is "settling", never "to go", and none settled yet reads "2 picks · settling",
+ * never "2 picks in" (the main session: what's to go after FINAL?; lane 6 part 41 found the Games sheet still saying "1 to go": only
+ * Home's plate had the rule).
  */
-export function matchupWords(all: SportGlance[]): string {
+export function matchupWords(all: SportGlance[], o: { final?: boolean } = {}): string {
+  const said = matchupSaid(all);
+  return o.final ? said.replace(/ · (\d+) to go$/, " · $1 settling").replace(/^(\d+ picks?) in$/, "$1 · settling") : said;
+}
+
+function matchupSaid(all: SportGlance[]): string {
   // A game by place on the matchup (Squares) isn't a pick (lane 6 part 15: "Eagles at Jets · 6 picks" counted its Squares): the picks
   // counted, then its own words, short ("6 squares", "On your square · 7–3").
   // A missed pick (rule 2: "No pick") isn't one either: said alone when there's nothing else.
@@ -366,15 +379,16 @@ export function matchupWords(all: SportGlance[]): string {
       return said.length ? [...said, ...(heldPlace ? ["game score hidden"] : [])].join(" · ") : "Game score hidden";
     }
     // Held, "game score hidden" stays last (Home drops it beside its Show).
-    const picks = xs.length === 1 ? xs[0].line : matchupWords(xs);
+    const picks = xs.length === 1 ? xs[0].line : matchupSaid(xs);
     const hidden = heldPlace || / · game score hidden$/.test(picks);
     return [picks.replace(/ · game score hidden$/, ""), ...beside, ...(hidden ? ["game score hidden"] : [])].join(" · ");
   }
   if (xs.length === 1) return xs[0].line;
   // Several picks on one question count as each (Pick a few's three: "7 picks", "4 of 7 right").
-  const many = xs.reduce((n, x) => n + (x.count?.picks ?? 1), 0);
-  const picks = `${many} picks`;
+  const many = xs.reduce((n, x) => n + (x.noContest ? 0 : (x.count?.picks ?? 1)), 0);
+  const picks = `${xs.reduce((n, x) => n + (x.count?.picks ?? 1), 0)} picks`;
   if (xs.some((x) => / score hidden$/.test(x.line))) return `${picks} · game score hidden`;
+  // One with no winner (a tied half) counts neither right nor to go: "3 of 4 right", never "· 1 to go".
   const settled = xs.filter((x) => x.outcome);
   // On and shown: the game as your whole-game pick reads it ("Eagles lead by 4", "Tied at 7"), else that it's under way. Not "up 4"
   // beside "5 picks": the cold read took it for 4 of the 5 winning.
