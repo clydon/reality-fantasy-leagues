@@ -29,7 +29,13 @@ Everything else is the new look and new screens:
 - **The watch along's notes:** a moment no game tracks ("Jelly cried").
 - **Home's champion plate,** which you can dismiss.
 - **Hide player names in Reddit's comments** (Settings › Watch along).
-- **The two live tests' fixes,** including every invite link's Join, which threw on the redesign.
+- **The two live tests' fixes,** including every invite link's Join, which threw on the redesign, and all three blockers: a direct
+  link on a new phone keeps a delayed viewer's place; reveals and places are kept with your account, so a reveal on one phone holds on
+  another; and someone behind live on their own clock sees every game (Squares and its pays, Call it, the over/under, Pick a few, the
+  draft, the week's Pick'em) and the bell at their own moment.
+- **Two spoiler holes closed on the final cut** (both on production today): a game of last week's that ran past midnight showed its
+  final on the league's Games tab to someone behind on their own clock; and on a league held by the day (the NBA), a week's Pick'em
+  was marked watched as soon as its first day was over, a game still on that night included.
 
 ## Migrations, in order
 
@@ -44,75 +50,57 @@ before it (so a rollback needs no migration undone).
 | 0486 | `user_settings.reddit_names_hidden` | `IF NOT EXISTS` | a column with a default |
 | 0487 | `settings.benchFill` on show lineup games that lack it: their next episode still to play | writes only where missing | 2 leagues, the 12-20 backup and the Neon branch alike |
 
-No other branch adds a migration. Lane 5's end has none.
+No other branch adds a migration. Lane 5's end and the three top-ups (to 49a9026d) add none, so the Neon rehearsal at e32efa9b stands.
 
 ## Checks
 
-Results on this cut (`d1d53779`, before the top-up):
+Results on the final cut: `release-prep` at 49a9026d (the three top-ups to redesign 104826e0, redesign-sports 1faa8663, live-test-nba
+7bcc2bf8) plus release prep's commits to the head named in the handoff. Every check ran once on it.
 
 | Check | Result |
 |---|---|
-| Unit suite | 3,330 of 3,332 on the cut, 1 skipped. The 1 failure was the settings round trip, since fixed: tests/game-spec.test.js 14/14 with the local database. Re-run on the final cut. |
-| tsc | 0 errors |
-| eslint (changed files, with the style baseline) | the source files are clean; scripts and tests carry the repo-wide `require()` style |
-| compare-totals, prod-2026-12-20 | no league's totals move (the main session, on the cut) |
-| 0487's dry run (`check-bench-fill.js --backup=…prod-2026-12-20`) | every check holds: 2 take it, 6 keep theirs, 70 untouched, run twice, no totals move against origin/master |
-| **Neon rehearsal** (the main session, `e32efa9b`, a fresh branch of production) | migrations applied; benchFill on the same 2; "78 leagues: no league's totals move"; 0483 to 0486 ok; room and card versions pass. The old `rulebooks-flag.js check` step fails: **pre-existing**, since origin/master's check gives byte-identical output on the same restore (33 leagues already play edited rulebooks; BACKLOG 620). |
-| check-invite-join (Monday's NE at KC) | 21/21. The first run's one failure was a cold compile. |
+| Unit suite | 3,354 tests: 0 fail, 2 skipped (the two database-wide files re-run alone after blind came down: 15/15; beside blind they read its half-made league) |
+| tsc · eslint (changed files, with the style baseline) | 0 · the source is clean but for warnings; scripts and tests carry the repo-wide `require()` style. The two react-hooks/purity errors fixed (77717664) |
+| compare-totals, prod-2026-12-20, against origin/master | no league's totals move (78 leagues) |
+| Neon rehearsal (`e32efa9b`) | stands: the top-ups add no migration |
+| check-busy-buttons | ALL PASS |
 | check-moves-run | all passed |
 | check-reveal-wait: pace, airing, steps | all passed |
-| season-forward rehearse, prod-2026-12-20, `--before=origin/master` | passed |
-| golden `--before=origin/master` | 5 seasons pass, every read the same (14,140 reads). Below Deck 11 and 12 made no game: this database has no game for Below Deck ("Make Below Deck a game first"). |
-| check-new-notify (local throwaway push keys) | 168 ok, 16 fail: to triage on the final cut (below). The output is in `.session-loop/release1-notify-*.txt`. |
-| A code review of the whole change (engine, server writes, UI and double taps) | 8 found and fixed (`00b7dde3`, `d1d53779`); the rest are in BACKLOG 620 |
+| check-mini-stages | ALL PASS, both bingo lines included (nothing to bisect) |
+| check-invite-join (tonight's NE at KC) | 21/21 |
+| **The double-tap gate** (check-double-taps.js, new) | ALL PASS: every flow below one write, its effect once |
+| Fix 1: place-direct-url.js | PASS: a fresh phone resumed "2 h 23 min behind", saving only its own clock |
+| Fix 2: a reveal held across phones | 861bc11d (reveals and places on the account); place-direct-url's fresh phone read the account's place |
+| Fix 3, walked at 390 (the NBA test's IND at LAC, sam at Q3 on her clock) | the watch along at her moment: 105–98, Call it "LAC down 7", Pick'em 2nd, Squares "Yours", nothing of the final |
+| **A holder at a final** (check-holder-moment.js, new) | ALL PASS (42) after two fixes (b0712294); no page marks the game shown: the possible casey leak doesn't reproduce |
+| check-new-notify (throwaway push keys) | 185/185 after the triage (b71f825d) |
+| The chips at 390 | each game's whole name ("WHO GOES HOME?", "COUCH CUP"), after 9f637a50; the catalog's fresh-picks watch along at mid stays B (lane 4's), not re-shot here |
+| golden `--before=origin/master` | 5 seasons pass, every read the same (14,140 reads). Below Deck 11 and 12 made no game: this database has no Below Deck game ("Make Below Deck a game first") |
+| blind | the-challenge 41: 125 games, all played through; it stopped at the-challenge 40, not loaded in this database (loading needs the bot, blank here) |
+| season-forward rehearse, prod-2026-12-20, `--before=origin/master` | passes, every invariant holds, flag off and on; but 0 reads compared: Survivor 51 is past its finale on the 12-20 backup, so nothing plays forward |
+| `next build` | compiled, 173 of 173 pages |
 
-The review's fixes:
-- a co-op game whose life rides on a question the players settle threw on every read;
-- Standings' kept draft board spoiled a seat behind ("Dropped Ep 7");
-- the new end and finale notices told everyone in Weekly Calls, Bingo and question games "tied for 1st";
-- Reddit re-polled forever after a failed read;
-- "picks open" came after every kickoff;
-- Lock in's second tap took the place of "Locked in" and its Undo;
-- a Yes/No chip's second tap took the answer back;
-- the bell's join lines.
+The final cut's fixes:
+- **Two spoiler holes** (both on production too): a game that ran past midnight into the next week showed its final on the league's
+  Games tab to a holder behind on their clock (the hold read only the week's list: hide.ts finishedMoment); and held.ts ageMarks marked a
+  whole week's Pick'em watched on a league held by the day once its first day aged, a game still on that night included.
+- **The chips** said "WHO", "CALL", "MORE" for a one-episode or one-matchup game: its whole name now.
+- **Your settings' install row** read the phone in its render: a hydration mismatch on every iPhone.
+- The two react-hooks/purity errors (Date.now in render).
+- check-new-notify brought to the page: lane 1's results words, the couch moment's types, the toast's half-second Undo guard, the
+  install plate's words; the Bingo line rightly reaches alex, who'd seen Episode 6.
+- What the checks noticed and left is BACKLOG 621.
 
-**The double-tap gate, as read so far.** Every listed flow makes one write from one phone. Each is held either by the button (a busy flag
-or an in-flight guard) or by an idempotent server write (a set value, an upsert, a 409 on a repeat):
-- Tonight's moves (Lock in, Show the score, Reveal);
-- the lineup Save and the picks (Call it, Pick a few, Squares' Take, a draft pick);
-- Place it, Sure Thing's Save, Join and the invite page, Start a game;
-- a waiver claim, Settings saves, Score it.
+The review's fixes (before the top-ups, `00b7dde3`, `d1d53779`, all kept through the merges): a co-op game on a question the players
+settle threw on every read; Standings' kept draft board spoiled a seat behind; "tied for 1st" to everyone in Weekly Calls, Bingo and
+question games; Reddit re-polled forever after a failed read; "picks open" after every kickoff; Lock in's and a Yes/No chip's second
+tap; the bell's join lines by first name.
 
-Two side effects were fixed: Lock in, and the Yes/No chips. The browser walk that proves it is still to run (below).
+### The double-tap flows
 
-### Still to run, once, on the final cut
-
-After the top-up, in this order. The dev server needs .env.local plus throwaway push keys (web-push `generateVAPIDKeys`, passed as
-environment variables, never written to .env.local).
-
-1. **The unit suite, tsc and eslint.**
-2. **The three fixes, re-walked as a person would:**
-   - a holder on a delay passes a pay and sees it at their moment;
-   - a reveal on one phone holds on another;
-   - a direct link on a new phone keeps a delayed viewer's place.
-3. **A holder never sees "You won" before Show.** A holder hides scores and hasn't watched. At a final, nothing may show "You won", a place
-   or points before Show:
-   - Pick a few's page;
-   - Home's sports rows;
-   - the Games sheet;
-   - the draft's row.
-4. **The double-tap walk:** walkthrough.js's touch double taps with `slow()` on each flow above, counting the writes. Each must make one.
-5. **check-new-notify's 16:** sort the check lagging the new Settings page from real faults. One looks real: alex got "Bingo: zt_nd_jordan
-   got a line" before seeing Episode 6, which C24 holds.
-6. **The chips at 390, on screen:**
-   - each chip says its game plainly, with no cut word: a show game, a sports matchup game, and a one-episode show game ("X · Episode N");
-   - the catalog's fresh picks in the watch along at mid-season match lane 4's frame (B).
-7. **check-mini-stages,** whose two bingo lines failed on redesign: run it on the cut, and on origin/master if it fails.
-8. **The long checks, once each:**
-   - golden `--before=origin/master`;
-   - blind;
-   - season-forward rehearse `--from=<prod-2026-12-20> --before=origin/master`.
-9. **`next build`,** with the dev server stopped.
+Tonight's moves (Lock in, Show the score, Reveal); the lineup Save and the picks (Call it, Pick a few, Squares' Take, a draft pick);
+Place it, Sure Thing's Save, Join and the invite page, Start a game; a waiver claim, Settings saves, Score it. Five of them are held by a
+disabled button rather than the busy look (BACKLOG 616, 621).
 
 ## What the user does
 

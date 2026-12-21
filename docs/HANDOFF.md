@@ -368,6 +368,8 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Release 1: the final cut is `release-prep`, checked and waiting on the user's go-ahead** (2026-12-21, release prep step 3; [RELEASE-1.md](RELEASE-1.md) has every check's result). The redesign, redesign-sports to part 34 (all of the live tests' bug 3), both live tests' fixes, the busy buttons and release prep's fixes: two spoiler holes closed (a past week's final on the Games tab, a day-held league's week aged whole), the chips' whole names, the double-tap gate (check-double-taps.js, ALL PASS) and check-new-notify brought to the page (185/185). Migrations 0483 to 0487; the Neon rehearsal (e32efa9b) stands. The release is the main session's `release.sh` on the user's word; not on a Wednesday.
+
 **Lane R (Reddit in the watch along)** (folder rfl-reddit, branch `redesign-reddit` from `redesign`, port 3031, database rfl_rfl_reddit;
 the main session merges it). Done 2026-12-20: the finder for every show (season, edition, date, finale, any age; none set on the desk
 finds it by name; scripts/dev-test/reddit-finder-check.ts, 19 real cases right), the thread up to your mark on opening, Reddit's
