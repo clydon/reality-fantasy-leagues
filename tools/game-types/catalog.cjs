@@ -328,7 +328,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--PPPM', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--MB--', '--PB--'),
+    s: V('--PPPM', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--MB--', '--BB--'),
     notes: [`Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).`, 'Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -662,6 +662,10 @@ const FRAMES = [
   { file: 'game-types-sports/p36-mid/jordan/show-squaresEJ.png', view: 'reveal', state: 'mid', module: 'squares', game: 'S5 Squares on Eagles at Jets, live, Show the score (jordan)', say: `Lifted in place: Live 7-3, "On nobody's square · 7–3", "a square wins at the end of the 1st quarter", the pays, the board.` },
   { file: 'game-types-sports/p36-mid/riley/show-callEJ.png', view: 'reveal', state: 'mid', module: 'live-line', game: 'S2 Call it on Eagles at Jets, live, Show the score (riley)', say: `P: the score lifted in place (7–3, 4:12 left in the 1st) beside "Your pick · Eagles" and who's on each side; no line says how your call stands ("Your pick leads by 4").` },
   { file: 'game-types-sports/p36-mid-after/sam/page-fewEJ.png', view: 'reveal', state: 'mid', module: 'fresh-picks', game: 'S7 Pick a few on Eagles at Jets, live, shown (sam)', say: `Sports P (the letter is the shows' too): the live score and your three; Standings "Points count at the final." (it said "Hidden: show the score" after the Show: fixed); no stat by pick on the page (the watch along's row has it).` },
+  // Lane 6 part 37 (part 36's left items: redesign-map-world.js --few, today's week; sports-types-shots.js --label=p37).
+  { file: 'game-types-sports/p37/sam/page-callEJ.png', view: 'reveal', state: 'mid', module: 'live-line', game: 'S2 Call it on Eagles at Jets, live, shown (sam, the Jets)', say: `B: under the lifted score (7–3, 4:12 left in the 1st), how the call stands in the glance's words: "You're losing · Eagles up 4" (game-glance.ts callStanding, the hero's and the one-question page's).` },
+  { file: 'game-types-sports/p37/riley/page-fewEJ.png', view: 'reveal', state: 'mid', module: 'fresh-picks', game: 'S7 Pick a few on Eagles at Jets, live, shown (riley)', say: `Sports frame (the letter is the shows'): each pick's stat so far under its name and number, as the watch along's chip says it ("0 yds" each at 7–3 in the 1st; the leader's bold, "· 1st" once they've any).` },
+  { file: 'game-types-sports/p37/sam/show-fewBK.png', view: 'reveal', state: 'final', module: 'fresh-picks', game: 'S7 Pick a few on Bills at Chiefs, final, Show the score (sam)', say: `Sports frame: "Kelce #87 · 87 yds · 1st · +3" bold, "Cook III #4 · 0 yds · –" and "Shakir #10 · 78 yds · 2nd · –" faded; "1 of 3 right · Tied 1st with Alex".` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's
