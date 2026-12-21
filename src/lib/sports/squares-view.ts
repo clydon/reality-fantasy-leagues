@@ -132,14 +132,14 @@ export function regulationOf(league: string): number {
   return (sportOf(league) as unknown as { periods?: { regulation?: number } } | null)?.periods?.regulation ?? 4;
 }
 
-/** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final"), the sport's own period. */
+/** A pay's tag ("Q1", "Half", "Q3", "Final") and its words ("the 1st quarter", "the half", "the final score": never "the final" alone, which read as the game), the sport's own period. */
 export function payNames(league: string): (at: PayAt) => { tag: string; words: string; when: string } {
   const p = (sportOf(league) as unknown as { periods?: { word?: string; regulation?: number } } | null)?.periods;
   const word = p?.word ?? "period";
   const reg = p?.regulation ?? 4;
   const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
   return (at) => {
-    if (at === "final") return { tag: "Final", words: "the final", when: "the final" };
+    if (at === "final") return { tag: "Final", words: "the final score", when: "the final" };
     if (at === "half" || (reg % 2 === 0 && at === reg / 2 && reg > 2)) return { tag: "Half", words: "the half", when: "halftime" };
     return { tag: `${word[0].toUpperCase()}${at}`, words: `the ${nth(at)} ${word}`, when: `the end of the ${nth(at)} ${word}` };
   };

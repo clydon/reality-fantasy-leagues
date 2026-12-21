@@ -197,9 +197,10 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
 
 // ---------- Squares (lane 6 part 15, S5: docs/design-round/l6-p15-week-push-shape.md) ----------
 
-/** A pay's words: "the 1st quarter", "the half", "the final" (`word`: the sport's period, "quarter"). */
+/** A pay's words: "the 1st quarter", "the half", "the final score" (`word`: the sport's period, "quarter"). The last pay is the final
+ *  score's square, never "the final" alone (lane 6 part 39: "You won the final" read as winning the game). */
 export function payWords(at: number | "half" | "final", word = "period", regulation = 4): string {
-  if (at === "final") return "the final";
+  if (at === "final") return "the final score";
   if (at === "half" || (regulation % 2 === 0 && regulation > 2 && at === regulation / 2)) return "the half";
   return `the ${ordinal(at)} ${word}`;
 }
