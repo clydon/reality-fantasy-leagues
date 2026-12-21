@@ -112,9 +112,15 @@ still can't start a sports game.
 - **A live line needs a box score.** The server keeps a game being played (live-lines.ts) only through final.ts storedGame, which
   is null without the summary's box (its people), even with every play in: a stand-in game must serve both (lane 6 part 42 found a
   live week unread with 187 plays served). A week in progress never counts in head to head's walk; MatchupLogic.weekSoFar reads it.
-- **A read at your moment** (lane 6 part 43): `/api/seasons/<id>/games?only=<game>&at=<ms>&event=<id>` cuts the games being played at
+- **A read at your moment** (lane 6 parts 43 and 58): `/api/seasons/<id>/games?only=<game>&at=<ms>&event=<id>` tells every game as it
+  stood at `at` (moment-read.ts toldAt): a game over live since is cut too, from its summary asked again, and one that starts later is
+  still to play. Never cut only what's "being played": the watched game itself is final live for anyone far enough behind. Cut at
   `at` (final.ts gameAt over the kept plays: the sport's own walk); who may ask is moment-read.ts momentMarkOf. A live game without its
   plays can't be cut, so it's left out, never told whole.
+- **ESPN can refuse the server and answer a phone** (2026-12-21): espn-fetch.ts, lib/sports/direct.ts, HOSTING.md. A new read of a game
+  on the phone goes through direct.ts `espn`, never a bare fetch.
+- **A player's roster news is on the face** (CastFace.hurt, a code): say it with lineup-words.ts hurtWord. His projection is already gone
+  when he's ruled out (projections.ts sitsOut), so never subtract it again.
 - **Showing a game moves the season mark only through weeks nothing is held in** (hold.ts shownMark, held.ts markShown): never write
   show_follows.seen_through straight to a shown game's week.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box

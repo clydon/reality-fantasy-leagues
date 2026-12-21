@@ -21,6 +21,7 @@ import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
 import { toast } from "../ui/toast";
 import { signed } from "./lineup-sheet";
+import { hurtWord } from "@/lib/sports/lineup-words";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { Face } from "./parts";
 import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide, weekShowOf } from "./this-week";
@@ -144,11 +145,19 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
       );
     const c = faceIn(g, l.id);
     const face = <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />;
+    const hurt = hurtWord(c?.hurt);
+    const sits = hurt?.out && !["live", "final"].includes(live?.[l.id]?.state ?? "") ? hurt : null;
     // His number under his surname, in plain figures (the part 9 check: "#17 20.3" read as two scores, "C. MCCAFF…" cut for it).
     const name = (
       <span className={`flex min-w-0 flex-1 flex-col ${end ? "items-start" : "items-end"}`}>
         <b className="max-w-full truncate text-row font-semibold leading-none">{castName(c, g)}</b>
-        {c?.number && <span className="mt-0.5 text-badge leading-none tabular-nums text-muted-foreground">#{c.number}</span>}
+        {(c?.number || sits) && (
+          <span className="mt-0.5 flex gap-1 text-badge leading-none tabular-nums text-muted-foreground">
+            {c?.number && <span>#{c.number}</span>}
+            {/* Ruled out (lane 6 part 58): why the side's total is short, as the lineup sheet says it. */}
+            {sits && <b data-week-pair-out className="font-bold text-live">{sits.word}</b>}
+          </span>
+        )}
       </span>
     );
     // Lane 6 part 9 (the main session's call: the standard fantasy matchup view): in a week counted as it's played, each starter's

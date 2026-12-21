@@ -194,7 +194,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting }: { 
         <Hearts left={hearts} of={hearts} size={wide ? 12 : 10} />
       </b>
     ) : form.word ? (
-      <b key={ch?.key ?? "at-rest"} className={`type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-row`}>
+      <b key={ch?.key ?? "at-rest"} className={`[word-spacing:0.14em] type-caption whitespace-nowrap leading-none ${roll} ${form.tone === "good" ? "text-good" : form.tone === "muted" ? "text-muted-foreground" : ""} text-row`}>
         {form.word}
       </b>
     ) : (

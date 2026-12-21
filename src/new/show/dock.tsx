@@ -1091,6 +1091,9 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             {/* Tagged only beside a season's points (the head "Points"): under "Projected" every row is one (lane 6 part 27). */}
             {numbersHead !== "Projected" && <small className="mt-0.5 text-badge text-muted-foreground">proj</small>}
           </span>
+        ) : anyProj && hurtWord(c?.hurt)?.out ? (
+          // Ruled out: no number, never "0 season" beside everyone's projections (lane 6 part 58).
+          <span className="type-num text-num-row text-muted-foreground">–</span>
         ) : anyProj && c && pts !== null ? (
           // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
           <span className="flex flex-col items-end leading-none">

@@ -97,7 +97,9 @@ export function matchLead(m: GlanceMatch, o: { on?: boolean } = {}): LeadWords {
   const who = match.next.split(" ")[0];
   const how = raceWords(m.live.you, m.live.them, who);
   const line = match.round ? `${match.round} · ${how.charAt(0).toLowerCase()}${how.slice(1)}` : how;
-  return { ...words, line, fact: line, ...(played ? {} : { chip: d > 0 ? `Up ${num(d)}` : d < 0 ? `Down ${num(-d)}` : "Level" }) };
+  // On the watch along of a playoff game the chip is the race too (lane 6 part 58's critique: a big "1st", the season's place, over
+  // "The championship · down 1.9 to Bo" read as winning it).
+  return { ...words, line, fact: line, ...(played && !(o.on && match.round) ? {} : { chip: d > 0 ? `Up ${num(d)}` : d < 0 ? `Down ${num(-d)}` : "Level" }) };
 }
 
 /** Your week against your opponent's as it's played, one grammar for points and picks (lane 6 parts 47 and 51): "Up 1.9 on Ann",

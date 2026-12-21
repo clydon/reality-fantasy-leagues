@@ -5074,6 +5074,26 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 58: your week at your moment, whole; who's out, said where the lineup is set
+
+Story https://claude.ai/artifact/Ako4yM8NiQ2XpHpRcn2nSC. Impeccable critique on the part's frames (an independent reviewer and the detector: 27/40, its three first fixes made), clarify on the week's strip and the lineup sheet's words.
+- **Behind live, every game of your week stands as it did at your moment**, the one you're watching and the others: over by then, whole; on then, its plays so far; later, still to
+  play. Even for someone who shows everything: a number that jumped when another game went final would be two rules in one evening.
+- **A lineup says its matchup at your moment**, as live says it, never "10 of yours on it"; until that read is in, or for someone who may not read the week, how many are on it.
+- **In a playoff game the watch along's chip is the race** ("Down 1.9"): the season's "1st" over it read as winning. Every other row keeps the place.
+- **A phone asks ESPN only when the server is refused at both addresses** (the main session): never on a timeout, a 5xx or a 404; every 15 s for the whole page; the viewer sees nothing
+  different.
+- **A sport's week: "Under way", "First game Thu 8:20 PM", "Not scheduled yet"**, never "Airs"; not said twice under the page's own week plate.
+- **On the lineup sheet a player is a surname and a number**, an initial only where two in the game share a surname (this replaces round e3n's "J. Allen").
+- **Who won't play is said in red beside his name** ("Out", "Suspended"); who may not, quietly ("Questionable"). A ruled-out starter has no projection and is in no total; one hurt
+  during the game keeps his.
+- **The page never says "You're set" while the lineup needs you**, nor "Set" before there's a team.
+- **"Their", not "his"**, in the lock's words: the WNBA is a league here too.
+- **Letters:** none changed; frames p58-*.
+
+Checks: tsc, eslint (style baseline) on touched files; 1,373 pass, 2 skip on the sports, hub and moves tests; scoring-shapes --diff every read the same. No long checks: nothing
+scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 57: a lineup that needs you is due everywhere, by one rule; a race is this week's
 
 Story https://claude.ai/artifact/7Y4o8joEic4QkNAvBfuehv. Impeccable clarify on the due words, critique on the held page and on the head-to-head door.

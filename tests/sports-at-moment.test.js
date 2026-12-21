@@ -117,7 +117,9 @@ test("the matchup in the watched game's week: the race while it's played, its re
   const table = [["ann", "Ann Avery", true, 1], ["bo", "Bo Best", false, 2], ["cy", "Cy Cole", false, 3]].map(([playerId, name, you, place]) => ({ playerId, name, you, place, total: 0, record: rec(2, 1) }));
   const last = { episode: 4, round: null, opponent: "bo", stand: null, points: 76.58, against: 64.7, result: "win" };
   const g = { playerId: "ann", matchups: { side: null, last: { ...last, episode: 3, opponent: "cy" }, next: { episode: 4, round: null, opponent: "bo", stand: null }, playoffs: null, schedule: [] }, weekLive: { episode: 4, you: 53.2, them: 55.1, players: {} } };
-  assert.equal(matchHere(g, table, 4).fact, "Down 1.9 to Bo");
+  assert.deepEqual([matchHere(g, table, 4).fact, matchHere(g, table, 4).chip], ["Down 1.9 to Bo", "1st"]);
+  const title = { ...g, matchups: { ...g.matchups, playoffs: { from: 4, rounds: 1, teams: 2, seeds: ["ann", "bo"], bracket: [], champion: null }, next: { ...g.matchups.next, round: 1 } } };
+  assert.deepEqual([matchHere(title, table, 4).fact, matchHere(title, table, 4).chip], ["The championship · down 1.9 to Bo", "Down 1.9"], "a title game's chip is the title game");
   const over = { ...g, weekLive: null, matchups: { ...g.matchups, last, next: { episode: 5, round: null, opponent: "cy", stand: null } } };
   assert.deepEqual([matchHere(over, table, 4).fact, matchHere(over, table, 4).chip], ["You beat Bo · 76.6 to 64.7", "Won"]);
   assert.match(matchHere(over, table, 5).fact, /Cy/, "the next week's own game says its own opponent");
