@@ -103,8 +103,8 @@ export function raceWords(m: RaceMeasure, per: string, alone: boolean): { captio
 
 /** A season's race from a game view's rows (game-plays.ts squares, only the weeks the viewer has seen), in its measure (raceMeasure):
  *  running wins where the game is head to head by its record (a tie a half, as its standings count), running categories won where
- *  it's ranked by categories (`cats`, the game's categories), running weeks won where `weeks` asks it and the game is won by them (a
- *  square's `won`: a sport's; a show's keeps points, the redesign lane's), else running points (each square's `total`, else its points added). Null
+ *  it's ranked by categories (`cats`, the game's categories), running weeks (a show's episodes) won where the game is won by them (its
+ *  squares carry `won`: a sport's and a show's alike, the main session's one rule), else running points (each square's `total`, else its points added). Null
  *  with fewer than two weeks seen. Labels: the first week, every 4th, and the last ("Wk 1", "Wk 5", "Wk 9"; a tour's by its
  *  tournaments, `names`). */
 export function seasonRaceOf(o: {
@@ -118,13 +118,11 @@ export function seasonRaceOf(o: {
   names?: Record<number, { tag: string }> | null;
   /** The game's categories (game-view's `categories`), for a game ranked by them. */
   cats?: CategoriesView | null;
-  /** Plot weeks won where the game is won by them (its squares carry `won`): a sport's season (lane 6 part 50). */
-  weeks?: boolean;
 }): { race: Race; labels: (string | null)[]; h2h: boolean; top: number | undefined; measure: RaceMeasure } | null {
   const eps = o.episodes;
   if (eps.length < 2 || !o.table.length) return null;
   const h2h = Object.values(o.rows).some((sq) => sq.some((x) => x.result));
-  const won = !!o.weeks && Object.values(o.rows).some((sq) => sq.some((x) => x.won !== undefined));
+  const won = Object.values(o.rows).some((sq) => sq.some((x) => x.won !== undefined));
   const measure = raceMeasure({ h2h, by: o.cats?.by ?? null, points: o.points, weeks: won });
   const wins = measure === "wins";
   const people = o.table.map((r) => ({ id: r.userId ?? r.playerId, name: o.you === r.playerId ? "You" : r.name.split(" ")[0], you: o.you === r.playerId }));

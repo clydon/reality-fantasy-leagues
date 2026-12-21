@@ -100,19 +100,21 @@ test("a season's race measure: categories won where categories decide it, wins b
   assert.deepEqual(raceWords("points", "week", true), { caption: "Your points, week by week", unit: "Points" });
 });
 
-// Lane 6 part 50: a season won by weeks won (the gallery's Weekly high score) plots weeks won when its caller asks (a sport's season):
-// each week a seat's side won is a step up, and the y top is the weeks played; a show's keeps points (the redesign lane's).
+// Lane 6 part 50: a season won by weeks won (the gallery's Weekly high score, a show's Weeks Won) plots weeks won, one rule for sports
+// and shows (the main session): each week a seat's side won is a step up, and the y top is the weeks played.
 test("a season won by weeks won runs weeks won, its words in the step's word", () => {
   const { raceWords, raceMeasure } = jiti("../src/lib/sports/race.ts");
   const table = [{ playerId: "p1", userId: "u1", name: "Ann" }, { playerId: "p2", userId: "u2", name: "Bo" }];
   const sq = (episode, points, total, won) => ({ episode, points, total, won });
   const rows = { p1: [sq(1, 149.8, 149.8, true), sq(2, 179.2, 329, true), sq(3, 148.9, 477.9, false)], p2: [sq(1, 122.5, 122.5, false), sq(2, 119.2, 241.7, false), sq(3, 152.3, 394, true)] };
-  const r = seasonRaceOf({ episodes: [1, 2, 3], rows, table, you: "p2", weeks: true });
+  const r = seasonRaceOf({ episodes: [1, 2, 3], rows, table, you: "p2" });
   assert.equal(r.measure, "weeks");
   assert.deepEqual(r.race.lines.map((l) => [l.name, l.totals]), [["Ann", [0, 1, 2, 2]], ["You", [0, 0, 0, 1]]]);
   assert.equal(r.top, 3);
-  // Not asked (a show's caller): points, as before.
-  assert.equal(seasonRaceOf({ episodes: [1, 2, 3], rows, table, you: "p2" }).measure, "points");
+  // A game not won by weeks (its squares carry no `won`): points, as before.
+  const plain = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map(({ won, ...x }) => x)]));
+  assert.equal(seasonRaceOf({ episodes: [1, 2, 3], rows: plain, table, you: "p2" }).measure, "points");
+  assert.deepEqual(raceWords("weeks", "episode", false).unit, "Episodes won", "a show's word");
   assert.equal(raceMeasure({ h2h: false, weeks: true }), "weeks");
   assert.deepEqual(raceWords("weeks", "week", false), { caption: "Weeks won, week by week", unit: "Weeks won" });
 });

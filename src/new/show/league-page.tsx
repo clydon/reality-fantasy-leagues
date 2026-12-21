@@ -2832,7 +2832,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         <div className="px-3.5 pb-2" data-standings-race>
           <RaceChart
             race={race.race}
-            caption={race.measure === "wins" ? "Wins after each episode · a tie counts half" : race.measure === "categories" || race.measure === "roto" ? `${raceWords(race.measure, "episode", false).unit} after each episode` : banked ? "Bank after each episode" : "Points after each episode"}
+            caption={race.measure === "wins" ? "Wins after each episode · a tie counts half" : race.measure === "categories" || race.measure === "roto" || race.measure === "weeks" ? `${raceWords(race.measure, "episode", false).unit} after each episode` : banked ? "Bank after each episode" : "Points after each episode"}
             unit={raceWords(race.measure, "episode", false).unit}
             top={race.top}
             floor={raceFloor}

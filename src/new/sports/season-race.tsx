@@ -18,7 +18,7 @@ export function SeasonRace({ wg, words }: { wg: GameView; words?: Pick<ShowWords
   // A tour's season is tournament by tournament (lane 6 part 25), never "week by week", each step its tournament ("TOUR"); a team's
   // games keep "Wk 3" (their names, "KC @ BUF", would crowd the axis).
   const per = raceStep(words?.episode);
-  const r = seasonRaceOf({ episodes: wg.plays.episodes, rows: wg.plays.rows, table: wg.table, you: wg.you?.playerId ?? null, points, names: per === "week" ? null : (words?.names ?? null), cats: wg.categories ?? null, weeks: true });
+  const r = seasonRaceOf({ episodes: wg.plays.episodes, rows: wg.plays.rows, table: wg.table, you: wg.you?.playerId ?? null, points, names: per === "week" ? null : (words?.names ?? null), cats: wg.categories ?? null });
   if (!r) return null;
   // Its measure is what decides it (race.ts raceMeasure): a categories season plots categories won, roto roto points; only a season
   // ranked by its record has the Wins | Points switch (lane 6 part 46).
