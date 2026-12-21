@@ -1,10 +1,8 @@
-// UNFINISHED (2026-12-20): `run` taps a game's Join, but someone not on the couch first gets the couch's own Join ("Join <couch>");
-// the run's second step is still to be added, so its signed-in checks fail today. up/down work.
 // Dev-only regression check: an invite link (/join/<code>) lands you in the game (the live test, 2026-12-20: every invite link's
 // Join threw "useMe outside the signed-in layout", ca25b2c6). For a show couch's game and a sports couch's game:
 //   signed out   the invite page draws (never "This page couldn't load"), names the game, and its way in asks for an account
-//   signed in    someone not on the couch opens the link, taps the game's Join, then the join sheet's Join: they're a seat in the
-//                game (and on the couch), and the page they land on is the game's
+//   signed in    someone not on the couch opens the link, taps the couch's Join, the game's Join, then the join sheet's Join:
+//                they're on the couch and a seat in the game, and the page they land on is the game's
 //
 //   node scripts/dev-test/check-invite-join.js up --event=<an ESPN event still to come> [--league=football/nfl] [--show=survivor]
 //   node scripts/dev-test/check-invite-join.js run [--shots=.ui-atlas/invite-join]
@@ -113,7 +111,15 @@ async function run(pool) {
       await p.goto(`${BASE}/join/${g.code}`, { waitUntil: "load" });
       await p.waitForTimeout(4000);
       check(!(await broken(p)), `${kind}: signed in, the invite page draws`);
-      const opener = p.locator("[data-join-button]:visible").first();
+      // Not on the couch yet: the couch's own Join first ("Join <couch>"), then each game has its Join.
+      const couchJoin = p.locator("[data-join-couch]:visible").first();
+      if (await couchJoin.count()) {
+        await couchJoin.click({ timeout: 5000 }).catch(() => {});
+        await p.waitForTimeout(4000);
+        check(!(await broken(p)), `${kind}: the couch's Join, the page draws`);
+      }
+      // This game's row (the page lists every game on the couch): by its name, as the page writes it.
+      const opener = p.locator("[data-join-game]").filter({ hasText: kind === "show" ? /survival pool/i : /squares/i }).locator("[data-join-button]:visible").first();
       check((await opener.count()) > 0, `${kind}: a Join on the invite page`);
       await opener.click({ timeout: 5000 }).catch(() => {});
       await p.waitForTimeout(2500);
