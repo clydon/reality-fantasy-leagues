@@ -4509,3 +4509,20 @@ The NBA live test's list (notes.md, 2026-12-21 1:00 AM; story https://claude.ai/
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,015 pass, 1 skip (1,009 at 1faa8663 + 6 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · Lane 6 (sports), part 36: a game's own plate, its sport's own numbers, and the mid-game reveals
+
+Part 35's noticed items and the main session's 2:40 AM note (story https://claude.ai/artifact/TN5QVeUTS8XCjeY3yQ9PFA).
+- **A game's plate never runs past its own span:** a one-game game on a team's season names its own game ("IND @ LAC"), never the
+  season's next ("IND @ LAL · First game Mon"); the wrong team was the wrong game, not a city mix-up. A team's game "Starts".
+- **Each stat says itself as its sport says it:** the format lives on the stat (StatDef `shows`), never a list of keys in a view:
+  ".300" for baseball's averages and hockey's SV%, "40.9%" for a percentage, everywhere a value shows (a categories week's FG% too).
+- **A matchup's one game is described as one game:** How it plays opened from a league page says "Just this game", "Before the
+  game"; impeccable (clarify) confirmed the three word changes as they stand.
+- **"Hidden" only while it's hidden:** a one-game page asks the score's own hold (useOneGameOpen); shown, a game whose points come at
+  its final says "Points count at the final."; while unknown it says nothing.
+- **Grid letters moved only with frames:** slate and squares reveal mid B, live-line P (no line for your call yet); fresh-picks'
+  letter is the shows' too, so its sports frame is recorded and the letter stays.
+
+Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,017 pass, 1 skip (1,015 at d52856ad + 2 cases).
+No long checks: no scoring, rulebook or engine-scored results read changed (display and words only; scoring-shapes the same).
