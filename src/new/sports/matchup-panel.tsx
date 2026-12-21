@@ -85,7 +85,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
   const sideOf = (id: string | null) => (id === away.id ? away : id === home.id ? home : null);
   const mark = (s: Side | null) => (s ? <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${league}:${s.id}`} /> : null);
   const line = m.line;
-  const fav = line && !line.even && line.favorite && line.by !== null ? sideOf(line.favorite) : null;
+  const fav = line && !line.even && line.favorite ? sideOf(line.favorite) : null;
   const total = line?.total != null ? `total ${line.total}` : null;
   const where = (s: MatchupSide) => s.where?.record ?? "–";
   return (
@@ -94,7 +94,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
         <span className="text-muted-foreground">The odds</span>
         {fav && mark(fav)}
         <b className="font-semibold">
-          {!line ? "No line yet" : [line.even ? "Even" : fav ? `${fav.short} by ${line.by}` : null, total].filter(Boolean).join(" · ") || "No line yet"}
+          {!line ? "No line yet" : [line.even ? "Even" : fav ? (line.by !== null ? `${fav.short} by ${line.by}` : `${fav.short} favored`) : null, total].filter(Boolean).join(" · ") || "No line yet"}
         </b>
       </p>
       {shown ? (

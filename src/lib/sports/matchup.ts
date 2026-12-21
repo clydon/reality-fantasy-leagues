@@ -57,10 +57,15 @@ export function readOdds(o: EspnOdds | undefined): Odds | null {
   return odds.details || odds.overUnder != null || odds.spread != null ? odds : null;
 }
 
+/** A line's number this big is American odds (a moneyline's "-155"), never a spread: no sport's spread reaches it. */
+export const MONEYLINE = 100;
+
 /**
  * A line in words, as the scores strip says it under a game still to come (docs/PLAN-sports-couch.md A1): the favourite and the
  * points they give, "LAC by 3" (the book's "LAC -3"), or "Even" for a pick'em line. Never the book's name, never American odds
- * (the user, 2026-11-22: points, never money). Null when the line names no favourite (an over/under alone).
+ * (the user, 2026-11-22: points, never money). A moneyline (hockey's and baseball's "WSH -155": 100 or more is American odds, never a
+ * spread) says the favourite alone, "WSH favored" (the NHL live test: the strip said "WSH by 155"). Null when the line names no
+ * favourite (an over/under alone).
  */
 export function lineWords(details: string | null | undefined): string | null {
   const d = (details ?? "").trim();
@@ -69,6 +74,7 @@ export function lineWords(details: string | null | undefined): string | null {
   const m = /^([A-Za-z][A-Za-z0-9.&' -]{0,24}?)\s+-(\d+(?:\.\d+)?)$/.exec(d);
   if (!m) return null;
   const by = Number(m[2]);
+  if (by >= MONEYLINE) return `${m[1]} favored`;
   return by === 0 ? "Even" : `${m[1]} by ${m[2].replace(/\.0+$/, "")}`;
 }
 
