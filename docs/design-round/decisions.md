@@ -3542,6 +3542,23 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 28: the number format, a maker's name, a draft's name, settings and rule 2
+
+Impeccable polish over the number format, clarify over the names and Game settings; the story
+https://claude.ai/artifact/Hs5bBunegVB5CBvCzSaPCL.
+
+- **One number format groups thousands everywhere** (the main session's call): "1,113.8 points" beside the race's "1,114"; rounding
+  and the true minus unchanged. The race keeps whole numbers as chart labels.
+- **A second of a kind is its maker's** (the main session's call over "A draft 2", which read as a sequel): "Riley's draft"; a
+  number only for the same maker's second ("Riley's draft 2") or a maker nobody knows. The chip says whose ("RILEY'S DRAFT").
+- **A draft is its kind in every list and the bell** ("A draft", "Riley's draft"), never "Build a team": the page titles it so,
+  and two drafts on one game must read as two.
+- **Say it once:** answers listed as they're made aren't counted again under them.
+- **Rule 2 in Game settings:** a sport's game is never "open to whoever hasn't watched", and once it's kicked off there's no
+  opening it again; a game with no lineup has no lineup rows.
+- **Parked** (the main session, 8:50 PM: the big 4 first): the bracket's partial settling (branch `park-tours`) and a tour's
+  season start.
+
 ## 2026-12-20 · Lane 6 (sports), part 27: part 26's left words and its unshot frames
 
 Clarify over the frames, then one critique over the batch (a design review and the detector, run apart); the story
