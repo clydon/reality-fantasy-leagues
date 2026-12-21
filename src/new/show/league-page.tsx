@@ -29,7 +29,7 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, CallsBoard, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
+import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
@@ -92,6 +92,8 @@ export interface LeagueProps {
 }
 
 const when = (iso: string) => lockTime(Date.parse(iso));
+/** A bank's number, whole with a thousands comma (lane 5, C25). */
+const whole = (x: number) => Math.round(x).toLocaleString("en-US");
 
 /** What comes first in a game with nothing to set yet: a trivia round about an episode opens once you've watched it; else the first
  *  move opens before its first episode. */
@@ -411,7 +413,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const staked = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null).reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const ep = d.episode ? epName(show.words, d.episode, "short") : null;
     // (No place before any result: four seats level on 500 read "T1 of 4".)
-    bold = gl.field.length > 1 && bankV.nights.length ? `${place(you)} of ${gl.field.length} · Bank ${num(bankV.balance)}` : `Bank ${num(bankV.balance)}`;
+    bold = gl.field.length > 1 && bankV.nights.length ? `${place(you)} of ${gl.field.length} · Bank ${whole(bankV.balance)}` : `Bank ${whole(bankV.balance)}`;
     const B = bankV.bonus;
     // Playing together and behind (the user, 2026-12-11: strict stays strict): no bet is yours to place until you've seen the episode
     // before, so the line says what to watch and when the week locks.
@@ -426,16 +428,16 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             ? "Bank empty"
             : ""
           : !staked
-            ? `${num(B.each)} bonus bets for ${ep}`
+            ? `${whole(B.each)} bonus bets for ${ep}`
             : bankV.fromBank > 0
-              ? `Bets placed · ${num(bankV.fromBank)} of your bank on ${ep}`
+              ? `Bets placed · ${whole(bankV.fromBank)} of your bank on ${ep}`
               : B.left > 0
-                ? `${num(B.left)} bonus bets still to place`
+                ? `${whole(B.left)} bonus bets still to place`
                 : `Bets placed on ${ep}`
       : bankV.balance <= 0 && bankV.onLine <= 0
         ? "Bank empty"
         : bankV.onLine > 0
-          ? `${num(bankV.left)} left · ${num(bankV.onLine)} on ${staked === bankV.onLine && ep ? ep : "the line"}`
+          ? `${whole(bankV.left)} left · ${whole(bankV.onLine)} on ${staked === bankV.onLine && ep ? ep : "the line"}`
           : bankV.nights.length && !bankV.nights.some((n) => n.staked > 0)
             ? "No bets yet"
             : ep
@@ -453,7 +455,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
           ? gl.standing
         : v === "record" || v === "total" || v === "calls" || v === "lines"
           ? place(you)
-        : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `worth $${num(you.value)}` : plural(you.value, "point")}`;
+        : `${place(you)} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "worth" ? `worth $${num(you.value)}` : plural(you.value, "point")}`;
     rest = wg.bot ? (botTally(wg) ?? gl.goal) : v === "record" ? [gl.goal, recordWords(you.record)].filter(Boolean).join(" · ") : gl.goal;
     // Couch teams (lane 2 part 3, W20): your place is your team's, so the plate names your teammates and the team to catch, never a
     // teammate as the one to beat ("1st with Jordan · 1 point ahead of Riley and Sam").
@@ -661,6 +663,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const sheetQ = useGameQuestions(seasonId, wg.leagueId, null, (m.inPlace === "questions" || seasonOnly) && !parlay && !!gl.you);
   const callsLocked = seasonOnly && !!sheetQ.data && !sheetQ.data.questions.some((q) => q.status !== "closed");
   const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
+  const bankRows = !parlay && n.editor === "answers" && m.inPlace === "questions" && sheetQ.data?.bank ? sheetQ.data : null;
+  const ranking = !parlay && !bankRows && n.editor === "answers" && m.inPlace === "questions" && rankingOf(sheetQ.data) ? sheetQ.data! : null;
   // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
@@ -706,6 +710,22 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
             <div key={i} className="h-14 rounded-[2px] bg-secondary/60" />
           ))}
         </div>
+      </Panel>
+    ) : bankRows ? (
+      // Lane 5, C26: a bank's bets as rows: the bank, your slip, the pot, what's on offer; each bet its own sheet (C27).
+      <Panel due={n.state === "due"} data="bets">
+        <BankRows target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} lock={lockWords(p).replace(/^Locks/, "locks")} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+      </Panel>
+    ) : ranking ? (
+      // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
+      <Panel due={n.state === "due"} data="ranking">
+        <RankingRows
+          target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }}
+          d={ranking}
+          lock={lockWords(p).replace(/^Locks/, "locks")}
+          onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })}
+          last={gl.last.ep >= Math.max(1, wg.from ?? 1) ? <div className="mt-2"><SheetResultRow short target={{ seasonId, leagueId: wg.leagueId, episode: gl.last.ep, game: wg.name }} onOpen={() => ((resultsOpenAt = gl.last.ep), p.onTab(p.second))} /></div> : null}
+        />
       </Panel>
     ) : rows ? (
       <Panel due={n.state === "due"} data="answers">
@@ -760,7 +780,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       // Round e3b: your last episode played, the end waiting on others at their own pace: never "your first move opens".
       <Panel data="season-done">
         <b className="type-head block">Your season&apos;s done</b>
-        <small className="text-detail text-muted-foreground">{[bankV ? `Bank ${num(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
+        <small className="text-detail text-muted-foreground">{[bankV ? `Bank ${whole(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
       </Panel>
     ) : !wg.over && firstOf(wg, show) ? (
       // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
@@ -824,7 +844,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         <YourSeason {...p} gl={gl} />
       ) : (
         <>
-      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && !seasonOnly && !callsOwn && !wg.bingo && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
+      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && !rows && !ranking && !seasonOnly && !callsOwn && !wg.bingo && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
       {wg.you && (wg.you.weeks.length > 0 || wg.you.picks.length > 0) && (
         <button type="button" data-week-by-week onClick={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} className="nd-press mt-2 flex min-h-12 w-full items-center justify-between px-1 text-left text-[14.5px] font-semibold">
           <span>
@@ -1409,7 +1429,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
   const what = night
     ? // With bonus bets: a night they covered says so, and a night with no bets that they lapsed.
-      `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${num(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${num(night.after)}`
+      `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${whole(night.after)}`
     : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
@@ -1769,20 +1789,23 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
  *  own "Not yet" is a door to My pick (no yellow: the tab's dot carries it). */
 function NextPicks({ show, wg, gl, ep, onMine, said = false }: PlaysProps & { onMine?: () => void; said?: boolean }) {
   const set = wg.plays.next?.set ?? {};
+  // The game's own noun (its tabs', glance.ts tabsOf): bets, rankings, calls or answers.
+  const qs = wg.page.questions;
+  const noun = wg.page.facts.bank != null ? "bets" : qs.length === 1 && qs[0].control === "confidence" ? "rankings" : qs.length && (qs.every((q) => q.section === "once") || qs.some((q) => q.control === "calls")) ? "calls" : "answers";
   // Nudge beside someone's "Not yet" (A3: moved here from the ladder, where it cut Nine Lives' lines).
   const { nudgeable, nudgeChip } = useNudge(show, wg);
   const rows = [...gl.field].sort((a, b) => a.place - b.place);
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
       {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
-      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? "answers" : "picks"} show as it plays` : said ? "Answers show at the lock" : "Picks show when it locks"}</p>
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show at the lock` : "Picks show when it locks"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (
           <>
             <PersonTile id={q.userId ?? q.playerId} name={q.name} size={34} you={q.you} bot={q.bot} />
             <b className="min-w-0 truncate text-body">{q.you ? "You" : q.first}</b>
-            <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? (said ? "Answered" : "Picked") : "Not yet"}</span>
+            <span className={`ml-auto text-body-small ${picked ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{picked ? (said ? (noun === "bets" ? "Bet placed" : noun === "rankings" ? "Ranked" : noun === "calls" ? "Called" : "Answered") : "Picked") : "Not yet"}</span>
             {!picked && !q.you && nudgeable(q) && nudgeChip(q)}
           </>
         );
@@ -1845,6 +1868,47 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
           return Array.isArray(r) ? r.filter((y): y is string => typeof y === "string") : typeof r === "string" ? [r] : [];
         })();
         if (!many) for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, said: id, right: true, people: [] });
+        // Lane 5, C32: a ranking, where each put the boot: a row a person, a 1-to-N scale with a dot at the boot's place, the points.
+        if (x.answer === "confidence" && answerIds.length) {
+          const n = Math.max(1, ...x.people.map((pp) => (Array.isArray(pp.answer) ? pp.answer.length : 0)));
+          return (
+            <div key={x.id} data-said={x.id} data-rank-dots className="mb-2">
+              <b className="type-row mb-1 block">{answerIds.map((id) => firstName(nameOf(id))).join(" and ")} went home</b>
+              {[...x.people]
+                .sort((a2, b2) => Number(b2.you) - Number(a2.you) || (b2.earned ?? 0) - (a2.earned ?? 0))
+                .map((pp) => {
+                  const list = Array.isArray(pp.answer) ? (pp.answer as string[]) : [];
+                  const at = list.findIndex((id) => answerIds.includes(id));
+                  const e = pp.earned ?? 0;
+                  return (
+                    <button
+                      key={pp.playerId}
+                      type="button"
+                      data-rank-person={pp.name}
+                      onClick={() => toast(`${pp.you ? "Your" : `${firstName(pp.name)}'s`} order: ${list.map((id) => firstName(nameOf(id))).join(", ")}`, { ms: 8000 })}
+                      className="nd-press grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)_40px] items-center gap-x-2.5 border-t border-border py-1.5 text-left first-of-type:border-t-0"
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <PersonTile id={pp.userId ?? pp.playerId} name={pp.name} size={20} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />
+                        <small className="truncate text-detail font-semibold">{pp.you ? "You" : firstName(pp.name)}</small>
+                      </span>
+                      <span aria-label={at >= 0 ? `ranked ${at + 1} of ${n}` : "not ranked"} className="relative h-4">
+                        <i aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
+                        {Array.from({ length: n }, (_, i) => (
+                          <i key={i} aria-hidden className="absolute top-1/2 h-1.5 w-px -translate-y-1/2 bg-border" style={{ left: `${(i / Math.max(1, n - 1)) * 100}%` }} />
+                        ))}
+                        {at >= 0 && (
+                          <i aria-hidden className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${e > 0 ? "bg-good" : "bg-muted-foreground"} ${pp.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`} style={{ left: `${(at / Math.max(1, n - 1)) * 100}%` }} />
+                        )}
+                      </span>
+                      <b className={`type-num text-right text-num-row ${e > 0 ? "text-good" : "text-muted-foreground"}`}>{e ? signed(e) : "0"}</b>
+                    </button>
+                  );
+                })}
+              <small className="type-small mt-1 block text-muted-foreground">Surest on the left · tap someone for their order</small>
+            </div>
+          );
+        }
         // Beat the Bot (slice 5): you and the bot, first; the bot's call at the foot.
         const bot = x.bot?.called && x.bot.answer != null ? x.bot : null;
         const me = x.people.find((pp) => pp.you);
@@ -1876,6 +1940,17 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
         if (x.people.some((pp) => stakeOf(pp.answer) != null))
           return (
             <div key={x.id} data-said={x.id} data-said-stakes className="mb-2">
+              {/* Lane 5, C30: what happened, once, over the bets (the rule sentence after them went). */}
+              {/* Each block headed by what happened, once (a bet that didn't settle says so here, every stake back). */}
+              <b data-said-happened className="type-row mb-1 block">
+                {answerIds.length
+                  ? /goes home|voted out|leaves/i.test(x.ask) && faces.has(answerIds[0])
+                    ? `${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} went home`
+                    : faces.has(answerIds[0])
+                      ? `${x.ask} ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")}`
+                      : `${x.ask} ${said1(answerIds[0]).charAt(0).toUpperCase()}${said1(answerIds[0]).slice(1)}`
+                  : `${x.ask} ${offReason((x.verdict as { why?: string } | null)?.why || "No result")} · every stake back`}
+              </b>
               {[...x.people]
                 .sort((a2, b2) => Number(b2.you) - Number(a2.you) || (b2.earned ?? 0) - (a2.earned ?? 0))
                 .map((pp) => {
@@ -1893,28 +1968,15 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                         <b className="block truncate text-body">{pp.you ? "You" : firstName(pp.name)}</b>
                         <small className="text-detail text-muted-foreground">
                           {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : said1(a) || "No answer"}
-                          {st && x.answer !== "ticket" ? ` · staked ${st}` : ""}
+                          {st && x.answer !== "ticket" ? ` · ${whole(st)}` : ""}
+                          {e < 0 && (d.covered?.[pp.playerId] ?? 0) > 0 ? " · from bonus bets" : ""}
                         </small>
                       </span>
                       {f ? <Face src={f.photo} name={f.name} out={pp.right === true} className={`size-11 rounded-[8px] ${pp.right ? "grayscale" : ""}`} /> : <span />}
-                      <b className={`type-num text-right text-num ${e > 0 ? "text-good" : "text-muted-foreground"}`}>{e ? signed(e) : "0"}</b>
+                      <b className={`type-num text-right text-num ${e > 0 ? "text-good" : "text-muted-foreground"}`}>{e ? signed(Math.round(e)) : "0"}</b>
                     </div>
                   );
                 })}
-              {/* A bet that didn't settle (no one to answer it that episode): said, so its row's 0 has a reason (the review of 2026-12-12). */}
-              {!answerIds.length && (x.verdict as { state?: string } | null)?.state === "off" && (
-                <p data-said-off className="mt-2 text-detail text-muted-foreground">
-                  {x.ask} {offReason((x.verdict as { why?: string }).why || "No result")} · every stake back.
-                </p>
-              )}
-              {answerIds.length > 0 && (
-                <p className="mt-2 text-detail text-muted-foreground">
-                  {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}.{" "}
-                  {d.bank?.bonus || (typeof x.odds === "number" && x.odds !== 2)
-                    ? `Right wins ${(typeof x.odds === "number" ? x.odds : 2) - 1}× the stake; a wrong stake is lost${d.bank?.bonus ? ", your bonus bets first" : ""}.`
-                    : `Right: ${x.points ?? 0} points and your stake won; wrong: your stake lost.`}
-                </p>
-              )}
             </div>
           );
         return (
@@ -2024,16 +2086,6 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
       )}
       {/* Bonus bets (the user, 2026-12-11): each bet's line above is what it did by itself; what the night's bonus bets covered of its
           losing stakes is said once here, so the lines add up to the night. */}
-      {d.covered && Object.keys(d.covered).length > 0 && (
-        <p data-bonus-covered className="mt-1 border-t border-border pt-2.5 text-detail leading-snug text-muted-foreground">
-          Bonus bets covered:{" "}
-          {gl.field
-            .filter((f) => (d.covered?.[f.playerId] ?? 0) > 0)
-            .sort((a, b) => Number(b.you) - Number(a.you))
-            .map((f) => `${f.you ? "you" : f.first} ${num(d.covered![f.playerId])}`)
-            .join(" · ")}
-        </p>
-      )}
       {/* Only while something this episode is still open: a settled night has nothing waiting. */}
 
     </>

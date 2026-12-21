@@ -533,7 +533,7 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   add(has(page, "badge", "counted"), f.best ? `Best ${f.best} count` : "Best ones count");
   add(has(page, "table", "teams") || has(page, "event", "teams"), f.teams ? `${f.teams} teams` : "Teams");
   add(has(page, "table", "handicap"), "Head starts");
-  add(has(page, "rider", "rollover") || has(page, "event", "rollover"), "Rollovers");
+  // (A pot's rollover is said on the pot's own row, "Pot 20 points · rolled over from Ep 5": lane 5, C28. No tag.)
   add(has(page, "event", "redraft"), "Redraft");
   add(has(page, "event", "change"), "Changes with the show");
   add(has(page, "move", "vote"), "The couch votes");

@@ -75,7 +75,7 @@ function Control({ q, value, onValue, others = [], onPlayer, plain = false }: Pr
       return <NumberStep value={typeof value === "number" ? value : null} max={(q.settle as { by?: string } | null)?.by === "outside" ? 10 : 100000} onValue={onValue} />;
     case "order":
     case "confidence":
-      return <Order q={q} value={value} onValue={onValue} />;
+      return <Order q={q} value={value} onValue={onValue} plain={plain} />;
     case "chips":
       return <Chips q={q} value={value} onValue={onValue} />;
     case "split":
@@ -378,7 +378,7 @@ function Step({ label, disabled, onClick, icon }: { label: string; disabled?: bo
 }
 
 /** An order (who goes in what order) or confidence (your surest first): tap faces in turn; a tap again takes one out. */
-function Order({ q, value, onValue }: Props) {
+function Order({ q, value, onValue, plain = false }: Props) {
   const most = q.pick ?? (q.faces?.length ?? 1);
   const short = shortNames(q.faces ?? []);
   const order = idsOf(value);
@@ -392,7 +392,8 @@ function Order({ q, value, onValue }: Props) {
   };
   return (
     <>
-      <p className="mb-2 text-detail leading-snug text-muted-foreground" data-answer-order-hint>
+      {/* Plain (lane 5, C31): the rule is its panel's head, said once there. */}
+      <p className={`mb-2 text-detail leading-snug text-muted-foreground ${plain ? "hidden" : ""}`} data-answer-order-hint>
         {q.answer === "confidence" ? `Tap your surest first: it scores the most · ${order.length} of ${most}` : `Tap them in order, first to go first · ${order.length} of ${most}`}
       </p>
       <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
