@@ -4543,3 +4543,19 @@ Part 36's left items and the main session's 3:15 AM note (story https://claude.a
 
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set 1,019 pass, 1 skip (1,017 at 25afdc97 + 2 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed (display and words only).
+
+## 2026-12-21 · Lane 6 (sports), part 38: a sheet of calls says its calls
+
+The answers module's sports row and the grid's thin views (story https://claude.ai/artifact/DW4riHJwvTZBCQVKYo1jta).
+- **A sheet on one game says its tally, never one of its picks:** "Your 3 calls in" ("2 of 3 calls in" with one skipped), then "2 of 3 right ·
+  1 waiting" in the answers glance's grammar; the settled count only once your own clock reaches the final, so nothing past your moment shows.
+- **Every call gets its chip and its line:** the chip's row has one chip per call (the side and how it stands, the top player's stat and rank, the
+  total so far), and the card has one line per call with the total's bar. Both use the Calls row's list, so the two never disagree.
+- **A sheet places you by all its calls,** at your moment as at the final, never by its winner alone.
+- **Beside picks, a squares final says who won** ("You won the half"); its points belong to the board and read as the picks' beside a tally.
+- **No push for how a live call stands.** It would buzz every lead change and say the score past the shield. A push belongs only where a call
+  settles before the final (an Over passing its line, a part's winner at its end), told only to someone who sees the score, as a squares pay is.
+  Decided, not built (the grid's D).
+
+Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,028 pass, 1 skip (by the glob; 0 fail). scoring-shapes --diff
+--ref=HEAD: every read the same. No long checks: no scoring, rulebook or engine-scored results read changed.
