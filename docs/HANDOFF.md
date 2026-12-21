@@ -742,8 +742,11 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   week after: Home's hero said "All set for Wk 4" with the week's game live on the strip (notes.md 10:20 AM). Home and the show's
   header read it; frames .ui-atlas/stories/l7-p7/hero-before|hero-after; reproduced on the sports lane's scripts, borrowed for the run
   and put back. Impeccable alone (detector clean). Passing: tsc; eslint (the test file's require() as every test file's); the unit
-  files (see the hand-off); tests/on-now.test.js. No long checks: Up next's episode only, no scoring, rulebook or results read. No
-  migration.
+  files 3,387 of 3,389 (2 skipped, 0 failing); tests/on-now.test.js. No long checks: Up next's episode only, no scoring, rulebook or
+  results read. No migration. Confirmed on frames, from notes.md: the reveal's "Also started" over the faces (l7p2-after/mid-alex
+  beats-4; one shared rows part, so every slide that shows the faces) and the watch along's row kicker in sentence case on a show row
+  (l7p5-after/mid-alex wa.png: "2 of 3 still in · 2 points ahead of Jordan"; the chips' game names stay caps as short labels). Next:
+  part 7 (2), the game page's open cells (the world is left up at the end state).
   **Session 55, 2026-12-21: Tonight, round 2, the show's night with every game card on Games: mocks for the user's pick** (BACKLOG
   623; decisions.md "Tonight, round 2"; Intent tonight-r2-intent.md, PFD tonight-r2-pfd.md, Impeccable shape tonight-r2-shape.md; the
   check tonight-r2-critique.md (A 23, B 26, C 22, D 24 of 36), tonight-r2-pfd-eval.md (today 41, A 70, B 64, C 56, D 74), and
