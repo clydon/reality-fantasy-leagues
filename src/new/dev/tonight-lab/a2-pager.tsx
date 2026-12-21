@@ -1,0 +1,224 @@
+"use client";
+
+// Tonight A 2.0's Last time (docs/design-round/tonight-a2/): the recap pager, a card an episode you've seen, opening on your last,
+// moving with the season strip above it (EpisodeFocus: a tap on the strip opens its card here; a swipe here moves the strip's ring).
+// A card leads with a short caps headline that says who left ("Kristin and Kilby out"; nobody: the episode's title), the episode's
+// own sentence under it in sentence case (never a whole sentence in caps: the main session's call), then the write-up, who left by
+// place (the finale's winner first), and the box score one tap down. Dev only (the lab).
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
+import type { EpisodeRow } from "@/lib/server/season-episodes";
+import { m } from "@/components/motion";
+import { aired, first, names, nth, type Lab } from "./data";
+import { Photo, Tag } from "./parts";
+import { EASE, STEP, T, useLook } from "./motion";
+import { useEpisodeFocus } from "./a2-strip";
+
+const DEPTH = `
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-a2-depth] > article { animation: a2-depth linear both; animation-timeline: view(inline); }
+  }
+}
+@keyframes a2-depth {
+  0% { opacity: .5; transform: translateX(-9px) scale(.95); }
+  40%, 58% { opacity: 1; transform: none; }
+  100% { opacity: .5; transform: translateX(9px) scale(.95); }
+}`;
+
+type Out = NonNullable<EpisodeRow["out"]>[number];
+const kind = (c: Out): "won" | "final" | "out" => (c.place === 1 ? "won" : !c.knocked || /final tribal|jury|runner/i.test(c.method ?? "") ? "final" : "out");
+
+/** The card's caps headline: who left, in first names, else the episode's title, else its number. Short, never a whole sentence. */
+export function capsHeadline(e: EpisodeRow, lab: Lab): string {
+  const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
+  const outs = e.out ?? [];
+  const won = outs.find((c) => kind(c) === "won");
+  if (won) return `${short(won)} wins`;
+  const gone = outs.filter((c) => kind(c) === "out");
+  if (gone.length === 1) return `${short(gone[0])} out`;
+  if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
+  if (gone.length > 2) return `${gone.length} out`;
+  return lab.titles[e.number] ?? `Episode ${e.number}`;
+}
+
+export function A2Pager({ lab, open, className = "" }: { lab: Lab; open: (name: string) => void; className?: string }) {
+  const cards = lab.seen;
+  const rail = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(cards.length - 1);
+  const { active, reduced } = useLook();
+  const focus = useEpisodeFocus();
+  const [arrived, setArrived] = useState<Set<number>>(() => new Set());
+  useLayoutEffect(() => {
+    const el = rail.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [cards.length]);
+  const indexOf = (el: HTMLDivElement) => {
+    const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? el.clientWidth;
+    return Math.max(0, Math.min(cards.length - 1, Math.round((el.scrollLeft + 18) / (w + 10))));
+  };
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const onScroll = () => setAt(indexOf(el));
+    let start = el.scrollLeft;
+    const onEnd = () => {
+      if (Math.abs(el.scrollLeft - start) < 4) return;
+      start = el.scrollLeft;
+      const i = indexOf(el);
+      setArrived((s) => (s.has(i) ? s : new Set(s).add(i)));
+      // The strip follows the card you came to rest on.
+      focus.set(cards[i].number, "pager");
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("scrollend", onEnd);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", onEnd);
+    };
+  }, [cards.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = rail.current;
+    const card = el?.children[at] as HTMLElement | undefined;
+    if (el && card) el.style.height = `${card.offsetHeight + 4}px`;
+  });
+  const go = (i: number) => {
+    const el = rail.current;
+    const card = el?.children[i] as HTMLElement | undefined;
+    if (el && card) el.scrollTo({ left: card.offsetLeft - el.offsetLeft - 34, behavior: reduced ? "auto" : "smooth" });
+  };
+  // A tap on the strip opens its card here.
+  useEffect(() => {
+    if (focus.by !== "strip" || focus.at == null) return;
+    const i = cards.findIndex((c) => c.number === focus.at);
+    if (i >= 0) go(i);
+  }, [focus.at, focus.by]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cards.length) return null;
+  return (
+    <div className={className} data-recap-pager>
+      {active && <style>{DEPTH}</style>}
+      <div ref={rail} data-a2-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
+        {cards.map((e, i) => (
+          <Card key={e.number} e={e} lab={lab} open={open} arrive={active && !reduced && arrived.has(i)} />
+        ))}
+        <span aria-hidden className="w-3 flex-none" />
+      </div>
+      {cards.length > 1 && (
+        <div className="mt-2 flex items-center gap-1 px-2">
+          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label={at > 0 ? `Episode ${cards[at - 1].number}` : "No earlier episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+          <ol className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden">
+            {cards.map((e, i) => {
+              const shown = (k: number) => Math.abs(k - at) <= 2 || k === 0 || k === cards.length - 1;
+              if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
+              return (
+                <li key={e.number}>
+                  <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
+                    <span className="relative pb-1">
+                      {e.number}
+                      {i === at && (active ? <m.i aria-hidden layoutId="a2-at" className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" transition={{ duration: T.standard, ease: EASE }} /> : <i aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" />)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Episode ${cards[at + 1].number}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+            <ChevronRight className="size-5" aria-hidden />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Card({ e, lab, open, arrive }: { e: EpisodeRow; lab: Lab; open: (name: string) => void; arrive: boolean }) {
+  const [more, setMore] = useState(false);
+  const [box, setBox] = useState(false);
+  const short = (n: string) => lab.short[n] ?? first(n);
+  const title = lab.titles[e.number] ?? null;
+  // Who left, by place, best first: the finale reads winner, 2nd, 3rd, then 4th and 5th (never 5th before 4th).
+  const outs = (e.out ?? []).slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  const highs = (e.happened ?? []).filter((h) => h.winners.length);
+  const moments = lab.moments[e.number] ?? [];
+  const caps = capsHeadline(e, lab);
+  // The sentence under the caps: the episode's own headline; without one, nothing (the write-up follows).
+  const sentence = e.headline && e.headline !== caps ? e.headline : null;
+  return (
+    <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
+      <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
+      {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
+      <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", "")].filter(Boolean).join(" · ")}</p>
+      {e.summary && (
+        <div className="mt-2.5">
+          <p className={`type-body leading-[1.5] text-foreground/90 ${more ? "" : "line-clamp-4"}`}>{e.summary}</p>
+          {!more && e.summary.length > 200 && (
+            <button type="button" onClick={() => setMore(true)} className="nd-press -ml-1 h-11 px-1 type-row underline decoration-1 underline-offset-4">
+              Read it all
+            </button>
+          )}
+        </div>
+      )}
+      <div className="mt-3 border-t border-border pt-3">
+        {outs.length ? (
+          <ul className="flex flex-col gap-2">
+            {outs.map((c) => {
+              const k = kind(c);
+              return (
+                <li key={c.id}>
+                  <button type="button" onClick={() => open(c.name)} className="nd-press flex min-h-11 w-full items-center gap-2.5 text-left">
+                    <Photo c={c} size={40} gone={k === "out"} />
+                    <span className="min-w-0 flex-1">
+                      <b className="block type-row">{c.name}</b>
+                      <small className="block type-small text-muted-foreground">{k === "won" ? "Won the season" : k === "final" ? `${c.place ? nth(c.place) : ""} · finalist` : [c.method, c.place ? nth(c.place) : null].filter(Boolean).join(" · ")}</small>
+                    </span>
+                    {k === "won" ? <Crown className="size-5 text-good" aria-label="Winner" /> : k === "final" ? <Tag tone="quiet">Finalist</Tag> : <Tag tone="live">Out</Tag>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="type-row text-muted-foreground">Nobody left this episode</p>
+        )}
+      </div>
+      {(highs.length > 0 || moments.length > 0) && (
+        <div className="mt-2 border-t border-border">
+          <button type="button" onClick={() => setBox((b) => !b)} aria-expanded={box} className="nd-press flex h-12 w-full items-center justify-between text-left type-row font-semibold">
+            Box score
+            <m.span animate={{ rotate: box ? 180 : 0 }} transition={{ duration: T.standard, ease: EASE }} className="grid">
+              <ChevronDown className="size-5 text-muted-foreground" aria-hidden />
+            </m.span>
+          </button>
+          {/* Opens in place: the rows rise in as a list (a micro cascade), the pager's rail grows to hold them. */}
+          {box && (
+            <dl key={arrive ? "a" : "b"} className="flex flex-col gap-2 pb-1.5">
+              {highs.map((h, i) => (
+                <Row key={h.label} i={i} className="flex items-start gap-3">
+                  <dt className="w-[76px] flex-none pt-0.5 type-label text-muted-foreground">{h.label}</dt>
+                  <dd className="min-w-0 flex-1 type-row">{names(h.winners.map((w) => (w.members ? w.name : short(w.name))), 3)}</dd>
+                </Row>
+              ))}
+              {moments.map((mo, i) => (
+                <Row key={mo.label} i={highs.length + i} className="type-row">
+                  <dt className="inline text-muted-foreground">{mo.label}: </dt>
+                  <dd className="inline">{names(mo.who, 3)}</dd>
+                </Row>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Row({ i, className, children }: { i: number; className?: string; children: React.ReactNode }) {
+  const { reduced } = useLook();
+  return (
+    <m.div className={className} initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
+      {children}
+    </m.div>
+  );
+}

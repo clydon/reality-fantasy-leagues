@@ -173,7 +173,7 @@ export function Ticker({ value, className = "" }: { value: string; className?: s
  * A photo whose colour drains (who left: the weight of a departure, slow and smooth) or blooms (the winner: colour arriving). Two
  * layers, the greyed photo under the full one, and only the top layer's opacity moves. `to` is where the colour settles.
  */
-export function ColourShift({ src, mode, delay = 0, className = "", imgClassName = "", greyClassName = "", to, play = true }: { src: string; mode: "drain" | "bloom"; delay?: number; className?: string; imgClassName?: string; greyClassName?: string; to?: number; play?: boolean }) {
+export function ColourShift({ src, mode, delay = 0, className = "", imgClassName = "", greyClassName = "", to, play = true, inView = false }: { src: string; mode: "drain" | "bloom"; delay?: number; className?: string; imgClassName?: string; greyClassName?: string; to?: number; play?: boolean; inView?: boolean }) {
   const { look } = useLook();
   const end = to ?? (mode === "drain" ? 0.22 : 1);
   const start = mode === "drain" ? 1 : 0;
@@ -183,7 +183,8 @@ export function ColourShift({ src, mode, delay = 0, className = "", imgClassName
       {/* eslint-disable-next-line @next/next/no-img-element -- the cast's own photos */}
       <img src={src} alt="" className={`absolute inset-0 size-full object-cover grayscale ${imgClassName} ${greyClassName}`} />
       {look === "news" && play ? (
-        <m.img src={src} alt="" className={top} initial={{ opacity: start }} animate={{ opacity: end }} transition={{ duration: T.news, delay, ease: EASE_IN_OUT }} />
+        // `inView`: plays the first time it's scrolled into view (a section below the first view), not on the first paint.
+        <m.img src={src} alt="" className={top} initial={{ opacity: start }} {...(inView ? { whileInView: { opacity: end }, viewport: { once: true, amount: 0.8 } } : { animate: { opacity: end } })} transition={{ duration: T.news, delay, ease: EASE_IN_OUT }} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
         <img src={src} alt="" className={top} style={{ opacity: end }} />

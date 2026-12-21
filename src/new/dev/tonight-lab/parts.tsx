@@ -49,7 +49,7 @@ export function ArtField({ show, className = "", wash = "default", children, pos
 }
 
 /** Back to Home and the show's menu, on dark glass over the art (the show bar's own). */
-export function GlassBar({ right }: { right?: ReactNode }) {
+export function GlassBar({ right, title }: { right?: ReactNode; title?: string }) {
   const nav = useNav();
   return (
     <div className="flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
@@ -57,7 +57,9 @@ export function GlassBar({ right }: { right?: ReactNode }) {
         <ChevronLeft className="size-5" aria-hidden />
         Home
       </button>
-      <span className="ml-auto flex items-center gap-1">
+      {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
+      {title && <b className="min-w-0 flex-1 truncate text-center type-row font-semibold text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{title}</b>}
+      <span className={`${title ? "" : "ml-auto "}flex items-center gap-1`}>
         {right}
         {/* The show bar's settings and menu, drawn here (the lab opens neither: the real bar's ShowMenu would). */}
         <button type="button" aria-label="Show settings" className="nd-press grid size-11 place-items-center rounded-[3px] bg-[rgba(16,14,21,.45)] text-white backdrop-blur-sm">

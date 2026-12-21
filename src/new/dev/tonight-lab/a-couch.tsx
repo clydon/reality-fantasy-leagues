@@ -222,7 +222,7 @@ function CouchTrack({ show, lab }: { show: ShowData; lab: Lab }) {
 
 /** The last episode as the couch had it: their newest words about it (never past your mark: the chat folds what isn't yours yet),
  *  the GIFs, and the door into the talk. */
-function LastOnTheCouch({ show, lab }: { show: ShowData; lab: Lab }) {
+export function LastOnTheCouch({ show, lab }: { show: ShowData; lab: Lab }) {
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
   const me = useMe();

@@ -85,7 +85,7 @@ async function load({ show = "survivor", season = 51, source = null, fill = null
  * by `by` (a zt user id), so new-fixture's down takes it with the rest. For a show that isn't Survivor (Below Deck: nobody leaves).
  *   const { seasonId } = await copySeason(pool, { source: "restore_finale", show: "below-deck", season: 13, slug: "zt-nd-below-deck", name: "ZT Below Deck", by });
  */
-async function copySeason(pool, { source = null, show, season, slug, name, by }) {
+async function copySeason(pool, { source = null, show, season, slug, name, by, once = false }) {
   if (!/^zt-/.test(slug)) throw new Error(`a copy goes on a zt show, not ${slug}`);
   const base = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(base)) throw new Error("a local database only");
@@ -128,8 +128,16 @@ async function copySeason(pool, { source = null, show, season, slug, name, by })
     const seasonId = await insert("show_seasons", ss, { show_id: showId, name: `${name} ${season}`, rulebook_id: null, listing_id: null, auto_research: false, bot_research_on: false });
     for (const c of await one("SELECT * FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [ss.id])) await insert("season_cast", c, { season_id: seasonId });
     for (const e of await one("SELECT * FROM season_episodes WHERE season_id = $1 ORDER BY number", [ss.id])) await insert("season_episodes", e, { season_id: seasonId }, []);
-    for (const d of await one("SELECT * FROM season_decisions WHERE season_id = $1 AND status = 'accepted' ORDER BY episode_number, created_at", [ss.id]))
+    // `once`: a person leaves once (The Traitors 5's research accepted Kim, Madeline, Arisa and Logan's exits again an episode later):
+    // the first is kept, a repeat dropped.
+    const left = new Set();
+    for (const d of await one("SELECT * FROM season_decisions WHERE season_id = $1 AND status = 'accepted' ORDER BY episode_number, created_at", [ss.id])) {
+      if (once && d.kind === "elimination") {
+        if (left.has(d.castaway_name)) continue;
+        left.add(d.castaway_name);
+      }
       await insert("season_decisions", d, { season_id: seasonId, research_id: null, extraction_id: null, decided_by: null, locked_by: null });
+    }
     const [rb] = await one("SELECT * FROM rulebooks WHERE season_id = $1 AND owner_kind = 'season' ORDER BY updated_at DESC LIMIT 1", [ss.id]);
     if (rb) {
       const rid = await insert("rulebooks", rb, { season_id: seasonId, league_id: null, created_by: null, approved_by: null, locked_by: null });

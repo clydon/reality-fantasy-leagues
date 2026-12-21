@@ -39,6 +39,12 @@ export interface Lab {
   /** Each seen episode's moments, from the season's stats (what the results recorded, by the rulebook's names): the rarest first,
    *  so a show with nobody leaving (Below Deck) still has its night's story. Never past your mark (the stats read stops there). */
   moments: Record<number, { label: string; who: string[] }[]>;
+  /** A 2.0: each person's short name as the stats read gives it (a first name, unless two share it), so every screen names them
+   *  alike; anyone it doesn't hold falls back to the first word. */
+  short: Record<string, string>;
+  /** A 2.0: each seen episode's standout, for a show (or a week) with nobody leaving: who scored most by the show's own rulebook that
+   *  episode, and their rarest moment in it. Never past your mark. */
+  standouts: Record<number, { name: string; photo: string | null; moment: string | null; points: number }>;
 }
 
 const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
@@ -109,6 +115,8 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     mark: n ?? 0,
     titles: Object.fromEntries(Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))),
     moments: momentsOf(extra.book ?? null, n ?? 0),
+    short: calledBy(extra.book?.cast ?? extra.stats ?? [], seen),
+    standouts: standoutsOf(extra.book ?? null, n ?? 0),
   };
 }
 
@@ -130,6 +138,49 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
   return Object.fromEntries(
     [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 3).map(([key, who]) => ({ label: name.get(key)!, who }))])
   );
+}
+
+/**
+ * What the show calls each person (the defect "names that differ across screens": the strip said "Danny" where the episode's own
+ * sentence and the couch said "Kilby"): the stats read's short name (a first name, unless two share it), unless the season's own
+ * words up to your mark (its headlines and write-ups) use their surname more than their first name.
+ */
+function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> {
+  const words = seen.map((e) => `${e.headline ?? ""} ${e.summary ?? ""}`).join(" ");
+  const count = (w: string) => (w.length > 1 ? (words.match(new RegExp(`\\b${w.replace(/[^\w'-]/g, "")}\\b`, "g")) ?? []).length : 0);
+  const taken = new Set(cast.map((c) => c.first));
+  return Object.fromEntries(
+    cast.map((c) => {
+      const parts = c.name.split(" ");
+      const last = parts.length > 1 ? parts[parts.length - 1] : null;
+      const surname = last && count(last) > count(parts[0]) && !taken.has(last) ? last : null;
+      // A two-word first name ("Thien An Nguyen"), when the season's words use both.
+      const two = parts.length > 2 && words.includes(`${parts[0]} ${parts[1]}`) ? `${parts[0]} ${parts[1]}` : null;
+      return [c.name, surname ?? two ?? c.first];
+    })
+  );
+}
+
+/** Each seen episode's standout: the most points that episode by the show's rulebook (the stats read's events), their rarest moment. */
+function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
+  if (!book) return {};
+  const name = new Map(book.stats.map((s) => [s.key, s.name]));
+  // How many had each stat each episode: the rarer, the more it says about the night.
+  const seen = new Map<string, number>();
+  for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);
+  const out: Lab["standouts"] = {};
+  for (let ep = 1; ep <= mark; ep++) {
+    let best: Lab["standouts"][number] | null = null;
+    for (const c of book.cast) {
+      const mine = (c.events ?? []).filter((e) => e[0] === ep);
+      if (!mine.length) continue;
+      const points = mine.reduce((t, e) => t + (e[2] ?? 0), 0);
+      const rare = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0))[0];
+      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? name.get(rare[1])! : null, points };
+    }
+    if (best) out[ep] = best;
+  }
+  return out;
 }
 
 /** Names whole, never cut: up to `max`, then "and 4 more" (a list too long for its line says fewer). */

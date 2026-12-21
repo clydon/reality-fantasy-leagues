@@ -27,10 +27,12 @@ import { CouchDirection } from "./a-couch";
 import { WallDirection } from "./b-wall";
 import { CoverDirection } from "./c-cover";
 import { RundownDirection } from "./d-rundown";
+import { CouchDirection2 } from "./a2-couch";
+import { A2Games } from "./a2-games";
 import { MotionConfig } from "motion/react";
 import { LookProvider } from "./motion";
 
-const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection } as const;
+const DIRECTIONS = { A: CouchDirection, B: WallDirection, C: CoverDirection, D: RundownDirection, A2: CouchDirection2 } as const;
 type D = keyof typeof DIRECTIONS;
 
 export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Record<number, string> }) {
@@ -59,12 +61,12 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
     <div data-lab={d} data-stage={lab.stage} data-tab={tab}>
       <main style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom, 0px))" }}>
         {tab === "games" ? (
-          <LabGames show={show} lab={lab} open={drill.open} />
+          <LabGames show={show} lab={lab} open={drill.open} a2={d === "A2"} />
         ) : (
           // Tonight in motion (docs/design-round/tonight-motion/): the look decides whether the first paint plays (news) or not.
           // Only the two directions the motion pass chose (A, C); B and D paint as the Impeccable-only pass left them.
           <MotionConfig reducedMotion="user">
-            {d === "A" || d === "C" ? (
+            {d === "A" || d === "C" || d === "A2" ? (
               <LookProvider key={`${lab.mark}:${lab.stage}`} id={`${seasonId}:${d}`} mark={lab.mark} stage={lab.stage} people={marks}>
                 <Direction show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />
               </LookProvider>
@@ -95,7 +97,7 @@ export function TonightLab({ seasonId, titles }: { seasonId: string; titles: Rec
  * games as Tonight drew it (night.tsx YourNight: each game's night, its lineup's points one tap open; at the season's end, the
  * finished games' places), then the Games tab as it is.
  */
-function LabGames({ show, lab, open }: { show: ShowData; lab: Lab; open: ReturnType<typeof useGameDrill>["open"] }) {
+function LabGames({ show, lab, open, a2 }: { show: ShowData; lab: Lab; open: ReturnType<typeof useGameDrill>["open"]; a2?: boolean }) {
   const nav = useNav();
   const h = show.header!;
   return (
@@ -106,12 +108,19 @@ function LabGames({ show, lab, open }: { show: ShowData; lab: Lab; open: ReturnT
       />
       <ProgressControl show={show} compact />
       <MovesStrip show={show} tab="games" night />
+      {/* A 2.0: one card a game (the blind review: each game was listed twice, the night's board then the season cards). */}
+      {a2 ? (
+        <A2Games show={show} lab={lab} />
+      ) : (
+        <>
       <div data-moved-cards={lab.stage}>
         {/* The finished games' places ("You won", "Jordan won", See the final): Tonight's own-pace plates (pace-plate.tsx). */}
         <OwnPacePlates show={show} />
         <YourNight show={show} open={open} />
       </div>
       <Games show={show} />
+        </>
+      )}
     </>
   );
 }

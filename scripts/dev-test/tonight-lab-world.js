@@ -26,6 +26,13 @@ const STAGES = {
   complete: { opts: { state: "end" }, at: "2026-12-20T19:30:00-05:00" },
   // Below Deck 13 (a show where nobody leaves), copied onto a zt show: Ep 5 aired Monday 9 November, the couch has seen it, Ep 6 next
   // Monday. The Survivor couch underneath is at its own Ep 7 (aired the Wednesday before), so the clock is true to both.
+  // Tonight A 2.0 (docs/design-round/tonight-a2/): the night of the premiere, Wednesday 23 September 2026 at 4:58 PM: a copy of
+  // Survivor 51 the couch follows from the start (nobody's seen anything; no games yet: they'd be drafted on this copy, not drawn).
+  premiere: { opts: { state: "mid", through: 2 }, at: "2026-09-23T16:58:00-04:00", copy: { show: "survivor", season: 51, slug: "zt-nd-survivor-premiere", name: "ZT Survivor", seen: { alex: 0, riley: 0, jordan: 0, casey: 0, sam: 0 } } },
+  // The Traitors 5 (several leave in one night: a murder and a banishment), Friday 13 November at 7:30 PM: Ep 10 aired last night
+  // (Ben murdered, Joe banished), the couch has seen it (jordan one behind), Ep 11 next Thursday. The research's repeated exits are
+  // dropped (copySeason's `once`). The Survivor couch underneath is at its own Ep 8, true to the same clock.
+  traitors: { opts: { state: "mid", through: 8 }, at: "2026-11-13T19:30:00-05:00", copy: { show: "the-traitors", season: 5, slug: "zt-nd-traitors", name: "ZT The Traitors", once: true, seen: { alex: 10, riley: 10, jordan: 9, casey: 10 } } },
   "below-deck": { opts: { state: "mid", through: 7 }, at: "2026-11-10T19:30:00-05:00", copy: { show: "below-deck", season: 13, slug: "zt-nd-below-deck", name: "ZT Below Deck", seen: { alex: 5, riley: 5, jordan: 4, casey: 5 } } },
 };
 const CLOCK = path.join(".ui-atlas", "ti", "clock.json");
