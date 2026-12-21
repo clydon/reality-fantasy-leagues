@@ -361,6 +361,9 @@ export function Recap(p: {
   onWatchFrom: (at: number) => void;
   /** Your calls on it, how each came out (lane 6 part 30: the Calls row's door had no card at the final), after your games. */
   yours?: ReactNode;
+  /** A game read at your moment where the server's table can't say it yet (lane 6 part 49: a Betting pool's banks, settled on the
+   *  phone at your final while the account's mark catches up): its table and its own words ("Bank 550 · up 50"), by league id. */
+  atMoment?: Record<string, { table: { place: number; name: string; you?: boolean }[]; sub: string }>;
 }) {
   const plays = p.plays.filter((x) => !x.final);
   const [a, b] = p.sides;
@@ -417,7 +420,10 @@ export function Recap(p: {
         <div data-recap-games className="mx-4 mt-4">
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map(({ g, held }) => {
-            const { sub, badge, won } = recapStanding(g, held);
+            const here = p.atMoment?.[g.leagueId];
+            const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held) : recapStanding(g, held);
+            const { badge, won } = standing;
+            const sub = here && !held ? here.sub : standing.sub;
             const seasonId = p.mine.find((m) => m.leagueId === g.leagueId)?.seasonId ?? null;
             // Squares opens to its board (lane 6 part 31: its door at the final landed here, on a row with no board): the pays and whose
             // squares won, as on its page. Its row's door opens it; a tap folds it.

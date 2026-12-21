@@ -19,6 +19,7 @@ import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/s
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
+import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
 import { catsLead, matchLead, matchNow, resultsHidden, weekEndFact } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
@@ -151,6 +152,10 @@ export type Answer = {
   /** The chip's words where the row's kicker already says the rest (lane 6 part 30: a side to win is its team, "BUF", never cut to
    *  "BUF to …" at five calls); the door's card keeps the label whole. */
   chip?: string;
+  /** A bet's stake and, once it's settled at your moment, what it did to the bank (+100, −100: lane 6 part 49's Betting pool). */
+  stake?: { on: number; net: number };
+  /** The box's words where it has no team or face (a total's "O/U", a margin's "±"). */
+  glyph?: string;
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -248,6 +253,51 @@ export function sheetAnswers(g: Pick<MatchupCouchGame, "leagueId" | "you" | "tot
   const side = g.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
   const totals = (g.totals ?? []).map((t) => totalAnswer(`t:${g.leagueId}:${t.id}`, t.mine, t.line, at));
   return [...(side ? [teamAnswer(`g:${g.leagueId}`, side, at)] : []), ...namedAnswers({ leagueId: g.leagueId, named }, at), ...totals];
+}
+
+/** Your bets in a Betting pool on this game (lane 6 part 49), a chip each in the questions' order: the total toward its line, the
+ *  margin ("By 1-6", the margin so far), the top player (their face, surname and number, their stat so far: personAnswer), a ticket;
+ *  each settled at your moment (bank-view.ts betAt: an Over the moment it passes its line, the rest at your clock's final) with its
+ *  stake and, once settled, what it did ("+100", "−50"). The chip row's and the door's, so the two never disagree. */
+export function betAnswers(g: { leagueId: string; bank: MatchupBank; named: Named | null }, at: AtMoment): Answer[] {
+  const seat = g.bank.seats.find((x) => x.you);
+  if (!seat) return [];
+  const moment = { sides: at.sides.map((x) => x.id), score: at.score, over: at.over, lines: at.lines };
+  return seatBetsAt(g.bank, seat.bets, moment).flatMap(({ q, bet, state, net }): Answer[] => {
+    const key = `b:${g.leagueId}:${q.id}`;
+    const stake = { on: bet.stake, net };
+    const won = (a: string) => `${a}${state === "right" ? `, won ${net}` : state === "wrong" ? `, lost ${bet.stake}` : `, ${bet.stake} on it`}`;
+    if (q.kind === "total" && q.line != null && typeof bet.answer === "string") {
+      const t = totalAnswer(key, bet.answer, q.line, at);
+      return [{ ...t, state, stake, glyph: "O/U", aria: won(t.aria.replace(/, (right|wrong)$/, "")) }];
+    }
+    if (q.kind === "margin" && typeof bet.answer === "string") {
+      const d = marginOf(moment);
+      const second = at.started ? (at.over ? `Margin ${d}` : `Margin ${d} so far`) : null;
+      return [{ key, label: `By ${bet.answer}`, second, state, mark: null, glyph: "±", opens: "plays", about: "Winning margin", stake, aria: won(`Winning margin ${bet.answer}${second ? `, ${second.toLowerCase()}` : ""}`) }];
+    }
+    if (q.kind === "top" && typeof bet.answer === "string") {
+      const p = g.named?.mine.find((x) => x.id === bet.answer);
+      if (!p) return [];
+      const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: g.named!.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+      const side = at.sides.find((x) => x.name === p.team);
+      const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+      const a = personAnswer(key, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, q.stat ?? "", q.ask, null, at, who);
+      return [{ ...a, state, stake, aria: won(a.aria.replace(/, (right|wrong)$/, "")) }];
+    }
+    if (q.kind === "ticket") {
+      const legs = Array.isArray(bet.answer) ? bet.answer.length : 0;
+      return [{ key, label: `Ticket · ${legs} ${legs === 1 ? "leg" : "legs"}`, second: null, state, mark: null, glyph: "TKT", opens: "plays", about: "Every leg has to come in", stake, aria: won(`A ticket of ${legs} legs`) }];
+    }
+    return [];
+  });
+}
+
+/** Your bank on this game at your moment, in bank-view.ts bankWords' words: the chip's one number and the row's fact. */
+export function bankSaid(bank: MatchupBank, at: Pick<AtMoment, "sides" | "score" | "over" | "lines">) {
+  const seat = bank.seats.find((x) => x.you);
+  const moment = { sides: at.sides.map((x) => x.id), score: at.score, over: at.over, lines: at.lines };
+  return bankWords((seat ? seatBetsAt(bank, seat.bets, moment) : []).map((b) => ({ stake: b.bet.stake, state: b.state, net: b.net })), bank.start);
 }
 
 /** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
@@ -427,7 +477,7 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
  * pick is by account).
  */
 export function momentShare(
-  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals">>,
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals" | "bank">>,
   rows: { playerId: string; userId: string | null }[],
   at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
   seen: (id: string) => boolean = () => false,
@@ -435,6 +485,11 @@ export function momentShare(
 ): Record<string, number> | null {
   if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
+  // A Betting pool (lane 6 part 49): what each seat's bets settled at your moment did to its bank, never its top player's pick alone.
+  if (m.bank) {
+    const banks = banksAt(m.bank, { sides: Object.keys(at.score), score: at.score, over: !!at.over, lines: at.lines });
+    return Object.fromEntries(rows.map((r) => [r.playerId, (banks[r.playerId] ?? m.bank!.start) - m.bank!.start]));
+  }
   // A sheet of several questions (a Prop sheet: lane 6 part 38): all of them, never its winner's alone (its chip said "Tied 2nd" by
   // the side while the sheet had you 3rd).
   if (m.kind === "pick" && m.tally) {

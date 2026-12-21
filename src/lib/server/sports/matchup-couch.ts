@@ -5,6 +5,7 @@ import { pool } from "../db";
 import { couchAsks, providerIdsOf, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
 import { pickersIn } from "@/lib/sports/week-pick";
+import type { BankQuestion, BetKind, MatchupBank } from "@/lib/sports/bank-view";
 
 // The couch on one sports game (docs/design-round/redesign-map.md, piece 1: the matchup screen): every couch game this game counts in,
 // each with your pick in it and everyone's pick you may see, by that game's own rule (a call's and a rivalry's picks are public as
@@ -69,6 +70,10 @@ export interface MatchupCouchGame {
   /** A sheet's over/unders on the game's total that you answered (a Prop sheet's "Total points: over or under?"), each with its line,
    *  so the watch along's row has a chip for it beside the side and the top player (lane 6 part 38). Absent elsewhere. */
   totals?: { id: string; ask: string; mine: "over" | "under"; line: number; points: number; picks: { playerId: string; answer: "over" | "under" }[] }[];
+  /** A Betting pool on this game (a bank: lane 6 part 49): its questions, everyone's bets you may see and the picked faces' provider
+   *  ids, so the watch along settles each bet at your moment (bank-view.ts) and says your bank, never a Prop sheet's "3 of 4 calls in"
+   *  over everyone at 500. Absent elsewhere. */
+  bank?: MatchupBank;
 }
 
 export interface MatchupTally {
@@ -103,6 +108,31 @@ export interface MatchupNamed {
 
 const SIDE = /^[\w.-]{1,40}$/;
 
+/** A wagered answer's own answer ({ answer, stake }: a bank's bet), else the answer itself. */
+const unwrap = (a: unknown) => (a && typeof a === "object" && !Array.isArray(a) && "answer" in a ? (a as { answer: unknown }).answer : a);
+
+/** A Betting pool's questions and everyone's bets on them (lane 6 part 49), or null for a game without a bank. Each bet keeps the
+ *  engine's verdict as far as the seat has seen and what it put in the bank; the watch along holds both until your clock's final. */
+function bankOf(view: { bank: { start: number } | null; questions: QuestionView[] }): MatchupBank | null {
+  if (!view.bank) return null;
+  const own = view.questions.filter((q) => q.each == null && q.wager != null);
+  const kindOf = (q: QuestionView): BetKind =>
+    q.answer === "ticket" ? "ticket" : q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" ? "total" : q.settle?.by === "final" && q.settle.take === "margin" ? "margin" : q.answer === "person" && q.settle?.by === "stat" ? "top" : "other";
+  const questions: BankQuestion[] = own.map((q) => ({ id: q.id, kind: kindOf(q), ask: q.ask, line: q.line, options: q.options, stat: q.settle?.by === "stat" ? q.settle.stat : null, odds: typeof q.odds === "number" ? q.odds : null, off: q.verdict?.state === "off" }));
+  const seats = new Map<string, MatchupBank["seats"][number]>();
+  for (const q of own)
+    for (const p of q.people) {
+      const a = p.answer && typeof p.answer === "object" && !Array.isArray(p.answer) ? (p.answer as { answer?: unknown; legs?: unknown; stake?: unknown }) : null;
+      const stake = Number.isFinite(Number(a?.stake)) ? Math.max(0, Number(a!.stake)) : 0;
+      if (!a || !(stake > 0)) continue;
+      const answer = Array.isArray(a.legs) ? a.legs.filter((x): x is string => typeof x === "string") : typeof a.answer === "string" ? a.answer : null;
+      const seat = seats.get(p.playerId) ?? { playerId: p.playerId, you: p.you, bets: [] };
+      seat.bets.push({ question: q.id, answer, stake, right: q.verdict?.state === "known" ? p.right : null, earned: p.earned });
+      seats.set(p.playerId, seat);
+    }
+  return { start: view.bank.start, questions, seats: [...seats.values()], lines: {} };
+}
+
 /** The question in a game that asks who wins this one, if it asks. */
 function sideQuestion(qs: QuestionView[], event: string): QuestionView | null {
   return qs.find((q) => q.answer === "side" && (q.each === "game" ? (q.games ?? []).some((g) => g.id === event) : q.each == null)) ?? null;
@@ -112,10 +142,11 @@ function sideQuestion(qs: QuestionView[], event: string): QuestionView | null {
 function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): MatchupNamed | null {
   const q = view.questions.find((x) => x.answer === "person" && x.each == null && x.settle?.by === "stat");
   if (!q || q.settle?.by !== "stat") return null;
-  const ids = (Array.isArray(q.mine) ? q.mine : q.mine != null ? [q.mine] : []).filter((x): x is string => typeof x === "string");
+  const m = unwrap(q.mine);
+  const ids = (Array.isArray(m) ? m : m != null ? [m] : []).filter((x): x is string => typeof x === "string");
   const face = (id: string) => view.cast.find((c) => c.id === id) ?? (q.faces ?? []).find((c) => c.id === id) ?? null;
   const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
-  const idsOf = (a: unknown) => (Array.isArray(a) ? a : a != null ? [a] : []).filter((x): x is string => typeof x === "string");
+  const idsOf = (x: unknown) => ((a) => (Array.isArray(a) ? a : a != null ? [a] : []))(unwrap(x)).filter((x): x is string => typeof x === "string");
   const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
   return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
 }
@@ -233,6 +264,12 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       };
       if (!q) {
         const named = await namedLined();
+        // A Betting pool (lane 6 part 49): its bets, the top player's faces read by the named question's provider ids.
+        const bank = view ? bankOf(view) : null;
+        if (bank) {
+          bank.lines = named?.lines ?? {};
+          return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view!.points, named, counted: sheetCounted(view!.questions), week: null, tally: null, bank };
+        }
         return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null, week: null, tally: view ? tallyOf(view.questions) : null };
       }
       if (q.each === "game") {

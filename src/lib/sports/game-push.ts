@@ -95,6 +95,35 @@ function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   return { result: { title: lead, body: [top.length === 1 ? null : week, `You were ${tied ? "tied " : ""}${ordinal(me.place)}`, tally].filter(Boolean).join(" · ") }, held };
 }
 
+/**
+ * A Betting pool's final (lane 6 part 49, the bank module's bell): who won it, then your bank ("Jordan won the Betting pool on Bills at
+ * Chiefs" over "Your bank 550 · up 50 · 2nd of 3"), never one of your bets read as the game's pick ("You were wrong: Under 47.5").
+ * `seats`: everyone's bank, best first; `game`: "the Betting pool on Bills at Chiefs". Held: "Results ready", its bank hidden.
+ */
+export function bankPush(x: { game: string; start: number; seats: { name: string; place: number; you: boolean; points: number }[] }): { result: PushLine; held: PushLine } {
+  const held = { title: `Results ready: ${x.game}`, body: "Your bank is hidden" };
+  const me = x.seats.find((s) => s.you);
+  const num = (n: number) => Math.round(n).toLocaleString("en-US");
+  const d = me ? me.points - x.start : 0;
+  const yours = me ? `Your bank ${num(me.points)} · ${d > 0 ? `up ${num(d)}` : d < 0 ? `down ${num(-d)}` : "even"}` : null;
+  if (!me || x.seats.length < 2) return { result: { title: `${x.game} is over`, body: yours ?? "See how you did" }, held };
+  const top = x.seats.filter((s) => s.place === 1);
+  const tied = x.seats.filter((s) => s.place === me.place).length > 1;
+  if (me.place === 1 && top.length === 1) {
+    // Who's next, all of them where they share it ("Alex and Riley 550").
+    const second = Math.min(...x.seats.filter((s) => !s.you).map((s) => s.place));
+    const next = x.seats.filter((s) => !s.you && s.place === second);
+    return { result: { title: `You won ${x.game}`, body: [yours, next.length ? `${names(next.map((s) => s.name))} ${num(next[0].points)}` : null].filter(Boolean).join(" · ") }, held };
+  }
+  if (me.place === 1) {
+    const rest = top.filter((s) => !s.you).map((s) => s.name);
+    const all = top.length === x.seats.length;
+    return { result: { title: all ? `Everyone tied ${x.game}` : `You and ${names(rest)} tied for 1st`, body: yours! }, held };
+  }
+  const lead = top.length === 1 ? `${top[0].name} won ${x.game}` : `${names(top.map((s) => s.name))} tied for 1st`;
+  return { result: { title: lead, body: [yours, `${tied ? "tied " : ""}${ordinal(me.place)} of ${x.seats.length}`].join(" · ") }, held };
+}
+
 /** The result and the held line for one person at a game's final; null when there's nothing to say yet (not settled, no pick). */
 export function finalPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   return x.shape === "call" ? callPush(x) : weekPush(x);

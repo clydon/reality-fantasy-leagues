@@ -47,7 +47,7 @@ import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, matchLead, matchNow, recordWords, stakeWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
-import { atYourMoment, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, bankSaid, betAnswers, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { leadLine } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
@@ -602,6 +602,14 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                   setStoppedAt(null);
                   setClock(startAt(at, Date.now()));
                 }}
+                atMoment={Object.fromEntries(
+                  yourGamesLive.flatMap((g) => {
+                    const m = model.games.find((x) => x.leagueId === g.leagueId);
+                    if (!m?.bank) return [];
+                    const rows = atYourMoment(g, at, momentShare(m, g.rows, at, seenOf(m), event)).rows;
+                    return [[g.leagueId, { table: rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: bankSaid(m.bank, at).fact }]];
+                  })
+                )}
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
@@ -691,7 +699,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   };
   // Squares' chip says when the score is on your square (lane 6 part 31), at your moment.
   const chipGames = yourGames.map((g) => {
-    const chip = squaresWords(g, at, league)?.chip;
+    // A Betting pool's chip is its one number at your moment (lane 6 part 49): what's riding, then your bank; never "Tied 1st" at 500.
+    const bank = model.games.find((x) => x.leagueId === g.leagueId)?.bank;
+    const chip = bank ? bankSaid(bank, at).chip : squaresWords(g, at, league)?.chip;
     return chip ? { ...g, lead: { ...g.lead, chip } } : g;
   });
   const yoursEl =
@@ -719,8 +729,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               id={chosenGame.leagueId}
               // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines. A
               // sheet's one top-player pick isn't the game (lane 6 part 38): its kicker stays the game's standing.
-              kicker={(model.games.find((x) => x.leagueId === chosenGame.leagueId)?.tally ? null : namedWords(namedAnswers(chosenGame, at))) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame, model.games.find((x) => x.leagueId === chosenGame.leagueId)?.kind === "week")}
-              answers={((m) => (m?.tally ? sheetAnswers(m, chosenGame.named, at) : [...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at, league), ...namedAnswers(chosenGame, at)]))(model.games.find((x) => x.leagueId === chosenGame.leagueId))}
+              // A Betting pool (lane 6 part 49): your bank's fact over a chip a bet, each at your moment.
+              kicker={((m) => (m?.bank ? bankSaid(m.bank, at).fact : null))(model.games.find((x) => x.leagueId === chosenGame.leagueId)) ?? (model.games.find((x) => x.leagueId === chosenGame.leagueId)?.tally ? null : namedWords(namedAnswers(chosenGame, at))) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame, model.games.find((x) => x.leagueId === chosenGame.leagueId)?.kind === "week")}
+              answers={((m) => (m?.bank ? betAnswers({ leagueId: chosenGame.leagueId, bank: m.bank, named: chosenGame.named }, at) : m?.tally ? sheetAnswers(m, chosenGame.named, at) : [...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at, league), ...namedAnswers(chosenGame, at)]))(model.games.find((x) => x.leagueId === chosenGame.leagueId))}
               league={league}
               waiting={null}
               door={`Open ${chosenGame.name}`}
@@ -1603,6 +1614,12 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const tally = it?.matchup?.tally ? tallyWords(it.matchup.tally, atMoment.over) : null;
     // Its calls a line each in the door (the Calls door's list), in place of a pick list for its one top player.
     const sheet = it?.matchup?.tally ? sheetAnswers(it.matchup, named, atMoment) : null;
+    // A Betting pool (lane 6 part 49): your bank and your bets at your moment, each with its stake and what it did.
+    const bank = it?.matchup?.bank ?? null;
+    const bankNow = bank ? bankSaid(bank, atMoment) : null;
+    const bets = bank ? betAnswers({ leagueId: g.leagueId, bank, named }, atMoment) : null;
+    // Everyone's bank only once a bet has settled at your moment: before, it's everyone at the start.
+    const banksMoved = !!bank && table.some((r) => r.total !== bank.start);
     // On its own game's live view a game is its kind ("Pick a few", "A draft 2"), never the matchup again (lane 6 part 26).
     const title = kindOf(g.name);
     // A categories game (lane 6 part 40, S4): its place and latest week in categories, never a points table it doesn't have.
@@ -1616,10 +1633,10 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const line: FoldLineProps = {
       mark: <FoldMark color={color}>{letters}</FoldMark>,
       name: title,
-      fact: tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
+      fact: bankNow?.fact ?? tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
       // Head to head's place is its record through your mark, so it stands held too (lane 6 part 48).
-      place: you && (!hold || h2h) && (table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
+      place: you && (!hold || h2h) && (bank ? banksMoved : table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1642,7 +1659,9 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
             {/* A week's Pick'em says its week, a game a line (lane 6 part 29: its table read "1st of 4", "T1" at 0 with results hidden). */}
             {/* Squares' door is its board (lane 6 part 30): the faces on their squares, the score's square ringed, the pays; never a
                 table of everyone at 0. Behind live it holds itself as the page's does (useGameScore). */}
-            {catsSaid && cats ? (
+            {bank && bankNow && bets ? (
+              <BankHere bank={bankNow} start={bank.start} bets={bets} league={league} you={you} tied={!!you && table.filter((r) => r.place === you.place).length > 1} players={g.players} rows={banksMoved ? near : []} />
+            ) : catsSaid && cats ? (
               <CatsHere g={g} cats={cats} league={league} episode={episodeOf(g.leagueId)} />
             ) : roto && you ? (
               // Roto's door (lane 6 part 41): your place and roto points, then your place in each category over the page's strip, never
@@ -1691,7 +1710,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
             </>} />
             )}
             <TeamHere g={g} episode={episodeOf(g.leagueId)} sides={sides} league={league} held={hold} lines={atMoment.lines} />
-            {sheet ? (
+            {bank ? null : sheet ? (
               <div data-sport-card-calls className="pointer-events-none relative mt-3 border-t border-border pt-2.5">
                 <p className="type-label text-muted-foreground">Your calls</p>
                 <CallsList answers={sheet} league={league} />
@@ -1720,6 +1739,49 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
       {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
       {stack}
     </section>
+  );
+}
+
+/** A Betting pool's card in the door (lane 6 part 49, the bank module's E size): your bank at your moment ("Bank 500 · 250 riding on 3
+ *  bets", then "Bank 560 · up 60" with your place once a bet has settled), your bets a line each (the Calls list's: what each is, how
+ *  it stands, its stake, then what it did), and everyone's bank only once one has moved. */
+function BankHere({ bank, start, bets, league, you, tied, players, rows }: { bank: ReturnType<typeof bankSaid>; start: number; bets: Answer[]; league: string; you: { place: number } | null; tied: boolean; players: number; rows: { playerId: string; userId: string | null; name: string; total: number; rank: string; you?: boolean }[] }) {
+  return (
+    <div data-sport-card-bank className="pointer-events-none relative">
+      <p className="mt-1 text-detail text-muted-foreground">
+        {rows.length && you ? (
+          <>
+            <b className="text-foreground">{tied ? "Tied " : ""}{ordinalOf(you.place)}</b> of {players} · {bank.fact}
+          </>
+        ) : (
+          <>
+            <b className="text-foreground">Bank {fmt(bank.balance)}</b>
+            {bank.fact.startsWith("Bank") ? bank.fact.slice(`Bank ${fmt(bank.balance)}`.length) : ` · ${bank.fact}`}
+          </>
+        )}
+      </p>
+      {bets.length > 0 && (
+        <>
+          <p className="mt-3 type-label text-muted-foreground">Your bets</p>
+          <CallsList answers={bets} league={league} />
+        </>
+      )}
+      {rows.length > 0 && (
+        <>
+          <p className="mt-3 type-label text-muted-foreground">Everyone&rsquo;s bank · started at {fmt(start)}</p>
+          <ol className="mt-1">
+            {rows.map((r) => (
+              <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
+                <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
+                <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
+                <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
+                <span className="type-num tabular-nums">{fmt(r.total)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1932,7 +1994,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
             <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
           ) : (
             <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[4px] bg-secondary text-detail font-bold">
-              O/U
+              {a.glyph ?? "O/U"}
             </span>
           )}
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -1947,7 +2009,12 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
               </span>
             )}
           </span>
-          {a.state === "right" ? <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden /> : a.state === "wrong" ? <b className="type-num flex-none text-muted-foreground">–</b> : null}
+          {a.stake ? (
+            // A bet (lane 6 part 49): its stake while open, then what it did to the bank.
+            <b className={`type-num flex-none tabular-nums ${a.state === "right" ? "text-good" : "text-muted-foreground"}`}>
+              {a.state === "right" ? `+${fmt(a.stake.net)}` : a.state === "wrong" ? `−${fmt(a.stake.on)}` : <span className="font-normal">{fmt(a.stake.on)} on</span>}
+            </b>
+          ) : a.state === "right" ? <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden /> : a.state === "wrong" ? <b className="type-num flex-none text-muted-foreground">–</b> : null}
         </li>
       ))}
     </ul>

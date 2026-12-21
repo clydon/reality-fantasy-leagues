@@ -1,4 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import * as Spec from "@/lib/game/game-spec/index.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
@@ -7,7 +8,7 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { callTruePush, finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { bankPush, callTruePush, finalPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { gameAsks } from "@/lib/sports/game-asks";
 import { scoreWord } from "@/lib/sports/make-game";
@@ -152,6 +153,19 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     const words = new Map<string, PushMessage>();
     for (const { m, got } of read) {
       const { result, events } = got!;
+      // A Betting pool (lane 6 part 49) is told by its banks, its game named: "Jordan won the Betting pool on Bills at Chiefs" over
+      // "Your bank 550 · up 50 · 2nd of 3", never one bet as if it were the game's pick.
+      const bank = Spec.bankOf(StateLogic.gameOf(state)) as { start: number } | null;
+      if (bank && result.events.length <= 1) {
+        const g = gameAt(result.events[0], events);
+        const matchup = g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "your game";
+        const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Betting pool";
+        const said = bankPush({ game: `the ${kind} on ${matchup}`, start: bank.start, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you, points: s.points })) });
+        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
+        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
+        continue;
+      }
       // Several people named on one question (Pick a few, lane 6 part 23) is told as a week's picks are, its game named: "Sam won Pick
       // a few on Bills at Chiefs · 1 of 3 right" (a Call it's "You were right: Kelce" would name one of three).
       const several = result.picks.filter((p) => p.answer === "person" && p.mine);
