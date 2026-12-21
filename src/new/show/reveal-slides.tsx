@@ -11,7 +11,7 @@ import { gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
-import { signed } from "@/lib/game/lineup-view";
+import { num, signed } from "@/lib/game/glance";
 import { raceWords, seasonRaceOf } from "@/lib/sports/race";
 import { recordWords } from "@/lib/game/glance";
 import { RaceChart } from "../sports/race-chart";
@@ -73,9 +73,12 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
   const scored = l ? `${signed(l.total)} ${Math.abs(l.total) === 1 ? "point" : "points"}` : "";
   // Head to head leads with the week's game ("You lost to Riley by 2"), then where it left you and your record in words.
   const m = s.match ?? null;
-  const big = m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
+  // The episode that ended a game by its table says so in the change's place ("You won the season"; "Bo won the season" over "you
+  // finished 3rd · …"), never "Still 1st" (lane 6 part 46); head to head says it under its week's result (m.season).
+  const end = !m && !own && change && s.ended ? s.ended.split(" · ") : null;
+  const big = m ? m.words : own ? own.title : end ? end[0] : (change?.words ?? g?.title ?? scored);
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
-  const fact = m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const fact = m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -231,7 +234,7 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
             ) : (
               <>
                 {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
-                <span className={`type-num text-right ${x.record ? "text-[17px]" : "w-10 text-[19px]"}`}>{x.record ?? at.total}</span>
+                <span className={`type-num text-right ${x.record ? "text-[17px]" : "min-w-10 text-[19px]"}`}>{x.record ?? num(at.total)}</span>
               </>
             )}
           </div>

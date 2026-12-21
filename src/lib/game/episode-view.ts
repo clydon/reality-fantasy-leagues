@@ -351,6 +351,9 @@ export interface RevealPart {
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
+  /** The game's end, when this episode ended it (lane 6 part 46: best ball's last week said "Still 1st" as Ann won the season):
+   *  seasonEndWords' ("You won the season", "Bo won the season · you finished 3rd"); null otherwise. */
+  ended?: string | null;
   /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
   match?: {
     words: string;
@@ -589,7 +592,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const calls = predictionsIn(game, after, me, ep);
   const predictions: RevealGame | null = calls ? { ...base, gameName: "Predictions", gameType: "predictions", title: calls.big.replace(/^(\d+) of (\d+)/, "$1 of $2 right"), line: calls.line } : null;
 
-  const was = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined).table;
+  const wasView = gameView(game, full, me, n - 1, userOf, sheet?.was ?? undefined);
+  const was = wasView.table;
   const nowView = gameView(game, full, me, n, userOf, sheet?.now ?? undefined);
   const now = nowView.table;
   // Head to head: this episode's game for you, said as its result (a week you sat out says so).
@@ -606,6 +610,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     // The week that ended the season says how it ended (lane 6 part 46), never "Still 3rd" as if more were to come.
     if (match && nowView.over) match = { ...match, season: seasonEndWords(now.map((r) => ({ name: r.name, place: r.place, you: r.you, record: r.record ?? null }))) };
   }
+  // Any game this episode ended, the same (lane 6 part 46: best ball's last week, "Still 1st" as Ann won it).
+  const ended = nowView.over && !wasView.over ? seasonEndWords(now.map((r) => ({ name: r.name, place: r.place, you: r.you, record: r.record ?? null }))) : null;
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
   const table: RevealTable = {
     leagueId: game.leagueId,
@@ -621,7 +627,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
 
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match };
+  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, ended };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -658,8 +664,9 @@ export interface RevealSlide {
   game: RevealPart["game"];
   table: RevealTable | null;
   match?: RevealPart["match"];
+  ended?: string | null;
 }
 export function slidesOf(parts: RevealPart[]): RevealSlide[] {
   const ids = new Set(parts.map((p) => p.leagueId));
-  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null }));
+  return parts.filter((p) => !(p.stageOf && ids.has(p.stageOf))).map((p) => ({ leagueId: p.leagueId, lineup: p.lineup, game: p.game, table: p.table, match: p.match ?? null, ended: p.ended ?? null }));
 }
