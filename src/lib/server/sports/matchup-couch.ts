@@ -52,6 +52,10 @@ export interface MatchupCouchGame {
    *  yards?"; lane 6 part 23): the stat and how it's taken, what each right one is worth, your picks (ids as the game's cast has them,
    *  each name and face), and once it's settled as far as you've seen, who was right. Null for any other game. */
   named: MatchupNamed | null;
+  /** What this game put in each seat's total, by player id, once its question about it is settled as far as you've seen (a one-game
+   *  pick's, a week's pick of it, Pick a few's earned); null while it counts nothing yet (lane 6 part 33, the NFL live test's bug 3: the
+   *  watch along behind live takes it back out until your own clock reaches the final, so the table is your moment's). */
+  counted: Record<string, number> | null;
 }
 
 export interface MatchupNamed {
@@ -63,6 +67,8 @@ export interface MatchupNamed {
   mine: { id: string; name: string; photo: string | null }[];
   /** Who was right, once it's settled as far as you've seen; null while it isn't. */
   right: string[] | null;
+  /** Everyone's picks you may see (the game's rule: at the lock), by player id: the watch along's places at your moment (lane 6 part 33). */
+  picks: { playerId: string; ids: string[] }[];
 }
 
 const SIDE = /^[\w.-]{1,40}$/;
@@ -79,13 +85,33 @@ function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): Mat
   const ids = (Array.isArray(q.mine) ? q.mine : q.mine != null ? [q.mine] : []).filter((x): x is string => typeof x === "string");
   const face = (id: string) => view.cast.find((c) => c.id === id) ?? (q.faces ?? []).find((c) => c.id === id) ?? null;
   const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
-  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null };
+  const idsOf = (a: unknown) => (Array.isArray(a) ? a : a != null ? [a] : []).filter((x): x is string => typeof x === "string");
+  const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
+  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks };
 }
 
 const sideOf = (v: unknown): string | null => {
   const s = v && typeof v === "object" ? (v as { answer?: unknown }).answer : v;
   return typeof s === "string" && SIDE.test(s) ? s : null;
 };
+
+/** What a question put in each seat's total on this game once it's settled as far as you've seen (lane 6 part 33): a question on
+ *  the game alone, each one's earned; a question about each game of a week, this game's right picks (by confidence where it ranks),
+ *  once the week's verdict has it. Null while it counts nothing. */
+function countedOf(q: QuestionView | null, event: string): Record<string, number> | null {
+  if (!q || q.verdict?.state !== "known") return null;
+  if (q.each !== "game") return Object.fromEntries(q.people.map((p) => [p.playerId, p.earned]));
+  const v = q.verdict.each?.[event];
+  if (!v || v.state !== "known") return null;
+  return Object.fromEntries(
+    q.people.map((p) => {
+      const x = p.answer && typeof p.answer === "object" && !Array.isArray(p.answer) ? (p.answer as Record<string, unknown>)[event] : undefined;
+      const side = sideOf(x);
+      const times = q.confidence ? Number((x as { confidence?: unknown } | undefined)?.confidence) || 0 : 1;
+      return [p.playerId, side && v.right.includes(side) ? times * q.points : 0];
+    })
+  );
+}
 
 export async function matchupCouch(user: SessionUser, couchId: string, league: string, event: string, now = new Date(), sports?: string | null): Promise<MatchupCouchGame[]> {
   const [{ games }, { rows: here }] = await Promise.all([
@@ -128,20 +154,23 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
         const g = publicPicks.find((x) => x.leagueId === c.leagueId);
         const picks = (g?.picks ?? []).map((p) => ({ userId: p.userId, name: p.name, side: p.side, you: p.userId === user.id }));
         const mine = picks.find((p) => p.you)?.side ?? null;
-        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null };
+        return { ...base, kind: c.picked, you: { playing, pick: mine, open: !begun }, picks: sortYouFirst(picks), unseen: 0, points: 1, question: null, yours: null, named: null, counted: null };
       }
-      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null };
+      if (!playing) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: null, named: null, counted: null };
       // Yours: the game's own view of its questions, as its page reads it (what you may see of others' answers is its rule).
       const view = await gameQuestions(user, c.seasonId!, c.leagueId, e.episode, now, sports).catch(() => null);
       const q = view ? sideQuestion(view.questions, event) : null;
-      if (!q) return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named: view ? namedOf(view) : null };
+      if (!q) {
+        const named = view ? namedOf(view) : null;
+        return { ...base, kind: "other", you: { playing, pick: null, open: false }, picks: [], unseen: null, points: null, question: null, yours: view?.points ?? null, named, counted: named ? countedOf(view!.questions.find((x) => x.id === named.question) ?? null, event) : null };
+      }
       if (q.each === "game") {
         const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? sideOf((q.mine as Record<string, unknown>)[event]) : null;
         const started = (q.games ?? []).find((g) => g.id === event)?.started ?? begun;
         const byside = pickersIn(q.people, event);
         const picks: MatchupPick[] = [...byside.entries()].flatMap(([side, ps]) => ps.map((p) => ({ userId: q.people.find((x) => x.userId === p.id || x.playerId === p.id)?.userId ?? null, name: p.name, side, you: p.you })));
         if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
-        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null };
+        return { ...base, kind: "week", you: { playing, pick: mine, open: q.status === "open" && !started }, picks: sortYouFirst(picks), unseen: null, points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event) };
       }
       const mine = sideOf(q.mine);
       const picks: MatchupPick[] = q.people.flatMap((p) => {
@@ -150,7 +179,7 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
       });
       if (mine && !picks.some((p) => p.you)) picks.push({ userId: user.id, name: "You", side: mine, you: true });
       const shown = picks.filter((p) => !p.you).length;
-      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null };
+      return { ...base, kind: "pick", you: { playing, pick: mine, open: q.status === "open" }, picks: sortYouFirst(picks), unseen: Math.max(0, q.answered - shown - (mine ? 1 : 0)), points: q.points, question: q.id, yours: view!.points, named: null, counted: countedOf(q, event) };
     })
   );
 }
