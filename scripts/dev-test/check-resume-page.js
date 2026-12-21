@@ -7,7 +7,7 @@
 // app: each launch is a fresh tab (new sessionStorage, same localStorage) with navigator.standalone set, the fallback iOS
 // reads, opening at the start URL "/" (which the server sends on to /home). Checks that a page you visit is remembered,
 // that a launch reopens it with its query and without Home painting first, and that nothing is reopened on a reload,
-// after the six hours, in a browser tab, or when the launch opened at a particular link (what's remembered for a
+// after the 20 minutes, in a browser tab, or when the launch opened at a particular link (what's remembered for a
 // reveal, and signing out, are tests/resume-page.test.js's). Prints
 // PASS/FAIL per case, exits non-zero on a FAIL, and prints page errors. Takes the fixture down unless --keep. Nothing
 // here touches a real account.
@@ -73,7 +73,7 @@ const KEY = "gys.lastPage";
     await page.close();
 
     const stays = [
-      ["too long ago", "/", { seed: seed("/settings", 6.5 * HOUR) }, "/home"],
+      ["too long ago", "/", { seed: seed("/settings", 0.5 * HOUR) }, "/home"],
       ["a browser tab", "/", { standalone: false, seed: seed("/settings") }, "/home"],
       ["opened at Home with a query (a link)", "/home?from=zt", { seed: seed("/settings") }, "/home?from=zt"],
     ];
