@@ -646,7 +646,8 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           {/* A row to find a game by (Play, search, the team pane: `bare`): its day over its time, no network. */}
           {bare && g.startsAt && <b className="text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
           <b className="type-num text-num-row">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
-          {!bare && w?.network && <span className="text-badge font-semibold text-muted-foreground">{w.network}</span>}
+          {/* One line inside the bug, however long the network ("NBA League Pass" wrapped and ran past its edges: the NBA live test). */}
+          {!bare && w?.network && <span title={w.network} className="max-w-full truncate px-1.5 text-badge font-semibold text-muted-foreground">{w.network}</span>}
         </>
       )}
     </Bug>
