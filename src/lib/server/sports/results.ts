@@ -74,8 +74,8 @@ export interface SportResult {
   /** Who's first (ties share it), when more than one plays. */
   winners: { id: string; name: string; you: boolean; bot: boolean }[];
   /** Everyone's total and place, best first (lane 6's glance words: the gap to the person ahead, who leads), once anything has
-   *  scored; at most 30. */
-  seats?: { name: string; points: number; place: number; you: boolean }[];
+   *  scored; at most 30. A game won by weeks won (rank.by 'weeks', the gallery's Weekly high score) carries each seat's weeks won. */
+  seats?: { name: string; points: number; place: number; you: boolean; weeks?: number }[];
   /** Everyone level (nobody won outright). */
   level: boolean;
   picks: SportPick[];
@@ -97,7 +97,8 @@ export interface SportResult {
   match?: GlanceMatch;
   /** A season game by points with no matchup (lane 6 S6: best ball, a whole team): your latest week scored as far as you've seen, its
    *  points and best ball's n (null: every line counts); absent for any other game. The week's result push reads it. */
-  week?: { episode: number; points: number; best: number | null } | null;
+  /** `top`: a game won by weeks won (lane 6 part 50), who won the week (the engine's, ties as its rule has them) and their points. */
+  week?: { episode: number; points: number; best: number | null; top?: { names: string[]; you: boolean; points: number | null } } | null;
   /** A Betting pool (lane 6 part 49): what every bank starts at, and your bets (how many, what's on them); absent for any other game. */
   bank?: GlanceBank;
 }
@@ -352,7 +353,9 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
   // A points season with no matchup (best ball, a whole team over weeks): its latest week scored, as far as this seat has seen.
   const weeks = you?.weeks ?? [];
   const lastWeek = !cats && !g.matchups && !g.squares && weeks.length && StateLogic.endEpisode(h.state) !== StateLogic.startEpisode(h.state) ? weeks[weeks.length - 1] : null;
-  const week = lastWeek ? { episode: lastWeek.episode, points: lastWeek.total, best: g.best ?? null } : undefined;
+  const won = lastWeek && g.weeksWon ? table.filter((r) => g.plays.rows[r.playerId]?.find((x) => x.episode === lastWeek.episode)?.won) : [];
+  const weekTop = won.length ? { names: won.filter((r) => !r.you).map((r) => r.name), you: won.some((r) => !!r.you), points: won[0].weeks.find((w) => w.episode === lastWeek!.episode)?.total ?? null } : null;
+  const week = lastWeek ? { episode: lastWeek.episode, points: lastWeek.total, best: g.best ?? null, ...(weekTop ? { top: weekTop } : {}) } : undefined;
   return {
     ...(week ? { week } : {}),
     ...(cats ? { cats } : {}),
@@ -365,7 +368,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
     players: g.players,
     you: { points: you?.total ?? 0, place: g.players > 1 && scored ? (you?.place ?? null) : null, rank: g.players > 1 && scored && you ? (table === g.table ? (g.you?.rank ?? null) : `${table.filter((r) => r.place === you.place).length > 1 ? "T" : ""}${you.place}`) : null },
     winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
-    seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you })) : [],
+    seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you, ...(g.weeksWon ? { weeks: g.weeksWon[r.playerId] ?? 0 } : {}) })) : [],
     level: g.players > 1 && scored && top.length === table.length,
     picks,
     asks,

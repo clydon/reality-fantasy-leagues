@@ -5,7 +5,7 @@ import { Heart } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
-import { leadOf, leadWords, ordinal, placeWords } from "@/lib/game/modules";
+import { leadOf, leadWords, ordinal, placeWords, weeksRevealWords } from "@/lib/game/modules";
 import type { SeasonReveal } from "../data";
 import { gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
@@ -76,9 +76,13 @@ export function GameSlide({ s, n, league = null, episode = null }: { s: RevealSl
   // The episode that ended a game by its table says so in the change's place ("You won the season"; "Bo won the season" over "you
   // finished 3rd · …"), never "Still 1st" (lane 6 part 46); head to head says it under its week's result (m.season).
   const end = !m && !own && change && s.ended ? s.ended.split(" · ") : null;
-  const big = m ? m.words : own ? own.title : end ? end[0] : (change?.words ?? g?.title ?? scored);
+  // Won by weeks won (lane 6 part 50): who won the episode, then the season in its weeks ("You won the week" over "1st · 3 weeks won"),
+  // never "Still 1st" over a points gap. A sport's word is its own ("Week 4": "week").
+  const word = episode ? episode.replace(/\s*\d+$/, "").toLowerCase() : "episode";
+  const wk = !m && !own && !end && s.table?.won ? weeksRevealWords(s.table, [word, `${word}s`]) : null;
+  const big = m ? m.words : own ? own.title : end ? end[0] : wk ? wk.big : (change?.words ?? g?.title ?? scored);
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
-  const fact = m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const fact = m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : wk ? wk.fact : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -227,14 +231,15 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
             <span className="type-num w-9 text-num-row">{placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
             <b className="min-w-0 flex-1 truncate text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
-            {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
+            {/* Head to head ranks by record, so the record is its number (points would contradict the order); weeks won, its weeks
+                beside the episode's points (lane 6 part 50). */}
             {/* A pool on lives: its hearts, tonight's change in them, never a streak's number (A15). */}
             {x.lives ? (
               <Hearts left={moved ? x.lives.after : x.lives.before} of={x.lives.of} size={14} />
             ) : (
               <>
                 {d !== 0 && !x.record && <small className="type-num text-detail text-muted-foreground">{signed(d)}</small>}
-                <span className={`type-num text-right ${x.record ? "text-[17px]" : "min-w-10 text-[19px]"}`}>{x.record ?? num(at.total)}</span>
+                <span className={`type-num text-right ${x.record || x.weeks ? "text-[17px]" : "min-w-10 text-[19px]"}`}>{x.record ?? (x.weeks ? `${num(moved ? x.weeks.after : x.weeks.before)} won` : num(at.total))}</span>
               </>
             )}
           </div>

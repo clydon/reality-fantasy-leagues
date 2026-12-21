@@ -7,6 +7,7 @@
 //   bb    S6: NFL best ball (a 15-man snake draft, each week's best nine count, nothing to set), four games a week
 //   night S6: the game-night draft (the NFL's short game: three each, a snake, every one scores) on one game (--completed=0: to come)
 //   season S3: the NFL's Season league (lineups of nine, head to head by points each week, two to the playoffs), four games a week
+//   weeks  the gallery's Weekly high score (sp-weeks): the same league ranked by weeks won, four games a week
 //
 //   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--out=<world.json>]
 //   node scripts/dev-test/sports-cats-world.js down [--out=<world.json>]
@@ -40,6 +41,9 @@ const GAMES = {
   // S3 (lane 6 part 47): the NFL's Season league (a 15-man draft, lineups of nine by position, head to head by points each week, two
   // to the playoffs) on a slate of four games a week.
   season: { league: "football/nfl", game: "season", slate: 4, name: "Season league" },
+  // Lane 6 part 50: the gallery's Weekly high score (sp-weeks: the Season league ranked by weeks won, each week's top score wins it)
+  // on a slate of four games a week, its spec as Start a game makes it.
+  weeks: { league: "football/nfl", game: require(path.join(root, "src/lib/game/start-gallery/sports.js")).sportSpec("sp-weeks", "football/nfl"), slate: 4, name: "Weekly high score" },
 };
 
 async function up() {
@@ -100,7 +104,7 @@ async function up() {
     await db.end();
     out.games[id] = { key: ids.key, league: link, seasonId: ids.seasons.sport.id, leagueId: ids.leagues.g, couchId: ids.couchId, users: Object.fromEntries(Object.entries(ids.users).map(([p, u]) => [p, u.username])) };
     s.dispose();
-    console.log(`[zt] ${id}: ${g.league} ${g.game}, season ${ids.seasons.sport.id}, game ${ids.leagues.g}; sign in as ${Object.values(ids.users).map((u) => u.username).join(" / ")}`);
+    console.log(`[zt] ${id}: ${g.league} ${g.name}, season ${ids.seasons.sport.id}, game ${ids.leagues.g}; sign in as ${Object.values(ids.users).map((u) => u.username).join(" / ")}`);
   }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out, null, 2));

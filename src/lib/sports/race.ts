@@ -84,30 +84,32 @@ export function spreadLabels(want: number[], gap: number, lo: number, hi: number
 /**
  * What a season's race plots: what decides its winner (the user's rule, memory "points graph shows points"; lane 6 part 46, the main
  * session: Ann's line led a categories season Bo won). Head to head ranked by its record: wins ("points" when the data lover asks for
- * points for, its tie-break); ranked by categories: categories won (a tie a half, as its record counts); roto: roto points; else
- * points.
+ * points for, its tie-break); ranked by categories: categories won (a tie a half, as its record counts); roto: roto points; won by
+ * weeks won (lane 6 part 50, the gallery's Weekly high score): weeks won; else points.
  */
-export type RaceMeasure = "wins" | "points" | "categories" | "roto";
-export function raceMeasure(o: { h2h: boolean; by?: CategoriesView["by"] | null; points?: boolean }): RaceMeasure {
+export type RaceMeasure = "wins" | "points" | "categories" | "roto" | "weeks";
+export function raceMeasure(o: { h2h: boolean; by?: CategoriesView["by"] | null; points?: boolean; weeks?: boolean }): RaceMeasure {
   if (o.by === "categories") return "categories";
   if (o.by === "roto") return "roto";
+  if (o.weeks) return "weeks";
   return o.h2h && !o.points ? "wins" : "points";
 }
 
 /** A race's caption and unit in its measure's words ("Categories won, week by week", "Roto points"). */
 export function raceWords(m: RaceMeasure, per: string, alone: boolean): { caption: string; unit: string } {
-  const unit = m === "wins" ? "Wins" : m === "categories" ? "Categories won" : m === "roto" ? "Roto points" : alone ? "Your points" : "Points";
+  const unit = m === "wins" ? "Wins" : m === "categories" ? "Categories won" : m === "roto" ? "Roto points" : m === "weeks" ? `${per.charAt(0).toUpperCase()}${per.slice(1)}s won` : alone ? "Your points" : "Points";
   return { caption: `${unit}, ${per} by ${per}`, unit: unit === "Your points" ? "Points" : unit };
 }
 
 /** A season's race from a game view's rows (game-plays.ts squares, only the weeks the viewer has seen), in its measure (raceMeasure):
  *  running wins where the game is head to head by its record (a tie a half, as its standings count), running categories won where
- *  it's ranked by categories (`cats`, the game's categories), else running points (each square's `total`, else its points added). Null
+ *  it's ranked by categories (`cats`, the game's categories), running weeks won where `weeks` asks it and the game is won by them (a
+ *  square's `won`: a sport's; a show's keeps points, the redesign lane's), else running points (each square's `total`, else its points added). Null
  *  with fewer than two weeks seen. Labels: the first week, every 4th, and the last ("Wk 1", "Wk 5", "Wk 9"; a tour's by its
  *  tournaments, `names`). */
 export function seasonRaceOf(o: {
   episodes: number[];
-  rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" } }[]>;
+  rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" }; won?: boolean }[]>;
   table: { playerId: string; userId: string | null; name: string }[];
   you: string | null;
   /** Head to head by points for, not wins (the data lover's tie-break: the graph's Wins | Points switch). */
@@ -116,11 +118,14 @@ export function seasonRaceOf(o: {
   names?: Record<number, { tag: string }> | null;
   /** The game's categories (game-view's `categories`), for a game ranked by them. */
   cats?: CategoriesView | null;
+  /** Plot weeks won where the game is won by them (its squares carry `won`): a sport's season (lane 6 part 50). */
+  weeks?: boolean;
 }): { race: Race; labels: (string | null)[]; h2h: boolean; top: number | undefined; measure: RaceMeasure } | null {
   const eps = o.episodes;
   if (eps.length < 2 || !o.table.length) return null;
   const h2h = Object.values(o.rows).some((sq) => sq.some((x) => x.result));
-  const measure = raceMeasure({ h2h, by: o.cats?.by ?? null, points: o.points });
+  const won = !!o.weeks && Object.values(o.rows).some((sq) => sq.some((x) => x.won !== undefined));
+  const measure = raceMeasure({ h2h, by: o.cats?.by ?? null, points: o.points, weeks: won });
   const wins = measure === "wins";
   const people = o.table.map((r) => ({ id: r.userId ?? r.playerId, name: o.you === r.playerId ? "You" : r.name.split(" ")[0], you: o.you === r.playerId }));
   const byWeek: Record<string, number[]> = {};
@@ -131,6 +136,7 @@ export function seasonRaceOf(o: {
       const cw = measure === "categories" && o.cats ? weekFor(o.cats, r.playerId, ep) : null;
       if (measure === "categories") run += cw ? cw.won + cw.tied / 2 : 0;
       else if (wins) run += sq?.result ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
+      else if (measure === "weeks") run += sq?.won ? 1 : 0;
       else if (h2h) run += sq?.points ?? 0;
       else run = sq?.total ?? run + (sq?.points ?? 0);
       return run;
@@ -142,7 +148,7 @@ export function seasonRaceOf(o: {
     race: seasonRace(people, byWeek, (i) => step(eps[i - 1])),
     labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 2) ? step(ep) : null)),
     h2h,
-    top: wins ? n : undefined,
+    top: wins || measure === "weeks" ? n : undefined,
     measure,
   };
 }

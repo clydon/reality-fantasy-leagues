@@ -333,7 +333,11 @@ export interface RevealTable {
     /** Head to head ranks by record: its number after the episode ("2–0–2"), said in place of the points. */
     record?: string | null;
     /** A pool on lives (A15): lives before and after the episode, drawn as hearts in place of the totals. */
-    lives?: { before: number; after: number; of: number } | null }[];
+    lives?: { before: number; after: number; of: number } | null;
+    /** Won by weeks won (lane 6 part 50): weeks won before and after the episode, said in place of the totals. */
+    weeks?: { before: number; after: number } | null }[];
+  /** Won by weeks won (lane 6 part 50): who won this episode (player ids; ties as the game's rule has them). */
+  won?: string[];
 }
 
 export interface RevealPart {
@@ -621,8 +625,10 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const b = at(was, r.playerId) ?? r;
       const livesOf = StateLogic.PickEmLogic.parts(full)?.lives ?? null;
       const lives = typeof livesOf === "number" && livesOf > 0 && r.lives != null ? { before: b.lives ?? livesOf, after: r.lives, of: livesOf } : null;
-      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}) };
+      const weeks = nowView.weeksWon ? { before: wasView.weeksWon?.[r.playerId] ?? 0, after: nowView.weeksWon[r.playerId] ?? 0 } : null;
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total }, ...(r.record ? { record: rec(r.record) } : {}), ...(lives ? { lives } : {}), ...(weeks ? { weeks } : {}) };
     }),
+    ...(nowView.weeksWon ? { won: now.filter((r) => nowView.plays.rows[r.playerId]?.find((x) => x.episode === n)?.won).map((r) => r.playerId) } : {}),
   };
 
   const team = new Set(at(now, me)?.team ?? []);

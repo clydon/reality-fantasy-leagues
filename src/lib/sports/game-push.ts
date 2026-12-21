@@ -179,8 +179,9 @@ export interface WeekPushIn {
   tied: boolean;
   /** The glance's line for the game (roto's "3rd · 4 roto points behind Cy", the end's "You won · ..."): said where no matchup is. */
   standing: string | null;
-  /** A points season with no matchup (lane 6 S6): the week's points, and best ball's n (null: the whole team counts). */
-  points?: { points: number; best: number | null } | null;
+  /** A points season with no matchup (lane 6 S6): the week's points, and best ball's n (null: the whole team counts); won by weeks won
+   *  (lane 6 part 50), who won the week (`top`: the others by name, whether you're among them, the top score). */
+  points?: { points: number; best: number | null; top?: { names: string[]; you: boolean; points: number | null } } | null;
 }
 
 /** "112.4", "98": a week's points as the page says them. */
@@ -231,6 +232,17 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
     const vs = n?.vs?.split(" ")[0] ?? null;
     const next = n?.out ? "out of the playoffs" : n?.round ? (n.round === "Final" ? (vs ? `you play ${vs} for the title` : "you're in the championship") : `${n.round}${vs ? ` against ${vs}` : ""} next`) : null;
     return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: h.round != null ? body(`playoffs round ${h.round}`, score) : body(score, next ?? place) }, held };
+  }
+  // Won by weeks won (lane 6 part 50): the week's news is who won it, the season after ("Week 4 · Ann won the week" over "Weekly high
+  // score · you scored 142.9 to Ann's 151.8 · 1 week won · 2 behind Ann"; it said "You're 2nd", the season's place, as the week's news).
+  const top = x.points?.top;
+  if (top && (top.you || top.names.length)) {
+    const them = top.names.map((n) => n.split(" ")[0]);
+    const who = top.you ? (them.length ? `You and ${them.length > 1 ? `${them.length} others` : them[0]} tied for the week` : "You won the week") : them.length > 1 ? `${them.slice(0, -1).join(", ")} and ${them.at(-1)} tied for the week` : `${them[0]} won the week`;
+    const score = top.you ? (them.length ? `${pts(x.points!.points)} each` : `${pts(x.points!.points)}, the top score`) : top.points != null ? `you scored ${pts(x.points!.points)} to ${them.length > 1 ? "their" : `${them[0]}'s`} ${pts(top.points)}` : `you scored ${pts(x.points!.points)}`;
+    // The standing less its place (the place is the season's, said by the weeks: "1 week won · 2 behind Ann").
+    const rest = x.standing ? x.standing.split(" · ").filter((s) => !/^(Tied )?\d+(st|nd|rd|th)$/.test(s)) : [];
+    return { result: { title: `${x.week} · ${who}`, body: body(score, ...rest) }, held };
   }
   // Roto (no matchup): the place is the verdict ("Week 4 · You're 3rd" over "Couch Cup · 4 roto points behind Cy").
   if (!x.standing) return null;

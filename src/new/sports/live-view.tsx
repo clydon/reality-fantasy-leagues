@@ -44,7 +44,7 @@ import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { tableAtMoment } from "@/lib/sports/moment-table";
-import { catsLead, matchLead, matchNow, recordWords, stakeWords, tallyWords } from "@/lib/sports/game-glance";
+import { catsLead, matchLead, matchNow, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, catsOn, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
@@ -1595,7 +1595,10 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
     const it = onIt.find((x) => x.leagueId === g.leagueId);
     // A one-game game's places if it ended at your moment (momentShare), live or behind.
     const share = it?.matchup ? momentShare(it.matchup, g.table, atMoment, seenOf(it.matchup), event) : null;
-    const table = (held && !teamGame) || share ? tableAtMoment(g.table, it?.counted ?? null, atMoment.over, share) : g.table;
+    // Won by weeks won (lane 6 part 50): while a week is counted, its race (this week's points so far), never the season's points.
+    const race = hold ? null : weekRace(g);
+    const season = race ? weeksSeason(g) : null;
+    const table = race ?? ((held && !teamGame) || share ? tableAtMoment(g.table, it?.counted ?? null, atMoment.over, share) : g.table);
     const you = table.find((r) => r.you) ?? null;
     const near = you ? table.filter((r) => Math.abs(r.place - you.place) <= 1 || r.place === 1).slice(0, 4) : table.slice(0, 4);
     const { letters, color } = gameMark(g.leagueId, g.name);
@@ -1636,7 +1639,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
       fact: bankNow?.fact ?? tally ?? picksLine ?? catsSaid?.fact ?? roto?.words ?? h2h?.fact ?? (pick ? `You picked ${pick.abbr ?? pick.short}` : (team ?? `${g.players} playing`)),
       // No place before anything counts, as the chip says "–" (part 22): a week with its finals hidden is everyone at 0, never "1st".
       // Head to head's place is its record through your mark, so it stands held too (lane 6 part 48).
-      place: you && (!hold || h2h) && (bank ? banksMoved : table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: `of ${g.players}` } : null,
+      place: you && (!hold || h2h) && (bank ? banksMoved : table.some((r) => r.total) || catsSaid) ? { big: ordinalOf(you.place), small: race ? "this week" : `of ${g.players}` } : null,
     };
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
@@ -1692,7 +1695,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
               you && table.some((r) => r.total) && (
                 <p className="mt-1 text-detail text-muted-foreground">
                   {/* A shared place says so, as the chip does (lane 6 part 44: "Tied 1st" over a card saying "1st of 3"). */}
-                  <b className="text-foreground">{table.filter((r) => r.place === you.place).length > 1 ? "Tied " : ""}{ordinalOf(you.place)}</b> of {g.players}
+                  <b className="text-foreground">{table.filter((r) => r.place === you.place).length > 1 ? "Tied " : ""}{ordinalOf(you.place)}</b> {race ? "this week" : `of ${g.players}`}
                   {tally ? ` · ${tally}` : pick ? ` · your call: ${pick.short}` : ""}
                 </p>
               )
@@ -1707,6 +1710,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
                 </li>
               ))}
             </ol>
+            {season && <p data-sport-card-season className="mt-1 text-detail text-muted-foreground">Season · {season.fact}</p>}
             </>} />
             )}
             <TeamHere g={g} episode={episodeOf(g.leagueId)} sides={sides} league={league} held={hold} lines={atMoment.lines} />

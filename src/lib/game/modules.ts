@@ -240,6 +240,24 @@ export interface LeadIn {
   cut?: { going: boolean; margin: number | null } | null;
 }
 
+/**
+ * A game won by weeks won on the reveal's game slide (lane 6 part 50): who won the episode is the change ("You won the week", "Ann won
+ * the week", "You and Ann tied for the week"; a show's "episode"), the season in its weeks under it ("1st · 3 weeks won", "2nd · 1 week
+ * won · 2 behind Ann"), never "Still 1st" over a points gap. `part`: the show's word for an episode, one and many. Null with nobody
+ * marked the winner (an episode nobody scored in).
+ */
+export function weeksRevealWords(t: { rows: { playerId: string; name: string; you: boolean; after: { place: number }; weeks?: { after: number } | null }[]; won?: string[] }, part: [string, string] = ["episode", "episodes"]): { big: string; fact: string } | null {
+  const won = t.rows.filter((r) => t.won?.includes(r.playerId));
+  if (!won.length) return null;
+  const you = won.some((r) => r.you);
+  const them = won.filter((r) => !r.you).map((r) => first(r.name));
+  const names = (xs: string[]) => (xs.length > 2 ? `${xs[0]} and ${xs.length - 1} others` : xs.join(" and "));
+  const big = you ? (them.length ? `You and ${names(them)} tied for the ${part[0]}` : `You won the ${part[0]}`) : them.length > 1 ? `${names(them)} tied for the ${part[0]}` : `${them[0]} won the ${part[0]}`;
+  const seats = t.rows.map((r) => ({ name: r.name, place: r.after.place, value: r.weeks?.after ?? 0, you: r.you }));
+  const w = leadWords({ lead: "weeks-won", parts: [part[0], part[1]], seats });
+  return { big, fact: t.rows.some((r) => r.you) ? w.line : w.watcher };
+}
+
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
  *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Null before any game's played. */
 export function matchLastWords(m: MatchIn | null | undefined): string | null {

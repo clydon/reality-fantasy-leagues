@@ -2,7 +2,7 @@
 
 // A sports season's race week by week (lane 6 part 2, docs/design-round/l6-graph-shape.md): the Season league, Best Ball, categories
 // by points: each seat's running total of points; head to head: running wins (a tie a half), since wins decide its standings; ranked by
-// categories, running categories won; roto, roto points (race.ts raceMeasure: what decides the winner). Only the
+// categories, running categories won; roto, roto points; won by weeks won, weeks won (race.ts raceMeasure: what decides the winner). Only the
 // weeks the viewer has shown (the game view's `plays.episodes` are "as far as you've seen"); from the 2nd week on. Tapping a face at a
 // line's end lights it (the season's rows live in the grid below, which opens the person).
 import { useState } from "react";
@@ -18,7 +18,7 @@ export function SeasonRace({ wg, words }: { wg: GameView; words?: Pick<ShowWords
   // A tour's season is tournament by tournament (lane 6 part 25), never "week by week", each step its tournament ("TOUR"); a team's
   // games keep "Wk 3" (their names, "KC @ BUF", would crowd the axis).
   const per = raceStep(words?.episode);
-  const r = seasonRaceOf({ episodes: wg.plays.episodes, rows: wg.plays.rows, table: wg.table, you: wg.you?.playerId ?? null, points, names: per === "week" ? null : (words?.names ?? null), cats: wg.categories ?? null });
+  const r = seasonRaceOf({ episodes: wg.plays.episodes, rows: wg.plays.rows, table: wg.table, you: wg.you?.playerId ?? null, points, names: per === "week" ? null : (words?.names ?? null), cats: wg.categories ?? null, weeks: true });
   if (!r) return null;
   // Its measure is what decides it (race.ts raceMeasure): a categories season plots categories won, roto roto points; only a season
   // ranked by its record has the Wins | Points switch (lane 6 part 46).

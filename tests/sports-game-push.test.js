@@ -139,3 +139,19 @@ test("squares: a pay to its winner, the final to everyone (lane 6 part 15)", () 
   assert.deepEqual(end([], null).result, { title: "Bills at Chiefs is over", body: "Squares · no square won" });
   assert.deepEqual(end([], null).held, { title: "Bills at Chiefs is over", body: "Squares · your result is hidden" });
 });
+
+// Lane 6 part 50: a season won by weeks won tells who won the week, the season after (it said "Week 4 · You're 2nd", the season's place
+// as the week's news).
+test("a weekly high score's week: who won it, your score against the top, the season in weeks", () => {
+  const { weekResultPush } = jiti("../src/lib/sports/game-push.ts");
+  const base = { week: "Week 4", name: "Weekly high score", over: false, place: 2, tied: false, standing: "2nd · 1 week won · 2 behind Ann" };
+  const at = (top, points = 142.9, standing = base.standing) => weekResultPush({ ...base, standing, points: { points, best: null, top } }).result;
+  assert.deepEqual(at({ names: ["Ann Lee"], you: false, points: 151.82 }), { title: "Week 4 · Ann won the week", body: "Weekly high score · you scored 142.9 to Ann's 151.8 · 1 week won · 2 behind Ann" });
+  assert.deepEqual(at({ names: [], you: true, points: 151.82 }, 151.82, "1st · 3 weeks won"), { title: "Week 4 · You won the week", body: "Weekly high score · 151.8, the top score · 3 weeks won" });
+  assert.deepEqual(at({ names: ["Ann"], you: true, points: 150 }, 150, "Tied 1st · 2 weeks won"), { title: "Week 4 · You and Ann tied for the week", body: "Weekly high score · 150 each · 2 weeks won" });
+  assert.equal(at({ names: ["Ann", "Cy"], you: false, points: 150 }).title, "Week 4 · Ann and Cy tied for the week");
+  // Held: as every week.
+  assert.deepEqual(weekResultPush({ ...base, points: { points: 142.9, best: null, top: { names: ["Ann"], you: false, points: 151.8 } } }).held, { title: "Week 4's result is ready", body: "Weekly high score · your result is hidden" });
+  // Best ball (no `top`): its week as before.
+  assert.equal(weekResultPush({ ...base, points: { points: 192.2, best: 9 } }).result.title, "Week 4 · You're 2nd");
+});

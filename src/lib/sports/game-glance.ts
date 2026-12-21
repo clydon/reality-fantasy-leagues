@@ -133,7 +133,8 @@ export interface SportGlanceIn {
   over: boolean;
   players: number;
   you: { points: number; place: number | null };
-  seats?: { name: string; points: number; place: number; you: boolean }[];
+  /** Everyone's total and place; `weeks`, each one's weeks won where the game is won by them (lane 6 part 50). */
+  seats?: { name: string; points: number; place: number; you: boolean; weeks?: number }[];
   winners: { name: string; you: boolean }[];
   /** Whether the viewer holds a game's score (the shield; a game not yet started is never held). */
   held: (event: string) => boolean;
@@ -359,8 +360,11 @@ function bracketRow(x: SportGlanceIn, b: GlanceBracket): SportGlance {
 }
 
 /** A place race's words from everyone's totals, or the end grammar once it's over. */
-function placeLead(x: SportGlanceIn, shape: GlanceShape, fact: string | null, unit?: "roto"): SportGlance | null {
+function placeLead(x: SportGlanceIn, shape: GlanceShape, fact0: string | null, unit?: "roto"): SportGlance | null {
   const seats = x.seats ?? [];
+  // A game won by weeks won: an outright winner's tally is their weeks ("You won · 3 weeks won").
+  const mine = seats.find((s) => s.you)?.weeks;
+  const fact = fact0 ?? (mine != null ? `${mine} ${mine === 1 ? "week" : "weeks"} won` : null);
   if (x.over && x.winners.length) {
     const you = seats.find((s) => s.you) ?? (x.you.place != null ? { place: x.you.place, points: x.you.points } : null);
     const tied = !!you && seats.filter((s) => s.place === you.place).length > 1;
@@ -376,6 +380,12 @@ function placeLead(x: SportGlanceIn, shape: GlanceShape, fact: string | null, un
     return { shape, line: withFact, chip, watcher: line, fact: won && x.winners.length === 1 && fact ? fact : line };
   }
   if (!seats.length || x.you.place == null) return null;
+  // Won by weeks won (lane 6 part 50, the gallery's Weekly high score): the weeks-won module's words, in weeks ("2nd · 1 week won · 2
+  // behind Ann"), never a points race ("92.8 points behind Ann": the season is the weeks').
+  if (seats.some((s) => s.weeks != null)) {
+    const w = leadWords({ lead: "weeks-won", parts: ["week", "weeks"], seats: seats.map((s) => ({ name: s.name, place: s.place, value: s.weeks ?? 0, you: s.you })) });
+    return { shape, ...w };
+  }
   const w = leadWords({ lead: "points-race", unit, seats: seats.map((s) => ({ name: s.name, place: s.place, value: s.points, you: s.you })) });
   return { shape, ...w };
 }
@@ -570,6 +580,67 @@ export function weekEndFact(table: { place: number; name: string; you?: boolean 
   if (me?.place === 1) return tops.length ? null : "You won the week";
   if (!tops.length) return null;
   return tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`;
+}
+
+/** A seat in a week's race (weekRace): this week's points so far, its place among them. */
+export interface WeekRaceRow {
+  playerId: string;
+  userId: string | null;
+  name: string;
+  you: boolean;
+  /** This week's points so far. */
+  total: number;
+  place: number;
+  rank: string;
+}
+
+/**
+ * A season won by weeks won (lane 6 part 50, the gallery's Weekly high score: each week's top score wins it) while a week is being
+ * played and counted in the read (a viewer shown everything: the view's totals take in the games under way): each seat's points this
+ * week so far, its total less the weeks its plays have scored, best first, level ones sharing a place. Null for any other game, or
+ * while nobody's total has moved past their scored weeks (nothing of this week counted yet: the season's words say it).
+ */
+export function weekRace(g: Pick<GameView, "weeksWon" | "table" | "plays">): WeekRaceRow[] | null {
+  if (!g.weeksWon) return null;
+  const r1 = (n: number) => Math.round(n * 100) / 100;
+  const pts = g.table.map((r) => ({ r, n: r1(r.total - (g.plays.rows[r.playerId]?.at(-1)?.total ?? 0)) }));
+  if (!pts.some((x) => x.n !== 0)) return null;
+  return pts
+    .map(({ r, n }) => {
+      const place = 1 + pts.filter((o) => o.n > n).length;
+      const level = pts.filter((o) => o.n === n).length > 1;
+      return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, total: n, place, rank: `${level ? "T" : ""}${place}` };
+    })
+    .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+}
+
+/**
+ * A season won by weeks won on the watch along (lane 6 part 50): while a week is counted, this week's race (the chip your place in
+ * it, "1st"; the fact the gap, "Up 1.9 on Ann this week", "1.9 behind Ann this week", "Level with Ann this week"); else the season
+ * in weeks ("2nd · 1 week won · 2 behind Ann", the weeks-won module's words), never a points race ("536.9 episodes won": the season's
+ * points read as weeks). `held`: behind live on your own clock, nobody is you (the read is live's).
+ */
+export function weeksLead(g: Pick<GameView, "weeksWon" | "table" | "plays">, held = false): { line: string; chip: string; fact: string; week: boolean } | null {
+  if (!g.weeksWon) return null;
+  const race = held ? null : weekRace(g);
+  const you = race?.find((r) => r.you) ?? null;
+  if (race && you) {
+    const n = (x: number) => num(Math.round(x * 10) / 10);
+    const level = race.filter((r) => !r.you && r.total === you.total).map((r) => r.name.split(" ")[0]);
+    const above = race.filter((r) => r.total > you.total).sort((a, b) => a.total - b.total)[0] ?? null;
+    const below = race.filter((r) => r.total < you.total).sort((a, b) => b.total - a.total)[0] ?? null;
+    const chip = placeWords(you.place, level.length > 0);
+    const fact = level.length && you.place === 1 ? `Level with ${level.length > 1 ? `${level.length} others` : level[0]} this week` : above ? `${n(above.total - you.total)} behind ${above.name.split(" ")[0]} this week` : below ? `Up ${n(you.total - below.total)} on ${below.name.split(" ")[0]} this week` : "This week so far";
+    return { line: `${chip} this week · ${fact.replace(/ this week$/, "").replace(/^./, (c) => c.toLowerCase())}`, chip, fact, week: true };
+  }
+  const w = weeksSeason(g, held)!;
+  return { line: w.line, chip: w.chip, fact: w.fact, week: false };
+}
+
+/** A season won by weeks won, in weeks ("2nd · 1 week won · 2 behind Ann"; the fact "1 week won · 2 behind Ann"); null for any other game. */
+export function weeksSeason(g: Pick<GameView, "weeksWon" | "table">, held = false): LeadWords | null {
+  if (!g.weeksWon) return null;
+  return leadWords({ lead: "weeks-won", parts: ["week", "weeks"], seats: g.table.map((r) => ({ name: r.name, place: r.place, value: g.weeksWon![r.playerId] ?? 0, you: r.you && !held })) });
 }
 
 /** A sports game's glance words for you, or null where the row's own words (the move, a time) say it all. */

@@ -230,3 +230,19 @@ test("a roto game's lead says roto points wherever it's read (glanceLead: the wa
   assert.doesNotMatch(`${roto.line} ${roto.fact ?? ""} ${roto.watcher}`, /\b1 point\b/);
   assert.match(M.glanceLead(gl, g("points")).line, /1 point ahead of Cy/, "a points race keeps points");
 });
+
+// Lane 6 part 50: a game won by weeks won on the reveal's game slide says who won the episode, then the season in its weeks, never
+// "Still 1st" over a points gap ("92.8 points ahead of Bo").
+test("the reveal of a weeks-won game: who won the week, the season in weeks", () => {
+  const { weeksRevealWords } = jiti("../src/lib/game/modules.ts");
+  const row = (playerId, name, place, weeks, you = false) => ({ playerId, name, you, after: { place }, weeks: { before: 0, after: weeks } });
+  const rows = (you) => [row("a", "Ann Lee", 1, 3, you === "a"), row("b", "Bo", 2, 1, you === "b"), row("c", "Cy", 3, 0, you === "c")];
+  const week = ["week", "weeks"];
+  assert.deepEqual(weeksRevealWords({ rows: rows("a"), won: ["a"] }, week), { big: "You won the week", fact: "1st · 3 weeks won" });
+  assert.deepEqual(weeksRevealWords({ rows: rows("b"), won: ["a"] }, week), { big: "Ann won the week", fact: "2nd · 1 week won · 2 behind Ann" });
+  assert.equal(weeksRevealWords({ rows: rows("b"), won: ["a", "b"] }, week).big, "You and Ann tied for the week");
+  assert.equal(weeksRevealWords({ rows: rows("c"), won: ["a", "b"] }, week).big, "Ann and Bo tied for the week");
+  // A show's word by default; a watcher's fact is who leads.
+  assert.deepEqual(weeksRevealWords({ rows: rows(null), won: ["a"] }), { big: "Ann won the episode", fact: "Ann leads · 3 episodes won" });
+  assert.equal(weeksRevealWords({ rows: rows("a"), won: [] }, week), null);
+});

@@ -395,3 +395,43 @@ test("head to head held (lane 6 part 48): the matchup and season through your ma
   // Shown, the week as it's played.
   assert.match(matchLead(matchNow(bo, t)).fact, /up 1\.9 on Ann/);
 });
+
+// Lane 6 part 50: a season won by weeks won (the gallery's Weekly high score) says weeks, never a points race: Home's row and the
+// league's Games tab "2nd · 1 week won · 2 behind Ann" (it said "2nd · 92.8 points behind Ann"); the watch along while a week is counted,
+// this week's race ("1st" · "Up 1.9 on Ann this week"), else the season in weeks (it said "536.9 episodes won", the points as weeks).
+test("a season won by weeks won says weeks: the row, this week's race on the watch along, the season between weeks", () => {
+  const { weekRace, weeksLead, weeksSeason } = jiti("../src/lib/sports/game-glance.ts");
+  const base = { events: ["e1"], games: [{ id: "e1", final: true }], picks: [], asks: false, over: false, players: 3, you: { points: 536.9, place: 2 }, winners: [], held: () => false };
+  const seats = [{ name: "Ann", points: 629.7, place: 1, you: false, weeks: 3 }, { name: "Bo", points: 536.9, place: 2, you: true, weeks: 1 }, { name: "Cy", points: 529, place: 3, you: false, weeks: 0 }];
+  const row = sportGlance({ ...base, seats });
+  assert.equal(row.line, "2nd · 1 week won · 2 behind Ann");
+  assert.equal(row.chip, "2nd");
+  // An outright winner at the end: their weeks beside it.
+  const end = sportGlance({ ...base, over: true, you: { points: 629.7, place: 1 }, winners: [{ name: "Ann", you: true }], seats: seats.map((s) => ({ ...s, you: s.name === "Ann" })) });
+  assert.equal(end.line, "You won · 3 weeks won");
+  // A points season keeps points.
+  assert.equal(sportGlance({ ...base, seats: seats.map(({ weeks, ...s }) => s) }).line, "2nd · 92.8 points behind Ann");
+
+  // The view: Ann's plays scored 629.68 through Week 4, Bo's 536.88; their totals take in Week 5 so far.
+  const t = (playerId, name, total, you) => ({ playerId, userId: `u-${playerId}`, name, total, place: 0, you });
+  const sq = (total) => [{ episode: 4, points: 0, total, won: false }];
+  const g = (totals, you = "bo") => ({
+    weeksWon: { ann: 3, bo: 1, cy: 0 },
+    table: [t("ann", "Ann", totals[0], you === "ann"), t("bo", "Bo", totals[1], you === "bo"), t("cy", "Cy", totals[2], you === "cy")].map((r, i) => ({ ...r, place: i + 1 })),
+    plays: { rows: { ann: sq(629.68), bo: sq(536.88), cy: sq(529.04) } },
+  });
+  const live = g([682.92, 592.02, 544.04]);
+  assert.deepEqual(weekRace(live).map((r) => [r.name, r.total, r.place, r.rank]), [["Bo", 55.14, 1, "1"], ["Ann", 53.24, 2, "2"], ["Cy", 15, 3, "3"]]);
+  assert.deepEqual(weeksLead(live), { line: "1st this week · up 1.9 on Ann", chip: "1st", fact: "Up 1.9 on Ann this week", week: true });
+  assert.equal(weeksLead(g([682.92, 592.02, 544.04], "cy")).fact, "38.2 behind Ann this week", "the gap is to the next one up");
+  assert.equal(weeksLead(g([600, 600, 529.04], "bo")).chip, "1st", "level season totals: this week (Bo 63.1, Ann -29.7) decides");
+  assert.equal(weeksLead(g([629.68 + 10, 536.88 + 10, 529.04])).fact, "Level with Ann this week");
+  // Nothing of this week counted yet (or behind live, held): the season in weeks.
+  const between = g([629.68, 536.88, 529.04]);
+  assert.equal(weekRace(between), null);
+  assert.deepEqual(weeksLead(between), { line: "2nd · 1 week won · 2 behind Ann", chip: "2nd", fact: "1 week won · 2 behind Ann", week: false });
+  assert.equal(weeksLead(live, true).week, false, "behind live the read is live's: no week race");
+  assert.equal(weeksSeason(live).fact, "1 week won · 2 behind Ann");
+  // Any other game: nothing here.
+  assert.equal(weeksLead({ ...live, weeksWon: null }), null);
+});
