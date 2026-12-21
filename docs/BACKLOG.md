@@ -63,6 +63,35 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**620. Release 1's review: what was found and left (release prep, 2026-12-21; docs/RELEASE-1.md).** The review fixed eight
+(00b7dde3, d1d53779); these were left, each small:
+- **The end and finale notices** (push-events.ts notifyGameEnded, notifyFinaleNext):
+  - they say nothing for Weekly Calls, Bingo and games of questions until they rank by the hub's standing (hub-standing.ts standingAt:
+    the answers and calls kept outside the state);
+  - the end notice goes out at early results and is told once, so a correction at the final results never reaches anyone.
+- **push-events.ts notifyEpisodeResults** calls `after()` bare, and its loops have no catch per member: one throw skips the rest.
+- **profile.ts: changing your face** deletes your photo before the save is checked. "One face a couch" is a check-then-write: two
+  people choosing at once can both get one face.
+- **sports/asks.ts: answering a game's question races a take-back,** because the answer and the cleanup run after the advisory lock.
+- **answers.ts: a couch watcher's read** reaches solo and live-call games (couchOthers leaves them out). A privacy call for the user.
+- **Two phones at once:**
+  - two reveals post "X revealed episode N" twice (reveal.ts);
+  - two starts make two games (start-spec.ts sameGameOn reads, then inserts);
+  - two invite Joins send "joined" twice.
+- **The engine:**
+  - an own-pace sports pick game's computer players can miss the live week's picks while catching up (bot-logic.js botIds, kicksOff);
+  - a seat behind in an own-pace sports lineup game has no move between weeks, now that "Reveal Ep N first" is gone for sports;
+  - a pool's streak counts nights (lane 4), which re-ranks old marks of a pool with a second pick (none on production, 2026-12-20).
+- **The cards' first boot rebuilds every card** (CARDS_FORMAT 5 to 19): a load spike on the free machine, once.
+- **`scripts/rulebooks-flag.js check` fails on production's data, as it does on origin/master** (byte-identical on prod-2026-12-20):
+  - 33 leagues play edited, block-built rulebooks, and the check measures them against the old format;
+  - 6 seasons' rulebooks are block-built and edited, so they never equal a stored format.
+
+  Fix the check to compare a league against the rulebook it plays. Also noticed: Survivor 51's 4 leagues carry the rulebook with the
+  season's switch and the flag both off, so turning the flag off, or a sync, would move them back.
+- **check-new-notify.js wasn't kept up after the settings redesign:** 16 of 184 fail on the cut. It's triaged on the final cut (RELEASE-1.md).
+[S · release 1's leftovers]
+
 **332. Important: Score it says when the moment happened, and a new time picker for the episode.** (Score it's part designed
 2026-12-04: [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W4, the save's time with a slider in place. The episode's own
 time picker, Set where you are, isn't designed yet.) The user, 2026-12-02
