@@ -438,7 +438,7 @@ const showFlows = {
     await p.goto(`${BASE}/settings`, { waitUntil: "load" });
     await p.locator("[data-edit-profile]").click({ timeout: 45000 });
     await p.locator("[data-profile-sheet]").waitFor({ timeout: 20000 });
-    const choice = p.locator('[data-face-choice^="openPeeps:"]:not([aria-disabled="true"])').nth(3);
+    const choice = p.locator('[data-face-choice^="animal:"]:not([aria-disabled="true"])').nth(3);
     const face = await choice.getAttribute("data-face-choice");
     await choice.click();
     await p.locator("[data-face-wear]").waitFor({ timeout: 10000 });

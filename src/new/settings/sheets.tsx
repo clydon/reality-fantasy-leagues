@@ -2,10 +2,10 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImagePlus, Shuffle, Trash2 } from "lucide-react";
+import { Check, ImagePlus, Trash2 } from "lucide-react";
 import { changePassword, requestPasswordReset } from "@/lib/auth-client";
 import { colourOf, PALETTE, pictureUrl } from "@/lib/people";
-import { BUNCH, BUNCH_PAGE, bunchFace, faceSeed } from "@/lib/faces";
+import { BUNCH, bunchFace, faceSeed } from "@/lib/faces";
 import { faceUri } from "../ui/face-art";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
 import { useMe } from "../session";
@@ -46,27 +46,21 @@ function FaceTile({ id, name, colour, pick, picture, size, round = 4, pending = 
   );
 }
 
-/** The page of the bunch a face is on (its first page when it isn't one of the bunch). */
-const pageOf = (face: string | null) => {
-  const i = face?.startsWith("openPeeps:") ? BUNCH.indexOf(face.slice(10)) : -1;
-  return i < 0 ? 0 : Math.floor(i / BUNCH_PAGE);
-};
-const PAGES = Math.ceil(BUNCH.length / BUNCH_PAGE);
-
 /**
- * Your face (BACKLOG 600; the user, 2026-12-20: "pick from the bunch as long as no one else on the couch has the same"): the face your
- * id made you first, your initial, then a page of the bunch, "More faces" for the next. A face someone else on one of your couches
- * wears is theirs: dimmed, with their name, and a tap says whose. A tap only tries one on (the big face and the foot show it as your
- * couch will see it); Wear it saves, Keep mine puts yours back.
+ * Your face (BACKLOG 600; the user, 2026-12-20: "pick from the bunch as long as no one else on the couch has the same"; 2026-12-21: "If
+ * there's only a set number of options make sure the UI doesn't repeat them"): your default animal first (Original: the one your id
+ * picks, or the next free one near you), your initial, then every other animal, each once, all in one grid. An animal someone else on
+ * one of your couches wears is theirs: dimmed, with their name, and a tap says whose. A tap only tries one on (the big face and the foot
+ * show it as your couch will see it); Wear it saves, Keep mine puts yours back.
  */
-function FacePicker({ me, name, colour, current, hasPicture, taken, trying, onTry }: { me: string; name: string; colour: string; current: string | null; hasPicture: boolean; taken: Profile["taken"]; trying: string | null | undefined; onTry: (face: string | null) => void }) {
-  const [page, setPage] = useState(() => pageOf(current));
+function FacePicker({ me, name, colour, current, original, hasPicture, taken, trying, onTry }: { me: string; name: string; colour: string; current: string | null; original: string; hasPicture: boolean; taken: Profile["taken"]; trying: string | null | undefined; onTry: (face: string | null) => void }) {
   const whose = new Map(taken.map((t) => [t.face, t.name]));
-  const shown = trying !== undefined ? trying : hasPicture ? "picture" : current;
-  const tiles: { face: string | null; label: string; caption?: string }[] = [
-    { face: null, label: "The face made for you", caption: "Original" },
-    { face: "initial", label: `Your initial, ${name.slice(0, 1).toUpperCase()}`, caption: "Initial" },
-    ...BUNCH.slice(page * BUNCH_PAGE, page * BUNCH_PAGE + BUNCH_PAGE).map((s, i) => ({ face: bunchFace(s), label: `Face ${page * BUNCH_PAGE + i + 1}` })),
+  // An animal you picked that's also your Original is the Original tile (one tile each).
+  const shown = trying !== undefined ? trying : hasPicture ? "picture" : current === original ? null : current;
+  const tiles: { face: string | null; draw: string; label: string; caption?: string }[] = [
+    { face: null, draw: original, label: `Your own animal, the ${original.slice(original.indexOf(":") + 1).replace("-", " ")}`, caption: "Original" },
+    { face: "initial", draw: "initial", label: `Your initial, ${name.slice(0, 1).toUpperCase()}`, caption: "Initial" },
+    ...BUNCH.map(bunchFace).filter((f) => f !== original).map((f) => ({ face: f, draw: f, label: `The ${f.slice(f.indexOf(":") + 1).replace("-", " ")}` })),
   ];
   return (
     <div data-face-picker>
@@ -88,7 +82,7 @@ function FacePicker({ me, name, colour, current, hasPicture, taken, trying, onTr
               className={`nd-press relative aspect-square overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`}
             >
               <span className={theirs ? "opacity-35 grayscale" : ""}>
-                <FaceTile id={me} name={name} colour={colour} pick={t.face} size={64} round={0} offer />
+                <FaceTile id={me} name={name} colour={colour} pick={t.draw} size={64} round={0} offer />
               </span>
               {(t.caption || theirs) && (
                 <span className={`absolute inset-x-0 bottom-0 truncate px-1 py-0.5 text-center text-badge font-semibold ${theirs ? "bg-background/85 text-foreground" : "bg-background/70 text-foreground"}`}>{theirs ?? t.caption}</span>
@@ -102,10 +96,6 @@ function FacePicker({ me, name, colour, current, hasPicture, taken, trying, onTr
           );
         })}
       </div>
-      <Btn className="mt-3 h-11 w-full" data-face-more onClick={() => setPage((page + 1) % PAGES)}>
-        <Shuffle className="size-4" aria-hidden />
-        More faces
-      </Btn>
     </div>
   );
 }
@@ -244,7 +234,8 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const own = p ?? me.face ?? null;
   const colour = colourOf(me.id, own?.colour);
   // The face shown: the one being tried on, else yours (your picture over it).
-  const pick = trying !== undefined ? trying : (own?.face ?? null);
+  // As your couch will see it: a default is its animal (the one you have now, or your Original when you try going back to it).
+  const pick = trying !== undefined ? (trying ?? p?.original ?? null) : p ? p.drawn : (own?.face ?? null);
   const picture = trying !== undefined ? null : (own?.picture ?? null);
   const foot =
     trying !== undefined && p ? (
@@ -340,7 +331,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 
         <p className="mb-2 mt-5 text-body-small font-semibold">Your face</p>
         {p ? (
-          <FacePicker me={me.id} name={shownName} colour={colour} current={p.face} hasPicture={p.picture != null} taken={p.taken} trying={trying} onTry={tryFace} />
+          <FacePicker me={me.id} name={shownName} colour={colour} current={p.face} original={p.original} hasPicture={p.picture != null} taken={p.taken} trying={trying} onTry={tryFace} />
         ) : (
           <div aria-busy className="h-[360px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
         )}

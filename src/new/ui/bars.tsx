@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, ChevronLeft, Settings } from "lucide-react";
+import { ChevronDown, ChevronLeft, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
-import { faceSeed } from "@/lib/faces";
+import { BOT_FACE, faceSeed } from "@/lib/faces";
 import { faceUri } from "./face-art";
 import { useFacesRead, usePerson } from "../data";
 import { useLookOrNull } from "../show/people-look";
@@ -33,11 +33,12 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
   const look = useLookOrNull();
   const [broken, setBroken] = useState<number | null>(null);
-  // A computer player (E1): a robot on a quiet tile, never an initial that reads as a person's (ui/bot-seats.ts).
+  // A computer player (E1): Fluent's robot on a quiet tile, never an initial or an animal that reads as a person's (ui/bot-seats.ts).
   if (bot || isBotSeat(id))
     return (
       <span className="relative grid flex-none place-items-center overflow-hidden rounded-[3px] bg-secondary text-foreground outline-1 -outline-offset-1 outline-border" style={{ width: size, height: size }} data-face="bot" aria-hidden>
-        <Bot style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2} />
+        {/* eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears */}
+        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
       </span>
     );
   // Their choice not in yet (a cold load, before the home read: release 1.3): a quiet tile, never the face their id makes or an

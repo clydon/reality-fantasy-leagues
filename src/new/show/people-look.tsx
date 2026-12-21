@@ -1,9 +1,8 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { Bot } from "lucide-react";
 import { colourOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
-import { distinctFaces, faceSeed } from "@/lib/faces";
+import { BOT_FACE, distinctFaces, faceSeed } from "@/lib/faces";
 import { useFaces, useFacesRead } from "../data";
 import { isBotSeat } from "../ui/bot-seats";
 import { faceUri } from "../ui/face-art";
@@ -64,8 +63,9 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
       colours.set(id, pick);
       taken.add(pick);
     }
-    // One face each here (BACKLOG 600): a face someone earlier in the sorted list wears goes back to the one the next one's id makes.
-    const faceOf = distinctFaces(people.map((id) => ({ id, face: faces.get(id)?.face })));
+    // One face each here (BACKLOG 600): everyone on your couches as the home read draws them (already one animal each: data.ts
+    // facesOf); anyone else here takes a free one. Computer players wear the robot, never an animal.
+    const faceOf = distinctFaces(people.filter((id) => !isBotSeat(id)).map((id) => ({ id, face: faces.get(id)?.face })));
     // Two letters where two share the first, while those two letters tell them apart.
     const nameOf = new Map(names ? names.split("|").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as [string, string]) : []);
     const byLetter = new Map<string, string[]>();
@@ -145,7 +145,10 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
     >
       {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial.
           Under a picture, its colour alone while it loads (a picture out shows their initial, quiet). */}
-      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : seed || pending || (pic && !out) ? null : letter}
+      {robot ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears
+        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
+      ) : seed || pending || (pic && !out) ? null : letter}
       {seed && (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
         <img src={faceUri(seed)} alt="" draggable={false} data-face-art className={`absolute inset-0 size-full ${out ? "opacity-45 grayscale" : ""}`} />
@@ -177,7 +180,8 @@ export function PersonFill({ id, name }: { id: string; name: string }) {
       style={{ background: pending ? undefined : look.colour(id) }}
     >
       {pending ? null : robot ? (
-        <Bot className="size-[62%]" strokeWidth={2.2} />
+        // eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears
+        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
       ) : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
         <img src={faceUri(seed)} alt="" draggable={false} className="size-full" />

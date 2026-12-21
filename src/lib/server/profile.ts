@@ -3,7 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
-import { isFaceChoice } from "@/lib/faces";
+import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
 import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/appearance";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -13,6 +13,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { leagueStates } from "./league-states";
 import { sharingOf } from "./guard";
 import { googleOn } from "./way-in";
+import { facesNear } from "./own-face";
 import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
 
 // Your profile and your account settings in the new design (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js;
@@ -32,9 +33,14 @@ export interface Profile {
   colour: string | null;
   /** Your picture's version (when it was saved, ms), else null. */
   picture: number | null;
-  /** Your face (src/lib/faces.ts, BACKLOG 600): null for the one your id makes, "initial", or one of the bunch. */
+  /** Your face (src/lib/faces.ts, BACKLOG 600): null for your default animal, "initial", or one of the animals (a choice from
+   *  before release 1.3 reads as null: choiceOf). */
   face: string | null;
-  /** The bunch's faces someone else on one of your couches wears, with whose (the picker shows them taken). */
+  /** Your face as your couches see it (release 1.3): your default resolved to an animal, one each across your couches. */
+  drawn: string;
+  /** The animal your default would be (the picker's Original): your id's, or the next free one near you. */
+  original: string;
+  /** The animals someone else on one of your couches wears (picked or by default), with whose (the picker shows them taken). */
   taken: { face: string; userId: string; name: string }[];
   /** Results wait for you to reveal them (user_settings.show_results_immediately turned round). */
   hideScores: boolean;
@@ -68,7 +74,7 @@ export interface Profile {
 
 /** Your profile and settings (GET /api/me/profile). */
 export async function readProfile(user: SessionUser): Promise<Profile> {
-  const [{ rows }, { rows: first }, notify, { rows: taken }] = await Promise.all([
+  const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
       `SELECT u.username, u.name, u.email, s.colour, s.face, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
@@ -85,16 +91,10 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
       [user.id]
     ),
     readNotify(user.id),
-    pool.query(
-      `SELECT DISTINCT ON (s.face) s.face, b.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
-         FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
-         JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
-         JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
-        WHERE a.user_id = $1 AND s.face LIKE 'openPeeps:%'
-        ORDER BY s.face, b.user_id`,
-      [user.id]
-    ),
+    facesNear(user.id),
   ]);
+  // Every animal someone else near you wears, picked or by default (one each: lib/faces.ts resolveFaces).
+  const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial").map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
   const name = (r.username as string | null) || (r.name as string);
@@ -102,8 +102,10 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     name,
     colour: paletteColour(r.colour),
     picture: r.picture == null ? null : Number(r.picture),
-    face: (r.face as string | null) ?? null,
-    taken: taken.map((t) => ({ face: t.face as string, userId: t.user_id as string, name: t.name as string })),
+    face: choiceOf(r.face),
+    drawn: near.drawn.get(user.id) ?? "initial",
+    original: resolveFaces([...near.raw].map(([id, face]) => ({ id, face: id === user.id ? null : face }))).get(user.id) ?? "initial",
+    taken,
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
     redditSwearing: !!r.reddit_swearing,
@@ -207,17 +209,12 @@ export async function saveSettings(
   }
   if ("face" in body) {
     if (!isFaceChoice(body.face)) throw new HttpError(400, "Pick one of the faces, or your initial");
-    // One face each on a couch (BACKLOG 600): one of the bunch someone else on one of your couches wears is theirs.
+    // One animal each on a couch (BACKLOG 600; release 1.3): one someone else on one of your couches wears, picked or by default, is
+    // theirs.
     if (typeof body.face === "string" && body.face !== "initial") {
-      const { rows } = await pool.query(
-        `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
-           FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
-           JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id
-           JOIN user_settings s ON s.user_id = b.user_id JOIN "user" u ON u.id = b.user_id
-          WHERE a.user_id = $1 AND s.face = $2 LIMIT 1`,
-        [session.user.id, body.face]
-      );
-      if (rows.length) throw new HttpError(409, `${rows[0].name} wears that face on your couch. Pick another.`);
+      const near = await facesNear(session.user.id);
+      const theirs = [...near.drawn].find(([id, f]) => id !== session.user.id && f === body.face);
+      if (theirs) throw new HttpError(409, `${near.names.get(theirs[0]) ?? "Someone"} wears that face on your couch. Pick another.`);
     }
     args.push(body.face);
     sets.push(`face = $${args.length}`);

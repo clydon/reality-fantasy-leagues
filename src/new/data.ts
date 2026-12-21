@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
+import { resolveFaces } from "@/lib/faces";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
@@ -1544,20 +1545,30 @@ export function useFaces(): Map<string, HomeFace> {
   const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
   return data ?? early;
 }
+/** `face`: as drawn (an animal or "initial", resolved across your couches: facesOf). */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
+// Each one's face as drawn (release 1.3: one animal each across everyone on your couches, lib/faces.ts resolveFaces; the server's
+// own-face and profile reads resolve the same people the same way), kept per home read.
+const DRAWN = new WeakMap<Home, Map<string, HomeFace>>();
 function facesOf(h: Home): Map<string, HomeFace> {
+  const kept = DRAWN.get(h);
+  if (kept) return kept;
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
+  const drawn = resolveFaces([...m].map(([id, f]) => ({ id, face: f.face })));
+  for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
+  DRAWN.set(h, m);
   return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
-  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null };
+  const face = facesOf(h).get(userId)?.face ?? null;
+  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face };
   for (const c of h.couches) {
     const m = c.members.find((x) => x.userId === userId);
-    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face: m.face ?? null };
+    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face };
   }
   return null;
 }
