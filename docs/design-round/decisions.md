@@ -3542,6 +3542,19 @@ From [l1-views-shape.md](l1-views-shape.md) §3 to §6; decided in the session l
 - Noticed, left (BACKLOG 590's part 20 note): Home's "All set for Wk 5" for a game with no move (a cross-lane call); the Games row's
   line cut behind Show all; the bench's "contestant"; a stale card's "Reveal Wk 4".
 
+## 2026-12-20 · Lane 6 (sports), part 29: Game settings for one game, the chips' numbers, Call it's and the week's doors
+
+Impeccable clarify over Game settings; the doors shaped from the catalog's expander sizes (live-line's "progress toward the line",
+the slate's "the week's slate, results as they land"); the story https://claude.ai/artifact/DHPTc6somn7LwoqP4ZYhAh.
+
+- **Game settings titles a sport's game as its page does:** kicked by what it's on, named by its kind; one game is "One game", never
+  its number in the team's season. Back says the page's title, so the pushed page's own title fits.
+- **Who shares the rules, grouped by the matchup** (the main session's call: organize by the game), never a run of built names.
+- **Surname and number stay together on a chip:** the chips share the row before it scrolls; the surname gives way first.
+- **A row's door opens that row's own card:** the Calls door opens Your calls (each call's standing, a total's bar); the Pick'em door
+  opens the week a game a line. Never a table whose places mean nothing (everyone at 0 while results are hidden).
+- **Points, never pts** on a matchup's picks.
+
 ## 2026-12-20 · Lane 6 (sports), part 28: the number format, a maker's name, a draft's name, settings and rule 2
 
 Impeccable polish over the number format, clarify over the names and Game settings; the story
