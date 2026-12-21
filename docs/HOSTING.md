@@ -1134,6 +1134,7 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 3:02 AM ET, released on the user's word (0bc55ed6, gys-0bc55ed6-x64): release 1, the redesign** ("release once checks pass, send the rest of fix 3 after", 2026-12-21; all of fix 3 made it in the end). docs/RELEASE-1.md has what changed for people, the migrations and the checks. Migrations 0483 to 0487 applied in the release; 0487 (benchFill) is a data change, rehearsed on a Neon branch of production first (rehearse-release1-2026-12-21, at e32efa9b: no league's totals move; the old rulebooks-flag check's FAILs are pre-existing). CARDS_FORMAT 20 (from 5), so every card was remade: `[cards] warmed after the start: 25 cards made (25 kept), 1 people's marks, in 16.6 s`, 0 failed. After the start: /welcome 200 in 1.2 s, /api/me 401, the app at 205 MB with 592 MB free, no errors and no 5xx in the first 10 minutes. Way back: `bash scripts/server/rollback.sh` (migrations stay; each is safe for the code before it, RELEASE-1.md "Rollback").
 - **2026-12-19 2:18 AM ET, released on the user's word (99b526dc, gys-99b526dc-x64, no migration): Tonight's first view and every
   Reveal asks first** ("release both when they're ready", 2026-12-18). Until your games and the episodes are in, Tonight offers
   nothing (a wordless bar holds the buttons' place); every Reveal asks first and names every game its Yes reveals (the game page, the
