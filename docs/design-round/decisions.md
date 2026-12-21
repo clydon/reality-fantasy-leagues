@@ -4597,3 +4597,29 @@ Part 39's left list (story https://claude.ai/artifact/PuDuXXN8wyLsDdQhZBwZUG).
 Checks: tsc, eslint (style baseline) on touched src files, the sports unit set 1,038 pass, 1 skip (0 fail; 8 new cases). scoring-shapes
 --diff --ref=HEAD: every read the same at each slice. No long checks: no scoring, rulebook or engine-scored results read changed (a push
 reading the live score and a glance read moved into a shared module).
+
+## 2026-12-21 · Lane 6 (sports), part 41: a part game's final keeps its plays, the empty court says the game, and roto says roto points
+
+Part 40's left list and the main session's 4:15 and 5:35 AM notes (story https://claude.ai/artifact/JG5nj7wcE3bF5FWoLqkSfM).
+- **A "1st half" question settles at its final** (d465f850): the plays a part is scored from are kept when the game ends (finals.ts
+  partReads by settings.gamePart; cache.ts passing the provider's plays through). Before, none were, and every part question went back
+  to unsettled once its game was final. Release 1.1 carries it; finals within 25 hours heal by themselves, older ones by
+  scripts/backfill-part-plays.js on a branch first (the user's call for production).
+- **A half that ends level has no winner and doesn't count**: "No winner · it doesn't count", counted neither right nor to go, so
+  "Bills at Chiefs · 3 of 4 right" under its final, never "1 to go". After a final a pick still to settle says "settling" on every row
+  (matchupWords' `final`), as Home's plate already did.
+- **The watch along's empty court says the game** (the main session's brief, impeccable shape then critique): before the first play a
+  quiet card at the strip's own height, the matchup ("Lynx at Liberty") over its start in the sport's word ("Tip-off 8:07 AM"); on with no
+  plays in, how it stands ("Lynx lead 61–58 · no plays in yet"), the score only where it's shown; football's field at rest says the same
+  in its head. Kept from the critique: the start time beside the header's STARTS (the brief asks for the start word; the header's caps
+  don't say it).
+- **Roto says roto points wherever its lead is read**: "1 roto point ahead of Cy" (the composer's unit for rank.by roto). Its door says
+  "1st of 3 · 22 roto points" over your place in each category (the page's strip), never a bare table of totals. A baseball game on with
+  no plays says ESPN's "Top 5th" in the header, never "Starting".
+- **Categories live is next**, not built: a live week's categories need its lines, which are the plays added up; the stand-in writes no
+  basketball plays. A small basketball play feed in fake-espn.js on the bench's athletes is worth it (h2h's live line is S4's
+  most-watched view).
+
+Checks: tsc, eslint (style baseline, pruned 9 to 6 on live-strip.tsx) on touched src files; the sports unit set 1,041 pass, 1 skip (0
+fail); scoring-shapes --diff --ref=HEAD every read the same at each slice. Long checks once, on d465f850 (golden, blind --bots, the
+rehearsal against e16916cc): passing but for Below Deck's environment and blind's known trivia item.
