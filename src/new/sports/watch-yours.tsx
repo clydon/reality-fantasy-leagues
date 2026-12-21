@@ -15,7 +15,7 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
+import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
@@ -214,7 +214,7 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
   // Each period's end passed at your moment: the half's break ends its period, as does a period's own end play.
   const n = at.over
     ? Math.max(0, ...at.plays.map((p) => p.period))
-    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && /^end/.test(p.kind)).map((p) => p.period));
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && endsPeriod(p.kind)).map((p) => p.period));
   const ends = Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
   const { margin: d, state } = partState({ periods: [from, to], toEnd: a.toEnd }, side.id, { sides: at.sides.map((s) => s.id), score: at.score, ends, over: at.over });
   return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
@@ -405,7 +405,11 @@ export function pickedSides(model: MatchupModel): Set<string> {
 /** Each period's end you've passed at your moment, with its score (lane 6 part 32): the half's break ends the 2nd, the final every
  *  period played. */
 export function endsAt(at: Pick<AtMoment, "plays" | "sides" | "period" | "halftime" | "over">): Record<string, number>[] {
-  const n = at.over ? Math.max(0, ...at.plays.map((p) => p.period)) : at.period == null ? 0 : at.halftime ? at.period : at.period - 1;
+  // A period's own end play ends it too (the NHL live test: behind live in the 1st intermission, P1 0:00, its pay waited for the 2nd's
+  // faceoff, eighteen minutes on), as a part's answer reads it.
+  const n = at.over
+    ? Math.max(0, ...at.plays.map((p) => p.period))
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && endsPeriod(p.kind)).map((p) => p.period));
   return Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
 }
 
