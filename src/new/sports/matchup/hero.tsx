@@ -13,6 +13,7 @@ import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
 import { HalfLogo } from "../team-half";
 import { startWord } from "@/lib/sports/make-game";
+import { callStanding } from "@/lib/sports/game-glance";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -294,6 +295,9 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
   const each = plan.mineIn.length > 1 ? " in each game" : "";
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
+  // Live and shown, how your pick stands, in the glance's words (lane 6 part 37: the live reveal lifted the score but never said what it
+  // meant for you): "You're losing · Eagles up 4".
+  const standing = moment === "live" && !held && plan.mine ? callStanding({ answer: "side", mine: plan.mine, label: g.sides.find((s) => s.id === plan.mine)?.name ?? "", sides: g.sides.map((s) => ({ id: s.id, short: s.name, score: s.score })) }) : null;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
   // Two close colours (two navies, two greens): the away field takes a lighter step of its own (split-bar's rule for its halves).
@@ -333,13 +337,18 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         </p>
       ) : null}
       {before && plan.differ && <p className="mt-1 text-center text-detail text-muted-foreground">Your picks differ between games: a tap sets them all</p>}
+      {standing && (
+        <p data-matchup-standing className="mt-3 text-center text-body-small">
+          <b className="font-semibold">{standing}</b>
+        </p>
+      )}
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">
           {yourResult === "right" ? (
             <b className="font-semibold text-good">You called it · +1{each}</b>
           ) : (
             <span>
-              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0 pts</b>
+              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0 points</b>
             </span>
           )}
         </p>

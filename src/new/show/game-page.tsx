@@ -15,7 +15,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
-import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen } from "../sports/sport-game-page";
+import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -282,7 +282,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     : null;
   // Lane 6 part 22 (S7): a question of several picks under the kind's title says what each is worth, once (never the rules' "Everyone
   // answers one question: ... (pick 3)").
-  // Its own picks as named faces in the card, right or not once settled as far as you've seen (fresh picks' card size).
+  // Its own picks as named faces in the card, right or not once settled as far as you've seen (fresh picks' card size); each one's stat
+  // so far once the score is open to you (PickStatsOf, mounted below only then).
+  const [pickStats, setPickStats] = useState<PickStats | null>(null);
   const picksRow = (() => {
     const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
     const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
@@ -290,7 +292,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     const known = q.verdict?.state === "known" ? q.verdict.right : null;
     return ids.map((id) => {
       const f = q.faces?.find((x) => x.id === id);
-      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points };
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, stat: pickStats?.[id] ?? null };
     });
   })();
   const severalPicks =
@@ -646,6 +648,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ) : (
             // A bracket still open has no one game to draw either: its picker is the move above.
             sportOne && sportLeague && !asks?.some((a) => a.answer === "bracket") && <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} onShown={() => void afterReveal()} />
+          )}
+          {/* Pick a few's stat by pick (the main session, 12-21): read live only while the score is open to you, never while held. */}
+          {sportOne && sportLeague && begunOne && oneOpen === true && asks?.length === 1 && (asks[0].pick ?? 1) > 1 && (
+            <PickStatsOf seasonId={seasonId} episode={g.from} league={sportLeague} couchId={couchId} g={wg} onStats={setPickStats} />
           )}
         </div>
         )}

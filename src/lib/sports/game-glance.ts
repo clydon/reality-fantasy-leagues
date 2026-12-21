@@ -180,16 +180,28 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   // Under way and shown: how your side stands, where the caller has the live score.
   if (!side) {
     // The total's running points (lane 6 part 6, the check: "under way" after Show said nothing): "Over 41.5 · 31 so far".
-    const [a, b] = g.sides;
-    if (pick.q === "total" && a?.score != null && b?.score != null) return { ...same(`${yours} · ${a.score + b.score} so far`), chip: team };
-    return { ...same(`${yours} · under way`), chip: team };
+    const total = pick.q === "total" ? callStanding({ answer: "overUnder", mine: pick.mine ?? "", label: team, sides: g.sides }) : null;
+    return { ...same(total ?? `${yours} · under way`), chip: team };
   }
   const mine = g.sides.find((s) => s.id === pick.mine);
-  const them = g.sides.find((s) => s.id !== pick.mine);
-  if (mine?.score == null || them?.score == null) return { ...same(`${yours} · under way`), chip: team };
-  const d = mine.score - them.score;
-  const line = d > 0 ? `You're winning · ${team} up ${d}` : d < 0 ? `You're losing · ${them.short} up ${-d}` : `Tied at ${mine.score}`;
+  const line = callStanding({ answer: "side", mine: pick.mine ?? "", label: team, sides: g.sides });
+  if (!line || mine?.score == null) return { ...same(`${yours} · under way`), chip: team };
+  const d = mine.score - (g.sides.find((s) => s.id !== pick.mine)?.score ?? 0);
   return { ...same(line), chip: d > 0 ? "Winning" : d < 0 ? "Losing" : "Tied" };
+}
+
+/** How a call stands while its game is on and its score is yours to see, one way everywhere (the glance's row, the game's page: lane 6
+ *  part 37): a side, "You're winning · PHI up 4", "You're losing · NYJ up 4", "Tied at 7"; the total, "Your pick: Over 41.5 · 10 so
+ *  far". `label`: your pick as it's said (the side's, "Over 41.5"). Null where the score isn't read. */
+export function callStanding(p: { answer: "side" | "overUnder"; mine: string; label: string; sides: { id: string; short: string; score?: number | null }[] }): string | null {
+  const [a, b] = p.sides;
+  if (a?.score == null || b?.score == null) return null;
+  if (p.answer === "overUnder") return `Your pick: ${p.label} · ${a.score + b.score} so far`;
+  const mine = p.sides.find((s) => s.id === p.mine);
+  const them = p.sides.find((s) => s.id !== p.mine);
+  if (mine?.score == null || them?.score == null) return null;
+  const d = mine.score - them.score;
+  return d > 0 ? `You're winning · ${p.label} up ${d}` : d < 0 ? `You're losing · ${them.short} up ${-d}` : `Tied at ${mine.score}`;
 }
 
 /** Several people named on one question (Pick a few, lane 6 part 23): your picks by surname before it begins ("Your picks: Kelce,

@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords, listedAndRecord } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding } = jiti("../src/lib/sports/game-glance.ts");
 
 const BK = { id: "bk", final: false, sides: [{ id: "buf", short: "Bills", score: null }, { id: "kc", short: "Chiefs", score: null }] };
 const finalBK = { ...BK, final: true, sides: [{ id: "buf", short: "Bills", score: 24, winner: false }, { id: "kc", short: "Chiefs", score: 27, winner: true }] };
@@ -279,4 +279,14 @@ test("a one-game game's final: your picks first, then the lead, the tie said onc
   // Alone: nobody to lead; no seat (a watcher): no outcome of yours either.
   assert.equal(oneGameFinal({ table: [row(1, "Sam Lee", 3, true)], players: 1 }, "1 of 3 right"), "1 of 3 right");
   assert.equal(oneGameFinal({ table: [row(1, "Alex Moss", 3)], players: 2 }, null), "Final");
+});
+
+test("how a call stands live, one way on the glance, the game's page and the matchup's hero (lane 6 part 37)", () => {
+  const sides = (a, b) => [{ id: "phi", short: "Eagles", score: a }, { id: "nyj", short: "Jets", score: b }];
+  assert.equal(callStanding({ answer: "side", mine: "nyj", label: "Jets", sides: sides(7, 3) }), "You're losing · Eagles up 4", "the other side's lead, in its name");
+  assert.equal(callStanding({ answer: "side", mine: "phi", label: "Eagles", sides: sides(7, 3) }), "You're winning · Eagles up 4");
+  assert.equal(callStanding({ answer: "side", mine: "phi", label: "Eagles", sides: sides(3, 3) }), "Tied at 3");
+  assert.equal(callStanding({ answer: "overUnder", mine: "over", label: "Over 41.5", sides: sides(7, 3) }), "Your pick: Over 41.5 · 10 so far");
+  assert.equal(callStanding({ answer: "side", mine: "phi", label: "Eagles", sides: sides(null, 3) }), null, "no score read: nothing, never a 0");
+  assert.equal(sportGlance(call({ ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 10 }, { id: "kc", short: "Chiefs", score: 3 }] }, "kc")).line, "You're losing · Bills up 7", "the glance reads the same words");
 });

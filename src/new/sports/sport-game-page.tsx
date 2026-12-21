@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, CheckSquare, ChevronRight, Eye, Lock, Play, Star } from "lucide-react";
-import { answersApi, useEpisodeGames, type GameQuestions } from "../data";
+import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
 import { startWord } from "@/lib/sports/make-game";
+import { callStanding } from "@/lib/sports/game-glance";
 
 // A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
 // it's on as its card with Watch along (the one yellow), the couch's picks side by side (yours outlined; everyone's once it locks), how
@@ -55,6 +57,40 @@ export function useOneGameOpen(seasonId: string, episode: number | null, league:
   const sc = useGameScore(ev ? { id: ev.event, league: ev.league, at: ev.startsAt, state: "in", final: false } : null);
   // Null until its game is read: neither line, never a "Hidden" flashed at someone who has shown it.
   return ev ? sc.open : null;
+}
+
+export type PickStats = Record<string, { line: string; lead: boolean }>;
+
+/** Pick a few's picks, each one's stat so far as the watch along's chips read it ("87 yds · 1st": watch-yours.tsx namedAnswers), live
+ *  and at the final, for its page's faces. Mount it only while the game's score is open to you (begun, shown or never held): it reads
+ *  the game live, never at a moment of yours. Draws nothing; says each pick's line by castaway id through `onStats`. */
+export function PickStatsOf({ seasonId, episode, league, couchId, g, onStats }: { seasonId: string; episode: number | null; league: string; couchId: string | null; g: GameView; onStats: (s: PickStats | null) => void }) {
+  const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
+  return ev ? <PickStatsAt league={league} event={ev.event} couchId={couchId} g={g} onStats={onStats} /> : null;
+}
+
+function PickStatsAt({ league, event, couchId, g, onStats }: { league: string; event: string; couchId: string | null; g: GameView; onStats: (s: PickStats | null) => void }) {
+  const game = useLiveGame(league, event);
+  const sides = useSides(league, game);
+  const couch = useMatchupCouch(couchId, league, event).data;
+  const mine = couch?.games.find((x) => x.leagueId === g.leagueId) ?? null;
+  const named = namedOf(mine?.named ?? null, g);
+  let stats: PickStats | null = null;
+  if (game && named && game.status !== "pre") {
+    const st = game.stateAt(Infinity);
+    const at: AtMoment = { sides, score: scoreOf(game), plays: game.plays, lines: st.lines, started: true, over: game.status === "post", period: null, halftime: false };
+    stats = {};
+    namedAnswers({ leagueId: g.leagueId, named }, at).forEach((a, i) => {
+      // Before a line's read the chip says who they are ("WR · PHI"); the page's faces already do, so only a number goes in.
+      if (a.second && /\d/.test(a.second)) stats![named.mine[i].id] = { line: a.second, lead: a.rank === 1 };
+    });
+  }
+  const key = JSON.stringify(stats);
+  useEffect(() => {
+    onStats(key === "null" ? null : (JSON.parse(key) as PickStats));
+  }, [key, onStats]);
+  useEffect(() => () => onStats(null), [onStats]);
+  return null;
 }
 
 function GameCardOf({ league, event, onShown }: { league: string; event: string; onShown?: () => void }) {
@@ -178,6 +214,11 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
   const others = q.people.filter((p) => !(p.earned ?? 0));
   const result = part !== "picks";
   const picks = part !== "result";
+  const mineLabel = options.find((o) => o.value === mine)?.label ?? null;
+  const standing =
+    game && game.status !== "pre" && sc.started && mine && mineLabel && (q.answer === "side" || q.answer === "overUnder")
+      ? callStanding({ answer: q.answer, mine, label: mineLabel, sides: sides.map((s) => ({ id: s.id, short: s.short, score: score(s.id) })) })
+      : null;
   return (
     <>
       {result && right && (
@@ -192,6 +233,14 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
               {[gained.length ? `${gained.map((p) => (p.you ? "You" : p.name)).join(", ")} +${q.points}` : null, others.length ? `${others.map((p) => (p.you ? "You" : p.name)).join(", ")} 0` : null].filter(Boolean).join(" · ")}
             </small>
           </span>
+        </section>
+      )}
+      {/* On and shown, before it's settled: how your call stands, in the glance's words (lane 6 part 37: the live reveal lifted the
+          score but never said what it meant for you). */}
+      {result && !right && !held && standing && (
+        <section data-sport-standing className="mx-4 mt-5 flex items-center gap-2.5 rounded-[8px] bg-secondary px-3.5 py-3">
+          {game?.status === "in" && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
+          <b className="text-body font-semibold">{standing}</b>
         </section>
       )}
       {result && held && q.status === "closed" && (

@@ -352,9 +352,15 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {w.picks.map((p) => {
             const c = faceIn(g, p.id);
             return (
-              <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex w-16 flex-col items-center gap-1 text-center ${p.right === false ? "opacity-60" : ""}`}>
+              <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex flex-col items-center gap-1 text-center ${w.picks!.some((x) => x.stat) ? "w-[76px]" : "w-16"} ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
                 <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
+                {/* The stat the game is about, so far (the main session, 12-21: the data lover's biggest gap); open scores only. */}
+                {p.stat && (
+                  <span className={`whitespace-nowrap text-detail tabular-nums leading-none ${p.stat.lead ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-pick-stat={p.stat.line}>
+                    {p.stat.line}
+                  </span>
+                )}
                 {p.scored !== undefined ? (
                   p.scored !== null && <b className="type-num text-num-row leading-none" data-pick-scored={p.scored}>{num(p.scored)}</b>
                 ) : (
