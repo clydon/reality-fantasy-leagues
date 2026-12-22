@@ -36,7 +36,7 @@ const ok = (yes, say) => {
   const season = WORLD.draft.seasonId;
   const url = `/api/seasons/${season}/draft`;
   const state = async () => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
-  const b = await open({ user: "zt_dr_alex", pass: PASS, width: 390, height: Number(arg("height", "844")), motion: arg("motion", undefined) });
+  const b = await open({ user: "zt_dr_alex", pass: PASS, width: 390, height: Number(arg("height", "844")), motion: arg("motion", undefined), patient: true }); // (taps wait as a person does: browser.js)
   const p = b.page;
   await p.context().addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
