@@ -1470,7 +1470,9 @@ function BidRows({ game, rows, m, step, set, onFace }: { game: DraftGame; rows: 
             <button type="button" onClick={() => onFace(c)} className="nd-press flex h-full min-w-0 flex-1 items-center gap-3 text-left">
               <Face src={c.photo} name={c.name} className="size-10 flex-none rounded-[3px]" />
               <span className="min-w-0">
-                <span className="type-row block truncate">{who}</span>
+                <span className="type-row block leading-tight">
+                  <FitName px={15}>{who}</FitName>
+                </span>
                 {backups.has(r.castawayId) && <small className="block text-detail leading-tight text-muted-foreground">Backup</small>}
               </span>
             </button>

@@ -4,7 +4,7 @@ import { called as first } from "@/lib/game/cast-name.js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
-import { FitName } from "../ui/fit-line";
+import { FitLine, FitName } from "../ui/fit-line";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import { cutLineAt } from "@/lib/game/cut-stand";
 import type { GameView } from "@/lib/game/game-view";
@@ -14,7 +14,6 @@ import { CardReveal } from "./bingo";
 import { gameMark } from "../ui/fold";
 import { lockTime } from "../clock";
 import { Avatar } from "../ui/bars";
-import { FitLine } from "../ui/fit-line";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
 import { faceLines } from "./moves";
@@ -446,6 +445,13 @@ function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>[
   );
 }
 
+/** What someone said, in a tile: a person's face (their letter where the show has no picture of them), or "Yes" and "No" as they are. A name
+ *  is never the word in the tile: it ran out of its 40 px. */
+const saidTile = (x: { said: string; photo: string | null }) => {
+  const word = /^(Yes|No)$/.test(x.said) ? x.said : null;
+  return { photo: x.photo, name: word || x.said === "Answered" ? null : x.said, word };
+};
+
 /** Together's night, person by person, you first and lifted: who they said, and whether they saw it coming. */
 function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<RevealSlide["game"]>["coop"]>["people"]>; ask: string | null }) {
   const look = usePeopleLook(list);
@@ -456,10 +462,12 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
         {ask && <li className="type-small col-span-2 text-muted-foreground">{ask}</li>}
         {list.map((x, i) => (
           <li key={x.id} className="flex min-w-0 items-center gap-2">
-            <Tile photo={x.photo} name={x.photo ? x.said : null} word={x.photo ? null : x.said} mark={x.right ? "right" : "wrong"} at={Math.floor(i / 2)} />
+            <Tile {...saidTile(x)} mark={x.right ? "right" : "wrong"} at={Math.floor(i / 2)} />
             <span className="min-w-0 leading-tight">
               <b className={`block truncate text-row font-semibold ${x.you ? "" : "text-muted-foreground"}`}>{x.you ? "You" : first(x.name)}</b>
-              <small className="type-small block truncate text-muted-foreground">{x.said}</small>
+              <small className="type-small block leading-tight text-muted-foreground">
+                <FitName px={13}>{x.said}</FitName>
+              </small>
             </span>
             <span className="sr-only">{x.right ? "Right" : "Wrong"}</span>
           </li>
@@ -474,7 +482,7 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
           <Avatar id={x.id} name={x.name} size={24} colour={look.colour(x.id)} />
           <b className="min-w-0 flex-1 text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
           <small className="type-small text-muted-foreground">{x.said}</small>
-          <Tile photo={x.photo} name={x.photo ? x.said : null} word={x.photo ? null : x.said} mark={x.right ? "right" : "wrong"} at={i} />
+          <Tile {...saidTile(x)} mark={x.right ? "right" : "wrong"} at={i} />
           <span className="sr-only">{x.right ? "Right" : "Wrong"}</span>
         </li>
       ))}

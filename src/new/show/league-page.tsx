@@ -1252,7 +1252,9 @@ function CaptainAsk({ of, times, also, was, busy, onPick }: { /** Why it's asked
         {of.map((c) => (
           <button key={c.id} type="button" data-captain-pick={c.id} disabled={busy} onClick={() => onPick(c.id)} className="nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] bg-secondary px-1 py-2.5 text-center">
             <Face src={c.photo} name={c.name} className="size-14 rounded-[3px]" />
-            <b className="type-row block w-full truncate">{c.name}</b>
+            <b className="type-row block w-full leading-tight">
+              <FitName px={15}>{c.name}</FitName>
+            </b>
             <small className="block text-detail text-muted-foreground">{c.line}</small>
           </button>
         ))}

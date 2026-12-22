@@ -5,6 +5,7 @@ import type { AuctionLot } from "@/lib/game/draft-view";
 import type { DraftGame } from "../data";
 import { colourField } from "../sports/team-field";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
@@ -137,7 +138,9 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
                           {mine.slice(0, 4).map((l) => (
                             <span key={l.castawayId} className="w-[54px] text-center">
                               <Face src={face(l.castawayId)?.photo ?? null} name={face(l.castawayId)?.name} className="mx-auto size-11 rounded-[3px]" />
-                              <small className="block truncate text-badge text-muted-foreground">{name(face(l.castawayId)?.name)}</small>
+                              <small className="block text-badge leading-tight text-muted-foreground">
+                                <FitName px={11}>{name(face(l.castawayId)?.name)}</FitName>
+                              </small>
                             </span>
                           ))}
                         </span>

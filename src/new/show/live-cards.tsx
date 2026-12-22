@@ -6,7 +6,7 @@ import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
-import { FitLine } from "../ui/fit-line";
+import { FitLine, FitName } from "../ui/fit-line";
 import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { called } from "@/lib/game/cast-name.js";
@@ -410,7 +410,9 @@ function YourNight({ pic, me, before, sc, onFace }: { pic: Extract<Picture, { ki
             <button type="button" disabled={!onFace} onClick={() => onFace?.(f.name)} className="nd-press grid min-h-12 w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 py-1.5 text-left">
               <CastFace name={f.name} sc={sc} size={32} />
               <span className="min-w-0">
-                <b className="type-row block truncate">{firstOf(sc, f.name)}</b>
+                <b className="type-row block leading-tight">
+                  <FitName px={15}>{firstOf(sc, f.name)}</FitName>
+                </b>
                 <small className="block text-detail text-muted-foreground">{reasonOf(sc, f)}</small>
               </span>
               <span className={`type-num text-num-row ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
