@@ -505,7 +505,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
-  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -660,7 +660,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
+            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} night={night.rows} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -753,17 +753,17 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     ) : lensIds.length > 0 ? (
       <YoursPanel
         rowRef={rowRef}
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} callsFill callsMark={mid.watched ? <MidChip w={mid.watched} sides={sides} league={league} /> : null} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched ? <MidChip w={mid.watched} sides={sides} league={league} /> : null} />}
         row={
           sp.stop === "compact" ? null : midRowOn(mid, chosen === "calls") ? (
             <MidRow mid={mid} sides={sides} league={league} callsOn={chosen === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />
           ) : chosen === "calls" ? (
             <SportsYoursRow
               id="calls"
-              kicker={decided ? `Your calls · ${right} of ${decided} right` : yourCalls.length ? "Your calls" : "Your calls · one comes up at a break"}
+              kicker={decided ? `Your calls · ${right} of ${decided} right` : yourCalls.length ? "Your calls" : "Your calls · none yet"}
               answers={yourCalls}
               league={league}
-              waiting={waitingCall ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
+              waiting={waitingCall && !mid.up ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
               door="Open your calls"
               onDoor={() => lookInto("plays", "calls")}
               onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? "calls" : null)}
@@ -984,7 +984,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           where={started ? here : null}
           mid={mid}
-          tally={night.rows}
+          tally={atEnd && mid.up?.phase !== "tally" && mid.up?.phase !== "result" ? night.rows : []}
           onCalls={() => lookInto("plays", "calls")}
           above={
             pitch && (
@@ -1518,7 +1518,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * moment (lane 6 part 33) and a team game's holds its points, its faces' lines your moment's; a call's card holds what happened until
  * you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ onIt, calls: yourCalls, night, focus, league, event, sides, on, held, couchId, moment, at: atMoment, beat, stamp, players }: { onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: Parameters<typeof CallTally>[0]["rows"]; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   const seenOf = useSeenFinals();
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
@@ -1735,7 +1735,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
       <FoldCard id={PLAYERS} folds={folds} line={playersLine(cast)} attrs={{ "data-players-fold": "" }}>
         {(f) => <PlayersCard league={league} game={players.game} sides={sides} now={cast} lines={players.lines} here={players.here} onFold={f.fold} just={f.just} />}
       </FoldCard>
-      {yourCalls.length > 0 && <CallsHere answers={yourCalls} folds={folds} league={league} />}
+      {yourCalls.length > 0 && <CallsHere answers={yourCalls} folds={folds} league={league} rows={night} />}
       {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
       {stack}
     </section>
@@ -1847,7 +1847,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
  *  your moment, a total's progress toward its line drawn as a bar (yours white, green once it's come true; an Under's the room it has
  *  left, emptying as the total climbs: lane 6 part 30); ticked once right, faded
  *  once not. Folded, how many came true, else how many there are. The chips' answers, so the two never disagree. */
-function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: ReturnType<typeof useFolds>; league: string }) {
+function CallsHere({ answers, folds, league, rows = [] }: { answers: Answer[]; folds: ReturnType<typeof useFolds>; league: string; /** The night's count so far, everyone's. */ rows?: Parameters<typeof CallTally>[0]["rows"] }) {
   const decided = answers.filter((a) => a.state);
   const right = decided.filter((a) => a.state === "right").length;
   const fact = decided.length ? `${right} of ${decided.length} right${decided.length < answers.length ? ` · ${answers.length - decided.length} to settle` : ""}` : `${answers.length} on this game`;
@@ -1864,6 +1864,11 @@ function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: Retur
             </span>
           </div>
           <p className="mt-1 text-detail text-muted-foreground">{fact}</p>
+          {rows.length > 1 && (
+            <div className="-mx-3 mt-1.5 [&>p]:mb-0">
+              <CallTally rows={rows} />
+            </div>
+          )}
           <CallsList answers={answers} league={league} />
         </article>
       )}
@@ -1961,7 +1966,7 @@ function LiveChat(p: {
   where: string | null;
   above?: React.ReactNode;
   /** The calls that come up during the game: the one that's up, hung over the top of the chat (midgame/midgame.tsx), their switch in the
-   *  filter, the night's count, and a tap on it (your calls). */
+   *  filter, the night's count once it's over (the chip has yours till then), and a tap on it (your calls). */
   mid: Midgame;
   tally: { name: string; you: boolean; points: number }[];
   onCalls: () => void;

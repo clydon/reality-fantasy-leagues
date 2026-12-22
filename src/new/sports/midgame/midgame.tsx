@@ -46,7 +46,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   return (
     <div ref={place} data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
       {shown && (
-        <Plate key={`${item?.key}:${shown.phase === "result" || shown.phase === "tally" ? shown.phase : shown.phase === "put" || shown.phase === "off" ? "put" : "ask"}`} up={!shown.leaving} label={label} wide={shown.phase === "put" || shown.phase === "off" ? 264 : item?.by && shown.phase !== "result" ? 370 : 350}>
+        <Plate key={`${item?.key}:${shown.phase === "result" || shown.phase === "tally" ? shown.phase : shown.phase === "put" || shown.phase === "off" ? "put" : "ask"}`} up={!shown.leaving} label={label} wide={shown.phase === "put" || shown.phase === "off" ? 296 : item?.by && shown.phase !== "result" ? 370 : 350}>
           {shown.phase === "tally" ? (
             <Tally list={mid.list} onOpen={() => (mid.leave(), onCalls())} />
           ) : shown.phase === "put" || shown.phase === "off" ? (
@@ -189,7 +189,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
       </div>
       {(item.view.track || s.both) && (
         <div className="mt-2.5">
-          <Climb v={item.view} s={s} league={league} tall />
+          <Climb v={item.view} s={s} league={league} mine={mine} tall />
         </div>
       )}
       {had.length > 0 && (
@@ -212,7 +212,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
 function PutAway({ off, onOff }: { off: boolean; onOff: () => void }) {
   return (
     <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : "Closed"}</span>
+      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : "Still in Calls"}</span>
       {!off && (
         <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
           Turn these calls off
@@ -228,7 +228,7 @@ function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
   return (
     <button type="button" data-mid-tally onClick={onOpen} className="block w-full pb-3 pl-3 pr-5 pt-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
       <span className="flex items-center justify-between">
-        <b className="type-head">Calls during the game</b>
+        <b className="type-head">Right calls tonight</b>
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
       <span className="mt-2 flex gap-4">
@@ -238,7 +238,7 @@ function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
             <span className="min-w-0">
               <small className="type-small block truncate text-muted-foreground">{r.you ? "You" : r.name}</small>
               <b className={`type-row whitespace-nowrap ${r.points === rows[0].points ? "" : "text-muted-foreground"}`}>
-                <span className="type-num text-num">{r.points}</span> right
+                <span className="type-num text-num">{r.points}</span> <span className="text-muted-foreground">of {r.of}</span>
               </b>
             </span>
           </span>
@@ -269,6 +269,12 @@ function flyToCalls(face: HTMLElement | null) {
 
 // ---- the strip: the Calls chip, and your games' row ----
 
+/** Whose a call is once you're in it: of a question between two, yours. */
+const yourSide = (w: MidStand) => {
+  const a = w.item.view.answers.find((x) => x.value === w.mine);
+  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
+};
+
 /** The Calls chip while one of yours is on: who to watch, and how far along its foot. */
 export function MidChip({ w, sides, league }: { w: MidStand; sides: Side[]; league: string }) {
   const t = w.item.view.track;
@@ -276,7 +282,7 @@ export function MidChip({ w, sides, league }: { w: MidStand; sides: Side[]; leag
   return (
     <span aria-hidden data-mid-chip={w.item.key} className="contents">
       <span className="flex h-[22px] items-center motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
-        <Mark v={w.item.view} sides={sides} league={league} size={22} />
+        <Mark v={yourSide(w)} sides={sides} league={league} size={22} />
       </span>
       {t && (
         <i className="absolute inset-x-0 bottom-0 h-[3px] bg-secondary">
@@ -287,8 +293,8 @@ export function MidChip({ w, sides, league }: { w: MidStand; sides: Side[]; leag
   );
 }
 
-/** What the row's for: the call that's asking or telling where the chat's too short, else, while Calls is the chosen chip, the one let
- *  go by while it can still be answered (nothing moves in a break), then the one of yours still running; null and the row is your games' as ever. */
+/** What the row's for: the call that's asking or telling where the chat's too short, else, while Calls is the chosen chip, the one of
+ *  yours still running, or with none the one let go by; null and the row is your games' as ever. */
 export function midRowOn(mid: Midgame, callsOn: boolean): boolean {
   if (mid.up?.row && mid.up.phase !== "put" && mid.up.phase !== "off") return true;
   return callsOn && !!(mid.watched || mid.letGo);
@@ -315,12 +321,15 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
           </span>
           {(item!.view.track || mid.standing.both) && (
             <span className="mt-1 block">
-              <Climb v={item!.view} s={mid.standing} league={league} />
+              <Climb v={item!.view} s={mid.standing} league={league} mine={inRow.mine} />
             </span>
           )}
         </span>
       </span>
     );
+  } else if (callsOn && mid.watched) {
+    key = `w:${mid.watched.item.key}`;
+    body = <RowWatches w={mid.watched} sides={sides} league={league} more={more} onDoor={onDoor} />;
   } else if (callsOn && mid.letGo) {
     const q = mid.letGo;
     key = `o:${q.key}`;
@@ -334,9 +343,6 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
         <ChevronRight className="mr-3.5 size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
     );
-  } else if (callsOn && mid.watched) {
-    key = `w:${mid.watched.item.key}`;
-    body = <RowWatches w={mid.watched} sides={sides} league={league} more={more} onDoor={onDoor} />;
   }
   return (
     <div data-wa-row="calls" data-mid-row={key} role="tabpanel" aria-label="Your calls" className="relative flex h-[52px] items-center overflow-hidden pl-3">
@@ -355,7 +361,7 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
   const settled = w.s.answer;
   return (
     <>
-      <Mark v={v} sides={sides} league={league} size={32} />
+      <Mark v={yourSide(w)} sides={sides} league={league} size={32} />
       <span data-mid-watch={w.item.key} className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <b className="type-small truncate font-semibold">{v.title}</b>
@@ -363,7 +369,7 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
         </span>
         {v.track || w.s.both ? (
           <span className="mt-1 block">
-            <Climb v={v} s={w.s} league={league} />
+            <Climb v={v} s={w.s} league={league} mine={w.mine} />
           </span>
         ) : (
           <small className="type-small block text-muted-foreground">{settled ? "" : v.lead}</small>
@@ -378,6 +384,12 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
   );
 }
 
+const RowOdds = ({ pc }: { pc: number }) => (
+  <span data-mid-odds={pc} className="type-small leading-tight tabular-nums text-muted-foreground">
+    {pc}%
+  </span>
+);
+
 /** Asked in the row: the question on a line, its answers at the end, each with how likely it is; then who said what. */
 function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: MidItem; sides: Side[]; league: string; onCard: () => void }) {
   const v = item.view;
@@ -386,11 +398,13 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const others = mid.said.filter((x) => !x.you);
   const labelOf = (value: string) => v.answers.find((a) => a.value === value)?.label ?? value;
   const wide = v.answers.length > 2;
+  /** Between two players or two sides: each answer has its face or mark and its name, in the question's own mark's room. */
+  const named = v.answers.some((a) => a.person || a.team);
   return (
     <>
-      {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : <Mark v={v} sides={sides} league={league} size={32} />}
+      {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named ? null : <Mark v={v} sides={sides} league={league} size={32} />}
       <span aria-live="polite" className="min-w-0 flex-1" data-mid-ask={item.key} data-mid-phase={phase}>
-        <span className="type-small flex items-center gap-1 truncate text-muted-foreground">
+        <span className="type-small flex items-center gap-3 truncate text-muted-foreground">
           {phase === "said" && others.length
             ? others.slice(0, 2).map((x) => (
                 <span key={x.who} className="flex min-w-0 items-center gap-1">
@@ -406,7 +420,7 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
                 ? `${item.by.name}'s call`
                 : v.lead}
         </span>
-        <b className={`block truncate font-bold leading-tight ${!item.by && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>
+        <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>
       </span>
       {wide ? (
         <button type="button" data-mid-card={item.key} onClick={onCard} className="nd-press type-button mr-3 h-11 flex-none rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
@@ -415,15 +429,23 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
       ) : (
         <span className="flex flex-none self-stretch">
           {v.answers.map((a) => {
-            const pc = item.odds?.[a.value] ?? null;
+            const pc = mine ? null : (item.odds?.[a.value] ?? null);
             const on = mine === a.value;
             return (
               <button key={a.value} type="button" data-mid-answer={a.value} aria-pressed={on} aria-label={pc == null ? a.label : `${a.label}, ${pc}% likely`} disabled={!can} onClick={() => mid.choose(a.value)} className={`nd-press grid min-w-12 content-center justify-items-center border-l border-border px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : mine ? "text-muted-foreground" : ""}`}>
-                {a.team || a.person ? <Mark v={{ ...v, person: a.person ?? null, team: a.team ?? null }} sides={sides} league={league} size={26} /> : <b className="type-row font-bold leading-tight">{a.label}</b>}
-                {pc != null && (
-                  <span data-mid-odds={pc} className="type-small leading-tight tabular-nums text-muted-foreground">
-                    {pc}%
+                {named ? (
+                  <span className="flex items-center gap-1.5">
+                    <Mark v={{ ...v, person: a.person ?? null, team: a.team ?? null }} sides={sides} league={league} size={22} />
+                    <span className="flex min-w-0 max-w-[62px] flex-col text-left leading-tight">
+                      <b className="type-small truncate font-bold">{a.label}</b>
+                      {pc != null && <RowOdds pc={pc} />}
+                    </span>
                   </span>
+                ) : (
+                  <>
+                    <b className="type-row font-bold leading-tight">{a.label}</b>
+                    {pc != null && <RowOdds pc={pc} />}
+                  </>
                 )}
               </button>
             );

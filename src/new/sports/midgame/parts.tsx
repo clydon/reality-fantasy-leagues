@@ -65,7 +65,7 @@ export function Big({ text, n }: { text: string; n?: number }) {
 const CUT = ["polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)", "polygon(8px 0,100% 0,100% 100%,0 100%)"];
 
 /** The two answers, one connected pair on the forward slant (DESIGN.md, Answer pairs). Before you answer, buttons, each with how likely it
- *  is; after, yours lifted under the white rule and everyone's faces with their names. */
+ *  is; after, yours lifted under the white rule and everyone's faces with their names, and no odds beside them (they'd read as votes). */
 export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: CallView; odds: Record<string, number> | null; sides: Side[]; league: string; mine: string | null; said: Said; onAnswer?: (value: string) => void }) {
   return (
     <div role="group" aria-label={`${v.lead}. ${v.ask}`} className="flex gap-[3px]" data-mid-pair>
@@ -73,7 +73,7 @@ export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: Call
         const on = mine === a.value;
         const side = a.team ? sides.find((s) => s.id === a.team) : null;
         const here = said.filter((x) => x.answer === a.value).sort((x, y) => Number(y.you) - Number(x.you));
-        const pc = odds?.[a.value] ?? null;
+        const pc = mine ? null : (odds?.[a.value] ?? null);
         return (
           <button
             key={a.value}
@@ -125,15 +125,16 @@ export const names = (xs: { you: boolean; name: string }[]) => xs.map((x) => (x.
 /** How likely an answer is, quieter than the answer. */
 function Odds({ pc }: { pc: number }) {
   return (
-    <span data-mid-odds={pc} className="type-small flex-none tabular-nums text-muted-foreground">
-      {pc}%
+    <span data-mid-odds={pc} className="type-small flex-none whitespace-nowrap tabular-nums text-muted-foreground">
+      {pc}% likely
     </span>
   );
 }
 
 /** The climb: from nothing to the number asked for, what was there as it was asked quieter than what's come since; a pair's two numbers
- *  read across one bar, split by share, each at its own face. */
-export function Climb({ v, s, league, tall = false }: { v: CallView; s: Standing; league: string; tall?: boolean }) {
+ *  read across one bar, split by share, each at its own face, yours
+ *  ringed (`mine`). */
+export function Climb({ v, s, league, mine = null, tall = false }: { v: CallView; s: Standing; league: string; mine?: string | null; tall?: boolean }) {
   const t = v.track;
   const num = tall ? "text-num" : "text-num-row";
   const bar = `relative min-w-0 flex-1 overflow-hidden rounded-[1px] bg-secondary ${tall ? "h-2" : "h-1.5"}`;
@@ -141,15 +142,16 @@ export function Climb({ v, s, league, tall = false }: { v: CallView; s: Standing
   if (s.both) {
     const [a, b] = s.both;
     const lead = a === b ? 0 : a > b ? 1 : -1;
-    const face = (i: number) => v.answers[i]?.person && <Face src={headshotOf(league, v.answers[i].person!)} name={v.answers[i].label} alt="" aria-hidden className={`flex-none rounded-full bg-secondary text-badge ${tall ? "size-7" : "size-5"}`} />;
+    const face = (i: number) => v.answers[i]?.person && <Face src={headshotOf(league, v.answers[i].person!)} name={v.answers[i].label} alt="" aria-hidden className={`flex-none rounded-full bg-secondary text-badge ${tall ? "size-7" : "size-5"} ${v.answers[i].value === mine ? "outline-2 outline-foreground" : ""}`} />;
+    const won = (i: number) => !!s.answer && s.answer === mine && v.answers[i]?.value === mine;
     const share = a + b > 0 ? Math.max(0, Math.min(1, a / (a + b))) : 0.5;
     return (
       <span className="flex min-w-0 items-center gap-2" data-mid-climb={`${a}-${b}`} aria-label={`${v.answers[0]?.label} ${a}, ${v.answers[1]?.label} ${b}`}>
         {face(0)}
         <b className={`type-num flex-none ${num} ${lead < 0 ? "text-muted-foreground" : ""}`}>{a}</b>
         <span aria-hidden className={`flex min-w-0 flex-1 gap-[3px] ${tall ? "h-2" : "h-1.5"}`}>
-          <i className={`rounded-[1px] ${lead >= 0 ? "bg-foreground" : "bg-edge"}`} style={{ width: `${share * 100}%` }} />
-          <i className={`flex-1 rounded-[1px] ${lead <= 0 ? "bg-foreground" : "bg-edge"}`} />
+          <i className={`rounded-[1px] ${won(0) ? "bg-good" : lead >= 0 ? "bg-foreground" : "bg-edge"}`} style={{ width: `${share * 100}%` }} />
+          <i className={`flex-1 rounded-[1px] ${won(1) ? "bg-good" : lead <= 0 ? "bg-foreground" : "bg-edge"}`} />
         </span>
         <b className={`type-num flex-none ${num} ${lead > 0 ? "text-muted-foreground" : ""}`}>{b}</b>
         {face(1)}

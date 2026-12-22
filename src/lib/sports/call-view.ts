@@ -57,7 +57,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   }
   if (a?.kind === "scores") {
     const clock = last && !/^0?0:00/.test(last.clock ?? "") ? (/^2:00/.test(last.clock ?? "") ? "Two minutes" : last.clock) : null;
-    return { ...base, lead: clock ? `${clock} to the half` : "Before the half", ask: text, title: text.replace(/\?$/, "") };
+    return { ...base, lead: clock ? `${clock} left, either team` : "Either team", ask: text, title: text.replace(/\?$/, "") };
   }
   if (a?.kind === "total" && a.of && a.stat) {
     const unit = pluralOf(league, a.stat);
@@ -67,7 +67,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   }
   if (a?.kind === "total") {
     const from = total(last);
-    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `Both teams to ${a.to} ${row}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
+    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `${a.to} points in all ${row}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
   }
   if (a?.kind === "more") {
     const [x, y] = a.of.map((p) => ({ ...p, has: statBy(seen, p.id, a.stat) }));
@@ -81,7 +81,10 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
       answers: a.of.map((p) => ({ value: p.name, label: p.name, person: bare(p.id) })),
     };
   }
-  if (a?.kind === "outscores") return { ...base, lead: "A tie counts for nobody", ask: text, short: "More in the 2nd half?", title: "More points in the 2nd half" };
+  if (a?.kind === "outscores") {
+    const [x, y] = sides.map((s) => ({ ...s, n: last?.score?.[s.id] ?? 0 })).sort((p, q) => q.n - p.n);
+    return { ...base, lead: !x || !y ? "" : x.n === y.n ? `Level at ${x.n}` : `${x.short} up ${x.n}-${y.n}`, ask: text, short: "More points in the 2nd half?", title: "More points in the 2nd half" };
+  }
   if (kind === "next") return { ...base, lead: next ? `${next.short} get the ball` : "", ask: "Who scores next?", short: "Who scores next?", title: "Who scores next" };
   if (kind === "drive") {
     const name = make.ofName ?? "";
@@ -151,7 +154,7 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
         ? "Level: it counts for nobody"
         : "It counts for nobody"
       : a?.kind === "total"
-        ? `${a.of ? make.ofName : "Both teams"} got to ${yes ? a.to : `${s.now}, ${a.to - (s.now ?? 0)} short`}`
+        ? `${a.of ? make.ofName : "They"} got to ${yes ? a.to : s.now}${a.of ? "" : " together"}${yes ? "" : `, ${a.to - (s.now ?? 0)} short`}`
         : a?.kind === "scores"
           ? a.team
             ? `${side(a.team)} ${yes ? "scored" : "didn't score"}${make.part?.to.kind === "unit" ? "" : " again"}`
@@ -172,7 +175,7 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
 export function chipOf(make: MakeAsk, v: CallView, sides: ViewSide[]): string {
   const a = make.part?.asks;
   const team = sides.find((s) => s.id === v.team)?.short ?? make.ofName ?? "";
-  if (a?.kind === "total") return `${a.of ? make.ofName : "Both teams"} to ${a.to}`;
+  if (a?.kind === "total") return a.of ? `${make.ofName} to ${a.to}` : `${a.to} points in all`;
   if (a?.kind === "scores") return a.team ? `${team} to score${make.part?.to.kind === "unit" ? "" : " again"}` : "TD by halftime";
   if (a?.kind === "more") return a.of.map((x) => x.name).join(" or ");
   if (a?.kind === "outscores") return "2nd half";
@@ -211,15 +214,15 @@ export interface NightCall {
 }
 
 /** The night's calls, counted once for the Calls chip and for "Calls tonight": yours that are settled and yours that were right, and how
- *  many each person had right, most first, you first on a tie. Someone who answered none that's settled isn't in it, never a zero. */
-export function countOf(calls: NightCall[]): { right: number; decided: number; rows: { who: string; name: string; you: boolean; points: number }[] } {
-  const by = new Map<string, { who: string; name: string; you: boolean; points: number }>();
+ *  many each person had right of how many, most first, you first on a tie. Someone who answered none that's settled isn't in it, never a zero. */
+export function countOf(calls: NightCall[]): { right: number; decided: number; rows: { who: string; name: string; you: boolean; points: number; of: number }[] } {
+  const by = new Map<string, { who: string; name: string; you: boolean; points: number; of: number }>();
   let decided = 0;
   for (const c of calls) {
     if (!c.right || c.off) continue;
     for (const a of c.answers) {
-      const was = by.get(a.who) ?? { who: a.who, name: a.name, you: a.you, points: 0 };
-      by.set(a.who, { ...was, points: was.points + (c.right.includes(a.answer) ? 1 : 0) });
+      const was = by.get(a.who) ?? { who: a.who, name: a.name, you: a.you, points: 0, of: 0 };
+      by.set(a.who, { ...was, of: was.of + 1, points: was.points + (c.right.includes(a.answer) ? 1 : 0) });
       if (a.you) decided++;
     }
   }

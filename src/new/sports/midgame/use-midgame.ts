@@ -36,6 +36,8 @@ const TALLY_MS = 10_000;
 const GONE_MS = 440;
 /** A result older than this at your moment was missed, not news. */
 const NEWS_MS = 90_000;
+/** A play's drawn on the field before a call says what it did: this long after it, and never while the score's held for the ball. */
+const DRAWN_MS = 5_000;
 /** Under this much chat (a small phone, the split drawn down) the plate would be most of it: your games' row asks instead. */
 const SHORT_PX = 280;
 
@@ -129,6 +131,8 @@ export function useMidgame(o: {
   moment: number;
   now: number;
   over: boolean;
+  /** A scoring play's being drawn: the header holds the score till the ball lands, and so do the calls. */
+  drawing: boolean;
   /** Setting where you are, or held while you say. */
   paused: boolean;
   couchId: string | null;
@@ -137,7 +141,7 @@ export function useMidgame(o: {
   /** The calls people made on this game. */
   made: ReturnType<typeof useGameCalls>;
 }) {
-  const { league, event, game, sides, moment, over, paused, couchId, meId, made } = o;
+  const { league, event, game, sides, moment, over, drawing, paused, couchId, meId, made } = o;
   const live = moment === Infinity;
   const [asks, toggle] = usePromptSwitch();
   /** Whether calls come up here at all: football, on a couch (a call is answered with one). */
@@ -167,13 +171,30 @@ export function useMidgame(o: {
   const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
   const open = useMemo(() => (on && asks && !over ? openPrompt(input) : null), [on, asks, over, input]);
 
+  // ---- the clock it all runs on: a tick a second while the game does ----
+  const [tick, setTick] = useState(() => Date.now());
+  const [tallied, setTallied] = useState(false);
+  const ticking = on && (!over || !!up || (!tallied && !!(mids?.length || made.calls.length)));
+  useEffect(() => {
+    if (!ticking) return;
+    const t = window.setInterval(() => setTick(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [ticking]);
+  const askAt = useAskMoment(game, last, moment, Math.max(o.now, tick));
+  // How the calls stand, from the plays you've seen drawn: a result never comes before the play that made it.
+  const until = Math.min(askAt - DRAWN_MS, drawing && last ? (playMoment(last) ?? Infinity) - 1 : Infinity);
+  const drawn = plays.filter((p) => (playMoment(p) ?? -Infinity) <= until).length;
+
+  /** The end has been seen too: every call that goes to it is settled. */
+  const done = over && drawn === plays.length;
+
   const people = game?.people;
   /** Behind live, your moment to the 5 seconds: a call made ahead of you comes into it. */
   const step = Number.isFinite(moment) ? Math.floor(moment / 5000) : moment;
   const list = useMemo<MidStand[]>(() => {
     if (!game || moment === -Infinity || !sides.length) return [];
     const at = live ? Infinity : moment;
-    const stand = (make: MG.MakeAsk | null) => (make ? standingOf(make, plays, over) : NONE);
+    const stand = (make: MG.MakeAsk | null) => (make ? standingOf(make, plays.slice(0, drawn), done) : NONE);
     const app = (mids ?? []).filter((c) => c.at <= at).map((c) => ({ item: itemOf(c.play, c.at, c.make, c.text), shut: opened(plays, c.make.part), mine: c.mine, said: c.answers ?? [], s: stand(c.make) }));
     const theirs = made.calls.flatMap((g) => {
       const c = g.call!;
@@ -202,7 +223,7 @@ export function useMidgame(o: {
       return { key: `a:${play}`, at: t, make, text, view: viewOf(make, t, plays, sides, people, league), odds: make.odds ?? null, by: null, play, game: null };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the plays and the people grow in place, and move with the last play (`at0`)
-  }, [game, step, mids, made, at0, over, live, league, sides.length]);
+  }, [game, step, mids, made, at0, drawn, over, live, league, sides.length]);
 
   // The break's call still to answer: the couch's own where someone's made it, so everyone at it is asked the one thing.
   const theirs = open ? callAtBreak(open, mids ?? []) : null;
@@ -214,15 +235,6 @@ export function useMidgame(o: {
   }, [open, theirs?.id, at0]);
   const waiting = !!open && !theirs?.mine;
 
-  // ---- the clock it all runs on: a tick a second while something's up or about to be ----
-  const [tick, setTick] = useState(() => Date.now());
-  const ticking = on && (waiting || !!up);
-  useEffect(() => {
-    if (!ticking) return;
-    const t = window.setInterval(() => setTick(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [ticking]);
-  const askAt = useAskMoment(game, last, moment, Math.max(o.now, tick));
   const due: CallPrompt | null = waiting ? promptNow(input, askAt, open) : null;
 
   // A person's call just made that you're not in: three minutes, as the sheet's Calls row has it.
@@ -260,7 +272,6 @@ export function useMidgame(o: {
   const [asked, setAsked] = useState<number[]>(() => readSeen(seenKey(league, event)).map((x) => x.at));
   const [begun, setBegun] = useState(false);
   if (on && !over && !begun) setBegun(true);
-  const [tallied, setTallied] = useState(false);
   const newsKey = news?.item.key ?? null;
   const personKey = person?.item.key ?? null;
   const dueKey = due ? (q?.key ?? null) : null;
@@ -283,7 +294,7 @@ export function useMidgame(o: {
         setAsked((x) => [...x, due.at]);
         return raise({ item: q, phase: "ask", mine: null });
       }
-      if (over && begun && !tallied && count.rows.length) {
+      if (done && begun && !tallied && count.rows.length) {
         setTallied(true);
         return raise({ item: null, phase: "tally", mine: null, row: false });
       }
@@ -291,7 +302,7 @@ export function useMidgame(o: {
     }
     // A person's call puts the app's away at once: it waits in Calls.
     if (person && up.phase === "ask" && !up.item?.by && !up.leaving) leave();
-  }, [on, quiet, upKey, newsKey, personKey, dueKey, over, count.rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- as each comes due, never on every tick
+  }, [on, quiet, upKey, newsKey, personKey, dueKey, done, count.rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- as each comes due, never on every tick
   // The keyboard's up, or something's open over the chat: whatever's asking goes, and waits in Calls.
   useEffect(() => {
     if (quiet && phaseNow === "ask") leave();
@@ -425,7 +436,7 @@ export function useMidgame(o: {
     list,
     watched,
     /** The break's one you haven't answered, once it's gone from the plate. */
-    letGo: waiting && q && asked.some((t) => Math.abs(t - q.at) < 4 * 60_000) && up?.phase !== "result" && up?.item?.key !== q.key ? q : null,
+    letGo: waiting && q && asked.some((t) => Math.abs(t - q.at) < 4 * 60_000) && !up ? q : null,
     askAt,
   };
 }
@@ -434,7 +445,7 @@ export function useMidgame(o: {
 function ahead(item: MidItem, mids: { play: string; who: { name: string; you: boolean; bot: boolean }[] }[] | undefined, shown: MidStand | null): string | null {
   const who = (item.play ? mids?.find((c) => c.play === item.play)?.who : shown?.said)?.filter((x) => !x.you && !x.bot) ?? [];
   if (!who.length) return null;
-  return who.length === 1 ? `${who[0].name} has answered. You'll see it once you do` : `${who[0].name} and ${who.length === 2 ? who[1].name : `${who.length - 1} more`} are in. You'll see once you do`;
+  return who.length === 1 ? `${who[0].name} has answered. You'll see it once you do` : `${who[0].name} and ${who.length === 2 ? who[1].name : `${who.length - 1} more`} answered. Answer to see theirs`;
 }
 
 /** A call told by its question alone (one of the kinds the plate doesn't make: first to 60, an old over/under). */
@@ -455,7 +466,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string): Ans
     const state = !s.answer || s.answer === "off" ? null : s.answer === mine ? ("right" as const) : ("wrong" as const);
     const side = sides.find((x) => x.id === (v.team ?? mine)) ?? null;
     const face = v.person ?? v.answers.find((a) => a.value === mine)?.person ?? null;
-    const now = v.track && s.now != null && !s.answer ? ` · ${s.now} so far` : "";
+    const now = v.track && s.now != null ? (s.answer ? ` · got to ${s.now}` : ` · ${s.now} so far`) : "";
     return [
       {
         key: item.key,

@@ -160,7 +160,8 @@ async function main() {
       await shot(p, "2-mine");
       ok((await rows()).length === 0, "...nothing's sent yet");
       await second.click();
-      await p.waitForTimeout(3000);
+      await there(p, '[data-mid-phase="said"]', 15000);
+      await p.waitForTimeout(400);
       await shot(p, "3-said");
       ok(/Ada/.test(await words(p)) && /Max/.test(await words(p)), "changed in time; then the computer players' answers, his set", await words(p));
       const want = await second.getAttribute("data-mid-answer").catch(() => null);
@@ -197,8 +198,14 @@ async function main() {
       ok(await goes(p, "[data-mid-plate] [data-mid-result]", 7000), "...for four seconds");
       await p.waitForTimeout(1500);
       const chip = await said(p, '[data-wa-chip="calls"]');
-      const tally = await said(p, "[data-call-tally]");
+      await p.locator('[data-wa-door="calls"]').click();
+      await there(p, "[data-sport-calls-card] [data-call-tally]", 6000);
+      const tally = await said(p, "[data-sport-calls-card] [data-call-tally]");
       ok(new RegExp(`You ${right ? 1 : 0}`).test(tally) && chip.endsWith(right ? "1" : "0"), "the chip and Calls tonight say the same", `${chip} | ${tally}`);
+      await p.waitForTimeout(900);
+      await shot(p, "6b-the-calls");
+      await p.locator('[data-wa-door="calls"]').click();
+      await p.waitForTimeout(900);
       await shot(p, "6-counted");
 
       // Ignored, then let go by.
@@ -246,9 +253,13 @@ async function main() {
       ok(await there(p, "[data-mid-tally]", 15000), "at the final, the night's calls", await said(p, "[data-mid-tally]"));
       await p.waitForTimeout(500);
       await shot(p, "12-tally");
-      const [ends, line] = [await said(p, "[data-mid-tally]"), await said(p, "[data-call-tally]")];
+      const ends = await said(p, "[data-mid-tally]");
+      ok((await p.locator("[data-call-tally]").count()) === 0, "...said once");
+      await goes(p, "[data-mid-tally]", 14000);
+      await p.waitForTimeout(400);
+      const line = await said(p, "[data-call-tally]");
       const mineN = /You (\d+)/.exec(line)?.[1];
-      ok(mineN != null && ends.includes(`You${mineN} right`), "...the same count", `${ends} | ${line} | ${await said(p, '[data-wa-chip="calls"]')}`);
+      ok(mineN != null && ends.includes(`You${mineN} of`), "...the same count in the line after", `${ends} | ${line} | ${await said(p, '[data-wa-chip="calls"]')}`);
       r = await rows();
       ok(r[0].came === end.answer, "...and the server has what was right, kept", r.map((y) => y.came).join());
       const after = await outside();

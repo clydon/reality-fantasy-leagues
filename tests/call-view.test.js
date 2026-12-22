@@ -148,7 +148,7 @@ test("the night's count: once for the chip and once for the tally, never a zero 
   ];
   const c = V.countOf(calls);
   assert.deepEqual([c.right, c.decided], [1, 3], "one no answer of yours was right in still counts as decided");
-  assert.deepEqual(c.rows.map((r) => [r.name, r.points]), [["sam", 2], ["me", 1]]);
+  assert.deepEqual(c.rows.map((r) => [r.name, r.points, r.of]), [["sam", 2, 3], ["me", 1, 3]]);
   assert.equal(c.rows.find((r) => r.you).points, c.right, "the chip and the tally say the same");
   assert.deepEqual(V.countOf([]), { right: 0, decided: 0, rows: [] });
 });
