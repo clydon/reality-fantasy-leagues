@@ -2,14 +2,15 @@ import { lineOver, makeSpec, partChoices, pointsPerGame, scoreWord, type MakeAsk
 import { sportOf } from "./index";
 import { TeamSport } from "./sport";
 import type { LeaderRow } from "./matchup-game";
+import type { YardStat } from "./projections";
 
 // Questions on one game (docs/design-round/matchup-r2-spec.md, the matchup screen's round 2; the user, 2026-12-19: "more ways to
 // predict/pick/play should be available on the screen"). The general piece the couch's Call it is the first case of: a question on one
 // game, one quiet couch game a question, started by the first answer and joined by each later one, its answers public as they're made.
 // Beside who wins (the Call it, the screen's hero) the game's own data offers more: the total ("More than 44 points in all?", from the
 // game's line, else the sport's points a game), a part's winner ("Who scores more in the 1st half?", the sport's first part), who has
-// the most of a stat (one question a leaders' category both teams have: "Most passing yards?", the two leaders' faces), and the 2nd
-// half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
+// the most of a stat (one question a leaders' category: "Most passing yards?", each team's likeliest for it, faces, or "Who has more
+// passing yards?" between two closer: ask-people.ts), and the 2nd half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
 // game question (make-game.ts makeSpec) with its own id and plain words, so the server builds its spec from the offer, never from one
 // the phone sends. Pure: the screen and the server share it; tests/sports-game-asks.test.js.
 //
@@ -17,23 +18,35 @@ import type { LeaderRow } from "./matchup-game";
 // (answers.js standingIn); BACKLOG 545 says what it would need.
 
 /** One answer, as its button says it: a team (its id), Yes or No (over or under), a person (the provider's id: `espn:930291`; the
- *  server makes it the game's castaway when it's answered). A person carries what their plate shows: number, headshot, and the
- *  season's number that made them the leader ("3,112 yds"). */
+ *  server makes it the game's castaway when it's answered). A person carries what their plate shows: number, headshot, and what
+ *  they're projected in this game, or the season's number that made them the leader ("3,112 yds"). */
 export interface AskAnswer {
   value: string;
   label: string;
   jersey?: string | null;
   photo?: string | null;
   stat?: string | null;
+  projected?: number | null;
 }
 
-/** A leader as a "most" question offers them: the provider's id, their surname, number, headshot and season number. */
+/** A player as a "most" question offers them (ask-people.ts): the provider's id, their surname, number and headshot, and what they were
+ *  picked by: their projected number in this game, or, with nobody projected for it, their season's (`stat`, said). */
 export interface AskPerson {
   id: string;
   name: string;
   jersey?: string | null;
   photo?: string | null;
   stat?: string | null;
+  projected?: number | null;
+}
+
+/** One most question as a game has it: the stat, its words ("passing yards") and its two people, away's then home's. `between`: they
+ *  aren't both the likeliest for it (someone else may lead the game), so it asks who has more, and is settled between the two alone. */
+export interface MostFacts {
+  stat: string;
+  words: string;
+  people: AskPerson[];
+  between?: true;
 }
 
 /** A question the screen offers on one game. */
@@ -60,7 +73,7 @@ export interface GameAsk {
   folded: boolean;
 }
 
-/** What the offers are built from: the game's two teams (away, home), its line's total, the season's leaders going in. */
+/** What the offers are built from: the game's two teams (away, home), its line's total, who each most question is between. */
 export interface AskFacts {
   sides: [{ id: string; name: string }, { id: string; name: string }];
   /** The game's line's total points, when the book has one. */
@@ -68,25 +81,21 @@ export interface AskFacts {
   /** The line's read is still coming: the total waits for it rather than ask the sport's points a game (a quick tap would make the
    *  couch's game on that: the NBA live test's "More than 214" against ESPN's 225.5). */
   lineComing?: boolean;
-  /** Who leads each stat going in, away's then home's (mostOf: from the read's leaders), one question a stat, in this order. */
-  most?: { stat: string; words: string; people: AskPerson[] }[] | null;
+  /** Who each most question is between (ask-people.ts: the matchup read's `most`), one question a stat, in this order. */
+  most?: MostFacts[] | null;
 }
 
 /** The leaders' categories a "most" question asks about (the matchup read's, football's three), as the sport's stat and its words. */
-export const LEADER_STATS: { key: LeaderRow["key"]; stat: string; words: string }[] = [
+export const LEADER_STATS: { key: LeaderRow["key"]; stat: YardStat; words: string }[] = [
   { key: "passing", stat: "PYDS", words: "passing yards" },
   { key: "rushing", stat: "RYDS", words: "rushing yards" },
   { key: "receiving", stat: "RECYDS", words: "receiving yards" },
 ];
 
-/** The most questions' facts from the read's leaders going in (each category both teams have, away's leader then home's): each
- *  leader by the provider's id (`espn:`, the read's), surname, number, headshot and the season number that leads. */
-export function mostOf(rows: LeaderRow[], provider = "espn"): NonNullable<AskFacts["most"]> {
-  return LEADER_STATS.flatMap((c) => {
-    const row = rows.find((r) => r.key === c.key);
-    if (!row || !row.sides[0] || !row.sides[1] || row.sides[0].id === row.sides[1].id) return [];
-    return [{ stat: c.stat, words: c.words, people: row.sides.map((l) => ({ id: `${provider}:${l!.id}`, name: l!.name, jersey: l!.jersey, photo: l!.photo, stat: l!.stat || null })) }];
-  });
+/** Whether a league's games ask them: a sport that keeps those stats (football's). */
+export function asksMost(league: string): boolean {
+  const sport = sportOf(league);
+  return sport instanceof TeamSport && LEADER_STATS.some((c) => !!sport.stat(c.stat));
 }
 
 /** The question ids this module makes: a game whose one question has one is a question on one game. */
@@ -166,16 +175,17 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   // The sport's first part after the whole game: the 1st half, the 1st period, the first 5 innings.
   const first = parts.find((c) => c.part !== null);
   if (first?.part) out.push(partAsk(first, false));
-  // Who has the most of each leaders' category, the two leaders going in (one apiece: a choice, never one name).
+  // Who has the most of each leaders' category, one player a team (a choice, never one name), or who has more between two closer ones.
   for (const m of f.most ?? []) {
     if (m.people.length < 2 || !/^[A-Z0-9_]{1,16}$/.test(m.stat) || !sport.stat(m.stat) || out.some((o) => o.id === `most.${m.stat}`)) continue;
+    const ask = m.between ? `Who has more ${m.words}?` : `Most ${m.words}?`;
     out.push({
       id: `most.${m.stat}`,
-      ask: `Most ${m.words}?`,
-      name: `Most ${m.words}?`,
+      ask,
+      name: ask,
       shape: "person",
-      answers: m.people.map((p) => ({ value: p.id, label: p.name, jersey: p.jersey ?? null, photo: p.photo ?? null, stat: p.stat ?? null })),
-      make: { kind: "most", stat: m.stat, part: null, words: whole },
+      answers: m.people.map((p) => ({ value: p.id, label: p.name, jersey: p.jersey ?? null, photo: p.photo ?? null, stat: p.stat ?? null, ...(p.projected != null ? { projected: p.projected } : {}) })),
+      make: { kind: "most", stat: m.stat, part: null, words: whole, ...(m.between ? { between: m.people.map((p) => p.id) } : {}) },
       line: null,
       periods: null,
       toEnd: false,
@@ -194,6 +204,15 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
  */
 export function castawayFor<C extends { id: string; name: string; seasonCastId?: string | null }>(cast: C[], row: { id: string; name: string }): C | null {
   return cast.find((c) => c.seasonCastId === row.id) ?? cast.find((c) => !c.seasonCastId && c.name.toLowerCase() === row.name.toLowerCase()) ?? null;
+}
+
+/** Who can answer a question between the players it names ("Who has more rushing yards?": a list in settle.of), as castaway ids, from the
+ *  two its game keeps (settings.askPeople, each with their castaway: asks.ts); null for any other question, or none kept: anyone. */
+export function askCast(settings: unknown, q: { settle?: unknown }): Set<string> | null {
+  if (!Array.isArray((q.settle as { of?: unknown } | null | undefined)?.of)) return null;
+  const kept = (settings as { askPeople?: unknown } | null | undefined)?.askPeople;
+  const ids = (Array.isArray(kept) ? kept : []).flatMap((p: { castaway?: unknown } | null) => (typeof p?.castaway === "string" ? [p.castaway] : []));
+  return ids.length ? new Set(ids) : null;
 }
 
 /** A season_cast row's provider id as a most's answers say it (`espn:930291`): ESPN's, else its first; null without one. */

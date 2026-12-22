@@ -1,12 +1,14 @@
 // Questions on one game (src/lib/sports/game-asks.ts; docs/design-round/matchup-r2-spec.md): the offers a team sport's game makes
 // before it starts (the total from its line, else the sport's points a game; its first part's winner; the most of each leaders'
 // category both teams have; the 2nd half), each a valid one-game spec with its picks shown as made that's never read as a Call it; how
-// each came out from the final the screen has; and a most's leader as the game holds them (BACKLOG 543). Run with `npm test`.
+// each came out from the final the screen has; and a most's player as the game holds them (BACKLOG 543). Who a most is between is
+// ask-people.ts's (tests/sports-ask-people.test.js). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { gameAsks, askSpec, askIdOf, askResult, partPoints, totalLine, moreThan, mostOf, castawayFor, providerKey, PERSON_ID } = jiti("../src/lib/sports/game-asks.ts");
+const { gameAsks, askSpec, askIdOf, askResult, partPoints, totalLine, moreThan, castawayFor, providerKey, PERSON_ID } = jiti("../src/lib/sports/game-asks.ts");
+const { askPeople } = jiti("../src/lib/sports/ask-people.ts");
 const { pickedKindOf } = jiti("../src/lib/sports/fan-call.ts");
 const { sportOf, specContextOf } = jiti("../src/lib/sports/index.ts");
 const Spec = require("../src/lib/game/game-spec/index.js");
@@ -16,6 +18,8 @@ const sides = [
   { id: "kc", name: "Chiefs" },
 ];
 
+/** The most questions from the season's leaders alone (nobody projected for the game). */
+const mostOf = (leaders) => askPeople({ sides: ["buf", "kc"], leaders, players: [], rosters: [null, null], injuries: [] });
 const passing = { stat: "PYDS", words: "passing yards", people: [{ id: "espn:1", name: "Allen", jersey: "17", photo: null, stat: "3,112 yds" }, { id: "espn:2", name: "Mahomes", jersey: "15", photo: "https://a.espncdn.com/h.png", stat: "2,980 yds" }] };
 
 test("a football game's offers: the total from its line, the 1st half, the most with two leaders, the 2nd half", () => {

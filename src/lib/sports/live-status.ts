@@ -71,6 +71,14 @@ export function readInjuries(summary: unknown): GameInjury[] {
   return out;
 }
 
+/** Whether a status keeps someone out of the game: Out, Doubtful, suspended, or on a list that rules them out of it (IR, PUP, an injured
+ *  list). Questionable and day-to-day still play. A report's words or a roster's, whichever has them. */
+export function ruledOut(status: string | null | undefined): boolean {
+  const said = (status ?? "").trim().toLowerCase();
+  const code = INJURY_CODES[said] ?? said.toUpperCase();
+  return /^(O|D|IR|PUP|SUSP|IL\d+)$/.test(code) || /^(injured reserve|physically unable|suspen)/.test(said);
+}
+
 /** The report's status as a kind and its chip. */
 function reported(status: string): { kind: StatusKind; chip: string } {
   const code = INJURY_CODES[status.toLowerCase()] ?? status;

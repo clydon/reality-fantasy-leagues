@@ -63,6 +63,16 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
+A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
+the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path
+(scripts/dev-test/check-ask-people.js) and the panel read as text, not in a browser:
+- **At 390 on a real game:** More picks before kickoff, live (both plates now have their own yards, leading their side or not) and at the
+  final; the watch along's chip (its place is among the two); the game's own page (only the two faces offered); the result's push. [S]
+- **A starter ruled out late can leave his stat unasked:** the projections are kept six hours (projections.ts KEEP_MS), so until they're
+  read again his back-up has none, and the question is left out rather than asked of a third-stringer. A shorter keep in a game's last
+  hours would close it (one ask of Sleeper, ~2 MB). [S · hosting]
+
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
   The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an

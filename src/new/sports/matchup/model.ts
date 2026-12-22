@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, type CouchAsk, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
-import { LEADER_STATS, gameAsks, mostOf, type GameAsk } from "@/lib/sports/game-asks";
+import { LEADER_STATS, gameAsks, type GameAsk } from "@/lib/sports/game-asks";
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
 import { eastDay } from "@/lib/sports/team-season";
@@ -52,22 +52,26 @@ export interface MatchupModel {
 /** A question on this game: the offer (its words, answers, how it comes out) and the couch's game on it, if anyone's answered. */
 export type MatchupAsk = GameAsk & { game: CouchAsk | null };
 
-/** The questions on a game: its offers (from its line, parts and leaders going in), each with the couch's game on it; a question the
- *  couch has that today's offers don't (a line that moved) keeps its own words. A most the couch has keeps its own two leaders (as
- *  its first answer found them: asks.ts), so its plates stand once the read names the game's leaders instead, kickoff to the final. */
+/** The questions on a game: its offers (from its line, its parts and who each most is between: the matchup read's `most`, the server's
+ *  own two), each with the couch's game on it; a question the couch has that today's offers don't (a line that moved) keeps its own
+ *  words. A most the couch has keeps its own two people (as its first answer found them: asks.ts), so its plates stand whoever's
+ *  projected or ruled out after, kickoff to the final. */
 export function asksOf(league: string, game: MatchupGame | null, matchup: PickMatchup | null | undefined, couch: CouchAsk[]): MatchupAsk[] {
   if (!game) return [];
   // The line's read still coming (`matchup` undefined): the total waits for it (game-asks.ts lineComing), unless the couch asked it.
   const lineComing = matchup === undefined && !couch.some((c) => c.id === "total");
   const [a, h] = game.sides;
-  const going = game.leadersOf === "season" ? mostOf(game.leaders) : [];
+  const going = game.state === "pre" ? (matchup?.most ?? []) : [];
   const most = LEADER_STATS.flatMap((c) => {
-    const kept = couch.find((x) => x.id === `most.${c.stat}`)?.people;
-    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept }] : going.filter((m) => m.stat === c.stat);
+    const asked = couch.find((x) => x.id === `most.${c.stat}`);
+    const kept = asked?.people;
+    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept, ...(asked.between ? { between: true as const } : {}) }] : going.filter((m) => m.stat === c.stat);
   });
   const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, lineComing, most });
   return offers.map((o) => {
     const g = couch.find((c) => c.id === o.id) ?? null;
+    // A most's words are its game's own too, as it asked them.
+    if (g && o.shape === "person") return { ...o, ask: g.ask, game: g };
     if (!g || o.id !== "total" || g.line === null || g.line === o.line) return { ...o, game: g };
     // The couch's game asked its own line: its words and its line stand.
     return { ...o, ask: g.ask, line: g.line, make: { ...o.make, line: g.line }, game: g };
