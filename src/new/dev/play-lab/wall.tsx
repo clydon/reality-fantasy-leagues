@@ -4,7 +4,8 @@
 // tool: flip through, spot what looks old, send it back. It's today's look because it's today's card. Dev only here; admins' in the app.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShowData } from "../../screens/show-space";
-import { picture, RunCard, useRun, LINE, type Run } from "./what-if";
+import { pictureOf } from "@/lib/game/card-picture";
+import { RunCard, useRun, LINE, type Run } from "./what-if";
 
 export interface WallIndex {
   label: string;
@@ -12,8 +13,8 @@ export interface WallIndex {
 }
 /** Whether its picture is its own, or the points race any game falls back to. */
 const own = (r: Run) => {
-  const p = picture(r, r.weeks[r.weeks.length - 1]) as { type?: { name?: string } } | null;
-  return p?.type?.name !== "RaceRun";
+  const p = pictureOf(r.weeks[r.weeks.length - 1]);
+  return !!p && p.kind !== "race";
 };
 
 export function Wall({ index, runs, withShow }: { index: WallIndex; runs: Run[]; withShow: (r: Run, f: (s: ShowData) => ReactNode) => ReactNode }) {

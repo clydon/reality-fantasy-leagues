@@ -16,15 +16,7 @@ export default async function PlayLabPage({ searchParams }: { searchParams: Prom
   if (!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host)) notFound();
   const dir = path.join(process.cwd(), ".ui-atlas", "play", "runs"), { w, wall, lead } = await searchParams;
   const read = (f: string) => readFile(f, "utf8").then(JSON.parse, () => null);
-  const run = (k: string) =>
-    (read(path.join(dir, `${k}.json`)) as Promise<Run | null>).then((r) => {
-      if (!r) return null;
-      const bank = r.weeks[r.weeks.length - 1].page.facts.bank as { start?: number } | number | null;
-      // From nothing, or the bank it starts with; a game that hands everyone their points at once starts at the first week's.
-      const after = r.weeks[1]?.table.map((x) => x.total) ?? [], best = Math.max(...r.weeks.flatMap((g) => g.table.map((x) => x.total)));
-      const start = (typeof bank === "number" ? bank : bank?.start) ?? (after.length && best > 0 && Math.min(...after) >= best * 0.8 ? Math.max(...after) : 0);
-      return { ...r, series: Object.fromEntries(r.weeks[0].table.map((x) => [x.playerId, r.weeks.map((g, i) => (i ? (g.table.find((y) => y.playerId === x.playerId)?.total ?? 0) : start))])) };
-    });
+  const run = (k: string) => read(path.join(dir, `${k}.json`)) as Promise<Run | null>;
   const overlay = await read(path.join(process.cwd(), ".ui-atlas", "hub-r3", "overlay.json"));
   const all = (await readdir(dir).catch(() => [] as string[])).filter((f) => f.endsWith(".json") && !f.startsWith("index-")).map((f) => f.slice(0, -5));
   const index = wall ? await read(path.join(dir, `index-${wall}.json`)) : null;

@@ -9,10 +9,13 @@ import { paths } from "../../routes";
 import { moveHref } from "../../hub/sections";
 import { moveCard } from "../../show/moves";
 import { PlaceChip } from "../../ui/place-chip";
+import { showWords } from "@/lib/game/show-words";
 import type { HubModel } from "../home-lab/data";
 import { byWords, type Overlay } from "../home-lab/r3/kit";
 import { picture, Reel, LINE, type Run } from "./what-if";
 
+/** A tile's episodes, by number: no show's own words at this size. */
+const EPS = showWords({});
 const shape = "[clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]";
 
 /** How a kind of game feels to play, never what it's called: a tag on each kind, by hand, beside its line. */
@@ -122,7 +125,7 @@ function Tile({ run }: { run: Run }) {
       <NavLink href={`/home/play?w=${run.key}`} data-tile={run.base} className="dark nd-press block overflow-hidden rounded-[4px] bg-card text-white">
         <span aria-hidden className="block overflow-hidden" style={{ height: 138 }}>
           <span className="block px-3 pt-3" style={{ width: 330, transform: `scale(${k})`, transformOrigin: "0 0" }} inert>
-            {picture(run, run.weeks[run.weeks.length - 1], true, true)}
+            {picture(run, run.weeks[run.weeks.length - 1], { words: EPS } as never)}
           </span>
         </span>
         <span className="block px-3 pb-3 pt-2">

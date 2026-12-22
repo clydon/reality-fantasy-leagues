@@ -73,7 +73,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.by)} behind ${above.who}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint, money = false, finish = null, at = null, onAt }: {
+export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint, money = false, finish = null, span, drawn: had = 0, at = null, onAt }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -99,6 +99,10 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   money?: boolean;
   /** The top is a finish to reach (a race's target): its line in the ink, said by this word. */
   finish?: string | null;
+  /** Steps the plot is wide, where the lines haven't got that far yet (a card's picture playing a season); else as many as there are. */
+  span?: number;
+  /** Already drawn through this step: only what follows draws itself (tonight's leg after a reveal); at the last, nothing does. */
+  drawn?: number;
   /** The step picked (1 to n; null: now), and what picks one: the plot is a slider (a tap, a drag, the arrow keys). */
   at?: number | null;
   onAt?: (step: number | null) => void;
@@ -125,7 +129,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   const gutter = (big >= 100 ? 64 : 56) + (money ? 8 : 0) + (pairs ? 22 : 0) + LEAD;
   const pw = Math.max(120, w - gutter);
   const yTop = Math.max(lo + 1, top ?? big);
-  const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
+  const wide = Math.max(1, span ?? n);
+  const x = (i: number) => 2 + (i * (pw - 6)) / wide;
   const y = (v: number) => PAD + (1 - (v - lo) / (yTop - lo)) * (PLOT_H - PAD * 2);
   // The floor, 6 px under 0 (the check: a line along 0 read as the axis); the top's gridline carries the scale's one number.
   const floor = y(lo) + 6;
@@ -160,6 +165,17 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   };
   const path = (l: { id: string; totals: number[] }) => l.totals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${(y(v) + nudge(l.id, i)).toFixed(1)}`).join("");
 
+  // How much of a line is there already: its legs through `had`, by their length on the plot.
+  const drawnBy = (l: { id: string; totals: number[] }) => {
+    if (!had) return {};
+    const leg = (i: number) => Math.hypot(x(i) - x(i - 1), y(l.totals[i]) + nudge(l.id, i) - y(l.totals[i - 1]) - nudge(l.id, i - 1));
+    const legs = l.totals.slice(1).map((_, i) => leg(i + 1));
+    const all = legs.reduce((a, b) => a + b, 0);
+    return { "--race-had": all ? 1 - legs.slice(0, had).reduce((a, b) => a + b, 0) / all : 0 } as React.CSSProperties;
+  };
+  // The next leg is a new line to draw.
+  const leg = had ? `-${n}` : "";
+
   // End labels: one a total (ties share), pushed apart; past the room, the least needed go (yours, the leader, the lit kept first).
   const labelled = levelAll ? race.lines : band ? race.lines.filter((l) => l.you || leaderIds.has(l.id) || l.id === lit || leaders.has(l.id)) : race.lines;
   const groups = new Map<number, typeof race.lines>();
@@ -186,7 +202,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   return (
     <figure data-race className="mt-3">
       {/* First draw: the lines left to right in 400 ms, yours 120 ms after; reduced motion, just there. */}
-      <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
+      <style>{`.race-draw{stroke-dasharray:1;stroke-dashoffset:var(--race-had,1);animation:race-draw 400ms ease-out forwards}.race-draw-late{animation-delay:120ms}@keyframes race-draw{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.race-draw{animation:none;stroke-dashoffset:0}}`}</style>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
         <figcaption className="type-label text-muted-foreground">
           {caption}
@@ -217,14 +233,14 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
           {order.map((l) => (
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
               {l.id === lit && <path d={path(l)} fill="none" stroke={GROUND} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
-              <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw transition-[stroke] duration-150 motion-reduce:transition-none" />
+              <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} key={`d${leg}`} style={drawnBy(l)} className="race-draw transition-[stroke] duration-150 motion-reduce:transition-none" />
               <circle cx={x(end)} cy={y(endOf(l)) + nudge(l.id, end)} r={2} fill={tone(l.id)} />
             </g>
           ))}
           {/* A label pushed off its line's end is tied back to it: a 1 px leader in the line's own tone from the end point to the label
               (lane 1's cold read: at 60 and 62 the nudged labels couldn't be told apart). */}
           {kept.map(([t, ls], k) => {
-            if (end !== n || Math.abs(ys[k] - y(t)) <= 3) return null;
+            if (end !== n || n < wide || Math.abs(ys[k] - y(t)) <= 3) return null;
             const isYou = ls.some((l) => l.you);
             const first = ls.find((l) => l.id === lit) ?? ls[0];
             const ink = isYou ? "var(--race-you)" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
@@ -234,7 +250,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
           {you && (
             <g data-race-line="you">
               <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-              <path d={path(you)} fill="none" stroke="var(--race-you)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
+              <path d={path(you)} fill="none" stroke="var(--race-you)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} key={`d${leg}`} style={drawnBy(you)} className={`race-draw ${had ? "" : "race-draw-late"}`} />
               <circle cx={x(end)} cy={y(mine)} r={2.5} fill="var(--race-you)" />
             </g>
           )}
@@ -258,7 +274,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
           const faces = [...ls].sort((a, b) => Number(b.you) - Number(a.you) || Number(b.id === lit) - Number(a.id === lit));
           const isYou = ls.some((l) => l.you);
           const isLit = ls.some((l) => l.id === lit);
-          const place = { left: pw + LEAD + 4, top: ys[k] - 11 };
+          // Playing a season, each end glides to its next place; else it's just there.
+          const place = span ? { left: pw + LEAD + 4, top: 0, transform: `translateY(${ys[k] - 11}px)` } : { left: pw + LEAD + 4, top: ys[k] - 11 };
           const end = (
             <>
               <span className="flex items-center">
@@ -274,7 +291,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
           );
           if (!onLit)
             return (
-              <span key={t} aria-hidden data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")} className="absolute flex h-[22px] items-center gap-1" style={place}>
+              <span key={span ? faces[0].id : t} aria-hidden data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")} className={`absolute flex h-[22px] items-center gap-1 ${span ? "transition-transform duration-[280ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none" : ""}`} style={place}>
                 {end}
               </span>
             );

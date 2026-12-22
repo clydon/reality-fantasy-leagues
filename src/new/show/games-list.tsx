@@ -139,8 +139,10 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const behind = seen !== null && seen < show.latestAired;
   // Early results (the final ones land at noon the next day), or held at your mark: said once, beside the count.
   const aside = (n: number) => [`${n} ${n === 1 ? "game" : "games"}`, stage === "early" ? "early results" : behind ? `at ${epName(show.words, seen!, "short")}` : null].filter(Boolean).join(" · ");
+  // Three or fewer season games: each closed card has room for its whole picture; more, and the list holds its height.
+  const tall = yours.filter((x) => !x.quick).length <= 3;
   const card = (g: GameView) => (
-    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} startOpen={asked.game === g.leagueId && asked.ep !== null} />
+    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} tall={tall} startOpen={asked.game === g.leagueId && asked.ep !== null} />
   );
 
   const quick = (g: GameView) => (

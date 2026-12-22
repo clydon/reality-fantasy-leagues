@@ -1,6 +1,9 @@
 # Play: the games' own place
 
-> **Status (2026-12-22): designed as a lab, waiting for the user's yes. Nothing is in the app.** The shape and its reasons:
+> **Status (2026-12-22): slices 1 and 2 are being built on branch `play`. Slice 1's part (a) is done:** the card's one slot, the seven pictures
+> and the step after a reveal are the app's ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)); the lab draws them.
+> Next: (b) pictures for the kinds that share the race, (c) the wall, the lines and its check. Slices 3 on wait for the user to have
+> seen the wall. The shape and its reasons:
 > [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. Lab: `/home/play` (dev only), branch `play-round-a`.
 
 The hub is for watching; Games is for playing, one tap from it. It holds what's due, how you're doing in each game, and kinds of game you
@@ -57,7 +60,9 @@ does and a replay doesn't: about an eighth of what's left.
 Each stands on its own. The user says yes before any is built.
 
 1. **The card's picture.** `GameCard` gets one slot, and the pictures: the blade, the line, the pull, the picks, the lives, the race for the rest.
-   They play one step after a reveal. Worth it with nothing else built.
+   They play one step after a reveal. Worth it with nothing else built. **(a) done:** `src/lib/game/card-picture.ts` picks one by the game's
+   facts and holds every step back to the first episode; `src/new/show/card-picture.tsx` draws it; `node scripts/dev-test/card-picture-shots.js`
+   shoots it and checks the step. **(b) next:** the families below that still share the race.
 2. **The wall.** Admins' page under the desk: every kind, on one real season, on today's card. A check opens it at each release and stops the
    release if a kind is blank or has no line.
 3. **Games, the page.** What's due, my games. The hub's Games button opens it. Replaces the Games sheet.
@@ -89,8 +94,19 @@ and uploads them. Nobody takes one by hand.
 
 - **A cut person can be the week's best.** Guillotine's card said "best: Zoe +8" three weeks after Zoe went (`glance.ts` takes the best of
   everyone). With the redesign lane.
-- **Fantasy leagues aren't offered on some researched shows.** One moment only the couch can say ("Picked first for a Mission team") stops the
-  whole gallery base on The Traitors 5. A what-if scores it 0; Start a game could too, and say so.
-- **34 of the 48 kinds that play have only the points race.** Fourteen have a picture of their own. Head to head (wins, not points), Bingo,
-  Weekly picks and Salary cap most need one; Bounty hunters and Secret Traitors share the team picture and don't show their twist yet.
+- **Fantasy leagues weren't offered on some researched shows: fixed on `play`, in its own commit.** A moment only the couch can say ("Picked first for a Mission
+  team") failed our check for every team game: Fantasy, Head to head, Best ball, Salary cap, Stock market, Guillotine, Weekly picks, Race and
+  Twist. `baseSpec` and every change now score it 0, and Scoring names what's left out. **The live site has the bug** (release-3, 5c354b4d: checked against
+  its own code), on The Traitors 5 and 6, The Amazing Race 39 and Below Deck 13, the four seasons whose rulebooks have such a moment.
+- **"3 points from safe" is measured on the wrong points** where a cut comes every two or more episodes: the engine cuts by the points since the last cut
+  (`sequence/index.js` cutsAfter), and `glance.ts` and `modules.ts` say the gap in totals, as the standings' cut line does. On a Guillotine cut every two episodes,
+  three people level on 5.5 since the last cut read "At risk · 3 points from safe". Every episode has it too: the base Guillotine's gap is
+  the season's, its cut the week's. With the redesign lane.
+- **A watcher's read of a market has no worth by episode** (`season.worth` is absent from the couch's other games), so its card has no lines for them.
+- **A sport's games have no card to put a picture in:** a sport's tab is `whats-on.tsx`, so the pull shows only on Play and the wall until it has a slot.
+- **34 of the 48 kinds that play have only the race, or none.** On Survivor 51 through Episode 8: 14 have a picture of their own; 23 share the race (head
+  to head now counts wins, objectives the episodes won, and a race has its finish); 11 have none, since nothing's settled yet or they're in stages
+  (Season predictions, Boot order, Who does it most, The show's calls, Over/under, Who outlasts whom, The final vote, Seal your winner, Two halves,
+  Redraft, Bingo & trivia). Head to head, Bingo, Weekly picks and Salary cap most need one; Bounty hunters and Secret Traitors
+  share the team picture and don't show their twist yet. A replay's question games know their nights now, as the server's do.
 - **Only 8 of the 57 have their line** (and a sport's categories). The other 49 need one each.

@@ -12,7 +12,12 @@ import type { ShowData } from "../../screens/show-space";
 import { GameCard } from "../../show/board";
 import { castName } from "../../show/moves";
 import { FitLine } from "../../ui/fit-line";
-import { CatsRun, CutRun, EASE, LivesRun, PicksRun, RaceRun, TeamsRun, Who, WorthRun } from "./runs";
+import { Avatar } from "../../ui/bars";
+import { CardPicture } from "../../show/card-picture";
+import { pictureOf } from "@/lib/game/card-picture";
+import { epName } from "@/lib/game/show-words";
+
+export const EASE = [0.16, 1, 0.3, 1] as const;
 
 export interface Run {
   key: string;
@@ -30,8 +35,6 @@ export interface Run {
   bots?: number;
   days?: string[];
   weeks: GameView[];
-  /** Each seat's total after each episode, the start first (the lab's page reads it off the weeks). */
-  series: Record<string, number[]>;
   ms: number;
 }
 type Seat = GameView["table"][number];
@@ -171,22 +174,16 @@ export function useRun(run: Run, on: boolean) {
   return { ...b, loud: b.loud ? loud : null, done: at === end && !b.loud, held, hold: () => setHeld((h) => !h), again };
 }
 
-/** A game's picture, whichever suits it: its own, or its points as a race. */
-/** Games you draft once and keep, whose team is the story. */
-const KEPT = ["outlast", "bestball", "reverse", "hat", "spread", "traitors", "bounty", "onemoment"];
-export function picture(run: Run, g: GameView, cut = true, rest = false, short = false): ReactNode {
-  const of = run.weeks.length - 1, full = run.weeks[of];
-  if (g.categories || run.base === "s-cats") return <CatsRun g={g} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
-  if (full.season?.worth) return <WorthRun g={g} of={of} full={full.season.worth} />;
-  if (run.base === "guillotine") return <CutRun g={g} cut={cut} rest={rest} height={short ? 190 : 250} />;
-  if (g.coop) return <LivesRun g={g} />;
-  if (g.plays.kind === "pick" && Object.values(full.plays.rows).some((r) => (r as { pick?: unknown }[]).some((x) => x.pick))) return <PicksRun g={g} of={of} />;
-  if (KEPT.includes(run.base) && full.table.some((x) => x.team.length)) return <TeamsRun g={g} />;
-  return <RaceRun g={g} series={run.series} at={run.weeks.indexOf(g)} />;
+/** The card's own picture (show/card-picture.tsx) at that week, on the season's whole scale; null for a game that has none. */
+export function picture(run: Run, g: GameView, show: ShowData, falling = false): ReactNode {
+  const whole = pictureOf(run.weeks[run.weeks.length - 1]);
+  if (!whole) return null;
+  const p = pictureOf(g);
+  return <CardPicture g={g} p={p?.kind === whole.kind ? p : whole} i={p?.kind === whole.kind ? undefined : 0} whole={whole} size="full" moving falling={falling} ep={(n) => epName(show.words, n, "short")} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
 }
 
 /** The app's own card, a week further on each beat; its name is where the season has got to. A tap stops it on that week. */
-export function RunCard({ run, show, r, short = false, className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; /** Less height, under other things. */ short?: boolean; className?: string }) {
+export function RunCard({ run, show, r, className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; className?: string }) {
   // The card's own words wait for the blade. What it asks of you isn't asked of anyone here: nobody set these lineups. (A week by
   // categories is settled at its end: until then the card says only the day.)
   const shown = run.weeks[r.at], g = { ...shown, lineup: null, pick: null, sheet: null, plays: { ...shown.plays, next: null } } as GameView;
@@ -194,7 +191,7 @@ export function RunCard({ run, show, r, short = false, className = "" }: { run: 
   return (
     <div data-run-card={r.at} className={`relative ${quiet ? "[&_[data-card-goal]]:invisible [&_[data-card-goal]]:truncate [&_[data-place-chip]]:invisible" : ""} [&_[data-game-card]>div]:hidden [&_[data-game-card]]:bg-[rgba(18,24,36,.82)] [&_[data-game-card]]:outline-white/10 [&_[data-launch-name]]:type-tab [&_[data-launch-name]]:[font-size:24px] ${className}`}>
       <div inert>
-        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, r.cut, r.done, short)}</div>} open={() => {}} />
+        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, show, !r.cut)}</div>} open={() => {}} />
       </div>
       <button type="button" data-hold={r.held || undefined} aria-label={r.done ? "Play it again" : r.held ? "Carry on" : "Stop here"} onClick={r.done ? r.again : r.hold} className="absolute inset-0" />
       <AnimatePresence>
@@ -204,7 +201,9 @@ export function RunCard({ run, show, r, short = false, className = "" }: { run: 
               // eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them
               <img src={r.loud.photo} alt="" className="h-[124px] w-[104px] rounded-[4px] object-cover object-top shadow-[0_18px_50px_rgba(0,0,0,.6)] grayscale" />
             ) : (
-              <Who x={r.loud.who} size={104} className="shadow-[0_0_0_5px_#fff,0_18px_50px_rgba(0,0,0,.6)]" />
+              <span className="block overflow-hidden rounded-[4px] shadow-[0_0_0_5px_#fff,0_18px_50px_rgba(0,0,0,.6)]">
+                <Avatar id={r.loud.who.userId ?? r.loud.who.playerId} name={r.loud.who.name} size={104} />
+              </span>
             )}
             <span>
               <b className="type-title block [text-shadow:0_6px_30px_rgba(0,0,0,.7)]" style={{ fontSize: 50, lineHeight: 0.88 }}>
@@ -268,7 +267,7 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
         </p>
       </div>
       <div ref={card}>
-        <RunCard run={run} show={show} r={r} short={under} className={under ? "mt-2.5 px-4" : "mt-3.5 px-4"} />
+        <RunCard run={run} show={show} r={r} className={under ? "mt-2.5 px-4" : "mt-3.5 px-4"} />
       </div>
       <div className="relative mt-2.5 px-4">
         <p className="flex min-h-[34px] items-center justify-between">
