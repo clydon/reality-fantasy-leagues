@@ -188,12 +188,12 @@ test("A moment only the couch can say is left out of a team game's points, never
   const couch = [{ id: "pickedFirst", label: "Picked first for a Mission team", defaultPoints: 1, answeredBy: "league" }, { id: "pickedLast", label: "Picked last for a Mission team", defaultPoints: { exclusive: -0.5, shared: -0.5 }, answeredBy: "league" }];
   const ctx = T.ctxOf({ show: "The Traitors (US)", season: 5, rulebook: "traitors" });
   const pg = C.pageFacts({ ...ctx, moments: [...ctx.moments, ...couch] }, { show: "The Traitors" });
-  for (const id of ["fantasy", "h2h", "bestball", "auction", "cap", "market", "guillotine", "picks", "race", "twist"]) {
-    // (An auction has no tile of its own until it has a room to bid in; its game still plays.)
+  for (const id of ["fantasy", "h2h", "bestball", "cap", "market", "guillotine", "picks", "race", "twist"]) {
+    // (Not an auction: none is offered until there's a room to bid in, auction-off.test.js.)
     const s = plays(id, pg);
     assert.deepEqual([s.score.points.pickedFirst, s.score.points.pickedLast], [0, 0], id);
     assert.deepEqual(C.leftOut(s, pg).map((m) => m.label), couch.map((m) => m.label), id);
-    if (id !== "auction") assert.equal(verdict(id, pg).state, verdict(id, TRAITORS).state, id);
+    assert.equal(verdict(id, pg).state, verdict(id, TRAITORS).state, id);
   }
   // The rest of the show's points are untouched, and a game that scores by lasting leaves nothing out.
   assert.deepEqual(gameOf("fantasy", pg).score.points, { ...(gameOf("fantasy", TRAITORS).score.points ?? {}), pickedFirst: 0, pickedLast: 0 });
