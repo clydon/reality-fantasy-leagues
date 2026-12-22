@@ -467,10 +467,10 @@ async function episodeStep(
     const t0 = Date.now();
     const first = lane ? { bot: lane.bot, provider: lane.provider } : { bot, kind: "catchup" as const, spread };
     let provider: string = lane?.provider ?? "catchup";
-    const answer = await askBot(prompt, { ...first, budgetMs })
+    const answer = await askBot(prompt, { ...first, budgetMs, use: { feature: "catchup", seasonId: s.id, episode: n } })
       .catch(() => {
         provider = "chatgpt (fallback)";
-        return askBot(prompt, { bot: lane?.bot ?? bot, budgetMs: until - Date.now(), provider: "chatgpt", spread });
+        return askBot(prompt, { bot: lane?.bot ?? bot, budgetMs: until - Date.now(), provider: "chatgpt", spread, use: { feature: "catchup", seasonId: s.id, episode: n } });
       })
       .then((a) => a.answer);
     await keepAnswer(s.id, "episode", n, answer, { provider, seconds: Math.round((Date.now() - t0) / 1000) });

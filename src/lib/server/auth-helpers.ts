@@ -4,6 +4,7 @@ import { pool } from "./db";
 import { HttpError } from "./http-error";
 import { roleAtLeast } from "./roles";
 import { viewAsOf } from "./view-as";
+import { aiRequestUser } from "./ai-usage";
 
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 export type SessionUser = Session["user"];
@@ -43,6 +44,8 @@ export async function requireSession(req: Request): Promise<Session> {
   const session = await once(`session:${req.headers.get("cookie") ?? ""}|${req.headers.get("authorization") ?? ""}`, () => auth.api.getSession({ headers: req.headers }));
   if (!session) throw new HttpError(401, "Not logged in");
   touchLastSeen(session);
+  // Any AI asked in this request is theirs (ai-usage.ts): a site admin viewing as someone is no site admin for it.
+  aiRequestUser(session.user.id, isSuperAdminUser(session.user) && !viewAsOf(req, session.user.id));
   // A site admin viewing as a player or a commissioner (view-as.ts) is no site admin for this request.
   if (isSuperAdminUser(session.user) && viewAsOf(req, session.user.id)) return { ...session, user: { ...session.user, role: "user" } };
   return session;

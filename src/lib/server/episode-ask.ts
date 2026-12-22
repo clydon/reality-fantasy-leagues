@@ -300,7 +300,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
     pages: pagesFor(show, { season: s.season.number, episode: s.n }),
   });
   const code = await saveBrief(question, user.id);
-  await createAsk({ kind: KIND, seasonId, episode: s.n, userId: user.id, book: { ...book, ask: about }, keys: book.questions.map((q) => q.key), briefCode: code });
+  await createAsk({ kind: KIND, seasonId, episode: s.n, userId: user.id, book: { ...book, ask: about }, keys: book.questions.map((q) => q.key), briefCode: code, promptChars: question.length, use: { couchId } });
   return { run: book.run, code };
 }
 

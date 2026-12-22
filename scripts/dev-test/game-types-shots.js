@@ -8,7 +8,7 @@
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
-//   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W21,W5; the quick way)
+//   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W19,W5; the quick way)
 //   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
@@ -22,6 +22,9 @@
 //
 //   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
 //        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390] [--height=844] [--motion=reduce] [--scored]
+//        [--groups="lives=W17,W7,W16;wins=W4,W15,W14"]
+// --groups (lane 7 part 13): each group of witnesses alone on the couch's screens (game-types-world.js `only`), its views shot as
+//   <view>-<group>.png (home-lives.png): Home's plate names three games at most. Every game is put back at the end.
 // --scored: the watch along's episode under way, its real moments before 14:00 scored through Score it (scoreTonight; --real worlds).
 //
 // Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
@@ -42,7 +45,7 @@ const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W21: "Weekly Goals", W22: "One From Each" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks", W22: "One From Each" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -387,9 +390,9 @@ const STEPS = {
       },
     ])
   ),
-  // Every game's row and door on one watch along (lane 8 part 3; --ws=W21,W5: which, all by default), about 5 s a game where chip-W1 and
-  // door-W1 load the page each: row-W21.png (the overview: the chips and its row), look-W21.png (the phone with its door open) and
-  // card-W21.png (its card alone, whole).
+  // Every game's row and door on one watch along (lane 8 part 3; --ws=W19,W5: which, all by default), about 5 s a game where chip-W1 and
+  // door-W1 load the page each: row-W19.png (the overview: the chips and its row), look-W19.png (the phone with its door open) and
+  // card-W19.png (its card alone, whole).
   each: {
     go: async (p, dir) => {
       await watchIn(p);
@@ -489,8 +492,23 @@ const STEPS = {
   },
 };
 
+const GROUPS = arg("groups", "").split(";").filter(Boolean).map((g) => ({ tag: g.split("=")[0], w: g.split("=")[1].split(",") }));
+/** One group of witnesses alone on the couch's screens (null: every game again). */
+async function only(w) {
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL || "" });
+  try {
+    await require("./game-types-world").only(pool, WORLD, w);
+  } finally {
+    await pool.end();
+  }
+}
+
 (async () => {
   const record = {};
+  for (const g of GROUPS.length ? GROUPS : [null]) {
+  if (g) await only(g.w);
+  const tag = g ? `-${g.tag}` : "";
   for (const who of WHO) {
     const user = draft ? `zt_dr_${who}` : `zt_nd_${who}`;
     current = who;
@@ -516,17 +534,17 @@ const STEPS = {
       try {
         const r = await step.go(p, dir);
         if (r === "none") {
-          record[`${who}/${view}`] = { none: true };
+          record[`${who}/${view}${tag}`] = { none: true };
           continue;
         }
-        await p.screenshot({ path: path.join(dir, `${view}.png`) });
-        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
+        await p.screenshot({ path: path.join(dir, `${view}${tag}.png`) });
+        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}${tag}-whole.png`), fullPage: true });
         const words = await firstView(p);
         const over = await overlapsIn(p, H).catch(() => []);
-        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}-whole.png`));
-        record[`${who}/${view}`] = { words, over, ms: Date.now() - t0 };
+        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}${tag}-whole.png`));
+        record[`${who}/${view}${tag}`] = { words, over, ms: Date.now() - t0 };
       } catch (e) {
-        record[`${who}/${view}`] = { error: String(e.message || e).split("\n")[0] };
+        record[`${who}/${view}${tag}`] = { error: String(e.message || e).split("\n")[0] };
       }
     }
     await b.close();
@@ -534,8 +552,10 @@ const STEPS = {
       await aired(false);
       schedule = null;
     }
-    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
+    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}${tag}: ${dir}`);
   }
+  }
+  if (GROUPS.length) await only(null);
   const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
   // Merged into what's there, so a run per person (or per view) keeps the others' words.
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};

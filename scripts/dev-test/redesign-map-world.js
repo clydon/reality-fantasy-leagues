@@ -146,7 +146,7 @@ async function up(pool, o = {}) {
   // Production's pictures every time (real-pictures.js: the real teams, players and logos, made-up faces, the league's art).
   const w = await pw.up(pool, { pictures: rp.load, fixture: true, teams: (t) => rp.dressTeams(withSeason(withLeaders(t))), events: rp.dressEvents, leagues: rp.dressLeagues });
   const notes = [];
-  // The season's leaders going in, on every game still to come (a most's answers are read from them as the first one is made).
+  // The season's leaders going in, on every game still to come.
   dressMatchups(w.espn.events);
   // Last week's game, on the stand-in a few days ahead for now (so its call can be made before kickoff), played 7 days back below.
   w.espn.events.push({ league: FB, id: LAST, at: at(4 * D + 13 * HR), home: G, away: J, state: "pre", network: "FOX" });
@@ -182,7 +182,9 @@ async function up(pool, o = {}) {
 
   // The couch's questions on a game (the matchup screen's round 2: docs/design-round/matchup-r2-spec.md), answered before kickoff as
   // the calls are: the first answer starts each question's game, later ones join. The total's line is the one the screen shows. A
-  // most's answer is a leader's ESPN id (the season's people hold them once its fill is in: a moment after the call made the season).
+  // most's answer is a person's ESPN id (the season's people hold them once its fill is in: a moment after the call made the season),
+  // one of the server's two (src/lib/sports/ask-people.ts: each team's most projected in the tape's recorded week who's on its roster,
+  // else its season's leader), so each is said below as the side whose plate it is; one the game doesn't ask now is left out, noted.
   const ask = async (who, event, home, id, answer, line) => {
     const me = await w.call(who);
     let r;
@@ -194,26 +196,38 @@ async function up(pool, o = {}) {
     if (r.status !== 200 || !r.body?.ask) throw new Error(`${who}'s answer to ${id} on ${event} didn't take: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     return r.body.ask;
   };
-  const lead = (team, pos) => `espn:${person(team, pos).id}`;
+  const plates = async (event, home, stat) => {
+    const away = w.espn.events.find((e) => e.id === event).away;
+    const r = await (await w.call("alex")).call("GET", `/api/sports/matchup?league=${encodeURIComponent(FB)}&event=${event}&away=${away}&home=${home}`);
+    const two = (r.body?.most ?? []).find((m) => m.stat === stat)?.people;
+    return two ? { [away]: two[0].id, [home]: two[1].id } : null;
+  };
   const asks = [
     [BK, KC, "total", [["riley", "over"], ["alex", "under"], ["jordan", "over"]], 44.5],
     [BK, KC, "part.h1", [["sam", BUF], ["alex", KC], ["riley", BUF]]],
-    // The fold's (session 4): Bills at Chiefs' leaders, the Chiefs' had the most of all three at its final (boxOf).
-    [BK, KC, "most.PYDS", [["riley", lead(BUF, "QB")], ["alex", lead(KC, "QB")], ["jordan", lead(BUF, "QB")]]],
-    [BK, KC, "most.RYDS", [["sam", lead(KC, "RB")], ["riley", lead(BUF, "RB")]]],
-    [BK, KC, "most.RECYDS", [["alex", lead(BUF, "WR")], ["jordan", lead(KC, "WR")]]],
+    // The fold's (session 4): Bills at Chiefs', the Chiefs' leaders had the most of all three at its final (boxOf).
+    [BK, KC, "most.PYDS", [["riley", BUF], ["alex", KC], ["jordan", BUF]]],
+    [BK, KC, "most.RYDS", [["sam", KC], ["riley", BUF]]],
+    [BK, KC, "most.RECYDS", [["alex", BUF], ["jordan", KC]]],
     [BK, KC, "part.h2", [["riley", KC], ["sam", BUF]]],
     [EJ, J, "total", [["alex", "over"], ["riley", "under"], ["sam", "under"]], 41.5],
     [EJ, J, "part.h1", [["riley", J], ["alex", E]]],
-    [EJ, J, "most.PYDS", [["alex", lead(E, "QB")], ["riley", lead(J, "QB")], ["sam", lead(J, "QB")]]],
-    [EJ, J, "most.RECYDS", [["riley", lead(J, "WR")], ["alex", lead(E, "WR")]]],
+    [EJ, J, "most.PYDS", [["alex", E], ["riley", J], ["sam", J]]],
+    [EJ, J, "most.RECYDS", [["riley", J], ["alex", E]]],
     [CG, G, "total", [["sam", "under"], ["jordan", "over"]], 44.5],
     // To come: sam and jordan in a couple of the fold's; alex in none (his move).
-    [CG, G, "most.PYDS", [["sam", lead(C, "QB")], ["jordan", lead(G, "QB")]]],
-    [CG, G, "most.RECYDS", [["jordan", lead(G, "WR")]]],
+    [CG, G, "most.PYDS", [["sam", C], ["jordan", G]]],
+    [CG, G, "most.RECYDS", [["jordan", G]]],
     [CG, G, "part.h2", [["sam", C], ["jordan", G]]],
   ];
-  for (const [event, home, id, answers, line] of asks) for (const [who, answer] of answers) await ask(who, event, home, id, answer, line);
+  for (const [event, home, id, answers, line] of asks) {
+    const two = id.startsWith("most.") ? await plates(event, home, id.slice(5)) : null;
+    if (id.startsWith("most.") && !two) {
+      notes.push(`${id} isn't asked on ${event} now: nobody answered it`);
+      continue;
+    }
+    for (const [who, answer] of answers) await ask(who, event, home, id, two ? two[answer] : answer, line);
+  }
 
   // The week's Pick'em: everyone on it picks every game still to come, each their own way.
   for (const who of ["riley", "jordan", "sam"]) await w.join(who);

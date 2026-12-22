@@ -43,7 +43,10 @@ import { moveCard } from "../show/moves";
 import { TeamMark } from "../sports/parts";
 import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { chipAndFact } from "@/lib/game/modules";
+import { plateRows, verbOf, type PlateRow } from "./plate-rows";
+import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
+
+export { movesByDue, nextShow, showOfMove };
 
 // The hub's sections (the mock's index.html hub, refine.js wireHub, hubplus.js, watching.js, fresh.js), in the order
 // screens/home.tsx lays them out. Real (step 8): the status line and Up next (results to reveal first, then what's due,
@@ -67,11 +70,6 @@ const MOVE_TAG: Record<string, string> = {
   invite: "Invite",
 };
 
-/** The show a move is for (a league on one of your shows), if any. */
-export function showOfMove(home: Home, m: Move): HomeShow | undefined {
-  return home.shows.find((s) => s.games.some((g) => g.leagueId === m.leagueId));
-}
-
 /** A sport's season's game by its episode ("Bills at Chiefs": its game names' short form), else null (a show, or a slate's week). */
 function gameNameOf(show: HomeShow, episode: number | null | undefined): string | null {
   if (show.show.kind !== "sport" || episode == null) return null;
@@ -90,17 +88,6 @@ export function moveLine(m: Move, show?: HomeShow) {
   if (m.kind === "pickup") return `${name} waivers ${when ? `close ${when}` : "are open"}`;
   return m.text.charAt(0).toLowerCase() + m.text.slice(1);
 }
-
-/** Moves in the order they're due: soonest deadline first, the ones without one after. */
-/** Someone's waiting on these now (a draft to start, a draft turn), so they come before any deadline (action-items.js NOW_KINDS). */
-const NOW = new Set(["draftStart", "draftTurn", "blindDraft"]);
-export function movesByDue(moves: Move[]) {
-  const at = (m: Move) => (NOW.has(m.kind) ? -Infinity : m.deadline ? Date.parse(m.deadline) : Infinity);
-  return [...moves].sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? -1 : 1));
-}
-
-/** The shows whose results are in past where you are, the newest episode first. */
-const revealing = (home: Home) => home.shows.filter((s) => s.results?.reveal).sort((a, b) => b.results.reveal!.episode - a.results.reveal!.episode);
 
 /**
  * One line, what needs you first: results in to reveal (a show's, and how many moves are due besides), else the moves
@@ -158,33 +145,6 @@ export function StatusLine({ home }: { home: Home }) {
 
 // ---------- Up next ----------
 
-/**
- * The show to put up next, needs-you first: results in to reveal, then the show your soonest move is for, then the one
- * on now, then the soonest to air. A streaming drop never takes its countdown (step 14, the mock's heroPick): its home is the
- * rail; only something it needs of you puts it here.
- */
-export function nextShow(home: Home): HomeShow | null {
-  // Shows keep the hero (Home's piece, the user 2026-12-19): a sport's reveal, move or game never takes it from a show; a sport leads
-  // only when no show has anything to put up (someone who follows only sports).
-  return heroOf(home, (s) => s.show.kind !== "sport") ?? heroOf(home, (s) => s.show.kind === "sport");
-}
-
-/** Home's round (docs/design-round/home-intent.md, "The hero's rule"): a show on air now, then results to reveal, then the show your
- *  soonest move is for, then the soonest airing. */
-function heroOf(home: Home, may: (s: HomeShow) => boolean): HomeShow | null {
-  const on = home.shows.filter((s) => may(s) && s.upNext?.airAt && s.release !== "binge");
-  const live = on.find((s) => s.upNext!.live && (s.following || s.games.length));
-  if (live) return live;
-  const reveal = revealing(home).filter(may)[0];
-  if (reveal) return reveal;
-  for (const m of movesByDue(home.moves)) {
-    const s = showOfMove(home, m);
-    if (s && may(s)) return s;
-  }
-  on.sort((a, b) => Number(b.upNext!.live) - Number(a.upNext!.live) || Date.parse(a.upNext!.airAt!) - Date.parse(b.upNext!.airAt!));
-  return on[0] ?? null;
-}
-
 /** Where the plate's move goes in one tap (the design round's step 7): its own page (the draft room, waivers, the blind draft), else
  *  the show with that move's sheet open (show/dock.tsx reads `?moves=`), else the show (its strip). */
 export function moveHref(m: Move, seasonId: string): string {
@@ -240,6 +200,12 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
   const soonGame = show.games.find((g) => g.draftSoon && !g.draftSoon.waits && g.yourRole) ?? null;
   // A couch game on the show you could join (you're in none here): the plate's join, when nothing else is on it.
   const joinHere = !playing && couch ? (couch.games.find((g) => g.seasonId === show.seasonId && !g.archived && !g.yourRole && !g.solo) ?? null) : null;
+  // Your games here, a row each in its own unit (lane 7 part 3): the ones going on, then any that ended with the last episode you watched,
+  // told until the next one (part 13; it left Home the night it ended).
+  const mine = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived);
+  const going = mine.filter((g) => g.life !== "end" && g.life !== "archived" && (g.chip || g.fact || g.line));
+  const ended = going.length ? mine.filter((g) => g.life === "end" && g.through === (show.seenThrough ?? show.latestAired)) : [];
+  const listed = plateRows([...going, ...ended], show.seasonId, (id) => verbOf(show.games.find((g) => g.leagueId === id)));
   const kind = reveal ? "reveal" : move ? "move" : final ? "final" : live ? "live" : playing && up ? "set" : "none";
   // A night the couch planned on this show (the soonest you can watch: never past your next episode) takes Watch along's place.
   const next = show.seenThrough == null ? Number.POSITIVE_INFINITY : show.seenThrough + 1;
@@ -293,6 +259,9 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               // the lock is the airtime the head already says.
               [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
+      // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
+      // most, in danger first, never one whose own move is due (that's the "Also" line's).
+      ...((rest) => ({ rows: rest.length ? rest.slice(0, 2) : undefined, more: Math.max(0, rest.length - 2) }))(show.show.kind === "sport" ? [] : listed.filter((r) => !r.starts && !due.some((m) => m.leagueId === r.id))),
       to: show.sportsLeague ? toTheMove(gameDoor(moveHref(move, show.seasonId), show.seasonId, move.leagueId), move.kind) : moveHref(move, show.seasonId),
     };
   } else if (final) {
@@ -314,27 +283,24 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     // Outlast after its draft, Out of a hat) says where you stand instead, "2nd · 4 points behind Jordan", as its card does.
     const yours = show.games.filter((g) => !g.archived && g.yourRole);
     // A game you can't score in any more asks nothing either (lane 7 part 12).
-    const gone = new Set((hub?.games ?? []).filter((g) => g.out).map((g) => g.leagueId));
+    const gone = new Set((hub?.games ?? []).filter((g) => g.out || g.life === "end").map((g) => g.leagueId));
     const asks = yours.some((g) => !gone.has(g.leagueId) && (g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale)));
-    // Lane 7 part 3 (l7-p3-home-shape.md): your games here, a row each in its own unit, a game in danger first, three at most.
-    const standing = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived && g.life !== "end" && g.life !== "archived" && (g.chip || g.fact || g.line));
-    const listed = plateRows(standing, show.seasonId);
-    // Every game waiting on the same first episode says it once ("13 games start Ep 6"), never the same row three times.
-    const starts = listed.length > 1 ? [...new Set(listed.map((r) => /^Starts (.+?)(?: · |$)/.exec(r.glance)?.[1] ?? "-"))] : [];
-    const together = starts.length === 1 && starts[0] !== "-" ? `${listed.length} games start ${starts[0]}` : null;
-    const rows = together ? [] : listed;
+    // Every game waiting on the same first episode says it once, on the head ("3 games start Ep 6"); each row then what its game asks.
+    const starts = listed.length > 1 ? [...new Set(listed.map((r) => r.starts ?? "-"))] : [];
+    const together = starts.length === 1 && starts[0] !== "-" ? (up.number === Number(starts[0]) ? `${listed.length} games start` : `${listed.length} games start Ep ${starts[0]}`) : null;
+    const rows = together ? listed.map((r) => ({ ...r, glance: r.asks || r.glance })) : listed;
     plate = !asks && rows.length <= 1 && !together ? {
       tag: tagOf(up.number),
       tone: "set",
       title: rows[0] ? rows[0].glance : `${tagOf(up.number, "short")} next`,
-      line: rows[0] ? rows[0].name : yours[0] ? ownName(yours[0]) : null,
+      line: rows[0] ? rows[0].name : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
       to: href,
     } : {
       tag: tagOf(up.number),
       tone: "set",
       title: !asks ? `Nothing to set for ${tagOf(up.number, "short")}` : finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,
       // One game says its standing on the line (the couch's count left the plate: Home's round); more say it a row each.
-      line: own ? "Change anything until you start" : together ? together : rows.length === 1 ? `${rows[0].name} · ${rows[0].glance}` : rows.length ? null : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : setLine,
+      line: own ? "Change anything until you start" : together ? together : rows.length === 1 ? `${rows[0].name} · ${rows[0].glance}` : rows.length ? null : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : hub ? setLine : null, // never the couch's count while the rows are on their way
       to: href,
       rows: rows.length > 1 ? rows.slice(0, 3) : undefined,
       more: Math.max(0, rows.length - 3),
@@ -369,9 +335,10 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     <section
       data-art-scope
       data-upnext={kind}
-      className={`dark relative isolate mx-4 mt-1 flex flex-col overflow-hidden rounded-[4px] text-foreground shadow-[0_18px_40px_rgba(0,0,0,.45)] ${game ? "min-h-[224px]" : plate ? "min-h-[280px]" : "min-h-[220px]"}`}
+      className={`dark relative isolate mx-4 mt-1 flex flex-col overflow-hidden rounded-[4px] text-foreground shadow-[0_18px_40px_rgba(0,0,0,.45)] ${plate?.rows ? "bg-background" : ""} ${game ? "min-h-[224px]" : plate ? "min-h-[280px]" : "min-h-[220px]"}`}
     >
-      <span className="absolute inset-0 -z-[2] overflow-hidden">
+      {/* With rows the picture keeps the size and place it has without them (part 13): grown with the plate, its face slid under the name. */}
+      <span className={`absolute -z-[2] overflow-hidden ${plate?.rows ? "inset-x-0 top-0 h-[280px] [mask-image:linear-gradient(#000_55%,transparent)]" : "inset-0"}`}>
         <ShowArt
           seasonId={show.seasonId}
           artUrl={show.show.backdropUrl || show.show.artUrl}
@@ -432,16 +399,17 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             {airTime(t)}
           </div>
         )}
-        {plate?.rows ? (
+        {plate?.rows && kind === "set" ? (
           <PlateWithRows plate={plate} rows={plate.rows} more={plate.more ?? 0} tick={plate.tick !== false} couchId={couch?.id ?? null} />
         ) : plate && (
+          <div className="relative z-[1] flex flex-col">
           <NavLink
             href={plate.to}
             channel={plate.to === href}
             data-upnext-plate={kind}
             // The first-time tour's "Your moves" step taps this (tour/tour.tsx visit: a[data-status]).
             data-status={kind === "move" ? "moves" : kind === "reveal" ? "reveal" : undefined}
-            className={`nd-press relative z-[1] flex min-h-14 w-full items-stretch overflow-hidden rounded-[3px] text-left ${
+            className={`nd-press relative z-[1] flex min-h-14 w-full items-stretch overflow-hidden text-left ${plate.rows ? "rounded-t-[3px]" : "rounded-[3px]"} ${
               plate.tone === "set" || plate.tone === "soon" ? "bg-[rgba(16,14,21,.78)] text-white outline-1 -outline-offset-1 outline-white/20 backdrop-blur-sm" : "bg-plate text-plate-foreground shadow-plate"
             }`}
           >
@@ -464,6 +432,12 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               <ChevronRight className="size-5" aria-hidden />
             </span>
           </NavLink>
+          {plate.rows && (
+            <div className="overflow-hidden rounded-b-[3px] bg-[rgba(16,14,21,.78)] text-white outline-1 -outline-offset-1 outline-white/20 backdrop-blur-sm">
+              <PlateRowList rows={plate.rows} more={plate.more ?? 0} couchId={couch?.id ?? null} />
+            </div>
+          )}
+          </div>
         )}
         {night && (
           <div className="relative z-[1]">
@@ -502,37 +476,6 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
   );
 }
 
-/** A game on Home's set plate: its full name, its glance in its own unit, and whether it's in danger (lane 7 part 3). */
-interface PlateRow {
-  id: string;
-  name: string;
-  glance: string;
-  danger: boolean;
-  /** Danger's word, in Live Red before the muted glance ("At risk", "Last life"): the colour never says it alone (the check). */
-  word?: string;
-  to: string;
-}
-
-/** Your games' rows for the set plate: the place and the fact said once (a fact that already says the chip stands alone: "The couch
- *  has 2 lives left"), the finale's "Finale next" dropped (the title says it), a game in danger first, then the hub's own order, a
- *  game you're out of last. */
-export function plateRows(games: Pick<PlayingGame, "leagueId" | "name" | "chip" | "fact" | "out" | "line">[], seasonId: string): PlateRow[] {
-  const rows = games.map((g) => {
-    const fact = (g.fact ?? "").replace(/^Finale next(?: · )?/, "");
-    const chip = g.chip ?? "";
-    // A shared place runs on into who shares it ("Tied 1st with Alex": modules.ts chipAndFact, lane 6 part 35), any other fact after a dot.
-    const glance = (chip && fact.toLowerCase().includes(chip.toLowerCase()) ? fact : chipAndFact(chip, fact)) || (g.line ?? "");
-    // Danger: what can still be lost, below the next cut or down to the last life (a pool's or the couch's). A game you're out of has
-    // nothing left to lose: quiet, and last.
-    // A game that hasn't started has no standing yet ("Starts Ep 6 · 4 playing"): after the ones that do.
-    const danger = chip === "At risk" || chip === "1 life";
-    const word = chip === "At risk" ? "At risk" : danger ? "Last life" : undefined;
-    const row: PlateRow = { id: g.leagueId, name: g.name, glance: word === "At risk" ? glance.replace(/^At risk(?: · )?/, "") : glance, danger, word, to: paths.gamePage(seasonId, g.leagueId) };
-    return { row, rank: danger ? 0 : g.out ? 3 : chip ? 1 : 2 };
-  });
-  return rows.sort((a, b) => a.rank - b.rank).map((x) => x.row);
-}
-
 /** The set plate with your games under its head (l7-p3-home-shape.md): the head opens the show, a row its game, the count the Games
  *  sheet. Quiet throughout: no yellow (nothing's due); a game in danger says so in Live Red. */
 function PlateWithRows({ plate, rows, more, tick, couchId }: { plate: { tag: string; title: string; line: string | null; to: string }; rows: PlateRow[]; more: number; tick: boolean; couchId: string | null }) {
@@ -557,13 +500,21 @@ function PlateWithRows({ plate, rows, more, tick, couchId }: { plate: { tag: str
           <ChevronRight className="size-5" aria-hidden />
         </span>
       </NavLink>
+      <PlateRowList rows={rows} more={more} couchId={couchId} />
+    </div>
+  );
+}
+
+/** The plate's rows: each its game's own way in, then the count (the Games sheet). */
+function PlateRowList({ rows, more, couchId }: { rows: PlateRow[]; more: number; couchId: string | null }) {
+  return (
       <ul className="border-t border-white/15">
         {rows.map((r) => (
           <li key={r.id} className="border-b border-white/10 last:border-b-0">
             <NavLink href={r.to} data-plate-row={r.danger ? "danger" : "game"} className="nd-press flex min-h-11 items-center gap-2 py-2 pl-3 pr-2.5">
               <span className="flex min-w-0 flex-1 flex-col gap-px">
                 <b className="text-row font-bold leading-tight text-white">{r.name}</b>
-                <small className="text-body-small leading-snug text-white/70">
+                <small className="text-body-small leading-snug text-pretty text-white/70">
                   {r.word && <b className="font-bold text-live">{r.word}</b>}
                   {r.word && r.glance ? " · " : ""}
                   {r.glance}
@@ -587,7 +538,6 @@ function PlateWithRows({ plate, rows, more, tick, couchId }: { plate: { tag: str
           </li>
         )}
       </ul>
-    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { MostFacts } from "./game-asks";
 import type { ProjectedPlayer } from "./projections";
 import type { TeamSeason } from "./season-averages";
 // A game's matchup for someone picking a winner (docs/design-round/week-pickem-journey.md; the user, 2026-12-06: "matchups have some
@@ -100,6 +101,9 @@ export interface PickMatchup {
   line: { favorite: string | null; by: number | null; even: boolean; total: number | null } | null;
   /** Each side's players' projected yards for this game, where the league has projections (lib/sports/projections.ts playersOf). */
   players?: ProjectedPlayer[];
+  /** Who each of the matchup screen's most questions is between (ask-people.ts), before it starts; absent once it has, and for a sport
+   *  that asks none. */
+  most?: MostFacts[];
   /** Away first, home second. */
   sides: [MatchupSide, MatchupSide];
   /** Their finals against each other this season, the newest first: the winner's id (null for a tie) and the score, winner first. */

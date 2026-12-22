@@ -1,6 +1,7 @@
 import { randomInt } from "crypto";
 import { readAnswer } from "@/lib/game/formats/answer-codes.js";
 import { pool } from "./db";
+import { aiContext, finishAiUse, recordAiUse, type AiUse } from "./ai-usage";
 
 // An ask someone carries to ChatGPT themselves (db/migrations/0478_ai_asks.sql; docs/PLAN-diy.md round 1, steps 1 and 2):
 // the question's codes are kept here with who asked and about what, and the address ChatGPT's link opens brings the answer
@@ -35,12 +36,24 @@ const COLS = "id, run, kind, season_id, episode_number, user_id, keys, answered_
 type Row = { id: string; run: string; kind: string; season_id: string; episode_number: number; user_id: string | null; keys: string[]; answered_at: Date | null; refused: string | null; answer: Ask["answer"]; brief_code: string; about: unknown };
 const askOf = (r: Row): Ask => ({ id: r.id, run: r.run, kind: r.kind, seasonId: r.season_id, episode: r.episode_number, userId: r.user_id, keys: r.keys, answered: !!r.answered_at, refused: r.refused, answer: r.answer, briefCode: r.brief_code, about: r.about ?? null });
 
-export async function createAsk(o: { kind: string; seasonId: string; episode: number; userId: string; book: Book; keys: string[]; briefCode: string }): Promise<Ask> {
+/**
+ * A new ask, handed to its person. Its row in ai_usage (ai-usage.ts) is a do-it-yourself ask: their own ChatGPT answers it, priced as
+ * the same ask on the API would be, from `promptChars` (the question's size); its answer's size comes with the address (bringHome).
+ */
+export async function createAsk(o: { kind: string; seasonId: string; episode: number; userId: string; book: Book; keys: string[]; briefCode: string; promptChars: number; use?: AiUse }): Promise<Ask> {
   const { rows } = await pool.query<Row>(
     `INSERT INTO ai_asks (run, kind, season_id, episode_number, user_id, book, keys, brief_code, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + $9::interval) RETURNING ${COLS}`,
     [o.book.run, o.kind, o.seasonId, o.episode, o.userId, JSON.stringify(o.book), JSON.stringify(o.keys), o.briefCode, LIFETIME]
   );
+  await recordAiUse({
+    ...aiContext({ feature: o.kind, userId: o.userId, seasonId: o.seasonId, episode: o.episode, ref: `ask:${o.book.run}`, ...o.use }),
+    way: "diy",
+    provider: "chatgpt",
+    promptChars: o.promptChars,
+    searched: true,
+    ok: null,
+  });
   // Housekeeping rides along with a new ask rather than needing a cron.
   pool.query("DELETE FROM ai_asks WHERE expires_at < now()").catch(() => {});
   return askOf(rows[0]);
@@ -104,10 +117,12 @@ export async function bringHome(address: string): Promise<{ state: "in" | "alrea
     // The address as it came is kept beside the question: the only way to see afterwards why it couldn't be used.
     const refused = !read.found && !read.refused ? "not-found" : (read.refused ?? "part");
     await pool.query("UPDATE ai_asks SET refused = $2, book = book || jsonb_build_object('sent', $3::text) WHERE id = $1", [row.id, refused, address.slice(0, 8000)]);
+    await finishAiUse(`ask:${row.run}`, { answerChars: address.length, ok: false, error: refused });
     return { state: refused === "not-found" ? "not-found" : refused === "not-ours" ? "expired" : "refused", ask: { ...askOf(row), refused } };
   }
   const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story, ...(clash.length ? { clash } : {}) };
   // Once: a second address for the same ask changes nothing.
   const kept = await pool.query<Row>(`UPDATE ai_asks SET answer = $2, answered_at = now(), refused = NULL WHERE id = $1 AND answered_at IS NULL RETURNING ${COLS}`, [row.id, JSON.stringify(answer)]);
+  if (kept.rows[0]) await finishAiUse(`ask:${row.run}`, { answerChars: address.length, ok: true });
   return kept.rows[0] ? { state: "in", ask: askOf(kept.rows[0]) } : { state: "already", ask: askOf(row) };
 }

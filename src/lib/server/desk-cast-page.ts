@@ -446,7 +446,7 @@ export async function askCastNow(
     const { prompt } = await castQuestion(id);
     // runKind: whose AI asks it (the catch-up's own: catch-up.ts), o.provider that AI; left out, the desk's AI. o.answer: an answer
     // we have already (a rehearsal's, loaded), staged with no ask.
-    const answer = o.answer ?? (await askBot(prompt, { bot, budgetMs, ...(runKind ? { kind: runKind } : {}), ...(o.provider ? { provider: o.provider } : {}) })).answer;
+    const answer = o.answer ?? (await askBot(prompt, { bot, budgetMs, ...(runKind ? { kind: runKind } : {}), ...(o.provider ? { provider: o.provider } : {}), use: { feature: runKind === "catchup" ? "catchup-cast" : "cast", seasonId: id, ...(askedBy ? { userId: askedBy } : {}) } })).answer;
     const people = await readAnswer(s, answer);
     return { ok: true, message: await stage(s, "bot", answer, people, askedBy), answer };
   } catch (e) {
@@ -463,7 +463,7 @@ export async function askCastNow(
  */
 export async function castByItself(id: string, user: SessionUser, bot: string | undefined, budgetMs: number, listings?: string): Promise<number> {
   const { prompt } = await castQuestion(id, listings);
-  const { answer } = await askBot(prompt, { bot, budgetMs });
+  const { answer } = await askBot(prompt, { bot, budgetMs, use: { feature: "ready-cast", seasonId: id, userId: user.id } });
   return firstCast(id, user, "bot", answer, listings);
 }
 

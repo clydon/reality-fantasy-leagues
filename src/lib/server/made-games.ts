@@ -107,7 +107,7 @@ export async function makeGames(user: SessionUser, seasonId: string, o: { bot?: 
   const prompt = Words.madePrompt({ pack, manual: manualFor(ctx, kind, show, games), menu: menu({ ctx, pack }, next), have, missing: had.length ? missingFrom(had) : [] });
   let asked: { answer: string; seconds: number };
   try {
-    asked = await askBot(prompt, { bot: o.bot, budgetMs: BUDGET_MS, search: false, kind: "made" });
+    asked = await askBot(prompt, { bot: o.bot, budgetMs: BUDGET_MS, search: false, kind: "made", use: { seasonId } });
   } catch (e) {
     await fail(seasonId, user, e instanceof Error ? e.message : "The bot didn't answer");
     throw e;

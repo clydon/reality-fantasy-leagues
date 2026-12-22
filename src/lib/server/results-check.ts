@@ -281,7 +281,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
       if (opts.again === "bot") {
         if (!askBotConfigured) throw new HttpError(503, "Our bot can't be asked here. Ask ChatGPT yourself.");
         const prompt = (await buildPasteImportPrompt(pool, season.slug, season.number, n, { structured: true })).prompt as string;
-        const { answer } = await askBot(prompt, { budgetMs: 240_000 }).catch((e) => {
+        const { answer } = await askBot(prompt, { budgetMs: 240_000, use: { feature: "results-check-again", seasonId, episode: n } }).catch((e) => {
           console.error("[results-check] our bot couldn't look again:", e instanceof Error ? e.message : e);
           throw new HttpError(503, "Our bot didn't answer. Nothing was changed. Try again, or ask ChatGPT yourself.");
         });
@@ -303,7 +303,11 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
             const prompt = whole
               ? ((await buildPasteImportPrompt(pool, season.slug, season.number, n, { structured: true })).prompt as string)
               : Research.buildPastePrompt({ ...ctx, format: Research.onlyFormat(ctx.format, rest) }, [], { structured: true });
-            const { answer } = await askBot(prompt, { budgetMs: 240_000 });
+            // The ladder (docs/AI-USAGE.md): what the show's own sources answered isn't asked.
+            const questions = checklist.filter((f) => !NOT_ASKED.has(f.key)).length;
+            const asked = whole ? questions : rest.length;
+            const ladder = { questions, asked, reused: questions - asked, reusedBy: { sources: questions - asked } };
+            const { answer } = await askBot(prompt, { budgetMs: 240_000, use: { feature: "results-check", seasonId, episode: n, ladder } });
             ai = { can: true, state: "unread", asked: rest.length, looks: [] };
             // Read as any pasted answer is (for just those questions, when it was only asked those); nothing is filed (dry).
             const run = (await Research.researchFromPaste(pool, season.slug, season.number, n, answer, { structured: true, ...(whole ? {} : { only: rest }), dry: true, merge: true, fill: true, checkEpisode: true })) as { submitted?: { castaways?: Record<string, unknown>[] } };
@@ -456,7 +460,10 @@ export async function askYourself(user: SessionUser, seasonId: string, nIn: unkn
     pages: whole ? pagesFor({ name: p.showName }, { season: p.seasonNumber, episode: n }) : [],
   });
   const code = await saveBrief(question, user.id);
-  await createAsk({ kind: "results-check", seasonId, episode: page.n, userId: user.id, book, keys: book.questions.map((q) => q.key), briefCode: code });
+  // The ladder (docs/AI-USAGE.md): what the show's own sources answered isn't asked.
+  const questions = p.answered.length + p.rest.length;
+  const ladder = { questions, asked: p.rest.length, reused: p.answered.length, reusedBy: { sources: p.answered.length } };
+  await createAsk({ kind: "results-check", seasonId, episode: page.n, userId: user.id, book, keys: book.questions.map((q) => q.key), briefCode: code, promptChars: question.length, use: { ladder } });
   return { run: book.run, code, asked: book.questions.length, skipped: book.skipped.length };
 }
 

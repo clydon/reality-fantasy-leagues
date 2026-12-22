@@ -742,6 +742,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the
   finale says what makes you win (src/lib/game/finale-need.ts). Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. The grid 283 open to 244. Frames the quick way:
   game-types-shots.js `--views=each`. **Next:** the game page (18 modules).
+  **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
+  l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
+  l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid
+  version 22; the list 316 open to 221, 60 by a frame and 35 marked as not applying on the main session's rulings).
+  New files: src/new/hub/next-show.ts (the hero's rule), src/new/hub/plate-rows.ts (Home's rows), src/lib/game/cast-called.ts (a
+  castaway's short name in the server's words: the Tonight build's cast-name.js takes it over). couch-hub.ts standingWords: `together`,
+  `waiting`, `winner`; stillWatching. action-items.js playsOn, home's `plays`. state-logic.js MatchupLogic.isOut, WaiverLogic.movers and
+  doneProblem. CARDS_FORMAT 23. game-types-world.js: `--goals` (W19 Weekly Goals, W21 Duel Picks), `only --w=W17,W16` (just those games on
+  Home; the other show set aside), settle makes several picks a night and Weekly Calls; Race to 75 at final. game-types-shots.js
+  `--groups="lives=W17,W7;..."` shoots each group alone (<view>-<group>.png). Frames .ui-atlas/stories/game-types/l7p13-before|after|batch/
+  and l7p13-batch-short/. Passing: tsc; the unit files 3,493 of 3,495 (2 skipped); golden (118 games, every read the same) and blind on
+  The Challenge 41 (125 games played through), for the engine's lock. No migration. The world is left up at final, on the real season.
+
   **Lane 8, session 2, 2026-12-21: part 2, the reveal's end slides** (branch grid-8; decisions.md "Lane 8, part 2"; Impeccable bolder and the
   craft floor; story https://claude.ai/artifact/N2jnds9cGRy4zfWv5j5nHu). src/lib/game/won-story.ts (each game's picture and turning point,
   pure), src/new/show/won-picture.tsx (the winner's field, the pictures), reveal-slides.tsx WinnerSlide, EndPodium (the page's card, as it

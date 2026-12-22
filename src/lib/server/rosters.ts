@@ -349,7 +349,7 @@ async function runAsk(seasonId: string, bot?: string): Promise<void> {
   const done = (message: string | null, filled: number | null) =>
     pool.query("UPDATE cast_fills SET asking_at = NULL, message = $2, filled = $3, updated_at = now() WHERE season_id = $1", [seasonId, message, filled]);
   try {
-    const { answer } = await askBot(rosterPrompt(await seasonOf(seasonId)), { bot, budgetMs: BUDGET_MS });
+    const { answer } = await askBot(rosterPrompt(await seasonOf(seasonId)), { bot, budgetMs: BUDGET_MS, use: { feature: "roster", seasonId } });
     const groups = readRoster(answer);
     if (!groups.length) throw new Error("ChatGPT didn't find who's playing. Try again, or paste an answer.");
     const filled = await saveRoster(seasonId, groups);

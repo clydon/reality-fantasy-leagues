@@ -5,6 +5,7 @@ import { sportsFor } from "./sports";
 import { requestSports } from "./sports/request-sports";
 import { inRequest } from "./request-once";
 import { lookStarted } from "./looks";
+import { inAiRequest } from "./ai-usage";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -32,10 +33,11 @@ export function apiRoute<Args extends unknown[]>(
       // Each shared read once a request (request-once.ts); a route answering inside a screen's call shares that call's. A read's only:
       // a write reads again after it writes, so its answer is what it wrote (2026-12-18: the reveal read your mark before its write,
       // again after it from the kept answer, and said "Nothing to reveal for that episode yet" with every mark moved).
-      return await (READS.has(req.method) ? inRequest(run) : run());
+      // Who and which game, for any AI asked inside it (ai-usage.ts): its row says so without each route passing it.
+      return await inAiRequest(new URL(req.url).pathname, () => (READS.has(req.method) ? inRequest(run) : run()));
     } catch (e) {
       if (e instanceof HttpError) {
-        return NextResponse.json({ error: e.message }, { status: e.status });
+        return NextResponse.json({ error: e.message, ...e.more }, { status: e.status });
       }
       console.error(e);
       return NextResponse.json({ error: "Internal server error" }, { status: 500 });
