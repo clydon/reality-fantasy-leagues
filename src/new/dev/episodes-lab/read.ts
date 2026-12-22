@@ -119,12 +119,22 @@ export async function whatIf(user: SessionUser, seasonId: string, couchId: strin
           const e = s.episodes.find((x) => x.number === ep);
           if (e) {
             const events = (e.scoringEvents ?? []) as { id: string; type: string; castawayId: string }[];
+            // Who left (a change typed "out:<how>"): the episode's own exits, as its games score them.
+            const exits = (e.events ?? []) as { id: string; castawayId: string; method: string }[];
             for (const o of gone) {
+              if (o.type.startsWith("out:")) {
+                const i = exits.findIndex((x) => x.castawayId === idOf.get(o.name));
+                if (i >= 0) exits.splice(i, 1);
+                continue;
+              }
               const i = events.findIndex((x) => x.type === o.type && x.castawayId === idOf.get(o.name));
               if (i >= 0) events.splice(i, 1);
             }
-            for (const a of put) if (idOf.get(a.name)) events.push({ id: `lab_${a.type}_${idOf.get(a.name)}`, type: a.type, castawayId: idOf.get(a.name)! });
+            for (const a of put)
+              if (idOf.get(a.name) && a.type.startsWith("out:")) exits.push({ id: `lab_out_${idOf.get(a.name)}`, castawayId: idOf.get(a.name)!, method: a.type.slice(4) });
+              else if (idOf.get(a.name)) events.push({ id: `lab_${a.type}_${idOf.get(a.name)}`, type: a.type, castawayId: idOf.get(a.name)! });
             e.scoringEvents = events as never;
+            e.events = exits as never;
           }
           return totals(s);
         };

@@ -153,7 +153,7 @@ export function partsOf(facts: Fact[], ep: number, sc: ScoreIt, game?: LabGame, 
     if (!has && s.outcome && !s.outcome.wayOut?.length && s.outcome.moments[0]) p.gap = { type: sc.events[s.outcome.moments[0]] ?? s.outcome.moments[0], label: s.name };
   }
   const top = (m: Moment) => Math.abs((game?.points[ep] ?? []).find(([n, t]) => t === m.type && m.units[0].people.includes(n))?.[2] ?? 0);
-  along.moments.sort((a, b) => Number(a.minor) - Number(b.minor) || top(b) - top(a) || a.units.length - b.units.length);
+  along.moments.sort((a, b) => Number(a.minor) - Number(b.minor) || top(b) - top(a) || a.type.localeCompare(b.type));
   left.moments.sort((a, b) => Number(ended(b)) - Number(ended(a)) || Number(/final/i.test(b.label)) - Number(/final/i.test(a.label)));
   // A part with nothing in it after the ones with something (a short phone's first view shows a winner, never a gap).
   const run = [...parts.values()];

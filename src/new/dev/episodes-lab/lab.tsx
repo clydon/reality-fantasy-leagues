@@ -1,40 +1,42 @@
 "use client";
 
-// The Episodes round's lab (docs/design-round/episodes-*.md, 2026-12-21): three directions for a show's Episodes tab on its real reads
-// (useShow, the season's stats, Score it's shapes, and the lab's own record: read.ts). Local development only; nothing a fix does here
-// is sent anywhere.
-//   /show/<seasonId>/episodes-lab?d=A|B|C[&ep=6][&view=season][&case=missing|checking|fixed|kept|opinions|pair]
-// A case stages one of the round's real cases: Ep 6 as the bot's first look had it (Toka's win, no Dina), a fix on it being checked or
-// done, Ep 12's reward kept, Ep 8's idol after someone's second opinion, and once
-// it's off the two who only played a Shot in the Dark (the user's real correction, 2026-12-21).
-import { useEffect, useMemo, useState } from "react";
+// The Episodes round's lab, second round (docs/design-round/episodes-round2.md): a show's Episodes tab four ways and Castaways' season by
+// episode two ways, with the doors between them, on the show's real reads (useShow, the season's stats, Score it's shapes, and the lab's own
+// record: read.ts). Local development only; nothing a fix does here is sent anywhere. (Round 1's A, B and C are in git: 0ada2afe.)
+//   /show/<seasonId>/episodes-lab?d=rundown|scorecard|reel|remix[&ep=8][&hold=1][&case=missing|kept|opinions|fixed]
+//   /show/<seasonId>/episodes-lab?tab=cast[&v=grid|lines][&by=totals|episode][&view=faces][&who=Danny Kilby]
+// A case stages a real one: Ep 6 as the bot's first look had it (Toka's win, no Dina), Ep 12's reward kept, Ep 8's idol after someone's
+// second opinion, and Ep 8 once the idol is off the two who only played a Shot in the Dark. `hold`: a sent fix stays Being checked.
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { Gamepad2, List, MessageCircle, Tv, Users } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { SHOW_TABS, paths } from "../../routes";
-import { useNav } from "../../nav";
+import { SHOW_TABS, paths, type ShowTab } from "../../routes";
+import { NavLink, useNav } from "../../nav";
 import { useShow, type ShowData } from "../../screens/show-space";
-import { TabBar } from "../../ui/show-bar";
+import { ShowBar } from "../../ui/show-bar";
 import { useNow } from "../../ui/bars";
-import { scoreApi, useSeasonStats } from "../../data";
+import { scoreApi, useSeasonStats, type SeasonStats } from "../../data";
+import { markWords } from "../../show/tonight/words";
 import { labOf, type Lab } from "../../show/tonight/data";
-import { EpisodeFocus, SeasonStrip, useEpisodeFocus } from "../../show/tonight/strip";
-import { ArtField, GlassBar } from "../../show/tonight/parts";
+import { GlassBar } from "../../show/tonight/parts";
 import { LookProvider } from "../../show/tonight/motion";
 import { api } from "./client";
-import { SaidProvider, type Ctx, type Said } from "./fix";
-import type { Change, Fact, SeasonRecord } from "./moments";
-import { EpisodeRecord } from "./episode";
-import { SeasonGrid } from "./season";
+import type { Ctx } from "./fix";
+import type { Change, SeasonRecord } from "./moments";
+import { FixesProvider, applyFixes, useFixes, type Asked, type Fixing } from "./store";
+import { LowerThird } from "./pieces";
+import { Reel, Remix, Rundown, Scorecard, type Direction, type EpisodeProps } from "./episodes";
+import { CastTab } from "./castaways";
 
-type Case = "missing" | "checking" | "fixed" | "kept" | "opinions" | "pair" | null;
-type D = "A" | "B" | "C";
-/** Stands in for the cast's own "goes by" name, which Tonight A 2.0's build adds (docs/PLAN-tonight-a2.md, fix 5). */
+const DIRECTIONS: Record<Direction, (p: EpisodeProps) => React.ReactNode> = { rundown: Rundown, scorecard: Scorecard, reel: Reel, remix: Remix };
+/** Stands in for the cast's own "goes by" name (season_cast.goes_by), which this copy of the season doesn't hold yet. */
 const GOES_BY: Record<string, string> = { "Danny Kilby": "Kilby" };
 const DINA = ["Sharonda Cox", "Danny Kilby", "Lewis Kelly", "Eric Macksoud", "Cristian Chavez"];
-/** The real mistake in Ep 8: both were down for an idol as well as the Shot in the Dark they played. */
-const PAIR = ["Kristin Flickinger", "Cristian Chavez"].map((name) => ({ name, type: "idolPlayed" }));
 const WIN = DINA.map((name) => ({ name, type: "tribeImmunity" }));
+/** The real mistake in Ep 8: both were down for an idol as well as the Shot in the Dark they played (the user, 2026-12-21). */
+const PAIR = ["Kristin Flickinger", "Cristian Chavez"].map((name) => ({ name, type: "idolPlayed" }));
 
 export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Record<number, string> }) {
   const params = useSearchParams();
@@ -43,133 +45,150 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
   const couchId = show.couch?.id ?? null;
   const stats = useSeasonStats(seasonId, couchId, null, show.known);
   const record = useQuery({ queryKey: ["episodes-lab", seasonId, couchId], queryFn: () => api.record(seasonId, couchId), enabled: show.known });
+  const asked = params.get("case");
+  const pair = useQuery({ queryKey: ["episodes-lab-pair", seasonId, couchId], queryFn: () => api.whatIf(seasonId, couchId, { ep: 8, out: PAIR, in: [] }), enabled: show.known && asked === "fixed" });
   const watching = !(show.play ?? []).some((g) => g.cast?.length);
   const lab = useMemo(() => {
     if (!show.header || !show.known || !stats.data) return null;
     const l = labOf(show, now, null, { stats: watching ? stats.data.cast : null, book: stats.data, titles });
     return { ...l, short: Object.fromEntries(Object.keys(l.short).map((n) => [n, GOES_BY[n] ?? stats.data.cast.find((c) => c.name === n)?.first ?? n])) };
   }, [show, now, watching, stats.data, titles]);
-  const asked = params.get("case") as Case;
-  const dina = asked === "checking" || asked === "fixed";
-  const seed = useQuery({ queryKey: ["episodes-lab-seed", seasonId, couchId], queryFn: () => api.whatIf(seasonId, couchId, { ep: 6, out: [], in: WIN, without: WIN }), enabled: show.known && dina });
-  const pair = useQuery({ queryKey: ["episodes-lab-pair", seasonId, couchId], queryFn: () => api.whatIf(seasonId, couchId, { ep: 8, out: PAIR, in: [] }), enabled: show.known && asked === "pair" });
+  // Ep 6 before Dina's win was in: the record, and every fix priced, from there.
+  const base = useMemo(() => (record.data && asked === "missing" ? applyFixes(record.data, [{ id: 0, ep: 6, out: WIN, in: [] }]) : (record.data ?? null)), [record.data, asked]);
   const riley = show.people?.find((p) => /riley/i.test(p.name))?.userId;
-  const start = useMemo((): Record<string, Said> | null => {
-    if ((dina && !seed.data) || (asked === "pair" && !pair.data)) return null;
-    if (asked === "checking") return { "6:tribeImmunity": { state: "checking", by: "You", says: "Dina won it too", why: "Checking Entertainment Weekly, TVLine and 4 more", moved: seed.data } };
-    if (asked === "fixed") return { "6:tribeImmunity": { state: "fixed", by: "You", says: "Dina won it too", why: "Entertainment Weekly, Paramount+ and Inside Survivor agree.", moved: seed.data } };
-    if (asked === "kept") return { "12:rewardWin:Jelly Loblack": { state: "kept", by: "You", says: "It was Devin", why: "Only Reddit covers it, and it says Jelly won." } };
-    if (asked === "opinions")
-      return {
-        "8:idolPlayed": {
-          about: "Kristin Flickinger",
-          opinions: riley ? [{ who: { id: riley, name: "Riley" }, text: "No, just a Shot in the Dark.", no: true }] : [],
-        },
-      };
-    if (asked === "pair") return { "8:idolPlayed:Jelly Loblack": { state: "fixed", by: "You", says: "Not Kristin or Cristian", why: "Inside Survivor, Pop Heist and Yahoo have them playing only a Shot in the Dark.", moved: pair.data } };
-    return {};
-  }, [asked, dina, seed.data, pair.data, riley]);
-  // The record as the case has it: before Dina's win was in, or once the two idols are out; the points with it.
-  const early = asked === "missing" || asked === "checking";
-  const hide = useMemo(() => (early ? { ep: 6, out: WIN } : asked === "pair" ? { ep: 8, out: PAIR } : null), [early, asked]);
-  const facts = useMemo(() => {
-    const all = record.data?.facts ?? [];
-    return hide ? all.filter((f) => !(f.ep === hide.ep && hide.out.some((c) => c.name === f.name && c.type === f.type))) : all;
-  }, [record.data, hide]);
-  const shown = useMemo(() => {
-    if (!record.data || !hide) return record.data ?? null;
-    const games = record.data.games.map((g) => ({ ...g, points: { ...g.points, [hide.ep]: (g.points[hide.ep] ?? []).filter(([n, t]) => !hide.out.some((c) => c.name === n && c.type === t)) } }));
-    return { ...record.data, games };
-  }, [record.data, hide]);
-  if (!show.header || !lab || !shown || !start) return <Held />;
-  const d: D = params.get("d") === "A" ? "A" : params.get("d") === "C" ? "C" : "B";
-  const open = Math.min(Number(params.get("ep")) || lab.mark, lab.mark) || null;
-  const season = params.get("view") === "season" || (d === "C" && !params.get("ep"));
+  const start = useMemo((): { fixes: Fixing[]; asked: Asked[] } | null => {
+    if (asked === "fixed" && !pair.data) return null;
+    const one = (f: Partial<Fixing>): Fixing => ({ id: -1, ep: 8, type: "idolPlayed", people: PAIR.map((c) => c.name), state: "fixed", landed: true, by: "You", says: "", label: "Played an idol or advantage", out: [], in: [], ...f });
+    if (asked === "fixed") return { fixes: [one({ says: "Not Kristin or Cristian", out: PAIR, moved: pair.data, why: "Inside Survivor, Pop Heist and Yahoo have them playing only a Shot in the Dark." })], asked: [] };
+    if (asked === "kept") return { fixes: [one({ ep: 12, type: "rewardWin", people: ["Jelly Loblack", "Devin Way"], state: "kept", landed: false, says: "It was Jelly", label: "Won Reward", why: "Only Reddit covers it, and it says Jelly won." })], asked: [] };
+    if (asked === "opinions") return { fixes: [], asked: riley ? [{ ep: 8, type: "idolPlayed", about: "Kristin Flickinger", who: { id: riley, name: "Riley" }, text: "No, just a Shot in the Dark.", no: true }] : [] };
+    return { fixes: [], asked: [] };
+  }, [asked, pair.data, riley]);
+  if (!show.header || !lab || !base || !start || !stats.data) return <Held />;
+  const d = params.get("d") as Direction | null;
+  const ep = Math.max(1, Math.min(Number(params.get("ep")) || lab.mark, lab.mark));
   return (
     <MotionConfig reducedMotion="user">
-      <LookProvider id={`${seasonId}:episodes`} mark={lab.mark} stage={lab.stage} people={{}}>
-        <EpisodeFocus start={open}>
-          <SaidProvider start={start}>
-            <Tab d={d} show={show} lab={lab} seasonId={seasonId} couchId={couchId} record={shown} without={early ? WIN : undefined} facts={facts} now={now} season={season} turns={stats.data?.turns ?? []} />
-          </SaidProvider>
-        </EpisodeFocus>
+      <LookProvider id={`${seasonId}:episodes2`} mark={lab.mark} stage={lab.stage} people={{}}>
+        <FixesProvider start={start.fixes} asked={start.asked} hold={params.get("hold") === "1"}>
+          <Frame
+            show={show}
+            lab={lab}
+            stats={stats.data}
+            seasonId={seasonId}
+            couchId={couchId}
+            record={base}
+            without={asked === "missing" ? WIN : undefined}
+            now={now}
+            d={d && DIRECTIONS[d] ? d : "remix"}
+            start={{ tab: params.get("tab") === "cast" ? "cast" : "episodes", ep, who: params.get("who") }}
+            version={params.get("v") === "lines" ? "lines" : "grid"}
+            by={params.get("by") === "totals" ? "totals" : "episode"}
+            view={params.get("view") === "faces" ? "faces" : "stats"}
+          />
+        </FixesProvider>
       </LookProvider>
     </MotionConfig>
   );
 }
 
-function Tab({ d, show, lab, seasonId, couchId, record, without, facts, now, season, turns }: { d: D; show: ShowData; lab: Lab; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; facts: Fact[]; now: number; season: boolean; turns: { label: string; from: number }[] }) {
+function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, start, version, by, view }: { show: ShowData; lab: Lab; stats: SeasonStats; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; now: number; d: Direction; start: { tab: "episodes" | "cast"; ep: number; who: string | null }; version: "grid" | "lines"; by: "totals" | "episode"; view: "faces" | "stats" }) {
   const nav = useNav();
-  const focus = useEpisodeFocus();
-  const [view, setView] = useState<"episode" | "season">(season ? "season" : "episode");
-  const ep = focus.at;
-  // The strip opens on your episode; one asked for by its address, or picked in the season, is brought into its view.
-  useEffect(() => {
-    if (view === "episode" && ep != null && ep !== lab.mark) focus.set(ep, "pager");
-  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sc = useQuery({ queryKey: ["episodes-lab-shapes", seasonId, couchId, ep], queryFn: () => scoreApi.shapes(seasonId, couchId, ep!), enabled: ep != null });
-  const ctx: Ctx | null = sc.data ? { seasonId, couchId, show, record, facts, sc: sc.data, game: record.games[0], without, call: (n) => lab.short[n] ?? n.split(" ")[0] } : null;
+  const { fixes } = useFixes();
+  const [at, setAt] = useState(start);
+  const sc = useQuery({ queryKey: ["episodes-lab-shapes", seasonId, couchId, at.ep], queryFn: () => scoreApi.shapes(seasonId, couchId, at.ep), staleTime: Infinity });
+  // The record with every settled fix in it: every number on the page is worked out from this one.
+  const settled = useMemo(() => applyFixes(record, fixes.filter((f) => f.landed && (f.out.length || f.in.length))), [record, fixes]);
+  const ctx: Ctx | null = sc.data
+    ? {
+        seasonId,
+        couchId,
+        show,
+        record: settled,
+        facts: settled.facts,
+        sc: sc.data,
+        game: settled.games[0],
+        without,
+        call: (n) => lab.short[n] ?? n.split(" ")[0],
+        go: (to) => {
+          setAt((o) => (to.tab === "cast" ? { ...o, tab: "cast", who: to.name } : { ...o, tab: "episodes", ep: to.ep }));
+          scrollTo(0, 0);
+        },
+      }
+    : null;
   const h = show.header!;
-  const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;
-  const views = ["episode", "season"] as const;
+  const season = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const Direction = DIRECTIONS[d];
+  const back = { label: "Home", onClick: () => nav.back(paths.home) };
   return (
-    <div data-episodes-lab={d} data-view={view} data-ready={ctx ? "" : undefined}>
-      <main style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom, 0px))" }}>
-        <ArtField show={show} wash="side" className="pb-3">
-          <GlassBar title={`${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`} back={{ label: "Home", onClick: () => nav.back(paths.home) }} />
-          {view === "episode" ? <SeasonStrip show={show} lab={lab} now={now} /> : <div className="h-3" />}
-        </ArtField>
-        <div role="tablist" aria-label="The record" className="mx-4 mt-3 grid grid-cols-2 rounded-[3px] bg-card p-[3px]">
-          {views.map((v) => (
-            <button key={v} type="button" role="tab" data-view-tab={v} aria-selected={view === v} onClick={() => setView(v)} className={`nd-press type-tab h-10 rounded-[2px] ${view === v ? "chosen" : "text-muted-foreground"}`}>
-              {v === "episode" ? "This episode" : "The season"}
-            </button>
-          ))}
-        </div>
-        {!ctx || ep == null ? (
-          <div aria-busy className="mx-4 mt-6 h-[360px] animate-pulse rounded-[4px] bg-card" />
-        ) : view === "season" ? (
-          <SeasonGrid
-            ctx={ctx}
-            lab={lab}
-            onEpisode={(n) => {
-              focus.set(n, "pager");
-              setView("episode");
-              scrollTo(0, 0);
-            }}
-          />
+    <div data-episodes-lab={at.tab === "cast" ? version : d} data-ready={ctx ? "" : undefined}>
+      <main style={{ paddingBottom: d === "reel" && at.tab === "episodes" ? "66px" : "calc(150px + env(safe-area-inset-bottom, 0px))" }}>
+        {!ctx ? (
+          <Held />
+        ) : at.tab === "cast" ? (
+          <>
+            <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={back} menu={null} />
+            <p className="type-row flex h-12 items-center border-b border-border px-4">{markWords(lab.mark, show.latestAired ?? lab.mark, lab.show.total)}</p>
+            <CastTab key={at.who ?? ""} ctx={ctx} lab={lab} stats={stats} version={version} view={view} at={at.who} by={by} />
+          </>
         ) : (
-          <EpisodeRecord key={ep} ctx={ctx} lab={lab} ep={ep} rows={d === "A" ? "people" : "moments"} turn={turns.find((t) => t.from === ep)?.label ?? null} />
+          <Direction ctx={ctx} lab={lab} ep={at.ep} turn={stats.turns.find((t) => t.from === at.ep)?.label ?? null} bar={<GlassBar title={season} back={back} />} onEpisode={(ep) => setAt((o) => ({ ...o, ep }))} />
         )}
       </main>
-      <TabBar seasonId={seasonId} tabs={tabs} current="episodes" badges={{ tonight: show.movesDue + (show.episodes?.reveal ? 1 : 0) }} labels={{ episodes: show.words.episodesTab, cast: show.words.peopleTab }} />
+      <LowerThird ep={at.ep} />
+      <Tabs show={show} seasonId={seasonId} tab={at.tab} onTab={(tab) => (setAt((o) => ({ ...o, tab })), scrollTo(0, 0))} />
+      <span hidden>{now}</span>
     </div>
   );
 }
 
-/** The tab while its reads are out: its own frame at its own heights (the bar, the strip's boxes, the two views, rows), with nothing in it
- *  that could turn out wrong. Never a blank page (memory: the hub's speed standard). */
+const ICONS = { tonight: Tv, episodes: List, games: Gamepad2, cast: Users, chat: MessageCircle } satisfies Record<ShowTab, typeof Tv>;
+/** The app's tab bar (ui/show-bar.tsx TabBar) with Episodes' list icon, its two tabs here moving inside the lab. */
+function Tabs({ show, seasonId, tab: current, onTab }: { show: ShowData; seasonId: string; tab: "episodes" | "cast"; onTab: (t: "episodes" | "cast") => void }) {
+  const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;
+  const labels: Record<ShowTab, string> = { tonight: "Tonight", episodes: show.words.episodesTab, games: "Games", cast: show.words.peopleTab, chat: "Chat" };
+  const cls = "relative flex flex-col items-center justify-center gap-[5px] text-badge font-semibold";
+  return (
+    <nav aria-label="Show" className="nd-tabbar nd-fixed-x fixed bottom-0 z-30 grid h-[calc(66px+env(safe-area-inset-bottom,0px))] border-t border-border bg-panel-menu/94 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-[14px]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      {tabs.map((t) => {
+        const Icon = ICONS[t];
+        const on = t === current;
+        const body = (
+          <>
+            <Icon className={`size-5 ${on ? "-translate-y-0.5 text-chyron-line" : ""}`} aria-hidden />
+            {labels[t]}
+            {on && <i aria-hidden className="absolute -top-px left-[30%] h-[3px] w-[40%] rounded-b-[2px] bg-chyron-line" />}
+          </>
+        );
+        return t === "episodes" || t === "cast" ? (
+          <button key={t} type="button" data-tab={t} aria-current={on ? "page" : undefined} onClick={() => onTab(t)} className={`${cls} ${on ? "text-foreground" : "text-muted-foreground"}`}>
+            {body}
+          </button>
+        ) : (
+          <NavLink key={t} href={paths.show(seasonId, t)} className={`${cls} text-muted-foreground`}>
+            {body}
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The tab while its reads are out: its own frame at its own heights, with nothing in it that could turn out wrong (memory: the hub's
+ *  speed standard). */
 function Held() {
   return (
     <div aria-busy data-held>
       <div className="flex h-[52px] items-end px-2">
         <span className="h-11 w-[84px] rounded-[3px] bg-card" />
       </div>
-      <div className="mt-5 flex gap-2 overflow-hidden px-4 pt-7">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="h-[120px] w-[96px] flex-none rounded-[2px] bg-card [@media(max-height:700px)]:h-[96px]" />
+      <div className="mt-4 flex gap-1.5 overflow-hidden px-4">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <span key={i} className="h-[58px] w-12 flex-none rounded-[2px] bg-card" />
         ))}
       </div>
-      <div className="mx-4 mt-[66px] h-[46px] rounded-[3px] bg-card" />
-      <span className="mx-4 mt-6 block h-6 w-[130px] rounded-[3px] bg-card" />
-      <div className="mx-4 mt-8 flex flex-col gap-4">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="flex items-center gap-3">
-            <span className="size-11 flex-none rounded-[4px] bg-card" />
-            <span className="h-4 w-[58%] rounded-[3px] bg-card" />
-          </span>
-        ))}
-      </div>
+      <span className="mx-4 mt-6 block h-7 w-[220px] rounded-[3px] bg-card" />
+      <div className="mt-6 h-[260px] bg-card" />
     </div>
   );
 }

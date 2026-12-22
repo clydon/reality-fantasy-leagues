@@ -25,7 +25,7 @@ const H = Number(arg("height", "844"));
 const SETS = require("./episodes-lab-sets");
 const SHOTS = SETS[arg("set", "before")];
 const only = arg("only", null)?.split(",");
-const OUT = path.join(arg("out", path.join(".ui-atlas", "episodes", "shots")), WORLD.stage + (H === 844 ? "" : `-${H}`) + (arg("who", null) ? `-${arg("who")}` : ""));
+const OUT = path.join(arg("out", path.join(".ui-atlas", "episodes2", "shots")), WORLD.stage + (H === 844 ? "" : `-${H}`) + (arg("who", null) ? `-${arg("who")}` : ""));
 const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 
 (async () => {
@@ -35,7 +35,20 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
-  await page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
+  // The date alone moved to the world's (Playwright's clock also holds the frames an animation steps by from the second page on, so the
+  // lower third never came in and a fixed chip never left).
+  await page.addInitScript((by) => {
+    const D = Date;
+    window.Date = class extends D {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(D.now() + by);
+      }
+      static now() {
+        return D.now() + by;
+      }
+    };
+  }, Date.parse(clock.at) - clock.set);
   try {
     if (args.includes("--slow")) {
       const s = SHOTS.find((x) => !only || only.includes(x.name));
@@ -68,7 +81,7 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
           await page.waitForTimeout(700);
         }
         await settle(page, 300);
-        if (s.scrollTo) await page.locator(s.scrollTo).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 60));
+        if (s.scrollTo) await page.locator(s.scrollTo).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 90));
         await page.waitForTimeout(300);
         await page.screenshot({ path: path.join(OUT, `${s.name}.png`) });
         const hits = await overlapsIn(page, H);
