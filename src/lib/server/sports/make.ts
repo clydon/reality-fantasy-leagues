@@ -123,7 +123,7 @@ async function againOf(user: SessionUser, couchId: string, league: string): Prom
        JOIN couch_members m ON m.couch_id = l.couch_id AND m.user_id = $2
        LEFT JOIN shows sh ON sh.slug = l.settings->>'showId'
        LEFT JOIN show_seasons ss ON ss.show_id = sh.id AND ss.season_number::text = l.settings->>'wikiSeason'
-      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings ? 'make' AND sh.sports_league = $3
+      WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings ? 'make' AND NOT (COALESCE(l.settings->'make'->>'prompt', '') = 'true') AND sh.sports_league = $3
       ORDER BY l.created_at DESC LIMIT 1`,
     [couchId, user.id, league]
   );

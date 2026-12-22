@@ -13,13 +13,17 @@
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
 //   reveal    the reveal (when one is waiting: --held), its first game slides
 //   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
+//   ends      only its end slides, a frame a game (end-lineup-league.png ...) and your season; --film=W1 a game's slide as it plays
 //   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
 //             end each of its cards swiped in (life-W1-1.png, -2, -3), and the page's Standings ("Who's in" before the start)
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
 //   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
-//        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390] [--scored]
+//        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390] [--height=844] [--motion=reduce] [--scored]
+//        [--groups="lives=W17,W7,W16;wins=W4,W15,W14"]
+// --groups (lane 7 part 13): each group of witnesses alone on the couch's screens (game-types-world.js `only`), its views shot as
+//   <view>-<group>.png (home-lives.png): Home's plate names three games at most. Every game is put back at the end.
 // --scored: the watch along's episode under way, its real moments before 14:00 scored through Score it (scoreTonight; --real worlds).
 //
 // Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
@@ -36,11 +40,11 @@ const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "ga
 const LABEL = arg("label", "now");
 const WHO = arg("who", "alex,casey,sam").split(",");
 const W = Number(arg("width", "390"));
-const H = 844;
+const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -392,12 +396,55 @@ const STEPS = {
       await settle(p, 2500);
     },
   },
+  // Only its end slides (lane 8 part 2), one frame a game by its name (end-lineup-league.png ...) and your season (end-season.png), each once
+  // its picture has drawn and its winner landed. --film=W1: that game's slide again, a frame every 200 ms from its first (film-1.png ...).
+  ends: {
+    go: async (p, dir) => {
+      await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
+      await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 }).catch(() => {});
+      await settle(p, 1500);
+      const film = NAMES[arg("film", "")] ?? null;
+      const next = async (key) => {
+        await p.locator("[data-stage]").focus();
+        await p.keyboard.press(key);
+        await p.evaluate(() => document.activeElement?.blur());
+      };
+      for (let k = 0; k < 90; k++) {
+        const at = await p.evaluate(() => {
+          const w = document.querySelector("[data-reveal-winner]");
+          if (w) return w.firstElementChild.textContent.split(" · ").slice(0, -1).join(" · ").trim();
+          return document.querySelector("[data-reveal-season]") ? "season" : null;
+        });
+        if (!at) {
+          await next("ArrowRight");
+          await p.waitForTimeout(60);
+          continue;
+        }
+        await p.waitForTimeout(2400);
+        await p.screenshot({ path: path.join(dir, `end-${at.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`) });
+        if (at === film) {
+          await next("ArrowLeft");
+          await p.waitForTimeout(300);
+          await next("ArrowRight");
+          for (let i = 1; i <= 10; i++) {
+            await p.screenshot({ path: path.join(dir, `film-${i}.png`) });
+            await p.waitForTimeout(110);
+          }
+        }
+        if (at === "season") break;
+        await next("ArrowRight");
+        await p.waitForTimeout(60);
+      }
+    },
+  },
   // Every beat of that reveal, one frame each (beats-1.png, beats-2.png, ...): the game slides, the winners' slides, your season.
   // Saved by the step itself; the runner's own frame is the last beat.
   beats: {
     go: async (p, dir) => {
       await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
-      await settle(p, 2500);
+      // The reveal's answer is in once its top button is Skip (a cold server takes longer than a settle).
+      await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 }).catch(() => {});
+      await settle(p, 1500);
       let last = "";
       for (let k = 1; k <= Number(arg("beats", "14")); k++) {
         await p.waitForTimeout(1400);
@@ -413,14 +460,29 @@ const STEPS = {
   },
 };
 
+const GROUPS = arg("groups", "").split(";").filter(Boolean).map((g) => ({ tag: g.split("=")[0], w: g.split("=")[1].split(",") }));
+/** One group of witnesses alone on the couch's screens (null: every game again). */
+async function only(w) {
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL || "" });
+  try {
+    await require("./game-types-world").only(pool, WORLD, w);
+  } finally {
+    await pool.end();
+  }
+}
+
 (async () => {
   const record = {};
+  for (const g of GROUPS.length ? GROUPS : [null]) {
+  if (g) await only(g.w);
+  const tag = g ? `-${g.tag}` : "";
   for (const who of WHO) {
     const user = draft ? `zt_dr_${who}` : `zt_nd_${who}`;
     current = who;
     const dir = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-${who}`);
     fs.mkdirSync(dir, { recursive: true });
-    const b = await open({ user, pass: "zt-pass-12345", width: W, height: H });
+    const b = await open({ user, pass: "zt-pass-12345", width: W, height: H, motion: arg("motion", undefined) });
     const p = b.page;
     await p.context().addInitScript(() => {
       try {
@@ -440,17 +502,17 @@ const STEPS = {
       try {
         const r = await step.go(p, dir);
         if (r === "none") {
-          record[`${who}/${view}`] = { none: true };
+          record[`${who}/${view}${tag}`] = { none: true };
           continue;
         }
-        await p.screenshot({ path: path.join(dir, `${view}.png`) });
-        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
+        await p.screenshot({ path: path.join(dir, `${view}${tag}.png`) });
+        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}${tag}-whole.png`), fullPage: true });
         const words = await firstView(p);
         const over = await overlapsIn(p, H).catch(() => []);
-        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}-whole.png`));
-        record[`${who}/${view}`] = { words, over, ms: Date.now() - t0 };
+        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}${tag}-whole.png`));
+        record[`${who}/${view}${tag}`] = { words, over, ms: Date.now() - t0 };
       } catch (e) {
-        record[`${who}/${view}`] = { error: String(e.message || e).split("\n")[0] };
+        record[`${who}/${view}${tag}`] = { error: String(e.message || e).split("\n")[0] };
       }
     }
     await b.close();
@@ -458,8 +520,10 @@ const STEPS = {
       await aired(false);
       schedule = null;
     }
-    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
+    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}${tag}: ${dir}`);
   }
+  }
+  if (GROUPS.length) await only(null);
   const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
   // Merged into what's there, so a run per person (or per view) keeps the others' words.
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};

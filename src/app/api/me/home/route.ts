@@ -16,7 +16,7 @@ import { plansFor } from "@/lib/server/watch-plans";
 import { progressOf } from "@/lib/server/season-games";
 import { leagueStates } from "@/lib/server/league-states";
 import { resultsDue } from "@/lib/game/results-due";
-import { asksOf, runnerItems } from "@/lib/game/action-items.js";
+import { asksOf, playsOn, runnerItems } from "@/lib/game/action-items.js";
 import { stampAirTimes } from "@/lib/server/air-times";
 import { draftSoonOf } from "@/lib/game/draft-soon";
 import type { LeagueState } from "@/lib/game/types";
@@ -255,7 +255,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       latestAired: latestAired(schedule, now),
       // The guide's episodes (step 11): when each airs around this week, no titles.
       week: weekOf(schedule, now),
-      games: myGames.filter((g) => g.seasonId === id).map((g) => (via ? { ...gameOut(g), ...Cards.draftSoonOf(via, g), ...Cards.asksOfGame(via, g) } : gameOut(g, states.get(g.leagueId)))),
+      games: myGames.filter((g) => g.seasonId === id).map((g) => (via ? { ...gameOut(g), ...Cards.draftSoonOf(via, g), ...Cards.asksOfGame(via, g) } : gameOut(g, states.get(g.leagueId), { playerId: seatIn.get(g.leagueId) ?? null, seen: Number.isFinite(seen) ? seen : null }))),
       // Who's set for the next episode, per game with a weekly move (Up next shows the current couch's).
       progress: myGames.filter((g) => g.seasonId === id && progress.has(g.leagueId)).map((g) => ({ leagueId: g.leagueId, ...progress.get(g.leagueId)! })),
       // Results in past where you are (the hub leads with them), or the final scores of one you revealed early.
@@ -346,10 +346,10 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
 }
 
 /** A game as the home lists it. `state` (your own games'): its draft before it starts (draft-soon.ts), for the hub's plate. */
-function gameOut(g: Game, state?: LeagueState) {
+function gameOut(g: Game, state?: LeagueState, seat?: { playerId: string | null; seen: number | null }) {
   return {
     leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, couchId: g.couchId, seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start, on: g.on,
-    ...(state ? { draftSoon: draftSoonOf(state, g.runnerIds), asks: asksOf(state) } : {}),
+    ...(state ? { draftSoon: draftSoonOf(state, g.runnerIds), asks: asksOf(state), ...(seat?.playerId ? { plays: playsOn(state, seat.playerId, seat.seen) } : {}) } : {}),
     // An archived game says so (lane 6 part 11: the league's Games tab, which leaves them out, listed an archived Call it as a longer game).
     ...(g.archived ? { archived: true } : {}),
   };

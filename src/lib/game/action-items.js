@@ -61,6 +61,13 @@ function asksOf(state) {
   return p.supportsFinalePredictions ? "finale" : null;
 }
 
+// Whether a game can still move for a seat, as far as it has watched (`seen`; left out, as it stands): not over, and not one they're out
+// of (seat-done.js). Home's hero leads with a show you play on (new/hub/next-show.ts; the main session, 2026-12-21).
+function playsOn(state, playerId, seen) {
+  if (!playerId || seatDone(state, playerId, seen)) return false;
+  return !StateLogic.gameOver(Number.isInteger(seen) ? StateLogic.GhostLogic.viewFor(state, playerId, seen) : state);
+}
+
 // A draft that waits for whoever runs the game (docs/design-round/draft-start-spec.md). One with a time set starts by itself then
 // (state-logic.js draftTimeCame); one without doesn't start until its Commissioner presses Start, and until then nobody can pick.
 // Theirs to start while it could: not started, no time set, not a later stage's draft still waiting on the results before it
@@ -330,4 +337,4 @@ function liveItems(state, playerId, seenThrough) {
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, playsOn, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };

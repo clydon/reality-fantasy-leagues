@@ -318,7 +318,7 @@ async function runAsk(seasonId: string, bot?: string, budgetMs = BUDGET_MS, only
     pool.query("UPDATE episode_fills SET asking_at = NULL, message = $2, filled = $3, updated_at = now() WHERE season_id = $1", [seasonId, message, filled]);
   try {
     const plan = await planOf(seasonId, pool, only);
-    const { answer } = await askBot(recapPrompt(plan), { bot, budgetMs });
+    const { answer } = await askBot(recapPrompt(plan), { bot, budgetMs, use: { feature: "recaps", seasonId } });
     const asked = plan.missing.map((e) => e.number);
     const recaps = readRecaps(answer, asked);
     if (!recaps.size) throw new Error("ChatGPT didn't find any recaps. Try again later, or paste an answer.");

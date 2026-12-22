@@ -106,12 +106,13 @@ function winnerMethods(book: CallBook): Set<string> {
 interface SeasonCastRow {
   id: string;
   name: string;
+  goesBy?: string;
   photo: string | null;
 }
 
 async function castOf(seasonId: string): Promise<SeasonCastRow[]> {
-  const { rows } = await pool.query("SELECT id, name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
-  return rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url) }));
+  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
+  return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url) }));
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -169,7 +170,7 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
 function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: number): CallFace[] {
   const gone = new Set<string>();
   for (const [ep, f] of facts) if (ep < n) for (const id of f.out ?? []) gone.add(id);
-  return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, photo: c.photo }));
+  return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
 }
 
 /** The next episode to air (calls are open for it), from the schedule: the first with an air time still to come. */

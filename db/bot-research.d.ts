@@ -67,7 +67,12 @@ export interface BotRunOutcome {
 type AskProgress = { stage: "waiting" | "opening" | "sending" | "asking" | "writing"; chars: number; matches?: number };
 /** `budgetMs`: how long this ask may take (a trivia run's two share the route's budget). `progress`: hear how the answer is
  *  going (`pattern` counted in what's written so far); a stand-in may ignore it. */
-type Ask = (prompt: string, o?: { budgetMs?: number; progress?: { pattern?: string | null; on: (p: AskProgress) => void } }) => Promise<{ answer: string }>;
+type Ask = (
+  prompt: string,
+  o?: { budgetMs?: number; progress?: { pattern?: string | null; on: (p: AskProgress) => void }; use?: import("../src/lib/server/ai-usage").AiUse }
+) => Promise<{ answer: string }>;
+/** Writes a run that asked nothing's row in ai_usage (src/lib/server/ai-usage.ts recordAiUse). */
+type RecordUse = (row: import("../src/lib/server/ai-usage").AiUseRow) => Promise<unknown>;
 /** Files the bot's answers as sources (src/lib/server/bot-results.ts, docs/PLAN-new-design.md step 6c). */
 export interface BotSend {
   /** Who went home: sent when it can be trusted on its own, else kept for a commissioner (`applied: false`). */
@@ -104,7 +109,7 @@ export function slotOf(run: { kind: BotKind; after: number }): string;
  *  `next`: when the next run comes due (now if one already is), or null when none is left. */
 export function runNext(
   pool: Pool,
-  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string }
+  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string; record?: RecordUse }
 ): Promise<
   | { job: null; next: Date | null }
   | ({ job: { season: string; seasonNumber: number; seasonId: string; episode: number; slot: string; kind: RunKind }; next: Date | null } & BotRunOutcome)
@@ -117,11 +122,13 @@ export const SEASON_BINGO_SLOT: string;
 export function listDue(pool: Pool, opts?: { now?: Date; seasonId?: string }): Promise<DueRun[]>;
 /** What's due now, and when the next run comes due (now if one already is; null when none is left). */
 export function planRuns(pool: Pool, opts?: { now?: Date; seasonId?: string }): Promise<{ due: DueRun[]; next: Date | null }>;
+/** A full run's ladder (docs/AI-USAGE.md): of `questions`, those asked (`only`; null: all) and those already answered. Pure. */
+export function ladderOf(questions: number, only: string[] | null): { questions: number; asked: number; reused: number; reusedBy: { stored: number } };
 /** One run, outside the schedule (an admin's "Run now"). */
 export function runJob(
   pool: Pool,
   job: { season: unknown; episode: number; kind: BotKind; slot?: string; forSeason?: boolean },
-  opts: { ask: Ask; send?: BotSend; dry?: boolean }
+  opts: { ask: Ask; send?: BotSend; dry?: boolean; record?: RecordUse }
 ): Promise<BotRunOutcome>;
 /** A season row the way runJob wants it (schedule, air clock), or undefined. */
 export function loadSeasonForJob(pool: Pool, seasonId: string): Promise<unknown>;

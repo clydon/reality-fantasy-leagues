@@ -14,7 +14,7 @@ import { pool } from "./db";
 const WWW = "https://www.reddit.com";
 const OAUTH = "https://oauth.reddit.com";
 /** The least time between two of this instance's asks for one thread's comments. */
-export const FLOOR_MS = 20_000;
+export const FLOOR_MS = 9_000;
 /** How long a found thread is kept before it's looked for again. */
 const THREAD_MS = 10 * 60_000;
 /** How long "none found" is kept: Reddit's search lags a new post by minutes, so a thread posted at airtime is looked for again soon

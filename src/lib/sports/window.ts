@@ -202,10 +202,12 @@ export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o
     return stop.done ? (sides.find((s) => (last[s] ?? 0) >= pts) ?? null) : null;
   }
   if (w.to.kind !== "unit") return null;
-  // The drive's offense: the side most of its plays are for (its kickoff is the other side's).
+  // The drive's offense: the side most of its plays are for (its kickoff is the other side's); level (a kickoff and one snap: an
+  // interception on first down), the later play's, or that drive had the kicking side as its offense and never counted.
   const count = new Map<string, number>();
   for (const p of inside) if (p.team) count.set(p.team, (count.get(p.team) ?? 0) + 1);
-  const offense = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const lastFor = (team: string) => inside.map((p) => p.team).lastIndexOf(team);
+  const offense = [...count.entries()].sort((a, b) => b[1] - a[1] || lastFor(b[0]) - lastFor(a[0]))[0]?.[0] ?? null;
   const has = (key: string | undefined) => !!key && inside.some((p) => Object.values(p.deltas ?? {}).some((d) => (d[key] ?? 0) > 0));
   const by = sides.filter((s) => gained(s) > 0);
   if (offense && by.includes(offense)) return gained(offense) >= 6 ? "Touchdown" : "Field goal";

@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { pool, HttpError } from "@/lib/server/db";
 import { askBot, botFor } from "@/lib/server/ask-bot";
+import { recordAiUse } from "@/lib/server/ai-usage";
 import { botSend } from "@/lib/server/bot-results";
 import { requireCron } from "@/lib/server/cron";
 import { listingsFor } from "@/lib/server/listings";
@@ -74,7 +75,7 @@ export const POST = apiRoute(async (req) => {
   const t0 = Date.now();
   const bot = botFor(req);
   const base = listingsFor(req);
-  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req) });
+  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse });
   // Getting it ready's own asks are quiet: its one notification comes when everything's in (tellReady).
   if (out.job && out.asked?.userId && !out.asked.quiet) {
     notifyResearched({ userId: out.asked.userId, seasonId: out.job.seasonId, episode: out.job.episode, askedAt: new Date(out.asked.askedAt), ok: out.asked.ok, found: out.asked.found });

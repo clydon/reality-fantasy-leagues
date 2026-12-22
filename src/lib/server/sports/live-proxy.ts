@@ -5,7 +5,9 @@
 //     number, and a cold edge serves the last answer while it asks again (`stale-while-revalidate`);
 //   - behind it, each server instance asks ESPN at most once per FLOOR_MS for one address, and one ask at a time (a second
 //     phone arriving mid-ask waits for the same answer);
-//   - when ESPN fails, the last good answer is served (marked stale) and the phone's poller backs off as before (live.ts).
+//   - when ESPN fails, the last good answer is served (marked stale) and the phone's poller backs off as before (live.ts);
+//   - when both of ESPN's addresses refuse the server (403: espn-fetch.ts), the answer says so (`refused`), and the phone asks ESPN
+//     itself until the server is answered again (lib/sports/direct.ts, 2026-12-21).
 // Nothing is written to Neon: a live game would be a write every few seconds, and the final is kept once, as before (finals.ts).
 //
 // Only the addresses the pollers ask (src/lib/sports/live.ts, live-event.ts) pass: a game's summary, an event's scoreboard,
@@ -14,7 +16,11 @@
 // header, box score, plays and the like): less over the wire for each phone and for Vercel's transfer.
 import { ESPN_CORE, ESPN_WEB } from "@/lib/sports/live-event";
 import { ESPN_SITE } from "@/lib/sports/live";
+import { trimSummary } from "@/lib/sports/summary";
 import { HttpError } from "../http-error";
+import { bothRefused, espnFetch } from "./espn-fetch";
+
+export { trimSummary };
 
 /** How long the edge keeps a live answer: a phone watching live asks every 5 s (live.ts EVERY_MS), ESPN's own cache is 1-7 s. */
 export const EVERY_MS = 5_000;
@@ -37,38 +43,6 @@ const ALLOWED: { host: LiveHost; path: RegExp; query: string[]; summary?: boolea
   { host: "core", path: new RegExp(`^/v2/sports/racing/leagues/${seg}/events/${seg}/competitions(/${seg}(/competitors(/${seg}(/statistics)?)?)?)?$`), query: ["limit"] },
   { host: "web", path: new RegExp(`^/apis/common/v3/sports/${seg}/${seg}/fightcenter/${seg}$`), query: ["region", "lang", "contentorigin"] },
 ];
-
-/** The sections of a game's summary the sports' readers read (src/lib/sports: header, boxscore, plays, drives, ...). */
-const SUMMARY_KEEPS = ["header", "boxscore", "plays", "drives", "scoringPlays", "rosters", "keyEvents", "format", "commentary"];
-
-/** A summary cut to what's read; its line (pickcenter) to the first, the only one read. */
-export function trimSummary(raw: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const k of SUMMARY_KEEPS) if (raw[k] !== undefined) out[k] = raw[k];
-  if (Array.isArray(raw.pickcenter) && raw.pickcenter.length) out.pickcenter = [raw.pickcenter[0]];
-  // The game's injury report (the live view's Players card: live-status.ts readInjuries), each line cut to who, the status and why.
-  type Hurt = { status?: unknown; athlete?: { id?: unknown; displayName?: unknown; position?: { abbreviation?: unknown } }; details?: { type?: unknown } };
-  if (Array.isArray(raw.injuries))
-    out.injuries = (raw.injuries as { team?: { id?: unknown }; injuries?: Hurt[] }[]).map((t) => ({
-      team: { id: t?.team?.id },
-      injuries: (Array.isArray(t?.injuries) ? t.injuries : []).map((i) => ({ status: i?.status, athlete: { id: i?.athlete?.id, displayName: i?.athlete?.displayName, position: { abbreviation: i?.athlete?.position?.abbreviation } }, details: { type: i?.details?.type } })),
-    }));
-  // The matchup screen's (src/lib/sports/matchup-game.ts): each team's leaders (before kickoff, the season's: its top passer, rusher
-  // and receiver), each category's first only, its athlete cut to who they are; and the predictor's two chances.
-  type Lead = { name?: unknown; displayName?: unknown; leaders?: { displayValue?: unknown; value?: unknown; athlete?: { id?: unknown; displayName?: unknown; shortName?: unknown; jersey?: unknown; headshot?: { href?: unknown }; position?: { abbreviation?: unknown } } }[] };
-  if (Array.isArray(raw.leaders))
-    out.leaders = (raw.leaders as { team?: { id?: unknown }; leaders?: Lead[] }[]).map((t) => ({
-      team: { id: t?.team?.id },
-      leaders: (Array.isArray(t?.leaders) ? t.leaders : []).map((c) => {
-        const top = Array.isArray(c?.leaders) ? c.leaders[0] : undefined;
-        const a = top?.athlete;
-        return { name: c?.name, displayName: c?.displayName, leaders: top ? [{ displayValue: top.displayValue, value: top.value, athlete: { id: a?.id, displayName: a?.displayName, shortName: a?.shortName, jersey: a?.jersey, headshot: { href: a?.headshot?.href }, position: { abbreviation: a?.position?.abbreviation } } }] : [] };
-      }),
-    }));
-  const pr = raw.predictor as { homeTeam?: { id?: unknown; gameProjection?: unknown }; awayTeam?: { id?: unknown; gameProjection?: unknown } } | undefined;
-  if (pr && typeof pr === "object") out.predictor = { homeTeam: { id: pr.homeTeam?.id, gameProjection: pr.homeTeam?.gameProjection }, awayTeam: { id: pr.awayTeam?.id, gameProjection: pr.awayTeam?.gameProjection } };
-  return out;
-}
 
 /** The address asked for, checked: host, path and query as the pollers make them; else a 404. */
 export function allowed(host: string, path: string, search: URLSearchParams): { url: string; summary: boolean } {
@@ -93,14 +67,18 @@ function settled(body: Record<string, unknown>): boolean {
   return state === "post" || state === "pre";
 }
 
+/** Whether a kept answer's game is over: nothing of it is left to ask for. */
+const over = (body: string): boolean => /"state":"post"/.test(JSON.stringify((JSON.parse(body) as { header?: { competitions?: { status?: { type?: unknown } }[] } }).header?.competitions?.[0]?.status?.type ?? null));
+
 interface Kept { at: number; body: string; settled: boolean }
 const kept = new Map<string, Kept>();
 const asking = new Map<string, Promise<Kept>>();
 const KEEP_MAX = 200;
 
 /** ESPN's answer for a checked address, at most once per FLOOR_MS per instance, one ask at a time. `base`: a stand-in (checks).
- *  `at`: when the answer was taken (this instance's clock), so a reader can tell a new answer from the one it read before. */
-export async function liveAnswer(host: LiveHost, url: string, summary: boolean, opts: { base?: string; now?: number; fetch?: typeof fetch } = {}): Promise<{ body: string; stale: boolean; settled: boolean; at: number }> {
+ *  `at`: when the answer was taken (this instance's clock), so a reader can tell a new answer from the one it read before. `refused`:
+ *  an older answer of a game that can still change, both of ESPN's addresses refusing us; with none kept, its error says so. */
+export async function liveAnswer(host: LiveHost, url: string, summary: boolean, opts: { base?: string; now?: number; fetch?: typeof fetch } = {}): Promise<{ body: string; stale: boolean; settled: boolean; at: number; refused?: boolean }> {
   const now = opts.now ?? Date.now();
   const key = (opts.base ?? "") + host + url;
   const last = kept.get(key);
@@ -108,7 +86,9 @@ export async function liveAnswer(host: LiveHost, url: string, summary: boolean, 
   let p = asking.get(key);
   if (!p) {
     p = (async () => {
-      const r = await (opts.fetch ?? fetch)((opts.base ?? HOSTS[host]) + url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const r = await espnFetch((opts.base ?? HOSTS[host]) + url, { headers: UA, signal: AbortSignal.timeout(TIMEOUT_MS) }, { fetch: opts.fetch });
+      // Refused at both its addresses (a check's stand-in has one).
+      if (r.status === 403 && host === "site" && (opts.base || bothRefused())) throw new HttpError(502, "ESPN refuses the server", { refused: true });
       if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, `ESPN answered ${r.status}`);
       const json = (await r.json()) as Record<string, unknown>;
       const body = summary ? trimSummary(json) : json;
@@ -123,7 +103,7 @@ export async function liveAnswer(host: LiveHost, url: string, summary: boolean, 
     const k = await p;
     return { body: k.body, stale: false, settled: k.settled, at: k.at };
   } catch (e) {
-    if (last && !(e instanceof HttpError && e.status === 404)) return { body: last.body, stale: true, settled: last.settled, at: last.at };
+    if (last && !(e instanceof HttpError && e.status === 404)) return { body: last.body, stale: true, settled: last.settled, at: last.at, ...(e instanceof HttpError && e.more?.refused && !over(last.body) ? { refused: true } : {}) };
     throw e instanceof HttpError ? e : new HttpError(502, "ESPN didn't answer");
   }
 }

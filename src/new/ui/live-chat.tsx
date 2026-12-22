@@ -561,13 +561,14 @@ export function useRedditPace(): [RedditPaceValue, (v: RedditPaceValue) => void]
   return [pace, set];
 }
 
-/** The panel's pace row: every comment, or the top of each minute; a comment always a minute behind (useRedditPacer). */
-export function RedditPaceRow() {
+/** The panel's pace row: every comment, or the top of each minute. A comment is a minute behind (useRedditPacer), but a game watched
+ *  live has them as they're posted (`live`: lib/sports/reddit-delay.ts). */
+export function RedditPaceRow({ live = false }: { live?: boolean } = {}) {
   const [pace, setPace] = useRedditPace();
   return (
     <div data-reddit-pace className="border-b border-border py-2.5 last:border-b-0">
       <b className="block text-row font-semibold">Reddit&apos;s pace</b>
-      <small className="block text-detail text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · a minute behind, once the votes are in</small>
+      <small className="block text-detail text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · {!live ? "a minute behind, once the votes are in" : pace === "all" ? "as they're posted" : "a few seconds behind, for the votes"}</small>
       <div role="radiogroup" aria-label="Reddit's pace" className="mt-2 grid grid-cols-4 gap-1 rounded-full bg-background p-1">
         {PACES.map((v) => (
           <button

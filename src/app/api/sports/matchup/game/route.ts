@@ -20,5 +20,5 @@ export const GET = apiRoute(async (req) => {
   const a = await liveAnswer("site", `/apis/site/v2/sports/${league}/summary?event=${event}`, true, standIn ? { base: standIn } : {});
   const game = matchupGameOf(JSON.parse(a.body), event);
   if (!game) throw new HttpError(404, "That game has no two teams yet");
-  return NextResponse.json({ game }, { headers: { "Cache-Control": cacheControl(a) } });
+  return NextResponse.json({ game }, { headers: { "Cache-Control": cacheControl(a), ...(a.refused ? { "X-GYS-Refused": "1" } : {}) } });
 });

@@ -122,6 +122,8 @@ export interface HubStanding {
   lead?: GameStanding["lead"];
   /** A turn-based draft on now (GameStanding.draft). */
   draft?: GameStanding["draft"];
+  /** The seat's call for who wins the season (GameStanding.winner). */
+  winner?: GameStanding["winner"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -129,7 +131,7 @@ export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"
   const page = compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>);
   const cut = StateLogic.KnockoutLogic.parts(state)?.cuts?.[0] ?? null;
   const asks = asksWords(state);
-  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : StateLogic.piecesOf(state).hasCalls ? "calls" : "points", ...(asks ? { asks } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
+  return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : StateLogic.piecesOf(state).hasCalls ? "calls" : "points", ...(asks ? { asks } : {}), ...(StateLogic.StageLogic.on(state) ? { stages: true } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
 /** A turn-based draft on now: whose turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
@@ -140,6 +142,16 @@ export function draftTurnOf(state: LeagueState, me: string | null): GameStanding
   if (!turn || turn.isComplete || !turn.playerId) return null;
   const p = state.players.find((x) => x.id === turn.playerId);
   return p ? { turn: p.name, yours: turn.playerId === me } : null;
+}
+
+/** The seat's own call for who wins the season, in a game that asks it once, and whether they're still in at `mark` (seasonWinnerOf's,
+ *  glance.ts, for the hub's read: Home said "Points at the finale" of a game whose page says "Your winner: Mike · still in"). */
+function winnerOf(state: LeagueState, me: string | null, mark: number | null, rows: { playerId: string; question: string; episode: number; answer: unknown }[]): GameStanding["winner"] {
+  if (!me || !rows.length) return null;
+  const q = (compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>).questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
+  const id = q && rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
+  const c = typeof id === "string" ? StateLogic.GhostLogic.viewFor(state, me, mark).castaways.find((x) => x.id === id) : null;
+  return c ? { name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), out: c.status !== "active" } : null;
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -185,6 +197,7 @@ export async function standingAt(
     ...(now.match ? { match: now.match } : {}),
     lead: leadOfState(state),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
+    ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
   };
 }
 
@@ -219,6 +232,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.lead ? { lead: s.lead } : {}),
     ...(s.match ? { match: s.match } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
+    ...(s.winner ? { winner: s.winner } : {}),
   };
 }
 

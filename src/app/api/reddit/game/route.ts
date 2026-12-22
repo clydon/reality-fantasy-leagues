@@ -59,5 +59,5 @@ export const GET = apiRoute(async (req) => {
   const win = windowOf(q);
   const lists = await Promise.all(threads.map((t) => (win ? windowComments(t, win.from, win.to, base) : newestComments(t, base))));
   const comments = lists.flat().sort((a, b) => a.at - b.at);
-  return NextResponse.json({ threads, comments, subs }, { headers: { "Cache-Control": "public, s-maxage=20, stale-while-revalidate=60" } });
+  return NextResponse.json({ threads, comments, subs }, { headers: { "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30" } });
 });

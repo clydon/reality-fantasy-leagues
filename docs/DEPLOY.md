@@ -31,7 +31,7 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 
 | | |
 |---|---|
-| `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, the certificate, the Arm machine's retry |
+| `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate, the Arm machine's retry |
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |

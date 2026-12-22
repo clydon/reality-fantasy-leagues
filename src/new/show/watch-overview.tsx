@@ -138,6 +138,7 @@ export function GameChips({
   onChoose,
   fresh,
   waiting,
+  callsFill = false,
 }: {
   games: Game[];
   calls: { right: number; decided: number } | null;
@@ -147,6 +148,8 @@ export function GameChips({
   onChoose: (id: string) => void;
   fresh: Record<string, ChipChange>;
   waiting: boolean;
+  /** With no game beside it, the Calls chip is the row, never a small one at its far end. */
+  callsFill?: boolean;
 }) {
   const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : []), ...(bingo ? ["bingo"] : [])];
   // A chip pinned at the end (Calls, Bingo) makes the row a tablist even with one game.
@@ -253,7 +256,7 @@ export function GameChips({
       {games.length > 0 && <div
         ref={box}
         data-wa-chips={games.length}
-        className="flex min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border"
+        className={`${callsFill && !games.length ? "hidden" : "flex"} min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border`}
         style={over ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
       >
         {games.map(chip)}
@@ -267,7 +270,7 @@ export function GameChips({
           data-wa-chip="calls"
           aria-label={`Tonight's calls, ${calls.right} right${waiting ? ", one waits for your answer" : ""}`}
           onClick={() => onChoose("calls")}
-          className={`nd-press relative flex h-12 w-14 flex-none flex-col items-center justify-center gap-[3px] border-l border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
+          className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : "w-14 flex-none border-l"} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
         >
           <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
           {calls.decided ? (

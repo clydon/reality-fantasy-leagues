@@ -22,6 +22,13 @@ export async function waiverActor(
   if (forOther) {
     if (!roleAtLeast(membership.role, "admin")) throw new HttpError(403, "Only whoever runs the game can claim for someone else");
     if (!StateLogic.getPlayer(state, requested)) throw new HttpError(404, "No such player");
+    // Someone who can't move any more (out of the playoffs, knocked out): the engine says so, and that's a result. Whoever runs the
+    // game and hasn't watched it yet is asked to first, in a member's own words.
+    const week = StateLogic.WaiverLogic.current(state);
+    if (week && StateLogic.WaiverLogic.doneProblem(state, requested)) {
+      const mark = await resultsSeenThrough(userId, leagueId, state);
+      if (mark !== null && mark < week.episode) throw new HttpError(409, `Reveal episode ${week.episode} first`);
+    }
     return requested;
   }
   if (!membership.playerId) throw new HttpError(400, "You don't have a team in this league");
