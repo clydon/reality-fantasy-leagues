@@ -340,6 +340,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
       {standing && (
         <p data-matchup-standing className="mt-3 text-center text-body-small">
           <b className="font-semibold">{standing}</b>
+          {/* Your games here picked both sides: how many this one is for, or it speaks for a row saying the other (the critique). */}
+          {plan.differ && <span className="block text-detail text-muted-foreground">{`The ${g.sides.find((s) => s.id === plan.mine)?.name}${calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine)}`}</span>}
         </p>
       )}
       {yourResult && (

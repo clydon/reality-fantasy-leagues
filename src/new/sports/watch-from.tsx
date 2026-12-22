@@ -412,14 +412,10 @@ export function Recap(p: {
   }
   return (
     <section data-recap className="mt-3">
-      <div className="mx-4">
-        <h2 className="type-caption text-[30px] leading-none">{head}</h2>
-        <p className="mt-1.5 text-detail text-muted-foreground">
-          Final · {scores.length} {scores.length === 1 ? "score" : "scores"}
-        </p>
-      </div>
+      {/* Who won and the score are in the end's strip right above it, never said again (lane 6 part 62's critique). */}
+      <h2 className="sr-only">{head}</h2>
       {games.length + others.length > 0 && (
-        <div data-recap-games className="mx-4 mt-4">
+        <div data-recap-games className="mx-4 mt-1">
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map(({ g, held }) => {
             const here = p.atMoment?.[g.leagueId];

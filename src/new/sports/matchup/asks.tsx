@@ -273,7 +273,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
             ? null
             : `${a.game.result.value.toLocaleString("en-US")}${/yards$/.test(a.ask.replace(/\?$/, "")) ? " yds" : ""}`
           : partScore
-            ? `${partScore[0]}–${partScore[1]}`
+            ? // The side that took it, its own points first ("10–3" on the Chiefs' plate, never "3–10").
+              result[0] === home.id
+              ? `${partScore[1]}–${partScore[0]}`
+              : `${partScore[0]}–${partScore[1]}`
             : null;
   // Its point comes with the final; settled before it, Right or Wrong alone.
   const won = !!mine && !!result?.includes(mine);
