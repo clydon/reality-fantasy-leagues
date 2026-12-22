@@ -17,6 +17,21 @@ let MS = Number(arg("ms", "28"));
 const queries = {};
 const opened = {};
 let conns = 0;
+// Each packet at its moment, by turns of the event loop: Windows' timers wake every 15.6 ms, so setTimeout(16) waited up to 31 and even
+// setTimeout(0) cost each query 19 (found 2026-12-22: docs/RELEASE-2.md's "near" times hold that). A core spins while packets wait.
+const waiting = [];
+let turning = false;
+const turn = () => {
+  const now = performance.now();
+  while (waiting.length && waiting[0].at <= now) waiting.shift().go();
+  if (waiting.length) setImmediate(turn);
+  else turning = false;
+};
+const later = (go) => {
+  if (!MS) return go();
+  waiting.push({ at: performance.now() + MS, go });
+  if (!turning) { turning = true; setImmediate(turn); }
+};
 net.createServer((from) => {
   const to = net.connect(5432, "127.0.0.1");
   let db = "?";
@@ -26,7 +41,7 @@ net.createServer((from) => {
   to.setNoDelay(true);
   from.on("data", (b) => {
     if (first) { first = false; const m = /database\0([^\0]+)\0/.exec(b.toString("latin1")); if (m) { db = m[1]; opened[db] = (opened[db] || 0) + 1; } }
-    setTimeout(() => to.writable && to.write(b), MS);
+    later(() => to.writable && to.write(b));
   });
   to.on("data", (b) => {
     // ReadyForQuery: 'Z', length 5, the transaction's state: one a query (a packet split across it is rare enough to miss).

@@ -1085,6 +1085,32 @@ html[data-nav="right"] .nd-dock {
   }
 }
 
+/* A page opened from what this phone kept, while the server's answer is on its way (kept-reads.tsx Updating): a line of light along the
+   very top. White taken against what's under it (difference), so it reads on a show's dark art and on Studio's light page alike.
+   Reduced motion: the line stands still. */
+@keyframes nd-updating {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.nd-updating {
+  mix-blend-mode: difference;
+}
+.nd-updating::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  animation: nd-updating 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-updating::after {
+    width: 100%;
+    opacity: 0.35;
+    animation: none;
+  }
+}
+
 /* A castaway's sheet (show/cast-sheet.tsx): a tap on a chart's column scrolls to that episode in their story, which takes the
    raised fill for a moment, then lets it go (opacity only). Reduced motion: the scroll alone (the class is never set). */
 @keyframes nd-lit {

@@ -54,11 +54,12 @@ async function phoneOff() {
   }
 }
 
-/** What this phone kept of Home's reads (src/new/kept-reads.tsx's key): forgotten on signing out. */
+/** What this phone kept of Home's and the shows' reads (src/new/kept-reads.tsx's key, kept-store.ts's database): forgotten on signing out. */
 function forgetKept() {
   try {
     localStorage.removeItem("gys.kept-reads");
     localStorage.removeItem("gys.sports");
+    indexedDB.deleteDatabase("gys-kept");
   } catch {
     // storage off: nothing kept
   }

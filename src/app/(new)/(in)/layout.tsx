@@ -22,7 +22,7 @@ import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
 import { lookStarted } from "@/lib/server/looks";
-import { readOwnFace, type OwnFace } from "@/lib/server/own-face";
+import { readOwnFace, type OwnFaceRead } from "@/lib/server/own-face";
 
 // The new design's signed-in routes: the hub, show spaces, settings. No session: the new design's sign-in (step 9 part
 // 2), which comes back to the hub. Not let in yet (early access): first run's last step, which says you're on the list.
@@ -32,7 +32,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   const ended = lookStarted();
   let session: Awaited<ReturnType<typeof auth.api.getSession>>;
   let viewingAs: Awaited<ReturnType<typeof viewAsFor>> | null = null;
-  let face: OwnFace | null = null;
+  let face: OwnFaceRead | null = null;
   try {
     session = await auth.api.getSession({ headers: await headers() });
     // A site admin viewing as a player or a commissioner (view-as.ts) is drawn as one; the profile menu's Admin row goes back. And
@@ -65,8 +65,10 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   return (
     <SessionProvider me={me}>
       <ReadOnlyLayer />
-      {/* Home's reads kept on this phone between visits, put back before the first paint (new/kept-reads.tsx). */}
-      <KeptReads who={viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id}>{children}</KeptReads>
+      {/* Home's and a show's reads kept on this phone between visits, put back as it opens (new/kept-reads.tsx); the sheets inside, so
+          one that can't draw something kept draws again too. An admin's hour as someone keeps and shows nothing. */}
+      <KeptReads who={me.impersonating ? null : viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id} hidden={face?.hidden ?? null}>
+      {children}
       <CouchSheets />
       <WatchingSheets />
       <SportsSheets />
@@ -87,6 +89,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <Suspense fallback={null}>
         <RememberPage />
       </Suspense>
+      </KeptReads>
     </SessionProvider>
   );
 }

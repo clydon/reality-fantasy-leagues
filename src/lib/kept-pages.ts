@@ -1,0 +1,135 @@
+// A show's pages kept on this phone (docs/PLAN-speed.md step 2; src/new/kept-reads.tsx keeps and shows them, src/new/kept-store.ts holds
+// them): which reads, in which shape, and when what's kept may still be shown. Pure, so tests/kept-pages.test.js can check it.
+
+/**
+ * The reads kept, each with the number of its answer's shape. **When a read's answer changes so that the screens can't draw an old one
+ * (a field gone or renamed, one they now need, one that means something else), its number here goes up by one: what phones kept of that
+ * read under the old number is dropped, and the rest still shows.** A new field the screens treat as optional needs nothing. One that's
+ * forgotten doesn't break a page for long: a page that fails drawing what was kept drops all of it and draws again from the server
+ * (KeptReads' boundary).
+ *
+ * A show's five tabs and a game's page: every read they wait for (ui/loaded.tsx holds a page while one of its reads is on its first
+ * load, so one left out holds the page as if nothing were kept: check-kept-pages.js says so). Never a draft's room, a research run,
+ * what's typed or tapped (settings, results), or the night's (who's on now).
+ */
+export const PAGE_READS: Readonly<Record<string, number>> = {
+  space: 1,
+  games: 1,
+  game: 1,
+  "games-others": 1,
+  episodes: 1,
+  archive: 1,
+  answers: 1,
+  waivers: 1,
+  stats: 1,
+  how: 1,
+  aired: 1,
+  calls: 1,
+  bingo: 1,
+  trivia: 1,
+  "episode-gifs": 1,
+  "watch-card": 1,
+  "moment-votes": 1,
+  backstage: 1,
+  recaps: 1,
+  scoring: 1,
+  chat: 1,
+  "chat-badge": 1,
+  "couch-games": 1,
+  fill: 1,
+  start: 1,
+};
+
+/** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */
+export const HOME_READS: Readonly<Record<string, number>> = {
+  home: 1,
+  "couch-hub": 1,
+  "on-now": 1,
+  "couch-teams": 1,
+  "your-teams": 1,
+  "my-sports-games": 1,
+  "sports-held": 1,
+  "sports-recordings": 1,
+  "sports-results": 1,
+  "sports-week": 1,
+  "sports-schedule": 1,
+  "league-now": 1,
+  "league-art": 1,
+  "listings-week": 1,
+  profile: 1,
+  "team-pictures": 1,
+};
+
+/** A page's read by its query key: its name and whose it is (a season, or a couch's games), or null when it isn't kept. A slider's, an
+ *  unfolded chat's or another episode's own copy isn't: only the page as it opens. */
+export function pageRead(key: readonly unknown[]): { name: string; group: string } | null {
+  if (key[0] !== "new-design") return null;
+  if (key[1] === "couch") return key[3] === "games" && key.length === 4 && key[2] ? { name: "couch-games", group: `couch:${key[2]}` } : null;
+  const name = String(key[1]);
+  if (!(name in PAGE_READS) || typeof key[2] !== "string" || !key[2]) return null;
+  if ((name === "stats" || name === "chat") && (key[4] != null || key[5] != null)) return null;
+  if (name === "start" && (key[4] != null || key[5] || key[6] != null)) return null;
+  if (name === "backstage" && (key[4] != null || key[5])) return null;
+  return { name, group: key[2] };
+}
+
+const HOUR = 3_600_000;
+/** How long after something starts what was kept meanwhile ("On air") is taken for past. */
+const ON_AIR_MS = 4 * HOUR;
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const STARTS = /air|lock|clos|start|drop|due|deadline|live/i;
+
+/**
+ * Until when a kept answer is still true, by its own times: the first moment it names that's still to come (an airing, a lock, a game's
+ * start: after it, "Set your lineup by Wed 8 PM" is wrong and so is what it offers), and, kept while something was on air, a few hours
+ * after that began. Null: it names none.
+ */
+export function trueUntil(data: unknown, now: number): number | null {
+  let until = Infinity;
+  const walk = (x: unknown, key: string) => {
+    if (typeof x === "string") {
+      if (x.length < 16 || x.length > 32 || !MOMENT.test(x)) return;
+      const t = Date.parse(x);
+      if (t > now) until = Math.min(until, t);
+      else if (t > now - ON_AIR_MS && STARTS.test(key)) until = Math.min(until, t + ON_AIR_MS);
+    } else if (Array.isArray(x)) for (const y of x) walk(y, key);
+    else if (x && typeof x === "object") for (const k in x) walk((x as Record<string, unknown>)[k], k);
+  };
+  walk(data, "");
+  return until === Infinity ? null : until;
+}
+
+/** One kept read. `json`: its answer, as text (a quarter of the phone's work of storing the object itself, and read back only when it's
+ *  shown). `hidden`: how many times something had been hidden from them again when it was kept (migration 0493). */
+export interface KeptRead {
+  who: string;
+  group: string;
+  name: string;
+  shape: number;
+  key: unknown[];
+  json: string;
+  at: number;
+  until: number | null;
+  hidden: number;
+}
+
+export const KEEP_MS = 7 * 24 * HOUR;
+/** The shows (each sports week is one) and couches kept, newest first. */
+export const KEEP_GROUPS = 6;
+/** One read past this many characters isn't kept. */
+export const MAX_READ = 1_000_000;
+
+/**
+ * Which of what's kept may be shown now. Another person's, or anything from before something was hidden from them again: none of it
+ * (`forget`: the store is emptied). A group holding a moment that's come since it was last kept: none of that group (an episode has
+ * aired: its page would say what's no longer so, and most of it is about to change). A read left from an earlier visit whose moment had
+ * come by the last one, one in a shape this build doesn't draw, or too old: that read alone.
+ */
+export function usable(kept: KeptRead[], me: { who: string; hidden: number }, now: number): { show: KeptRead[]; forget: boolean } {
+  if (kept.some((r) => r.who !== me.who || r.hidden !== me.hidden)) return { show: [], forget: true };
+  const newest = new Map<string, number>();
+  for (const r of kept) newest.set(r.group, Math.max(newest.get(r.group) ?? 0, r.at));
+  const ended = (r: KeptRead) => r.until != null && r.until <= now;
+  const past = new Set(kept.filter((r) => ended(r) && r.until! > newest.get(r.group)!).map((r) => r.group));
+  return { show: kept.filter((r) => !past.has(r.group) && !ended(r) && r.at <= now + HOUR && now - r.at < KEEP_MS && PAGE_READS[r.name] === r.shape), forget: false };
+}
