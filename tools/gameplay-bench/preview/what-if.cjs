@@ -37,12 +37,14 @@ const BOTS = ['Ada', 'Max', 'Ivy', 'Rex', 'Zoe'];
  * The gallery's game set so its idea shows on this season with this couch, as a person setting it up well would:
  *   - a game that takes someone out every week needs a crowd: a small couch gets computer players up to eight, and it starts so that
  *     two are left now, the next episode's the last cut;
+ *   - someone on their own plays three computer players, unless the game is theirs alone;
  *   - an exclusive draft bigger than who's still in is shared, so two of you can have the same one;
  *   - a moment only the couch can say (research never answers it) scores nothing: nobody was asked.
  * Returns { spec (null: as it is), people, from }.
  */
 function fitted(base, season, people) {
-  const cuts = !!base?.spec?.rank?.cut, seats = cuts ? Math.max(people.length, Math.min(8, season.mark + 2)) : people.length;
+  const cuts = !!base?.spec?.rank?.cut, alone = people.length === 1 && base?.cat !== 'solo';
+  const seats = cuts ? Math.max(people.length, Math.min(8, season.mark + 2)) : alone ? 4 : people.length;
   const all = [...people, ...BOTS.slice(0, Math.max(0, seats - people.length)).map((name) => ({ id: 'bot-' + name.toLowerCase(), name }))];
   const from = cuts ? Math.max(1, season.mark - (all.length - 2) + 1) : 1;
   const start = before(season, from), pg = G.pageFacts({ ...start.page, ctx: { ...start.page.ctx, couch: all.length } }, { show: season.label });

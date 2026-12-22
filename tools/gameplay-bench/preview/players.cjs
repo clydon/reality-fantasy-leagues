@@ -53,6 +53,9 @@ function e1Moves(session, gameId, personId) {
 /** `personId`'s open answers in `gameId` (the projection's questions not closed and not answered): E1b's once it's here, else the
  *  bench's seeded choice among the options. */
 function answerMoves(session, gameId, personId, seed) {
+  // A game that asks nothing has nothing to answer: reading its whole page to find that out was most of a played season's time.
+  const full = session.snapshot().games[gameId]?.state;
+  if (full && !S.AnswerLogic.questions(full).length) return [];
   const view = session.project(gameId, personId), open = (view.questions || []).filter((q) => !q.closed && (q.mine === null || q.mine === undefined));
   if (!open.length) return [];
   if (typeof Bots.answers === 'function') {

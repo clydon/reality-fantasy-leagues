@@ -5,7 +5,10 @@
 // season, and handing it tonight's after a reveal plays tonight. Dev only.
 //   CutRun     people go: a column each, as tall as their points; the blade rests on the lowest, and falls
 //   WorthRun   money: everyone's worth as a line, their face at its end; under it, whom you hold and what each is worth
-//   CatsRun    a sport by categories: a column each, filled from below by you and from above by them
+//   CatsRun    a sport by categories: a pull between two people, a row a stat
+//   PicksRun   a pick a week: everyone's faces, standing or fallen
+//   LivesRun   together: the lives left     RaceRun   points: everyone's line, the picture of a game with none of its own
+import { useEffect, useRef, useState } from "react";
 import type { GameView } from "../../data";
 import { m } from "@/components/motion";
 import { Avatar } from "../../ui/bars";
@@ -24,6 +27,18 @@ export function Who({ x, size, className = "", dim = false }: { x: { userId?: st
       <Avatar id={x.userId ?? x.playerId} name={x.name} size={size} />
     </span>
   );
+}
+/** The width a chart has, so its faces sit on its lines at any size. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(304);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
 }
 const outAt = (x: Seat) => (x as Seat & { outAt?: number }).outAt ?? null;
 
@@ -54,7 +69,7 @@ export function CutRun({ g, cut = true, rest = false, height = 250 }: { g: GameV
               <span className="absolute inset-x-[3px] overflow-hidden" style={{ bottom: foot + 6, height: room + 8 }}>
                 <m.i className={`absolute inset-0 block origin-bottom ${x.you ? "bg-white" : "bg-white/40"}`} initial={false} animate={{ scaleY: out || !n ? 0 : h(x) / (room + 8) }} transition={{ duration: 0.26, ease: EASE }} />
               </span>
-              <b className={`absolute inset-x-0 bottom-0 truncate text-center text-badge font-bold ${out ? "text-white/45" : "text-white"}`}>{said(x)}</b>
+              <b className={`absolute inset-x-0 bottom-0 truncate text-center text-badge font-bold ${out ? "text-white/45" : "text-white"}`}>{xs.length > 8 && !x.you ? "" : said(x)}</b>
             </li>
           );
         })}
@@ -73,7 +88,7 @@ export function CutRun({ g, cut = true, rest = false, height = 250 }: { g: GameV
 
 const money = (n: number) => `$${Math.round(n)}`;
 export function WorthRun({ g, of, full = null, height = 164 }: { g: GameView; /** How many episodes the picture is wide. */ of: number; /** The season's worth to its end, for the picture's range. */ full?: NonNullable<GameView["season"]>["worth"] | null; height?: number }) {
-  const w = g.season?.worth, xs = seats(g), start = g.prices?.budget ?? 100, W = 326, pad = 20;
+  const w = g.season?.worth, xs = seats(g), start = g.prices?.budget ?? 100, pad = 20, [box, width] = useWidth(), W = width - 30;
   const at = w?.episodes.length ?? 0;
   const rows = xs.map((x) => ({ x, v: [start, ...(w?.seats[x.playerId] ?? [])].slice(0, at + 1) }));
   // The whole season's own range, so the picture never rescales as it runs.
@@ -101,15 +116,15 @@ export function WorthRun({ g, of, full = null, height = 164 }: { g: GameView; /*
           </span>
         )}
       </p>
-      <div className="relative mt-2" style={{ height }}>
-        <svg viewBox={`0 0 ${W + 34} ${height}`} className="absolute inset-0 size-full overflow-visible" aria-hidden>
-          <line x1={0} x2={W + 34} y1={Y(start)} y2={Y(start)} stroke="rgba(255,255,255,.22)" strokeWidth={1} />
+      <div ref={box} className="relative mt-2" style={{ height }}>
+        <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
+          <line x1={0} x2={width} y1={Y(start)} y2={Y(start)} stroke="rgba(255,255,255,.22)" strokeWidth={1} />
           {rows.map(({ x, v }) => (
             <polyline key={x.playerId} points={v.map((n, i) => `${X(i)},${Y(n)}`).join(" ")} fill="none" stroke={x.you ? "#fff" : "rgba(255,255,255,.42)"} strokeWidth={x.you ? 5 : 2.5} strokeLinejoin="round" strokeLinecap="round" />
           ))}
         </svg>
         {[...rows].sort((a, b) => +!!a.x.you - +!!b.x.you).map(({ x, v }) => (
-          <m.span key={x.playerId} className="absolute left-0 top-0 block" initial={false} animate={{ x: X(v.length - 1) * (358 / (W + 34)) - (x.you ? 17 : 14), y: tip.get(x.playerId)! - (x.you ? 17 : 14) }} transition={{ duration: 0.28, ease: EASE }}>
+          <m.span key={x.playerId} className="absolute left-0 top-0 block" initial={false} animate={{ x: X(v.length - 1) - (x.you ? 4 : 1), y: tip.get(x.playerId)! - (x.you ? 17 : 14) }} transition={{ duration: 0.28, ease: EASE }}>
             <Who x={x} size={x.you ? 34 : 28} className={x.you ? "shadow-[0_0_0_3px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.7)]"} />
           </m.span>
         ))}
@@ -133,36 +148,45 @@ export function WorthRun({ g, of, full = null, height = 164 }: { g: GameView; /*
 // ---------- a sport's categories ----------
 
 type Cat = { stat: string; a: number | null; b: number | null; won: string | null };
-export function CatsRun({ g, height = 190 }: { g: GameView; height?: number }) {
+/** A stat as people say it, where its own label is a stat sheet's. */
+const PLAIN: Record<string, string> = { "FG%": "Shooting", "FT%": "Free throws", "3PM": "Threes" };
+/** A pull between two people, a row a stat: both numbers, and the bar dragged to whoever leads it. */
+export function CatsRun({ g, nameOf, height = 262 }: { g: GameView; /** The sport's own word for a stat. */ nameOf: (stat: string) => string; height?: number }) {
   const v = g.categories, week = v?.weeks?.at(-1) as { a: string; b: string; cats: Cat[] } | undefined;
   const you = g.table.find((x) => x.you) ?? g.table[0], them = g.table.find((x) => x !== you);
   const stats: string[] = v?.stats ?? [];
   const cats = stats.map((stat) => {
-    const c = week?.cats.find((k) => k.stat === stat);
-    const flip = week && week.a !== you.playerId;
+    const c = week?.cats.find((k) => k.stat === stat), flip = week && week.a !== you.playerId, rate = !!v?.rates?.includes(stat);
     const us = c ? (flip ? c.b : c.a) : null, they = c ? (flip ? c.a : c.b) : null;
     const lower = v?.better?.[stat] === "lower", x = us ?? 0, y = they ?? 0;
-    // How the column is shared: the better side has more of it, a rate's small gaps opened up so they can be seen.
+    // Where the rope stands: the better side has more of it; a rate's small gaps are opened up so they can be seen.
     const share = x + y === 0 ? 0.5 : (lower ? y : x) / (x + y);
-    const open = 0.5 + Math.max(-0.42, Math.min(0.42, (share - 0.5) * (v?.rates?.includes(stat) ? 5 : 1.9)));
-    return { stat, us, they, open, mine: x === y ? null : lower ? x < y : x > y };
+    const open = 0.5 + Math.max(-0.44, Math.min(0.44, (share - 0.5) * (rate ? 4 : 1.7)));
+    const say = (n: number | null) => (n == null ? "" : rate ? `${Math.round(n * 100)}%` : String(Math.round(n)));
+    return { stat, us: say(us), they: say(they), open, mine: !c || x === y ? null : lower ? x < y : x > y };
   });
   const mine = cats.filter((c) => c.mine === true).length, theirs = cats.filter((c) => c.mine === false).length;
   return (
     <div data-run="cats">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <Side x={you} n={mine} />
-        <span className="type-row px-2 text-white/75">to</span>
+        <span className="px-2" />
         {them && <Side x={them} n={theirs} right />}
       </div>
-      <ol className="mt-3 grid grid-cols-9 gap-[5px]" style={{ height }}>
+      <ul className="mt-2.5 grid" style={{ height, gridTemplateRows: `repeat(${cats.length}, 1fr)` }}>
         {cats.map((c) => (
-          <li key={c.stat} aria-label={`${c.stat}: ${c.mine === null ? "level" : c.mine ? "yours" : "theirs"}`} className="relative overflow-hidden rounded-[3px] bg-white/14">
-            <m.i className={`absolute inset-0 block origin-bottom transition-colors duration-300 ${c.mine ? "bg-white" : "bg-white/45"}`} initial={false} animate={{ scaleY: c.open }} transition={{ duration: 0.36, ease: EASE }} />
-            <b className={`absolute inset-x-0 bottom-1.5 text-center text-badge font-bold ${c.mine ? "text-[#0b0e15]" : "text-white"}`}>{c.stat}</b>
+          <li key={c.stat} data-cat={c.stat} data-mine={c.mine ?? undefined} className="grid content-center">
+            <span className="grid grid-cols-[52px_1fr_52px] items-baseline">
+              <b className={`type-num text-num-row transition-opacity duration-300 ${c.mine === false ? "opacity-60" : ""}`}>{c.us}</b>
+              <span className="text-center text-body-small font-semibold">{PLAIN[c.stat] ?? nameOf(c.stat)}</span>
+              <b className={`type-num text-right text-num-row transition-opacity duration-300 ${c.mine ? "opacity-60" : ""}`}>{c.they}</b>
+            </span>
+            <span className="relative mt-[3px] block h-[7px] overflow-hidden rounded-full bg-white/20">
+              <m.i className={`absolute inset-y-0 left-0 block w-full origin-left transition-colors duration-300 ${c.mine === false ? "bg-white/45" : "bg-white"}`} initial={false} animate={{ scaleX: c.open }} transition={{ duration: 0.34, ease: EASE }} />
+            </span>
           </li>
         ))}
-      </ol>
+      </ul>
     </div>
   );
 }
@@ -170,9 +194,119 @@ function Side({ x, n, right = false }: { x: Seat; n: number; right?: boolean }) 
   return (
     <span className={`flex items-center gap-3 ${right ? "flex-row-reverse" : ""}`}>
       <Who x={x} size={44} className={x.you ? "shadow-[0_0_0_3px_#fff]" : "shadow-[0_0_0_2px_rgba(255,255,255,.35)]"} />
-      <b className="type-score leading-[.8]" style={{ fontSize: 76 }}>
+      <b className="type-score leading-[.8]" style={{ fontSize: 64 }}>
         {n}
       </b>
     </span>
+  );
+}
+
+// ---------- a pick a week ----------
+
+/** Everyone's picks, a face a week, landing as the weeks pass: still in, it stands; gone home, it falls and takes a life. */
+export function PicksRun({ g, of }: { g: GameView; of: number }) {
+  const xs = seats(g);
+  return (
+    <div data-run="picks" className="grid gap-3.5">
+      {xs.map((x) => {
+        const picks = (g.plays.rows[x.playerId] ?? []) as { episode: number; pick?: { id: string; correct: boolean | null } | null }[], last = picks.at(-1);
+        const wrong = picks.filter((k) => k.pick?.correct === false).length;
+        return (
+          <div key={x.playerId} className="grid grid-cols-[44px_1fr] items-center gap-3">
+            <Who x={x} size={44} className={x.you ? "shadow-[0_0_0_3px_#fff]" : ""} dim={outAt(x) !== null} />
+            <ol className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${of}, minmax(0, 1fr))` }}>
+              {Array.from({ length: of }, (_, i) => {
+                const k = picks[i], c = k?.pick ? g.cast.find((y) => y.id === k.pick!.id) : null, no = k?.pick?.correct === false;
+                return (
+                  <li key={i} className="relative">
+                    <span className="block aspect-[4/5] rounded-[3px] bg-white/8" />
+                    {c && (
+                      <m.span className={`absolute inset-0 block overflow-hidden rounded-[3px] ${no ? "grayscale" : ""}`} initial={k === last ? { y: -16, opacity: 0 } : false} animate={{ y: no ? 7 : 0, rotate: no ? -9 : 0, opacity: no ? 0.6 : 1 }} transition={{ duration: 0.28, ease: EASE }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them */}
+                        {c.photo && <img src={c.photo} alt={castName(c, g)} className="size-full object-cover object-top" />}
+                      </m.span>
+                    )}
+                    {no && <i aria-hidden className="absolute -inset-x-[2px] top-1/2 block h-[3px] -rotate-[24deg] bg-live" />}
+                  </li>
+                );
+              })}
+            </ol>
+            <span className="col-start-2 -mt-2 text-detail text-white/80">
+              <b className="font-semibold text-white">{said(x)}</b> {wrong ? `${picks.length - wrong} right, ${wrong} wrong` : `${picks.length} right`}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- points ----------
+
+/** Everyone's totals over the season as a race: the picture of any game without one of its own. `series`: each seat's total after each
+ *  episode, the start first. */
+export function RaceRun({ g, series, at, height = 214 }: { g: GameView; series: Record<string, number[]>; at: number; height?: number }) {
+  const xs = seats(g), pad = 18, [box, width] = useWidth(), W = width - 30, of = Math.max(1, (Object.values(series)[0]?.length ?? 2) - 1), rowsOf = (x: Seat) => series[x.playerId] ?? [0];
+  const all = xs.flatMap(rowsOf), top = Math.max(1, ...all), foot = Math.min(...all);
+  const flat = top === foot, X = (i: number) => (i / Math.max(1, of)) * W, Y = (v: number) => (flat ? height / 2 - 26 : pad + ((top - v) / (top - foot)) * (height - pad * 2));
+  const rows = xs.map((x) => ({ x, v: rowsOf(x).slice(0, at + 1) }));
+  const tip = new Map<string, number>();
+  let above = -99;
+  for (const r of [...rows].sort((a, b) => b.v[b.v.length - 1] - a.v[a.v.length - 1])) {
+    above = Math.max(above + 26, Y(r.v[r.v.length - 1]));
+    tip.set(r.x.playerId, above);
+  }
+  return (
+    <div ref={box} data-run="race" className="relative" style={{ height }}>
+      <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
+        {rows.map(({ x, v }) => (
+          <polyline key={x.playerId} points={v.map((n, i) => `${X(i)},${Y(n)}`).join(" ")} fill="none" stroke={x.you ? "#fff" : "rgba(255,255,255,.42)"} strokeWidth={x.you ? 5 : 2.5} strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+      </svg>
+      {[...rows].sort((a, b) => +!!a.x.you - +!!b.x.you).map(({ x, v }) => (
+        <m.span key={x.playerId} className="absolute left-0 top-0 flex items-center gap-1.5" initial={false} animate={{ x: X(v.length - 1) - (x.you ? 4 : 1), y: tip.get(x.playerId)! - 16 }} transition={{ duration: 0.28, ease: EASE }}>
+          <Who x={x} size={x.you ? 34 : 28} className={x.you ? "shadow-[0_0_0_3px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.7)]"} />
+        </m.span>
+      ))}
+    </div>
+  );
+}
+
+/** Together: the lives, and each night one kept or lost. */
+export function LivesRun({ g }: { g: GameView }) {
+  const c = g.coop as { lives: number; of: number; nights: { episode: number; saved: boolean; answers: { answer: string }[] }[] } | null;
+  if (!c) return null;
+  // What most of them said that night.
+  const most = (xs: { answer: string }[]) => xs.map((x) => x.answer).sort((a, b) => xs.filter((y) => y.answer === b).length - xs.filter((y) => y.answer === a).length)[0];
+  return (
+    <div data-run="lives" className="pb-2">
+      <div className="flex items-center justify-center gap-4 py-4">
+      {Array.from({ length: c.of }, (_, i) => {
+        const on = i < c.lives;
+        return (
+          <m.svg key={i} viewBox="0 0 24 22" className={`w-[84px] ${on ? "text-white" : "text-white/20"}`} initial={false} animate={{ scale: on ? 1 : 0.82, rotate: on ? 0 : -8 }} transition={{ duration: 0.3, ease: EASE }} aria-hidden>
+            <path fill="currentColor" d="M12 21.4 2.6 12A6 6 0 0 1 11 3.5l1 1 1-1a6 6 0 0 1 8.4 8.5z" />
+          </m.svg>
+        );
+      })}
+      </div>
+      <ol className="flex justify-center gap-2">
+        {c.nights.map((n) => {
+          const who = g.cast.find((x) => x.id === most(n.answers));
+          return (
+            <li key={n.episode} className="w-[62px] text-center">
+              <span className="relative block aspect-square">
+                <span className={`block size-full overflow-hidden rounded-[4px] bg-white/8 ${n.saved ? "" : "opacity-60 grayscale"}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them */}
+                  {who?.photo && <img src={who.photo} alt="" className="size-full object-cover object-top" />}
+                </span>
+                {!n.saved && <i aria-hidden className="absolute -inset-x-1 top-1/2 block h-[3px] -rotate-[24deg] bg-live" />}
+              </span>
+              <b className="mt-1.5 block text-detail font-semibold">{who ? castName(who, g) : ""}</b>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

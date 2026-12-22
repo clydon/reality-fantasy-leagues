@@ -29,8 +29,8 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
     Object.assign(D, { now: () => Real.now() + off, parse: Real.parse, UTC: Real.UTC });
     window.Date = D;
   }, Date.parse(CLOCK.at) + 5000 - Date.now());
-  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : `?w=${v}`}${q}`;
-  const at = "[data-what-if], [data-play-first]";
+  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : v === "wall" ? "?wall=survivor" : `?w=${v}`}${q}`;
+  const at = "[data-what-if], [data-play-first], [data-wall]";
   const ready = async () => {
     await page.waitForFunction(() => document.documentElement.dataset.labReady === "yes", null, { timeout: 240_000 });
     await page.locator(at).first().waitFor({ timeout: 180_000 });
@@ -45,9 +45,11 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
   try {
     for (const v of arg("views", "first").split(",")) {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(url(v, "&play=0"), { waitUntil: "load", timeout: 180_000 });
+      // Stills are the end of each, as reduced motion has it.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(url(v), { waitUntil: "load", timeout: 180_000 });
       await ready();
-      await page.waitForTimeout(v === "first" ? 5200 : 900);
+      await page.waitForTimeout(1200);
       await page.screenshot({ path: path.join(OUT, `${v}.png`) });
       await page.screenshot({ path: path.join(OUT, `${v}-whole.png`), fullPage: true });
       if (args.includes("--short")) {
@@ -56,6 +58,7 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
         await page.screenshot({ path: path.join(OUT, `${v}-667.png`) });
         await page.setViewportSize({ width: 390, height: 844 });
       }
+      await page.emulateMedia({ reducedMotion: "no-preference" });
       if (args.includes("--mid")) {
         await page.goto(url(v), { waitUntil: "commit" });
         await page.locator(at).first().waitFor({ timeout: 180_000 });
@@ -76,7 +79,7 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
         await page.goto(url(v), { waitUntil: "commit" });
         await page.waitForFunction((s) => document.querySelector(s), at, { polling: "raf", timeout: 180_000 });
         const began = Date.now() / 1000 + 0.15;
-        await page.waitForTimeout(7600);
+        await page.waitForTimeout(Number(arg("secs", 9)) * 1000);
         await cdp.send("Page.stopScreencast");
         const got = frames;
         frames = null;

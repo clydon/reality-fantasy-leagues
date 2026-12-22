@@ -1,7 +1,7 @@
 "use client";
 
-// Play's first view (docs/design-round/play-shape.md): what's due, impossible to miss and one tap to do; how I'm doing in each game, in a
-// line; then a kind of game nobody here has played, playing itself on a show we're watching. Dev only.
+// Play's page (docs/design-round/play-shape.md): what's due, impossible to miss and one tap to do; how I'm doing in each game, in a line;
+// then kinds of game nobody here has played, each playing itself on a show we're watching; then the rest, by what it feels like. Dev only.
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { NavLink } from "../../nav";
@@ -9,31 +9,39 @@ import { paths } from "../../routes";
 import { moveHref } from "../../hub/sections";
 import { moveCard } from "../../show/moves";
 import { PlaceChip } from "../../ui/place-chip";
-import { FitLine } from "../../ui/fit-line";
-import type { ShowData } from "../../screens/show-space";
 import type { HubModel } from "../home-lab/data";
 import { byWords, type Overlay } from "../home-lab/r3/kit";
-import { LINE, picture, useRun, type Run } from "./what-if";
+import { picture, Reel, WORDS, type Run } from "./what-if";
 
 const shape = "[clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]";
 
-export function First({ model, runs, overlay, art, withShow }: { model: HubModel; runs: Run[]; overlay: Overlay | null; art: (r: Run) => ReactNode; withShow: (r: Run, f: (s: ShowData) => ReactNode) => ReactNode }) {
+/** How a kind of game feels to play, never what it's called: a tag on each kind, by hand, beside its line. */
+const FEELS: { name: string; of: string[] }[] = [
+  { name: "One tap a week", of: ["pool", "lives", "picks", "norepeat"] },
+  { name: "Pick once, just watch", of: ["bestball", "outlast", "reverse", "hat"] },
+  { name: "Everybody against the show", of: ["coop"] },
+  { name: "Chaos", of: ["guillotine", "bounty", "traitors", "twist"] },
+  { name: "For people who love numbers", of: ["market", "bank", "cap", "auction"] },
+];
+
+export function First({ model, runs, tiles, overlay, one }: { model: HubModel; runs: Run[]; tiles: Run[]; overlay: Overlay | null; one: (yellow: boolean, under?: boolean) => (r: Run, on: boolean) => ReactNode }) {
   const [now] = useState(() => Date.now());
   const [lead, ...more] = model.moves;
   const show = lead && model.shows.find((s) => s.moves.some((x) => x === lead));
   const a = show && overlay?.art[show.seasonId];
   const games = (model.hub?.games ?? []).filter((g) => !g.archived && g.chip);
-  const run = runs[0];
   const card = lead && show ? moveCard(lead, show.seasonId, false) : null;
+  const render = one(!card, true);
+  const by = new Map(tiles.map((t) => [t.base, t]));
   return (
     <div data-play-first>
-      <section className="dark relative isolate -mt-[74px] overflow-hidden pt-[74px] text-white">
+      <section className="dark relative isolate overflow-hidden pt-[74px] text-white">
         <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[330px] [mask-image:linear-gradient(180deg,#000_45%,transparent)]">
           {/* eslint-disable-next-line @next/next/no-img-element -- the show's own picture */}
-          {a?.back && <img src={a.back} alt="" className="size-full object-cover" style={{ objectPosition: "58% 30%" }} />}
+          {a?.back && <img src={a.back} alt="" className="size-full object-cover" style={{ objectPosition: "58% 0%" }} />}
         </span>
         <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[330px] bg-[linear-gradient(180deg,rgba(6,8,12,.72),rgba(6,8,12,.1)_34%,rgba(11,14,21,.9)_84%)]" />
-        <div className="px-4 pt-[74px]">
+        <div className="px-4 pt-[44px]">
           {card && show && lead && (
             <>
               <p className="mb-2.5 type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">{show.label}</p>
@@ -81,27 +89,46 @@ export function First({ model, runs, overlay, art, withShow }: { model: HubModel
           );
         })}
       </ul>
-      {run && withShow(run, () => <Door run={run} art={art(run)} />)}
+      <div className="mt-1">
+        <Reel items={runs} render={render} />
+      </div>
+      <div data-feels className="mt-6 grid gap-8">
+        {FEELS.map((f) => {
+          const of = f.of.map((id) => by.get(id)).filter((x): x is Run => !!x);
+          return of.length ? (
+            <section key={f.name}>
+              <h2 className="type-tab px-4" style={{ fontSize: 25 }}>
+                {f.name}
+              </h2>
+              <ul className="mt-3 flex gap-2.5 overflow-x-auto px-4 [scrollbar-width:none]">
+                {of.map((r) => (
+                  <Tile key={r.key} run={r} />
+                ))}
+              </ul>
+            </section>
+          ) : null;
+        })}
+      </div>
     </div>
   );
 }
 
-/** A what-if at the size of a door: the show's light, the game's name, its picture playing. A tap opens it whole. */
-export function Door({ run, art }: { run: Run; art: ReactNode }) {
-  const { at, cut, done } = useRun(run, true);
-  const g = run.weeks[at];
+/** A kind of game at the size of a tile: the same picture it has on its card, where the season has got to. */
+function Tile({ run }: { run: Run }) {
+  const w = 206, k = w / 330;
   return (
-    <NavLink href={`/home/play?w=${run.key}`} data-what-if-door={run.key} className="dark nd-press relative isolate mt-5 block overflow-hidden px-4 pb-6 pt-24 text-white">
-      <span aria-hidden className="absolute inset-0 -z-10 block [mask-image:linear-gradient(180deg,transparent,#000_16%,#000_50%,transparent_90%)]">{art}</span>
-      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_10%,rgba(11,14,21,.5)_34%,rgba(11,14,21,.9)_62%)]" />
-      <span className="block type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">What if you three had played</span>
-      <span className="mt-1 block w-full">
-        <FitLine sizes={[100, 92, 84, 76, 70, 64, 58]} className="type-title leading-[.86] [text-shadow:0_6px_30px_rgba(0,0,0,.45)]">
-          {run.name}
-        </FitLine>
-      </span>
-      <span className="mt-1.5 block type-row font-normal">{LINE[run.base]}</span>
-      <span className="mt-4 block">{picture(run, g, cut, done)}</span>
-    </NavLink>
+    <li className="flex-none" style={{ width: w }}>
+      <NavLink href={`/home/play?w=${run.key}`} data-tile={run.base} className="dark nd-press block overflow-hidden rounded-[4px] bg-card text-white">
+        <span aria-hidden className="block overflow-hidden" style={{ height: 138 }}>
+          <span className="block px-3 pt-3" style={{ width: 330, transform: `scale(${k})`, transformOrigin: "0 0" }} inert>
+            {picture(run, run.weeks[run.weeks.length - 1], true, true)}
+          </span>
+        </span>
+        <span className="block px-3 pb-3 pt-2">
+          <b className="type-caption block text-num">{run.name}</b>
+          <span className="mt-1 block min-h-[34px] type-small text-white/75">{WORDS[run.base]?.line ?? run.plain}</span>
+        </span>
+      </NavLink>
+    </li>
   );
 }
