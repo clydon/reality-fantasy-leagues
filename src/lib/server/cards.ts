@@ -91,13 +91,19 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
 // 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
 // 22: a seat that can't score any more is asked for nothing (seat-done.js), and a pool's and couch teams' how at the end (lane 7 part 12).
-// 23: twice, one on each lane: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an
-// athlete's last name kept; `plays` (Home's hero), and the standing's words' new facts (lane 7 part 13).
-// 24: the two lanes merged (2026-12-21): a card kept at 23 by either says only its own half of the above.
-// 25: roto's points week by week (lane 6 part 61: `categories.rotoBy`), its season's graph.
-// 26: production's fixes, a team's players and the mid-game calls merged in (2026-12-22): one number over both sides' cards.
+// From 23 to 27 two branches counted apart, so each of those numbers was used by both. The sports lane's:
+// 23: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an athlete's last name kept.
+// 24: the redesign's 23 merged in (2026-12-21). 25: roto's points week by week (lane 6 part 61: `categories.rotoBy`), its season's graph.
+// 26: production's fixes, a team's players and the mid-game calls merged in (2026-12-22).
 // 27: a pick on a player's number says the stat and whose (lane 6 part 62: a list says it as it stands).
-export const CARDS_FORMAT = 27;
+// The redesign's:
+// 23: a game that ended before its season asks for nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts
+// (lane 7 part 13). 24: an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line` (lane 7 part 15).
+// 25: a game's own part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
+// 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
+// 27: release-2 (26) and grid-8 (25) merged into the redesign (24).
+// 28: the redesign (27) merged into the sports lane (27) raised it (2026-12-22), so a card made by either is made again.
+export const CARDS_FORMAT = 28;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

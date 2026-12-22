@@ -5,13 +5,12 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { openStartGame } from "../couch/start-game";
 import { airTime, lockTime } from "../clock";
-import { useCouchGames, useCouchOthers, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
-import { GameCard, JoinChip } from "./board";
+import { useCouchGames, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
-import { Block } from "./parts";
+import { Block, moveButton } from "./parts";
 import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool-words";
-import { countedYet, latestSeen, quickName } from "./night";
+import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { gameInk, ordinal } from "../games";
@@ -27,12 +26,12 @@ import { yourMove, type YourMove } from "./your-move";
 import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
 import { catsTally } from "@/lib/sports/game-glance";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { useOpenWatch } from "./watch-along";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
 
-// The Games tab as the way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md, -check.md; 2026-11-21),
+// A sport's Games tab, and the rows a show's shares with it (a show's is games-list.tsx since Tonight A 2.0's part 3: one card a game).
+// The way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md, -check.md; 2026-11-21),
 // after Round 3's "what's on" (docs/design-round/round3-short-games-spec.md, 2026-11-18): the next episode's one-episode games first
 // (yours, the couch's to join, Start one), your longer games a row each, longer games to join, Start, your record. No results: Tonight
 // holds the night, each game's page the season. The archive is a page pushed over the tab: your record across the season's finished
@@ -181,7 +180,7 @@ export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
 
 /** Again in the Games tab's results (Round 3): each of the newest episode's finished games whose kind isn't on again yet, one tap
  *  each to its screen on the next episode. */
-function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
+export function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
   const seasonId = show.header?.seasonId ?? "";
   const seen = new Set<string>();
   const ready = games.filter((a) => a.to !== null && !seen.has(a.kind) && !!seen.add(a.kind) && nextAfter(show, a.to) !== null && !onAgain(show, a.kind, a.to));
@@ -264,7 +263,7 @@ export function tally(rec: SeasonRecord) {
 }
 
 /**
- * The Games tab's body, the way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md; the user, 2026-11-21:
+ * A sport's Games tab's body, the way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md; the user, 2026-11-21:
  * Tonight is the night, Games is what you can play, a game's page is the season). The smallest step first:
  *   1. For Ep N, each episode with one-episode games (your next first; one that's aired and only waits on your reveal folds to a
  *      line): yours (their state, their move), then the couch's you're not in (who's in, when it locks, Join); in your next
@@ -303,8 +302,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const home = show.upNext?.number === airing ? airing : next <= show.latestAired ? next : null;
   const reach = Math.max(next, airing);
   const blocks = [...new Set([...eps, ...(home !== null ? [home] : []), ...open.filter((g) => g.span && g.span.from === g.span.to && g.span.from >= next && g.span.from <= reach).map((g) => g.span!.from)])].sort((a, b) => a - b);
-  // Your season games (a sport's: longer games), soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
-  const sport = show.header?.show.kind === "sport";
+  // Your longer games, soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
   const longer = [...[...season].sort((a, b) => endOf(a) - endOf(b)), ...[...later].filter((g) => !oneGame(g)).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))];
   // Five, or four and a fold; a game whose move is due never folds (the check: a due move hidden under "4 more").
@@ -315,21 +313,6 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   // A game by its own name (Start a game names it after what was made: "Secret Traitors", never its kind's "Outlast"; E2's review,
   // BACKLOG 447), its kind's name only where it has none of its own.
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
-  // The couch's games you don't play, as their cards (show games slice 3; the mock's games-watch): who leads, the night's best, and
-  // the way in where your move would be. Someone playing none sees them all as The couch's games; someone playing some, the ones
-  // they could join (a game not counting yet keeps its row). A sport keeps today's rows.
-  const watchOn = !sport && !!couchId && !show.solo && !show.readOnly;
-  const others = useCouchOthers(seasonId, watchOn ? couchId : null);
-  const viewOf = new Map((others.data?.games ?? []).map((v) => [v.leagueId, v]));
-  const joinOf = new Map((couchGames.data?.games ?? []).map((j) => [j.leagueId, j]));
-  const carded = (v: GameView | undefined): v is GameView => !!v && !v.stageOf && !oneGame(v) && countedYet(v) && v.table.length > 0;
-  const fromOf = (j: JoinGame) => (j.ownPace ? epName(show.words, (latestSeen(show) ?? 0) + 1, "short") : j.underway ? epName(show.words, j.latest + 1, "short") : null);
-  const watchCard = (v: GameView) => {
-    const j = joinOf.get(v.leagueId);
-    return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher action={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoining} /> : null} />;
-  };
-  const couchCards = !playing && watchOn ? (others.data?.games ?? []).filter(carded) : [];
-  const couchShown = allJoin || couchCards.length <= 5 ? couchCards : couchCards.slice(0, 4);
   const joinName = (g: JoinGame) => g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName);
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
@@ -342,7 +325,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   );
   // A sport's results show as its game plays (unless you hide sports scores: then the game's own card holds them), never "when you
   // reveal it" (BACKLOG 309).
-  const reveals = show.header?.show.kind === "sport" ? "results as it plays" : "results when you reveal it";
+  const reveals = "results as it plays";
   return (
     <div data-whats-on>
       {blocks.map((n) => {
@@ -401,7 +384,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
         );
       })}
       {longer.length > 0 && (
-        <Block title={sport ? "Your longer games" : "Your season games"} aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
+        <Block title="Your longer games" aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
           <div data-games-season className="flex flex-col">
             {longShown.map((g) => row(g))}
             {longFolded.length > 0 && (
@@ -416,27 +399,10 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
           </div>
         </Block>
       )}
-      {couchCards.length > 0 && (
-        <Block title="The couch's games" aside={`${couchCards.length} ${couchCards.length === 1 ? "game" : "games"}`}>
-          <p className="-mt-1 mb-3 type-body text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
-          <div data-games-couch className="flex flex-col">
-            {couchShown.map(watchCard)}
-            {couchShown.length < couchCards.length && (
-              <button type="button" data-games-couch-fold={couchCards.length - couchShown.length} onClick={() => setAllJoin(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 py-2 text-left">
-                <span className="min-w-0 flex-1">
-                  <b className="block text-row font-semibold">{`${couchCards.length - couchShown.length} more`}</b>
-                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{couchCards.slice(couchShown.length).map((v) => v.name).join(" · ")}</small>
-                </span>
-                <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
-          </div>
-        </Block>
-      )}
-      {couchId && longTo.length > 0 && !couchCards.length && (
-        <Block title={sport ? "Longer games to join" : "Season games to join"} aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
+      {couchId && longTo.length > 0 && (
+        <Block title="Longer games to join" aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
           <div data-games-join-season className="flex flex-col">
-            {joinShown.map((g) => carded(viewOf.get(g.leagueId)) ? watchCard(viewOf.get(g.leagueId)!) : (
+            {joinShown.map((g) => (
               <LaunchRow
                 key={g.leagueId}
                 data={{ "data-join-row": g.leagueId, "data-join-game": g.gameName }}
@@ -469,21 +435,26 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       {start}
       {/* With no episode to start a one-episode game on (a season played out), the extras fold sits on its own. */}
       {home === null && <section className="mt-[26px] px-4">{extrasFold}</section>}
-      {record && record.played > 0 && (
-        <section className="mt-[26px] px-4">
-          <button type="button" data-archive-open data-games-record onClick={door.show} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
-            <b className="type-num w-10 flex-none text-center text-num-lead leading-none">{record.played}</b>
-            <span className="min-w-0 flex-1">
-              <b className="block text-row font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
-              <small className={`mt-0.5 block truncate text-detail ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
-            </span>
-            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-          </button>
-        </section>
-      )}
+      {record && record.played > 0 && <RecordRowDoor record={record} onClick={door.show} />}
       {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       <ArchivePage show={show} open={door.open} onClose={door.close} />
     </div>
+  );
+}
+
+/** Your finished games in a row, the door to their page: how many, and how you've done. */
+export function RecordRowDoor({ record, onClick }: { record: ReturnType<typeof tally>; onClick: () => void }) {
+  return (
+    <section className="mt-[26px] px-4">
+      <button type="button" data-archive-open data-games-record onClick={onClick} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
+        <b className="type-num w-10 flex-none text-center text-num-lead leading-none">{record.played}</b>
+        <span className="min-w-0 flex-1">
+          <b className="block text-row font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
+          <small className={`mt-0.5 block truncate text-detail ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
+        </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      </button>
+    </section>
   );
 }
 
@@ -580,7 +551,7 @@ export function LaunchRow({ data, dot, name, length, href, whole, second, right,
 }
 
 /** One of your one-episode games for an episode: who's in (you ringed, dashed until you've moved), your move's state, its button. */
-function QuickRow({ show, g, move }: { show: ShowData; g: GameView; move: YourMove | null }) {
+export function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move: YourMove | null; /** Its episode, where no heading names it (a show's list of cards). */ length?: string }) {
   const nav = useNav();
   const seasonId = show.header?.seasonId ?? "";
   const ep = g.from as number;
@@ -613,8 +584,17 @@ function QuickRow({ show, g, move }: { show: ShowData; g: GameView; move: YourMo
     <LaunchRow
       data={{ "data-night-row": g.leagueId, "data-night-in": mineIn ? "yes" : "no" }}
       name={quickName(g.name)}
+      kind={!!length}
+      length={length}
       href={paths.gamePage(seasonId, g.leagueId)}
       second={
+        // On a show's list of cards (`length`): the state whole on its own line, then who's in ("Answered · change bef…" never).
+        length ? (
+          <span className="flex min-w-0 flex-col gap-2">
+            <small className="text-detail text-muted-foreground">{state}</small>
+            <People faces={seats.map((r) => ({ id: r.userId ?? r.playerId, name: r.you ? "You" : r.name, bot: r.bot }))} you={g.you ? { id: g.you.userId ?? g.you.playerId, in: mineIn } : null} />
+          </span>
+        ) : (
         <>
           <People faces={seats.map((r) => ({ id: r.userId ?? r.playerId, name: r.you ? "You" : r.name, bot: r.bot }))} you={g.you ? { id: g.you.userId ?? g.you.playerId, in: mineIn } : null} />
           <small className="min-w-0 truncate text-detail text-muted-foreground">
@@ -622,13 +602,18 @@ function QuickRow({ show, g, move }: { show: ShowData; g: GameView; move: YourMo
             <b className="font-semibold text-foreground">You&apos;re in</b> · {state}
           </small>
         </>
+        )
       }
       right={
-        action && go ? (
+        action && go ? (length ? (
+          <button type="button" data-night-move={g.leagueId} aria-label={`${action}: ${quickName(g.name)}`} onClick={go} className={moveButton(dueIn(g, new Map(move ? [[g.leagueId, move]] : [])))}>
+            {action}
+          </button>
+        ) : (
           <Btn tone="optional" className="h-10 flex-none px-4" data-night-move={g.leagueId} onClick={go}>
             {action}
           </Btn>
-        ) : null
+        )) : null
       }
     />
   );
@@ -636,22 +621,6 @@ function QuickRow({ show, g, move }: { show: ShowData; g: GameView; move: YourMo
 
 /** Start a one-episode game for episode `n`: a dashed row, the app's way to make something (Start a game, on its quick length). */
 function StartQuick({ show, n, first: alone }: { show: ShowData; n: number; first: boolean }) {
-  const openWatch = useOpenWatch();
-  // Once the episode has aired (on now, or out and not seen): Make a game on it, from your point (show calls); its sheet keeps
-  // Every kind of game a tap away. Before then, a one-episode game as always.
-  const aired = show.header?.show.kind !== "sport" && (n <= (show.latestAired ?? 0) || (!!show.upNext?.live && show.upNext.number === n));
-  if (aired)
-    return (
-      <button type="button" data-start-row="make" onClick={() => openWatch(n, { make: true })} className={`nd-press flex min-h-16 w-full items-center gap-3 py-2 text-left ${alone ? "" : "border-t border-border"}`}>
-        <span className="grid size-[34px] flex-none place-items-center rounded-[4px] outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
-          <Plus className="size-5" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <b className="block text-row font-bold">Make a game on {epName(show.words, n, "short")}</b>
-          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{show.upNext?.live && show.upNext.number === n ? "On now" : "Out now"} · from your point on · anyone on the couch can join</small>
-        </span>
-      </button>
-    );
   return (
     <button
       type="button"

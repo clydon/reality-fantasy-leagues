@@ -9,6 +9,8 @@ const { pickAskOf } = require("./move-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const LineupDue = require("../sports/lineup-due.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { calledOf } = require("./cast-name.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { askedToReplace, seatDone } = require("./seat-done.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
@@ -56,6 +58,12 @@ function draftKindOf(state) {
 // or null (best ball, Outlast after its draft, Out of a hat: nothing of yours to set, so its plate says where you stand).
 function asksOf(state) {
   const p = StateLogic.piecesOf(state);
+  // Questions asked once, before the season (Season predictions, Over or under), leave nothing to set each episode: it said "All set for Ep 6"
+  // of a game with nothing in Ep 6 (lane 7 part 15). One that opens at the finale is asked then.
+  if (p.hasQuestions && !p.hasRoster && !p.hasWeeklyPicks && !p.hasCalls) {
+    const qs = StateLogic.AnswerLogic.questions(state);
+    if (qs.length && qs.every((q) => q.asked === "once")) return qs.some((q) => q.opens && q.opens.last) ? "finale" : null;
+  }
   // Best ball's lineup is its best scores, counted for you (lane 7 part 6: it said "each", so the Games row offered "Set your lineup").
   if ((p.hasActiveRoster && !p.hasBestBall) || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
   return p.supportsFinalePredictions ? "finale" : null;
@@ -218,6 +226,10 @@ function playerItems(state, playerId, seenThrough, now) {
     const view = G.viewFor(state, playerId, seenThrough);
     return withSport(liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick"));
   }
+  // A game that's over asks nothing either: one that ends before its season (a race's finish reached, the last seat standing) still has an
+  // episode to come, and Tonight's strip asked the winner's couch for a lineup in it. Read at your mark: a move stays asked until your
+  // reveal says it ended, as a seat's going does (seat-done.js).
+  if (StateLogic.gameOver(state) && (!Number.isInteger(seenThrough) || StateLogic.gameOver(G.viewFor(state, playerId, seenThrough)))) return [];
   return [...withSport(liveItems(state, playerId, seenThrough)), ...waiverItems(state, playerId, seenThrough)];
 }
 
@@ -262,7 +274,7 @@ function waiverItems(state, playerId, seenThrough) {
     const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
     if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
   }
-  const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
+  const names = owed.lossIds.map((id) => calledOf(StateLogic.getCastaway(state, id))).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.
   const text = W.fillsSpots(state, p)
@@ -301,6 +313,17 @@ function liveItems(state, playerId, seenThrough) {
       const B = StateLogic.BlindDraftLogic;
       if (!B.isRevealed(state) && B.eligiblePlayers(state).some((p) => p.id === playerId) && !B.hasLocked(state, playerId)) {
         items.push({ kind: "blindDraft", text: "Lock in your draft picks", href: "/draft" });
+      }
+    } else if (StateLogic.AuctionLogic.on(state)) {
+      // An auction's sealed bids (lane 7 part 15: nothing said they were due, and no screen took them), a blind draft's kind of move in
+      // the turn-based room's place (`draft`), with the money there is for how many (`budget`).
+      const A = StateLogic.AuctionLogic;
+      if (A.ready(state) && A.eligiblePlayers(state).some((p) => p.id === playerId) && !A.hasLocked(state, playerId)) {
+        // It closes as the game's first episode starts, with whatever is in; `remind`, what not bidding costs (db/reminders.js).
+        const first = StateLogic.startEpisode(state);
+        const ep = first === null ? null : (state.episodes || []).find((e) => e.number === first);
+        const fill = StateLogic.PriceLogic.config(state).fallback !== "short";
+        items.push({ kind: "blindDraft", draft: "auction", text: "Place your bids", remind: `Place your bids, or ${fill ? "be given whoever's left" : "start with no team"}`, href: "/draft", ...(ep ? { episode: first, deadline: ep.airsAt || null } : {}), budget: { total: StateLogic.PriceLogic.config(state).total, each: StateLogic.rosterSize(state) } });
       }
     } else {
       const turn = StateLogic.currentDraftTurn(state);

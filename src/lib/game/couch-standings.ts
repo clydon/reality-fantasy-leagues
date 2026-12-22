@@ -104,10 +104,14 @@ export interface GameStanding {
   part?: [string, string];
   /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
    *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
-  draft?: { turn: string; yours: boolean } | null;
-  /** Lane 7 part 13: the reader's own call for who wins the season, in a game with one asked once, as far as they've seen: who, and
-   *  whether they've gone home. Absent with no such question or no call. */
-  winner?: { name: string; out: boolean } | null;
+  draft?: { turn: string; yours: boolean; /** Lane 7 part 15: one made in secret (a blind draft's picks, an auction's bids): `yours` is
+    whether your sheet is still to come, and `waiting` whose else aren't in. */ sealed?: { of: "bids" | "picks"; waiting: string[] } } | null;
+  /** Lane 7 part 13: the reader's own call for who wins the season, in a game with one asked once, as far as they've seen: who (and what
+   *  they go by: cast-name.js), and whether they've gone home. Absent with no such question or no call. */
+  winner?: { name: string; goesBy?: string; out: boolean } | null;
+  /** Lane 7 part 15: a game that is one over or under, asked once: the reader's side, the line, what it counts ("Idols played") and the
+   *  count as far as they've seen. Absent for any other game, or with no answer. */
+  line?: { side: "over" | "under"; line: number; n: number; what: string | null } | null;
   /** Over for the reader while others in it still have episodes to watch that can move it (Bingo, a game at your own pace): their names
    *  (couch-hub.ts stillWatching). Absent when nobody has. */
   waiting?: string[];

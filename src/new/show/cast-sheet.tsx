@@ -724,7 +724,9 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
         const on = open === g.leagueId;
         const rows = on ? holderRows(g, id, w) : [];
         // A castaway's row: their points there, signed, and where that places them in that game's cast.
-        const place = scored && points !== null ? `${placeWord(placeOf(g.cast.map((x) => x.points ?? 0), points))} of ${g.cast.length}` : null;
+        // No place while everyone's level (lane 7 part 15: "1st of 18" on 0 beside a bid you're about to make read as the best of them).
+        const all = g.cast.map((x) => x.points ?? 0);
+        const place = scored && points !== null && all.some((x) => x !== all[0]) ? `${placeWord(placeOf(all, points))} of ${g.cast.length}` : null;
         return (
           <div key={g.leagueId} className="border-t border-border" data-person-game={g.leagueId}>
             <button

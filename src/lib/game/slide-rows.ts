@@ -1,6 +1,8 @@
 import type { Castaway, Episode, LeagueState } from "./types";
+import { calledOf } from "./cast-name.js";
 import StateLogic from "./state-logic.js";
 import { momentNamer } from "./moment-names";
+import { telling, TOLD_LATER } from "./episode-view";
 import { finishOf, publicMediaSrc } from "./selectors";
 import { andList, ordinal } from "./modules";
 
@@ -56,9 +58,9 @@ export function bountyRows(view: LeagueState, ep: Episode, me: string): MovedRow
     if (!c || (!x.got && !x.paid)) return [];
     // Both ways on one night (a shared cast): each half with its number, so a bounty of 0 still says why.
     const both = x.got > 0 && x.paid > 0;
-    const got = x.got ? `Voted out by your ${andList([...x.voters].map((v) => first(castOf(view, v)?.name)))}${both ? ` +${r1(x.got)}` : ""}` : null;
+    const got = x.got ? `Voted out by your ${andList([...x.voters].map((v) => calledOf(castOf(view, v))))}${both ? ` +${r1(x.got)}` : ""}` : null;
     const paid = x.paid ? `${got ? "yours too, paid" : "Paid"} to ${andList([...x.to].map((p) => nameOf(view, p, me)))}${both ? ` −${r1(x.paid)}` : ""}` : null;
-    return [{ label: `Bounty on ${x.paid && !x.got ? "your " : ""}${first(c.name)}`, line: [got, paid].filter(Boolean).join(" · "), points: r1(x.got - x.paid), photo: publicMediaSrc(c.photoUrl), face: c.name, out: true }];
+    return [{ label: `Bounty on ${x.paid && !x.got ? "your " : ""}${calledOf(c)}`, line: [got, paid].filter(Boolean).join(" · "), points: r1(x.got - x.paid), photo: publicMediaSrc(c.photoUrl), face: c.name, out: true }];
   });
 }
 
@@ -92,6 +94,27 @@ export function ruleLine(view: LeagueState, ep: Episode, me: string): string | n
   return null;
 }
 
+/** What a game's own rules did this season, newest first (lane 8 part 3, the door's "What changed this season"): a double night and who
+ *  chose it, each bounty and whom it moved, the secret role once it's out. From the viewer's own copy, so never past their mark. */
+export function seasonChanges(view: LeagueState, me: string): { episodes: number[]; line: string }[] {
+  const cfg = S.BountyLogic.of(view);
+  const out: { episode: number; line: string }[] = [];
+  for (const ep of [...(view.episodes ?? [])].sort((a, b) => b.number - a.number)) {
+    if (!S.inPlay(view, ep.number) || !S.episodeHasResults(ep)) continue;
+    const rule = ruleLine(view, ep, me);
+    if (rule) out.push({ episode: ep.number, line: rule.replace(" tonight", "") });
+    const moved = cfg ? S.BountyLogic.episodeLines(view, ep, cfg) : null;
+    const seats = moved ? [...moved].filter(([, v]) => v).sort((a, b) => b[1] - a[1]) : [];
+    if (!moved) continue;
+    const who = [...new Set(S.BountyLogic.votesAt(view, ep).map(([, t]) => t))].map((id) => calledOf(castOf(view, id))).filter(Boolean);
+    out.push({ episode: ep.number, line: !seats.length ? `Bounty on ${andList(who)}: nobody gained` : `Bounty on ${andList(who)}: ${seats.map(([pid, v]) => `${nameOf(view, pid, me)} ${v > 0 ? "+" : "\−"}${Math.abs(r1(v))}`).join(", ")}` });
+  }
+  // The same thing on several nights is one line ("Ep 5, 6 and 12").
+  const by = new Map<string, number[]>();
+  for (const x of out) by.set(x.line, [x.episode, ...(by.get(x.line) ?? [])]);
+  return [...by].map(([line, episodes]) => ({ episodes, line }));
+}
+
 interface PoolRow {
   episode: number;
   castawayId: string | null;
@@ -116,8 +139,8 @@ export function leftWords(view: LeagueState, cs: Castaway[]): string {
   const uniq = [...new Map(cs.map((c) => [c.id, c])).values()];
   const place = (c: Castaway) => (typeof c.placementOrder === "number" ? view.castaways.length - c.placementOrder + 1 : null);
   const home = uniq.filter((c) => !(finishOf(view, c) && place(c)));
-  const said = uniq.filter((c) => !home.includes(c)).map((c) => `${first(c.name)} finished ${ordinal(place(c)!)}`);
-  return [home.length ? `${andList(home.map((c) => first(c.name)))} went home` : null, ...said].filter(Boolean).join(", ");
+  const said = uniq.filter((c) => !home.includes(c)).map((c) => `${calledOf(c)} finished ${ordinal(place(c)!)}`);
+  return [home.length ? `${andList(home.map((c) => calledOf(c)))} went home` : null, ...said].filter(Boolean).join(", ");
 }
 
 /** A seat's night in a pool, beside its name on the ladder: "Linnea went home", "Used a mulligan", "Bought back in", else who it
@@ -130,7 +153,7 @@ export function poolDid(view: LeagueState, playerId: string, n: number): string 
   const picks = poolPicks(view, r);
   if (!picks.length) return "No pick";
   const gone = picks.filter((x) => !x.kept).map((x) => x.c);
-  return gone.length ? leftWords(view, gone) : `${picks.length > 1 ? "" : "Picked "}${andList([...new Set(picks.map((x) => first(x.c.name)))])}`;
+  return gone.length ? leftWords(view, gone) : `${picks.length > 1 ? "" : "Picked "}${andList([...new Set(picks.map((x) => calledOf(x.c)))])}`;
 }
 
 /** What can still save a seat after the night, as what it can do: "You can still use a mulligan and buy back in once". A buyback past its
@@ -146,22 +169,43 @@ export function extrasLeft(view: LeagueState, me: string, next: number): string 
   return xs.length ? `You can still ${xs.join(" and ")}` : null;
 }
 
+/** What a seat in a pool on lives has left, in the bell's words: "2 lives, a mulligan and a buyback left". The same reading as
+ *  extrasLeft's: a buyback past its deadline isn't said. */
+export function extrasHeld(view: LeagueState, me: string, next: number, lives: number): string {
+  const parts = S.PickEmLogic.parts(view);
+  const h = S.pickEmHistory(view, me) as { mulligans?: number; buybacks?: number };
+  const ml = parts?.mulligans ? Math.max(0, h.mulligans ?? parts.mulligans) : 0;
+  const bb = parts?.buyback && S.PickEmLogic.canBuyBack(view, parts.buyback, next) ? Math.max(0, h.buybacks ?? parts.buyback.times) : 0;
+  const some = (n: number, one: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${one}s`] : []);
+  const xs = [`${lives} ${lives === 1 ? "life" : "lives"}`, ...some(ml, "mulligan"), ...some(bb, "buyback")];
+  return `${xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]} left`;
+}
+
 export interface StageStep {
   key: string;
   name: string;
   state: "done" | "now" | "next";
+  /** The watch along's door (lane 8 part 3): its episodes ("Ep 1 to 4", "From Ep 5"), and once it's over who won it ("Jordan won"). */
+  when?: string;
+  won?: string;
 }
 
-/** A game in stages' track at an episode: each of its own stages, done, on tonight, or still to come. */
+/** A game in stages' track at an episode: each of its own stages, done, on tonight, or still to come; its episodes where they're known,
+ *  and who won one that's over. */
 export function stageTrack(view: LeagueState, n: number): StageStep[] {
   if (!S.StageLogic.on(view)) return [];
   return S.StageLogic.standings(view)
     .filter((s) => !s.side && !s.alongside)
-    .map((s, i) => ({
-      key: s.key,
-      name: s.name || `Stage ${i + 1}`,
-      state: s.from != null && s.from <= n && (s.to == null || s.to >= n) ? ("now" as const) : s.over || (s.to != null && s.to < n) ? ("done" as const) : ("next" as const),
-    }));
+    .map((s, i) => {
+      const won = s.over ? (view.players ?? []).filter((p) => (s.rows as { playerId: string; place: number }[]).some((r) => r.playerId === p.id && r.place === 1)) : [];
+      return {
+        key: s.key,
+        name: s.name || `Stage ${i + 1}`,
+        state: s.from != null && s.from <= n && (s.to == null || s.to >= n) ? ("now" as const) : s.over || (s.to != null && s.to < n) ? ("done" as const) : ("next" as const),
+        ...(s.from != null ? { when: s.to == null ? `From Ep ${s.from}` : s.to > s.from ? `Ep ${s.from} to ${s.to}` : `Ep ${s.from}` } : {}),
+        ...(won.length ? { won: won.length > 1 ? `${andList(won.map((p) => first(p.name)))} tied` : `${first(won[0].name)} won` } : {}),
+      };
+    });
 }
 
 /** One of an episode's goals (a card of moments, score.only 'card'): who of yours hit it, who else on the couch did, what it paid. */
@@ -170,31 +214,60 @@ export interface GoalRow {
   hit: { name: string; photo: string | null }[];
   /** The other seats who hit it, by player id. */
   also: string[];
+  /** What it paid you; on a row nobody hit, what the goals told later did (TOLD_LATER). */
   points: number;
 }
 
-/** The episode's goals, the ones you hit first, in the card's order; null for a game with no card, or none chosen yet. */
+/** Who a seat has on an episode's goals: its picks, else its lineup. */
+const goalPicks = (view: LeagueState, ep: Episode, pid: string): string[] => {
+  const p = S.pickEmPickFor(view, ep.id, pid) as { castawayId: string; more?: string[] } | null;
+  return p?.castawayId ? [p.castawayId, ...(p.more ?? [])] : S.activeRosterLineupFor(view, ep.id, pid);
+};
+
+/** How many of the episode's goals each seat has hit, as the game counts them (`once`: a goal once a night; else each of its people's hits
+ *  counts), and each of its people (lane 8 part 3, the watch along's row and ladder); null for a game with no card, or none chosen yet. */
+export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: boolean; seats: Map<string, { hit: number; people: { name: string; goesBy?: string; hit: number }[] }> } | null {
+  const card = S.ActiveRosterLogic.cardAt(view, ep.number);
+  if (!card?.length) return null;
+  const evs = S.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
+  const did = new Map(card.map((g) => [g.id, new Set(evs.filter((e) => e.type === g.id && e.castawayId).map((e) => e.castawayId!))]));
+  const once = S.ActiveRosterLogic.hits(view) === "objective";
+  const seats = new Map(
+    (view.players ?? []).map((p) => {
+      const ids = goalPicks(view, ep, p.id);
+      const people = ids.flatMap((id) => {
+        const c = castOf(view, id);
+        return c ? [{ name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), hit: card.filter((g) => did.get(g.id)!.has(id)).length }] : [];
+      });
+      return [p.id, { hit: once ? card.filter((g) => ids.some((id) => did.get(g.id)!.has(id))).length : people.reduce((t, x) => t + x.hit, 0), people }];
+    })
+  );
+  return { of: card.length, once, seats };
+}
+
+/** The episode's goals, the ones you hit first, in the card's order; null for a game with no card, or none chosen yet. One that tells the
+ *  secret role of someone still in names nobody till they've left, and never says nobody hit it: what those paid you is one line of its own,
+ *  as on a game's other sheets (episode-view.ts toldItems). */
 export function goalsOf(view: LeagueState, ep: Episode, me: string): GoalRow[] | null {
   const card = S.ActiveRosterLogic.cardAt(view, ep.number);
   if (!card?.length) return null;
   const say = momentNamer(view);
   const evs = S.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
-  const picks = (pid: string): string[] => {
-    const p = S.pickEmPickFor(view, ep.id, pid) as { castawayId: string; more?: string[] } | null;
-    return p?.castawayId ? [p.castawayId, ...(p.more ?? [])] : S.activeRosterLineupFor(view, ep.id, pid);
-  };
+  const picks = (pid: string): string[] => goalPicks(view, ep, pid);
   const mine = picks(me);
   const others = (view.players ?? []).filter((p) => p.id !== me && !p.ghost && p.active !== false).map((p) => ({ id: p.id, ids: picks(p.id) }));
   const once = S.ActiveRosterLogic.hits(view) === "objective";
-  const rows = card.map((g) => {
+  const tells = telling(view);
+  let later = 0;
+  const rows = card.flatMap((g) => {
     const did = new Set(evs.filter((e) => e.type === g.id && e.castawayId).map((e) => e.castawayId!));
-    const hit = mine.filter((id) => did.has(id)).map((id) => castOf(view, id)).filter((c): c is Castaway => !!c);
-    return {
-      label: say(g.id),
-      hit: hit.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) })),
-      also: others.filter((o) => o.ids.some((id) => did.has(id))).map((o) => o.id),
-      points: r1(g.worth * (once ? Math.min(1, hit.length) : hit.length)),
-    };
+    const told = new Set([...did].filter((id) => ((c) => !c || !tells(c, g.id))(castOf(view, id))));
+    const worth = (n: number) => g.worth * (once ? Math.min(1, n) : n);
+    const hit = mine.filter((id) => told.has(id)).map((id) => castOf(view, id)).filter((c): c is Castaway => !!c);
+    const also = others.filter((o) => o.ids.some((id) => told.has(id))).map((o) => o.id);
+    later += worth(mine.filter((id) => did.has(id)).length) - worth(hit.length);
+    if (told.size < did.size && !hit.length && !also.length) return [];
+    return [{ label: say(g.id), hit: hit.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) })), also, points: r1(worth(hit.length)) }];
   });
-  return [...rows.filter((r) => r.hit.length), ...rows.filter((r) => !r.hit.length)];
+  return [...rows.filter((r) => r.hit.length), ...(r1(later) ? [{ label: TOLD_LATER, hit: [], also: [], points: r1(later) }] : []), ...rows.filter((r) => !r.hit.length)];
 }

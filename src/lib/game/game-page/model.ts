@@ -1,3 +1,4 @@
+import { calledOf } from "../cast-name.js";
 import { epName, epShort, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
@@ -232,7 +233,7 @@ function castFace(c: CastFace | null, id: string, o: Partial<FaceM> = {}): FaceM
   // The qualifier (a position, a role) keeps its place beside whatever state takes the line ("WR Â· Starting").
   const said = o.line ?? c?.tribe?.name ?? null;
   const line = c?.role ? (said ? `${c.role} Â· ${said}` : c.role) : said;
-  return { id, name: c ? first(c.name) : "Someone", photo: c?.photo ?? null, line, badge: o.badge ?? null, out: o.out ?? !!c?.knocked, on: o.on ?? false };
+  return { id, name: c ? calledOf(c) : "Someone", photo: c?.photo ?? null, line, badge: o.badge ?? null, out: o.out ?? !!c?.knocked, on: o.on ?? false };
 }
 
 function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx: PageContext): HeroM {
@@ -375,7 +376,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
     const cut = !!g.twists?.cut || has(page, "event", "cut");
     const pts = `${g.you.total} ${g.you.total === 1 ? "pt" : "pts"}`;
     // What's still hers to watch: her people still on the show.
-    const still = g.you.team.map((id) => g.cast.find((c) => c.id === id)).filter((c) => !!c && !c.left).map((c) => first(c!.name));
+    const still = g.you.team.map((id) => g.cast.find((c) => c.id === id)).filter((c) => !!c && !c.left).map((c) => calledOf(c));
     const watch = still.length ? ` · ${still.length > 2 ? `${still.slice(0, -1).join(", ")} and ${still.at(-1)}` : still.join(" and ")} still on the show` : "";
     return { kind: "out", tag: "Out", tone: "quiet", title: `${cut ? "Cut" : "Out"} after ${epName(ctx.words, outAfter, "tag")}`, line: `Your ${pts} stand${names ? ` · ${names} play${on.length === 1 ? "s" : ""} on` : ""}${watch}`, due: false, inPlace: false, go: null };
   }
@@ -448,7 +449,7 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
     const handicap = r.handicap ? `+${r.handicap} head start` : null;
     const sub =
       handicap ??
-      (isPool(page) && last ? `${epName(ctx.words, last.episode, "tag")}: ${faceOf(g, last.castawayId!)?.name.split(" ")[0] ?? "someone"}, ${last.correct ? "right" : "wrong"}` : r.week != null && !isPool(page) ? `${r.week >= 0 ? "+" : "−"}${Math.abs(r.week)} last ${E.toLowerCase()}` : r.side?.name ? r.side.name : null);
+      (isPool(page) && last ? `${epName(ctx.words, last.episode, "tag")}: ${calledOf(faceOf(g, last.castawayId!)) || "someone"}, ${last.correct ? "right" : "wrong"}` : r.week != null && !isPool(page) ? `${r.week >= 0 ? "+" : "−"}${Math.abs(r.week)} last ${E.toLowerCase()}` : r.side?.name ? r.side.name : null);
     // Out of head to head's playoffs only once they're seeded (Red Is For Leaving): before that, nobody has left.
     const seeded = !!g.matchups?.playoffs?.seeds?.length;
     const extras = [
@@ -491,7 +492,7 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
   if (you && isPool(page)) {
     for (const p of you.picks.filter((x) => x.castawayId && x.correct !== null).slice(-2).reverse()) {
       const c = faceOf(g, p.castawayId!);
-      items.push({ tag: p.correct ? "Survived" : "Wrong", tone: p.correct ? "good" : "quiet", title: `${c ? first(c.name) : "Your pick"} · your pick`, line: `${epName(ctx.words, p.episode)}`, face: p.castawayId });
+      items.push({ tag: p.correct ? "Survived" : "Wrong", tone: p.correct ? "good" : "quiet", title: `${c ? calledOf(c) : "Your pick"} · your pick`, line: `${epName(ctx.words, p.episode)}`, face: p.castawayId });
     }
   } else if (g.matchups?.last && g.matchups.last.points != null) {
     const l = g.matchups.last;
@@ -501,7 +502,7 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
     for (const w of you.weeks.slice(-2).reverse()) {
       const best = w.started[0];
       const c = best ? faceOf(g, best.id) : null;
-      items.push({ tag: `${w.total >= 0 ? "+" : "−"}${Math.abs(w.total)} pts`, tone: "quiet", title: `${epName(ctx.words, w.episode)}: you scored ${w.total}`, line: c && best ? `Your best: ${first(c.name)} ${best.points >= 0 ? "+" : "−"}${Math.abs(best.points)}` : null, face: best?.id ?? null });
+      items.push({ tag: `${w.total >= 0 ? "+" : "−"}${Math.abs(w.total)} pts`, tone: "quiet", title: `${epName(ctx.words, w.episode)}: you scored ${w.total}`, line: c && best ? `Your best: ${calledOf(c)} ${best.points >= 0 ? "+" : "−"}${Math.abs(best.points)}` : null, face: best?.id ?? null });
     }
   } else if (you?.week != null) {
     items.push({ tag: `${you.week >= 0 ? "+" : "−"}${Math.abs(you.week)}`, tone: "quiet", title: `${epName(ctx.words, g.through)}: you scored ${you.week}`, line: null, face: null });
@@ -511,7 +512,7 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
   for (const l of g.coop?.lost.slice(-2).reverse() ?? []) items.push({ tag: "−1 life", tone: "quiet", title: `${epName(ctx.words, l.episode)}`, line: `Nobody got “${l.question}”`, face: null });
   // Who went home, as far as you've seen: the latest episode's exits (a red tag: leaving).
   const gone = g.cast.filter((c) => c.knocked && c.out === g.through).slice(0, 2);
-  for (const c of gone) items.push({ tag: "Out", tone: "live", title: `${first(c.name)} went home`, line: `${epName(ctx.words, g.through)}`, face: c.id });
+  for (const c of gone) items.push({ tag: "Out", tone: "live", title: `${calledOf(c)} went home`, line: `${epName(ctx.words, g.through)}`, face: c.id });
   return { asOf: `As of ${epName(ctx.words, g.through)} · as far as you've watched`, items: items.slice(0, 4) };
 }
 

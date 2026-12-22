@@ -7,7 +7,7 @@ import { recipeKey, recipeOf } from "@/lib/game/saved-recipe";
 import type { SavedGame } from "@/lib/server/saved-games";
 import { SAVED_KEY, savedApi, useSavedGames } from "../../data";
 import { toast } from "../../ui/toast";
-import { lengthId, startOf, withSpan, type G, type Input, type Span } from "./model";
+import { savedLength, startOf, withSpan, type G, type Input, type Span } from "./model";
 
 // Saved games (the user, 2026-11-18: "there should be a way to favorite games so you can repeat it easily"; B1 of
 // docs/PLAN-start-a-game-redo.md). One heart, beside Start on every game's screen and on a ready game's row, saves the game as its
@@ -69,9 +69,7 @@ export function useToggleSaved() {
         qc.setQueryData(SAVED_KEY, await savedApi.unsave(key));
         return false;
       }
-      const lid = lengthId(g.span, input);
-      const length: Saved["length"] = lid === "next" ? "one" : lid.startsWith("until:") ? "few" : "season";
-      qc.setQueryData(SAVED_KEY, await savedApi.save({ base: g.base.id, name: g.name, spec: recipeOf(g.spec), length, from: g.from, on: input.label, seasonId: input.seasonId }));
+      qc.setQueryData(SAVED_KEY, await savedApi.save({ base: g.base.id, name: g.name, spec: recipeOf(g.spec), length: savedLength(g.span, input), from: g.from, on: input.label, seasonId: input.seasonId }));
       return true;
     } catch (e) {
       toast.quiet((e as Error).message);

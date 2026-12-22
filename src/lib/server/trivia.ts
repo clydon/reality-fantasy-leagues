@@ -99,7 +99,7 @@ async function seasonOf(user: SessionUser, id: string, couchId: string | null, h
 async function subjectsOf(user: SessionUser, showId: string, couchId: string | null, now: Date): Promise<{ seasons: TriviaSeason[]; subjects: Subject[] }> {
   const { rows } = await pool.query("SELECT id FROM show_seasons WHERE show_id = $1 ORDER BY season_number DESC", [showId]);
   const ids = rows.map((r) => r.id as string);
-  const [headers, schedules, marks] = await Promise.all([seasonHeaders(ids), seasonSchedules(ids, now), seenThroughAll(user.id)]);
+  const [headers, schedules, marks] = await Promise.all([seasonHeaders(ids), seasonSchedules(ids, now), seenThroughAll(user.id, pool, showId)]);
   const finished: string[] = [];
   let current: string | null = null;
   for (const id of ids) {
@@ -119,16 +119,18 @@ async function subjectsOf(user: SessionUser, showId: string, couchId: string | n
   const read = (id: string, done: boolean) => seasonOf(user, id, couchId, headers.get(id)!, done);
   const subjects: Subject[] = [];
   const asks = (s: TriviaSeason) => s.cast.some((c) => c.out != null);
-  for (const id of finished.slice(0, 3)) {
-    const s = await read(id, true);
-    if (asks(s)) {
-      out.push(s);
-      subjects.push({ season: s, through: Number.POSITIVE_INFINITY });
-      break;
-    }
+  // The newest finished one and the one you're on side by side, then the two before it only where it has nothing to ask: each is a season's
+  // whole facts, and Tonight waits for this read (four in a row were 3 s of it: release 2's check).
+  const [newest, ...before] = finished.slice(0, 3);
+  const [top, on] = await Promise.all([newest ? read(newest, true) : null, current ? read(current, false) : null]);
+  const older = top && !asks(top) ? await Promise.all(before.map((id) => read(id, true))) : [];
+  const done = [top, ...older].find((s): s is TriviaSeason => !!s && asks(s));
+  if (done) {
+    out.push(done);
+    subjects.push({ season: done, through: Number.POSITIVE_INFINITY });
   }
-  if (current) {
-    const s = await read(current, false);
+  if (current && on) {
+    const s = on;
     if (asks(s)) out.push(s);
     const mark = marks.get(current) ?? 0;
     subjects.unshift({ season: s, through: mark === EVERYTHING ? Number.POSITIVE_INFINITY : mark });
@@ -238,7 +240,7 @@ async function pastOf(user: SessionUser, showId: string): Promise<TriviaRound["p
         ORDER BY x.season_number DESC NULLS LAST`,
       [showId, user.id]
     ),
-    seenThroughAll(user.id),
+    seenThroughAll(user.id, pool, showId),
   ]);
   const open = rows.filter((r) => {
     const mark = marks.get(r.id) ?? 0;
@@ -273,7 +275,7 @@ async function lastOf(user: SessionUser, showId: string, couch: string | null, c
     rIds.length
       ? pool.query(`SELECT q.id, q.season_id, q.episode, q.kind, q.question, q.answer FROM trivia_questions q WHERE q.id = ANY($1::uuid[]) AND NOT ${TRIVIA_PULLED}`, [rIds])
       : Promise.resolve({ rows: [] as { id: string; season_id: string; episode: number; kind: string; question: string; answer: string }[] }),
-    seenThroughAll(user.id),
+    seenThroughAll(user.id, pool, showId),
     couch
       ? pool.query(
           `SELECT t.user_id, ${NAME} AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id

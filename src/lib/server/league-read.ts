@@ -4,7 +4,7 @@ import Bots from "@/lib/game/bot-logic.js";
 import { copyState } from "@/lib/game/copy-state.js";
 import { pool, withLeagueLock } from "./db";
 import { stampAirTimes } from "./air-times";
-import { notifyDraftTurn } from "./push-events";
+import { draftOver, notifyDraftDone, notifyDraftTurn } from "./push-events";
 import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
@@ -129,6 +129,8 @@ async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnTy
     const before = draftTurn(state);
     const next = await withLeagueLock(leagueId, () => {});
     if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    // A blind draft that closed, an auction that settled or a draw whose time came, with nobody's tap to say so.
+    else if (!draftOver(copyState(state))) notifyDraftDone(leagueId, next, null);
     return next;
   });
 }

@@ -26,7 +26,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const Loading = () => <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
 
-type Field = "name" | "photo" | "group";
+type Field = "name" | "goesBy" | "photo" | "group";
 type Changed = DeskCastaway & { changeId: string; text: string };
 
 /** /desk/castaway/<id>, the page's old address: on to its place under the season's Cast. */
@@ -111,6 +111,7 @@ export function CastawayPage({ seasonId, id }: { seasonId: string; id: string })
       </Section>
       <Section title="About them">
         <FieldRow data="name" label="Name" value={c.name} onOverride={() => setSheet("name")} />
+        <FieldRow data="goesBy" label="Goes by" value={c.goesBy ?? `${c.first} · their first name`} onOverride={() => setSheet("goesBy")} />
         <FieldRow data="photo" label="Photo" value={c.photoFrom} onOverride={() => setSheet("photo")} />
         <FieldRow data="group" label={`Starting ${T.group}`} value={groupValue} onOverride={() => setSheet("group")} />
         {c.properties.length > 0 && (
@@ -134,6 +135,7 @@ export function CastawayPage({ seasonId, id }: { seasonId: string; id: string })
 
       {/* Mounted while open: each opens with what they have now. */}
       {sheet === "name" && <NameSheet open onClose={close} c={c} onSave={(value) => write({ field: "name", value })} />}
+      {sheet === "goesBy" && <GoesBySheet open onClose={close} c={c} onSave={(value) => write({ field: "goesBy", value })} />}
       {sheet === "photo" && <PhotoSheet open onClose={close} c={c} path={path} onSave={(value) => write({ field: "photo", value })} />}
       {sheet === "group" && <GroupSheet open onClose={close} c={c} onSave={(value) => write({ field: "group", value })} />}
       {sheet === "props" && <PropsSheet open onClose={close} c={c} onSave={(value) => write({ field: "props", value })} />}
@@ -238,6 +240,33 @@ function NameSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =>
           const v = name.trim();
           if (!v) return s.setError("A name can't be blank.");
           if (v === c.name) return onClose();
+          void s.run(() => onSave(v));
+        }}
+      >
+        Save
+      </Btn>
+    </Sheet>
+  );
+}
+
+/** Override · goes by: the short name every screen uses ("Kilby" for Danny Kilby); blank, their first name. */
+function GoesBySheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => void; c: DeskCastaway; onSave: (v: string) => Promise<void> }) {
+  const [by, setBy] = useState(c.goesBy ?? "");
+  const s = useSave(onClose);
+  const firstName = c.name.split(" ")[0];
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Override · goes by" subtitle={c.reach}>
+      <Field data="cast-goes-by" data-override-input="" label="What the show calls them" placeholder={firstName} maxLength={30} value={by} onChange={(e) => setBy(e.target.value)} error={s.error} />
+      <p className={NOTE}>The short name every screen, reveal and notification uses, from Episode 1. Leave it blank to use {firstName}.</p>
+      <Btn
+        data-override-save
+        tone="must"
+        wide
+        className="mt-3.5"
+        disabled={s.busy}
+        onClick={() => {
+          const v = by.trim();
+          if (v === (c.goesBy ?? "")) return onClose();
           void s.run(() => onSave(v));
         }}
       >

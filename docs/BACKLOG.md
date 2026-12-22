@@ -97,10 +97,45 @@ story, C The board, D The season line, on Survivor 51 as it happened and Below D
 round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
 couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
 trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
-plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
-headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
-"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
-strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+plain answer line and named couch row. **The user approved A 2.0 (2:20 PM); its build is docs/PLAN-tonight-a2.md, on
+tonight-motion.** The headline's case: a short caps headline with the sentence under it (the main session's call; the user can
+overturn it). The five Games items noticed here are done with part 3's one card a game (names whole; no yellow on a card; who's gone
+greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). **Built, all five
+parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
+Thien An Nguyen on the desk. [M · redesign]
+
+**651. Release 2's check: what it noticed and left** (release 2's check, 2026-12-22; docs/RELEASE-2.md). None holds the release:
+- **Say why an own-pace game or Bingo isn't over, and let whoever runs it end it.** One person who stops watching keeps the end from
+  everyone else, and that's right: they can still change who won (the main session, 2026-12-22: don't stop waiting after a week). Home
+  says "You lead · still waiting on 1 more" (couch-hub.ts stillWatching); the game's own page and the bell should too ("Riley leads ·
+  Joanna still has to watch Ep 9 on", a name only for someone who shares where they are), with an "End it now" for whoever runs it. Ask
+  the user before building. [M · own pace]
+- **Speed:** RELEASE-2.md's "What's next: speed" has the numbers read by read. The main session starts a lane on it.
+- **A stage with playoffs, inside a game in stages scored by points:** a seat out of the playoffs is asked for nothing, though its points
+  still count to the overall (seat-done.js; WaiverLogic.doneProblem and movers). The stage's state knows its parent's id, never its
+  overall: store the overall on the stage when it's made (engine-lab.ts, change-stages.ts) and skip the rule there. No game has one;
+  Randomize's redraft can make one. [S · engine]
+- **A Traitor's secret told by name in two places still** (production has both): a vote on a new moment lists who did it earlier
+  (moment-votes.ts:123, manage/moments.tsx:181), and a question settled by a secret moment ("who did it": game-spec/answers.js:389, 944)
+  names them. Use episode-view.ts telling. calls.ts:67 keeps its own older rule: it names nobody. [S · secret roles]
+- **The strip after you've chosen:** at a waiver moment of your own, "Everyone's here: choose who comes in" stays due until the week
+  settles, since GameView.pace.gather doesn't say you've chosen (season-games.ts gatherOf). [S · own pace]
+- **Call the finale early reopens** if the season grows by an episode after it locked, with everyone's answers already shown: the lock is
+  counted back from the finale each time (AnswerLogic.closesAt). Keep the lock's time once it's passed. [S · engine]
+- **The bell's repeat after 30 days:** its rows, and their keys, go after 30 days; an ending within your mark isn't told again now
+  (gameEndRow's `was`), but a night's row read again a month on still could be. [S · bell]
+- **The bell is quiet on a finished season watched at your own pace** (production too, for a pool's night): The Traitors 3's Episode 6
+  revealed on a copy of production, ten games, wrote one row. gameNightRow takes a game whose season has really ended as on its last night
+  (`(lastEpisode(state) ?? seen) <= seen`, and lastEpisode is null to the season's end), whatever episode you're on. gameEndRow's reading
+  is right (`?? (seasonEnded ? latestWithResults : null)`): use it in all four places, then look at how many rows ten games make. [S · bell]
+- **The calls after an episode load a beat late on Tonight:** useCallsBefore isn't a kept query, so it can't start with the page's other
+  reads (tonight/body.tsx useBodyReads). [S · tonight]
+- **Home's header at 390, signed in with no couch:** the Games button touches the logo's last letter (production too). [XS]
+- **check-new-hub.js** stops at By the numbers, Previously on and the trophy shelf's older steps ("five gone, one a week"; "grows with
+  you"): screens from before this release. [S · tests]
+- **An auction draft** comes back with the bidding room: revert 1fde9eeb, and undo 265949ac's two lines for it (the bench's analyze.cjs
+  BIDS, baseline.json's hash). [lane 7] Done where release 2 meets redesign (2026-12-22): a show offers it, a sport doesn't
+  (schema.js SPORT_WAITS; tests/auction-offered.test.js). The bench plays a show's and lists a sport's as waiting; `BIDS` put back plays one.
 
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
@@ -155,23 +190,72 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **The merge of release 2 and lane 8, part 4 (2026-12-22): noticed and left** (none came from the merge; 59 open now, all Tonight's card):
+  - The Games tab's opened card of a couch's game still ranks ("tied 1st of 4", four 1sts), which the page stopped doing (lane 8 part 4's TogetherPart); a
+    couch team's says "Finished tied 3rd" beside "your team was 2nd" (board.tsx lineOf reads the seat's place, not the team's). [S · the Games tab]
+  - Someone who only watches reads "Riley and Sam tied · 110.07 points" on the end card of couch teams, over "Won by 11.7 points" (reveal-slides.tsx podiumsOf
+    names a team only for someone in the game). [XS]
+  - A watcher's game page asks for the twist and the roles and is refused both (two 403s: game-page.tsx, useLeagueTwist and useLeagueRoles). [XS]
+  - The pool's run chart on a season of 20: "Ep 17" runs into "Ep 20" under the end slide. [XS]
+  - One claim, two words: "Choose by Tue 8 PM" on Home (hub/sections.tsx) and "due Tue 8 PM" on the Games sheet (couch/start-game.tsx). [XS]
+  - walks/glance-app.js looks for a goals game's old card on Scores (`[data-card-strip="played"]`); it's `[data-goals-night]` now. [XS]
+- **Part 15 done (session 65): the auction, and Home's and the Games row's last cells** (decisions.md "Lane 7, part 15"; 168 open to 147, 8 by a frame and
+  13 marked as not applying). Home's, the Games row's and the bell's columns are closed: this lane's three views are done. Left from it:
+  - **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
+    places, and prices to start from (projections). One already made opens the room with the sport's list, not reviewed.
+  - An auction on a season that's aired still settles the moment it opens (BACKLOG 482), and its bids would say who's out.
+  - "You win if Mike wins" on the finale's eve, on Home and the Games row.
+  - A draft that opens by its set time rings nobody (only whoever runs it opening it does: push-events.ts notifyDraftOpen); the due move and the reminders cover it.
+  - The top scorer's twist is a move only on the game's page (action-items.js has none), so whoever has to choose isn't told on Home, the strip or by a push.
+  - The finished row's place beside the winner's name ("Riley won with 6 wins · 3rd") read as Riley's place to one reviewer; Home's second move sits under rows
+    that only wait.
+  - The other two draft rooms still mark a chosen face in yellow (WallTile `selected`) and say "waiting for 2 more" where the auction names both.
+  - live-games.ts doesn't pass `wins` to endHowOf yet, so the watch along's end of a head to head says only who won (lane 8 has it, at the merge). Done at
+    the merge with release 2 (2026-12-22), and in modules.ts glanceHow, which the Games tab's card and Tonight's finals line read.
+- **Part 14 done (session 64): the bell's night for every kind of game** (decisions.md "Lane 7, part 14"; 188 open to 168, 20 by a frame). The bell's
+  column is closed. Left from it:
+  - A bounty on the finale's eve and a secret role once it's out have no frame.
+  - "12 episodes survived" on the eve, "5 in a row" mid-season and "13 right in a row" at the end: one word for a run (the shared lead words: every
+    view).
+  - "33.5 points to go" and "44 points to the finish" in one game: the race's lead words shorten by length (leadWords).
+  - The first finale row can still wrap ("Finale next · 30.5 points to the finish · Jordan needs 16.5").
+  - The six-hour waiver reminder keeps the show's name and wraps; "waivers ran" is still what someone who hasn't revealed reads.
+  - Couch teams' margins keep two decimals at the end ("By 26.25 points").
+  - The bench in a game that counts episodes ("starting Mike would've won you Ep 12") isn't worked out: points games only.
+- **Lane 8, part 4 done (grid-8): the game page** (decisions.md "Lane 8, part 4"; 149 open to 100; the page's column is closed but for the
+  auction's draft, lane 7's). Left from it:
+  - The engine prices everyone at $0 once a market's season is over, the winner too (PriceLogic counts a finalist as gone): "What you held"
+    is three $0s. A scoring change: the user's word first, then golden and blind.
+  - Two people level on points are 3rd and 4th (One From Each 44 and 44, Weeks Won 4 and 4) and nothing says what split them.
+  - Rows elsewhere (Tonight, Home, the bell, the watch along) should open the page on the episode they're about:
+    `paths.gamePage(id, league, { ep })` is ready.
+  - At the merge with redesign: keep its auction bidding room and AuctionDraftTab; add `...(r.record ? { wins: r.record.wins } : {})` to
+    endHowOf's seats in live-games.ts; CARDS_FORMAT is 25 here, 24 there. Done (2026-12-22; CARDS_FORMAT 27 there).
+  - "Waivers open" and "add/drop" on My team are not a new player's words.
+  - At 320 px the tabs cut "Castaways" and Sure Thing's grid cells touch. Scores cuts "SHARO..." at 390.
+  - Weeks Won's grid says again what the strip of winners says; the bank grid's key reads "+4 Top that episode" where every number is a bank.
+  - Not shot: 200% text, a solo player, nine people or more, a bounty that paid.
+- **Lane 8, part 3 done (grid-8): the watch along's row and door** (decisions.md "Lane 8, part 3"; 283 open to 244, both columns closed). Left
+  from it:
+  - At the merge with lane 7's words: pass `cutOut` to firstNightWords in live-games.ts; the chip and the ladder then agree on ties; a shared
+    place's "with Sam" on Pool Party's line becomes theirs. Done (part 4 passes it; the words came with the merge).
+  - "You and Riley and Sam tied for 1st" (modules.ts lifeWords) should be "You, Riley and Sam"; a tie at the top says a green WON on the chip.
+  - Couch Cup's finale draws 33 and 33 as 2nd and 3rd: the engine splits them on something the ladder never says.
+  - The benches are still a row a person in every lineup door (the PFD check: fold them into one line).
+  - Not shot: a bounty paid on the night (the season's real votes gave none a gain), 200% text, a solo player, nine people or more.
 - **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
   35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
   the hero's rule, and a seat out of the playoffs locked. Left from it:
   - The bell: a pool with two picks a night names only the first ("you lost a life / Jelly went home" about someone who stayed). Lane 8's
     slide-rows.ts poolPicks and leftWords name both: use them once grid-8 is merged (push-events.ts, the night row's pool branch).
-  - Weekly goals' own fact ("3 of 5 goals") beside the standing, a bounty's or a secret role's, an over or under's line, and an auction
-    draft's budget ("$34 left") on Home and the Games row: open; the auction draft still has no witness.
   - "You win if Mike wins" on the finale's eve (BACKLOG 576).
-  - A head to head decided by its record says only "You won"; "with 9 wins" would say how.
   - The couch's win shows two of its faces.
   - The page and the watch along still say "Your winner: Mike"; Home and the Games row say "Your pick to win" (told to lane 8).
   - Confidence picks' night in the bell says "Alexis, your 1st"; lane 8's slide says "Your 1st went home" ("1st at what?"). Take it in
     sheetNightWords and delete lane 8's `ranked` lines in answers.ts revealAnswers.
-  - A cold first load draws Home's plate before the couch's read is in, then its rows push the page down: hold the height.
   - Injured reserve: a seat out of the playoffs can still drop a player there (passed to the sports lane by the main session).
 - **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
   won drawn under it. Left from it:
@@ -1664,7 +1748,9 @@ waivers page's "Needs: 1 Deck · Out · Ep 5" is seen once at 390. [S · cast]
 names nobody who left, or a headline whose vote count isn't in the write-up (recap-text.ts namesAnyone, headlineAgrees), but a
 wrong count or a wrong twist with the right names still shows. Add an edit and a clear on the desk's season page, a re-ask when
 an episode's results go final, and a "Something wrong?" on the panel, in line with "the AI settles, a person overrides" (memory
-ai-settles-by-default). [M · tonight]
+ai-settles-by-default). Until then, by hand: `scripts/fix-episode-text.js` (2026-12-21: a JSON of { show, season, episode,
+headline?, summary? }, dry by default, `--apply --expect=<fingerprint>` writes only those fields in one transaction and refuses
+text changed since the dry run; production through a clipboard window). First used for Survivor 51's Ep 1 and 12. [M · tonight]
 
 **260. "In this episode", what the round left open** (docs/design-round/tonight-writeup-bolder.md, "Open"):
 - The headline on the episode's own page: Episodes' "What happened", which "Ep N recap" opens, shows the write-up but not the

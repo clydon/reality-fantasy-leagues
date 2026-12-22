@@ -75,6 +75,8 @@ export interface Castaway {
    * season, or a castaway the season's cast doesn't have.
    */
   seasonCastId?: string | null;
+  /** What they go by where it isn't their first name ("Kilby": season_cast.goes_by, brought here as their name is; cast-name.js). */
+  goesBy?: string | null;
 }
 
 export interface BetPrediction {
@@ -1244,7 +1246,7 @@ export interface LeagueState {
   /** A10 part 3b: an auction (state-logic.js AuctionLogic): who has locked in their sealed bids (the bids themselves are kept out
    *  of the state, in blind_draft_picks, as a blind draft's picks are), and once it's settled, when, its seed (the tie-break), the
    *  order it filled in, what each seat spent, and the seats it left short. */
-  auction?: { lockedPlayerIds: string[]; at?: string; seed?: string; order?: string[]; spent?: Record<string, number>; short?: string[] };
+  auction?: { lockedPlayerIds: string[]; at?: string; seed?: string; order?: string[]; spent?: Record<string, number>; short?: string[]; /** What everyone bid, by castaway, highest first ([seat, bid]), once it's settled (lane 7 part 15; absent on one settled before). */ bids?: Record<string, [string, number][]> };
   /** A10 part 4: keepers from last season's game (state-logic.js KeeperLogic): each seat's options (the server's, keepers.ts) best
    *  first, the keepers it named (by: the account that named them), and once they lock at the draft's start, what each kept. */
   keepers?: {

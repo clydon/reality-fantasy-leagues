@@ -1,8 +1,10 @@
+import { called as first } from "@/lib/game/cast-name.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
 import type { DraftGame, GameView, WaiverWeek } from "../data";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import { lineupDueLine, lineupDueTitle } from "@/lib/sports/lineup-words";
 import type { MovesTab } from "./moves";
@@ -44,12 +46,11 @@ export interface MoveContext {
   waivers?: WaiverWeek;
 }
 
-const first = (name: string) => name.split(" ")[0];
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
-/** This game's moves, most pressing first. */
+/** This game's moves, most pressing first. None once it's over, or once your seat can't score any more (seat-done.js). */
 export function movesOf(g: GameView, o: MoveContext): YourMove[] {
-  if (g.over) return [];
+  if (g.over || g.done) return [];
   const E = o.episode;
   // Mid-sentence: a team's game by its matchup ("Chiefs at Bills"), a show's by its whole word ("Episode 4").
   const epAt = (n: number) => epName({ episode: o.episode, ep: o.episode, names: o.names }, n, "short");
@@ -68,6 +69,8 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const faces = mine.slice(0, 3);
     const room = { kind: "draft" as const, faces, out: [], empty: Math.max(0, Math.min(3, d.size) - faces.length), go: { href } };
     const seat = (id: string | undefined) => d.seats.find((s) => s.playerId === id)?.name ?? "Someone";
+    // Whose sheets aren't in, in a draft made in secret (picks or bids): by name, as every other view says it.
+    const waiting = andList(d.seats.filter((s) => !d.locked.includes(s.playerId)).map((s) => first(s.name)));
     if (d.revealFirst) {
       found.push({ ...room, title: `Reveal ${epAt(d.revealFirst)} first`, line: "Who's left to draft depends on it", action: "Draft room", due: false });
     } else if (d.phase === "waiting") {
@@ -82,12 +85,17 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         action: "Draft room",
         due: soon.due,
       });
+    } else if (d.kind === "auction") {
+      found.push(
+        d.locked.includes(d.you)
+          ? { ...room, title: "Your bids are in", line: `Waiting for ${waiting} · change until everyone's in`, action: "Change", due: false }
+          : { ...room, title: "Place your bids", line: `$${d.auction?.total ?? 100} for a team of ${d.size}, in secret`, action: "Bid", due: true }
+      );
     } else if (d.kind === "blind") {
       const locked = d.locked.includes(d.you);
-      const waiting = d.seats.length - d.locked.length;
       found.push(
         locked
-          ? { ...room, title: "You're in", line: `Waiting for ${waiting} more · change until everyone's in`, action: "Edit", due: false }
+          ? { ...room, title: "You're in", line: `Waiting for ${waiting} · change until everyone's in`, action: "Edit", due: false }
           : { ...room, title: "Pick your team in private", line: "Reveal together once everyone's in", action: "Pick", due: true }
       );
     } else if (d.clock?.playerId === d.you) {
@@ -118,14 +126,16 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const by = (id: string) => first((w.team.find((f) => f.id === id) ?? w.free.find((f) => f.id === id))?.name ?? castName(id));
     const closes = w.period.due ? o.when(w.period.due) : null;
     const stillIn = w.team.filter((f) => f.out == null).map((f) => f.id);
+    // A show says it plainly ("Replace Kilby", "Choose by Tue 8 PM"); waivers and claims are the Waivers page's words, and a sport's.
+    const sport = !!(o.sport || o.names);
     if (w.replace.length && !w.nobodyFree) {
       const claims = w.replace.map((id) => ({ drop: id, add: w.spots.find((s) => s.dropId === id)?.addIds[0] ?? null }));
       if (claims.every((c) => c.add)) {
         const one = claims.length === 1;
         found.push({
           kind: "waivers",
-          title: one ? `${by(claims[0].add!)} for ${by(claims[0].drop)}` : "Your claims are in",
-          line: closes ? `Runs ${closes} · change until then` : "Change until it runs",
+          title: one ? `${by(claims[0].add!)} for ${by(claims[0].drop)}` : sport ? "Your claims are in" : "Your choices are in",
+          line: sport ? (closes ? `Runs ${closes} · change until then` : "Change until it runs") : closes ? `You find out ${closes} · change it until then` : "Change it until you find out",
           faces: one ? [claims[0].drop, claims[0].add!] : claims.map((c) => c.add!).slice(0, 3),
           out: one ? [claims[0].drop] : [],
           empty: 0,
@@ -137,11 +147,11 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         found.push({
           kind: "waivers",
           title: `Replace ${names(w.replace.map(by))}`,
-          line: closes ? `Claims close ${closes}` : "Pick who comes in",
+          line: sport ? (closes ? `Claims close ${closes}` : "Pick who comes in") : closes ? `Choose by ${closes}` : "Choose who comes in",
           faces: [...w.replace, ...stillIn].slice(0, 3),
           out: w.replace,
           empty: 0,
-          action: "Claim",
+          action: sport ? "Claim" : "Choose",
           due: true,
           go: { href },
         });

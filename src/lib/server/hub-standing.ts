@@ -124,6 +124,8 @@ export interface HubStanding {
   draft?: GameStanding["draft"];
   /** The seat's call for who wins the season (GameStanding.winner). */
   winner?: GameStanding["winner"];
+  /** The seat's side of an over or under and the count so far (GameStanding.line). */
+  line?: GameStanding["line"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -134,10 +136,18 @@ export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"
   return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : StateLogic.piecesOf(state).hasCalls ? "calls" : "points", ...(asks ? { asks } : {}), ...(StateLogic.StageLogic.on(state) ? { stages: true } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
-/** A turn-based draft on now: whose turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
- *  the draft"); null before it starts, once it's done, and for a draft with no turns (blind, a draw). */
+/** A draft on now: a turn-based one's turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
+ *  the draft"); one made in secret (a blind draft, an auction's bids: part 15), whether `me`'s sheet is in and whose aren't. Null before
+ *  it starts, once it's done, and for a draw. */
 export function draftTurnOf(state: LeagueState, me: string | null): GameStanding["draft"] {
   if (!StateLogic.isDraftStarted(state)) return null;
+  const B = StateLogic.BlindDraftLogic;
+  const A = StateLogic.AuctionLogic;
+  const S = B.on(state) && !B.isRevealed(state) ? B : A.on(state) && A.ready(state) ? A : null;
+  if (S) {
+    const waiting = S.waitingOn(state);
+    return { turn: "", yours: waiting.some((p) => p.id === me), sealed: { of: S === A ? "bids" : "picks", waiting: waiting.filter((p) => p.id !== me).map((p) => p.name) } };
+  }
   const turn = StateLogic.currentDraftTurn(state) as { isComplete?: boolean; playerId?: string } | null;
   if (!turn || turn.isComplete || !turn.playerId) return null;
   const p = state.players.find((x) => x.id === turn.playerId);
@@ -151,7 +161,24 @@ function winnerOf(state: LeagueState, me: string | null, mark: number | null, ro
   const q = (compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>).questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
   const id = q && rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
   const c = typeof id === "string" ? StateLogic.GhostLogic.viewFor(state, me, mark).castaways.find((x) => x.id === id) : null;
-  return c ? { name: c.name, out: c.status !== "active" } : null;
+  return c ? { name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), out: c.status !== "active" } : null;
+}
+
+/** An over or under the whole game is (one question, asked once, settled by how often a moment happens: Start a game's Over or under):
+ *  the seat's side, the line, what it counts and the count so far at `mark` (lane 7 part 15: every glance said "Points at the finale" of a
+ *  game with a number to follow each week). */
+function lineOf(state: LeagueState, me: string | null, mark: number | null, rows: { playerId: string; question: string; episode: number; answer: unknown }[]): GameStanding["line"] {
+  const qs = StateLogic.AnswerLogic.questions(state);
+  const q = qs.length === 1 ? qs[0] : null;
+  const settle = q?.settle as { by?: string; take?: string; moment?: string; who?: string } | undefined;
+  if (!me || !q || q.answer !== "overUnder" || q.asked !== "once" || typeof q.line !== "number" || settle?.by !== "moment" || settle.take !== "count" || settle.who) return null;
+  const side = rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
+  if (side !== "over" && side !== "under") return null;
+  let n = 0;
+  for (const [, e] of StateLogic.AnswerLogic.facts(StateLogic.GhostLogic.viewFor(state, me, mark)).episodes) n += e.events?.get(settle.moment!) ?? 0;
+  // What it counts, in the question's own words before its line ("Idols played this season: over or under 6.5?").
+  const what = /^(.+?)(?: this season)?:\s/.exec(q.ask ?? "")?.[1] ?? null;
+  return { side, line: q.line, n, what };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -198,6 +225,7 @@ export async function standingAt(
     lead: leadOfState(state),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
+    ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
   };
 }
 
@@ -234,6 +262,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(header.sportsLeague ? { part: partOf(header.show.terms.episode) } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
+    ...(s.line ? { line: s.line } : {}),
   };
 }
 

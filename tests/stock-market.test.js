@@ -88,7 +88,7 @@ test("a stock market: its shape, defaults, words and settings; what's refused", 
   }
   assert.ok(!d.rules.some((r) => /waivers/i.test(r)), "a market's moves are its trades");
   const da = G.describeSpec(au, { show: "Survivor 51" });
-  assert.match(da.sentence, /everyone has 100 to bid on a team of 4, then buys and sells after every episode/);
+  assert.match(da.sentence, /everyone has \$100 to bid on a team of 4, then buys and sells after every episode/);
   assert.ok(da.rules.some((r) => /After the auction, each person is priced 1 to 49/.test(r)) && da.rules.some((r) => /is lost: after it, you trade with what you sell for/.test(r)) && da.rules.some((r) => /each trade costing 2/.test(r)) && da.rules.some((r) => /only someone nobody holds/.test(r)));
   const every2 = G.describeSpec({ ...S22, extras: { waivers: { ...G.NO_WAIVERS, replace: "never", windows: { schedule: "every", every: 2, swaps: 1 } } } }, { show: "Survivor 51" });
   assert.match(every2.sentence, /buys and sells every two episodes/);

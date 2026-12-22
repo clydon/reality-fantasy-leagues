@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
@@ -372,7 +373,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </button>,
         wg.lineup && wg.twists?.captain ? (
           <p data-page-captain className="mt-0.5 text-detail text-muted-foreground">
-            {wg.twists.captain.castawayId ? `Captain: ${(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId)?.name ?? "").split(" ")[0]} ×${wg.twists.captain.times}` : "No captain yet: name one in your lineup"}
+            {wg.twists.captain.castawayId ? `Captain: ${calledOf(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId))} ×${wg.twists.captain.times}` : "No captain yet: name one in your lineup"}
           </p>
         ) : null
       )

@@ -24,6 +24,8 @@ import { useGameDrill, type Door } from "./game-sheets";
 import { first } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
+import { epName } from "@/lib/game/show-words";
+import { swapWindowWords, waiversAheadWords } from "./card-words";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
 import { runSaved } from "./moves-run-store";
@@ -226,6 +228,37 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
   // far and a window, from what you've seen; the card says the same when it's the one asking (seen-it.tsx).
   const behind = resultsAsk(show) ? [] : (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
   if (!open.length && !behind.length) return null;
+  // A show's Tonight: one row each, however many games (Tonight A 2.0's part 3: each game's own is its card's, on Games). A sport's keeps
+  // a row a game.
+  if (show.header?.show.kind !== "sport") {
+    const waiversAt = (gs: { leagueId: string }[]) => `${paths.showPage(seasonId, "waivers")}${gs.length === 1 ? `?game=${gs[0].leagueId}` : ""}`;
+    const soonest = (gs: { closes: string | null }[]) => lockTime(Math.min(...gs.map((g) => Date.parse(g.closes!))));
+    const ahead = behind.length ? waiversAheadWords(behind.map((g) => ({ name: g.name, soFar: g.soFar ?? 0, window: g.window?.swaps ?? null, revealFirst: g.revealFirst! })), soonest(behind), (n) => epName(show.words, n, "short")) : null;
+    const window = open.length ? swapWindowWords(open.map((g) => ({ name: g.name, left: g.window!.left! }))) : null;
+    const row = (words: { title: string; line: string }, href: string, data: Record<string, string | number>, until?: string) => (
+      <NavLink href={href} {...data} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
+        <IconBox icon={ArrowLeftRight} />
+        <span className="min-w-0 flex-1">
+          <b className="block text-row font-bold leading-tight">{words.title}</b>
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
+            {until && (
+              <>
+                Until <b className="whitespace-nowrap font-bold text-foreground">{until}</b> ·{" "}
+              </>
+            )}
+            {words.line}
+          </small>
+        </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      </NavLink>
+    );
+    return (
+      <>
+        {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
+        {window && row(window, waiversAt(open), { "data-swap-window": open.length }, soonest(open))}
+      </>
+    );
+  }
   return (
     <>
       {behind.map((g) => (
@@ -236,7 +269,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
               {g.name} · waivers run <span className="whitespace-nowrap">{lockTime(Date.parse(g.closes!))}</span>
             </b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
+              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `you can swap up to ${g.window.swaps} too` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
             </small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -246,9 +279,9 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
         <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-swap-window={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
           <IconBox icon={ArrowLeftRight} />
           <span className="min-w-0 flex-1">
-            <b className="block text-row font-bold leading-tight">Add/drop window open · {g.name}</b>
+            <b className="block text-row font-bold leading-tight">You can still swap a player in {g.name}</b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-              {g.window!.left === 1 ? "1 add/drop" : `${g.window!.left} add/drops`} you haven&apos;t used · optional · until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
+              Until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b> · {g.window!.left === 1 ? "1 swap" : `${g.window!.left} swaps`} left
             </small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -272,6 +305,7 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
   const week = unseenRun(wv.data?.games, wv.data?.seen);
   if (!week?.run) return null;
   const mine = week.run.moves.find((m) => m.you && m.outcome === "got" && m.add);
+  const sport = show.header?.show.kind === "sport";
   return (
     <section className="mt-[18px] px-4">
       <button
@@ -281,12 +315,13 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
         className="nd-press flex min-h-14 w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate"
       >
         <span className="type-caption -mr-[13px] flex items-center whitespace-nowrap bg-good py-0 pl-[11px] pr-[22px] text-sm tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-          Waivers
+          {sport ? "Waivers" : "New"}
         </span>
         <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
-          <span className="type-caption text-[19px]">Waivers ran</span>
+          {/* On a show, what happened in plain words: "waivers" is the Waivers page's (PLAN-tonight-a2 part 4). */}
+          <span className="type-caption text-[19px]">{sport ? "Waivers ran" : "The replacements are in"}</span>
           <span className="text-detail text-plate-muted">
-            {mine ? "See who you got" : "See who got who"} · {week.name} · after Episode {week.run.episode}
+            {mine ? "See who you got" : "See who got who"} · {week.name} · after {sport ? "Episode" : "Ep"} {week.run.episode}
           </span>
         </span>
         <span className="grid place-items-center px-3">
@@ -607,7 +642,7 @@ function PoolTile({ f, week, taken }: { f: WaiverFace; week: WaiverWeek; taken: 
         <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
         <HolderFaces who={who} />
       </span>
-      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).split(" ")[0]}</span>
+      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).replace(/ D\/ST$/, "")}</span>
       <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} points`}</small>
     </li>
   );
@@ -817,7 +852,7 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name).split(" ")[0]} went home`}
+          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>

@@ -180,7 +180,7 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   `espn:leaders:<league>`): delete the row when you add one. A position one man plays (`Sport.oneStarts`) sinks its backups.
 - **A finished game with an end of its own isn't in the season's running read** (lane 6 part 61): `/api/seasons/<id>/games?running=1` drops it the
   moment the viewer's mark passes its end. Anything drawn at the end (a reveal's end slide, the watch along's recap) reads it alone:
-  data.ts `useGameViews`, reveal.tsx `useRevealPlay`.
+  data.ts `useGameViews` (the watch along's) and `useEndedGames` (the reveal's, through reveal.tsx `useRevealPlay`).
 - **The couch hub's reading of a sport is empty** (part 61): its stored state has no stat lines, so it says "before the start". A sport's
   standing comes from the results read (sports/results.tsx `useGlances`), on Home's hero too.
 - **The bell reads a final's words back** (part 61): bell-fold.ts folds a matchup's by game-push.ts `callSaid`, and knows the matchup by the

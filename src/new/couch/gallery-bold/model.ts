@@ -182,7 +182,7 @@ export function lengthsOf(spec: Spec | null, input: Input, gm: G): Length[] {
   const reg = regularTo(input, spec);
   if (input.playoffs) out.splice(1, 0, ...(reg !== null ? [{ id: "regular", label: "Regular season", span: { from, to: reg } }] : []), { id: "final", label: `Through ${input.playoffs.final}`, span: { from, to: null } });
   else {
-    out.splice(1, 0, { id: "rest", label: input.ownPace ? "The whole season" : "The rest of the season", span: { from, to: null } });
+    out.splice(1, 0, { id: "rest", label: !input.sport && input.total === from ? "The finale" : input.ownPace ? "The whole season" : "The rest of the season", span: { from, to: null } });
     // The gallery pass (G2): the first view's Next 3, kept on the game's own screen while it differs from the rest.
     const left = typeof input.total === "number" ? input.total - from + 1 : null;
     if (!input.sport && (left === null || left > 4)) out.splice(1, 0, { id: "few", label: "The next 3", span: { from, to: from + 2 } });
@@ -219,6 +219,24 @@ export function earlyFits(spec: Spec, span: Span, total: number | null | undefin
   const first = (q: { early?: unknown }) => Number.isInteger(q.early) && (q.early as number) + 1 >= left;
   if (!ask.some(first)) return spec;
   return { ...spec, ask: ask.map((q) => (first(q) ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== "early" && k !== "closes")) : q)) } as Spec;
+}
+/** The run a base opens on because it was asked for, or null (the caller's own, or the base's usual). On a show, How long (`howLong`:
+ *  tapped, or set by the door that asked for the next episode), unless the caller names a run; on a sport, its door's next game. */
+export function askedRun(o: { door: "next" | "season" | null; howLong: HowLong["id"] | null; span?: Span }, input: Input): Span | null {
+  if (input.sport) return o.door === "next" ? { from: input.from, to: input.from } : null;
+  return o.span || !o.howLong ? null : (howLongOf(input).options.find((x) => x.id === o.howLong)?.span ?? null);
+}
+/** A tile's run on the chosen How long: a game the finale settles (who wins, the final few) runs to it with no end of its own (our
+ *  check's rule), so in finale week, when the chosen run is the finale alone, it takes that run open-ended. */
+export function tileRun(spec: Spec | null, run: Span, input: Pick<Input, "from" | "total">): Span {
+  const asks = (spec as { ask?: { settle?: { by?: string; take?: string } }[] } | null)?.ask;
+  const finale = Array.isArray(asks) && asks.some((q) => q.settle?.by === "results" && (q.settle.take === "winner" || q.settle.take === "top"));
+  return finale && run.from === input.total && run.to === input.total ? { from: run.from, to: null } : run;
+}
+/** The length a game is saved with: one episode, a few (Next 3, or until a stage), or the season. */
+export function savedLength(span: Span | undefined, input: Input): "one" | "few" | "season" {
+  const id = lengthId(span, input);
+  return id === "next" ? "one" : id === "few" || id.startsWith("until:") ? "few" : "season";
 }
 /** The engine's reason, shortened for a chip: its first clause. */
 export function shortWhy(why: string): string {
@@ -360,6 +378,8 @@ export function stretchLine(span: Span, input: Input): string {
   if (input.sport && input.total === 1 && f === 1) return "One game";
   const fromWords = typeof f === "number" ? epOf(input, f) : `From ${st(f.phase) ? startOf(st(f.phase)!) : f.phase}`;
   if (typeof f === "number" && t === f) return `Just ${epOf(input, f)}`;
+  // Finale week: a game the finale settles has no end of its own (tileRun), and it's still the finale alone.
+  if (!input.sport && t === null && f === input.total) return "Just the finale";
   const toWords = t === null ? "the finale" : typeof t === "number" ? epOf(input, t) : `${st(t.phase) ? startOf(st(t.phase)!) : t.phase}`;
   return typeof f === "number" ? `${fromWords} to ${toWords}` : `${fromWords} to ${toWords}`;
 }

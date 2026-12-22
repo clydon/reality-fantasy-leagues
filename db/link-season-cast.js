@@ -87,7 +87,7 @@ async function approvedSeasons(db) {
 
 async function castOf(db, seasonId) {
   const { rows } = await db.query(
-    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl"
+    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy"
        FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC`,
     [seasonId]
   );

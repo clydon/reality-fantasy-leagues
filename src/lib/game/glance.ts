@@ -1,3 +1,4 @@
+import { called, calledOf } from "./cast-name.js";
 import type { MainBlock } from "./game-page/grammar";
 import type { GamePage } from "./game-page/compile";
 import type { RowPick } from "./game-plays";
@@ -83,7 +84,8 @@ export const num = (n: number) =>
 export const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");
 export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${Math.abs(n) === 1 ? one : many}`;
-export const firstName = (n: string | null | undefined) => String(n ?? "").split(" ")[0];
+/** Anyone's short name: a cast member's by what they go by (cast-name.js), else the first name. */
+export const firstName = (n: string | null | undefined) => called(n);
 /** A record: "4–3–1" (ties only when there are any). */
 export const rec = (r: TableRow["record"]) => (r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "0–0");
 /** A record in words (lane 2, l2-shape.md §D: never "0–2–2" at a first view): the wins always, losses and ties when there are some
@@ -165,13 +167,13 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
 
 /** Lane 5, C13: your call for the season's winner in a game of season calls (GameView.calls), as far as you've seen: who, and whether
  *  they've gone home. Null in any other game, or with no call. */
-export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; out: boolean } | null {
+export function seasonWinnerOf(g: Pick<GameView, "page" | "cast"> & { calls?: Record<string, unknown> | null }): { id: string; name: string; goesBy?: string; out: boolean } | null {
   const c = g.calls;
   if (!c) return null;
   const q = (g.page.questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
   const id = q ? c[q.id] : null;
   const f = typeof id === "string" ? g.cast.find((x) => x.id === id) : null;
-  return f ? { id: f.id, name: f.name, out: f.left && !f.won } : null;
+  return f ? { id: f.id, name: f.name, ...(f.goesBy ? { goesBy: f.goesBy } : {}), out: f.left && !f.won } : null;
 }
 
 // ---------- the model ----------
@@ -376,17 +378,17 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   if (!you && picked) {
     // "Sharonda and Mike picked to win · 2 each"; "All 4 picked Sharonda to win"; "Sharonda picked to win by 3 · Mike 1".
     const named = picked.slice(0, 2);
-    const firsts = named.map((w) => w.name.split(" ")[0]);
+    const firsts = named.map((w) => called(w.name));
     const all = picked.reduce((n, w) => n + w.n, 0);
     if (picked.length === 1) standing = `${all > 1 ? `All ${all}` : "1"} picked ${firsts[0]} to win`;
     else {
       standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
-      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${w.name.split(" ")[0]} ${w.n}`).join(", ");
+      goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${called(w.name)} ${w.n}`).join(", ");
     }
   } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.
-    standing = `Your winner: ${winner.name.split(" ")[0]}`;
+    standing = `Your pick to win: ${calledOf(winner)}`;
     goal = winner.out ? "out" : "still in";
   } else if (design.measure === "hearts") {
     const c = g.coop;
@@ -398,7 +400,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const second = byPlace.find((p) => p !== leader && p.value < leader.value);
       standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
       // A streak's bare number reads oddly ("lead · on 5"): it says what it is (piece 6's cold read).
-      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${gapOf(leader.value - second.value)}` : "";
+      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${design.value === "weeks" ? plural(leader.value - second.value, "episode") : gapOf(leader.value - second.value)}` : "";
     }
   } else if (design.goal === "line") {
     if (you.out) {
@@ -535,7 +537,7 @@ const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? 
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
-  const castName = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const castName = (id: string) => calledOf(g.cast.find((c) => c.id === id));
   const ownEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? g.bingo?.episode ?? null;
   const ep = ownEp ?? Math.max(ctx.next ?? 0, g.through + 1);
   const now: NowM = { ep, state: "none", title: "", sub: "", editor: null, opponent: null, short: "", thin: null, locks: null };
@@ -625,7 +627,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     if (answered < of) {
       now.state = "due";
       // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
-      now.title = S?.rank ? "Rank who goes home" : S?.once ? (answered ? `Make ${of - answered} more` : `Make your ${of} season ${of === 1 ? "call" : "calls"}`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.title = S?.rank ? "Rank who goes home" : S?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
       now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";
@@ -737,7 +739,7 @@ export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
   const out: Award[] = [];
   const played = rows.filter((r) => r.played);
   if (!played.length) return out;
-  const name = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const name = (id: string) => calledOf(g.cast.find((c) => c.id === id));
   const who = (r: PlayRow) => (r.person.you ? "You" : r.person.first);
   const top = Math.max(...played.map((r) => r.total));
   const best = played.filter((r) => r.total === top);
@@ -794,73 +796,7 @@ export function versusOf(gl: GlanceM, g: GameView, otherId: string) {
   return { you, them, series, wins };
 }
 
-// ---------- the board and the card (slice 2: game-glance.md, "Three distances") ----------
-
-export interface RailGroup {
-  value: number;
-  out: boolean;
-  members: GPerson[];
-  /** Its centre on the rail, and its width (a stack of `members` stepped by `step`). */
-  x: number;
-  w: number;
-}
-
-/**
- * Where everyone sits on a rail `width` wide (the mock's layout): equal values stack (never spread as if they differed), yours on top;
- * groups never overlap, pushed apart and back inside the ends; a race runs from 0 to its finish. `size` is a mark's width and `step`
- * how far a stacked one sits from the last. Also the value-to-x scale, for the spec's lines.
- */
-export function railLayout(gl: Pick<GlanceM, "field" | "lines">, width: number, size: number, step: number): { groups: RailGroup[]; x: (v: number) => number } {
-  const fin = gl.lines.find((l) => l.kind === "finish");
-  const groups: RailGroup[] = [];
-  for (const p of [...gl.field].sort((a, b) => a.value - b.value || Number(a.you) - Number(b.you))) {
-    const g = groups.find((x) => x.value === p.value && x.out === p.out);
-    if (g) g.members.push(p);
-    else groups.push({ value: p.value, out: p.out, members: [p], x: 0, w: 0 });
-  }
-  const vals = gl.field.map((p) => p.value);
-  let min = vals.length ? Math.min(...vals) : 0;
-  let max = vals.length ? Math.max(...vals) : 0;
-  if (fin?.at != null) {
-    min = Math.min(0, min);
-    max = Math.max(fin.at, max);
-  }
-  const pad = size / 2 + 3;
-  const x = (v: number) => (max === min ? width / 2 : pad + ((v - min) / (max - min)) * (width - 2 * pad));
-  for (const g of groups) {
-    g.members.sort((a, b) => Number(a.you) - Number(b.you));
-    g.w = size + (g.members.length - 1) * step;
-    g.x = x(g.value);
-  }
-  groups.sort((a, b) => a.x - b.x);
-  for (let i = 1; i < groups.length; i++) {
-    const minX = groups[i - 1].x + groups[i - 1].w / 2 + 3 + groups[i].w / 2;
-    if (groups[i].x < minX) groups[i].x = minX;
-  }
-  const lastG = groups[groups.length - 1];
-  const over = lastG ? lastG.x + lastG.w / 2 - width : 0;
-  if (over > 0) {
-    lastG.x -= over;
-    for (let i = groups.length - 2; i >= 0; i--) {
-      const maxX = groups[i + 1].x - groups[i + 1].w / 2 - 3 - groups[i].w / 2;
-      if (groups[i].x > maxX) groups[i].x = maxX;
-    }
-  }
-  return { groups, x };
-}
-
-/** A spec line's place on the rail: a finish at its target, a cut or the playoffs between the two values either side of it. */
-export function lineAt(l: GLine, x: (v: number) => number, gl: Pick<GlanceM, "byPlace">): number | null {
-  if (l.kind === "finish" && l.at != null) return x(l.at);
-  if (l.between) return x((l.between[0] + l.between[1]) / 2);
-  if (l.kind === "playoffs" && l.after) {
-    const ranked = gl.byPlace;
-    const a = ranked[l.after - 1];
-    const b = ranked[l.after];
-    return a && b ? x((a.value + b.value) / 2) : null;
-  }
-  return null;
-}
+// ---------- the card (Tonight A 2.0's part 3: board.tsx GameCard) ----------
 
 /** The board row's second line: this episode's state in a word or a line (due ones yellow); a watcher, who leads. */
 export function boardState(gl: GlanceM, ep: (n: number) => string = (n) => `Ep ${n}`): { words: string; due: boolean } {

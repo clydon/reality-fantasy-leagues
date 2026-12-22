@@ -85,20 +85,20 @@ function processedCanvas() {
 test("processed: names to those who've revealed, the same words to those who haven't, nothing for a quiet week", () => {
   const { s } = processedCanvas();
   const msgs = Object.fromEntries(WP.processedMessages(s, W.current(s), "Couch Crew", PEOPLE, "Survivor 991").map((m) => [m.userId, m.message]));
-  assert.equal(msgs["u-sam"].title, "You got Ori and Maggie");
-  assert.equal(msgs["u-sam"].body, "Survivor 991 · Couch Crew · Free agency until Ep 4 airs");
+  assert.equal(msgs["u-sam"].title, "Couch Crew: you got Ori and Maggie");
+  assert.equal(msgs["u-sam"].body, "On your team for Ep 4");
   // Who's seen the episode opens the run itself (sendProcessed: run).
   assert.equal(msgs["u-sam"].run, true);
   assert.equal(msgs["u-sam"].url, "/waivers/results/3");
   // Kim is ahead of Sam, and a replacement no longer goes first: Kim gets Rob.
-  assert.equal(msgs["u-kim"].title, "You got Rob");
+  assert.equal(msgs["u-kim"].title, "Couch Crew: you got Rob");
   // Josie: no names, no "owed", the same as anyone who hasn't revealed.
-  assert.equal(msgs["u-josie"].title, "Couch Crew waivers ran");
-  assert.equal(msgs["u-josie"].body, "Survivor 991 · Couch Crew · Reveal Ep 3 to see every move");
+  assert.equal(msgs["u-josie"].title, "Couch Crew: waivers ran");
+  assert.equal(msgs["u-josie"].body, "Survivor 991 · reveal Ep 3 to see every move");
   assert.equal(msgs["u-josie"].run, false);
   assert.doesNotMatch(JSON.stringify(msgs["u-josie"]), /Rob|Maggie|Patt|Jelly|pickup/);
   // Dee: a window with free agency, so the unused swap is still worth a line.
-  assert.match(msgs["u-dee"].body, /Your add\/drop is still unused/);
+  assert.match(msgs["u-dee"].body, /^One of yours for a free agent, until Ep 4 airs$/);
 
   // Not a window: Dee (untouched) hears nothing.
   const quiet = opened({ swapEvery: 4 });
@@ -107,7 +107,7 @@ test("processed: names to those who've revealed, the same words to those who hav
   assert.ok(!q.includes("u-dee"));
   // Sam made no claim and is still owed: told to use free agency.
   const samQ = WP.processedMessages(quiet, W.current(quiet), "Couch Crew", PEOPLE).find((m) => m.userId === "u-sam");
-  assert.equal(samQ.message.title, "You still have someone to replace");
+  assert.equal(samQ.message.title, "Couch Crew: still someone to replace");
   assert.ok(q.includes("u-josie"));
 });
 
@@ -211,7 +211,7 @@ test("the hourly job processes a week whose time has come, writes it, and announ
   assert.equal(pool.writes.length, 1);
   assert.equal(W.current(pool.writes[0]).phase, "processed");
   assert.ok(r.announced >= 2, "Sam (still owed) and Josie (not revealed) hear about it");
-  assert.ok(lines.some((l) => l.includes("u-josie -- Couch Crew waivers ran")));
+  assert.ok(lines.some((l) => l.includes("u-josie -- Couch Crew: waivers ran")));
 
   // Nothing new an hour later: no second announcement.
   pool.state = pool.writes[0];

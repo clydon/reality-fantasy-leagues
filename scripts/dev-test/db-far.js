@@ -1,0 +1,45 @@
+// Dev-only: a local Postgres that's as far away as production's (28 ms a round trip from the server: docs/HOSTING.md), and a count of the
+// round trips. A proxy on --port (5433) in front of the local database (localhost:5432): each packet to it waits --ms before it goes on, so a
+// read's queries in a row cost what they cost live, and one that runs six side by side costs one wait. Point a server at it with
+// AUTH_DATABASE_URL=...@localhost:5433/<db>.
+//
+//   node scripts/dev-test/db-far.js [--port=5433] [--ms=28]
+//   GET http://localhost:<port + 1>/  → { queries: { <db>: n }, conns }: ready-for-query answers so far, by database (home-load.js reads it);
+//       ?ms=0 moves the database next door (screen-cost.js: what a read costs with no distance is its work, the rest its trips)
+//
+// Local only: it listens on 127.0.0.1 and forwards to 127.0.0.1:5432.
+"use strict";
+const net = require("net");
+const http = require("http");
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const PORT = Number(arg("port", "5433"));
+let MS = Number(arg("ms", "28"));
+const queries = {};
+let conns = 0;
+net.createServer((from) => {
+  const to = net.connect(5432, "127.0.0.1");
+  let db = "?";
+  let first = true;
+  conns++;
+  from.setNoDelay(true);
+  to.setNoDelay(true);
+  from.on("data", (b) => {
+    if (first) { first = false; const m = /database\0([^\0]+)\0/.exec(b.toString("latin1")); if (m) db = m[1]; }
+    setTimeout(() => to.writable && to.write(b), MS);
+  });
+  to.on("data", (b) => {
+    // ReadyForQuery: 'Z', length 5, the transaction's state: one a query (a packet split across it is rare enough to miss).
+    for (let i = b.indexOf("Z\0\0\0\x05", 0, "latin1"); i >= 0; i = b.indexOf("Z\0\0\0\x05", i + 1, "latin1")) queries[db] = (queries[db] || 0) + 1;
+    from.write(b);
+  });
+  const end = () => { from.destroy(); to.destroy(); };
+  from.on("close", () => { conns--; end(); });
+  to.on("close", end);
+  from.on("error", end);
+  to.on("error", end);
+}).listen(PORT, "127.0.0.1", () => console.log(`db-far: localhost:${PORT}, ${MS} ms away`));
+http.createServer((req, res) => {
+  const ms = /[?&]ms=(\d+)/.exec(req.url ?? "");
+  if (ms) MS = Number(ms[1]);
+  res.end(JSON.stringify({ queries, conns, ms: MS }));
+}).listen(PORT + 1, "127.0.0.1");

@@ -351,6 +351,12 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const m = /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(key ?? "");
     return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
+  // A reminder of claims due once that week has run (waiver-pushes.js `wran:<league>:<week>:<run>`), however early: "Fill 2 spots by 8 PM" sat
+  // under what the run did (lane 7 part 14's check).
+  const ran = new Set(rows.map((r) => /^wran:([^:]+:[^:]+):/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  // And a secret draft that opened (push-events.ts notifyDraftOpen) once it's done.
+  const drafted = new Set(rows.map((r) => /^ddone:(.+)$/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn).
@@ -377,7 +383,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
-      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && callHolds(r.key) && shown(r) !== null)
+      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && callHolds(r.key) && dueHolds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)! - shown(a)!)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);

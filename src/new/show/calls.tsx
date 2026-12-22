@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, CircleQuestionMark, X } from "lucide-react";
 import { airTime } from "../clock";
@@ -56,7 +57,6 @@ export function CallSheets() {
 
 // ---------- the words ----------
 
-const first = (name: string) => name.split(" ")[0];
 const optionLabel = (q: CallQuestion, key: string | undefined) => (key ? (q.options.find((o) => o.key === key)?.label ?? key) : null);
 
 /** How many of an episode's calls you've made, of how many. */

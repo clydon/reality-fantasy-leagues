@@ -186,6 +186,7 @@ test("a face's name in a small cell (the reveal's starters, lane 6 part 55): an 
   assert.deepEqual(faceLines({ name: "Avery Alvarez", role: "QB" }), { name: "Alvarez", long: false, second: null }, "no number on the roster: the surname alone");
   assert.equal(faceLines({ name: "Buffalo Bills D/ST", role: "DEF" }).name, "Bills D/ST");
   assert.deepEqual(faceLines({ name: "Kristin Flickinger" }), { name: "Kristin", long: false, second: null }, "a show's castaway by first name, as before");
+  assert.equal(faceLines({ name: "Danny Kilby", goesBy: "Kilby" }).name, "Kilby", "or by what the season says they go by (cast-name.js)");
   const cast = [{ name: "Wes Brooks", role: "RB" }, { name: "Blake Brooks", role: "WR" }];
   assert.equal(faceLines(cast[0], { cast }).name, "W. Brooks", "two who'd read the same in one cell row get an initial");
 });

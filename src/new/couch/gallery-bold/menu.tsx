@@ -12,7 +12,7 @@ import { Face } from "../../show/parts";
 import { TeamMark } from "../../sports/parts";
 import { Pictogram } from "./icons";
 import { FOCUS, PICKED } from "./parts";
-import { epOf, howLongOf, lockWords, say, stretchLine, withSpan, type Community, type HowLong, type Input, type Span } from "./model";
+import { epOf, howLongOf, lockWords, say, stretchLine, tileRun, withSpan, type Community, type HowLong, type Input, type Span } from "./model";
 import { Seg } from "./setup";
 import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
@@ -33,6 +33,8 @@ type GM = typeof GalleryModule;
  *  "Needs 2 of you" as a dead end, while "Play it with a computer player" was one tap in). */
 const smallWhy = (v: { need?: number; bots?: number } | undefined) =>
   v?.bots ? `With ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}` : `Needs ${v?.need ?? 2} of you`;
+
+const playWith = (bots: number) => `Play it with ${bots === 1 ? "a computer player" : `${bots} computer players`}`;
 
 // ---------- say it ----------
 
@@ -449,7 +451,7 @@ export interface MenuProps {
   sport: SportView | null;
   marks: Map<string, Mark>;
   bases: Base[];
-  verdicts: Map<string, { state: string; why: string | null }>;
+  verdicts: Map<string, { state: string; why: string | null; bots?: number }>;
   story: boolean;
   chip: string;
   setChip: (c: string) => void;
@@ -596,7 +598,7 @@ export function MenuBody(p: MenuProps) {
     const tileOf = (b: Base) => {
       const v = p.verdicts.get(b.id);
       if (v?.state !== "plays") return { spec: null, off: v?.state === "small" ? smallWhy(v as never) : "Needs setting up" };
-      const spec = squareSpec(gm, b, input, null, "now", null, run.span);
+      const spec = squareSpec(gm, b, input, null, "now", null, tileRun(b.spec as unknown as Spec, run.span, input));
       const verdict = spec ? gm.check(spec, input.pg) : null;
       if (spec && verdict?.ok) return { spec, off: null };
       // Its own length plays (its verdict says so), so what the run broke is its length: said plainly, the engine's words in How it plays.
@@ -607,7 +609,10 @@ export function MenuBody(p: MenuProps) {
       const kin = kinOf(gm, input, p.bases, p.verdicts, null);
       const items = bs.map((b) => {
         const t = tileOf(b);
-        return howOf(gm, input, b, t.spec, p.verdicts.get(b.id), kin, null, { label: "Set it up", go: () => p.onGame(b, t.spec) });
+        const v = p.verdicts.get(b.id);
+        // Too small a couch: computer players make up the count where they play it, else no setup (as Find a game by name has it).
+        const way = v?.state === "small" ? (v.bots ? { label: playWith(v.bots), go: () => p.onGame(b, null) } : null) : { label: "Set it up", go: () => p.onGame(b, t.spec) };
+        return howOf(gm, input, b, t.spec, v, kin, null, way);
       });
       p.onHow({ items, i, group: name, people });
     };
@@ -632,11 +637,12 @@ export function MenuBody(p: MenuProps) {
             <div className="grid grid-cols-2 gap-2.5">
               {g.bases.map((b, i) => {
                 const t = tileOf(b);
-                const name = say(b.name, input.nouns, true);
+                // An option standing in for a tile that can't play here goes by its own name and line (Menu.tileGroups).
+                const name = say(Menu.wayName(b.id) ?? b.name, input.nouns, true);
                 // The first view tells the games apart (the step's check, notes 2 and 3): the drawing, the name, one plain whole line;
                 // the counts ("5 each", "3 play") and the questions wait in the tile's own screen.
                 const d = drawn(gm, b, t.spec, input, people);
-                const line = Menu.TILE_LINES[b.id] ? say(Menu.TILE_LINES[b.id], input.nouns, true) : d.line;
+                const line = say(Menu.TILE_LINES[b.id] ?? b.plain, input.nouns, true);
                 const count = g.bases.length + (gi === groups.length - 1 ? 1 : 0);
                 const wide = count % 2 === 1 && i === g.bases.length - 1 && gi !== groups.length - 1;
                 return <MenuSquare key={b.id} id={b.id} lead={gi === 0} wide={wide} name={name} off={t.off} d={{ ...d, line, slots: [] }} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
@@ -797,7 +803,11 @@ export function EveryBody(p: EveryProps) {
       ? cats.map((c) => ({ ...c, bases: c.bases.filter((b) => found.has(b.id)) })).filter((c) => c.bases.length)
       : [{ id: "found", name: "Found", bases: findable.filter((b) => found.has(b.id)) }].filter((c) => c.bases.length)
     : cats;
-  const tileName = (id: string) => say(p.bases.find((b) => b.id === Menu.tileOf(id))?.name ?? "", input.nouns, true);
+  // Null where the option's tile can't play here: "In Prediction sheet" would name a game that isn't shown.
+  const tileName = (id: string) => {
+    const tile = Menu.tileBase(Menu.tileOf(id) ?? "", { bases: p.bases, state });
+    return tile && say(tile.name, input.nouns, true);
+  };
   // Same-named games: each shows its line, so two Pick'ems read apart.
   const names = new Map<string, number>();
   for (const b of all.values()) names.set(b.name, (names.get(b.name) ?? 0) + 1);
@@ -812,7 +822,7 @@ export function EveryBody(p: EveryProps) {
       // In the game's words, not the league's week (lane 6 part 36: "Just Week 1", "Before the week" on a matchup's Pick a few).
       if (team) return { ...howOf(gm, gameInput(input), x, sport!.away.get(x.id) ?? null, { state: "plays", why: null }, kin, sport, { label: `Set it up on ${team.short} games`, go: () => team.open(x.id) }), span: "Just this game" };
       // Too small a couch: computer players make up the count where they play it, else the setup isn't offered (its why says it).
-      const way = v?.state === "small" ? (v.bots ? { label: `Play it with ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}`, go: () => p.onBase(x, { bots: v.bots }) } : null) : { label: "Set it up", go: () => p.onBase(x) };
+      const way = v?.state === "small" ? (v.bots ? { label: playWith(v.bots), go: () => p.onBase(x, { bots: v.bots }) } : null) : { label: "Set it up", go: () => p.onBase(x) };
       return howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, v, kin, sport, way);
     });
     p.onHow({ items, i: bs.indexOf(b), group, people });
@@ -868,7 +878,7 @@ export function EveryBody(p: EveryProps) {
                     <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
                     <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say((!sport && Menu.wayName(b.id)) || b.name, input.nouns, true)}</b>
                     {/* One name end to end: an option is found by its recipe's name too, and shows (and makes) the game by its own. */}
-                    {!sport && Menu.FOLDS[b.id] ? (
+                    {!sport && Menu.FOLDS[b.id] && tileName(b.id) ? (
                       <span data-tile-in className="mt-0.5 line-clamp-2 text-detail leading-[1.25] text-muted-foreground">
                         In {tileName(b.id)}
                       </span>

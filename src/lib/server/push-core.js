@@ -53,7 +53,7 @@ const NOTIFICATION_TYPES = [
   { id: "wikiReview", label: "Results ready to review", description: "Commissioners: when new episode results arrive from the wiki.",
     sample: { title: "Results ready to review", body: "Episode 9 results for Sample League are waiting for you." } },
   // The new design's own (moments.js NEW_ONLY): classic's Account settings doesn't list them.
-  { id: "gameStarted", label: "A game started", description: "When someone on your couch starts a game.",
+  { id: "gameStarted", label: "A game started", description: "When someone on your couch starts a game, and when a game of yours is drafted.",
     sample: { title: "alex started a game for Survivor", body: "Weekly Lineup on Survivor 50, from Episode 5. Join from the Games tab." } },
   { id: "planned", label: "Watch alongs", description: "When someone invites you to a watch along.",
     sample: { title: "alex planned a watch along", body: "Survivor 50 · Episode 5 · the live airing, Wed 8:00 PM. Are you in?" } },

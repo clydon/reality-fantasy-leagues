@@ -28,7 +28,7 @@ test("held, and leading", () => {
 
 test("a bench player who outscored a starter takes the points' place; the gap stays", () => {
   const w = teamNightWords(part(field(row("Alex", at(2, 30), at(3, 38), true))), 6, { bench: { name: "Jenna", points: 9, gain: 3 } });
-  assert.deepEqual(w, { head: "down to tied 3rd", body: "Starting Jenna would've passed Jordan" });
+  assert.deepEqual(w, { head: "down to tied 3rd", body: "Starting Jenna would've put you 1st" });
   // A bench that wouldn't have moved you up isn't news.
   const small = teamNightWords(part(field(row("Alex", at(2, 30), at(3, 38), true))), 6, { bench: { name: "Danny", points: 0.5, gain: 0.5 } });
   assert.equal(small.body, "+8 points · 2 points behind Jordan");

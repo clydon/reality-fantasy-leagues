@@ -224,3 +224,13 @@ test("cast properties (chunk 4): a needs game's week says what the team needs no
   // Without needs, nothing said.
   assert.equal(waiverWeek(ref, league(), "ann", 3, userOf, null).needs, null);
 });
+
+test("the reveal says the same time to choose by as the strip and the card: the run, not the next airing", () => {
+  const { revealIn } = jiti("../src/lib/game/episode-view.ts");
+  const s = league();
+  s.episodes[3].airsAt = new Date(T0 + 6 * 86400e3).toISOString();
+  const due = W.schedule(s, W.current(s)).processAt;
+  assert.ok(Date.parse(due) < T0 + 6 * 86400e3);
+  const claim = revealIn({ ...ref, solo: null }, s, "ann", 3, userOf).night.claim;
+  assert.deepEqual([claim.names, claim.by], [["A1"], due]);
+});

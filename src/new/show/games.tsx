@@ -1,12 +1,13 @@
 "use client";
 
-import { GameCard } from "./board";
+import { ShowGames } from "./games-list";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { epName } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -21,7 +22,7 @@ import { Chip, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { matchSlots } from "@/lib/lineup-slots";
-import { yourMove, type YourMove } from "./your-move";
+import { movesOf, type YourMove } from "./your-move";
 import { placeOf, sheetAsks } from "./tonight";
 import { Block, Face } from "./parts";
 import { playsWaivers, WaiversHowBody } from "./waivers";
@@ -53,6 +54,8 @@ import { nightRowOf } from "@/lib/game/night-rows";
 // game's line on Tonight or an episode page lands here (?game=<id>&ep=N), on that game's table. Your move in each game is a card
 // under its name (the user, 2026-10-31: your-move.ts): what you've set or what's due, the draft and the mid-season draft
 // included, one tap to Your moves on that game or to its page; a game that needs you gets a dot on its pill. No dock here.
+// Since Tonight A 2.0's part 3 (docs/design-round/tonight-a2/games-shape.md) a show's tab is one card a game (games-list.tsx ShowGames,
+// board.tsx GameCard); what's drawn here is a sport's tab, the read-only table and what both share.
 
 /** A game's line under its name: what it is, for a game the new design knows. */
 const lineOf = (g: GameView) => (isGameName(g.gameName) ? GAME_STYLE[g.gameName].line : g.name);
@@ -155,50 +158,48 @@ function YourGamesHere({ show }: { show: ShowData }) {
     !!show.play?.some((g) => (g.gameType === "classic-draft" || g.gameType === "active-roster") && !!g.you && (g.you.team.length === 0 || g.from === null || g.through < g.from)) ||
     show.moves.some((m) => m.kind === "draftTurn" || m.kind === "blindDraft");
   const drafts = useSeasonDraft(show.header?.seasonId ?? "", show.couch?.id ?? null, { enabled: !!show.header && drafting }).data?.games ?? [];
-  const moves = new Map<string, YourMove>();
+  const sport = show.header?.show.kind === "sport";
+  // Every move each game asks of you, its most pressing first.
+  const moves = new Map<string, YourMove[]>();
   for (const g of show.play ?? []) {
-    const m = yourMove(g, {
+    const ms = movesOf(g, {
       seasonId: show.header?.seasonId ?? "",
-      episode: show.words.episode,
+      episode: sport ? show.words.episode : show.words.ep,
       names: show.words.names,
       sport: show.header?.sportsLeague ?? null,
-      when: (iso) => airTime(Date.parse(iso)),
+      when: (iso) => lockTime(Date.parse(iso)),
       draft: drafts.find((d) => d.leagueId === g.leagueId),
       waivers: wv.data?.games.find((w) => w.leagueId === g.leagueId),
     });
-    if (m) moves.set(g.leagueId, m);
+    if (ms.length) moves.set(g.leagueId, ms);
   }
+  // A game in stages drafts in its stages (the merge's draft): its row is the stage's draft while one's open.
+  const draftOf = (g: GameView) => drafts.find((d) => (d.leagueId === g.leagueId || (show.play ?? []).some((x) => x.stageOf === g.leagueId && x.leagueId === d.leagueId)) && d.phase !== "done") ?? null;
   // The way into games for everyone on a set-up show with a couch: someone who only watches gets the same page without their own
   // games (docs/design-round/games-launcher-spec.md). Solo, or a show nobody's set up, keeps Play it.
   const launcher = playing || (!!show.couch && !show.solo && show.ready);
   // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
-  const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
-  const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
+  const watchOn = !sport && !!show.couch && !show.solo && !show.readOnly;
+  const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null, true);
   const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   return (
     <LookProvider look={look}>
       {launcher ? (
         show.play || !playing ? (
-          <WhatsOn
-            show={show}
-            moves={moves}
-            oneNight={<ThisWeek show={show} bare />}
-            start={!show.solo && show.ready ? <StartRow show={show} /> : null}
-            row={(g) => {
-              // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
-              const name = g.solo === "public" ? "Everyone" : g.name?.trim() || g.gameName;
-              // A game in stages drafts in its stages (the merge's draft): its row is the stage's draft while one's open.
-              const draft = drafts.find((d) => (d.leagueId === g.leagueId || (show.play ?? []).some((x) => x.stageOf === g.leagueId && x.leagueId === d.leagueId)) && d.phase !== "done") ?? null;
-              // A counting game is its card (board.tsx; game-glance.md); a draft, a game not started yet, an archived one and a public
-              // pool keep today's row until Lane B designs them (show-games-build.md, "Nothing today's page has is lost").
-              const counting = show.header?.show.kind !== "sport" && !draft && !g.archived && g.solo !== "public" && g.from !== null && g.from <= show.latestAired + 1 && countedYet(g) && !!g.you;
-              return counting ? (
-                <GameCard key={g.leagueId} show={show} g={g} name={g.name} />
-              ) : (
-                <LongRow key={g.leagueId} show={show} g={g} name={name} move={moves.get(g.leagueId) ?? null} draft={draft} />
-              );
-            }}
-          />
+          sport ? (
+            <WhatsOn
+              show={show}
+              moves={new Map([...moves].map(([id, ms]) => [id, ms[0]]))}
+              oneNight={<ThisWeek show={show} bare />}
+              start={!show.solo && show.ready ? <StartRow show={show} /> : null}
+              row={(g) => (
+                // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
+                <LongRow key={g.leagueId} show={show} g={g} name={g.solo === "public" ? "Everyone" : g.name?.trim() || g.gameName} move={moves.get(g.leagueId)?.[0] ?? null} draft={draftOf(g)} />
+              )}
+            />
+          ) : (
+            <ShowGames key={asked ?? ""} show={show} moves={moves} drafts={drafts} extras={<ThisWeek show={show} bare />} open={people.open} asked={{ game: asked, ep: askedEp }} />
+          )
         ) : (
           <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
         )
@@ -230,12 +231,13 @@ function draftState(d: DraftGame, E: string): { words: string; up: boolean } {
     const who = first(seat(d.clock.playerId)?.name ?? "Someone");
     return { words: `${who} is picking · ${until === 1 ? "you're next" : until > 1 ? `${until} picks until yours` : "your team is full"}`, up: false };
   }
-  if (d.kind === "blind") {
+  if (d.kind === "blind" || d.kind === "auction") {
+    const bids = d.kind === "auction";
     const locked = !!d.you && d.locked.includes(d.you);
     const waiting = d.seats.filter((s) => !d.locked.includes(s.playerId));
     return locked
-      ? { words: `Locked in · waiting for ${waiting.length === 1 ? first(waiting[0].name) : `${waiting.length} more`}`, up: false }
-      : { words: `Pick ${d.size} in private · ${d.locked.length} of ${d.seats.length} in`, up: true };
+      ? { words: `${bids ? "Bids in" : "Locked in"} · waiting for ${andList(waiting.map((s) => first(s.name)))}`, up: false }
+      : { words: `${bids ? "Place your bids" : `Pick ${d.size} in private`} · ${d.locked.length} of ${d.seats.length} in`, up: true };
   }
   void E;
   return { words: "Drafting", up: false };
@@ -707,7 +709,7 @@ const PLAY_LINE: Record<string, string> = {
 };
 
 /** A season watched at your own pace (docs/PLAN-own-pace-games.md): the game plays the same way. */
-const OWN_PACE_LINE = "Every episode is out. Pick who stays before you watch each one, reveal after.";
+const OWN_PACE_LINE = "Pick who stays before you watch each one, reveal after.";
 
 /** A show with no game of yours (the mock's playplate and rulebook.js rbPlate): Make it a game when nobody has set it up
  *  (step 10 part 2a), else Play it: Start a game (part 2b). */

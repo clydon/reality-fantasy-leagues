@@ -35,7 +35,7 @@ import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 import { watchAccess } from "./watch-along";
-import { factContextForSeason } from "./episode-facts";
+import { factContextKept, quoteWord } from "./episode-facts";
 import * as Facts from "@/lib/game/formats/episode-facts.js";
 
 // Show calls, the server (docs/PLAN-show-calls.md step 2; the rules: src/lib/game/show-calls.ts; migration 0467). Under
@@ -177,7 +177,7 @@ async function offersAt(seasonId: string, n: number, results: CallResult[], at: 
     castAt(seasonId, n),
     seasonSchedules([seasonId]),
     usualAt(seasonId, n),
-    factContextForSeason(seasonId).catch(() => ({}) as Record<string, Facts.FactEntry>),
+    factContextKept(seasonId).catch(() => ({}) as Record<string, Facts.FactEntry>),
   ]);
   if (!book && strict) throw new HttpError(409, "This show has no rulebook to make a game on yet");
   if (!book) return { offers: [], people: cast.people };
@@ -207,25 +207,22 @@ const msOf = (t: string | Date) => new Date(t).getTime();
 
 /**
  * What research says of a call: its stored word, or for Title quote (the gallery pass, part 3), the episode's title-quote fact from
- * the season's stored research (episode-facts.ts reads the same section for a game a fact settles): who said it, someone outside
- * the cast by name, none said (not shown), or nothing yet.
+ * the season's stored research (episode-facts.ts quoteWord), one read for all of an episode's calls on it. `people`: the cast then,
+ * where the caller has it.
  */
-async function researchOf(r: CallRow, seasonId: string, n: number): Promise<ResearchWord | null> {
-  if (r.ask.form !== "quote") return r.research;
-  const { rows } = await pool.query<{ facts: unknown }>(
-    `SELECT er.payload->'episodeFacts' AS facts FROM episode_research er
-       JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
-      WHERE ss.id = $1 AND er.episode_number = $2 AND er.source = 'combined' LIMIT 1`,
-    [seasonId, n]
-  );
-  if (!rows.length) return null;
-  const cast = (await castAt(seasonId, n)).people.map((name) => ({ id: name, name }));
-  const o = Facts.outcomeOf(Facts.looseEpisodeFacts(rows[0].facts), "titleQuote", cast);
-  if (!o) return null;
-  if (o.state === "who" || o.state === "outside") return { answer: o.name };
-  if (o.state === "none") return { notShown: true };
-  return null;
+async function quoteFact(seasonId: string, n: number, people?: string[]): Promise<ResearchWord | null> {
+  const [{ rows }, cast] = await Promise.all([
+    pool.query<{ facts: unknown }>(
+      `SELECT er.payload->'episodeFacts' AS facts FROM episode_research er
+         JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
+        WHERE ss.id = $1 AND er.episode_number = $2 AND er.source = 'combined' LIMIT 1`,
+      [seasonId, n]
+    ),
+    people ?? castAt(seasonId, n).then((c) => c.people),
+  ]);
+  return rows.length ? quoteWord(rows[0].facts, cast) : null;
 }
+const researchOf = async (r: CallRow, seasonId: string, n: number): Promise<ResearchWord | null> => (r.ask.form === "quote" ? quoteFact(seasonId, n) : r.research);
 
 const asCall = (r: CallRow): ShowCall => ({ id: r.id, ask: r.ask, anchor: r.anchor, madeAtMs: r.made_at_ms, spanMs: r.span_ms, ended: !!r.ended_at || !!r.let_go_at });
 
@@ -314,16 +311,19 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const opts = decideAt(endMs, at, where.seen);
   const point = { atMs: at, started: where.started };
   // Before it airs: no offers (nothing's on yet), the cast as the episode before ended.
-  const { offers, people } = before ? { offers: [], people: (await castAt(seasonId, n)).people } : await offersAt(seasonId, n, results, at ?? 0);
-  const { rows } = await pool.query<CallRow>(
-    `SELECT c.*, COALESCE(NULLIF(u.name, ''), u.username) AS maker FROM show_calls c JOIN "user" u ON u.id = c.made_by
-      WHERE c.season_id = $1 AND c.episode = $2 AND c.couch_id IS NOT DISTINCT FROM $3::uuid AND (c.couch_id IS NOT NULL OR c.made_by = $4)
-        AND (c.made_by = $4 OR c.created_at <= now() - interval '10 seconds') AND ($5::boolean IS FALSE OR c.carried_from IS NOT NULL)
-      ORDER BY c.made_at_ms, c.created_at`,
-    [seasonId, n, couch, user.id, before]
-  );
+  const [{ offers, people }, { rows }] = await Promise.all([
+    before ? castAt(seasonId, n).then((c) => ({ offers: [] as CallAsk[], people: c.people })) : offersAt(seasonId, n, results, at ?? 0),
+    pool.query<CallRow>(
+      `SELECT c.*, COALESCE(NULLIF(u.name, ''), u.username) AS maker FROM show_calls c JOIN "user" u ON u.id = c.made_by
+        WHERE c.season_id = $1 AND c.episode = $2 AND c.couch_id IS NOT DISTINCT FROM $3::uuid AND (c.couch_id IS NOT NULL OR c.made_by = $4)
+          AND (c.made_by = $4 OR c.created_at <= now() - interval '10 seconds') AND ($5::boolean IS FALSE OR c.carried_from IS NOT NULL)
+        ORDER BY c.made_at_ms, c.created_at`,
+      [seasonId, n, couch, user.id, before]
+    ),
+  ]);
   const ids = rows.map((r) => r.id);
-  const [answers, said, carried] = await Promise.all([
+  const [quote, answers, said, carried] = await Promise.all([
+    rows.some((r) => r.ask.form === "quote") ? quoteFact(seasonId, n, people) : null,
     pool.query<{ call_id: string; who: string; user_id: string | null; name: string | null; answer: string; taken_back_at: string | null }>(
       `SELECT a.call_id, a.who, a.user_id, COALESCE(NULLIF(u.name, ''), u.username) AS name, a.answer, a.taken_back_at
          FROM show_call_answers a LEFT JOIN "user" u ON u.id = a.user_id WHERE a.call_id = ANY($1::uuid[])`,
@@ -342,7 +342,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
     const call = asCall(r);
     const mine = r.made_by === user.id;
     const all = answers.rows.filter((a) => a.call_id === r.id && !a.taken_back_at);
-    const d = decisionOf(call, results, await researchOf(r, seasonId, n), said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early, opts);
+    const d = decisionOf(call, results, r.ask.form === "quote" ? quote : r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early, opts);
     moments.push(r.made_at_ms, closesAtMs(call));
     if (d.atMs != null) moments.push(d.atMs);
     // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored;

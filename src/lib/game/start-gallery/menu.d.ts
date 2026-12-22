@@ -23,6 +23,8 @@ export const TILE_LINES: Record<string, string>;
 /** The name a game made from an option carries (its option's, less a leading "A"/"An"); null for a base that isn't one. */
 export function wayName(id: string): string | null;
 export const MOVED: Record<string, "watch" | "tonight" | "dropped">;
+/** A tile's own game where this season can show it, else null. */
+export function tileBase(tileId: string, o: Pick<MenuOpts, "bases" | "state">): Base | null;
 export function tileGroups(o: Pick<MenuOpts, "bases" | "state">): { id: string; name: string; bases: Base[] }[];
 export function foldsOf(tileId: string, o: Pick<MenuOpts, "bases" | "state">): { base: Base; as: string }[];
 export function tileOf(id: string): string | null;

@@ -156,6 +156,17 @@ test("calm clocks: days when it's more than a day out, a ticking countdown insid
   // A lock within the coming week by its weekday; one a week or more away with its date (finale predictions weeks out
   // read as the coming Wednesday before: season-forward.js's look, 2026-10-30).
   assert.equal(C.lockTime(at(4, 20, 5), now), "Wed 8:05 PM");
+  // Today, said as today: under "Ep 4 tonight", "by Wed 8 PM" read as another day.
+  assert.equal(C.lockTime(at(0, 20), now), "8 PM tonight");
+  assert.equal(C.lockTime(at(0, 14, 30), now), "2:30 PM today");
   assert.equal(C.lockTime(at(6, 20), now), C.airTime(at(6, 20)));
-  assert.match(C.lockTime(at(46, 20), now), /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:00 PM$/);
+  assert.match(C.lockTime(at(46, 20), now), /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8\sPM$/);
+  // A whole hour as people say it; a sport's season keeps its minutes, beside its slate's (PLAN-tonight-a2 part 4).
+  assert.match(C.airTime(at(4, 20)), /^Wed 8\sPM$/);
+  assert.match(C.airTime(at(4, 10)), /^Wed 10\sAM$/);
+  C.clockFor(true);
+  assert.match(C.airTime(at(4, 13)), /^Wed 1:00\sPM$/);
+  assert.match(C.lockTime(at(46, 13), now), /1:00\sPM$/);
+  C.clockFor(false);
+  assert.match(C.airTime(at(4, 13)), /^Wed 1\sPM$/);
 });

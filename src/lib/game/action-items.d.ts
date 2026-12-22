@@ -29,8 +29,12 @@ export interface ActionItem {
   invitedBy?: string | null;
   /** "lineup" in a sport's season only: what it needs (sports/lineup-due.js), for the words (sports/lineup-words.ts). */
   needs?: LineupNeed[];
-  /** "draftStart" only (runnerItems): the draft's kind, for which room it opens. */
+  /** "draftStart" (runnerItems) and an auction's "blindDraft": the draft's kind, for which room it opens. */
   draft?: DraftKindOf | null;
+  /** An auction's "blindDraft": what there is to bid with, and for how many. */
+  budget?: { total: number; each: number };
+  /** What a reminder says in place of `text` (what not making it costs). */
+  remind?: string;
   /** "draftStart" only: its time is set at or after the game's first episode airs (that's `episode`): move it, or start it now. */
   draftLate?: boolean;
 }

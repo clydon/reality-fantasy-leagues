@@ -177,8 +177,10 @@ function galleryRow(base, { g, pg, league, family, kind }, o) {
   if (!b.on.includes(kind)) {
     return o.all ? { ...row, len: b.len, state: 'elsewhere', why: `Made for ${pageWords(b.on[0])}` } : null;
   }
-  if (b.coming) {
-    return { ...row, state: 'coming', why: `Coming: ${b.coming}` };
+  // `held`: the engine plays it, but a screen it needs isn't made for a sport yet (an auction's sheet of bids: lane 7 part 15), so it isn't
+  // offered; its spec stays, for a game already made of it.
+  if (b.coming || b.held) {
+    return { ...row, state: 'coming', why: `Coming: ${b.coming || b.held}` };
   }
   let spec = sportSpec(b, league, null);
   if (!spec) {

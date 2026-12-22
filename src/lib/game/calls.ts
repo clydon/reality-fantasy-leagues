@@ -25,6 +25,8 @@ import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema"
 export interface CallOption {
   key: string;
   label: string;
+  /** What someone goes by where it isn't their first name (cast-name.js). */
+  goesBy?: string;
   photo: string | null;
 }
 
@@ -49,6 +51,7 @@ export interface CallBook {
 export interface CallFace {
   id: string;
   name: string;
+  goesBy?: string;
   photo: string | null;
 }
 
@@ -119,7 +122,7 @@ export function callQuestions(book: CallBook, episode: number, stillIn: CallFace
   const part = partWord(blocks).singular;
   const out: CallQuestion[] = [];
   if (!talk && goingHomeEachEpisode(blocks) && stillIn && stillIn.length >= 2) {
-    out.push({ key: "out", kind: "cast", lead: "Who goes home?", what: null, options: stillIn.map((c) => ({ key: c.id, label: c.name, photo: c.photo })), by: "results" });
+    out.push({ key: "out", kind: "cast", lead: "Who goes home?", what: null, options: stillIn.map((c) => ({ key: c.id, label: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo })), by: "results" });
   }
   const step = CALLS_PER_EPISODE - out.length;
   // C7: the card's draw, the show's callable moments in turn.

@@ -56,7 +56,8 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-hub.js <outDir> [--width=390] [--keep]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 // Couch verdicts went with Rate it (shelved 2026-11-01 for React with a GIF: check-gif-reactions.js).
-const PAGES = ["rankings", "break", "numbers", "previously", "trophies"];
+// (All games, once Commercial break, left the rows for the header's Games button: its page is still ?page=break.)
+const PAGES = ["rankings", "numbers", "previously", "trophies"];
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -423,20 +424,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await fits(`hub (${shape})`);
       await shoot(`hub-${shape}`);
     }
-    // On now is real since step 13 part 2 (check-new-watch-along.js covers it): riley with Episode 4 open, as her watch along keeps it.
-    const ws = (
-      await pool.query(
-        "INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since) VALUES ($1, 4, $2, $3, 'stream', 60000, now()) RETURNING id",
-        [sid, fx.couchId, fx.users.riley]
-      )
-    ).rows[0].id;
-    await pool.query("INSERT INTO watch_session_people (session_id, user_id) VALUES ($1, $2)", [ws, fx.users.riley]);
-    await hubReady();
-    const onNowText = await text('[data-on-now="zt_nd_riley"]');
-    check(/zt_nd_riley is watching ZT Survivor/.test(onNowText) && /Episode 4/.test(onNowText) && (await page.locator('[data-preview="hub.on-now"]').count()) === 0, "On now is real: riley is watching ZT Survivor, Episode 4 (no Preview)", onNowText);
-    await pool.query("DELETE FROM watch_sessions WHERE id = $1", [ws]);
-    await hubReady();
-    check((await page.locator("[data-on-now]").count()) === 0, "with nobody on, no On now");
     // Get the couch going is real since step 9 (check-new-couches.js covers it).
     // The guide is real since step 11 part 1 (check-new-guide.js), its Also on since part 2 (check-new-listings.js).
     check((await page.locator("[data-guide]").count()) === 1 && !seen.has("hub.all-of-tv") && going, "the guide is on the hub (no Preview left in it), and a new couch gets Get the couch going");
@@ -447,28 +434,18 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       "no teams, no games: no scores strip, and no Scoreboard in Your shows"
     );
 
-    // ---- the status line, Up next, posters and the feed ----
+    // ---- the status line, Up next, Your shows and the feed ----
     await hubReady();
     check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "moves", "with moves due, the status line says so", await text("[data-hub] [data-status]"));
-    const poster = page.locator(`[data-poster="${sid}"]`);
-    check(/Best 1st/.test(await poster.locator("[data-best]").textContent()), "Survivor 51's poster: your best place, 1st");
-    check(/Best 3rd/.test((await page.locator(`[data-poster="${hx.seasons.s49}"] [data-best]`).textContent()) || ""), "Survivor 49's: where you finished, 3rd");
-    await poster.scrollIntoViewIfNeeded();
-    await poster.locator("[data-flip]").click();
-    await page.waitForTimeout(900);
-    check((await poster.locator("[data-flipped]").count()) === 1, "the corner flips it over");
-    const rear = await poster.textContent();
-    check(/Outlast/.test(rear) && /Weekly Lineup/.test(rear) && /Survival Pool/.test(rear), "to your three games there with your place in each", rear.replace(/\s+/g, " "));
-    await page.screenshot({ path: path.join(out, "poster-flipped.png") });
-    await poster.locator("[data-unflip]").click();
-    await page.waitForTimeout(900);
-    check((await poster.locator("[data-flipped]").count()) === 0, "and back");
+    // Your shows on a couch are bands, each with everyone on its line (bands.tsx, the hub's round; the posters are the solo hub's), and On
+    // now left the hub for the watch along: the steps for both went (release 2's check; they'd failed since those rounds).
+    check((await page.locator(`[data-band="${sid}"]`).count()) === 1, "Your shows: Survivor 51's band");
     check(/anyone rewatching before Tuesday\?/.test(await text("[data-feed-list]")), "On the couch: what jordan said");
     check(!/castle looks unreal|round table was brutal|shield goes to Eli/.test(await text("[data-feed-list]")), "and nothing from a show alex hasn't started");
 
     // ---- More on the couch: the rows ----
     const keys = await page.$$eval("[data-more]", (els) => els.map((e) => e.dataset.more));
-    check(PAGES.every((k) => keys.includes(k)), "More on the couch has all five rows (rankings: something scored; trophies: a season ended)", keys.join(","));
+    check(PAGES.every((k) => keys.includes(k)), "More on the couch has all four rows (rankings: something scored; trophies: a season ended)", keys.join(","));
     check(!keys.includes("verdicts"), "and no Couch verdicts (Rate it is shelved)", keys.join(","));
     const nowHub = await hubOf("alex");
     const said = standing(nowHub.rankings.all, fx.users.alex);

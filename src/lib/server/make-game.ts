@@ -226,7 +226,7 @@ function castOf(row: SetupRow, data: FormatData | null, blocks?: RulebookBlocks 
     const parsed = parseCastImport(row.cast_answer, castFormatOf(data, blocks));
     return parsed.castaways
       .filter((c) => !c.problems.length)
-      .map((c) => ({ name: c.name, photoUrl: c.photoUrl || null, group: c.startingGroup?.trim() || null, note: null, props: c.props, bio: c.bio }));
+      .map((c) => ({ name: c.name, photoUrl: c.photoUrl || null, group: c.startingGroup?.trim() || null, note: null, props: c.props, bio: c.bio, goesBy: c.goesBy ?? null }));
   } catch {
     return [];
   }
@@ -747,8 +747,8 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
     // The cast: the season's, approved, finished (only the desk changes it from here).
     for (const [i, p] of cast.entries()) {
       await c.query(
-        "INSERT INTO season_cast (season_id, name, tribe_name, photo_url, props, bio, sort_order) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7) ON CONFLICT (season_id, lower(name)) WHERE provider_ids IS NULL DO NOTHING",
-        [seasonId, p.name.slice(0, 120), p.group, p.photoUrl, JSON.stringify(p.props ?? {}), p.bio ? JSON.stringify(p.bio) : null, i]
+        "INSERT INTO season_cast (season_id, name, tribe_name, photo_url, props, bio, sort_order, goes_by) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8) ON CONFLICT (season_id, lower(name)) WHERE provider_ids IS NULL DO NOTHING",
+        [seasonId, p.name.slice(0, 120), p.group, p.photoUrl, JSON.stringify(p.props ?? {}), p.bio ? JSON.stringify(p.bio) : null, i, p.goesBy ?? null]
       );
     }
     if (cast.length) {

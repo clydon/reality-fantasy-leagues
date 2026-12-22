@@ -53,6 +53,9 @@ export interface SeasonHeader {
     /** Where it airs, from its TV listing: the network, else the streaming service ("Netflix"; step 14); null without one. */
     network: string | null;
   };
+  /** Who in its cast goes by something else than their first name (season_cast.goes_by), by full name ({ "Danny Kilby": "Kilby" });
+   *  absent when nobody does. The phone notes it (cast-name.js), so a name that arrives alone reads as everywhere else. */
+  called?: Record<string, string>;
   /** A team's season: each game's name by episode ("Chiefs at Bills, Week 12": sports/game-names.ts); absent otherwise. */
   gameNames?: Record<number, GameLabel>;
   /** A sport's season: its league as the provider names it ("football/nfl"), for its art and its teams' pictures; absent for a show. */
@@ -79,7 +82,8 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
             END AS filling,
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.sports_league,
-            (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate
+            (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
+            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]
@@ -117,6 +121,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
         tvmazeId: r.tvmaze_id ?? null,
         network: r.network ?? null,
       },
+      ...(r.called ? { called: r.called as Record<string, string> } : {}),
       ...(league ? { sportsLeague: league } : {}),
       ...(league && r.slate ? { sportsSlate: true as const } : {}),
     });

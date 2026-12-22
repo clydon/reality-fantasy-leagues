@@ -197,7 +197,7 @@ async function finish(pool, w, id, hoursAgo, score) {
         const said = await plate.evaluate((p) => ({ title: p.querySelector("[data-champion-title]")?.textContent, rows: [...p.querySelectorAll("[data-champion-line]")].map((x) => x.innerText.replace(/\s+/g, " ")), box: p.getBoundingClientRect().toJSON() }));
         console.log("      ", JSON.stringify(said));
         check(/and 2 more/i.test(said.title ?? ""), "its title counts every win", said.title);
-        // The redesign's card (lane 7 part 13): a row is its game's name and how it was won, where production's stand-in said "You won".
+        // A row says its game's name and how it was won ("2 points ahead of jordan"); the title says you won (lane 7 part 13).
         check(said.rows.length === 3 && names.every((n, i) => said.rows[i].startsWith(`${n} `) && said.rows[i].length > n.length + 1), "a row a game, each with how it was won", said.rows);
         await plate.screenshot({ path: path.join(OUT, "champion.png") });
       }

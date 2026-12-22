@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { pool, withLeagueLock, HttpError } from "@/lib/server/db";
 import StateLogic from "@/lib/game/state-logic.js";
+import { resultsSeenThrough } from "@/lib/server/results-seen";
 import { requireWaivers } from "@/lib/server/waiver-actor";
 import { userIdsForPlayers } from "@/lib/server/push-targets";
 import { notifyWaiverNudge } from "@/lib/server/push-events";
@@ -28,6 +29,13 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
     if (!period || period.phase !== "open") throw new HttpError(409, "Waivers aren’t open");
     if (!player || !W.rotation(s).includes(playerId) || player.automated) throw new HttpError(400, "No such player in waivers");
     const first = player.name.split(" ")[0];
+    // Out of the playoffs they've nothing to claim, so nothing would be sent. That's a result: whoever runs the game and hasn't seen the
+    // week is asked to reveal it first, as when claiming for someone (waiver-actor.ts).
+    if (W.doneProblem(s, playerId)) {
+      const mark = await resultsSeenThrough(user.id, leagueId, s);
+      if (mark !== null && mark < period.episode) throw new HttpError(409, `Reveal episode ${period.episode} first`);
+      throw new HttpError(409, `${first} is out of the playoffs, so there’s nothing to claim`);
+    }
     if (period.claimsIn.includes(playerId)) throw new HttpError(409, `${first}’s claim is already in`);
     if ((period.nudged ?? []).includes(playerId)) throw new HttpError(409, `You’ve nudged ${first} this week`);
     period.nudged = [...(period.nudged ?? []), playerId];

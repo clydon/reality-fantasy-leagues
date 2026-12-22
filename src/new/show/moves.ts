@@ -1,5 +1,6 @@
 "use client";
 
+import { called, calledOf } from "@/lib/game/cast-name.js";
 import { useSyncExternalStore } from "react";
 import { airTime, lockTime } from "../clock";
 import type { CastFace, GameView, Move } from "../data";
@@ -83,6 +84,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "draftTurn":
       return { key, title: "Your turn in the draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
     case "blindDraft":
+      if (m.draft === "auction") return { key, title: "Place your bids", line: `$${m.budget?.total ?? 100} for a team of ${m.budget?.each ?? 1}${which}`, action: "Place my bids", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
@@ -97,13 +99,14 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   }
 }
 
-/** First names: "Kristin". The couch's people; a cast member or athlete goes through castName. */
-export const first = (name: string) => name.split(" ")[0];
+/** Short names: the couch's people by first name, a show's cast by what they go by ("Kilby": cast-name.js). An athlete goes through
+ *  castName. */
+export const first = called;
 
-type Named = { name: string; role?: string | null; last?: string | null };
+type Named = { name: string; role?: string | null; last?: string | null; goesBy?: string | null };
 const DEFENSE = /^(DEF|DST|D\/ST)$/i;
 /** A cast member's or athlete's name where room is short, both forms: as it's read, and with an initial for when two in the game
- *  would read the same. A show's cast by first name ("Kristin", "Kristin F."); an athlete (a face with a sport's position) by
+ *  would read the same. A show's cast by what they go by ("Kilby", "D. Kilby": cast-name.js), else first name ("Kristin", "Kristin F."); an athlete (a face with a sport's position) by
  *  surname, as fantasy reads a matchup ("Love", "J. Love"; "St. Brown", "Harrison Jr."); a team's defense by its nickname
  *  ("Patriots D/ST": its name is the team's, so the first word was "New" or "Green"). */
 function nameForms(c: Named): [string, string] {
@@ -115,13 +118,16 @@ function nameForms(c: Named): [string, string] {
   }
   const parts = name.split(/\s+/);
   if (parts.length < 2) return [name, name];
-  if (c.role) {
+  // Someone the season gives a name of its own (a crew's too: their role is a job, not a position).
+  if (c.goesBy && c.goesBy !== parts[0]) return [c.goesBy, c.goesBy === parts.at(-1) ? `${parts[0][0]}. ${c.goesBy}` : `${c.goesBy} ${parts.at(-1)![0]}.`];
+  if (c.role && !c.goesBy) {
     // The roster's last name where it gives one (lane 6 part 53: "John Michael Gyllenborg" reads "Gyllenborg"); else a leading
     // initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
     const sur = c.last ? surname(name, c.last) : (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
     return [sur, `${parts[0].includes(".") ? parts[0] : `${parts[0][0]}.`} ${sur}`];
   }
-  return [parts[0], `${parts[0]} ${parts.at(-1)![0]}.`];
+  const short = called(name);
+  return [short, short === parts.at(-1) ? `${parts[0][0]}. ${short}` : `${short} ${parts.at(-1)![0]}.`];
 }
 const clashes = new WeakMap<object, Map<string, number>>();
 /** A cast member's or athlete's name where room is short (nameForms), with the initial only when another of the game's cast
@@ -144,9 +150,9 @@ export function castName(c: Named | null | undefined, g?: { cast: Named[] } | nu
 
 /** A face's name in a small cell (the reveal's starters): an athlete by surname, never cut, a named size down when long, his number
  *  under it (lane 6 part 55: the reveal said "Devon" and "Harper", first names; game-glance.ts chipLines, as a pick chip's); a show's
- *  castaway by first name. */
+ *  castaway by what they go by (cast-name.js), else first name. */
 export function faceLines(c: Named & { number?: string | null }, g?: { cast: Named[] } | null): { name: string; long: boolean; second: string | null } {
-  if (!c.role && !/ D\/ST$/.test(c.name.trim())) return { name: c.name.trim().split(/\s+/)[0], long: false, second: null };
+  if (!c.role && !/ D\/ST$/.test(c.name.trim())) return { name: calledOf(c), long: false, second: null };
   return chipLines(castName(c, g), c.number ?? null, null);
 }
 
@@ -239,7 +245,7 @@ export function dockWords(moves: Move[]): string {
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
     if (m.kind === "draftStart") return "the draft to start";
     if (m.kind === "draftTurn") return "your draft turn";
-    if (m.kind === "blindDraft") return "draft picks";
+    if (m.kind === "blindDraft") return m.draft === "auction" ? "your bids" : "draft picks";
     return m.text.charAt(0).toLowerCase() + m.text.slice(1);
   });
   const line = [...new Set(words)].join(" · ");

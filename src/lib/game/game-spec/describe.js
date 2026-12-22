@@ -524,7 +524,7 @@ function sentenceParts(s, w) {
     // A10 part 3: a draw deals the teams; a spread draft takes them across the show's groups. Part 3b: an auction's bids, a
     // salary cap.
     const budget = budgetParts(s);
-    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has ${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
+    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
     // G3 part 3b: a pool of some teams' or positions' players.
     if (poolFilter(s)) put(`, ${poolPhrase(s, w)}`, 'pool');
     if (acrossOf(s)) put(` from across the ${acrossWord(s, w)}s`, 'get');

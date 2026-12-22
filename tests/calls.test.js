@@ -37,6 +37,11 @@ test("a competition: Who goes home? from who's still in, then one moment, by its
   assert.equal(callQuestions(BUILT_IN_BLOCKS.survivor, 2, faces)[1].key, qs[1].key, "the same for everyone");
 });
 
+test("what the show calls someone travels with their option (cast-name.js), for whoever says it short", () => {
+  const [out] = callQuestions(BUILT_IN_BLOCKS.survivor, 2, [{ id: "k", name: "Danny Kilby", goesBy: "Kilby", photo: null }, faces[1]]);
+  assert.deepEqual(out.options.map((o) => [o.label, o.goesBy ?? null]), [["Danny Kilby", "Kilby"], ["Bo", null]]);
+});
+
 test("no cast known (or someone behind): no Who goes home?, so two moments", () => {
   const qs = callQuestions(BUILT_IN_BLOCKS.survivor, 2, null);
   assert.equal(qs.length, 2);

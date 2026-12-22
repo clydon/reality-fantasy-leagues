@@ -12,6 +12,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const G = jiti("../src/lib/game/glance.ts");
+const CW = jiti("../src/new/show/card-words.ts");
 
 const grammar = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "game", "game-page", "grammar.ts"), "utf8");
 const MAIN = [...grammar.match(/export type MainBlock =([^;]+);/)[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
@@ -127,27 +128,18 @@ test("everyone's plays: a game of points has the night's awards, a pool groups w
   assert.equal(vs.series.length, g.plays.episodes.length);
 });
 
-test("Tonight's board and the Games card: the rail stacks equals, never overlaps or leaves its width; every row says its state", { timeout: 300000 }, () => {
+test("the Games card: a spec's line falls between two rows; every row says its state", { timeout: 300000 }, () => {
   const w = world();
   for (const [id, game] of Object.entries(w.games)) {
     for (const who of Object.keys(game.views)) {
       const g = game.views[who].game;
       const gl = G.glanceOf(g, { next: w.episodes + 1, asks: asksOf(game.views[who]) });
       const at = `${id} as ${who}`;
-      for (const [width, size, step] of [[108, 12, 6], [326, 30, 13]]) {
-        const { groups, x } = G.railLayout(gl, width, size, step);
-        assert.equal(groups.reduce((n, gr) => n + gr.members.length, 0), gl.field.length, `${at}: everyone on the rail`);
-        for (const gr of groups) assert.ok(gr.members.every((p) => p.value === gr.value && p.out === gr.out), `${at}: a group holds one value`);
-        const sorted = [...groups].sort((a, b) => a.x - b.x);
-        for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i].x - sorted[i].w / 2 >= sorted[i - 1].x + sorted[i - 1].w / 2 + 2.9, `${at} at ${width}: two groups overlap`);
-        // Inside the rail, unless more people than fit (then the last one still ends at the edge).
-        const last = sorted.at(-1);
-        if (last) assert.ok(last.x + last.w / 2 <= width + 0.01, `${at} at ${width}: past the rail's end`);
-        for (const l of gl.lines) {
-          const pos = G.lineAt(l, x, gl);
-          if (pos != null) assert.ok(pos >= 0 && pos <= width, `${at}: the ${l.kind} line off the rail`);
-        }
-      }
+      // A cut or the playoffs falls between two rows of the opened standings; a race's finish is on the heading.
+      const ids = gl.byPlace.map((p) => p.playerId);
+      const marks = CW.lineMarks(ids, ids, gl.lines);
+      assert.equal(marks.length, gl.lines.filter((l) => l.kind !== "finish").length, `${at}: a line with no place in the list`);
+      for (const m of marks) assert.ok(ids.indexOf(m.under) >= 0 && ids.indexOf(m.under) < ids.length - 1 && m.label.trim(), `${at}: the ${m.kind} line isn't between two rows`);
       const st = G.boardState(gl);
       assert.ok(st.words.trim(), `${at}: the board row says nothing about this episode`);
       assert.equal(st.due, gl.now.state === "due", `${at}: due words without a due move, or the other way`);

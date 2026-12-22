@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
+  left and the speed breakdown). When the main session releases it, this line becomes its live entry. New checks to reuse:
+  `real-leagues-same.js`, `crawl-copy.js`, `check-end-slides.js`, `home-load.js` and `screen-cost.js` (with `db-far.js`). Left: BACKLOG 651.
 - **Cards' CPU pass live** (2026-12-18 10:07 PM ET, 4c44aec9, the user's "push and release the speed work"): Home about 0.1 s of
   server work warm, live NFL seasons no longer rebuild cards every look. **Next:** read Sunday's `[timing] home` lines; the first
   look after a release and the five small review notes are done on branch `cards` (In flight); Step 7 (one ask for what changed)
@@ -367,6 +370,15 @@ Newest first. The plan or archive section named holds the detail.
   2026-11-09, rulebooks for every season, bingo, GIF reactions, the first-time tour) is in [PLANS.md](PLANS.md) under Done.
 
 ## In flight
+
+- **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
+  results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
+  said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left
+  (survivoR: Thien An voted out 4–2, five left). `scripts/fix-episode-text.js` (unit case tests/fix-episode-text.test.js), tested
+  end to end on a zt copy of restore_finale; production through the main folder's `.session-loop/fix-s51-writeups.ps1` (its
+  fixes in `fix-s51-writeups.json` beside it, pinned to fingerprint cb16f424ae50a2fa: production's 12-20 text). Shown with the
+  tallies stripped as every show's write-up is (recap-text.ts withoutTallies); both now pass namesAnyone and headlineAgrees, so
+  Tonight shows Ep 12's panel and headline where it hid them.
 
 - **Release 1: the final cut is `release-prep`, checked and waiting on the user's go-ahead** (2026-12-21, release prep step 3; [RELEASE-1.md](RELEASE-1.md) has every check's result). The redesign, redesign-sports to part 34 (all of the live tests' bug 3), both live tests' fixes, the busy buttons and release prep's fixes: two spoiler holes closed (a past week's final on the Games tab, a day-held league's week aged whole), the chips' whole names, the double-tap gate (check-double-taps.js, ALL PASS) and check-new-notify brought to the page (185/185). Migrations 0483 to 0487; the Neon rehearsal (e32efa9b) stands. The release is the main session's `release.sh` on the user's word; not on a Wednesday.
 
@@ -737,6 +749,51 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Release 2 and lane 8's game page merged into redesign, 2026-12-22** (release-2 at 774e8e4d as 5c8ab874, grid-8 at 880b24c9 as 3f1d98aa, release-2's final
+  head 647f28c1 as b9a2a7b6). CARDS_FORMAT 27. The grid: 59 cells open, every one on Tonight's card. What the merge decided:
+  - **The auction** is offered for shows (1fde9eeb undone) and held for sports by every way in: sports.json `held`, draft-words.ts waysNow, and schema.js
+    SPORT_WAITS for a typed or sent one. tests/auction-offered.test.js is auction-off's place; the bench plays a show's and lists a sport's as waiting.
+  - **How a game was won** is one line by both sides' rules (season-story.ts howTheyWon, league-moments.tsx HowTheyWon), and a head to head's "won with 6 wins" is on
+    the watch along, the Games tab's card and Tonight's finals too. A race won with a bounty's points says its night (page-parts.ts reachedAt).
+  - **A goal that tells a still-in castaway's secret role** is "Told once they've left" on the page, the reveal and the watch along (slide-rows.ts goalsOf).
+  Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
+  `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
+  check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 65, 2026-12-22: lane 7, part 15, the auction, and Home's and the Games row's last cells** (BACKLOG 622; decisions.md "Lane 7, part 15"; Intent
+  l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md 23/36,
+  l7-p15-pfd-eval.md 41 before / 73 after, l7-p15-cold-read.md, and one batch; story https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24; the list
+  168 open to 147, 8 by a frame and 13 marked as not applying on the main session's ruling). **This lane's three views (the bell, Home, the Games row) are done.**
+  New: src/lib/game/auction-sheet.ts (a sheet's sums, pure), src/new/show/auction-opening.tsx (the bids opening), draft.tsx AuctionRoom, BidRows and AuctionDone,
+  league-moments.tsx AuctionDraftTab, draft-view.ts auctionLots, state.auction.bids (what everyone bid, kept once it's settled), push-events.ts notifyDraftOpen (bell key
+  `dopen:<league>`, dropped by `ddone:`), hub-standing.ts lineOf and draftTurnOf's `sealed`, modules.ts lineWords, action-items.js's auction move (`draft: "auction"`, `budget`,
+  `remind`; REMINDABLE takes it). CARDS_FORMAT 24 (grid-8 has 25). The option stays on for shows here; release 2 took it off until this ships.
+  Tools: draft-fixture.js `--auction`, game-types-world.js `--auction` (the draft state) and `--lines` (W23 Over or Under), check-auction.js (a whole auction through the app; one
+  run a world). Frames .ui-atlas/stories/game-types/l7p15-before|after|check|batch-*/, l7p15-batch-auction2/. Passing: tsc; eslint as HEAD (the world script's `require` lines
+  but); the unit files 3,565 of 3,567 (2 skipped); scoring-shapes --diff unchanged. No long checks (nothing scores differently), no migration.
+  **Session 64, 2026-12-21: lane 7, part 14, the bell's night for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 14"; Intent
+  l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve), Impeccable shape l7-p14-bell-shape.md; the check
+  l7-p14-critique.md 20/32, l7-p14-pfd-eval.md 53 before / 69 after, l7-p14-cold-read.md, and one batch; story
+  https://claude.ai/artifact/Cbg9aPGA3PacxEsbqLm8DC; the grid version 23; the list 188 open to 168, 20 by a frame).
+  New: src/lib/game/bell-night.ts (bellNight, eveWords, benchHadIt: pure), season-episodes.ts nightPart (one game's reveal part for the bell) and
+  outsideSheet, push-events.ts notifyDraftDone, draftOver and draftedLine, slide-rows.ts extrasHeld. Bell keys: `ddone:<league>` (a draft's end),
+  `wran:<league>:<week>:<run>` (waivers ran: notify-prefs.ts drops that week's `wremind:`). game-types-world.js: `--eve` (Lineup League with a
+  bench to the end, a mulligan spent in Ep 12; with `--rules`, Ep 7's bounty pays alex), `waivers` (the reminder, then each week run by the app),
+  `draft --picks=3|all`. game-types-shots.js: the bell's whole list as bell-whole.png. `--rules` needs .ui-atlas/tonight-round/real-votes.json
+  (copied from rfl-release, local only). Frames .ui-atlas/stories/game-types/l7p14-before|after-*|batch-*/. Passing: tsc; eslint on the touched
+  files (clean but the world and shots scripts' own `require` lines); the unit files 3,556 of 3,558 (2 skipped); tests/bell-night.test.js new (8
+  cases). No long checks (no scoring, rulebook or ranking read changed), no migration, CARDS_FORMAT unchanged.
+  **Lane 8, session 4, 2026-12-22: part 4, the game page** (branch grid-8; decisions.md "Lane 8, part 4"; Intent l8-p4-page-intent.md, PFD
+  l8-p4-page-pfd.md, Impeccable shape l8-p4-page-shape.md; the check l8-p4-critique.md, l8-p4-pfd-eval.md, l8-p4-cold-read.md, then one
+  batch). Story https://claude.ai/artifact/M22vAnp1YgwNrnVxAj8din. The grid 149 open to 100, and lane 8's four columns are closed but for the
+  auction's draft (lane 7's). New: src/lib/game/page-season.ts, page-parts.ts, src/new/show/own-part.tsx, scrub.tsx. Frames the quick way:
+  game-types-shots.js `--views=pages --ws=W14,W19 --tabs=standings`, and a page with something tapped, `--views=taps --tap=
+  "W1@standings@[data-scrub] button:first-child*3"`. Frames .ui-atlas/stories/game-types/l8p4-before|batch/. **Next:** the merge into
+  redesign (its notes are in BACKLOG 622).
+  **Lane 8, session 3, 2026-12-21: part 3, the watch along's row and door** (branch grid-8; decisions.md "Lane 8, part 3"; Intent
+  l8-p3-wa-intent.md, PFD l8-p3-wa-pfd.md, Impeccable shape l8-p3-wa-shape.md; the check l8-p3-critique.md, l8-p3-pfd-eval.md,
+  l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the
+  finale says what makes you win (src/lib/game/finale-need.ts). Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. The grid 283 open to 244. Frames the quick way:
+  game-types-shots.js `--views=each`. **Next:** the game page (18 modules).
   **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
   l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
   l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid

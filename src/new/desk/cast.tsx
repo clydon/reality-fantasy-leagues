@@ -381,7 +381,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
   const T = d.terms;
   const pick = (c: CastReviewChange["change"]) => pickOf(c, picks);
   const seg = (c: CastReviewChange["change"], opts: [string, string][]) => (
-    <div className="mt-2.5 flex gap-[3px] rounded-[3px] bg-background p-[3px] outline-1 -outline-offset-1 outline-input" role="radiogroup" aria-label={c.k === "spell" ? "Same person?" : c.k === "props" ? "Their details" : c.k === "bio" ? "Their bio" : `Starting ${T.group}`}>
+    <div className="mt-2.5 flex gap-[3px] rounded-[3px] bg-background p-[3px] outline-1 -outline-offset-1 outline-input" role="radiogroup" aria-label={c.k === "spell" ? "Same person?" : c.k === "props" ? "Their details" : c.k === "bio" ? "Their bio" : c.k === "goesBy" ? "What they go by" : `Starting ${T.group}`}>
       {opts.map(([v, t]) => (
         <button
           key={v}
@@ -455,6 +455,18 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
             seg(c, [
               ["ours", "Keep ours"],
               ["theirs", "Use theirs"],
+            ])}
+        </>
+      );
+    // The short name the show uses for them ("Kilby"): filled in where nobody has said, else a choice.
+    if (c.k === "goesBy")
+      return (
+        <>
+          {head(`${c.name} goes by ${c.to}`, c.from ? `We have ${c.from}.` : `We have ${firstOf(c.name)}, their first name: it fills in.`)}
+          {c.from &&
+            seg(c, [
+              ["ours", `Keep ${c.from}`],
+              ["theirs", `Use ${c.to}`],
             ])}
         </>
       );

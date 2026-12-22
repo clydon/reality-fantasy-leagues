@@ -62,6 +62,17 @@ function cleanBio(raw, repairs, at) {
   return Object.keys(out).filter((k) => k !== 'source').length ? out : null;
 }
 
+/**
+ * What someone goes by as answered, or null: only where it says more than their first name does. A nickname the show bills in quotes
+ * ("Danny “Kilby” Kilby") says it too, where the answer leaves the field empty.
+ */
+function cleanGoesBy(raw, name) {
+  const quoted = /[“"‘]([^”"’]+)[”"’]/.exec(text(name));
+  const s = (text(raw) || (quoted ? quoted[1].trim() : '')).replace(/\s+/g, ' ').replace(/^[“"‘]|[”"’]$/g, '');
+  if (!s || s.length > 30 || /^(not stated|unknown|n\/a|none|same)$/i.test(s)) return null;
+  return sameName(s, text(name).split(/\s+/)[0]) || sameName(s, name) ? null : s;
+}
+
 /** Each declared property's value as answered -> { key: value }: a listed one matched to its own spelling (else dropped, said),
  *  free text trimmed; "" and "not stated" left out. */
 function cleanProps(raw, props, repairs, at) {
@@ -94,6 +105,7 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
 
   const row = {
     name: 'Full name, as the show credits them',
+    goesBy: 'What the show itself calls them for short, on screen and in its write-ups, ONLY when it isn\'t their first name (a surname, as "Kilby" for Danny Kilby; a nickname; two first names, as "Thien An"). "" when it\'s their first name.',
     photoUrl: 'A direct image file URL of their official cast photo for THIS season, from the same page as everyone else\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
   };
   if (hasGroups) row.startingGroup = `Their starting ${group.toLowerCase()} at the very start of the season, exactly as the show names it`;
@@ -174,7 +186,7 @@ function readAnswer(raw) {
 
 /**
  * Validates and repairs a cast answer against the league's format. Returns
- *   { castaways: [{ name, photoUrl, startingGroup?, startingRole?, props, bio, problems }], repairs, sources }
+ *   { castaways: [{ name, goesBy?, photoUrl, startingGroup?, startingRole?, props, bio, problems }], repairs, sources }
  * (props: each declared property's value, by key, only those stated; bio: what's billed, or null)
  * where `startingGroup` only exists when the format has groups and `startingRole` only when it has
  * roles, and a row's `problems` say why it won't be imported (it's kept so the review can show it).
@@ -216,6 +228,8 @@ function parseCastImport(raw, format) {
       repairs.push({ at, message: 'Dropped the role -- this show has no hidden roles.' });
     }
 
+    const goesBy = cleanGoesBy(row.goesBy, name);
+    if (goesBy) out.goesBy = goesBy;
     out.props = cleanProps(row.properties, props, repairs, at);
     out.bio = cleanBio(row.bio, repairs, at);
 
@@ -251,4 +265,4 @@ function toCastRoles(parsed, format) {
   };
 }
 
-module.exports = { buildCastPrompt, parseCastImport, toCastImport, toCastRoles, roleChoices, cleanBio, cleanProps, BIO_KEYS };
+module.exports = { buildCastPrompt, parseCastImport, toCastImport, toCastRoles, roleChoices, cleanBio, cleanGoesBy, cleanProps, BIO_KEYS };

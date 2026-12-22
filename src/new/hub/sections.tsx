@@ -288,10 +288,12 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             ? move.leagueName
             : move.needs?.length
               ? // A sport's lineup says why and its lock, as its game's page does (lineup-words.ts), the head's time or not: that's a start.
-                `${move.leagueName} · ${lineupDueLine(move.needs, (ms) => new Date(ms).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }))}`
+                `${move.leagueName} · ${lineupDueLine(move.needs, airTime)}`
+            : move.budget
+              ? `${move.leagueName} · $${move.budget.total} to spend`
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
-              [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
       // most, in danger first, never one whose own move is due (that's the "Also" line's).
@@ -319,6 +321,8 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
     const yours = show.games.filter((g) => !g.archived && g.yourRole);
     // A game you can't score in any more asks nothing either (lane 7 part 12).
     const gone = new Set([...(sport ? [] : (hub?.games ?? [])).filter((g) => g.out || g.life === "end").map((g) => g.leagueId), ...sportRows.filter((x) => x.over).map((x) => x.row.id)]);
+    // Nor does one whose draft you're in for: your sheet is made and the draft waits on the others, with no team yet to be set.
+    for (const g of hub?.games ?? []) if (g.life === "draft") gone.add(g.leagueId);
     const asks = yours.some((g) => !gone.has(g.leagueId) && (g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale)));
     // Every game waiting on the same first episode says it once, on the head ("3 games start Ep 6"); each row then what its game asks.
     const starts = listed.length > 1 ? [...new Set(listed.map((r) => r.starts ?? "-"))] : [];
@@ -330,6 +334,8 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
       title: rows[0]?.glance ? rows[0].glance : `${tagOf(up.number, "short")} next`,
       line: rows[0] ? rows[0].name : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
       to: href,
+      // No move, so nothing to tick (part 15: a tick beside "under 6.5 is wrong").
+      tick: false,
     } : {
       tag: tagOf(up.number),
       tone: "set",
@@ -346,6 +352,16 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
     // In no game on the show and one of the couch's takes you (Home's round): the join, on its page (piece 3's JoinStart).
     plate = { tag: up ? tagOf(up.number) : "Join", tone: "due", title: `Join ${ownName(joinHere)}`, line: null, to: paths.gamePage(show.seasonId, joinHere.leagueId) };
   }
+  // Before the couch's read is in, the rows its games will take hold their place (part 15: they came a beat later and pushed the page
+  // down), wordless: which games, and in what order, is the read's to say.
+  if (!hub && couch && plate && !plate.rows && show.show.kind !== "sport") {
+    const here_ = show.games.filter((g) => !g.archived && g.yourRole && couch.games.some((c) => c.leagueId === g.leagueId) && !(kind === "move" && due.some((m) => m.leagueId === g.leagueId))).length;
+    const most = kind === "move" ? 2 : 3;
+    if (kind === "move" ? here_ > 0 : kind === "set" && plate.tone === "set" && here_ > 1) {
+      plate.rows = Array.from({ length: Math.min(most, here_) }, (_, i) => ({ id: `wait-${i}`, name: "", glance: "", danger: false, to: href, wait: true }));
+      plate.more = Math.max(0, here_ - most);
+    }
+  }
   const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
   const season = game ? "" : show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
@@ -361,7 +377,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   // "Also Pool Party": the next move's game by its own name (Home's round); never "+N", which means points (PFD R14).
   const others = [...new Map(due.filter((m) => m !== move && m.leagueId !== move?.leagueId && (here(m) || elsewhere.includes(m))).map((m) => [m.leagueId, m])).values()];
   const nextMove = others[0];
-  const moreWords = nextMove ? `Also ${nextMove.leagueName}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
+  const moreWords = nextMove ? `${nextMove.kind === "draftTurn" ? `Your turn in ${nextMove.leagueName}` : `Also ${nextMove.leagueName}`}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -453,7 +469,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
                 plate.tone === "due" ? "bg-chyron text-chyron-foreground" : plate.tone === "good" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"
               }`}
             >
-              {plate.tone === "set" && <Check className="size-4" strokeWidth={3} aria-hidden />}
+              {plate.tone === "set" && plate.tick !== false && <Check className="size-4" strokeWidth={3} aria-hidden />}
               {plate.tone === "soon" && <Hourglass className="size-4" strokeWidth={2.5} aria-hidden />}
               {plate.tag}
             </span>
@@ -544,7 +560,14 @@ function PlateWithRows({ plate, rows, more, tick, couchId }: { plate: { tag: str
 function PlateRowList({ rows, more, couchId }: { rows: PlateRow[]; more: number; couchId: string | null }) {
   return (
       <ul className="border-t border-white/15">
-        {rows.map((r) => (
+        {rows.map((r) => r.wait ? (
+          <li key={r.id} aria-hidden data-plate-row="wait" className="border-b border-white/10 last:border-b-0">
+            <span className="flex min-h-11 flex-col gap-px py-2 pl-3 pr-2.5">
+              <b className="text-row leading-tight"><i className="inline-block h-3 w-28 rounded-[2px] bg-white/10 align-middle" /></b>
+              <small className="text-body-small leading-snug"><i className="inline-block h-2.5 w-44 rounded-[2px] bg-white/10 align-middle" /></small>
+            </span>
+          </li>
+        ) : (
           <li key={r.id} className="border-b border-white/10 last:border-b-0">
             <NavLink href={r.to} data-plate-row={r.danger ? "danger" : "game"} className="nd-press flex min-h-11 items-center gap-2 py-2 pl-3 pr-2.5">
               <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -567,8 +590,7 @@ function PlateRowList({ rows, more, couchId }: { rows: PlateRow[]; more: number;
               onClick={() => openStartGame({ couchId })}
               className="nd-press flex min-h-11 w-full items-center gap-1 pl-3 pr-2.5 text-left text-body-small font-semibold text-white/70"
             >
-              and {more} more {more === 1 ? "game" : "games"}
-              <ChevronRight className="size-4 flex-none" aria-hidden />
+              {rows[0]?.wait ? <i aria-hidden className="h-2.5 w-28 rounded-[2px] bg-white/10" /> : <>and {more} more {more === 1 ? "game" : "games"}<ChevronRight className="size-4 flex-none" aria-hidden /></>}
             </button>
           </li>
         )}
@@ -880,7 +902,7 @@ function FeedRow({ e }: { e: FeedItem }) {
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
-                ? `got a line in Ep ${e.episode} · look at their card`
+                ? `got a bingo line in Ep ${e.episode}`
                 : null;
   const body = (
     <>

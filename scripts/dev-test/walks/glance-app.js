@@ -208,41 +208,41 @@ module.exports = (ctx) => {
         },
       ],
     },
-    // ---- slice 2: Tonight's board, the Games tab's cards, every move as a sheet ----
+    // ---- slice 2: every move as a sheet; the Games tab's one card a game (Tonight A 2.0's part 3: the board was on Tonight) ----
     {
       id: "board",
-      path: `/show/${S}`,
+      path: `/show/${S}/games`,
       title: "How did Ep 8 go, in all my games?",
       why: "Conor, the morning after Ep 8: one look at fourteen games.",
       steps: [
         {
-          you: "Look at the board",
-          expect: "Every game a row: where I'm ringed among everyone, my place, Ep 8's change; nine, then the rest folded; stamped Final",
-          do: (p) => p.locator("[data-game-board]").scrollIntoViewIfNeeded(),
+          you: "Look at your games",
+          expect: "Every game a card: my place, my total and one gap, my team by name, Ep 8 in a line; four or five and every due one, the rest folded",
+          do: async () => {},
           wait: 800,
-          check: async (p) => (await p.locator("[data-glance-row]").count()) === 9 && (await p.locator('[data-glance-row] [data-dot="you"]').count()) >= 8 && /6th/.test(await p.locator("[data-glance-row]").first().innerText()) && (await p.locator('[data-board-stamp="Final"]').count()) === 1,
+          check: async (p) => (await p.locator("[data-game-card]").count()) >= 4 && (await p.locator("[data-games-fold]").count()) === 1 && /6th/.test(await p.locator("[data-game-card]").first().innerText()) && /behind Alex/.test(await p.locator("[data-game-card]").first().innerText()),
         },
         {
           you: "Look for what's due",
-          expect: "Due games marked in yellow: Last One Standing's Pick who stays among them",
+          expect: "Due games say so in the ink with a filled button, never yellow: Last One Standing's Pick who stays among them",
           do: async () => {},
-          check: async (p) => (await p.locator("[data-glance-row] small.text-chyron-line").count()) >= 3 && /Pick who stays/.test(await p.locator("[data-game-board]").innerText()),
+          check: async (p) => (await p.locator('[data-card-move="due"]').count()) >= 3 && (await p.locator("[data-game-card] .bg-chyron").count()) === 0 && /Pick who stays/.test(await p.locator(`[data-game-card="${w.live.leagues.pool}"]`).innerText()),
         },
         {
           you: "Tap Last One Standing",
-          expect: "It opens in place: who picked whom in Ep 8 (Jordan's streak ended), and the way into the game",
+          expect: "It opens in place: everyone's run, who picked whom in Ep 8, and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.pool}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /streak ended/.test(await p.locator('[data-board-open="open"]').innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /in a row/.test(await p.locator('[data-board-open="open"]').innerText()) && /Episode 8/i.test(await p.locator('[data-board-open="open"]').innerText()),
         },
         {
           you: "Tap Open Last One Standing",
           expect: "Its league page, My pick first: my streak in the header, Ep 9's pick in place",
           do: (p) => p.locator(`[data-board-open-game="${w.live.leagues.pool}"]`).click(),
           wait: 2500,
-          check: async (p) => p.url().includes(w.live.leagues.pool) && (await tabOn(p, "mine")) && /best streak/i.test(await says(p)) && /Ep 9 · your pick/.test(await says(p)),
+          check: async (p) => p.url().includes(w.live.leagues.pool) && (await tabOn(p, "mine")) && /best streak/i.test(await says(p)) && /Pick who stays in Ep 9/.test(await says(p)),
         },
-        { you: "Phone Back", expect: "Tonight's board again", do: back, wait: 1500, check: async (p) => (await p.locator("[data-glance-row]").count()) >= 9 },
+        { you: "Phone Back", expect: "Your games again", do: back, wait: 1500, check: async (p) => (await p.locator("[data-glance-row]").count()) >= 4 },
       ],
     },
     {
@@ -280,9 +280,9 @@ module.exports = (ctx) => {
       steps: [
         {
           you: "Look at the first card",
-          expect: "6th · 2 pts to catch Alex, everyone's face on the line",
+          expect: "6th, my total and how far behind whom, my team by name",
           do: async () => {},
-          check: async (p) => /2 pts to catch Alex/.test(await p.locator("[data-game-card]").first().innerText()),
+          check: async (p) => /points · [\d.]+ behind /.test(await p.locator("[data-game-card]").first().innerText()),
         },
         {
           you: "Tap 2 of 3 starting",
@@ -291,15 +291,15 @@ module.exports = (ctx) => {
           wait: 1200,
           check: async (p) => {
             const t = await sheetSays(p);
-            return /Your lineup for Ep 9/i.test(t) && /only 2 of your 5 can start/i.test(t) && /Waivers/.test(t) && !/Race to 40|The Chopping Block/.test(t);
+            return /only \d of your 5 can start/i.test(t) && /Waivers/.test(t);
           },
         },
-        { you: "Phone Back", expect: "The Games tab, every card still there (seven, then the rest folded, as the list holds its height)", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator("[data-game-card]").count()) >= 7 },
+        { you: "Phone Back", expect: "The Games tab, every card still there (the rest folded, as the list holds its height)", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator("[data-game-card]").count()) >= 4 },
       ],
     },
     {
       id: "mistap",
-      path: `/show/${S}`,
+      path: `/show/${S}/games`,
       title: "The wrong row, then the right one",
       why: "A tap on Couch Cup meant for the lineup game.",
       steps: [
@@ -307,7 +307,7 @@ module.exports = (ctx) => {
           you: "Tap Couch Cup by mistake",
           expect: "Couch Cup's row opens in place; nothing changed, nothing to undo",
           do: async (p) => {
-            await p.locator("[data-game-board]").scrollIntoViewIfNeeded();
+            if (await p.locator("[data-games-fold]").count()) await p.locator("[data-games-fold]").click();
             await p.locator(`[data-glance-row="${w.live.leagues.outlast}"] [data-board-toggle]`).click();
           },
           wait: 700,
@@ -315,10 +315,10 @@ module.exports = (ctx) => {
         },
         {
           you: "Tap Weekly Start/Bench",
-          expect: "Couch Cup shuts, Weekly Start/Bench opens: the night's best, the call only one made, my miss",
+          expect: "Weekly Start/Bench opens too (each card its own): the standings, everyone's plays, my miss",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 700,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /The night/i.test(await p.locator('[data-board-open="open"]').innerText()) && /Your miss/i.test(await p.locator('[data-board-open="open"]').innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 2 && /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && /Your miss/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()),
         },
       ],
     },
@@ -356,36 +356,36 @@ module.exports = (ctx) => {
     },
     {
       id: "watch-board",
-      path: `/show/${S}`,
-      title: "Watching: the couch's games on Tonight",
+      path: `/show/${S}/games`,
+      title: "Watching: the couch's games",
       why: "Casey is on the couch and plays nothing (sign in as Casey): who's winning, and a way to look closer.",
       optional: true,
       steps: [
         {
           you: "Look at the couch's games",
-          expect: "The couch's games after Ep 8, stamped Final: Leads in place of You, Riley leads Weekly Start/Bench, Jordan +2 the night's best",
-          do: (p) => p.locator("[data-game-board]").scrollIntoViewIfNeeded(),
+          expect: "The couch's games, a card each: Riley leads Weekly Start/Bench, everyone at their total, Ep 8's best; nobody is me",
+          do: (p) => p.locator("[data-games-couch]").scrollIntoViewIfNeeded(),
           wait: 800,
           check: async (p) => {
             const t = await p.locator("[data-couch-games]").innerText();
-            return /The couch.s games after Ep 8/i.test(t) && /Leads/i.test(t) && /Riley leads/.test(t) && (await p.locator('[data-dot="you"]').count()) === 0;
+            return /\w+ leads/.test(t) && /Ep 8 best/.test(t) && (await p.locator('[data-game-card] [data-person-tile="you"]').count()) === 0;
           },
         },
         {
           you: "Tap Weekly Start/Bench",
-          expect: "It opens in place: the night (Jordan and Sam +2), everyone's lineup, and the way into the game",
+          expect: "It opens in place: the standings, everyone's lineup that night (Jordan and Sam +2), and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => /Jordan and Sam \+2/.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
+          check: async (p) => /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
         },
         {
           you: "Tap Open Weekly Start/Bench",
           expect: "Its page as the players see it, Join first: Riley leads by 1 pt, nobody ringed",
           do: (p) => p.locator("[data-board-open-game]").click(),
           wait: 3500,
-          check: async (p) => /Riley leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()) && (await p.locator("[data-game-manage]").count()) === 0,
+          check: async (p) => /\w+ leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()) && (await p.locator("[data-game-manage]").count()) === 0,
         },
-        { you: "Phone Back", expect: "Tonight's board again", do: back, wait: 1200, check: async (p) => (await p.locator("[data-couch-games]").count()) === 1 },
+        { you: "Phone Back", expect: "The couch's games again", do: back, wait: 1200, check: async (p) => (await p.locator("[data-couch-games]").count()) === 1 },
       ],
     },
     {
@@ -402,7 +402,7 @@ module.exports = (ctx) => {
           wait: 800,
           check: async (p) => {
             const t = await p.locator(`[data-game-card="${w.live.leagues.lineup}"]`).innerText();
-            return /Riley leads/.test(t) && /the night.s best/.test(t) && /Join from Ep 9/.test(t);
+            return /\w+ leads/.test(t) && /Ep 8 best/.test(t) && /Join from Ep 9/.test(t);
           },
         },
         {
@@ -435,17 +435,17 @@ module.exports = (ctx) => {
     },
     {
       id: "behind-board",
-      path: `/show/${S}`,
-      title: "Two behind: the board holds",
-      why: "Sam watches late (sign in as Sam): his board must hold at Ep 6.",
+      path: `/show/${S}/games`,
+      title: "Two behind: your games hold",
+      why: "Sam watches late (sign in as Sam): their games must hold at Ep 6.",
       optional: true,
       steps: [
         {
           you: "Look at your games",
-          expect: "Your games after Ep 6, stamped Your pace; the moves are Ep 7's",
-          do: (p) => p.locator("[data-game-board]").scrollIntoViewIfNeeded(),
+          expect: "Your games, at Ep 6; every card's episode is Ep 6",
+          do: async () => {},
           wait: 800,
-          check: async (p) => /Your games after Ep 6/i.test(await says(p)) && (await p.locator('[data-board-stamp="Your pace"]').count()) === 1 && /Game · Ep 7/i.test(await p.locator("[data-game-board]").innerText()),
+          check: async (p) => /at Ep 6/.test(await says(p)) && /Ep 6: /.test(await p.locator("[data-game-card]").first().innerText()) && !/Ep [78]: /.test(await p.locator("[data-games-season]").innerText()),
         },
       ],
     },

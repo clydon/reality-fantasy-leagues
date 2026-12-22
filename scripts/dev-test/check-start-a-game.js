@@ -196,7 +196,9 @@ async function apiHalf(pool, fx, bot) {
     bankBots.body && bankBots.body.error
   );
   // E1e: a game in stages with a computer player: started, and each stage's league seats it as the game's (stages.ts seatStage).
-  const stagedBots = staged ? await alex.call("POST", url, { spec: staged, name: "Redraft with a computer player", tell: false, bots: 1, level: "sharp", pace: "live" }) : { status: 0, body: {} };
+  // (Two each: three each of the thirteen left is one too many for five of you.)
+  const stagedFive = staged && { ...staged, stages: staged.stages.map((st) => ({ ...st, game: { ...st.game, get: { ...st.game.get, each: 2 } } })) };
+  const stagedBots = staged ? await alex.call("POST", url, { spec: stagedFive, name: "Redraft with a computer player", tell: false, bots: 1, level: "sharp", pace: "live" }) : { status: 0, body: {} };
   const { rows: stageSeats } = stagedBots.status === 200 ? await pool.query("SELECT stage_key, state FROM leagues WHERE stage_of = $1 AND deleted_at IS NULL", [stagedBots.body.leagueId]) : { rows: [] };
   const seatedIn = stageSeats.filter((r) => (r.state.players || []).some((p) => p.automated && p.botLevel === "sharp"));
   check(stagedBots.status === 200 && stageSeats.length >= 1 && seatedIn.length === stageSeats.length, `computer players on a game in stages: started, seated in each stage at the level chosen, sharp (${seatedIn.length} of ${stageSeats.length}: ${stageSeats.map((r) => r.stage_key).join(", ")})`, stagedBots.body && stagedBots.body.error);

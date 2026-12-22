@@ -38,7 +38,7 @@ import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
+import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
@@ -564,9 +564,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   /** A base's game on its default length (the season for a season game, the next episode for a one-night one), or null. */
   const gameFor = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null): Game | null => {
     const one: Span = { from: input.from, to: input.from };
-    // A team's Next game: every game it can be opens on just that one (one that can't run a single game keeps its own length).
-    const oneSpec = start.length === "next" && from === "base" ? (spec ? withSpan(spec, one) : gm.baseSpec(b, one, pg)) : null;
-    const next = oneSpec && gm.check(oneSpec, pg).ok ? one : null;
+    // A team's Next game: every game it can be opens on just that one (one that can't run a single game keeps its own length). A
+    // show's: the first view's How long, once it's tapped or its door set it.
+    const asked = from === "base" ? askedRun({ door: start.length, howLong, span }, input) : null;
+    const askedSpec = asked && (spec ? withSpan(spec, asked) : gm.baseSpec(b, asked, pg));
+    const next = askedSpec && gm.check(askedSpec, sport ? pg : { ...pg, bots: bots?.n ?? 0 }).ok ? asked : null;
     // A team's Their season (step 2.8's design round): every game that can run the season opens on it, though its own length (a
     // sport's ready span too) is one game (the regular season below, where there's one).
     const whole: Span = { from: input.from, to: null };
@@ -582,19 +584,27 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const fitted = (s as unknown as { __fitted?: Game["fitted"] }).__fitted ?? null;
     return { base: b, spec: earlyFits(withSpan(s, sp), sp, input.total), span: sp, pace: null, before: {}, asked: false, from, name: name ?? Menu.wayName(b.id) ?? b.name, moment: null, fitted, own: [], bots };
   };
+  /** The computer players that make up the count of a game this couch is too small for (its verdict's), or null. */
+  const seatsFor = (b: Base): Bots | null => {
+    const v = verdicts.get(b.id);
+    return v?.state === "small" && v.bots ? { n: v.bots, level: "normal" } : null;
+  };
   /** The gallery pass (G3): a show's game's tile and the options folded into it, each a tap that swaps the game for that recipe on
    *  the same run, said with Undo. Null for a game outside the fourteen, or a tile with no options here. */
   const waysOf = (g: Game): Ways | null => {
     const tileId = Menu.tileOf(g.base.id);
-    const tile = tileId ? bases.find((b) => b.id === tileId) : null;
-    if (!tile || g.from === "again") return null;
-    const folds = Menu.foldsOf(tile.id, { bases, state: (id) => verdicts.get(id)?.state as GameState | undefined });
-    if (!folds.length) return null;
+    if (!tileId || g.from === "again") return null;
+    const here = { bases, state: (id: string) => verdicts.get(id)?.state as GameState | undefined };
+    // A tile that can't play here (a series' Prediction sheet) isn't one of its own ways.
+    const tile = Menu.tileBase(tileId, here);
+    const folds = Menu.foldsOf(tileId, here);
+    if (folds.length + (tile ? 1 : 0) < 2) return null;
     return {
+      id: tileId,
       tile,
       folds,
-      onWay: (b, as) => {
-        const next = gameFor(b, undefined, g.span, "base", undefined, g.bots);
+      onWay: (b) => {
+        const next = gameFor(b, undefined, g.span, "base", undefined, g.bots ?? seatsFor(b));
         if (!next) return;
         setGame(next);
         // One name end to end: the game is called what you chose (its title says so), so the toast only carries Undo.
@@ -716,7 +726,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const openOwn = () => {
     const h = ownHost();
     if (!h) return toast.quiet(`Your own question needs a game of questions on ${input.label}`);
-    const g = gameFor(h.b, h.spec, (h.spec.span as Span | undefined) ?? undefined);
+    // A show's follows How long once it's set (askedRun), as a tile does.
+    const g = gameFor(h.b, h.spec, !sport && howLong ? undefined : ((h.spec.span as Span | undefined) ?? undefined));
     if (!g) return;
     setOwnDraft(NEW_OWN);
     setGame({ ...g, name: "Your own question" });
@@ -991,7 +1002,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         onCommunity={(i) => push({ k: "cgame", i })}
         onGame={(b, spec) => {
           if (spec) return openBase(b, spec, (spec.span as Span | undefined) ?? undefined);
-          openBase(b);
+          // Too small a couch: the setup opens with the computer players its tile says.
+          openBase(b, undefined, undefined, "base", undefined, sport ? null : seatsFor(b));
         }}
         onEvery={() => push({ k: "every" })}
         onHow={openHow}
@@ -1503,20 +1515,22 @@ function SavedRowView({ r, input, onOpen }: { r: SavedRow; input: Input; onOpen:
 
 /** The gallery pass (gallery-pass-shape.md G3): a tile's own way first, then its options; a tap swaps the game for that recipe. */
 interface Ways {
-  tile: Base;
+  id: string;
+  /** Null where the tile's own game can't play here: its options alone. */
+  tile: Base | null;
   folds: { base: Base; as: string }[];
-  onWay: (b: Base, as: string) => void;
+  onWay: (b: Base) => void;
 }
 const WAYS_SHOWN = 4;
 
 function WaysToPlay({ ways, chosen, nouns }: { ways: Ways; chosen: string; nouns: Input["nouns"] }) {
-  const all = [{ base: ways.tile, as: say(ways.tile.name, nouns, true) }, ...ways.folds];
+  const all = [...(ways.tile ? [{ base: ways.tile, as: say(ways.tile.name, nouns, true) }] : []), ...ways.folds];
   const at = all.findIndex((w) => w.base.id === chosen);
   // The chosen one always shows: "N more" opens the rest in place.
   const [more, setMore] = useState(at >= WAYS_SHOWN);
   const shown = more ? all : all.slice(0, WAYS_SHOWN);
   return (
-    <section data-gallery-ways={ways.tile.id} className="mb-[22px]">
+    <section data-gallery-ways={ways.id} className="mb-[22px]">
       <PartLabel>Ways to play it</PartLabel>
       <div role="radiogroup" aria-label="Ways to play it">
         <Group>
@@ -1529,7 +1543,7 @@ function WaysToPlay({ ways, chosen, nouns }: { ways: Ways; chosen: string; nouns
                 role="radio"
                 aria-checked={on}
                 data-gallery-way={w.base.id}
-                onClick={() => !on && ways.onWay(w.base, w.as)}
+                onClick={() => !on && ways.onWay(w.base)}
                 className={`nd-press flex min-h-14 w-full items-center gap-3 px-3.5 py-1.5 text-left ${FOCUS}`}
               >
                 <Pictogram id={w.base.id} className={`size-8 flex-none ${on ? "" : "opacity-70"}`} />
@@ -2027,7 +2041,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
             q.key === "team" ? (
               <TeamControl asked spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} {...teamWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : q.key === "draft" ? (
-              <DraftControl asked label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
+              <DraftControl asked bids={!((pg as { ctx?: { stats?: unknown[] } }).ctx?.stats?.length)} label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : (
               <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
             );

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEpisodeGifs, useGameViews, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -241,11 +241,12 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
 
 /** The season's games as a reveal's end reads them: the running list, and each game of the reveal that has just left it. A game with an
  *  end of its own goes to the archive the moment your mark passes it, so its end slide, the season's best moment, never came (lane 6
- *  part 61: a sport's season league, and a show's game that ends before the finale). */
+ *  part 61: a sport's season league, and a show's game that ends before the finale). Each read alone, as its page reads it, never the
+ *  running list again (100 queries on a couch with ten games). */
 function useRevealPlay(show: ShowData, seasonId: string, ids: string[]): GameView[] {
-  const views = useGameViews(ids.map((leagueId) => ({ seasonId, leagueId })), false);
-  const ended = views.filter((g) => g.over);
-  return [...(show.play ?? []).filter((g) => !ended.some((x) => x.leagueId === g.leagueId)), ...ended];
+  const running = show.play;
+  const left = useEndedGames(seasonId, running ? ids.filter((id) => !running.some((g) => g.leagueId === id)) : []);
+  return [...(running ?? []), ...left];
 }
 
 function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; onClose: () => void }) {
@@ -284,8 +285,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // everyone is").
   const sportsLeague = show.header?.sportsLeague ?? null;
   const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : sportsLeague && r ? nav.back(paths.league(sportsLeague, "games")) : onClose());
-  // (Not the night's one-episode games: one beat tells those, who won each.)
-  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !r?.nights?.some((g) => g.leagueId === id)));
+  // (A sport's games of one week have one beat between them, who won each, and no slide of their own; a show's of one episode have theirs.)
+  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !sportsLeague || !r?.nights?.some((g) => g.leagueId === id)));
   const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
@@ -500,6 +501,7 @@ function Beats({
   onEnd?: () => void;
 }) {
   const [k, setK] = useState(0);
+  const [allGames, setAllGames] = useState(false);
   // A swipe sideways (the user, 2026-11-02: "swipe backwards"): right goes back a beat, left on, like a story; a tap still goes on.
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -532,7 +534,7 @@ function Beats({
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
@@ -598,7 +600,7 @@ function Beats({
       <button
         type="button"
         data-stage
-        aria-label={last ? "The last beat" : "Next"}
+        aria-label={last ? (beats[at]?.key === "season" && !allGames ? "Show every game" : "The last beat") : "Next"}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerDown={(e) => {
           swipe.current = { x: e.clientX, y: e.clientY };
@@ -631,7 +633,9 @@ function Beats({
             swiped.current = false;
             return;
           }
-          if (!last) setK((x) => x + 1);
+          // The end's tap opens the rest of your games where the list was cut to the screen.
+          if (last) setAllGames(true);
+          else setK((x) => x + 1);
         }}
         className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" || /^(slide|winner|season)/.test(beats[at]?.key ?? "") ? "justify-start pt-6" : "justify-center"}`}
       >
@@ -908,8 +912,11 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
         <Face src={f.photo} name={f.name} out={gone} className={`aspect-[4/5] w-full text-[28px] ${gone ? "opacity-55" : ""}`} />
         {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
-      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
-        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
+      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground [container-type:inline-size] ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
+        {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px. */}
+        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
+          {first(f.name)}
+        </b>
         <Wedge colour={f.tribe?.colour} />
       </div>
     </div>

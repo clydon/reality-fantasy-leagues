@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import { personName } from "./person-name";
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -10,7 +11,7 @@ import { lockBlindPicks, unlockBlindPicks } from "./blind-draft";
 import { plainChange, seatMoveOf, settingsSetChange, type ChangeOf, type ChangeSpec } from "./change-log";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { refused } from "./game-writes";
-import { notifyDraftNudge, notifyDraftTurn } from "./push-events";
+import { notifyDraftDone, notifyDraftNudge, notifyDraftOpen, notifyDraftTurn } from "./push-events";
 import { roleAtLeast } from "./roles";
 
 // The draft's writes (docs/PLAN-new-design.md step 7), for both designs: classic's league routes (/draft/pick,
@@ -28,9 +29,8 @@ export interface DraftActor {
 }
 
 const runs = (a: DraftActor) => roleAtLeast(a.membership.role, "admin");
-const first = (name: string | undefined) => (name ?? "someone").split(" ")[0];
 const nameOf = (s: LeagueState, playerId: string) => s.players.find((p) => p.id === playerId)?.name ?? "someone";
-const castName = (s: LeagueState, id: string) => first(s.castaways.find((c) => c.id === id)?.name);
+const castName = (s: LeagueState, id: string) => calledOf(s.castaways.find((c) => c.id === id)) || "someone";
 
 const SHUT = "The game has started: the draft closed then";
 
@@ -140,6 +140,7 @@ export async function startDraft(a: DraftActor, leagueId: string): Promise<Leagu
     plainChange(a.user.id, "draft", "Started the draft", 2)
   );
   notifyDraftTurn(leagueId, state, a.user.id);
+  notifyDraftOpen(leagueId, state, a.user.id);
   return state;
 }
 
@@ -262,7 +263,7 @@ export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: un
   if (typeof playerId !== "string" || !Array.isArray(castawayIds)) throw new HttpError(400, "playerId and castawayIds required");
   const forOther = playerId !== a.membership.playerId;
   if (forOther && !runs(a)) throw new HttpError(403, "You can only lock in your own picks");
-  return withLeagueLock(
+  const state = await withLeagueLock(
     leagueId,
     async (s, client) => {
       // A part of the game (docs/PLAN-make-a-game.md step 1b): picks close when the part begins, at the picker's moment (behind
@@ -277,6 +278,8 @@ export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: un
     // Never who they picked: only that someone locked in for them. Their own, on a team they share: who did (step A10 part 4b).
     forOther ? (_b, after) => plainChange(a.user.id, "draft", `Locked in ${nameOf(after, playerId)}'s draft picks`) : seatMoveOf(a.user.id, a.membership.playerId, playerId, { kind: "sheet" })
   );
+  notifyDraftDone(leagueId, state, a.user.id);
+  return state;
 }
 
 /** Withdraws a submission before the reveal, so it can be done again (your own, or someone's when you run the game). */
@@ -306,17 +309,21 @@ export async function lockBidsFor(a: DraftActor, leagueId: string, playerId: unk
   const forOther = playerId !== a.membership.playerId;
   if (forOther && !runs(a)) throw new HttpError(403, "You can only lock in your own bids");
   const sheet: Bid[] = bids.map((b) => ({ castawayId: String((b as Bid | null)?.castawayId ?? ""), bid: Number((b as Bid | null)?.bid) }));
-  return withLeagueLock(
+  const state = await withLeagueLock(
     leagueId,
     async (s, client) => {
       const problem = StateLogic.AuctionLogic.validateBids(s, playerId, sheet);
       if (problem) throw new HttpError(400, problem);
-      if (StateLogic.AuctionLogic.hasLocked(s, playerId)) throw new HttpError(400, "Already locked in — withdraw first to change your bids");
+      // Your own go over the ones you had in (lane 7 part 15: changing them took the old ones out first, so whoever only looked had none in
+      // at the close); someone who's in isn't bid for again by whoever runs the game.
+      if (forOther && StateLogic.AuctionLogic.hasLocked(s, playerId)) throw new HttpError(400, `${StateLogic.Core.getPlayer(s, playerId)?.name ?? "They"} locked in already`);
       await lockAuctionBids(client, leagueId, s, playerId, sheet);
     },
     // Never what they bid: only that someone locked in for them. Their own, on a team they share: who did (step A10 part 4b).
     forOther ? (_b, after) => plainChange(a.user.id, "draft", `Locked in ${nameOf(after, playerId)}'s bids`) : seatMoveOf(a.user.id, a.membership.playerId, playerId, { kind: "sheet" })
   );
+  notifyDraftDone(leagueId, state, a.user.id);
+  return state;
 }
 
 /** Withdraws a sheet before the auction settles, so it can be done again (your own, or someone's when you run the game). */

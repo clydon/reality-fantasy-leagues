@@ -1,0 +1,414 @@
+"use client";
+
+// Tonight A 2.0's sections below the recap (docs/design-round/tonight-a2/): trivia (always on: this week's round, the couch's scores,
+// last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
+// struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
+// side, names whole). Dev only (the lab).
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { m } from "@/components/motion";
+import { useTrivia, type SeasonStats } from "../../data";
+import { Avatar } from "../../ui/bars";
+import { useMe } from "../../session";
+import type { ShowData } from "../../screens/show-space";
+import { openTrivia } from "../../show/trivia";
+import { StatOfTheWeek, statBoard, statValue, useStatsPage } from "../../show/stats";
+import { placeOf, placeWord, statColour } from "../../show/cast-sheet";
+import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
+import { FinalsLine, Head, Photo, Tag } from "./parts";
+import { rosterMarks, triviaAnswers, type Answered } from "./words";
+import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
+
+const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
+
+/** Grows from its left end the first time it's scrolled into view on a news look (a wave, one bar a beat); otherwise simply there. */
+function Bar({ pct, i, className, style }: { pct: number; i: number; className: string; style?: React.CSSProperties }) {
+  const { look } = useLook();
+  return (
+    <m.i
+      aria-hidden
+      className={`absolute inset-y-0 left-0 origin-left ${className}`}
+      style={{ ...style, width: `${pct}%` }}
+      initial={look === "news" ? { scaleX: 0 } : false}
+      whileInView={{ scaleX: 1 }}
+      viewport={{ once: true, amount: 0.6 }}
+      transition={{ duration: T.slow, delay: 0.08 + i * STEP.standard, ease: EASE }}
+    />
+  );
+}
+
+// ---------- trivia ----------
+
+/**
+ * Trivia, always on (the gallery pass, part 4: "an always on 'game' on the tonight screen, and show last weeks answers"): one plate.
+ * First view: this week's round (how many questions, Play; or your score), and the couch's right answers this season as ranked
+ * bars. One tap: the answers (EpisodeExtras' trivia, folded in: body-shape.md, 5): this week's once you've played it, then the round
+ * before with the couch's scores on it, each question's right answer with its face, yours ticked or said, and who on the couch got it.
+ */
+export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
+  const me = useMe();
+  const seasonId = show.header!.seasonId;
+  const couchId = show.solo ? null : (show.couch?.id ?? null);
+  const t = useTrivia(seasonId, couchId, !show.readOnly).data;
+  const [open, setOpen] = useState(false);
+  if (!t) return null;
+  const last = t.last?.questions.length ? t.last : null;
+  const tally = t.tally?.people.length ? t.tally : null;
+  if (!t.questions.length && !last && !tally) return null;
+  const target = { seasonId, couchId };
+  const n = t.questions.length;
+  const short = (name: string, id: string) => (id === me.id ? "You" : first(name));
+  // The couch's season on one scale (right answers), you in white.
+  const board = (tally?.people ?? []).slice(0, 5);
+  // Bars by rate (right of asked), since people have played different numbers of rounds (the check: "1 of 2" and "1 of 4" drew alike).
+  const rate = (p: { right: number; of: number }) => (p.of ? p.right / p.of : 0);
+  const faces = new Map([...(t.couch ?? []), ...(last?.couch ?? [])].map((p) => [p.userId, p.name]));
+  const lists = triviaAnswers(t);
+  const lastRound = last ? (last.episode ? `Ep ${last.episode}` : "Last week") : null;
+  const opens = !!lists.week || !!last;
+  const label = (s: string) => <p className="mb-2 type-label text-muted-foreground">{s}</p>;
+  const answers = (list: Answered[], data: string) => (
+    <ol className="flex flex-col gap-3">
+      {list.map((q, i) => (
+        <m.li key={q.id} {...{ [data]: q.id }} data-right={q.right ? "yes" : "no"} initial={{ y: 6 }} animate={{ y: 0 }} transition={{ duration: T.quick + 0.04, delay: i * STEP.micro, ease: EASE }}>
+          <p className="type-small text-muted-foreground">
+            {/* The fixture's show is "ZT Survivor": the plate says the show's own name. */}
+            {q.lead.replace(/^ZT | ZT /g, (z) => (z.startsWith(" ") ? " " : ""))}
+            {q.what ? ` ${q.what}` : ""}
+          </p>
+          <p className="mt-1 flex items-center gap-2">
+            {q.answer.photo && <Photo c={{ name: q.answer.label, photo: q.answer.photo }} size={28} />}
+            <b className="min-w-0 flex-1 type-row leading-tight">
+              {q.answer.label}
+              {q.right ? (
+                <Check className="ml-1 inline size-4 align-[-2px] text-good" aria-label="You got it" />
+              ) : (
+                <small className="ml-1.5 font-normal text-muted-foreground">{q.yours ? `you said ${q.yours}` : "you skipped it"}</small>
+              )}
+            </b>
+            {/* Who on the couch got it (never anyone's wrong answer). */}
+            {q.got.length > 0 && (
+              <span role="img" className="flex flex-none items-center" aria-label={`Got it: ${q.got.map((id) => faces.get(id) ?? "").join(", ")}`}>
+                {q.got.slice(0, 4).map((id, k) => (
+                  <span key={id} className={`rounded-[3px] shadow-[0_0_0_2px_var(--card)] ${k ? "-ml-1" : ""}`}>
+                    <Avatar id={id} name={faces.get(id) ?? ""} size={20} />
+                  </span>
+                ))}
+              </span>
+            )}
+          </p>
+        </m.li>
+      ))}
+    </ol>
+  );
+  return (
+    <section className="mt-8 px-4" data-a2-trivia>
+      <Head aside={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`}>Trivia</Head>
+      <div className={`mt-3 rounded-[4px] bg-card px-4 pt-3.5 outline-1 -outline-offset-1 outline-border ${opens ? "pb-1" : "pb-3.5"}`}>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <b className="block type-caption text-num leading-none">{t.played ? `You got ${t.played.score} of ${t.played.of}` : n ? `${n} new ${n === 1 ? "question" : "questions"}` : "Nothing new yet"}</b>
+            {/* Fix 4: the plain promise, never "nothing past where you are". */}
+            <small className="mt-1 block type-small text-muted-foreground">{t.played ? "This week's round" : n ? "This week's round · only from episodes you've seen" : "A new round comes with the next episode"}</small>
+          </span>
+          {n > 0 && !t.played && (
+            <button type="button" data-trivia-play onClick={() => openTrivia(target)} className="nd-press flex h-11 flex-none items-center gap-1 rounded-[3px] px-3.5 font-bold outline-1 -outline-offset-1 outline-edge">
+              Play
+              <ChevronRight className="size-4" aria-hidden />
+            </button>
+          )}
+        </div>
+        {board.length > 0 && (
+          <div className="mt-3.5" data-trivia-tally>
+            <p className="type-label text-muted-foreground">Right answers this season</p>
+            <ol className="mt-1.5 flex flex-col gap-1.5">
+              {board.map((p, i) => (
+                <li key={p.userId} className="flex items-center gap-2.5">
+                  <Avatar id={p.userId} name={p.name} size={22} />
+                  <span className={`w-16 flex-none type-row ${p.you ? "font-bold" : ""}`}>{short(p.name, p.userId)}</span>
+                  <span className="relative h-2 flex-1 overflow-hidden rounded-[1px] bg-secondary">
+                    <Bar pct={rate(p) * 100} i={i} className={p.you ? "bg-foreground" : "bg-foreground/45"} />
+                  </span>
+                  <span className="w-14 flex-none text-right type-num text-num-row">
+                    {p.right}
+                    <small className="text-detail text-muted-foreground"> of {p.of}</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {opens && (
+          <div className="mt-3 border-t border-border">
+            <button type="button" data-trivia-answers aria-expanded={open} onClick={() => setOpen((o) => !o)} className="nd-press flex h-12 w-full items-center gap-2 text-left">
+              <b className="flex-1 type-row">{lists.week ? "This week's answers" : `${lastRound}'s answers`}</b>
+              <small className="type-small text-muted-foreground">{lists.week ? (lastRound ? `and ${lastRound.replace(/^Last/, "last")}'s` : null) : `You got ${last!.score} of ${last!.of}`}</small>
+              <m.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: T.standard, ease: EASE }} className="grid">
+                <ChevronDown className="size-5 text-muted-foreground" aria-hidden />
+              </m.span>
+            </button>
+            {open && (
+              <div className="flex flex-col gap-4 pb-3" data-a2-trivia-last>
+                {lists.week && (
+                  <section data-trivia-week>
+                    {label("This week")}
+                    {answers(lists.week, "data-trivia-question")}
+                  </section>
+                )}
+                {last && (
+                  <section data-trivia-last>
+                    {lists.week && label(lastRound!)}
+                    {/* The round's scores: yours, then the couch's (EpisodeExtras' line). */}
+                    <p className={`type-small ${lists.last.length ? "mb-2.5" : ""}`} data-trivia-last-score>
+                      <b className="font-semibold">
+                        You got {last.score} of {last.of}
+                      </b>
+                      {last.couch.length > 0 && <span className="text-muted-foreground"> · {last.couch.map((p) => `${first(p.name)} ${p.score}`).join(" · ")}</span>}
+                    </p>
+                    {lists.last.length > 0 && answers(lists.last, "data-trivia-last-question")}
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ---------- the roster and Gone ----------
+
+/** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. */
+export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
+  const short = shortOf(lab);
+  const tribes = tribesOf(lab.stillIn);
+  const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
+  const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
+  const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
+  const word = show.words.people.toLowerCase();
+  const { look } = useLook();
+  // No cast known (a show nobody's set up): no heading over nothing.
+  if (!lab.stillIn.length && !gone.length) return null;
+  const tile = (c: LabCast, gone?: boolean) => {
+    const mark = news.get(c.name);
+    const fresh = gone && c.out === lab.mark && look === "news";
+    return (
+      <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 text-left">
+        {fresh && c.photo ? (
+          // Who left in the episode you just watched: their colour drains the first time Gone comes into view.
+          <span className="relative block aspect-square w-full overflow-hidden rounded-[2px] bg-secondary">
+            <ColourShift src={c.photo} mode="drain" to={0} delay={0.15} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" inView />
+          </span>
+        ) : (
+          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
+        )}
+        <span className={`mt-1 block break-words text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
+        {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
+      </button>
+    );
+  };
+  return (
+    <>
+      <section className="mt-8 px-4" data-a2-roster>
+        <Head aside={lab.mark ? `After Ep ${lab.mark}` : `${lab.stillIn.length} ${word}`}>{gone.length ? `${lab.stillIn.length} left` : `The ${word}`}</Head>
+        <div className="mt-3 flex flex-col gap-4">
+          {tribes.map((t) => (
+            <div key={t.name}>
+              {grouped && (
+                <div className="mb-2 flex items-center gap-2">
+                  <i aria-hidden className="h-[3px] w-5 rounded-[1px]" style={{ background: t.colour ?? "var(--edge)" }} />
+                  <b className="type-caption text-row tracking-[0.06em]">{t.name}</b>
+                  <span className="type-small text-muted-foreground">{[t.people.length, said.get(t.name)].filter(Boolean).join(" · ")}</span>
+                </div>
+              )}
+              {!grouped && said.has(t.name) && <p className="-mt-1.5 mb-2.5 type-small text-muted-foreground">{said.get(t.name)}</p>}
+              <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+      {gone.length > 0 && (
+        <section className="mt-7 px-4" data-a2-gone>
+          <Head aside={`${gone.length} gone`}>Gone</Head>
+          <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">{gone.map((c) => tile(c, true))}</div>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---------- the final order ----------
+
+/** The season over: the winner crowned, the finalists by place, everyone else greyed with their place, then your games in one line. */
+export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string }) {
+  const short = shortOf(lab);
+  const order = lab.cast.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  // Winners by name (The Traitors can have several): one is crowned large, several stand side by side, each with the tag.
+  const winners = order.filter((c) => c.won || c.place === 1);
+  const w = winners.length === 1 ? winners[0] : null;
+  const rest = order.filter((c) => !winners.includes(c));
+  // The show's own title for it ("Sole Survivor", "Winner"), as its results say it.
+  const title = lab.seen.flatMap((e) => e.out ?? []).find((o) => o.place === 1)?.method || "Winner";
+  const finalists = rest.filter((c) => c.place != null && c.place <= 3);
+  const others = rest.filter((c) => !(c.place != null && c.place <= 3));
+  return (
+    <Waits className="mt-6 px-4" data-final-order="">
+      <Head aside={`${lab.cast.length} ${word.toLowerCase()}`}>The final order</Head>
+      {w && (
+        // The crowning: the plate rises in, her photo blooms from grey into colour, the name rises, the green tag snaps in last.
+        <Enter delay={0.2} y={16} duration={T.slow} className="mt-3">
+          <button type="button" onClick={() => open(w.name)} className="nd-press grid w-full grid-cols-[132px_1fr] items-stretch overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
+            <span className="relative h-[156px] overflow-hidden rounded-[2px] bg-secondary">
+              {w.photo ? <ColourShift src={w.photo} mode="bloom" delay={0.4} className="absolute inset-0" imgClassName="object-top" /> : <Photo c={w} className="size-full" />}
+            </span>
+            <span className="flex flex-col justify-end gap-1.5 p-3.5">
+              <Enter as="span" delay={0.75} x={-16} className="self-start">
+                <Tag tone="good">{title}</Tag>
+              </Enter>
+              <b className="type-caption text-headline-card leading-[.95]">
+                <Rise delay={0.5}>{w.name}</Rise>
+              </b>
+              <small className="type-small text-plate-muted">Outlasted {lab.cast.length - 1}</small>
+            </span>
+          </button>
+        </Enter>
+      )}
+      {winners.length > 1 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {winners.map((c, i) => (
+            <Enter key={c.id} delay={0.2 + i * STEP.standard} y={12} duration={T.slow}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex w-full flex-col overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
+                <Photo c={c} className="aspect-[4/3] w-full" mark={<Tag tone="good" className="absolute left-0 top-0">{title}</Tag>} />
+                <b className="p-2.5 type-caption text-num-lead leading-none [overflow-wrap:anywhere]">{c.name}</b>
+              </button>
+            </Enter>
+          ))}
+        </div>
+      )}
+      {finalists.length > 0 && (
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          {finalists.map((c, i) => (
+            <Enter key={c.id} delay={0.9 + i * STEP.standard} y={10}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex w-full items-center gap-2.5 rounded-[3px] bg-card p-2 text-left">
+                <Photo c={c} size={48} />
+                <span className="min-w-0">
+                  <b className="block type-row leading-tight">{c.name}</b>
+                  <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · finalist` : "Finalist"}</small>
+                </span>
+              </button>
+            </Enter>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">
+        {others.map((c, i) => (
+          <Placed key={c.id} i={i} onClick={() => open(c.name)}>
+            <Photo c={c} gone className="aspect-square w-full" />
+            <span className="mt-1 block break-words text-badge font-semibold leading-tight text-muted-foreground">{short(c.name)}</span>
+            <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
+          </Placed>
+        ))}
+      </div>
+      {lab.finals.length > 0 && (
+        <div className="mt-5">
+          <FinalsLine lab={lab} seasonId={seasonId} />
+        </div>
+      )}
+    </Waits>
+  );
+}
+
+/** Everyone else in the final order, brightening in 12 ms steps after the finalists. */
+function Placed({ i, onClick, children }: { i: number; onClick: () => void; children: ReactNode }) {
+  const { look, hold } = useLook();
+  const news = look === "news";
+  return (
+    <m.button type="button" onClick={onClick} className="nd-press min-w-0 text-left" initial={news ? { opacity: 0.3 } : false} animate={hold && news ? undefined : { opacity: 1 }} transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}>
+      {children}
+    </m.button>
+  );
+}
+
+// ---------- best on the night ----------
+
+export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) => void }) {
+  const short = shortOf(lab);
+  const s = (lab.last?.scorers ?? []).slice(0, 4);
+  if (!s.length) return null;
+  const top = Math.max(...s.map((x) => x.points), 1);
+  return (
+    <section className="mt-8 px-4" data-a2-best>
+      <Head aside={`Ep ${lab.last!.number} · points`}>Best on the night</Head>
+      <ol className="mt-3 overflow-hidden rounded-[4px] bg-card [&>*+*]:border-t [&>*+*]:border-border">
+        {s.map((x, i) => (
+          <li key={x.name}>
+            <button type="button" onClick={() => open(x.name)} className="nd-press flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left">
+              <Photo c={{ name: x.name, photo: x.photo, tribe: null }} size={32} />
+              <span className="w-24 flex-none break-words type-row leading-tight">{short(x.name)}</span>
+              <span className="relative h-2 flex-1 overflow-hidden rounded-[1px] bg-secondary">
+                <Bar pct={(x.points / top) * 100} i={i} className="bg-foreground/70" />
+              </span>
+              <span className="w-9 flex-none text-right type-num text-num-row">{x.points}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// ---------- the season's stats ----------
+
+/** Two of the season's stats side by side (the user's pick), names whole (the user: "Rainb…" and "Matth…" were cut), then every stat. */
+export function StatsBoard({ d, lab, open, complete, show }: { d: SeasonStats | null; lab: Lab; open: (name: string) => void; complete: boolean; show: ShowData }) {
+  const page = useStatsPage();
+  const short = shortOf(lab);
+  if (!d || !d.through || !d.featured.length) return null;
+  const seasonId = show.header!.seasonId;
+  const two = d.featured.slice(1, 3).map((k) => d.stats.find((s) => s.key === k)!).filter(Boolean);
+  const count = d.stats.length - 1;
+  return (
+    <section className="mt-8 px-4 pb-2" data-a2-stats>
+      <Head aside={complete ? "The whole season" : `Up to Ep ${d.through}`}>Stats</Head>
+      {/* The stat of the week first (Last time's old plate: picked from your latest episode), then two of the season's. */}
+      <StatOfTheWeek seasonId={seasonId} show={show} className="mt-3" />
+      <div className="mt-3 grid grid-cols-2 gap-3.5">
+        {two.map((s) => {
+          const rows = statBoard(d, s.key).slice(0, 3);
+          const values = d.cast.map((c) => statValue(c, s.key));
+          const top = Math.max(1, ...values);
+          const colour = statColour(d, s.key);
+          return (
+            <div key={s.key} className="min-w-0">
+              <p className="type-label min-h-[30px] text-muted-foreground">{s.name}</p>
+              <ol className="mt-1.5 flex flex-col">
+                {rows.map((r, i) => (
+                  <li key={r.c.name}>
+                    <button type="button" onClick={() => open(r.c.name)} className="nd-press flex min-h-12 w-full items-center gap-2 py-1 text-left">
+                      <span className="w-6 flex-none type-num text-badge text-muted-foreground">{placeWord(placeOf(values, r.n))}</span>
+                      <Photo c={r.c} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-1">
+                          <b className="min-w-0 break-words text-detail font-semibold leading-tight">{short(r.c.name)}</b>
+                          <span className="type-num text-num-row">{r.n}</span>
+                        </span>
+                        <span className="relative mt-1 block h-1.5 overflow-hidden rounded-[1px] bg-secondary">
+                          <Bar pct={(r.n / top) * 100} i={i} className="" style={{ background: colour }} />
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => page.openAt()} className="nd-press mt-2.5 flex h-11 w-full items-center justify-center gap-1 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-input">
+        All {count} {count === 1 ? "stat" : "stats"} <ChevronRight className="size-4" aria-hidden />
+      </button>
+    </section>
+  );
+}
+

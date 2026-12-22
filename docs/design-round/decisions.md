@@ -4991,6 +4991,174 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 15: the auction, and Home's and the Games row's last cells (the redesign lane, session 65; BACKLOG 622)
+
+"An auction draft" is an option of Start a game's Fantasy league, and the engine and the route have taken sealed bids since step A10, but no screen ever sent one: the
+page drew a blind draft whose Lock in the server refused, the room said "No draft room here", Home and the Games row said "Set your lineup each episode", and at
+Ep 1 everyone was given a team at random. The main session searched production's backup of the 20th (no league has used one) and said to build it in this part.
+Intent l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md (23/36,
+Nielsen; error recovery n/a), l7-p15-pfd-eval.md (41 before, 73 after), l7-p15-cold-read.md, all on the frames before the one batch that followed. Story
+https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24 (168 open to 147: 8 closed by a frame, 13 marked as not applying).
+
+**The bidding room**
+- **Your four biggest bids can never add up to more than $100** (auction-sheet.ts), with $1 kept for each place that has none, so whoever you win can be paid for. The
+  engine takes looser sheets and passes over what can't be paid; the room doesn't offer them.
+- **A bid arrives priced:** a fair share of what's left; a backup's just under your lowest, since it spends only what an outbid gives back (at $1 it lost to anyone's $2). Up
+  and down by $5 or $1, landing on the fives; never a typed number.
+- **"Backup" goes by the prices, not by who was tapped first:** bids settle from the highest down, so a dearer "backup" was bought first.
+- **Change leaves the bids you had in** until you lock the new ones over them (it took them out first, so whoever only looked had none in at the close). The server now lets
+  your own sheet go over itself; someone who's in still isn't bid for again by whoever runs the game.
+- **Locking in short asks once,** saying how many you'd be given and the money that goes unused. Nobody is told what isn't so: "whoever's left", drawn at random.
+- **The rule once,** before the first bid: win four with $100 of play money, in secret, the highest bid gets them and pays that much, a tie is drawn at random.
+- **Kept on the phone** (localStorage) till locked in; a bid for someone away starts empty and isn't kept.
+**The opening**
+- **What everyone bid is kept with the game once it's settled** (state.auction.bids), nobody's before. **Decided here:** anyone in the game can see everyone's bids afterwards,
+  the losing ones too.
+- **One castaway a beat, dearest first;** a tie says it was drawn; a higher bid that couldn't be used says why ("had a full team by then"). The $1 ones nobody else wanted and
+  the places filled are one last beat. "Tap for the next one" till the first tap. Once a device, then the teams with prices, a face opening its own bids again.
+**What the app says of it**
+- Home "Place your bids · Auction League · $100 to spend", the Games row and Tonight's strip the same move, a reminder "Place your bids, or be given whoever's left", and once
+  you're in "Bids in · waiting for Jordan and Sam" (not "$4 left": money you didn't spend can't be used). A blind draft gets the same: "Picks in · waiting for Sam".
+- The bell when whoever runs it opens a secret draft ("Auction League: the bidding is open / $100 for a team of 4"): with no turn to come to, nobody heard it had begun.
+- The dollar sign everywhere in an auction ("paid $5", "Everyone has $100 to bid").
+- **A sport's auction isn't offered** (sports.json `held`, and the Bids way left out for a sport): 270 players and fifteen places want a search, positions and another sheet.
+**An over or under between episodes** says your side, then the count you've seen: "You said over 6.5 · idols played: 4 so far", and past the line "right, idols played: 11"
+(hub-standing.ts lineOf; it said "Points at the finale" all season). No "1ST" on the show's poster for everyone in a game nobody has scored in.
+**Small ones on these views:** questions asked once leave nothing to set each episode, so no "All set for Ep 6" and no tick; Home holds its rows' height while the couch's
+read is on its way; a head to head decided by its record says how ("Riley won with 6 wins"); a claim is "due", never "locks", on the Games row; Home's second move says
+"Your turn in Couch Cup"; a castaway's card gives no place while everyone's level ("1st of 18" on 0 read as the best of them).
+
+**Marked as not applying** (the main session's ruling, 2026-12-22; none for being hard to build):
+- *Weekly goals (objectives):* Home mid, final, end; the Games row mid, final, end, archived (7). The row is where you stand, "4 episodes won", which the goals add up to; the
+  goals are the bell's and the reveal's.
+- *Bounties and secret roles (events):* Home and the Games row, mid and final (4). A bounty is told the night it's paid; a secret role is never on a screen someone could see
+  over your shoulder.
+- *The lineup on the Games row:* end, archived (2). It's over; the row says who won and your place.
+"You win if Mike wins" stays open, never counted as built.
+
+**Not taken from the check:** the finished row's place at the right of the winner's name ("Riley won with 6 wins · 3rd": part 13's layout); Home's second move above the rows.
+
+Checks: tsc; eslint on the 36 touched files (each at HEAD's count but the world script's own `require` lines, 3 more); the unit files 3,565 of 3,567 (2 skipped; one timed-out
+campaign case under load passes alone); tests/auction-sheet.test.js new (9 cases); scoring-shapes --diff, every read the same; scripts/dev-test/check-auction.js new, a whole auction
+through the app, all pass. No long checks: nothing scores or ranks differently (the settle keeps the bids beside what it always wrote).
+
+## 2026-12-21 · Lane 7, part 14: the bell's night, every kind of game (the redesign lane, session 64; BACKLOG 622)
+
+At a reveal the bell says a row a game. Four kinds of game said nothing, some rows said only what happened and some only where you stood, and
+"still 1st" was the bold line of six of Alex's rows. Intent l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve),
+Impeccable shape l7-p14-bell-shape.md (A1 to A8, and what the check changed); the check l7-p14-critique.md (20/32, Nielsen; error prevention
+and help n/a), l7-p14-pfd-eval.md (53 before, 69 after), l7-p14-cold-read.md, all on the frames before the one batch that followed. Story
+https://claude.ai/artifact/Cbg9aPGA3PacxEsbqLm8DC; the grid version 23 (188 open to 168: 20 closed by a frame, none marked as not applying).
+
+- **One grammar: the title is what happened, the body is where it left you** ("Called It: you got 2 right" / "Still 1st · 6 points ahead of
+  Riley"). A place is the title only when it moved. The body holds 46 characters: past that the night's points go, never a name.
+- **One read with the reveal's slide,** for every kind of game (season-episodes.ts nightPart), and the bell's own grammar over it in one pure
+  place (src/lib/game/bell-night.ts). Weekly Goals, fresh picks, the show's calls and a game in stages are told now.
+- **What the title says when your place held,** the first that's true: a bounty or a secret role that moved your points ("Brady's bounty won you
+  12"), who won the episode where episodes are counted ("you won Ep 5"), a rule ("+20 points, double night"), who scored most for you
+  ("Maggie scored 5"), how many of your people are left ("2 of your 3 still in"), what your team gained ("−$14"), else the night's points.
+- **The same news in several lineup games is said once,** by the row nearest the top: the scorer, and someone who went home. The others say
+  their own points. A game of whole teams keeps its own leaver.
+- **A ranking says what the one who left earned you** ("+34 for calling Alexis"): "your 1st went home" is a loss's words in every other game. The
+  slide keeps "Your 1st went home", with its rows under it.
+- **A pool with two picks a night names whoever left** (it named the first pick, who had stayed), and says what can still save you: "2 lives and a
+  buyback left". Bought back in is "you bought back in", never "your lives ran out". Won head to head, it says who you played.
+- **Being out of a game is told once,** the night it happens. A cut to come says "next cut after Ep 6".
+- **The finale's eve:** "Finale next" is on the first game going into it only; your lives come before your place ("Your last life · tied 2nd with
+  Sam"); a semifinal is "you won the semifinal" / "You play Jordan in the final".
+- **The bench says where it would have put you** ("Starting Mike would've kept you 1st"; it was "would've passed Jordan", which read as someone
+  else's Mike). On the slide too. At the end, only to whoever came 2nd by less than their best lineups would have added: "You were 2nd · your
+  bench would've won it". **Named choice for the user:** the PFD review would keep the end's line on the game's page.
+- **Order:** a game you won, are out of or in danger in; games that ended; what you won or lost and who left; a place that moved; news; a place
+  that held.
+- **The draft's end is told** (new: "Couch Cup is drafted" / "You have Jelly, Aaliyah, Brady and Lewis"), once, to everyone but whoever's pick ended
+  it: a snake, a blind draft, an auction, a draw. It rings as a new game does, so muting a show quiets it.
+- **Waivers in the same grammar:** "Couch Cup: you got Ori" / "On your team for Ep 6"; "you didn't get Carter" / "Someone ahead of you did · pick
+  a free agent before Ep 6 airs"; "your spot stays empty"; "swaps are still open". The show's name left these lines: the game is in the title. A
+  reminder of claims due leaves the bell once that week has run, however early.
+- **Not told, on purpose:** Bingo's night (its count moves while others watch, and its lines have rows), a season call that's still in, the moment a
+  player scored for (too long for a title; the reveal and the page have it).
+- **Two small ones from the main session:** the couch's feed says "Jordan got a bingo line in Ep 5" (it said "look at their card"; the row opens the
+  card as before). Checked in the code, no change needed: "All set · 3 games start" isn't shown to someone with a draft or a first pick to make,
+  since Home's plate is their move, or the draft it waits for, first.
+
+## 2026-12-22 · Lane 8, part 4: the game page, a picture for every kind of game (grid-8; BACKLOG 622)
+
+Intent l8-p4-page-intent.md (intent:articulate), PFD l8-p4-page-pfd.md (solve), Impeccable shape l8-p4-page-shape.md (A1 to A18); the check
+l8-p4-critique.md (20/32), l8-p4-pfd-eval.md (51 before, 68 after, both before the batch), l8-p4-cold-read.md, then one batch and one
+confirming shot. Story https://claude.ai/artifact/M22vAnp1YgwNrnVxAj8din. 49 cells closed (149 open to 100); the page has one left, the auction's draft, which lane 7 builds.
+
+- **The own part** (src/new/show/own-part.tsx): one panel that draws what makes this game different, first on Who's in, Standings and Final. A
+  race is a track with a lane a person; parts are a track with how each is played; couch teams are cards with their people inside; episodes
+  won is a cell an episode; goals are a list with how often you hit each; a ranking is a bar a night under the most it could pay; a market
+  is worth in dollars; the couch's lives are a mark a night. What it reads is made once, server side (page-season.ts, page-parts.ts, pure,
+  tested in tests/page-parts.test.js).
+- **Before the start** the page shows the rule at zero and who has whom, never "No places until Episode 6 counts". A drafted team is open;
+  a lineup or a pick stays sealed.
+- **The line under the name says what you do and how it's won**: "Start 3 each episode · first to 85 wins". It said "Lineup · first to 85".
+- **The finale card opens on what makes you win** (finale-need.ts, the watch along's own words before the night starts).
+- **The graph is a scrubber** (scrub.tsx): step back and the lines' ends, the places and the totals are that episode's; "Back to now".
+- **How it was won, per kind**: "Won by 4.5 points · got there in Ep 13", "Won by 2 episodes · led since Ep 2", "Won by $48".
+- **What changed** is a line an episode with a mark under it on the grid; a secret role, once out, leads it with what it paid.
+- **The page opens on what was tapped** (the main session, 11:30 PM): `paths.gamePage(id, league, { ep, who, tab })` and the page's `?ep=`,
+  `?who=`, `?tab=`. Nothing passes them yet outside this page.
+- **EARLY is "So far"** on the doors, and best ball shows who counts by weight, with no tick (the main session's two).
+- **Named choices, the defaults taken (the user can overturn them):**
+  - The own part sits above the standings; your place is already in the plate.
+  - Once a game of cuts is over everyone has a place and nobody is greyed out; a cut seat's line and grid stop at the cut.
+  - Together ranks nobody: right answers, most first, no places.
+  - A bank is whole numbers everywhere on the page.
+  - Couch teams' graph is the teams', not the people's.
+  - The best and worst night are words, not marks on the graph.
+- **Wrong before this part, found by the checks and fixed:** Together ended with four people at 1st and "You tied for 1st"; a bounty chart
+  showed with every bar even; The Market listed points nobody plays for; "T1 overall" before a game in parts had begun; a team game's
+  finale and plate spoke of one person to someone only watching; a night four people tied showed one face; names cut in Outlast's
+  rows and Together's answers.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,571 of 3,573 (2 skipped, 0 failing), new tests/page-parts.test.js (11
+cases); scoring-shapes every read the same against c8a59a19. No engine, scoring or rulebook code changed, so no long checks. CARDS_FORMAT 25.
+
+## 2026-12-21 · Lane 8, part 3: the watch along's row and door, the games that said nothing of their own (grid-8; BACKLOG 622)
+
+Intent l8-p3-wa-intent.md (intent:articulate), PFD l8-p3-wa-pfd.md (solve), Impeccable shape l8-p3-wa-shape.md (A1 to A12); the check
+l8-p3-critique.md (16/28, seven heuristics apply), l8-p3-pfd-eval.md (43 before, 68 after, both before the batch), l8-p3-cold-read.md, then one
+batch. Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. Both columns are closed: 39 cells (283 open to 244).
+
+- **One order on both.** The row's line: what the game's own rule did, then the standing while it fits (watch-line.ts; a part that doesn't
+  fit goes whole, a word is never cut). Under each face one thing, in the game's measure. The door: what makes you win or what a rule did,
+  the game's own part, everyone with a small line under each name.
+- **Goals** are the slide's own rows (night-parts.tsx, shared): hit, by whom, who else did, what each paid, then the ones still to come.
+  They're counted as the game counts them (each pick's hit, or a goal once), so "3 goals · Riley has 4".
+- **Stages:** the track with who won a finished one; tonight's lineup is the stage's; tonight counts in the overall (BACKLOG 579's last
+  piece). The row names both numbers: "3rd in New draft · 4.5 behind overall".
+- **What a tribe is for:** "for Toka" under a face; a tribe you hold is a cell where the bench was (a bench never counts, the tribe does) and the
+  last pair of the compare. It scores as the night goes, while the tribes are as they went in; a swap tonight waits for the results.
+- **What an answer pays, beside who else said it:** "wins immunity · only you", "Sam too", "2 of 3 said it". Settled answers come first, on the row
+  and in the door, with their mark and what they paid.
+- **The finale says what has to happen** (finale-need.ts, pure, tested): "You win if you outscore Jordan by more than 6 from here", "First to 85: you
+  need 10.5, Jordan needs 4.5", "You win if your pick stays and Sam's doesn't". Under each name what tonight added and what's left to make
+  up. Where the night can't close the gap: "You've won it: nobody can catch you", "Can't win it now", "Nobody left". Nothing where it isn't sure.
+- **A secret role is behind a tap**, "Show your role", the same for everyone: the phone lies on the table (the shape's A11, changed by the check).
+- **Named choices, the defaults taken (the user can overturn them):**
+  - Episodes won stand as the night began; tonight's points say who's ahead in this one ("+1.5 tonight · leading").
+  - With the need in words at the finale, the ladder drops its bars and gives the line their room.
+  - The tick on who counts in best ball is the ink's, not green: it sat beside a minus.
+  - Whoever's still in comes first on a team, in the row and the door (it was the draft's order).
+- **Wrong before this part, found by the checks and fixed:** every season bar in a lineup game was full (measured against tonight's points); a person
+  asked for by name ("Who wins immunity?") was marked wrong as soon as anyone won it; "Immunity" sat under everyone who sat the challenge
+  out; Bank Night's row had last week's bank and called a settled bet open; a captain's double was in the total and nowhere on the card;
+  one of four players was left off every lineup ladder; a bounty's votes and a chosen twist reached the watch along only once the
+  league was written again.
+- **The end slides' three fixes** (the main session): a life bought back and a mulligan drawn where they happened, so the hearts add up; who the
+  Traitor was and what it paid, over the turning point; "You led from Ep 3 on" where the winner led most of the season. "Show 16 more games" is
+  the stage's own tap, since a button can't sit in a button.
+- **Lane 7's words** (5b1523fb) reach these views at the merge. first-night.ts is theirs already, copied whole; modules.ts isn't, so until then a chip
+  can say "Tied 1st" over 1st and 2nd.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,506 of 3,508 (2 skipped, 0 failing), new tests/finale-need.test.js (8
+cases) and tests/watch-line.test.js; scoring-shapes every read the same against 752f11e9. No engine, scoring or rulebook code changed, so
+no long checks.
+
 ## 2026-12-21 · Lane 7, part 13: Home with a real person's games (the redesign lane, session 63; BACKLOG 622)
 
 Home's plate and the Games row, seen with three games at a time as a real person has them, in every state. Intent
@@ -6135,3 +6303,50 @@ The grid's thin views on the big 4, most-played first (story https://claude.ai/a
 
 Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1,069 pass, 1 skip (0 fail; 5 new cases, one
 push expectation moved on purpose: "1 pick left · locks Sun 1:00 PM"). No long checks: nothing scores differently.
+
+## 2026-12-21 · Tonight A 2.0, part 4: one name a person, and the words
+
+docs/PLAN-tonight-a2.md, "Part 4, as built". Impeccable clarify, phone first at 390.
+- **One name a person, and how a screen picks it.** Two columns, two rules, never mixed:
+  - `season_cast.goes_by` (0489) is a show's: what the show calls someone where it isn't their first name ("Kilby" for Danny Kilby, "Thien
+    An"). A person sets it, or the cast research does. Null, the default, is the first name.
+  - `season_cast.last_name` (0488, on redesign-sports) is an athlete's: the roster's surname, written at every roster read, never by hand.
+  - A screen asks one place. `castName(face, game)` (moves.ts) where a game's cast is at hand: a defense by its nickname; else `goesBy`;
+    else a face with a sport's position by surname (`last` where the roster gives it); else the first name, with an initial only when two
+    would read the same. `calledOf(person)` or `called(name)` (cast-name.js) anywhere else on a show. A new screen never takes a name's
+    first word itself.
+  - A crew's job isn't a position: a show's cast is never read by surname because it has one.
+- **After a merge, one group, whoever's asking.** The rulebook's phase says when, whatever research recorded. Named by the recorded moves,
+  else by the phase ("Merged").
+- **The due strip says what to do, then which game and by when:** "Replace Kilby · 1 more move" over "Couch Cup · choose by Tue 8 PM". The
+  game led before ("Couch Cup: replace Danny"), and the cold read didn't know what a Pool Party was. "Waivers" and "claims" stay on the
+  Waivers page, where the rule is explained (the user finds waivers confusing). A sport keeps them: its players know the words.
+- **One fact, one phrase:** where you are is "Watched Ep 8" on every tab. A season nobody has given a length is never "finished".
+- **A whole hour is "8 PM"** on a show. A sport's pages keep "1:00 PM", beside a slate's 4:25s.
+- **The tab bar's counts aren't red on a show.** Red is for leaving, yellow is the one move (the strip's), so a count is quiet, and the tab
+  you're on has none. A sport's stay as they were, for its own round.
+
+Checks: tsc, eslint (style baseline) on touched src files, the unit set. No long checks: no scoring, rulebook or engine-scored results read
+changed.
+
+## 2026-12-21 · Tonight A 2.0, part 5: motion, states, and the check
+
+docs/PLAN-tonight-a2.md, "Part 5, as built"; docs/design-round/tonight-a2/build-check.md. Impeccable harden, critique and one batch, phone
+first at 390.
+- **The news plays only where it can be seen.** Under the Tune in bumper or the reveal it waits, and it plays as they go. A first look on a
+  phone counts as news.
+- **On the night the way in leads.** From an hour before airtime, and for someone behind, Start watching (Watch live, Catch up) sits
+  straight under the couch, and Before you watch follows it with the yellow. It was the other way round, and "On now" had no way to start
+  in the first view. Nothing's lost by going early: the start screen shows any move not set, with Set it.
+- **Grey is gone, everywhere on a show's page.** A locked starter keeps their colour, with the padlock and "Locked". Someone two behind had
+  read three locked starters as voted out. A sport's locked faces stay grey.
+- **A short name is never guessed.** The season's Goes by, else the first name. Tonight alone used to take a surname from the write-ups.
+- **Today is said as today** on every lock on a show: "by 8 PM tonight", never "by Wed 8 PM" under "Ep 4 tonight".
+- **A headline is sentence case, and isn't shown when it only says who left** (the caps line above it just did).
+- **A mark most of a group wears is said once** in the group's heading. Immunity leads over Reward on a face.
+- **The finale's box says who won.** The portrait stays the final order's.
+- **"Plan it with the couch"** in place of "Watch it together" on a show's Tonight, which read as a second Watch along.
+- **How a game was won is one rule** (glanceHow, endHowOf) on the card, the opened card and the finals line. By a margin, the card says whom by.
+
+Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
+check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.

@@ -305,10 +305,18 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **Tabs:** one connected strip on the panel (3px corners, 3px padding); each tab 16px italic black caps; the one you're on is the lift with the ink's 2px top rule (the `chosen` shape). A due move is a chyron-line dot.
 - **Cast photos:** 44px squares at 2px corners with the tribe's colour as a 3px edge along the foot (gone once they've left; the photo greys instead).
 - **Standings:** your row carries the ink's 2px top rule over a fading lift of the ink; your place number and your bar segment are white, everyone else's muted.
+- **The game's own part** (`own-part.tsx`): one Night panel at 4px corners, a `type-head` title, first on Who's in, Standings and Final; it draws the rule that makes this kind of game different (a race's track, parts, teams, episodes won, goals, a night's stakes, worth, the couch's lives). One a game; what changed goes last. White and greys only: yellow is a move due, green a win or a right answer.
+- **The graph steps back** (`scrub.tsx`): two 44px chevrons round "Now"; the lines' ends and the rows under it are the step's, with "Back to now".
 - **Panels** (a due move, the draft): the card at 4px corners with a Control Edge ring; the button inside holds the yellow.
 - **A pool's pick** (piece 6): everyone still in as faces, four across under their tribe (a 3px tribe edge along each photo's foot), in the cast's order so nothing jumps; a tap saves, Undo in the toast; used ones dimmed and grey in place with "Used Ep 3"; yours the `chosen` lift with "Your pick" in white caps, and the head names it.
 - **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
 - **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
+
+### The auction (sealed bids)
+`draft.tsx` AuctionRoom, its sums in `lib/game/auction-sheet.ts` (lane 7 part 15). A row a bid in one connected panel: the face, the name, down, the
+price (`type-num`), up, each a 36px outlined square in a 44px target; what's left is the page's one `type-score` number, at the foot beside Lock in. A price
+you set arrives set. The price sits on the photo's corner and the face wears the white ring. The opening (`auction-opening.tsx`) is a castaway a beat: the
+photo, the winner's band on their own colour with the price in `type-score`, the bids it beat under it, smaller and muted.
 
 ### Plates and tags
 `CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.

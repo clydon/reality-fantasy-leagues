@@ -18,6 +18,8 @@ export interface NightAnswer {
   off: boolean;
   /** What yours earned (a bank's: the stake won or lost). */
   earned: number;
+  /** A bank's: what you bet on it. */
+  staked?: number;
   /** Everyone who answered, you among them. */
   people: { id: string; name: string; you: boolean; right: boolean | null; earned: number }[];
   /** Its payoff rule (answers.ts QuestionView's share, rollover and jackpot; settled by the couch's majority). */
@@ -39,6 +41,8 @@ export interface AnswerRow {
   /** Settled nights you answered. */
   of: number;
   points: number;
+  /** A bank's: what you bet on it over the season; 0 elsewhere. */
+  staked: number;
   cells: AnswerCell[];
   /** What its payoff rule did to you, in one sentence; null for a question without one. */
   payoff: string | null;
@@ -136,7 +140,7 @@ export function answerSeasonOf(nights: NightAnswer[], { from, through, unit = "p
       }
     const couch = [...by.values()].sort((a, b) => b.right - a.right || Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
     const never = !counted.length && xs.some((x) => x.mine) && xs.filter((x) => x.mine).every((x) => x.off);
-    return { id, ask: xs[0].ask, right, of: counted.length, points: Math.round(points * 10) / 10, cells, payoff: payoffOf(xs, ep, unit), couch, hardest: false, never };
+    return { id, ask: xs[0].ask, right, of: counted.length, points: Math.round(points * 10) / 10, staked: Math.round(counted.reduce((s, x) => s + (x.staked ?? 0), 0)), cells, payoff: payoffOf(xs, ep, unit), couch, hardest: false, never };
   });
   // The couch's hardest: the lowest share right across everyone, where there's more than one row to compare.
   const share = (r: AnswerRow) => {

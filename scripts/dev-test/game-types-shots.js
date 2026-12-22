@@ -8,6 +8,9 @@
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
+//   pages     every game's page and all its tabs in one browser, each tab's words in pages.json (--ws=W19,W5 --tabs=standings; the quick way)
+//   taps      something on a page tapped, the whole page after (--tap="W1@standings@[data-scrub] button:first-child*3;W1@?ep=3@")
+//   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W19,W5; the quick way)
 //   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
@@ -44,7 +47,7 @@ const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks", W22: "One From Each" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -198,14 +201,14 @@ const STEPS = {
       if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
     },
   },
-  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
+  bell: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
     go: async (p) => {
-      await goto(p, show);
-      const board = p.locator("[data-game-board]").first();
+      // Your games' (or the couch's) cards, on the Games tab since Tonight A 2.0's part 3.
+      await goto(p, `${show}/games`);
+      const board = p.locator("[data-games-season], [data-games-couch]").first();
       if (!(await board.count())) return "none";
-      // Under the sticky "You last watched" bar (about 84px), with the group's label above the first card.
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
@@ -213,7 +216,7 @@ const STEPS = {
   },
   "open-W1": {
     go: async (p) => {
-      await goto(p, show);
+      await goto(p, `${show}/games`);
       const card = p.locator(`[data-glance-row="${league("W1")}"]`).first();
       if (await card.count()) {
         await card.scrollIntoViewIfNeeded();
@@ -389,6 +392,88 @@ const STEPS = {
       },
     ])
   ),
+  // Every game's row and door on one watch along (lane 8 part 3; --ws=W19,W5: which, all by default), about 5 s a game where chip-W1 and
+  // door-W1 load the page each: row-W19.png (the overview: the chips and its row), look-W19.png (the phone with its door open) and
+  // card-W19.png (its card alone, whole).
+  each: {
+    go: async (p, dir) => {
+      await watchIn(p);
+      const chips = await p.locator("[data-wa-chip]").evaluateAll((els) => els.map((e) => e.getAttribute("data-wa-chip")));
+      const said = {};
+      for (const w of arg("ws", WS.join(",")).split(",")) {
+        if (!league(w) || !chips.includes(league(w))) continue;
+        const chip = p.locator(`[data-wa-chip="${league(w)}"]`).first();
+        await tap(chip);
+        await p.waitForTimeout(700);
+        const yours = p.locator("[data-wa-yours]").first();
+        await yours.screenshot({ path: path.join(dir, `row-${w}.png`) });
+        said[w] = [(await yours.innerText()).replace(/\s+/g, " ")];
+        if (!(await tap(p.locator("[data-wa-door]").first()))) continue;
+        await p.waitForTimeout(1100);
+        await p.screenshot({ path: path.join(dir, `look-${w}.png`) });
+        const card = p.locator(`[data-game-card="${league(w)}"]`).first();
+        if (!(await card.count())) continue;
+        said[w].push((await card.innerText()).replace(/\s+/g, " "));
+        await p.setViewportSize({ width: W, height: 2600 });
+        await p.waitForTimeout(350);
+        await card.screenshot({ path: path.join(dir, `card-${w}.png`) }).catch(() => {});
+        await p.setViewportSize({ width: W, height: H });
+        await p.waitForTimeout(250);
+      }
+      fs.writeFileSync(path.join(dir, "each.json"), JSON.stringify(said, null, 2));
+    },
+  },
+  // Something on a game's page tapped (lane 8 part 4): --tap="W19@standings@[data-own-part=goals] li button;W1@standings@[data-scrub] button:first-child*3"
+  // (a witness, its tab, or its address's query with a "?"; a selector's first match, *3 three times): tap-W19-1.png the whole page after.
+  taps: {
+    go: async (p, dir) => {
+      const said = {};
+      for (const [k, t] of arg("tap", "").split(";").filter(Boolean).entries()) {
+        const [w, tab, sel0] = t.split("@");
+        if (!league(w)) continue;
+        await goto(p, `${show}/game/${league(w)}${tab.startsWith("?") ? tab : ""}`);
+        await p.locator("[data-league-tab-button]").first().waitFor({ timeout: 20000 }).catch(() => {});
+        await settle(p, 500);
+        if (!tab.startsWith("?")) await tap(p.locator(`[data-league-tab-button="${tab}"]`).first());
+        await settle(p, 700);
+        const [, sel, n] = /^(.*?)(?:\*(\d+))?$/.exec(sel0 ?? "");
+        for (let i = 0; sel && i < Number(n ?? 1); i++) await tap(p.locator(sel).first());
+        await settle(p, 600);
+        await p.screenshot({ path: path.join(dir, `tap-${w}-${k + 1}.png`), fullPage: true });
+        said[t] = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+      }
+      fs.writeFileSync(path.join(dir, "taps.json"), JSON.stringify(said, null, 2));
+    },
+  },
+  // Every game's page in one browser (lane 8 part 4; --ws=W19,W5: which, all by default; --tabs=standings,mine: which tabs): look-W19.png
+  // (the phone as the page opens), a whole-page frame a tab (page-W19-standings.png ...) and each tab's words in pages.json.
+  pages: {
+    go: async (p, dir) => {
+      const file = path.join(dir, "pages.json");
+      const said = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+      const tabs = arg("tabs", "").split(",").filter(Boolean);
+      for (const w of arg("ws", WS.join(",")).split(",")) {
+        if (!league(w)) continue;
+        await goto(p, `${show}/game/${league(w)}`);
+        await p.locator("[data-league-tab-button]").first().waitFor({ timeout: 20000 }).catch(() => {});
+        await settle(p, 500);
+        await p.screenshot({ path: path.join(dir, `look-${w}.png`) });
+        said[w] = { look: await firstView(p), over: await overlapsIn(p, H).catch(() => []) };
+        const ids = await p.locator("[data-league-tab-button]").evaluateAll((els) => els.map((el) => el.getAttribute("data-league-tab-button")));
+        for (const id of ids) {
+          if (tabs.length && !tabs.includes(id)) continue;
+          await tap(p.locator(`[data-league-tab-button="${id}"]`).first());
+          await settle(p, 700);
+          // A tab whose own reads are slow (Your answers reads a night at a time) is shot once nothing on it is loading.
+          await p.waitForFunction(() => !document.querySelector("[role=tabpanel] [aria-busy]"), null, { timeout: 10000 }).catch(() => {});
+          await p.waitForTimeout(150);
+          await p.screenshot({ path: path.join(dir, `page-${w}-${id}.png`), fullPage: true });
+          said[w][id] = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+        }
+      }
+      fs.writeFileSync(file, JSON.stringify(said, null, 2));
+    },
+  },
   reveal: {
     go: async (p) => {
       // The latest results' reveal (a replay when it's been seen), past its first beat to the games.
