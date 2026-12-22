@@ -545,7 +545,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
           els.map((sec) => ({
             season: sec.dataset.numbersShow,
             more: Number(sec.querySelector("[data-numbers-more]")?.dataset.numbersMore ?? 0),
-            rows: [...sec.querySelectorAll("[data-numbers-row]")].map((e) => ({ key: e.dataset.numbersRow, n: Number(e.dataset.leaders), who: e.querySelector("[data-numbers-who]").textContent, faces: e.querySelector("[data-faces]")?.dataset.faces ?? null })),
+            rows: [...sec.querySelectorAll("[data-numbers-row]")].map((e) => ({ key: e.dataset.numbersRow, n: Number(e.dataset.leaders), who: e.querySelector("[data-numbers-who]").textContent.replace(/, through .*$/, ""), faces: e.querySelector("[data-faces]")?.dataset.faces ?? null })),
           }))
         );
         let pairs = 0;

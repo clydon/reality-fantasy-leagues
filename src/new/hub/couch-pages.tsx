@@ -23,6 +23,7 @@ import { ordinal } from "../games";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { HubStatsPage, statBoard, statOf, useStatsPage } from "../show/stats";
+import { upTo } from "../show/every/home";
 import { useOpenStats } from "../show/every/pieces";
 import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
@@ -472,6 +473,8 @@ interface Lead {
   said: string;
   /** On a card, where a number has half the width. */
   big: string;
+  /** ", through Ep 11": its last nights aren't in. */
+  limit?: string;
 }
 interface Numbers {
   s: HomeShow;
@@ -519,7 +522,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
     const book = bookOf(read, false);
     const lead = (x: Stat, rank: Standing[]): Lead => {
       const [top] = rank;
-      return { key: x.key, name: x.label, who: topOf(x, rank), n: top.v, said: numberOf(x, top), big: nightNumber(top.v) };
+      return { key: x.key, name: x.label, who: topOf(x, rank), n: top.v, said: numberOf(x, top), big: nightNumber(top.v), limit: upTo(x, { book, ep: "Ep" }) };
     };
     const all = tellingOf(book)
       .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
@@ -609,7 +612,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
         return (
           <section key={s.seasonId} className="mt-6 px-3" data-numbers-show={s.seasonId}>
             <SectionHead title={showLabel(s)} aside={`Up to Ep ${through}`} flush />
-            {named.map(({ key, name, who, said }) => (
+            {named.map(({ key, name, who, said, limit = "" }) => (
               <button
                 key={key}
                 type="button"
@@ -627,6 +630,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                   <b className="block text-row leading-snug">{name}</b>
                   <small className="block text-detail leading-snug text-muted-foreground" data-numbers-who>
                     {who.length === 1 ? `${who[0].first} leads` : `${joinNames(who.map((c) => c.first))} lead`}
+                    {limit}
                   </small>
                 </span>
                 <b className="type-num flex-none text-num [word-spacing:.12em]">{said}</b>
