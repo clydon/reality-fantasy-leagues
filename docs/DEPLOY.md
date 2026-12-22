@@ -12,7 +12,7 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 
 ## Before a release
 
-- **Ask the user.** A release changes the live site. Not on an episode night (Wednesdays, 8 PM ET, while a couch plays).
+- **Ask the user,** every time: a release changes the live site. Any day will do, once it's checked (the user, 2026-12-22: no day is off now).
 - **Checks:** `npx tsc --noEmit`, `npx eslint` on the changed source files, `npm test` with a lane's database. The release builds the
   commit checked out, committed changes only.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the

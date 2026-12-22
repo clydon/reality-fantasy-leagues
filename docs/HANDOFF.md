@@ -373,8 +373,9 @@ Newest first. The plan or archive section named holds the detail.
 
 - **Release 3, merged** (2026-12-22, branch `release-3`, folder rfl-nba): release 2.1 with the new Episodes tab (`tonight-motion`) and every stat (`episodes-round`) as one branch. The doors between
   the two are joined both ways, and what phones kept under 2.1 is proved on it (`check-episode-doors.js`, `check-kept-version.js`). Migration 0492. Plans: [PLAN-episodes-tab.md](PLAN-episodes-tab.md),
-  [PLAN-every-stat.md](PLAN-every-stat.md); stories https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe and https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** the long
-  checks, then the release. Left: BACKLOG 653, 660 to 662, 664 to 666.
+  [PLAN-every-stat.md](PLAN-every-stat.md); stories https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe and https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. The long checks found five faults
+  in fixing a result, a broken word in the winners' row and the tab opening two seconds slower than the old one: all fixed on the branch. The fifth made the rule for all of it: a fix changes what it says
+  and nothing else (PLAN-episodes-tab.md, part 2's rules). **Next, the main session's:** the release. Left: BACKLOG 653, 660 to 662, 664 to 668.
 - **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
   results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
   said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left
@@ -1370,7 +1371,7 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   "Sports"), PLAN-e2e-games.md rows 25 to 31, PLAN-make-a-game.md (a game on one game), BACKLOG 469, and the memories
   sports-game-customization, control-up-front, create-a-game-own-options, general-controls-not-one-offs, sports-game-scope,
   sports-not-shows-to-users, organize-by-the-game, player-picker-everywhere, athlete-last-name-number, dont-reinvent-the-wheel.
-  **Rules:** zt rows only, no paid AI keys, ESPN never (the tape), no pushes without the user's OK and never on a Wednesday.
+  **Rules:** zt rows only, no paid AI keys, ESPN never (the tape), no pushes without the user's OK (any day, once it's checked: the user, 2026-12-22).
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 
@@ -1645,7 +1646,7 @@ are 155 (previews' switch), 156 (writer), 52, 158–159 and 94.
   current (the user's standing request). It's behind for 2026-11-16 to 11-19 (BACKLOG 154).
 - **The repo is public** (since 2026-10-24): never commit secrets, real usernames or emails, or screenshots of real data.
 - **A release is `bash scripts/server/release.sh`** (docs/DEPLOY.md: production is on Oracle's free machine since 2026-12-17; a push
-  to master deploys nothing). Ask before releasing. Never release on a Wednesday (Survivor 51's night).
+  to master deploys nothing). Always ask the user before releasing; any day will do, once it's checked (the user, 2026-12-22).
   Migrations are rehearsed on a Neon branch first (the deploy rehearsal routine).
 - **Open production items:** the look-ups in BACKLOG 124 (bingo squares on Survivor 51's schedule, the bot VM's queue, Vercel
   storage, Neon's numbers, Below Deck 13's cast, The Traitors 5's groups); the Neon password (183); the image server's key

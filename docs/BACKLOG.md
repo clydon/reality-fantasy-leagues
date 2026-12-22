@@ -16,7 +16,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
   recommended answer.
 - UI gaps the gameplay explorer finds stay on its plan's "Designs needed" list (DN numbers, in
   [PLAN-GAMEPLAY-SCENARIO-EXPLORER.md](PLAN-GAMEPLAY-SCENARIO-EXPLORER.md) §6A). Items here point at them.
-- Nothing merges or deploys on a Wednesday (Survivor 51's night).
+- Merges and releases go on any day, once they're checked; always ask the user before a release (the user, 2026-12-22).
 
 ---
 
@@ -175,6 +175,23 @@ and only the game lacks it, Add says "Here already". It should offer Make every 
   sport's still is); the header's Back goes Home. [S]
 - **Castaways and Episodes each work the season's facts out more than once in one call** (`seasonFactsFor`, for the stats, every stat and the record): for the speed lane, with BACKLOG 651's. [M · speed]
 - **Can go:** the design lab (`src/new/dev/episodes-lab`, 404 outside development); `DisputeSheet`'s `who` and `missing`, which nothing passes since the fix took them over. [XS]
+- **Home opened again within a minute isn't asked for again** (its reads' own minute, as it is live): a show's pages are, however lately they were kept (kept-reads.tsx `putBack`). [XS · speed]
+
+**667. Fixing a result: what the long checks found and left** (2026-12-22; release 3; scripts/dev-test/fix-rounds.js, check-result-fixes.js). What they found that was wrong for a person is fixed; these stand:
+- **What an admin decides on the desk still holds an older episode's other results back** (one result decided, or Accept all: community-results.ts `decidedOn`): on an episode filled in by one late look it counts as the
+  episode having had its results, so the next answer or flag there sends every other result out for a second look, as a fix did (The Traitors 3). Live now; a fix never does it any more. [S · needs a decision: should it count?]
+- **An episode with only who went home in stays early, however many moments people add to it** (season-decisions.ts `momentsFixed`): it's final once its full results are in, or from the desk. A couch that types a whole
+  episode in on the Episodes tab has no way to say that's all of it. [S · design]
+- **A waiver week that ran while a wrong fix was in** isn't run again when the fix is undone: whoever got whom by it keeps them. [M · needs the user: run it again, or say so]
+- **The desk's own Undo of one result, or of several at a time** (desk-facts.ts `restoreFact`, `restoreFacts`), puts back what it found without looking for a later change, as a fix's did (results-check.ts `restoreFix`,
+  fix-write.ts `heldOn`). Site admins only. [S]
+- **The desk takes only the format's moments** (Check the results, a result's own page: `choices.events`), not the ones only the season's rulebook names (Survivor 51's lost votes), which the Episodes tab takes now
+  (rulebook-entry.js `storedNames`). [S]
+- **A rulebook read back from an older format** (The Traitors US, no couch's) lists three moments worked out from how someone left; picked in Add, they're refused in those words. Don't list them. [XS]
+- **What a change in one game would do, asked for as the change itself is sent,** can answer 500 (`league_rulings_pkey`, fix-here.ts): the change goes through, and nobody is shown it. [XS]
+
+**668. Tonight asks for the Episodes tab's reads on every visit** (2026-12-22; record/ahead.ts, release 3). About 1.1 s of the live server each time by PLAN-speed's formula, opened or not, once a minute at most. Only when the phone
+has none kept, or the season has moved since, would spare most of it: with the game pages' own reads ahead, which the speed lane does. [S · speed]
 
 **665. Seven old dev checks stop on earlier redesigns** (2026-12-22; docs/PLAN-episodes-tab.md, "The old dev checks", has the list and the counts). Their Episodes parts
 pass. What stops them: Castaways' old views and the Games card's Rules (check-new-show), the hub's old rail, watching line and couch rows (check-new-streaming,
@@ -4244,7 +4261,7 @@ lands.
 - **45. When to remove the classic app (the new design's step C).** Classic still ships: its pages, Settings › "Back to the
   classic design", and the classic league routes. One of them, `GET /api/leagues/{id}/state`, hands any member the whole league
   (every result and others' open side-bet guesses), whatever their mark. Waiting on step C: that route, rulebooks phase 9, the
-  wiki tables and What's New's popup. *Recommended: after Survivor 51's finale, in two deploys, never on a Wednesday. First count
+  wiki tables and What's New's popup. *Recommended: after Survivor 51's finale, in two deploys. First count
   the accounts still on classic.*
 - **177. S3: Survivor 51 off the built-in reader.** Points come from rulebook v3, but research still reads through the built-in
   Survivor reader (`BUILT_IN_READERS`). *Recommended: switch after the finale, proven on the shadow leagues and golden replays,
@@ -4269,8 +4286,8 @@ lands.
 - **107. The image server's key.** The nano-banana server starts with the literal text `${GEMINI_API_KEY}` (confirmed
   2026-11-19), and the Google account behind the key has an unpaid balance. *Settle the billing, then set GEMINI_API_KEY as a
   Windows user environment variable, so Claude Code expands it at launch.*
-- **183. Rotate the Neon password.** Unrotated since it was pasted into a chat on 2026-10-18. *Recommended: yes, any day but a
-  Wednesday, following HOSTING.md's steps (Neon, Vercel, the Actions secret, redeploy).*
+- **183. Rotate the Neon password.** Unrotated since it was pasted into a chat on 2026-10-18. *Recommended: yes, any day,
+  following HOSTING.md's steps (Neon, Vercel, the Actions secret, redeploy).*
 - **184. A Vercel daily cron as a backstop for the listings job.** There's no `vercel.json`, so TV listings move only when the
   bot's VM calls. *Recommended: yes (Hobby allows a daily cron; about 0.6 CU-hours a month), noted in HOSTING.md.*
 - **16. The bot's fallback on the PC.** Production asks the VM first, then bot-home (the PC), but the PC's bot isn't a startup

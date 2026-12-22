@@ -360,12 +360,13 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       await stands.first().waitFor();
       check(await byHand({ verb: "add", puts: [{ name: KRISTIN, type: "idolPlayed" }] }) === 200, "twice: put in again by a second fix, from somewhere else");
       await stands.first().locator("[data-overrule]").click();
-      await stands.first().locator("[data-later]").waitFor({ timeout: 15000 });
+      // Newest first: the later one is above it, once the list has read it.
+      await stands.nth(1).locator("[data-later]").waitFor({ timeout: 15000 });
       const said = await alex.locator("[data-toast]").innerText();
       check(/changed again since: undo the later change first/.test(said), "twice: the first's Put it back is refused in plain words", said);
-      check(await stands.count() === 2 && await stands.nth(0).locator("[data-overrule]").count() === 0 && await stands.nth(1).locator("[data-overrule]").count() === 1, "twice: and only the later one offers it now", await alex.locator("[data-changes]").innerText());
+      check(await stands.count() === 2 && await stands.nth(1).locator("[data-overrule]").count() === 0 && await stands.nth(0).locator("[data-overrule]").count() === 1, "twice: and only the later one offers it now", await alex.locator("[data-changes]").innerText());
       await shot(alex, "c-later");
-      await stands.nth(1).locator("[data-overrule]").click();
+      await stands.nth(0).locator("[data-overrule]").click();
       await gone(alex, "[data-changes]");
       await alex.locator("[data-foot-changes]").click();
       await stands.nth(0).locator("[data-overrule]").waitFor({ timeout: 15000 });
