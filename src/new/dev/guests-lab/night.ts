@@ -25,6 +25,8 @@ export interface Night {
   sides: Side[];
   people: Record<string, BoxPerson>;
   calls: NightCall[];
+  /** The best question there is the moment someone walks in on the 3rd quarter (call-prompt.ts bestCalls). */
+  drop: NightCall | null;
 }
 
 export interface Guest {
@@ -41,6 +43,8 @@ const NAMES = (
   "Quinn Rory Sage Tobi Ursa Vic Willa Xan Yusuf Zed Ayo Bram Cass Dov Elio Faye Gio Hope Ike Juno Kofi Lola Max Nell Ode Pia Rex Saba Tariq Ugo Vera " +
   "Wes Xiu Yael Zara Amit Bo Coco Drew Eve Flo"
 ).split(" ");
+/** Past the names there are, they come round again: a room can be 250. */
+const named = (i: number) => (i < NAMES.length ? NAMES[i] : `${NAMES[i % NAMES.length]}${1 + Math.floor(i / NAMES.length)}`);
 
 /** The same room every time: a small generator, seeded. */
 const seeded = (seed: number) => () => {
@@ -56,13 +60,19 @@ export function roomOf(n: number, asHost = false): Guest[] {
     { id: "g:sam", name: "Sam", you: asHost, side: 0 },
   ];
   if (asHost) all.reverse();
-  for (let i = 0; all.length < n; i++) all.push({ id: `g:${NAMES[i].toLowerCase()}`, name: NAMES[i], side: next() < 0.64 ? 1 : 0 });
+  for (let i = 0; all.length < n; i++) all.push({ id: `g:${named(i).toLowerCase()}`, name: named(i), side: next() < 0.64 ? 1 : 0 });
   return all.slice(0, n);
 }
 /** Everyone's animal and colour: fifty animals, so past fifty people one comes round again in another colour, never the same two. */
-const ORDER = ["g:you", "g:sam", ...NAMES.map((n) => `g:${n.toLowerCase()}`)];
+const ORDER = ["g:you", "g:sam", ...Array.from({ length: 300 }, (_, i) => `g:${named(i).toLowerCase()}`)];
 const KNOWN: Record<string, [animal: string, colour: number]> = { "g:conor": ["bear", 1], "g:riley": ["cat", 0], "g:casey": ["penguin", 3], "g:joanna": ["koala", 5] };
+/** Yours, as you've picked it at the door (front.tsx); an owl till then. */
+let mine: { animal: string; colour: string } | null = null;
+export const wear = (l: { animal: string; colour: string }) => void (mine = l);
+export const isBot = (id: string) => id.startsWith("bot:");
 export function lookOf(id: string): { animal: string; colour: string } {
+  if (isBot(id)) return { animal: "robot", colour: "#39435a" };
+  if (id === "g:you" && mine) return mine;
   if (KNOWN[id]) return { animal: KNOWN[id][0], colour: PALETTE[KNOWN[id][1]].hex };
   if (id === "g:you") return { animal: "owl", colour: PALETTE[4].hex };
   if (id === "g:sam") return { animal: "fox", colour: PALETTE[2].hex };
@@ -71,6 +81,12 @@ export function lookOf(id: string): { animal: string; colour: string } {
   return { animal: rest[(i * 7) % rest.length], colour: PALETTE[(i * 5 + Math.floor(i / rest.length)) % PALETTE.length].hex };
 }
 export const HOST = "g:sam";
+
+/** A room of strangers on tonight's game: each by their animal alone, you by "You"; and, while it's quiet, computer players. */
+export function strangersOf(n: number, bots = 0): Guest[] {
+  const people = roomOf(n).map((g) => ({ ...g, name: g.you ? g.name : lookOf(g.id).animal.replace("-", " ").replace(/^./, (x) => x.toUpperCase()) }));
+  return [...people, ...Array.from({ length: bots }, (_, i): Guest => ({ id: `bot:${i}`, name: ["Ada", "Max", "Ivy", "Rex", "Joy", "Gus"][i], side: i % 2 ? 1 : 0 }))];
+}
 
 /** Everyone's answers to the night's calls, as the app keeps them. A crowd leans to the likelier answer, and one in eight sits a call out. */
 export function answersOf(night: Night, room: Guest[]): PointCall[] {

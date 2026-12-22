@@ -141,6 +141,8 @@ function YourNight({ night, room, calls, me }: { night: Night; room: Guest[]; ca
 
 interface Channel {
   id: string;
+  /** This room, again: who's said they're in, and its letters. */
+  room?: { code: string; in: string[]; of: number };
   lines: string[];
   head: string;
   act: string;
@@ -152,7 +154,8 @@ interface Channel {
   time?: string;
 }
 /** What's on after tonight. The team's next game is ESPN's schedule; the shows' pictures are the hub lab's (local, never in the repo). */
-const CHANNELS: Channel[] = [
+const AGAIN: Channel = { id: "again", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "I’m in", line: "KQRM opens again on Friday", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }], room: { code: "KQRM", in: ["g:sam", "g:priya", "g:mo", "g:dee", "g:kit", "g:jo", "g:bea", "g:al"], of: 25 } };
+const ALONE: Channel[] = [
   { id: "rams", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "Start it", line: "Same as tonight, for your friends", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }] },
   { id: "survivor", lines: ["Survivor"], head: "Wednesdays at 8 PM", act: "Start it", line: "Who goes home, every week", poster: "/test-art/guests/survivor-poster.jpg", art: "/test-art/guests/survivor-back.jpg", cut: { src: "/test-art/hub-j/survivor.webp", far: "/test-art/hub-j/survivor-far.webp", x: 0.5, top: 0.124, behind: true } },
   { id: "deck", lines: ["Below Deck"], head: "Any season, at your own pace", act: "Start it", line: "Pick your people, week by week", poster: "/test-art/guests/below-deck-poster.jpg", art: "/test-art/guests/below-deck-back.jpg", cut: { src: "/test-art/hub-j/below-deck.webp", far: "/test-art/hub-j/below-deck-far.webp", x: 0.515, top: 0.158, behind: false } },
@@ -219,7 +222,9 @@ function Picture({ c, dir }: { c: Channel; dir: number }) {
 
 const Seat = () => <span aria-hidden className="size-11 flex-none rounded-full bg-[rgba(6,8,12,.45)] shadow-[inset_0_0_0_2px_rgba(255,255,255,.45)]" />;
 
-function Offer({ joined, start }: { joined: boolean; start: number }) {
+export function Offer({ joined, start, again = false, inAlready = false }: { joined: boolean; start: number; /** The host's room can open again: it leads. */ again?: boolean; inAlready?: boolean }) {
+  const CHANNELS = again ? [AGAIN, ...ALONE.slice(1)] : ALONE;
+  const [going, setGoing] = useState(inAlready);
   const [sel, setSel] = useState({ i: start, dir: 0, was: start });
   const c = CHANNELS[sel.i];
   const you = { id: "g:you", name: "Theo" };
@@ -231,7 +236,7 @@ function Offer({ joined, start }: { joined: boolean; start: number }) {
         <Picture key={c.id} c={c} dir={sel.dir} />
       </div>
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(6,8,12,.4),transparent_16%,transparent_34%,rgba(6,8,12,.55)_56%,rgba(6,8,12,.8)_74%,rgba(6,8,12,.7))]" />
-      <h2 className="gl-22 absolute left-4 top-9 font-bold leading-tight">{joined ? "It’s yours. Now fill it" : "Now with your own people"}</h2>
+      <h2 className="gl-22 absolute left-4 top-9 font-bold leading-tight">{c.room ? "Same again?" : joined ? "It’s yours. Now fill it" : "Now with your own people"}</h2>
       {!joined && (
         <button type="button" className="nd-press absolute right-4 top-6 flex h-11 items-center text-row font-bold underline underline-offset-4">
           Not now
@@ -246,17 +251,36 @@ function Offer({ joined, start }: { joined: boolean; start: number }) {
         )}
         <b className="gl-20 block font-bold">{c.head}</b>
         <span className="mt-3 flex items-center gap-2.5">
-          <Round id={you.id} name={you.name} you />
-          {[0, 1, 2].map((i) => (
-            <Seat key={i} />
-          ))}
-          <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">You and whoever you&nbsp;ask</span>
+          {c.room ? (
+            <>
+              <span className="flex">
+                {[...(going ? ["g:you"] : []), ...c.room.in].slice(0, 5).map((id, i) => (
+                  <span key={id} className={`${i ? "-ml-3" : "relative z-10"} ${id === "g:you" ? "gl-in" : ""}`}>
+                    <Round id={id} name="" you={id === "g:you"} />
+                  </span>
+                ))}
+              </span>
+              <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">{going ? `You and ${c.room.in.length} more are in` : `${c.room.in.length} of the ${c.room.of} are in`}</span>
+            </>
+          ) : (
+            <>
+              <Round id={you.id} name={you.name} you />
+              {[0, 1, 2].map((i) => (
+                <Seat key={i} />
+              ))}
+              <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">You and whoever you&nbsp;ask</span>
+            </>
+          )}
         </span>
       </div>
       <div className="mt-4 px-4">
-        <Bar title={joined ? "Text your friends" : c.act} line={joined ? "They open it and pick" : c.line} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data={joined ? "send" : "start"} />
+        {c.room && going ? (
+          <p data-in className="gl-in flex min-h-[66px] items-center border-t-[3px] border-white bg-white/[.14] px-4 text-body font-bold leading-snug">You&rsquo;re in. Open gameyourshow.com/{c.room.code} on Friday.</p>
+        ) : (
+        <Bar onClick={c.room ? () => setGoing(true) : undefined} title={joined ? "Text your friends" : c.act} line={joined ? "They open it and pick" : c.line} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data={joined ? "send" : c.room ? "again" : "start"} />
+        )}
       </div>
-      <h3 className="mb-2 mt-5 px-4 text-row font-bold text-white/90">{joined ? "Your shows" : "Or something else you watch"}</h3>
+      <h3 className="mb-2 mt-5 px-4 text-row font-bold text-white/90">{joined ? "Your shows" : c.room || again ? "Or start your own" : "Or something else you watch"}</h3>
       <div role="tablist" aria-label="What do you watch?" className="-mt-1.5 flex gap-2 overflow-x-auto px-4 pt-2.5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] [scrollbar-width:none]">
         {CHANNELS.map((x, i) => (
           <button key={x.id} type="button" role="tab" aria-selected={i === sel.i} aria-label={x.lines[0]} onClick={() => setSel((s) => (s.i === i ? s : { i, dir: i > s.i ? 1 : -1, was: s.i }))} className={`nd-press relative h-[92px] w-[65px] flex-none overflow-hidden rounded-[3px] transition-[opacity,transform] duration-200 ${i === sel.i ? "-translate-y-1.5 shadow-[0_-3px_0_#fff]" : "opacity-75"}`}>

@@ -9,7 +9,7 @@ import { Pet } from "./pet";
 import { Bar, Crowd, Fields, Fit, Whose, useFilm } from "./room";
 import type { Guest, Night } from "./night";
 
-export type Way = "name" | "bad" | "account" | "late" | "bare" | "lobby" | "said" | "count" | "full" | "slow";
+export type Way = "name" | "bad" | "account" | "late" | "bare" | "been" | "new" | "lobby" | "said" | "count" | "full" | "slow";
 
 /** How far in someone is, in the films: who's landed, who's said a side. */
 function useArrivals(all: Guest[], film: boolean, from: number, every: number) {
@@ -21,7 +21,7 @@ function useArrivals(all: Guest[], film: boolean, from: number, every: number) {
 export function Party({ night, room, way, host = false, film = false, named, code, under }: { night: Night; room: Guest[]; way: Way; /** From the host's chair. */ host?: boolean; film?: boolean; named: boolean; code: string; /** The game, under the fields: what they part on. */ under?: ReactNode }) {
   const { sides } = night;
   const [away, home] = sides;
-  const naming = way === "name" || way === "bad" || way === "account" || way === "late" || way === "slow" || way === "bare";
+  const naming = way === "name" || way === "bad" || way === "account" || way === "late" || way === "slow" || way === "bare" || way === "been" || way === "new";
   const you = room.find((g) => g.you)!;
   const others = useMemo(() => room.filter((g) => !g.you), [room]);
   // In the film of arriving, you join a few seconds in; the rest come around you.
@@ -103,7 +103,7 @@ export function Party({ night, room, way, host = false, film = false, named, cod
 function Name({ way, you, when, here, onJoin }: { way: Way; you: Guest; when: string; here: number; onJoin: () => void }) {
   const [pet, setPet] = useState(0);
   const pets = [null, "owl", "otter", "panda", "tiger"];
-  const start = way === "bad" ? "Sam the host" : way === "account" ? "Casey" : way === "late" ? "Kit" : "Theo";
+  const start = way === "bad" ? "Sam the host" : way === "account" ? "Casey" : way === "late" ? "Kit" : way === "new" ? "" : "Theo";
   const [name, setName] = useState(start);
   return (
     <form
@@ -133,7 +133,7 @@ function Name({ way, you, when, here, onJoin }: { way: Way; you: Guest; when: st
         </button>
         <label className={`flex min-w-0 flex-1 flex-col justify-center rounded-[3px] bg-[rgba(6,8,12,.62)] px-3.5 outline-1 -outline-offset-1 focus-within:outline-2 focus-within:outline-white ${way === "bad" ? "outline-live" : "outline-white/50"}`}>
           <span className="text-detail text-white/80">Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={15} autoComplete="given-name" enterKeyHint="go" className="gl-22 w-full bg-transparent font-bold text-white outline-none" />
+          <input value={name} placeholder="Quick Owl" onChange={(e) => setName(e.target.value)} maxLength={15} autoComplete="given-name" enterKeyHint="go" className="gl-22 w-full bg-transparent font-bold text-white outline-none placeholder:text-white/45" />
         </label>
       </div>
       {/* This line's place is there from the start: Join never moves under a thumb. */}
@@ -149,6 +149,10 @@ function Name({ way, you, when, here, onJoin }: { way: Way; you: Guest; when: st
           "You’re signed in. Change the name for tonight if you like."
         ) : way === "late" ? (
           "You start with as many points as last place has."
+        ) : way === "been" ? (
+          "The same owl as last time. Tap it for another."
+        ) : way === "new" ? (
+          "Type one, or go in as Quick Owl."
         ) : (
           "A nickname’s fine. It’s just for tonight."
         )}
@@ -162,10 +166,10 @@ function Name({ way, you, when, here, onJoin }: { way: Way; you: Guest; when: st
 }
 
 /** The warm-up: the two halves of the page are the two answers. Once you've said, how many are on each. */
-function Sides({ night, mine, counts, quiet, onPick }: { night: Night; mine: 0 | 1 | null; counts: number[] | null; quiet: boolean; onPick: (k: 0 | 1) => void }) {
+export function Sides({ night, mine, counts, quiet, onPick, ask = "Who wins? Just a warm-up" }: { ask?: string; night: Night; mine: 0 | 1 | null; counts: number[] | null; quiet: boolean; onPick: (k: 0 | 1) => void }) {
   return (
     <section aria-label="Who wins? Only a warm-up" className="flex-none">
-      <b className={`gl-20 mt-3 block text-center transition-opacity duration-200 ${quiet ? "opacity-0" : ""}`}>{mine == null ? "Who wins? Just a warm-up" : "Tonight’s questions work like that"}</b>
+      <b className={`gl-20 mt-3 block text-center transition-opacity duration-200 ${quiet ? "opacity-0" : ""}`}>{mine == null ? ask : "Tonight’s questions work like that"}</b>
       <div role="group" className="mt-2.5 flex">
         {night.sides.map((s, i) => {
           const on = mine === i;

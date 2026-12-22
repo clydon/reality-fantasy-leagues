@@ -107,7 +107,7 @@ export function Make({ who: first = "friends" }: { who?: "friends" | "anyone" })
           <ChoiceRow title="Who can talk" data="talk" label="Who can talk" options={[{ id: "all", title: "Everyone" }, { id: "account", title: "Signed in" }]} value={talk ?? (pub ? "account" : "all")} onPick={setTalk} attrs={(id) => ({ "data-talk": id })} />
           <ChoiceRow title="Watching" data="pace" label="Watching" options={[{ id: "own", title: "Any time" }, { id: "live", title: "Live, together" }]} value={pace ?? (pub ? "live" : "own")} onPick={setPace} attrs={(id) => ({ "data-pace": id })} />
         </Panel>
-        <p className="mt-3 text-body-small text-muted-foreground">{pub ? "25 people at most, and football only for now." : "25 people at most."}</p>
+        <p className="mt-3 text-body-small text-muted-foreground">{pub ? "Up to 250 people. Football only for now." : "Up to 250 people."}</p>
         <Btn tone="must" wide className="mt-4 !h-[56px]">
           Make it
         </Btn>

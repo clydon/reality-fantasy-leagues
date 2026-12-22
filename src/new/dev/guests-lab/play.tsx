@@ -4,7 +4,7 @@
 // chips, the chat's lines), with what a crowd changes: everyone's answer is where the seam stops, and the table is the top five and the
 // people round you. Local development only.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Lock, LockOpen, Send, X } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, Lock, LockOpen, Send, X } from "lucide-react";
 import { TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
 import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
 import { Pet } from "./pet";
@@ -26,7 +26,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -62,6 +62,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground">
             <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />
             {signal ? "Live" : "No signal"}
+            {code && <Code code={code} />}
           </small>
         </span>
       </header>
@@ -100,9 +101,54 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
           {phase !== "watch" && <Plate key={`${k}`}>{phase === "result" ? <Came night={night} k={k} room={room} call={call} /> : <Asked night={night} k={k} room={room} call={call} phase={phase} left={me?.bank ?? 200} />}</Plate>}
         </div>
         {note}
-        <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />
+        {strangers ? <Plays night={night} upTo={plays.length} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
       </div>
-      <Composer talk={talk} onTalk={onTalk} />
+      {strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
+    </div>
+  );
+}
+
+/** The four letters, always in sight; a tap covers them, for someone who's streaming their phone. */
+export function Code({ code, big = false }: { code: string; big?: boolean }) {
+  const [hid, setHid] = useState(false);
+  return (
+    <button type="button" data-code={hid ? "hidden" : code} onClick={() => setHid(!hid)} aria-label={hid ? "Show the code" : `Code ${code.split("").join(" ")}. Hide it`} className="relative flex items-center gap-1.5 text-foreground after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">
+      <b className={`type-num tracking-[.06em] ${big ? "gl-26" : "text-num-row"}`}>{hid ? "••••" : code}</b>
+      {hid ? <EyeOff className="size-4 text-muted-foreground" aria-hidden /> : <Eye className="size-4 text-muted-foreground" aria-hidden />}
+    </button>
+  );
+}
+
+/** What just happened in the game, newest last: what strangers have in place of the talk, and enough to play by with no TV on. */
+function Plays({ night, upTo }: { night: Night; upTo: number }) {
+  const list = night.plays.slice(0, upTo).filter((p) => p.text && !p.final).slice(-7);
+  return (
+    <ol className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden px-4 pb-3 pt-3 [mask-image:linear-gradient(transparent,#000_24px)]">
+      {list.map((p) => {
+        const side = night.sides.find((s) => s.id === p.team);
+        return (
+          <li key={p.id} className="grid grid-cols-[26px_1fr] gap-3">
+            {side ? <TeamMark abbr={side.abbr} color={side.color} size="xs" /> : <span />}
+            <span className="min-w-0 text-body-small leading-snug">
+              <b className="type-num mr-2 text-num-row text-muted-foreground">{p.clock}</b>
+              {(p.text ?? "").replace(/^\([^)]*\)\s*/, "").replace(/\s*[([][^)\]]*[)\]]/g, "").split(/(?<=[a-z0-9])\. /)[0].replace(/\.$/, "")}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Among strangers there's nothing to type: the three reactions, a thumb each. */
+function Reactions() {
+  return (
+    <div className="relative z-20 flex flex-none gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2" data-reactions>
+      {CHEERS.map((x) => (
+        <button key={x} type="button" aria-label={`React ${x}`} className="nd-press gl-26 grid h-12 flex-1 place-items-center rounded-[4px] bg-card">
+          {x}
+        </button>
+      ))}
     </div>
   );
 }

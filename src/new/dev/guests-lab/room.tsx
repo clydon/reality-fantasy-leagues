@@ -55,6 +55,7 @@ export function Fields({ sides, lit = null, parted = false }: { sides: Side[]; l
   );
 }
 
+const NOBODY: Piles = {};
 const GAP = 4;
 const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s + GAP)));
 const LABEL = 20;
@@ -102,7 +103,27 @@ function standing(people: Guest[], said: Set<string> | null, s: number, w: numbe
   return at;
 }
 
-export function Crowd({ people, all, said, named = false, cheer = false, className = "" }: { /** Who's here now. */ people: Guest[]; /** Everyone who'll come: sizes them once. */ all: Guest[]; said: Set<string> | null; /** Friends, by name; a public party's are only their animals. */ named?: boolean; cheer?: boolean; className?: string }) {
+/** Who's standing on whom, and how high each is: 0 on the ground. The whole toy is this one small map, so the answer everyone gets once a
+ *  second carries it, and whoever arrives late sees the piles as they stand. */
+export type Piles = Record<string, string>;
+export function heightOf(on: Piles, id: string): number {
+  let h = 0;
+  for (let at: string | undefined = on[id]; at && h < 40; at = on[at]) h++;
+  return h;
+}
+/** The top of the pile somebody's in: where you land when you tap any of them. */
+export function topOfPile(on: Piles, id: string): string {
+  let at = id;
+  for (let i = 0; i < 40; i++) {
+    const up = Object.keys(on).find((k) => on[k] === at);
+    if (!up) return at;
+    at = up;
+  }
+  return at;
+}
+export const tallest = (on: Piles) => (Object.keys(on).length ? Math.max(...Object.keys(on).map((id) => heightOf(on, id))) + 1 : 1);
+
+export function Crowd({ people, all, said, named = false, cheer = false, on = NOBODY, hops, onTap, className = "" }: { /** The toy: who's on whom. */ on?: Piles; /** How often each has hopped. */ hops?: Record<string, number>; onTap?: (id: string) => void; /** Who's here now. */ people: Guest[]; /** Everyone who'll come: sizes them once. */ all: Guest[]; said: Set<string> | null; /** Friends, by name; a public party's are only their animals. */ named?: boolean; cheer?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -120,16 +141,24 @@ export function Crowd({ people, all, said, named = false, cheer = false, classNa
     <div ref={box} data-crowd={people.length} className={`relative ${className}`} role="img" aria-label={`${people.length} here`}>
       {at &&
         people.map((g) => {
-          const p = at.get(g.id)!;
+          const high = heightOf(on, g.id);
+          let foot = g.id;
+          for (let i = 0; i < high; i++) foot = on[foot];
+          const base = at.get(foot) ?? at.get(g.id)!;
+          // A tall pile closes up before it leaves the ground it's on.
+          const most = heightOf(on, topOfPile(on, foot));
+          const p = high ? { x: base.x, y: base.y - high * Math.min(s * 0.86, base.y / most) } : base;
+          const alone = !high && !Object.values(on).includes(g.id);
           const chose = !!said?.has(g.id);
           return (
-            <span key={g.id} data-guest={g.id} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: g.you ? 5 : 1 }}>
+            <span key={g.id} data-guest={g.id} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: high ? 10 + high : g.you ? 5 : 1 }}>
+              {onTap && <button type="button" data-tap={g.id} aria-label={g.you ? "Hop" : "Stand on them"} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span className="gl-land block">
-                <span key={`${chose}`} className={`block ${cheer ? "gl-cheer" : chose ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
+                <span key={`${chose}:${high}:${hops?.[g.id] ?? 0}`} className={`block ${cheer ? "gl-cheer" : chose || high || hops?.[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
                   <span className={`block rounded-[3px] ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""}`}>
                     <Pet id={g.id} name={g.name} size={s} photo={named} />
                   </span>
-                  {named && <span className="mt-1 block truncate text-center text-detail font-semibold leading-[1.2]">{g.you ? "You" : g.name}</span>}
+                  {named && alone && <span className="mt-1 block truncate text-center text-detail font-semibold leading-[1.2]">{g.you ? "You" : g.name}</span>}
                 </span>
               </span>
             </span>

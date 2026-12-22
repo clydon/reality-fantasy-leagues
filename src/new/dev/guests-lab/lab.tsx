@@ -3,6 +3,7 @@
 // The guests round's lab (docs/design-round/guests-shape.md): the watch party's door from the link to the end, on a real game's plays and the
 // app's own calls and points, with a made-up room. Local development only; nothing here is kept or sent.
 //   /welcome/guests-lab?f=<frame>&n=4|12|25|61|100[&play=1][&k=<which call>]
+//   the door        front front-new front-code front-quiet root · tonight · mine mine-guest mine-changed mine-tools mine-hidden · now now-quiet now-landing · been new · again again-in reopens gone
 //   the party   name bad account slow late full lobby said count · ask mine closed result back talk talk-inside talk-sent table
 //   the host    make make-any host host-count host-play people ending line someone burst big
 //   a game's link   text card ask early turning behind picked picked-inside later taken solo · email mailed saved saved-solo watched right wrong season · for-one for-any
@@ -13,7 +14,9 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { Sheet } from "../../ui/sheet";
-import { End, Podium } from "./end";
+import { Landing } from "../../welcome/landing";
+import { End, Offer, Podium } from "./end";
+import { Front, Gone, Mine, Now, Reopens } from "./front";
 import { Party, type Way } from "./party";
 import { AskPage, Card, Email, HowItWent, Invite, Mailed, Saved, Text, Watched, type Ask } from "./ask";
 import { Back, Beside, HasItsPeople, LetIn, Seat, Waiting } from "./draft";
@@ -56,7 +59,7 @@ export function GuestsLab() {
   );
 }
 
-const WAYS: Record<string, Way> = { name: "name", bad: "bad", account: "account", slow: "slow", late: "late", bare: "bare", full: "full", lobby: "lobby", said: "said", count: "count" };
+const WAYS: Record<string, Way> = { name: "name", bad: "bad", account: "account", slow: "slow", late: "late", bare: "bare", been: "been", new: "new", full: "full", lobby: "lobby", said: "said", count: "count" };
 
 const ASKS = ["ask", "early", "turning", "behind", "picked", "later", "taken"];
 /** The season's end for six: who won it, and where she came. */
@@ -94,6 +97,31 @@ function linkPage(f: string, film: boolean) {
   }
 }
 
+/** From the address to playing (front.tsx). */
+function doorPage(f: string, film: boolean, night: Night, room: Guest[], here?: number) {
+  const front = (more: Partial<Parameters<typeof Front>[0]> = {}) => <Front night={night} room={room} film={film} {...more} />;
+  switch (f) {
+    case "front": return front();
+    case "front-new": return front({ known: false });
+    case "front-code": return front({ typed: "KQRM" });
+    case "front-quiet": return front({ quiet: true });
+    case "root": return <>{front({ root: true })}<div data-root><Landing signedIn={false} /></div></>;
+    case "tonight": return front({ at: "tonight" });
+    case "mine": return <Mine night={night} room={room} name="Theo" host film={film} n={here} />;
+    case "mine-guest": return <Mine night={night} room={room} name="Theo" film={film} n={here} />;
+    case "mine-changed": return <Mine night={night} room={room} name="Theo" n={here} changed />;
+    case "mine-tools": return <Mine night={night} room={room} name="Theo" host n={here} tools />;
+    case "now": return <Now night={night} n={38} film={film} />;
+    case "now-landing": return <Now night={night} n={38} still="landing" />;
+    case "now-quiet": return <Now night={night} n={3} bots={5} />;
+    case "again": return <Offer joined={false} start={0} again />;
+    case "again-in": return <Offer joined={false} start={0} again inAlready />;
+    case "reopens": return <Reopens />;
+    case "gone": return <Gone />;
+    default: return null;
+  }
+}
+
 function Frame({ night, room }: { night: Night; room: Guest[] }) {
   const q = useSearchParams();
   const f = q.get("f") ?? "lobby";
@@ -103,9 +131,11 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
   const named = room.length <= 12;
   const play = (phase: Phase, more: Partial<Parameters<typeof Play>[0]> = {}) => (
     <div className="relative h-[100svh]">
-      <Play night={night} room={room} calls={calls} k={k} phase={phase} {...more} />
+      <Play night={night} room={room} calls={calls} k={k} phase={phase} code={CODE} {...more} />
     </div>
   );
+  const door = doorPage(f, film, night, room, Number(q.get("here") ?? 0) || undefined);
+  if (door) return door;
   const link = linkPage(f, film);
   if (link) return link;
   if (WAYS[f]) return <Party night={night} room={room} way={WAYS[f]} film={film} named={named} code={CODE} under={<Play night={night} room={room} calls={calls} k={0} at={1} phase="watch" />} />;
