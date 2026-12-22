@@ -38,7 +38,7 @@ import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
-import { NightTable, Sizes } from "./midgame/parts";
+import { NightTable, Tray } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { WeekHere } from "./week-here";
 import { SquaresBoard } from "./squares";
@@ -712,9 +712,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const waitingCall = dueCalls.calls.find((g) => !g.you?.playing && g.call!.at <= hereT && hereT - g.call!.at < 3 * 60_000 && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") ?? null;
   const [right, decided] = [you?.right ?? 0, you?.of ?? 0];
   const ranked = night.filter((r) => r.place != null).length;
-  const place = byPoints && ranked > 1 && you?.place ? ordinalOf(you.place) : null;
+  // Never ahead of your bank: a win still on its way up to it would say so by the place.
+  const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
   /** Asked in the row, where there's no line for it: what's on it is in the Calls chip's place over it. */
-  const rowBet = mid.up?.row && mid.bet && mid.size ? <Sizes bet={mid.bet} left={mid.left} onSize={mid.size} over /> : null;
+  const rowBet = mid.up?.row && mid.bet && mid.size ? <Tray bet={mid.bet} left={mid.left} onSize={mid.size} placed={mid.up.phase === "mine"} over /> : null;
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);

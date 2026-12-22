@@ -43,8 +43,8 @@ const GONE_MS = 440;
 const NEWS_MS = 90_000;
 /** A play's drawn on the field before a call says what it did: this long after it, and never while the score's held for the ball. */
 const DRAWN_MS = 5_000;
-/** A win's number has gone up to your bank this long after the graphic says it (midgame.tsx Won), and only then does the bank have it. */
-const LAND_MS = 1_300;
+/** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
+const LAND_MS = 3_000;
 /** Under this much chat (a small phone, the split drawn down) the plate would be most of it: your games' row asks instead. */
 const SHORT_PX = 280;
 
@@ -268,6 +268,7 @@ export function useMidgame(o: {
   const [landing, setLanding] = useState(0);
   const lands = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(lands.current), []);
+  const land = useCallback(() => setLanding(0), [setLanding]);
   const bank = ledger.bank - landing - untold.reduce((n, x) => n + netOf(x.bet), 0);
   const raise = (x: Omit<Up, "leaving" | "stays" | "row" | "bet"> & { row?: boolean; stays?: boolean }) => {
     window.clearTimeout(gone.current);
@@ -473,6 +474,7 @@ export function useMidgame(o: {
     ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown, !!bet) ?? (up.item?.play && !bet && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
     standing: shown?.s ?? NONE,
     paid: shown?.bet ?? null,
+    land,
     list: stands,
     watched,
     /** The break's one you haven't answered, once it's gone from the plate. */

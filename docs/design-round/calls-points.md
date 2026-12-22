@@ -82,30 +82,51 @@ ahead does well on a couch of three (39 to 43%). Both are true of any fair bet.
 
 ## The screens
 
-- **The ask:** "48% · wins 22" on each answer, the number that changes in the ink. Under them the one control, 10 20 40 with the middle one
-  chosen, then "on it" and who's in or what's left. It adds 44 px to the graphic: nowhere on it could the size show before the tap without a
-  line.
-- **On a phone 667 high** the ask stays one row, and the sizes take the Calls chip's place over it while it asks. The mark goes, to fit
-  what each wins.
-- **Everyone's answers:** faces with their number, no names to cut. Past two on one answer, a number leads the faces that share it.
-- **The Calls chip is your bank,** with your place once anyone else has bet. Its row is the first three ("Casey 363 · You 338 · Sam 216"),
-  its card the whole table: five, and "All 12" past six.
-- **A win's number goes up into the bank once,** and the chip has it as it lands. A miss is a grey number, never red.
+- **The ask:** "48% · wins 22" on each answer, the number that changes in the ink. Under them the one control, three chips (below). It adds
+  44 px to the graphic: nowhere on it could the size show before the tap without a line. On a narrow phone the odds go under the answer.
+- **On a phone 667 high** the ask stays one row, and the chips take the Calls chip's place over it while it asks, "Bet, you have 238" over
+  them. The mark goes, to fit what each wins.
+- **Everyone's answers:** each person's chip with their face on it, yours first. Past two on one answer, a pile for each size with the faces
+  beside it; whoever's out of points is a face with no chip. No names to cut.
+- **The Calls chip is your bank,** a small blank chip beside the number until there's a call to watch (then its face has the place: both
+  don't fit), with your place once anyone else has bet. Its row is the first three ("Casey 363 · You 338 · Sam 216"), its card the whole
+  table: five, and "All 12" past six.
+- **A win:** your chip's back with a pile behind it, and they go up into the bank together, which turns over as they land; your place waits
+  for that too. **A miss:** the chip goes grey and slips away beside "−20", never red.
 - **At the final** the graphic brings the table: "Casey had the most tonight", the first three with you always among them.
-- **A phone's first two calls** say what a miss costs, where who's in would be: "on it · gone if it's wrong".
+- **A phone's first two calls** say what a miss costs, where who's in would be: "Gone if it's wrong".
 - **Out of points:** "Out of points. Your call still counts." With everything on calls still open: "All your points are on calls. This still
   counts."
+
+## Chips
+
+The user, seeing the first story (2026-12-22): "Thoughts a cute little poker chips?" What was weak was "[10][20][40] on it, of 238", which
+takes a second read. A chip on an answer says whose, how much and on what at once.
+
+- **Three kinds, 10 blue, 20 purple, 40 orange,** the number on each: cool to warm as you're surer. Not the action's yellow, the live red or
+  the win green. The one picked is bigger and ringed in the ink (white is yours); the others are smaller and a touch quieter.
+- **A tap slides it onto the answer,** leaving its place in the tray empty. Another size takes its place and the first goes home; the other
+  answer, and it goes across. 280 to 350 ms, a little turn and a small settle, a copy over the top so nothing waits: the answer, "wins 22"
+  and what's read aloud are there at once, and the next tap ends whatever's still moving. With less motion asked for it's simply there.
+- **The words that are left:** "Gone if it's wrong" the first two times, who's in ("Casey's in"), "30 left to bet" when 40 isn't there to
+  pick, "You can still change it" for the three seconds it's true. Read aloud: "Bet 20 of 238", then "Bet 10", "Bet 20", "Bet 40".
+- **Each is 44 px to a thumb,** 40 by 48 over the short phone's row.
+
+**The other way tried:** one chip is 10, so a bet is a stack of one, two or four. On the real screen one and two look alike at 26 px, you
+count to know the bet, and four of them fill the answer from top to bottom. The number on a chip reads at 24 px beside eleven others.
+
+The chip is a component of its own (`src/new/ui/chip.tsx`), for anything with points on it later (BACKLOG 643).
 
 **What the critique changed** (Impeccable, once, on the real renders: someone who's never placed a bet, and someone who loves the numbers
 with a designer's eye):
 
 | Found | Now |
 |---|---|
-| Nothing said a wrong answer costs points | "gone if it's wrong" on a phone's first two |
-| Once tapped, what it would win was gone, though the size could still change | "wins 22 · or tap the other", moving with the size |
+| Nothing said a wrong answer costs points | "Gone if it's wrong" on a phone's first two |
+| Once tapped, what it would win was gone, though the size could still change | "wins 22" beside your chip, moving with the size |
 | "They got to 33 together" over a bar that says 36 | "They got to 36 together, past 33" |
 | "Calls 1st" while everyone had 200 | No place while everyone's level |
-| The short phone's row never said what you'd put on it, and lost your bank | "20 · wins 22" under your answer; "On it, of 200" over the sizes |
+| The short phone's row never said what you'd put on it, and lost your bank | Your chip and "wins 22" under your answer; "Bet, you have 200" over the chips |
 | A game's chip stayed lit over a row that was asking | Calls is the lit one while its row asks |
 | "had the most tonight" left you to subtract | "Casey had the most, by 25" |
 | A dash for someone playing without points looked like missing data | "no points" |
@@ -127,7 +148,9 @@ About a session, and the couch's own calls are the ones where who's right matter
 | The rules: what a bet wins, the sizes, a bank, the table | `src/lib/sports/call-points.ts`, tests/call-points.test.js |
 | What's on an answer | `midgame_call_answers.bet`, migration 0495 (adds one nullable column; safe twice; the code before it never reads it) |
 | Held to what they have, under the answer's lock | `src/lib/server/sports/midgame.ts` `leftOf` |
-| The sizes, the table, the win | `src/new/sports/midgame/parts.tsx`, `midgame.tsx`; the switches, `switches.ts` |
+| The chip, and how it moves | `src/new/ui/chip.tsx`; `bet-land`, `bet-more`, `bet-slip` in globals.css |
+| The tray, everyone's chips, the table, the win | `src/new/sports/midgame/parts.tsx`, `midgame.tsx`; the switches, `switches.ts` |
+| The chips filmed, with a thumb | `story-midgame.js --only=film` (`scripts/dev-test/film.js`); light, 320 and less motion, `--only=looks` |
 | The economy | `scripts/dev-test/call-points-economy.js` |
 | Each kind of screen, for a review | `scripts/dev-test/story-midgame.js` (`--only=ask,right,tally,out,short,...`) |
 | Walked as people | `scripts/dev-test/check-midgame-people.js --only=points,twelve,rules` |
@@ -141,6 +164,16 @@ About a session, and the couch's own calls are the ones where who's right matter
 | `--only=twelve`: the ask, everyone's answers, the end and the table of twelve at 844 and 667 | passes, no name cut |
 | `--only=rules`, through the route: 999 asked for, a half, a word, a changed answer, two phones at once on one call and on two, behind with the result already in, made-up odds, a result kept wrong | passes |
 | `--only=both,behind,later,tonight,others,whole` and `check-call-prompts.js`: what release 2.1 checked | pass |
+
+**The chips' check.** The rules, the route and the ledger didn't change, so the whole-game walk above wasn't run again.
+
+| Check | Result |
+|---|---|
+| Filmed on Cowboys at Rams: put on, changed and moved across, a win, a miss | seen frame by frame |
+| 844 and 667 high, 320 wide, light's tokens, less motion (the chip's there at once, nothing moving) | looked at; at 320 "Yes" was cut to "Y." by its odds, fixed |
+| `check-midgame-people.js --only=twelve` | passes; the piles read at 24 px |
+| `check-call-prompts.js`, with the chips' own (three, 20 picked, 40 px each, read aloud, yours on the answer you tapped, 40 taking its place) | every check has passed, not all in one run: "answered there" and "it comes once he's done", which wait on a clock, each missed once on a PC short of memory, then passed on every run after (two and three) |
+| tests/call-points.test.js, tests/call-view.test.js | 21 tests, pass |
 
 **Not sure of:** real people. The walk plays fixed ways, so whether anyone stops betting once they're ahead by the half is Thursday's to show.
 A result a review changes is played by hand on a recording, never seen live. Everyone's points can be up to 25 seconds behind on a call you

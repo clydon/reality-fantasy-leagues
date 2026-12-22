@@ -581,7 +581,7 @@ async function twelve() {
         }
         await p.locator("[data-mid-answer]").first().click();
         await there(p, '[data-mid-phase="said"]', 9000);
-        await p.waitForTimeout(700);
+        await p.waitForTimeout(500);
         await shot(p, `twelve-${height}-said`);
         await db.query("DELETE FROM midgame_call_answers WHERE who = $1 AND call_id = (SELECT id FROM midgame_calls WHERE couch_id = $2 AND play = $3)", [four[0], w.couchId, x.id]);
         await watch(b, w, { mode: "synced", at: w.last - 5000, wall: Date.now(), running: true });

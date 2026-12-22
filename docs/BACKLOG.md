@@ -93,6 +93,10 @@ built on midgame-v1 for everyone on a couch: the graphic that slides out from un
 game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the numbers). Left:
 - **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
   dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
+- **The chip on the other bets:** `src/new/ui/chip.tsx` is the sign for "points on it", and knows nothing of the calls. The betting pool and
+  its bonus bets could wear it: what's on an answer (show/answer-controls.tsx, the bet's own control), everyone's bets at the reveal
+  (reveal-slides.tsx, your-answers.tsx), its bank (game-page-parts.tsx). Any amount goes on a bet there, so the colours need their own rule
+  (its three kinds are half, a tap's and double), and four digits don't fit the disc. Not changed on purpose. [M · design first]
 - **Points on a call a person makes:** calls-points.md says what it would take (its odds kept, a bet beside each answer from the four places
   one's given, what's left read there). [M]
 - **An invitation to make a call** ("Ask Casey and Sam?"), drawn in the round and not built. [S]

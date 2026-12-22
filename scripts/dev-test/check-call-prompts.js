@@ -156,9 +156,17 @@ async function main() {
       ok(odds.length === 2 && odds[0] + odds[1] === 100, "each answer says how likely it is", odds.join(" and "));
       ok(await p.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 48 && [...e.querySelectorAll("b")].every((b) => b.scrollWidth <= b.clientWidth))), "two answers, 48 px and whole");
       const [first, second] = [p.locator(`${PLATE} [data-mid-answer]`).first(), p.locator(`${PLATE} [data-mid-answer]`).nth(1)];
+      const tray = p.locator(`${PLATE} [data-mid-stake]`);
+      ok((await tray.getAttribute("aria-label").catch(() => "")) === "Bet 20 of 200" && (await tray.locator("[data-mid-size]").evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label")}${e.getAttribute("aria-pressed") === "true" ? " picked" : ""}${e.getBoundingClientRect().width >= 40 && e.getBoundingClientRect().height >= 40 ? "" : " small"}`).join(", "))) === "Bet 10, Bet 20 picked, Bet 40", "three chips, 20 picked, each 40 px to a thumb and said aloud");
       await first.click();
       await p.waitForTimeout(500);
-      ok(/wins \d+ · or tap the other/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
+      const chipOn = (a) => a.locator("[data-chip-on]").getAttribute("data-chip-on", { timeout: 1500 }).catch(() => null);
+      ok((await chipOn(first)) === "20" && (await p.locator("[data-chip-on]").count()) === 1, "his 20 is on the answer he tapped");
+      await tray.locator('[data-mid-size="40"]').click();
+      ok((await chipOn(first)) === "40", "...40 takes its place");
+      await tray.locator('[data-mid-size="20"]').click();
+      await p.waitForTimeout(450);
+      ok(/20\s*wins \d+/.test(await words(p)) && /You can still change it/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
       await shot(p, "2-mine");
       ok((await rows()).length === 0, "...nothing's sent yet");
       await second.click();
@@ -229,7 +237,7 @@ async function main() {
       await p.waitForTimeout(500);
       await shot(p, "8b-row-asks");
       await p.locator("[data-mid-row] [data-mid-answer]").first().click();
-      await p.waitForTimeout(6500);
+      for (let n = 0; n < 24 && (await rows()).length < 2; n++) await p.waitForTimeout(500);
       ok((await rows()).length === 2, "...and it's answered there");
       const half = plan.find((y) => y.kind === "half") ?? plan.find((y) => y.at > next.at + 5 * 60_000);
       await upTo(half, p);
