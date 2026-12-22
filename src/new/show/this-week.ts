@@ -198,11 +198,13 @@ function endedOf(g: GameView, c: WeekContext, w: WeekCard): WeekCard["ended"] {
   const champ = g.table.find((r) => r.record?.champion) ?? null;
   const won = champ ? [champ] : g.table.filter((r) => r.place === 1);
   if (!won.length || won.length === g.table.length) return null;
-  const value = (r: TableRow) => (g.matchups && r.record ? recordWords(r.record, g.categories?.by === "categories") : c.total ? c.total(r) : null);
+  // A title's: no record beside it (3–1 stood under a winner whose squares say four wins: a record stops where the playoffs start).
+  const title = !!champ && !!g.matchups?.playoffs;
+  const value = (r: TableRow) => (title ? null : g.matchups && r.record ? recordWords(r.record, g.categories?.by === "categories") : c.total ? c.total(r) : null);
   const sorted = [...won].sort((a, b) => Number(b.you) - Number(a.you));
   return {
     winners: sorted.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.you ? "You" : first(r.name) })),
-    title: !!champ && !!g.matchups?.playoffs,
+    title,
     value: value(won[0]),
     you: won.some((r) => r.you) ? null : { userId: me.userId ?? null, playerId: me.playerId, place: me.rank.startsWith("T") ? `Tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place), value: value(me) },
   };

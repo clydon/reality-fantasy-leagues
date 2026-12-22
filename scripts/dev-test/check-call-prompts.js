@@ -300,9 +300,11 @@ async function main() {
       const api = (await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&at=${x.at + 10_000}`)).body;
       ok(api.calls?.length === 1 && api.calls[0].answers === null && api.calls[0].came === null, "...nor does the server say, nor how it came out", JSON.stringify(api.calls?.[0]?.who?.map((y) => y.name)));
       await p.locator(`${PLATE} [data-mid-answer]`).first().click();
-      await p.waitForTimeout(3200);
+      // Once the server has his (a busy machine took over 3 s: lane 6 part 65), while the plate's still up.
+      let both = "";
+      for (const until = Date.now() + 7000; Date.now() < until && !/riley/i.test(both); await p.waitForTimeout(250)) both = await words(p);
       await shot(p, "21-both");
-      ok(/riley/i.test(await words(p)), "his in, hers shows", await words(p));
+      ok(/riley/i.test(both), "his in, hers shows", both);
       await goes(p, PLATE, 8000);
       ok((await rows()).length === 1 && Object.keys((await rows())[0].said).length === 2, "one call, two people's answers, no computer players");
       await p.waitForTimeout(1500);

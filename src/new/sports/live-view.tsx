@@ -40,6 +40,7 @@ import { countOf } from "@/lib/sports/call-view";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
 import { rowsShown } from "@/lib/game/people-named";
+import { SkipDots } from "../ui/parts";
 import { midAnswers, nightOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { WeekHere } from "./week-here";
 import { slateQuestion } from "./slate";
@@ -1774,7 +1775,8 @@ function YourGames({ onIt, calls: yourCalls, night, focus, league, event, sides,
             )}
             <ol className={`mt-2.5 ${hold ? "hidden" : ""}`}>
               {near.map((r, i) => (
-                <li key={r.playerId} data-after-skip={(i > 0 && table[table.indexOf(r) - 1] !== near[i - 1]) || undefined} className={`flex items-center data-[after-skip]:mt-1.5 data-[after-skip]:border-t data-[after-skip]:border-border data-[after-skip]:pt-2 gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
+                <li key={r.playerId} data-after-skip={(i > 0 && table[table.indexOf(r) - 1] !== near[i - 1]) || undefined} className={`flex items-center relative data-[after-skip]:mt-3 gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
+                  {i > 0 && table[table.indexOf(r) - 1] !== near[i - 1] && <SkipDots className="-top-[11px] left-[45px]" />}
                   <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
                   <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                   <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>

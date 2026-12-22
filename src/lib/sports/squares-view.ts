@@ -194,6 +194,8 @@ export function squaresLead(o: {
   if (o.now) return { lead: `On ${whose(o.now.seat)} · ${digits(o.now.score)}`, when: next ? `Live · ${next}` : "Live" };
   if (mineWon.length) {
     const pts = mineWon.reduce((t, p) => t + p.points, 0);
+    // Over, whoever won the most leads, as every game's end does; the pays under it say which were yours (lane 6 part 65).
+    if (o.over && o.leader && o.leader.points > pts) return { lead: `${o.leader.name} won with ${plural(o.leader.points, "point")} · you had ${pts}`, when: o.finalLine };
     const lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }

@@ -928,6 +928,8 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   // Over: what you won, or who did.
   const done = { ...v, pays: [pay(1, "paid", "p2"), pay("half", "paid", "p1"), pay(3, "empty", null), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
+  // Somebody won more: they lead, and yours beside it (lane 6 part 65).
+  assert.equal(squaresLead({ ...base, v: done, over: true, leader: { name: "Sam", points: 3 }, finalLine: "Final" }).lead, "Sam won with 3 points · you had 1");
   const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
   // Over with every pay on a square nobody took: nobody's won, never "yet" (the NBA live test's fix, 7bcc2bf8); still on, "yet".

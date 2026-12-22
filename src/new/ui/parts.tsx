@@ -147,6 +147,17 @@ export function Row(props: RowBase & ({ href: string; onClick?: never } | { href
   );
 }
 
+/** Where a folded list leaves people out (people-named.ts rowsShown): three dots down the faces, over the row after them. */
+export function SkipDots({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden data-skip className={`absolute flex flex-col gap-[3px] ${className}`}>
+      {[0, 1, 2].map((k) => (
+        <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />
+      ))}
+    </span>
+  );
+}
+
 export function Chip({ on, className = "", ...props }: ComponentProps<"button"> & { on?: boolean }) {
   return (
     <button

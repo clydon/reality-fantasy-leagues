@@ -17,7 +17,7 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
-import { Btn } from "../ui/parts";
+import { Btn, SkipDots } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { pickemRace, type Race } from "@/lib/sports/race";
 import { RaceChart } from "./race-chart";
@@ -489,13 +489,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
           <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${skips.has(r.id) ? "mt-3" : ""} ${r.you ? "chosen" : ""}`}>
-            {skips.has(r.id) && (
-              <span aria-hidden data-slate-skip className="absolute -top-[17px] left-[53px] flex flex-col gap-[3px]">
-                {[0, 1, 2].map((k) => (
-                  <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />
-                ))}
-              </span>
-            )}
+            {skips.has(r.id) && <SkipDots className="-top-[17px] left-[53px]" />}
             {lit === r.id && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[3px]" style={{ background: lookOf?.colour(r.id) }} />}
             <button
               type="button"
@@ -577,7 +571,8 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
       line = `You can still finish 1st · ${gamesWord(look.left)} to come.`;
       break;
     case "out":
-      line = `You can't finish 1st. Best you can do is ${place(look.best)}.`;
+      // With games enough left it read as a mistake (lane 6 part 65's cold read: two behind, five to come): why.
+      line = look.same ? `You can't catch 1st: too many of your picks are theirs too. Best you can do is ${place(look.best)}.` : `You can't finish 1st. Best you can do is ${place(look.best)}.`;
       break;
     case "leader":
       // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).

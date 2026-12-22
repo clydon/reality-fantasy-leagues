@@ -218,6 +218,8 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
             {down.short}
             <ArrowDown aria-label="down the side" className="size-3.5" />
           </span>
+          {/* What the pays' numbers are (a cold read took "7–0" for the score at the half). */}
+          <span className="ml-auto">Last digits of the score</span>
         </p>
       )}
       {/* The grid: the second side's digits across the top, the first side's down the left. */}

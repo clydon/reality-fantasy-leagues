@@ -47,7 +47,8 @@ export type Outlook =
   | { kind: "control"; games: number; share: boolean }
   | { kind: "need"; teams: { game: string; side: string }[] }
   | { kind: "can"; left: number }
-  | { kind: "out"; best: number }
+  /** `same`: games enough are left to catch 1st by number, but too many of your picks in them are theirs too. */
+  | { kind: "out"; best: number; same?: boolean }
   | { kind: "leader"; names: string[]; by: number; left: number }
   | { kind: "early"; left: number };
 
@@ -103,7 +104,7 @@ export function outlook(people: SlatePerson[], games: SlateGame[]): Outlook {
     }
   }
   if (wins === total) return { kind: "clinched" };
-  if (!wins) return { kind: "out", best };
+  if (!wins) return { kind: "out", best, ...(Math.max(0, ...others.map((p) => points.get(p.id) ?? 0)) - (points.get(me.id) ?? 0) <= open.length ? { same: true } : {}) };
   const picked = open.filter((g) => me.picks[g.id]).length;
   // Up to you: every way your open picks all come true, you finish 1st (enough, if not always needed).
   if (anyMine && allMineRightWin && picked > 0) return { kind: "control", games: picked, share: shareWhenRight };
