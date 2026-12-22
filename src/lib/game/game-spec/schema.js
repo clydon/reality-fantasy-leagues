@@ -597,7 +597,7 @@ const SETTLES_FOR = {
   side: ['final:winner', 'final:call'],
   // L4 part 2: a draw's winners, round by round.
   bracket: ['final:bracket'],
-  yesNo: ['moment:happened', 'phase:happened', ...PLAYERS_TAKES, 'couch:'],
+  yesNo: ['moment:happened', 'phase:happened', 'final:call', ...PLAYERS_TAKES, 'couch:'],
   // A number is a count, or an episode (which one a phase starts in, or a moment first happens in).
   number: [...NUMBERS, 'moment:first', 'couch:'],
   overUnder: [...NUMBERS, 'moment:first', ...PLAYERS_TAKES, 'couch:'],
@@ -2658,14 +2658,31 @@ function partProblems(s, ctx, add) {
   } else if (t.kind === 'reach') {
     if (!isInt(t.points, 1)) add('part.to.points', 'First to how many: 1 or more');
   } else if (t.kind !== 'end' && t.kind !== 'score') add('part.to.kind', "A part ends at the game's end, a period's, its drive's, the next score or a side reaching a number");
+  // The calls that come up during a game (window.ts PlayAsk): what the part waits for, and so its question's answers.
+  const w = p.asks;
+  if (w !== undefined) {
+    const id = (x) => typeof x === 'string' && x.length > 0;
+    if (!isObj(w) || !['scores', 'total', 'more', 'outscores'].includes(w.kind)) add('part.asks', 'A part waits for a side to score, a number to be reached, who has more of a stat, or which side outscores the other');
+    else if (w.kind === 'scores' && !((w.team === undefined || id(w.team)) && (w.least === undefined || isInt(w.least, 1)))) add('part.asks', 'A score names its side, and how many points at least');
+    else if (w.kind === 'total' && !(isInt(w.to, 1) && (w.of === undefined) === (w.stat === undefined) && (w.of === undefined || (id(w.of) && id(w.stat))))) add('part.asks', 'A number to reach is 1 or more, of a stat a player has, or of the points of the two sides together');
+    else if (w.kind === 'more' && !(id(w.stat) && Array.isArray(w.of) && w.of.length === 2 && w.of.every((x) => isObj(x) && id(x.id) && id(x.name)) && w.of[0].id !== w.of[1].id && w.of[0].name !== w.of[1].name)) add('part.asks', 'Who has more is between two players, each named their own way');
+  }
   // Step 5 (live calls): a call is settled by what its part says happened, so its part is a call's (a drive, the next score, a
-  // side reaching a number), and a call's part is only a call's. A drive's end is one of its four; the others are a side.
-  const callEnd = isObj(t) && (t.kind === 'unit' || t.kind === 'score' || t.kind === 'reach');
+  // side reaching a number, or whatever it waits for), and a call's part is only a call's. A drive's end is one of its four; the
+  // others are a side.
+  const callEnd = isObj(w) || (isObj(t) && (t.kind === 'unit' || t.kind === 'score' || t.kind === 'reach'));
   for (const q of Array.isArray(s.ask) ? s.ask : []) {
     if (!isObj(q) || !isObj(q.settle)) continue;
     const isCall = q.settle.by === 'final' && q.settle.take === 'call';
     if (isCall && !callEnd) add('part.to', "A call is settled by what its part says happened: a drive, the next score, or a side reaching a number");
     if (!isCall && callEnd) add('part.to', "A drive, the next score or a side reaching a number is a call's part: settle it by the call");
+    if (isCall && isObj(w)) {
+      const want = w.kind === 'more' ? 'choice' : w.kind === 'outscores' ? 'side' : 'yesNo';
+      if (q.answer !== want) add('answer', want === 'yesNo' ? 'Whether it happens is a yes or no' : want === 'side' ? 'Which side outscores the other is a side' : 'Who has more is one of the two');
+      else if (want === 'choice' && !(Array.isArray(q.options) && Array.isArray(w.of) && q.options.length === 2 && w.of.every((x) => isObj(x) && q.options.includes(x.name)))) add('options', 'Who has more is one of the two players it names');
+      continue;
+    }
+    if (isCall && q.answer === 'yesNo') add('answer', 'A yes or no call says what it waits for (part.asks)');
     if (isCall && callEnd && t.kind === 'unit' && !(q.answer === 'choice' && Array.isArray(q.options) && q.options.length === DRIVE_ENDS.length && q.options.every((o) => DRIVE_ENDS.includes(o)))) add('options', `A drive ends one of ${DRIVE_ENDS.length} ways: ${DRIVE_ENDS.join(', ')}`);
     if (isCall && callEnd && t.kind !== 'unit' && q.answer !== 'side') add('answer', 'Who scores next, or gets there first, is a side');
   }
@@ -2676,7 +2693,7 @@ function partProblems(s, ctx, add) {
   // Only what the plays carry live.
   const notLive = new Map((Array.isArray(ctx && ctx.stats) ? ctx.stats : []).filter((x) => isObj(x) && x.live === false).map((x) => [x.key, x.label || x.key]));
   if (!notLive.size) return;
-  const used = new Set();
+  const used = new Set(isObj(w) && typeof w.stat === 'string' ? [w.stat] : []);
   if (isObj(s.score) && isObj(s.score.points)) Object.keys(s.score.points).forEach((k) => used.add(k));
   for (const q of Array.isArray(s.ask) ? s.ask : []) if (isObj(q) && isObj(q.settle) && typeof q.settle.stat === 'string') used.add(q.settle.stat);
   const bad = [...used].filter((k) => notLive.has(k));

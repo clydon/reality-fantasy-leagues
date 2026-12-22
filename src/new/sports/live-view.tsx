@@ -34,9 +34,11 @@ import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { espn } from "@/lib/sports/direct";
 import { REDDIT_DELAY, redditDelay } from "@/lib/sports/reddit-delay";
-import { CallCard, CallTally, madeAnswers, tallyOf, useGameCalls } from "./call-card";
+import { CallCard, CallTally, useGameCalls } from "./call-card";
+import { countOf } from "@/lib/sports/call-view";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
-import { CallPromptPop, usePromptsFor, usePromptSwitch } from "./call-prompt";
+import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
+import { midAnswers, nightOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { WeekHere } from "./week-here";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
@@ -50,7 +52,7 @@ import { tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, recordWords, tallyWords } from "@/lib/sports/game-glance";
 import { glanceCats, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip } from "./categories";
-import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, momentShare, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { statWords } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
@@ -296,10 +298,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [all, setAll] = useState(true);
   // Plays · Stats (stats-panel-intent.md, section 6): Plays first every time the view opens; the one you pick kept for the visit.
   const [tab, setTab] = useState<"plays" | "stats">("plays");
-  // Calls that come up by themselves (call-prompt.tsx): a site admin's own screen only so far, and their switch.
-  const asksHere = usePromptsFor(league);
-  const [promptsOn, togglePrompts] = usePromptSwitch();
-  const prompts = asksHere && promptsOn;
   // BACKLOG 566: your pick's white rule on the Stats tab's team doors (your games' one pick on this game, as a side), and a call
   // waiting on you said on Plays while you're on Stats (the couch's calls, the same read Your games makes).
   const yourPick = (useMySportsGames().data?.games ?? []).find((g) => g.league === league && g.event === event)?.pick ?? null;
@@ -329,9 +327,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
   // pinned overview and its row, measured for the stops; the part a door opened.
   const read = useMatchupModel(league, event);
-  // Where calls come up by themselves, a call made on the game is one of the Calls, never a game's chip of its own ("Call · Chiefs'
-  // next drive", "Nothing scored yet"), nor its side a pick of who wins.
-  const model = useMemo(() => (asksHere ? { ...read, games: read.games.filter((g) => g.join.call === undefined) } : read), [asksHere, read]);
+  // A call made on the game is one of the Calls, never a game's chip of its own ("Call · Chiefs' next drive", "Nothing scored yet"), nor
+  // its side a pick of who wins.
+  const model = useMemo(() => ({ ...read, games: read.games.filter((g) => g.join.call === undefined) }), [read]);
   const [lensKept, setLens] = useLens(`${league}:${event}`);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
@@ -505,6 +503,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // the kept copy around your moment (whole minutes); live, the newest.
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
   const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
+  const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
+  // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -517,7 +518,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       </Layer>
     );
   }
-  const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   const seenPlays = game.plays.filter((p) => {
     const t = playMoment(p);
     return t == null ? m === Infinity : t <= m;
@@ -542,9 +542,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
     halftime: !!sit?.half,
   };
-  // Your calls here at your moment: the Calls row's chips and its door's card (YourGames) read the same answers.
-  const yourCalls = callAnswers(model, at);
-  const rowCalls = asksHere ? [...yourCalls, ...madeAnswers(dueCalls, sides, clock?.mode === "live" ? null : m)] : yourCalls;
+  // Your calls here at your moment, from before the game and during it: the Calls row's chips, its door's card (YourGames) and the
+  // recap's read the same answers, and the chip and "Calls tonight" the same count (call-view.ts countOf).
+  const yourCalls = [...callAnswers(model, at), ...midAnswers(mid.list, sides, league)];
+  const night = countOf([...yourNights(model, at), ...mid.list.map(nightOf)]);
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
   // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
@@ -704,14 +705,16 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // leads its row.
   const hereT = clock?.mode === "live" ? now : m;
   const waitingCall = dueCalls.calls.find((g) => !g.you?.playing && g.call!.at <= hereT && hereT - g.call!.at < 3 * 60_000 && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") ?? null;
-  const decided = rowCalls.filter((a) => a.state);
-  const right = decided.filter((a) => a.state === "right").length;
-  const hasCalls = rowCalls.length > 0 || !!waitingCall;
+  const { right, decided } = night;
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);
     return atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null);
   });
+  // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
+  // games, once there's a call to show (never the one still on its plate, so nothing moves under it).
+  const onPlate = mid.up && !mid.up.leaving ? mid.up.item?.key : null;
+  const hasCalls = yourCalls.some((a) => a.key !== onPlate) || !!waitingCall || (mid.on && mid.asks && !atEnd && yourGames.length > 0);
   const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
   const chosen = lensOf(lensKept, lensIds);
   const chosenGame = yourGames.find((g) => g.leagueId === chosen) ?? null;
@@ -750,13 +753,15 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     ) : lensIds.length > 0 ? (
       <YoursPanel
         rowRef={rowRef}
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} callsFill={asksHere} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} callsFill callsMark={mid.watched ? <MidChip w={mid.watched} sides={sides} league={league} /> : null} />}
         row={
-          sp.stop === "compact" ? null : chosen === "calls" ? (
+          sp.stop === "compact" ? null : midRowOn(mid, chosen === "calls") ? (
+            <MidRow mid={mid} sides={sides} league={league} callsOn={chosen === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />
+          ) : chosen === "calls" ? (
             <SportsYoursRow
               id="calls"
-              kicker={decided.length ? `Your calls · ${right} of ${decided.length} right` : "Your calls"}
-              answers={rowCalls}
+              kicker={decided ? `Your calls · ${right} of ${decided} right` : yourCalls.length ? "Your calls" : "Your calls · one comes up at a break"}
+              answers={yourCalls}
               league={league}
               waiting={waitingCall ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
               door="Open your calls"
@@ -978,8 +983,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           where={started ? here : null}
-          prompt={prompts && !atEnd && started && !sync ? <CallPromptPop league={league} event={event} game={game} plays={seenPlays} sides={sides} moment={m} couchId={couch?.id ?? null} model={model} /> : null}
-          prompts={asksHere ? { on: prompts, toggle: togglePrompts } : null}
+          mid={mid}
+          tally={night.rows}
+          onCalls={() => lookInto("plays", "calls")}
           above={
             pitch && (
               <button
@@ -1954,9 +1960,11 @@ function LiveChat(p: {
   /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
   where: string | null;
   above?: React.ReactNode;
-  /** A call that's come up by itself, over the top of the chat (call-prompt.tsx), and its switch in the filter; null where they don't. */
-  prompt?: React.ReactNode;
-  prompts?: { on: boolean; toggle: () => void } | null;
+  /** The calls that come up during the game: the one that's up, hung over the top of the chat (midgame/midgame.tsx), their switch in the
+   *  filter, the night's count, and a tap on it (your calls). */
+  mid: Midgame;
+  tally: { name: string; you: boolean; points: number }[];
+  onCalls: () => void;
   /** The game's sides, for a call's card (step 5). */
   sides: Side[];
   /** Its players' surnames, covered in Reddit's comments when you've chosen to hide names (useNameCover). */
@@ -1968,10 +1976,12 @@ function LiveChat(p: {
   const room = useLeagueRoom(p.league, p.couchId).data;
   // A thread pasted for the game (/api/reddit/pick): the same teams and start the threads are read by.
   const redditPick = useRedditPick({ league: p.league, teams: p.sides.map((x) => x.abbr ?? "").filter(Boolean), at: p.eventAt ?? "" });
-  // The calls on this game (step 5): each a card in the line; the night's tally from the ones you're in, once any has settled.
+  // The calls on this game (step 5): each a card in the line.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
   const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
   const callsIn = couchGames.filter((g) => callIds.has(g.leagueId) && g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId }));
+  // Read again as they play out: the strip, the count and the plate share these reads.
+  useGamesQuestions(callsIn, 20_000);
   // Which calls the strip holds (YourGames' rule: yours, or one made in the last 3 minutes at your moment): the chat's line asks you to
   // answer only those (round 20: a call closed long before still said Answer).
   const [nowT, setNowT] = useState(0);
@@ -1983,8 +1993,6 @@ function LiveChat(p: {
   }, []);
   const hereT = p.live || !Number.isFinite(p.moment) ? nowT : p.moment;
   const stripCalls = new Set(couchGames.filter((g) => g.call && callIds.has(g.leagueId) && g.call.at <= hereT && (g.you?.playing || hereT - g.call.at < 3 * 60_000)).map((g) => g.leagueId));
-  const callReads = useGamesQuestions(callsIn, 20_000);
-  const tally = tallyOf(callReads.map((r) => r.data?.questions[0] ?? null), p.live || !Number.isFinite(p.moment) ? null : p.moment);
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
   const cover = useNameCover(p.names);
@@ -1997,6 +2005,8 @@ function LiveChat(p: {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<"filter" | null>(null);
+  const { setPanel: panelUp } = p.mid;
+  useEffect(() => panelUp(panel != null), [panel, panelUp]);
   const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
   useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, delay: redditDelay, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
@@ -2061,7 +2071,7 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
-      <ChatPane chat={chat} split={null} paused={p.paused} over={p.prompt} attrs={{ "data-sport-chat": true }}>
+      <ChatPane chat={chat} split={null} paused={p.paused} over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
             {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
@@ -2102,10 +2112,11 @@ function LiveChat(p: {
       </ChatPane>
 
       {p.above}
-      <CallTally rows={tally} />
+      <CallTally rows={p.tally} />
 
       {panel === "filter" && (
         <ChatFilterPanel place="bar" onClose={() => setPanel(null)}>
+          {p.mid.here && <FilterSwitch data="prompts" label="Calls during the game" line={p.mid.asks ? "About 12 a game, only in breaks" : "Off for you · your couch's own still come"} on={p.mid.asks} onToggle={p.mid.toggle} />}
           {profile && (
             <FilterSwitch
               data="swearing"
@@ -2123,7 +2134,6 @@ function LiveChat(p: {
               }}
             />
           )}
-          {p.prompts && <FilterSwitch data="prompts" label="Calls during the game" line="A quick question now and then, at a break" on={p.prompts.on} onToggle={p.prompts.toggle} />}
           <FilterSwitch data="reddit" label="Reddit's game threads" line={subs.length ? "The couch's messages always show" : "None found yet · paste a link below"} on={!off} onToggle={toggleOff} />
           {!off && <RedditPaceRow live={p.live} />}
           {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}

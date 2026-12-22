@@ -3,7 +3,7 @@ import { RIVALRY_SPEC } from "@/lib/sports/rivalry";
 import { makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { CALL_SPEC } from "@/lib/sports/fan-call";
 import { OWN_CALLS_SPEC, seasonCallSpec } from "@/lib/sports/own-calls";
-import { isSuperAdminUser, type SessionUser } from "../auth-helpers";
+import { type SessionUser } from "../auth-helpers";
 import { after } from "next/server";
 import { HttpError, pool } from "../db";
 import { startFromSpec, TELL_HOLD_MS, type SpecStarted } from "../start-spec";
@@ -147,10 +147,11 @@ export async function startSport(
   // Make a game (docs/PLAN-make-a-game.md step 4): the spec from the maker's choice (make-game.ts makeSpec), never one the sheet
   // sends; one game, named and said as the sheet said it.
   const make = game === "make" && isObj(body.make) ? ({ ...body.make } as unknown as MakeAsk) : null;
-  // From a prompt that came up by itself (call-prompt.ts): a call whatever it asks, in the game's chat, nobody pushed. A site admin's
-  // only so far (the user, 2026-12-21: a first version for them alone); anyone else's is the made game it would be without it.
-  if (make?.prompt !== undefined && !(make.prompt === true && isSuperAdminUser(user))) delete make.prompt;
-  const call = make?.kind === "call" || make?.prompt === true;
+  // The calls the app asks by itself aren't games: midgame.ts keeps them.
+  if (make) delete make.prompt;
+  // How likely each answer was, for computer players to answer by: whole percents or not at all.
+  if (make?.odds !== undefined && !(isObj(make.odds) && Object.keys(make.odds).length <= 4 && Object.entries(make.odds).every(([k, n]) => k.length <= 40 && Number.isInteger(n) && (n as number) > 0 && (n as number) < 100))) delete make.odds;
+  const call = make?.kind === "call";
   if (game === "make" && !make) throw new HttpError(400, "make: what the game is");
   const made = make ? makeSpec(o.sport.league, make) : null;
   if (made && "why" in made) throw new HttpError(400, made.why);
@@ -252,9 +253,7 @@ export async function startSport(
         leagueId: started.leagueId,
         moment: at,
       }).catch((e) => console.error("[start] call's line:", (e as Error).message));
-      // The couch's people watching this game, who aren't in its watch along, hear it (the user's answer, BACKLOG 308); a prompt's
-      // call nobody chose to make tells nobody.
-      if (make.prompt) return;
+      // The couch's people watching this game, who aren't in its watch along, hear it (the user's answer, BACKLOG 308).
       await pushLiveCall({ couchId, league, event, leagueId: started.leagueId, seasonId, byUserId: user.id, byName: authorName(user as { name: string; username?: string | null }), text: said.sentence }).catch((e) =>
         console.error("[start] call's push:", (e as Error).message)
       );

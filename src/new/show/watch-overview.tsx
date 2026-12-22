@@ -126,7 +126,7 @@ const chipWidth = (name: string) => Math.max(72, Math.round(chipName(name).lengt
  * on you). Past what fits at 44 px a chip, the games scroll under a fade; Calls stays put. A change: the place rolls, "+1.5" rises,
  * a green rule along the chip's foot for 8 s.
  */
-export function GameChips({ games, calls, chosen, onChoose, fresh, waiting, callsFill = false }: { games: Game[]; calls: { right: number; decided: number } | null; chosen: string | null; onChoose: (id: string) => void; fresh: Record<string, ChipChange>; waiting: boolean; /** With no game beside it, the Calls chip is the row, never a small one at its far end. */ callsFill?: boolean }) {
+export function GameChips({ games, calls, chosen, onChoose, fresh, waiting, callsFill = false, callsMark = null }: { games: Game[]; calls: { right: number; decided: number } | null; chosen: string | null; onChoose: (id: string) => void; fresh: Record<string, ChipChange>; waiting: boolean; /** With no game beside it, the Calls chip is the row, never a small one at its far end. */ callsFill?: boolean; /** In place of the count while one of yours is on: who to watch (sports/midgame). */ callsMark?: React.ReactNode }) {
   const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : [])];
   // Changed chips you haven't chosen since (the quiet dot): a change lands, its chip keeps the dot until you choose it.
   // Kept as the chip changes do (useChipChanges): worked out in render when a change or the choice moves, never in an effect.
@@ -247,14 +247,14 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting, call
           className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : "w-14 flex-none border-l"} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
         >
           <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
-          {calls.decided ? (
+          {callsMark ?? (calls.decided ? (
             <b className="type-num flex items-center gap-0.5 text-num leading-none">
               <Check className="size-3 text-good" strokeWidth={3} aria-hidden />
               {calls.right}
             </b>
           ) : (
             <b aria-hidden className="h-5" />
-          )}
+          ))}
           {waiting && <i aria-hidden data-wa-waiting className="absolute right-1 top-1 size-[7px] rounded-full bg-chyron-line motion-safe:animate-[chat-in_.2s_ease-out_both] [--rise:0px]" />}
         </button>
       )}

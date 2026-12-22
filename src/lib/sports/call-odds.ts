@@ -1,10 +1,12 @@
 import type { Play } from "./sport";
 import FIT from "./call-odds.json";
 
-// How likely each answer to a call is (the user, 2026-12-21: "show projections or odds of one prediction vs the other"): how a side's
-// next drive ends, who wins the 2nd half, and a number over its line, in whole percent. NFL only: the rates are the 2025 season's own, every drive of its 285
-// games as the app settles them (window.ts windowCall) and each game's line, fitted by scripts/dev-test/call-odds.js (which writes
-// call-odds.json and checks them against games they never saw). Pure. No number where nothing's known to say it from.
+// How likely each answer to a call is (the user, 2026-12-21: "show projections or odds of one prediction vs the other"), from the plays up
+// to your moment, the game's line and the week's projections, so every phone at that play says the same. The NFL's own rates: 2025's
+// games as the app settles them (window.ts windowCall), fitted by scripts/dev-test/call-odds.js, which writes call-odds.json and holds it
+// against weeks it never saw. One model a kind of question, the better of the two that were tried on the same weeks
+// (docs/design-round/midgame-calls-odds.md): how a drive ends, whether it scores, a number getting to its target, who has more of it by
+// then, which side scores more in the 2nd half, who scores next, a side scoring again. Pure. Nothing where there's nothing to say it from.
 
 /** How a drive ends, in the order the fit has them (make-game.ts callOptions' answers). */
 export const ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
@@ -69,35 +71,72 @@ export function driveFeatures(plays: DrivePlay[], team: string, home: string, li
   return [1, theirs ? 1 : 0, z, z * z, !theirs && !kicked ? 1 : 0, w, short, late, up < 0 && up >= -8 ? late : 0, up < -8 ? late : 0, points];
 }
 
-/** The four ways a drive ends, as chances adding to 1 (ENDS' order; the last class is the fit's nothing). */
+/** How a drive ends, as chances adding to 1, in FIT.ends' order: a touchdown, a field goal made, a punt, a turnover, a try missed, and the
+ *  half running out on it. */
 export function driveChances(x: number[], fit: number[][] = FIT.drive): number[] {
-  const e = [...fit.map((w) => w.reduce((n, a, i) => n + a * x[i], 0)), 0];
+  const e = fit.map((w) => w.reduce((n, a, i) => n + a * x[i], 0));
   const top = Math.max(...e);
   const y = e.map((v) => Math.exp(v - top));
   const sum = y.reduce((n, v) => n + v, 0);
   return y.map((v) => v / sum);
 }
+/** Those as a call on its end has them (ENDS): a try is a field goal, made or not, and the half running out counts for nobody. */
+export function fourEnds(c: number[]): number[] {
+  const four = [c[0], c[1] + c[4], c[2], c[3]];
+  const sum = four.reduce((n, v) => n + v, 0);
+  return four.map((v) => v / sum);
+}
 
 /** How a side's next drive usually ends from here: whole percent by answer. */
 export function driveOdds(plays: DrivePlay[], team: string, home: string, line: GameLine): Record<string, number> | null {
   if (!plays.length) return null;
-  const pc = percents(driveChances(driveFeatures(plays, team, home, line)));
+  const pc = percents(fourEnds(driveChances(driveFeatures(plays, team, home, line))));
   return Object.fromEntries(ENDS.map((k, i) => [k, pc[i]]));
 }
 
-/** How likely a number is to go over a line the picker set (call-prompt.ts), whole percent. Its lines are set where a season's went over as
- *  often as not (23,000 asks: 50% of passing, rushing and receiving yards alike), so a player's is even; points come in 3s and 7s, so
- *  both teams' lean a little by the number itself (7 or more happens more than 8 or more). */
-export function lineOdds(stat: string, line: number, points: Record<string, number> = FIT.points): Record<string, number> {
-  const over = (stat === "score" ? points[String(Math.floor(line) + 1)] : null) ?? 50;
-  return { over, under: 100 - over };
+/** How likely a side's next drive is to score. */
+export function scoreChance(plays: DrivePlay[], team: string, home: string, line: GameLine): number {
+  const c = driveChances(driveFeatures(plays, team, home, line));
+  return c[0] + c[1];
 }
 
-/** Each side's chance to win the 2nd half, whole percent, from the line's margin (a tie counts for nobody, so the two add to 100).
- *  Null without a line. */
-export function halfOdds(away: string, home: string, line: GameLine, fit: { home: number; by: number } = FIT.half): Record<string, number> | null {
-  if (line.homeBy == null) return null;
-  const h = 1 / (1 + Math.exp(-(fit.home + fit.by * line.homeBy)));
-  const pc = percents([1 - h, h]);
-  return { [away]: pc[0], [home]: pc[1] };
+/** How the score stands for a side as a number of its players' is asked about: any 1st half, then trailing by 7 or more, close, or ahead by
+ *  7 or more (it stops throwing). Both teams' points: the 1st half, or after it. */
+export type Cell = "first" | "trail" | "close" | "ahead" | "after";
+type Reach = Record<string, number[]>;
+const reachOf = (stat: string, cell: Cell, fit: Reach) => fit[`${stat}:${cell}`] ?? null;
+
+/** A number getting `need` more, where `base` was expected of the time left: FIT.reach has what a season's came to over what was expected,
+ *  least to most, by the stat and the score. */
+export function reachChance(stat: string, cell: Cell, need: number, base: number, fit: Reach = FIT.reach): number {
+  const q = reachOf(stat, cell, fit);
+  if (!q || base <= 0) return 0.5;
+  const r = need / base;
+  const i = q.findIndex((x) => x >= r);
+  const at = i < 0 ? 1 : i === 0 ? 0 : (i - 1 + (r - q[i - 1]) / Math.max(1e-6, q[i] - q[i - 1])) / (q.length - 1);
+  return Math.min(0.97, Math.max(0.03, 1 - at));
 }
+
+/** One of two people ending with more of a stat than the other: what each has, and what was expected of each in the time left. Every way
+ *  the season's went for one against every way it went for the other, a tie left out (it counts for nobody). */
+export function moreChance(stat: string, a: { has: number; base: number; cell: Cell }, b: { has: number; base: number; cell: Cell }, fit: Reach = FIT.reach): number {
+  const ways = (x: typeof a) => {
+    const q = reachOf(stat, x.cell, fit);
+    return q ? q.slice(1).map((v, i) => x.has + x.base * ((v + q[i]) / 2)) : [x.has + x.base];
+  };
+  const [p, q] = [ways(a), ways(b)];
+  let [won, lost] = [0, 0];
+  for (const x of p) for (const y of q) if (Math.round(x) !== Math.round(y)) x > y ? won++ : lost++;
+  return won + lost ? Math.min(0.97, Math.max(0.03, won / (won + lost))) : 0.5;
+}
+
+const sig = (w: number[], x: number) => 1 / (1 + Math.exp(-(w[0] + w[1] * x)));
+/** A side a score behind scoring again with this long left (seconds). */
+export const againChance = (left: number) => sig(FIT.again, left);
+/** The side with the ball scoring next, by the yards its attack and the other's are projected. */
+export const nextChance = (off: number, def: number) => sig(FIT.next, (off - def) / 60);
+/** A touchdown in a half's last two minutes. */
+export const touchdownChance = () => FIT.touchdown;
+
+/** The home side scoring more in the 2nd half, from the line's margin; even without a line. */
+export const halfChance = (line: GameLine, fit: { home: number; by: number } = FIT.half) => (line.homeBy == null ? 0.5 : 1 / (1 + Math.exp(-(fit.home + fit.by * line.homeBy))));
