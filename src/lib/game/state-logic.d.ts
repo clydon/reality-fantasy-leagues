@@ -702,6 +702,8 @@ declare const StateLogic: {
     pointsFor(state: LeagueState, type: string, episode?: number): number;
     /** An episode's card (score.only 'card'): its moments and their worth then; null without a card, [] not chosen yet. */
     cardAt(state: LeagueState, episode: number): { id: string; worth: number }[] | null;
+    /** How a game scored by moments counts hits (score.hits), or null (by points). */
+    hits(state: LeagueState): "every" | "pick" | "objective" | null;
     /** One event's points: its type's, times its units (a count research reported). */
     eventPoints(state: LeagueState, ev: Pick<ScoringEvent, "type" | "units">, episode?: number): number;
     /** An episode's moments at the game's points, in order: what the scoring sequence reads (C2 part 1). */

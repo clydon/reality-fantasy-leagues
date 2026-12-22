@@ -397,7 +397,9 @@ const STEPS = {
   beats: {
     go: async (p, dir) => {
       await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
-      await settle(p, 2500);
+      // The reveal's answer is in once its top button is Skip (a cold server takes longer than a settle).
+      await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 }).catch(() => {});
+      await settle(p, 1500);
       let last = "";
       for (let k = 1; k <= Number(arg("beats", "14")); k++) {
         await p.waitForTimeout(1400);

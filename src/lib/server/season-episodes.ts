@@ -25,7 +25,7 @@ import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answe
 import { remember } from "./sports/held";
 import { revealAnswers } from "./answers";
 import { leagueBingo } from "./bingo";
-import { leagueCalls } from "./calls";
+import { episodeCalls, leagueCalls } from "./calls";
 
 // A season's episodes and its one reveal, for the new design's show space (docs/PLAN-new-design.md step 2):
 //   GET  /api/seasons/[id]/episodes   every episode as far as you've seen (who went home, what happened, the top
@@ -99,12 +99,35 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
     const called = Object.fromEntries(o.rows.filter((r) => r.playerId === h.playerId && r.episode === 0 && typeof r.answer === "string").map((r) => [r.question, r.answer as string]));
     // Lane 5 (C39): a game of questions' answers that episode, for its slide (never a draft's own questions: its slide is its team's).
     const answers = sheet && h.game.seasonId && !StateLogic.piecesOf(h.state).hasRoster && !StateLogic.piecesOf(h.state).hasActiveRoster ? await revealAnswers(h, h.game.seasonId, n).catch(() => undefined) : undefined;
-    return { was, now, nights, called, ...(answers?.length ? { answers } : {}) };
+    return { was, now, nights, called, ...(answers?.answers.length ? { answers: answers.answers } : {}), ...(answers?.news ? { news: answers.news } : {}), ...(answers?.note ? { note: answers.note } : {}) };
   } catch (e) {
     // The mark has moved already: the reveal goes on without the sheet's points rather than failing.
     console.error(`[season-episodes] reveal sheet ${h.game.leagueId}:`, e);
     return undefined;
   }
+}
+
+/** Your calls on an episode for its slide (lane 8 part 1: Weekly Calls showed a table and not one of your calls): what each asked, what you
+ *  said, right or not, who else said the same, and the night's news ("2 of 2 right"). Null when you made none. */
+async function callsSaid(user: SessionUser, seasonId: string, couchId: string | null, n: number, h: GameHere): Promise<Pick<RevealSheet, "answers" | "news"> | null> {
+  const d = await episodeCalls(user, seasonId, couchId, n);
+  const seats = new Set(h.state.players.map((p) => h.userOf(p.id)).filter(Boolean));
+  const answers = d.questions.flatMap((q) => {
+    const mine = d.mine[q.key];
+    if (!mine) return [];
+    const v = d.verdicts?.[q.key] ?? null;
+    const said = q.options.find((o) => o.key === mine);
+    const mark = v?.state === "known" ? (v.right.includes(mine) ? ("right" as const) : ("wrong" as const)) : v?.state === "off" ? ("off" as const) : ("open" as const);
+    const right = v?.state === "known" ? q.options.filter((o) => v.right.includes(o.key)).map((o) => o.label.split(" ")[0]) : [];
+    const was = q.kind === "yesno" ? (right[0] === "Yes" ? "It happened" : "It didn't happen") : right.length ? `It was ${right.length > 1 ? `${right.slice(0, -1).join(", ")} and ${right.at(-1)}` : right[0]}` : null;
+    const also = d.people.filter((p) => p.userId !== user.id && seats.has(p.userId) && p.calls[q.key] === mine).map((p) => ({ id: p.userId, name: p.name }));
+    const rule = mark === "wrong" ? was : mark === "off" ? (v as { why: string }).why : mark === "open" ? "Still to settle" : null;
+    return [{ ask: q.what ? `${q.what}?` : q.lead, said: q.kind === "yesno" ? (said?.label ?? mine) : (said?.label.split(" ")[0] ?? "Answered"), photo: said?.photo ?? null, mark, payoff: mark === "right" ? "+1" : "", amount: mark === "right" ? "+1" : null, ...(rule ? { rule } : {}), ...(also.length ? { also } : {}) }];
+  });
+  if (!answers.length) return null;
+  const known = answers.filter((a) => a.mark === "right" || a.mark === "wrong");
+  const right = known.filter((a) => a.mark === "right").length;
+  return { answers, ...(known.length ? { news: { head: known.length === d.questions.length ? `${right} of ${known.length} right` : `${right} right` } } : {}) };
 }
 
 /** What the episodes read takes of one of your games here: today's from the game read in full (todayItem), cards' from its card
@@ -534,12 +557,15 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     const p = StateLogic.piecesOf(h.state);
     const calls = p.hasCalls && !StateLogic.pickEmCallsOn(h.state);
     if (!p.hasBingo && !calls) return undefined;
+    // The game's own couch, as its page reads it (season-games.ts): the link's was often none, and with nobody to agree with your own
+    // ticks settled alone, so the slide said 28 lines and the page 21 (lane 8 part 1).
+    const couch = h.game.couchId ?? couchId;
     const at = (mark: number) => {
-      const o = { state: h.state, couchId, seasonId, playerId: h.playerId, userId: user.id, mark, userOf: h.userOf };
+      const o = { state: h.state, couchId: couch, seasonId, playerId: h.playerId, userId: user.id, mark, userOf: h.userOf };
       return (p.hasBingo ? leagueBingo(o) : leagueCalls(o)).catch(() => null);
     };
-    const [was, now] = await Promise.all([at(n - 1), at(n)]);
-    return now ? { was, now, nights: new Map() } : undefined;
+    const [was, now, said] = await Promise.all([at(n - 1), at(n), calls ? callsSaid(user, seasonId, couch, n, h).catch(() => null) : null]);
+    return now ? { was, now, nights: new Map(), ...(said ?? {}) } : undefined;
   };
   const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => revealIn(h.ref, h.state, h.playerId, n, h.userOf, (await revealSheet(h, n)) ?? (await outside(h)))))).filter((p) => !!p);
   if (!parts.length) throw new HttpError(400, "Nothing to reveal for that episode yet");

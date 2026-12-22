@@ -737,6 +737,15 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Lane 8, session 1, 2026-12-21: part 1, the reveal's game slide for every kind of game** (branch grid-8; BACKLOG 622; decisions.md
+  "Lane 8, part 1"; Intent l8-p1-slide-intent.md, PFD l8-p1-slide-pfd.md, Impeccable shape l8-p1-slide-shape.md; the check
+  l8-p1-critique.md 15/24, l8-p1-pfd-eval.md 45 before / 70 after, l8-p1-cold-read.md, and one batch; story
+  https://claude.ai/artifact/UU3RLWhRfzoBgdBDJuHTHv; the list 316 open to 283). reveal-slides.tsx: one row (NightRow) for every game,
+  the winners' slides in the game's unit (the page's end card reads them too). src/lib/game/slide-rows.ts: what a rule did, pure.
+  episode-view.ts plainNight, slidesOf (a game in stages takes its stage's team; an ended game has no slide). answers.ts revealAnswers
+  returns the rows, the news and the note. game-types-world.js `--rules` and `--through=`. Frames
+  .ui-atlas/stories/game-types/l8p1-before|after|batch/ and l8p1-batch-ep7/. Passing: tsc; eslint; the unit files 3,486 of 3,488 (2
+  skipped); scoring-shapes the same. No migration. Next: the watch along's door and row, then the game page.
   **Session 62, 2026-12-21: lane 7, part 12, out of it, and over** (BACKLOG 622; decisions.md "Lane 7, part 12"; Intent
   l7-p12-end-intent.md (intent:articulate), PFD l7-p12-end-pfd.md (solve), Impeccable shape l7-p12-end-shape.md; the check
   l7-p12-critique.md 26/36, l7-p12-pfd-eval.md 39 before / 72 after, l7-p12-cold-read.md, and one batch; story

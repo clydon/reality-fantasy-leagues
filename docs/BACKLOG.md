@@ -125,6 +125,18 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Lane 8, part 1 done (grid-8): the reveal's game slide for every kind of game** (decisions.md "Lane 8, part 1"; 316 open to 283; the
+  reveal's column closed). Left from it:
+  - A whole team's faces carry no points (One From Each pays +6 and nothing says why), and The Market shows no team: a market's people
+    and what each is worth tonight.
+  - Head to head: three people level on record are 1st, 2nd and 3rd and nothing says what split them.
+  - "Same lineup as Lineup League" shows faces only; whoever skipped ahead never saw the reasons (part 2's choice, kept).
+  - Season calls: who else said each of the final three; nobody's standing before the finale.
+  - The next cut is read against the episodes made so far, not the season's length (game-view.ts twistsOf's `last`), so a guillotine that
+    cuts every four never says its next cut until the episode before it: every view, the engine's reader.
+  - The Pool's bell row names only the first of two picks (push-events.ts; lane 7 told). The bell's ranking still says "Alexis, your 1st"
+    where the slide says "Your 1st went home" (sheetNightWords: lane 7 told).
+  - Motion, 200% text, a solo player and the slow filmstrip weren't shot.
 - **Part 12 done (session 62): out of it, and over** (decisions.md "Lane 7, part 12"; 347 open to 316). Nobody who can't score any more is
   asked for a move (src/lib/game/seat-done.js), and the bell's end line says who won, how and your finish, in Home's words, for every kind
   of game. Left from it:

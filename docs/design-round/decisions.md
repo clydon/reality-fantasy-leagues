@@ -4991,6 +4991,44 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 8, part 1: the reveal's game slide, every kind of game (grid-8; BACKLOG 622)
+
+Lane 8 has the reveal, the watch along's chip, row and door, and the game page; lane 7 the bell, Home and the Games row. Intent
+l8-p1-slide-intent.md (intent:articulate), PFD l8-p1-slide-pfd.md (solve), Impeccable shape l8-p1-slide-shape.md (A1 to A14); the check
+l8-p1-critique.md (15/24, six heuristics apply), l8-p1-pfd-eval.md (45 before, 70 after), l8-p1-cold-read.md, then one batch. Story
+https://claude.ai/artifact/UU3RLWhRfzoBgdBDJuHTHv. The reveal's column is closed: 33 cells (316 open to 283).
+
+- **One slide for every game, five parts in one order:** the news, what it means, yours as rows, one line when a rule did something,
+  everyone. A new kind of game fills rows (reveal-slides.tsx NightRow), never a layout of its own.
+- **The news is the night in the game's own words** (episode-view.ts plainNight beside nightOf): "2 of 3 right", "+180", "Your 1st went
+  home", "3 of 5 goals", "Saved by Riley and Sam"; the place and the gap under it. **A last night says how you finished**, in green only
+  when you won, for every kind of game; the pick that went home is the line under it.
+- **A row:** a 40 px tile with its tick or cross, the name, every reason with its points (whole, never cut), the couch's faces who chose
+  it too, the points at the ladder's right edge. A rule that decided the pay is said ("Only you had it", "Split with Riley", "Riley and
+  Sam said it too, so it pays nobody"); a wrong answer says what was right.
+- **The rows add up to the night:** a bank's ticket has a row, a bounty and a secret role are rows, predictions stay under a shared
+  lineup's faces, couch teams show each person's night and "average", totals keep their decimal at any size.
+- **The one line** (slide-rows.ts ruleLine, extrasLeft): "Double points tonight, chosen by Jordan", "Sam was the Traitor", "You can still
+  use a mulligan and buy back in once", "Your bonus bets covered 20".
+- **Everyone's night in words** where a number can't say it: "Alexis went home", "Used a mulligan", "Bought back in", "3rd in New draft",
+  "Won it · 4 points" beside episodes won, "Cut Ep 8" once a guillotine is over. A record is in words ("1 win, 3 ties").
+- **Named choices, the defaults taken (the user can overturn them):**
+  - Someone who goes home from your bench isn't the news: the place is, and they keep a row ("Went home · on your bench") and the
+    replacement owed. All three checks read "Linnea went home" in red as a bad night on a night that led. The bell reads the same words.
+  - Points lost are in the ink of points won, with a minus: DESIGN.md's "red is for leaving" over the shape's A4.
+  - Grey is only someone who left. A wrong answer keeps its colour and gets the cross.
+  - A game over before the episode has no slide.
+- **Bugs found and fixed on the way:** the winner you had called read as "Out" at the finale; a win was in red when someone on the bench
+  went home; a pool's second pick was never named; the reveal read bingo and calls with the link's couch (often none), so your own ticks
+  settled alone and the slide's lines disagreed with the game's page (28 against 21); the winners' slides said dollars, episodes, calls and
+  lines as points, couch teams by seat, and a game won together as a four-way tie.
+- **The witnesses:** game-types-world.js `--rules` (a race to the finale, a double-points twist, tribe slots, Weekly Goals W21, One From
+  Each W22) on the season's real votes and tribes (.ui-atlas/tonight-round/real-votes.json, local only); `--through=7`; the games of
+  questions hold the real season's moments now, so "Who wins immunity?" settles as it happened.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,486 of 3,488 (2 skipped, 0 failing), tests/slide-rows.test.js new;
+scoring-shapes every read the same. No engine, scoring or rulebook code changed, so no long checks.
+
 ## 2026-12-21 · Lane 7, part 12: out of it, and over (the redesign lane, session 62; BACKLOG 622)
 
 Two wrong things said at a game's end: someone out of the playoffs still asked to "Fill a spot" (first, at the main session's ask), and a
