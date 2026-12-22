@@ -123,7 +123,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
       {stake && (
         <div data-cat-stake className="mb-3 border-b border-border pb-3">
           <p className="text-detail text-muted-foreground">The final week</p>
-          <b className="mt-0.5 block text-[18px] font-semibold leading-snug">{stakeWords(stake, v.stats.length)}</b>
+          <b className="mt-0.5 block type-head">{stakeWords(stake, v.stats.length)}</b>
         </div>
       )}
       <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
