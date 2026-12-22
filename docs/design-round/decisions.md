@@ -5985,8 +5985,9 @@ detector, apart: 26/40; two of its four P1s left for part 64), polish on what it
 Checks: tsc, eslint (style baseline) on touched files; the full unit set 3,901 pass, 2 skip, and one cards test that failed beside the long checks and passes
 alone (18 of 18); scoring-shapes --diff --ref=67884a17 every read the same. Long checks, at 7e59d463 against 67884a17: golden.js 118 games and 14,140 reads every one
 the same (Below Deck 11 and 12 couldn't start a game in this lane's database, as before); blind.js run --bots The Challenge 41, 125 games, 124 played through (its one
-problem BACKLOG 571's trivia bot, as before; the run stops at The Challenge 40, not loaded here). **season-forward.js rehearse compared 0 reads:** its backup (2026-12-20) is past
-Survivor 51's finale, so it has no episode left to play and proves nothing. It needs a backup from mid-season, or a season still airing, before it's worth running again.
+problem BACKLOG 571's trivia bot, as before; the run stops at The Challenge 40, not loaded here). season-forward.js rehearse from prod-2026-11-20
+(Episodes 10 to 13): every invariant holds, 1,296 reads every one the same. **From prod-2026-12-20 it compares 0 reads and still passes:** that backup is past Survivor 51's
+finale, with no episode left to play. Use a mid-season backup (2026-11-20, 2026-12-02).
 
 ## 2026-12-22 · Lane 6 (sports), part 62: nothing chosen is white; the lists say his yards; the last week, then who won
 
