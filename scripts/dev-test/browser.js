@@ -15,6 +15,10 @@
 //
 // Off Windows (a cloud session's Linux container): Playwright is whatever `require("playwright")` resolves to, and the
 // browser is `PLAYWRIGHT_CHROME` or /opt/pw-browsers/chromium when that exists, else Playwright's own.
+//
+// Never put a shell `timeout` around a script that opens this: when the time is up it kills the browser before the script, which then says
+// "Page crashed" on whatever page it had reached, and the browser's own code for it is 0xC0000005, as if the page had broken it (2026-12-22:
+// it held a release up for an hour). Give the script a limit of its own that ends it cleanly (crawl-copy.js --max-minutes).
 const fs = require("fs");
 const path = require("path");
 
