@@ -21,6 +21,7 @@ import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useRedditPace, type RedditPaceValue, useChatScroll, useRedditOff, useStopLayout, useStops } from "../ui/live-chat";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
+import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -69,6 +70,12 @@ import { StartWord } from "@/lib/sports/make-game";
 const noop = () => () => {};
 /** The overview's chips' changes: none yet for a sport (a show's rise out of its chip reads its results: watch-overview.tsx). */
 const NO_CHANGES: Record<string, never> = {};
+
+/** The watch along keeps the screen on for as long as you're watching (the user, 2026-12-21: "on the watch along the screen is
+ *  always on"), as a show's does (show/watch-along.tsx): live, on your own clock, paused, or choosing where to start. */
+const WATCHING = { maxMs: Infinity };
+/** Once the game's over for you, half an hour more (the recap, the post-game thread), then the phone sleeps as usual. */
+const AFTER = { maxMs: 30 * 60_000 };
 
 /** Opening a game's live view from anywhere (over the page you're on; Back closes it). */
 export function useOpenSportLive() {
@@ -478,6 +485,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
   }, [endedOnClock, event, league, recording, setRecording]);
+  // The screen stays on (WATCHING, AFTER): one hold until the game's over at your moment, then the shorter one.
+  const overForYou = endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post"));
+  useWakeLock(!overForYou, WATCHING);
+  useWakeLock(overForYou, AFTER);
   // What's waiting in it, counted on Watch from (never shown).
   const room = useLeagueRoom(league, couch?.id ?? null).data;
   const myGames = (useMySportsGames(!clock).data?.games ?? []).filter((g) => g.league === league && g.event === event).length;
