@@ -280,7 +280,10 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // A sport's one game goes back to that game, where its Show was tapped, never to its season's page ("Week 6 airs Mon": lane 6 part 61).
   const nav = useNav();
   const sportGame = show.header?.sportsLeague && r?.slides?.length === 1 ? r.slides[0].leagueId : null;
-  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : onClose());
+  // Several of a sport's games go back to its league's games; and Skip goes where Back does (lane 6 part 62: it left you on "Where
+  // everyone is").
+  const sportsLeague = show.header?.sportsLeague ?? null;
+  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : sportsLeague && r ? nav.back(paths.league(sportsLeague, "games")) : onClose());
   // (Not the night's one-episode games: one beat tells those, who won each.)
   const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !r?.nights?.some((g) => g.leagueId === id)));
   const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
@@ -348,7 +351,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
         toPlay={toPlay}
-        onClose={onClose}
+        onClose={leave}
         onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
         end={

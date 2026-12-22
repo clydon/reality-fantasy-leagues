@@ -494,7 +494,8 @@ function DraftList({
       <ul className="-mx-4">
         {found.slice(0, shown).map((c) => {
           const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: nm.name(c.name), photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
-          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null };
+          // Their team in words where the league's numbers haven't brought its tag ("QB · Giants"): never a position alone.
+          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null, ...(!got.tag && c.tribe?.name ? { sub: [got.sub, c.tribe.name].filter(Boolean).join(" · ") } : {}) };
           const v = values.get(c.id) ?? null;
           const on = selected(c);
           const star = starred?.(c) ?? false;
