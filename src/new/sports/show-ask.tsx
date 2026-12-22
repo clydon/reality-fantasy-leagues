@@ -29,7 +29,7 @@ const MOVE: Record<string, { noun: string; set: string }> = {
 const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** What counts a season's games for you: read again when you go behind live on one, or stop being (place.ts setPlaceMoved). */
-const COUNTS = new Set(["games", "game", "sports-results", "home", "episodes", "archive"]);
+const COUNTS = new Set(["games", "game", "answers", "sports-results", "home", "episodes", "archive"]);
 
 export function ShowAsk() {
   const [ask, setAsk] = useState<Ask | null>(null);
