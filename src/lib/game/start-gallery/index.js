@@ -197,6 +197,28 @@ const momentPoints = (s, m) => {
   const map = isObj(s) && isObj(s.score) && isObj(s.score.points) ? s.score.points : null;
   return map && typeof map[m.id] === 'number' ? map[m.id] : ruleWorth(s, m);
 };
+/** The moments only the couch can say ("Picked first for a Mission team") that this game leaves out of its points, though the rulebook
+ *  scores them: nothing in the results says who, so nobody could be given them. [] for a game scored any other way. */
+function leftOut(spec, pg) {
+  const s = isObj(spec) ? expand(spec) : null;
+  const words = new Set((pg && pg.couchWord) || []);
+  if (!s || !words.size) return [];
+  if (Array.isArray(s.stages)) return [...new Map(s.stages.flatMap((x) => (isObj(x && x.game) ? leftOut(x.game, pg) : [])).map((m) => [m.id, m])).values()];
+  if (!byMoments(s) || Array.isArray(s.score.only)) return [];
+  return ((pg.ctx && pg.ctx.moments) || []).filter((m) => isObj(m) && words.has(m.id) && ruleWorth(s, m) !== 0 && momentPoints(s, m) === 0);
+}
+/** A game scored by the show's points with those moments at 0, by our check's own rule ("Score it 0"; roll.js momentPoints does the same):
+ *  one such moment in a rulebook took every team game off the show (The Traitors 5). A game with none is untouched. */
+function fitCouchWord(s, pg) {
+  if (!isObj(s) || !pg || !(pg.couchWord || []).length) return s;
+  if (Array.isArray(s.stages)) return { ...s, stages: s.stages.map((x) => (isObj(x && x.game) ? { ...x, game: fitCouchWord(x.game, pg) } : x)) };
+  if (!byMoments(s)) return s;
+  const words = new Set(pg.couchWord);
+  const zero = ((pg.ctx && pg.ctx.moments) || []).filter((m) => isObj(m) && words.has(m.id) && momentPoints(s, m) !== 0);
+  // Where nothing else scores (a talk show), a team game has nothing to play for: our check still says so.
+  if (!zero.length || !(pg.moments || []).some((m) => ruleWorth(s, m) !== 0)) return s;
+  return { ...s, score: { ...s.score, points: { ...(isObj(s.score.points) ? s.score.points : {}), ...Object.fromEntries(zero.map((m) => [m.id, 0])) } } };
+}
 /** The moments this season's research answers, biggest first: the ones its rulebook scores highest, in the rulebook's order among
  *  ties (BACKLOG 404's rule for a moment a base names that the season doesn't have; on Survivor it's Individual Immunity, the one
  *  Parlay asks about). */
@@ -416,6 +438,7 @@ function baseSpec(base, span, pg, moment) {
   if (pg) fitWays(s, pg);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
   const fitted = pg ? fitCouch(s, pg) : null;
+  if (pg) s = fitCouchWord(s, pg);
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
   // No new game has side bets (BACKLOG 607), whatever its preset carried.
   noSideBets(s);
@@ -1971,7 +1994,7 @@ function changeStates(spec, row, pg) {
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
     if (!why && !on && c.apply) {
-      const v = check(c.apply(clone(spec), pg), pg);
+      const v = check(fitCouchWord(c.apply(clone(spec), pg), pg), pg);
       if (!v.ok) why = v.problems[0] || v.waits[0] || "Our check doesn't place it";
     }
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
@@ -2026,22 +2049,22 @@ function botsFit(s) {
 function applyChange(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply) return spec;
-  return c.apply(clone(spec), pg);
+  return fitCouchWord(c.apply(clone(spec), pg), pg);
 }
 /** A change taken off, back to how the base had it (its off; else every change in its row back to the row's first). */
 function dropChange(spec, id, pg) {
   const c = changeById(id);
   if (!c) return spec;
-  if (c.off) return c.off(clone(spec), pg);
+  if (c.off) return fitCouchWord(c.off(clone(spec), pg), pg);
   const first = CHANGES.find((x) => x.row === c.row && x.apply);
-  return first ? first.apply(clone(spec), pg) : spec;
+  return first ? fitCouchWord(first.apply(clone(spec), pg), pg) : spec;
 }
 /** One control set on a change that's on. */
 function setControl(spec, id, controlId, value, pg) {
   const c = changeById(id);
   const k = c && (c.controls || []).find((x) => x.id === controlId);
   if (!k) return spec;
-  return k.write(clone(spec), value, pg);
+  return fitCouchWord(k.write(clone(spec), value, pg), pg);
 }
 /** What a row says on the base's screen: its changes that are on, each in its own words. */
 function rowLine(row, spec, pg) {
@@ -2141,7 +2164,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

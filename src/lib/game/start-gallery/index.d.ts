@@ -158,6 +158,8 @@ export function expand(spec: Spec): Spec;
 export function pageFacts(page: { ctx: SpecContext; pack: Pack } | SpecContext, extra?: Record<string, unknown>): PageFacts;
 export function check(spec: Spec, pg: PageFacts): Verdict;
 export function baseById(id: string): Base | null;
+/** The moments only the couch can say that the rulebook scores and this game leaves out of its points: said on its Scoring page. */
+export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string }[];
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
 export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
