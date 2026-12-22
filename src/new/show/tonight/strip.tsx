@@ -127,7 +127,8 @@ function SlimBox({ n, e, lab, on, waits, onOpen }: { n: number; e: EpisodeRow | 
         {n}
       </span>
     );
-  const box = stripBox(n, e.out ?? [], epWords(e), lab.standouts[n] ?? null, name);
+  // (No results saying who left: watched, never "nobody left".)
+  const box = stripBox(n, e.out ?? null, epWords(e), lab.standouts[n] ?? null, name);
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
   const winner = box.kind === "winner" ? (e.out ?? []).find((o) => o.place === 1) : null;
   const photos = winner ? [winner.photo] : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [lab.standouts[n]?.photo ?? null];

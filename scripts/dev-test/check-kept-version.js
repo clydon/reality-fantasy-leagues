@@ -5,6 +5,7 @@
 //   node scripts/dev-test/check-kept-version.js keep --port=3032 --phone=<dir>      the older build running there
 //   node scripts/dev-test/check-kept-version.js open --port=3032 --phone=<dir>      then this one
 //        [--who=alex,casey,sam] [--tabs=tonight,games,episodes,cast,chat] [--game=W1] [--slow=3000] [--shots=<dir>] [--world=.ui-atlas/ti/world.json]
+//        [--values]   what a field says now where it said something else, too
 //
 //   opened     Home, each tab and a game's page with every read --slow ms away: what's on screen before then came from the phone. No error, nothing
 //              of the store dropped (a page that couldn't draw it), and what it says then beside what it says once the server has answered
@@ -89,6 +90,18 @@ function shapeOf(x, at = "", out = new Map()) {
   else if (kind === "object") for (const [k, v] of Object.entries(x)) shapeOf(v, `${at}.${/^[\w$]{1,28}$/.test(k) && !/^\d+$/.test(k) && !/[0-9a-f]{8,}|^c\d+$|_\d+$/i.test(k) ? k : "*"}`, out);
   return out;
 }
+/** The values that differ where the shape doesn't, by path, a few of each: the same read of the same season, by two builds. (Times, and how
+ *  long ago or to go, move on their own.) */
+function values(was, now, at = "", out = new Map()) {
+  if (was && now && typeof was === "object" && typeof now === "object") {
+    if (Array.isArray(was) && Array.isArray(now) && was.length !== now.length) out.set(`${at} (${was.length} → ${now.length} items)`, 1);
+    for (const k of Object.keys(was)) if (k in now) values(was[k], now[k], Array.isArray(was) ? `${at}[]` : `${at}.${/^[\w$]{1,28}$/.test(k) && !/[0-9a-f]{8,}/i.test(k) ? k : "*"}`, out);
+  } else if (was !== now && !(typeof was === "string" && /^\d{4}-\d\d-\d\dT/.test(was))) {
+    const s = `${at}: ${JSON.stringify(was)?.slice(0, 60)} → ${JSON.stringify(now)?.slice(0, 60)}`;
+    if ([...out.keys()].filter((x) => x.startsWith(`${at}: `)).length < 3) out.set(s, 1);
+  }
+  return out;
+}
 /** What the two shapes differ in: gone, new, another kind (null beside a kind isn't one). */
 function between(was, now) {
   const [a, b] = [shapeOf(was), shapeOf(now)];
@@ -125,16 +138,32 @@ async function phone(who, o = {}) {
     await r.continue().catch(() => {});
   });
   if (o.kept) {
-    // (A page of the address's own that runs none of the app: the store goes in before anything reads it.)
-    await p.goto(`${BASE}/icon.png`, { waitUntil: "load" }).catch(() => {});
+    // (An answer of the address's own, which runs none of the app: the store goes in before anything reads it.)
+    await p.goto(`${BASE}/api/me`, { waitUntil: "load" });
     await restore(p, o.kept);
   }
   me.words = () => p.evaluate(() => (location.pathname.startsWith("/home") ? (document.querySelector("[data-hub]") ? document.querySelector("main, [data-hub]")?.innerText : "") : document.querySelector("[data-tab]")?.closest("[data-loaded]") ? document.querySelector("main")?.innerText : "") || "").catch(() => "");
+  /** What holds a page that isn't there yet: its reads on their first load, and whatever in it says it's busy. */
+  me.holding = () =>
+    p
+      .evaluate(() => {
+        let f = null;
+        for (const el of [...document.querySelectorAll("body *")].slice(0, 400)) {
+          f = el[Object.keys(el).find((k) => k.startsWith("__reactFiber"))] ?? null;
+          while (f && !f.memoizedProps?.client?.getQueryCache) f = f.return;
+          if (f) break;
+        }
+        const reads = f ? f.memoizedProps.client.getQueryCache().getAll().filter((q) => q.state.status === "pending" && q.getObserversCount() > 0 && q.state.fetchStatus !== "idle").map((q) => q.queryKey.slice(1).filter((x) => typeof x !== "string" || x.length < 30).join(" ")) : ["(no cache found)"];
+        return [...reads, ...[...document.querySelectorAll("[data-tab] [aria-busy]:not([aria-busy=false])")].map((e) => `busy: ${e.outerHTML.slice(0, 80)}`)];
+      })
+      .catch(() => []);
   /** There, and when its own content was first on screen. */
   me.go = async (to, until = 30000) => {
     const t0 = Date.now();
+    me.held = null;
     await p.goto(BASE + to, { waitUntil: "commit" });
     for (;;) {
+      if (me.slow && !me.held && Date.now() - t0 > me.slow * 0.8) me.held = await me.holding();
       const w = await me.words();
       if (w.trim().length > 40) return { ms: Date.now() - t0, words: w };
       if (Date.now() - t0 > until) return { ms: Infinity, words: "" };
@@ -174,6 +203,7 @@ async function phone(who, o = {}) {
       const me = await phone(who, { kept });
       me.slow = SLOW;
       const got = await me.go(to);
+      const held = me.held;
       await rest(500);
       if (SHOTS) await me.p.screenshot({ path: path.join(SHOTS, `${who}-${name.replace(/\W+/g, "-")}-kept.png`) });
       await me.settle();
@@ -183,6 +213,7 @@ async function phone(who, o = {}) {
       const [a, b] = [lines(got.words), lines(after)];
       const only = [...a].filter((x) => !b.has(x));
       say(!me.errors.length && !me.drops.length, `${name}: ${got.ms < SLOW ? `there from the phone at ${got.ms} ms` : `waits for the server (${got.ms} ms)`}, no error, nothing dropped${me.errors.length ? `: ${me.errors.join(" | ")}` : ""}${me.drops.length ? `: ${me.drops.join(" | ")}` : ""}`);
+      if (got.ms >= SLOW) console.log(`         held by: ${(held ?? []).join(", ") || "nothing it says"}`);
       if (got.ms < SLOW && only.length) console.log(`         said from the phone and not after: ${only.slice(0, 8).map((x) => `"${x.slice(0, 90)}"`).join(", ")}`);
       if (/went wrong|Application error|couldn.t load/i.test(await me.p.evaluate(() => document.body.innerText))) say(false, `${name}: an error on screen`);
       if (name === pagesOf(who).at(-1)[0]) {
@@ -200,6 +231,7 @@ async function phone(who, o = {}) {
         const note = (n, was, is) => {
           const d = between(was, is);
           for (const k of ["gone", "added", "kind"]) for (const x of d[k]) said.set(`${n} ${k} ${x}`, (said.get(`${n} ${k} ${x}`) ?? 0) + 1);
+          if (args.includes("--values")) for (const x of values(was, is).keys()) said.set(`${n} now ${x}`, 1);
         };
         for (const r of kept.reads) if (by.has(JSON.stringify(r.key))) note(r.name, JSON.parse(r.json), JSON.parse(by.get(JSON.stringify(r.key)).json));
         for (const [k, was] of hw) if (hn.has(k)) note(`home:${JSON.parse(k)[1]}`, was, hn.get(k));
