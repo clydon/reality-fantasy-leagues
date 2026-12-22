@@ -371,6 +371,8 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Settle by hand, built, waiting on its proof on a copy** (2026-12-22, branch `settle-by-hand` from `release-3`; for after it). An answer is judged by what the episode had when it came, so a result decided on the
+  desk no longer sends the rest of an older episode out of the games: [PLAN-results-settle.md](PLAN-results-settle.md), "Two looks after final"; `check-settle-order.js`. No migration.
 - **Release 3, merged** (2026-12-22, branch `release-3`, folder rfl-nba): release 2.1 with the new Episodes tab (`tonight-motion`) and every stat (`episodes-round`) as one branch. The doors between
   the two are joined both ways, and what phones kept under 2.1 is proved on it (`check-episode-doors.js`, `check-kept-version.js`). Migration 0492. Plans: [PLAN-episodes-tab.md](PLAN-episodes-tab.md),
   [PLAN-every-stat.md](PLAN-every-stat.md); stories https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe and https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. The long checks found five faults

@@ -18,7 +18,10 @@
 //
 // After an episode's final results (noon the day after it airs, final-results.js), a bot's answer is a voice of its own, so it
 // can't overwrite what the bot said before: where it disagrees, that's a split for the tie-break. And on an episode that had its
-// results by then, a result only those later answers report stays out until a second one agrees: never one late look alone.
+// results, a result only those later answers report stays out until a second one agrees: never one late look alone. It had them if
+// anything was answered before its final time; else each answer is judged by what the episode had when it came (2026-12-22): what a
+// person had decided by then, who went home apart from the moments. A decision never holds back an answer from before it (the bot's
+// one late look is that episode's first word, however much is decided after), nor does a fix, which says only what it says.
 
 export type FactStatus = "reported" | "confirmed" | "disputed" | "canonical" | "removed";
 
@@ -39,6 +42,8 @@ export interface FactSource {
   researchId: string;
   method: string;
   confidence: string;
+  /** When its sender first said it, if that was in an answer this one took the place of (the bot asked again): what it repeats isn't news. */
+  first?: number;
 }
 
 export interface Flag {
@@ -76,6 +81,8 @@ export interface FactOutcome {
 /** Kinds whose result carries a method that sources can disagree on. */
 // Cast properties (chunks 6, 6b): a property's new value and a holding's other person are their facts' method too.
 const METHOD_KINDS = new Set(["elimination", "role", "group", "prop", "holding"]);
+/** Who went home, apart from every other kind of result: an episode can have the one and not the rest yet. */
+export const isExitKind = (kind: string) => kind === "elimination" || kind === "noexit";
 /** Kinds the AI's answer settles at once, the desk confirming or changing them after (never waited on). */
 const SETTLES_AT_ONCE = new Set(["prop", "holding"]);
 
@@ -99,18 +106,43 @@ export interface SettleOptions {
   confirmAt?: number;
   /** When the episode's results are final (ms since the epoch; noon the day after it airs). Null or left out: no time known. */
   finalAt?: number | null;
-  /** The episode had results by its final time (an answer from before it, or a result an admin decided). */
+  /** The episode had results by its final time: an answer from before it (hadResultsBy). */
   hadResults?: boolean;
+  /** When a person first decided a result of it, who went home apart from the moments: it had those for every answer from then on, and for none before. */
+  decided?: Decided;
+}
+export interface Decided {
+  exits: number | null;
+  moments: number | null;
 }
 
-/**
- * Whether an episode had its results by its final time (`hadResults`): an answer from before it, or a result an admin decided, whenever (`decided`).
- * Never what a fix left there, its answer or the lock on what it changed: a fix changes what it says and nothing else, and on an episode filled in
- * by one late look it would have every other result held back for a second look, the next time anything settled it (The Traitors 3, 2026-12-22: 78
- * results of one episode, out of every game).
- */
-export function hadResultsBy(finalAt: number | null, answers: Pick<Submission, "at" | "fix">[], decided: boolean): boolean {
-  return finalAt !== null && (decided || answers.some((a) => !a.fix && a.at <= finalAt));
+/** Whether an episode had its results by its final time: an answer from before it, never a fix's (which says nothing of when the results came). */
+export function hadResultsBy(finalAt: number | null, answers: Pick<Submission, "at" | "fix">[]): boolean {
+  return finalAt !== null && answers.some((a) => !a.fix && a.at <= finalAt);
+}
+
+/** A change on the desk (or a fix) to one result, as its line in the History keeps it: when the result had been decided, as it found it. */
+export interface DecisionChange {
+  fix: boolean;
+  /** Left to the answers again. */
+  reopen: boolean;
+  was: number | null;
+}
+/** When a person first decided a result that's locked now (`lockedAt`), from the changes standing on it, oldest first: deciding it again writes over the
+ *  time, which the change keeps. Null when only a fix did. */
+export function firstDecided(lockedAt: number, changes: DecisionChange[]): number | null {
+  let first: number | null = null;
+  let byFix = false;
+  const at = (t: number | null) => {
+    if (t !== null && !byFix && (first === null || t < first)) first = t;
+  };
+  for (const c of changes) {
+    if (!c.reopen) at(c.was);
+    else first = null;
+    byFix = c.fix;
+  }
+  at(lockedAt);
+  return first;
 }
 
 /** A bot's answer filed after the episode's final results: a voice of its own, apart from what the bot said before them. */
@@ -120,16 +152,20 @@ export function voiceOf(s: Pick<Submission, "key" | "at">, finalAt: number | nul
 
 /**
  * Every fact of one episode, from its submissions (withdrawn ones left out by the caller), sources and flags.
- * `confirmAt`: how many sources it takes to confirm a fact (the desk's Settings; 2 by default). `finalAt` and `hadResults`: the
- * episode's final time and whether it had results by then (the two looks after final).
+ * `confirmAt`: how many sources it takes to confirm a fact (the desk's Settings; 2 by default). `finalAt`, `hadResults` and `decided`:
+ * the episode's final time, whether it had results by then, and from when a person had decided any (the two looks after final).
  */
 export function settleEpisode(facts: FactInput[], submissions: Submission[], opts: SettleOptions = {}): FactOutcome[] {
   const byId = new Map(submissions.map((s) => [s.id, s]));
   const need = Number.isInteger(opts.confirmAt) && (opts.confirmAt as number) >= 2 ? (opts.confirmAt as number) : 2;
-  return facts.map((f) => settleFact(f, submissions, byId, need, opts.finalAt ?? null, !!opts.hadResults));
+  return facts.map((f) => {
+    const from = opts.decided?.[isExitKind(f.kind) ? "exits" : "moments"] ?? null;
+    return settleFact(f, submissions, byId, need, opts.finalAt ?? null, (t) => !!opts.hadResults || (from !== null && t >= from));
+  });
 }
 
-function settleFact(f: FactInput, submissions: Submission[], byId: Map<string, Submission>, need: number, finalAt: number | null, hadResults: boolean): FactOutcome {
+/** `had`: whether the episode had results of this fact's kind at a time. */
+function settleFact(f: FactInput, submissions: Submission[], byId: Map<string, Submission>, need: number, finalAt: number | null, had: (at: number) => boolean): FactOutcome {
   const said = new Map(f.sources.filter((s) => byId.has(s.researchId)).map((s) => [s.researchId, s]));
   // Every answer that speaks to this fact: it reported it, or it answered for the person and didn't.
   const speaking = submissions.filter((s) => said.has(s.id) || coversFact(s.covers, f));
@@ -165,10 +201,13 @@ function settleFact(f: FactInput, submissions: Submission[], byId: Map<string, S
   for (const [m, n] of methods) if (n > (methods.get(method) ?? 0)) method = m;
   const Y = methods.get(method) ?? 0;
   const N = against + [...methods].filter(([m]) => m !== method).reduce((a, [, n]) => a + n, 0);
-  // Each voice's side (for the winning method), and whether it's a bot's answer from after final results.
+  // Each voice's side (for the winning method; `other`: it says it happened another way), and whether it's a late look: a bot's answer from after final
+  // results, on an episode that had results when that voice first said this, this way (or, for one that doesn't say it, when it answered).
+  const firstSaid = (v: string, how: string) => Math.min(...speaking.filter((s) => said.get(s.id)?.method === how && voiceOf(s, finalAt) === v).map((s) => said.get(s.id)!.first ?? s.at));
   const sides = [...newest.entries()].map(([v, s]) => {
     const yes = said.get(s.id);
-    return { late: v.endsWith("#after"), yes: !!yes && (!METHOD_KINDS.has(f.kind) || yes.method === method) };
+    const same = !!yes && (!METHOD_KINDS.has(f.kind) || yes.method === method);
+    return { late: v.endsWith("#after") && had(yes ? firstSaid(v, yes.method) : s.at), yes: same, other: !!yes && !same };
   });
 
   const latest = speaking.reduce((t, s) => Math.max(t, s.at), 0);
@@ -190,9 +229,11 @@ function settleFact(f: FactInput, submissions: Submission[], byId: Map<string, S
     status = no === 0 ? (Y >= need ? "confirmed" : "reported") : Y > no ? (Y >= need ? "confirmed" : "disputed") : no > Y ? "removed" : "disputed";
     // Two looks after final (docs/PLAN-results-settle.md): a result only the bot's later answers speak to, on an episode that had
     // its results by then, split even: that's the second look saying no, so it's out, settled. A split with an answer from before
-    // final, or with players' flags, is the tie-break's like any other.
-    if (hadResults && status === "disputed" && voice === 0 && Y === N && sides.every((x) => x.late)) status = "removed";
+    // final, or with players' flags, is the tie-break's like any other; so is one on how it happened, where nobody says it didn't.
+    if (status === "disputed" && voice === 0 && Y === N && sides.every((x) => x.late && !x.other)) status = "removed";
   }
+  // Only late looks say it now, and another way than it stands in the games (its sender asked again, the first answer gone): a question, not a change.
+  if (status === "reported" && f.live && method !== f.method && sides.every((x) => x.late)) return { ...base, method: f.method, factStatus: "disputed", live: true };
   if (status !== "disputed") base.settle = checked.map((x) => ({ id: x.id, status: status === "removed" ? "upheld" : "kept" }));
 
   // A property's change and a holding (cast properties, chunks 6 and 6b; the user, 2026-11-16: "AI decides and settles. Desk can
@@ -203,7 +244,7 @@ function settleFact(f: FactInput, submissions: Submission[], byId: Map<string, S
   // that had its results by then: a result only the bot's later answers report waits, out of the games, for a second look (the
   // tie-break run gives it one): in once one agrees (confirmed), out once one doesn't (removed, above). Whether it's in the
   // games now doesn't matter: a second look taken back (an answer withdrawn) leaves it waiting again, as it was.
-  const waitsForSecond = hadResults && status === "reported" && sides.every((x) => x.late);
+  const waitsForSecond = status === "reported" && sides.every((x) => x.late);
   const live = status === "confirmed" ? true : status === "removed" ? false : status === "disputed" ? f.live : !waitsForSecond;
   return { ...base, factStatus: status, live };
 }

@@ -44,9 +44,19 @@ production showed (read-only, and a backup of 2026-11-19):
   with it, and the tie-break settles the split.
 - **One look is enough before final.** A result one voice reports and no voice's newest answer disputes reaches every game,
   whatever its confidence. A voice's older answers no longer hold back what its newest one adds (`contradicted` is gone).
-- **Two looks after final.** On an episode that had results by its final time (an answer from before it, or a result an admin
-  decided), a result only after-final bot answers report stays out until a second one agrees (confirmed, it goes in) or one
-  doesn't (removed). An episode with no results by then takes its first answer as one look, whenever it comes.
+- **Two looks after final.** On an episode that had its results, a result only after-final bot answers report stays out until a
+  second one agrees (confirmed, it goes in) or one doesn't (removed). An episode with none takes its first answer as one look,
+  whenever it comes. It had them if anything was answered before its final time. If nothing was, each answer is judged by **what the
+  episode had when that answer came** (2026-12-22, branch `settle-by-hand`; until then any result decided by hand, whenever, held
+  every late answer back):
+  - A person's decision counts for the answers after it, whatever time it was made, and for none before it. The bot's one late look
+    is an older episode's first word, so nothing it said leaves a game because a result was decided since.
+  - Who went home and the moments are apart: with only who went home decided, a first look's moments go in. Unless the games have
+    that episode's moments already, from classic (a game's own, or the season's with no status): then they had them too, and they wait.
+  - An answer asked again in its first one's place is as old as the first, for what it repeats. A result decided again was decided the
+    first time (the desk's History keeps it).
+  - Not decisions: a fix, a result left to the answers again, a property or something held.
+  - A late look that says someone left another way than it stands is a question, and they're out as they were.
 - **Splits** stay as they were until settled (as now); the tie-break run settles them.
 - Locked (an admin's), and the cast properties that settle at once (prop, holding), are unchanged.
 

@@ -321,86 +321,17 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
     });
 
     // A fix changes what it says and nothing else (docs/PLAN-episodes-tab.md, part 2's rules): the next two rounds count everything, not only what they
-    // expect. Every row of the season's results whole, every flag, and every game's own state, what's in it and its totals.
-    const [season] = (await pool.query("SELECT show_id, season_number FROM show_seasons WHERE id = $1", [W.seasonId])).rows;
-    const cast = (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [W.seasonId])).rows.map((c) => c.name);
-    const text = (r) => r && JSON.stringify(Object.entries(r).sort());
-    const rows = async () => new Map((await pool.query("SELECT id, to_jsonb(d) - 'created_at' AS r FROM season_decisions d WHERE season_id = $1", [W.seasonId])).rows.map((x) => [x.id, x.r]));
-    /** A game's state without its results' ids or their order: one put back is filed afresh, last. */
-    const LISTS = new Set(["scoringEvents", "events", "groups", "exiled", "roles"]);
-    const plain = (x, at = "") => {
-      if (Array.isArray(x)) return LISTS.has(at) ? x.map((v) => { const o = plain(v); delete o.id; return o; }).sort((p, q) => (JSON.stringify(p) < JSON.stringify(q) ? -1 : 1)) : x.map((v) => plain(v));
-      return x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, plain(x[k], k)])) : x;
-    };
-    const whole = async () => {
-      const games = (await pool.query("SELECT name, state FROM leagues WHERE state->'settings'->>'showId' = $1 AND deleted_at IS NULL ORDER BY id", [W.show.slug])).rows.map((l) => ({ name: l.name, state: S.migrateLeagueState(l.state) }));
-      return {
-        rows: await rows(),
-        flags: JSON.stringify((await pool.query("SELECT id, status, settled_at, told_at FROM fact_disputes WHERE season_id = $1 ORDER BY id", [W.seasonId])).rows),
-        totals: Object.fromEntries(games.flatMap((g) => S.computeScores(g.state).map((q) => [`${g.name}|${g.state.players.find((y) => y.id === q.playerId)?.name}`, Math.round(q.total * 100) / 100]))),
-        results: Object.fromEntries(games.map((g) => [g.name, g.state.episodes.flatMap((e) => ["events", "scoringEvents", "exiled", "groups"].flatMap((k) => (e[k] ?? []).map((x) => `${e.number} ${k} ${x.castawayId} ${x.type ?? x.method ?? x.tribeId ?? ""} ${x.units ?? ""}`)))])),
-        stages: Object.fromEntries(games.map((g) => [g.name, g.state.episodes.map((e) => `${e.number} ${S.EpisodeLogic.resultsStage(e)}`)])),
-        states: Object.fromEntries(games.map((g) => [g.name, JSON.stringify(plain(g.state))])),
-      };
-    };
-    /** Every row that isn't what it was, but for one a fix made and its Undo left rejected (there was none). */
-    const moved = (a, b) => [...new Set([...a.rows.keys(), ...b.rows.keys()])].filter((id) => text(a.rows.get(id)) !== text(b.rows.get(id)) && !(!a.rows.has(id) && b.rows.get(id)?.status === "rejected"));
-    /** How many results differ, in each game. */
-    const inGames = (a, b) => Object.keys(b.results).map((g) => [...a.results[g].filter((x) => !b.results[g].includes(x)), ...b.results[g].filter((x) => !a.results[g].includes(x))].length);
-    const named = (x, ids) => ids.map((id) => ((r) => `Ep ${r?.episode_number} ${r?.castaway_name} ${r?.event_type || r?.kind} ${r?.status}/${r?.fact_status}`)(x.rows.get(id))).sort();
-    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const like = (a, b) => !moved(a, b).length && a.flags === b.flags && eq(a.totals, b.totals) && eq(a.states, b.states);
-    const off = (a, b) => [named(b, moved(a, b)).slice(0, 8), Object.keys(b.totals).filter((k) => b.totals[k] !== a.totals[k]), Object.keys(b.states).filter((g) => a.states[g] !== b.states[g])];
-    /** Exactly `n` of the season's results differ, `n` in every game, and nothing else of the episode's. */
-    const only_ = (a, b, n) => moved(a, b).length === n && inGames(a, b).every((x) => x === n) && a.flags === b.flags && eq(a.stages, b.stages);
-    /** An episode's rows as they were, by hand (every game follows at the next sync), and its flags gone. */
-    const reset = async (to, ep) => {
-      await pool.query("DELETE FROM fact_disputes WHERE season_id = $1 AND episode_number = $2", [W.seasonId, ep]);
-      for (const [id, r] of await rows()) {
-        const was = to.rows.get(id);
-        if (!was) await pool.query("DELETE FROM season_decisions WHERE id = $1", [id]);
-        else if (text(was) !== text(r))
-          await pool.query(
-            `UPDATE season_decisions d SET (status, fact_status, method, units, jury_votes, applied, locked_at, locked_by, decided_at, decided_by, sources, post_merge, confidence, from_research)
-               = (r.status, r.fact_status, r.method, r.units, r.jury_votes, r.applied, r.locked_at, r.locked_by, r.decided_at, r.decided_by, r.sources, r.post_merge, r.confidence, r.from_research)
-               FROM jsonb_populate_record(NULL::season_decisions, $2::jsonb) AS r WHERE d.id = $1`,
-            [id, JSON.stringify(was)]
-          );
-      }
-    };
-    /** An episode given answers of its own, and put back as it was after. */
-    const withLooks = async (ep, fn) => {
-      const orig = await whole();
-      const looks = [];
-      const look = async (source, covers, at) => {
-        looks.push((await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source, covers, researched_at) VALUES ($1, $2, $3, '{}', '{\"zt\": true}', $4, $5::jsonb, $6) RETURNING id", [season.show_id, season.season_number, ep, source, JSON.stringify(covers), at])).rows[0].id);
-        return looks.at(-1);
-      };
-      try {
-        await fn(look, orig);
-      } finally {
-        await pool.query("DELETE FROM fact_sources WHERE research_id = ANY($1::uuid[])", [looks]);
-        await pool.query("DELETE FROM episode_research WHERE id = ANY($1::uuid[]) OR (show_id = $2 AND season_number = $3 AND episode_number = $4 AND source = 'hand')", [looks, season.show_id, season.season_number, ep]);
-        await reset(orig, ep);
-        await match(ep);
-      }
-    };
-    /** Every game brought along with an episode's results (the desk's Make every game match). */
-    const match = (ep) => onDesk((_, desk) => desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${ep}`, { match: true }));
-    /** Alex on the desk for a round: `fn(check, desk)`, where a check there answers how to undo it. */
-    const onDesk = async (fn) => {
-      const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
-      try {
-        const desk = await api({ user: "zt_nd_alex", pass: "zt-pass-12345", headers });
-        await fn(async (ep, body) => {
+    // expect (season-count.js).
+    const { cast, whole, reset, match, withLooks, eq, moved, inGames, named, like, off, exactly, asAdmin, season } = await require("./season-count").on(pool, W, { api, headers });
+    /** The desk's Check the results, for a round: `fn(check)`, where a check answers how to undo it. */
+    const onDesk = (fn) =>
+      asAdmin((desk) =>
+        fn(async (ep, body) => {
           const r = await desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${ep}/check`, { add: [], remove: [], tell: false, ...body });
           if (r.status !== 200) throw new Error(`the desk's check was refused: ${JSON.stringify(r)}`);
           return () => desk.call("POST", `/api/desk/changes/${r.body.changeId}/undo`, {});
-        }, desk);
-      } finally {
-        await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
-      }
-    };
+        })
+      );
     /** What our bot's tie-break waits on for an episode, and when it would ask. */
     const tiebreak = async (ep) => ((q) => JSON.stringify([q ?? null, q ? Bot.tiebreakNext(q) : null]))((await Bot.tiebreakQuestions(pool, W.seasonId)).find((q) => q.episode === ep));
 
@@ -446,11 +377,11 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
               const w1 = await whole();
               const b = await two();
               const w2 = await whole();
-              check(only_(start, w1, 1) && only_(start, w2, 2), `alone: ${what}: one result differs, then two, in every game`, [off(start, w1), inGames(start, w1), off(start, w2), inGames(start, w2)]);
+              check(exactly(start, w1, 1) && exactly(start, w2, 2), `alone: ${what}: one result differs, then two, in every game`, [off(start, w1), inGames(start, w1), off(start, w2), inGames(start, w2)]);
               check((await tiebreak(N)) === asks, `alone: ${what}: our bot's tie-break has nothing new to ask`, [asks, await tiebreak(N)]);
               const u1 = await (order === "newest first" ? b : a)();
               const w3 = await whole();
-              check(u1.status === 200 && only_(start, w3, 1), `alone: ${what}, undone ${order}: after the first, one still differs`, [u1.body, off(start, w3), inGames(start, w3)]);
+              check(u1.status === 200 && exactly(start, w3, 1), `alone: ${what}, undone ${order}: after the first, one still differs`, [u1.body, off(start, w3), inGames(start, w3)]);
               const u2 = await (order === "newest first" ? a : b)();
               const w4 = await whole();
               check(u2.status === 200 && like(start, w4), `alone: ${what}, undone ${order}: every row is the row it was, and every game's own state`, [u2.body, off(start, w4)]);
@@ -466,7 +397,7 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
         const asked = await settled((await post("riley", { action: "send", episode: N, ...taken })).body.id);
         const later = await add("idolPlayed");
         const w5 = await whole();
-        check(asked.state === "fixed" && asked.how === "bot" && only_(start, w5, 2), "alone: settled by our bot, then another by hand: two results differ", [off(start, w5), inGames(start, w5)]);
+        check(asked.state === "fixed" && asked.how === "bot" && exactly(start, w5, 2), "alone: settled by our bot, then another by hand: two results differ", [off(start, w5), inGames(start, w5)]);
         await later();
         await back(asked.id);
         check(like(start, await whole()), "alone: and both undone, everything is as it was", off(start, await whole()));
@@ -516,7 +447,7 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
         const would = await post("alex", { action: "try", ...body });
         const undo = await add();
         const w = await whole();
-        check(only_(start, w, 1) && stage(w) === "early", "early: a moment put in: one result differs, and every game is still early", [off(start, w), w.stages]);
+        check(exactly(start, w, 1) && stage(w) === "early", "early: a moment put in: one result differs, and every game is still early", [off(start, w), w.stages]);
         const said_ = would.body.games.flatMap((g) => g.players.map((x) => `${g.name}|${x.name}|${x.delta}`)).sort();
         const did = Object.keys(w.totals).filter((k) => w.totals[k] !== start.totals[k]).map((k) => `${k}|${Math.round((w.totals[k] - start.totals[k]) * 100) / 100}`).sort();
         check(eq(said_, did.filter((x) => would.body.games.some((g) => x.startsWith(`${g.name}|`)))), "early: it did what it said it would", [said_, did]);
@@ -553,7 +484,7 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
         const swap = { episode: N, verb: "person", about: { type: kept.event_type, names: [kept.castaway_name] }, takes: [{ id: kept.id, name: kept.castaway_name, type: kept.event_type }], puts: [{ name, type: kept.event_type }] };
         const id = await byHand(swap);
         const right = await whole();
-        check(only_(typed, right, 2), "early: that moment put right, it's still final", [off(typed, right), inGames(typed, right), right.stages]);
+        check(exactly(typed, right, 2), "early: that moment put right, it's still final", [off(typed, right), inGames(typed, right), right.stages]);
         await back(id);
         check(like(typed, await whole()), "early: and undone, everything is as it was", off(typed, await whole()));
         const only1 = await post("alex", { action: "here", ...swap, only: [first.runs.find((g) => g.name === "Lineup League").id] });

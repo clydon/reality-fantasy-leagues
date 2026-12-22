@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { settleEpisode, coversFact, sourcesLine, hadResultsBy } = jiti("../src/lib/game/fact-status.ts");
+const { settleEpisode, coversFact, sourcesLine, hadResultsBy, firstDecided } = jiti("../src/lib/game/fact-status.ts");
 
 const CAST = ["Brady", "Devin", "Kristin", "Mike"];
 const full = (id, key, at) => ({ id, key, at, covers: { people: CAST, kinds: null } });
@@ -160,23 +160,79 @@ test("after final, a result only a late look reports waits for a second one; an 
   assert.deepEqual([unknown.factStatus, unknown.live], ["reported", true]);
 });
 
-test("a fix isn't the episode having had results: neither its answer nor its lock holds the rest of a late look back (2026-12-22)", () => {
+test("an episode had its results by its final time with an answer from before it, never a fix's (2026-12-22)", () => {
   const FINAL = 100;
   const late = [{ at: 200 }];
-  assert.equal(hadResultsBy(FINAL, late, false), false);
-  // An answer from before it was final, or a result an admin decided: it had them.
-  assert.equal(hadResultsBy(FINAL, [{ at: 50 }, ...late], false), true);
-  assert.equal(hadResultsBy(FINAL, late, true), true);
+  assert.equal(hadResultsBy(FINAL, late), false);
+  assert.equal(hadResultsBy(FINAL, [{ at: 50 }, ...late]), true);
   // A fix put in the night it aired says what it says, and nothing of when the results came.
-  assert.equal(hadResultsBy(FINAL, [{ at: 50, fix: true }, ...late], false), false);
-  assert.equal(hadResultsBy(null, [{ at: 50 }], true), false);
+  assert.equal(hadResultsBy(FINAL, [{ at: 50, fix: true }, ...late]), false);
+  assert.equal(hadResultsBy(null, [{ at: 50 }]), false);
   // The Traitors 3's Episode 2: all of it from the catch-up's one look, long after. Settled again once a fix has been made there, all of it stays.
   const all = CAST.map((castawayName, i) => idol([yes("c")], { id: `f${i}`, castawayName, live: true }));
   const subs = [{ ...full("c", "bot:catchup", 200) }, { ...vouch("fix", "alex", 300), fix: true }];
   const live = (hadResults) => settleEpisode(all, subs, { finalAt: FINAL, hadResults }).filter((o) => o.live).length;
-  assert.equal(live(hadResultsBy(FINAL, subs, false)), CAST.length);
+  assert.equal(live(hadResultsBy(FINAL, subs)), CAST.length);
   // (What it did: every one of them held for a second look.)
   assert.equal(live(true), 0);
+});
+
+test("an answer is judged by what the episode had when it came: a person's decision counts for the ones after it, never one from before (2026-12-22)", () => {
+  const FINAL = 100;
+  const opts = (moments, exits = null) => ({ finalAt: FINAL, decided: { exits, moments } });
+  const stand = (o) => [o.factStatus, o.live];
+  const FIRST = full("c", "bot:catchup", 200);
+  // The Traitors 3: the catch-up's one look came first, so it's the episode's first word however much a person decides after it.
+  assert.deepEqual(stand(one(idol([yes("c")], { live: true }), [FIRST], opts(300))), ["reported", true]);
+  // What a look after the decision adds waits for a second one; what it leaves out of the first look's is a question, still in, not the second look saying no.
+  assert.deepEqual(stand(one(idol([yes("n")]), [full("n", "bot:autopilot", 400)], opts(300))), ["reported", false]);
+  assert.deepEqual(stand(one(idol([yes("c")], { live: true }), [FIRST, full("n", "bot:autopilot", 400)], opts(300))), ["disputed", true]);
+  assert.deepEqual(stand(one(idol([yes("n")]), [FIRST, full("n", "bot:autopilot", 400)], opts(300))), ["disputed", false]);
+  // Survivor 51's first three: decided by hand first, whenever that was. One late look waits, and a second that doesn't say it settles it out.
+  assert.deepEqual(stand(one(idol([yes("c")]), [FIRST], opts(150))), ["reported", false]);
+  assert.deepEqual(stand(one(idol([yes("c")]), [FIRST], opts(200))), ["reported", false]);
+  assert.deepEqual(stand(one(idol([yes("c")]), [FIRST, full("t", "bot:tiebreak", 300)], opts(150))), ["removed", false]);
+  assert.deepEqual(stand(one(idol([yes("c"), yes("t")]), [FIRST, full("t", "bot:tiebreak", 300)], opts(150))), ["confirmed", true]);
+  // The same sender asked again, its answer in the first one's place: what it repeats is as old as the first, what it adds is new.
+  const again = full("c2", "bot:catchup", 400);
+  assert.deepEqual(stand(one(idol([{ ...yes("c2"), first: 200 }], { live: true }), [again], opts(300))), ["reported", true]);
+  assert.deepEqual(stand(one(idol([yes("c2")]), [again], opts(300))), ["reported", false]);
+  // Not in its place but beside it (the tie-break's looks): the first time it said so.
+  assert.deepEqual(stand(one(idol([yes("t1"), yes("t2")], { live: true }), [full("t1", "bot:tiebreak", 200), full("t2", "bot:tiebreak", 400)], opts(300))), ["reported", true]);
+  // Who went home apart from the moments: only that decided, a first look's moments are its first word, and another exit waits.
+  assert.deepEqual(stand(one(idol([yes("c")]), [FIRST], opts(null, 150))), ["reported", true]);
+  const boot = { ...idol([yes("c", "high", "Voted Out")]), kind: "elimination", method: "Voted Out" };
+  assert.deepEqual(stand(one(boot, [FIRST], opts(null, 150))), ["reported", false]);
+  assert.deepEqual(stand(one(boot, [FIRST], opts(150))), ["reported", true]);
+  // How someone left, said another way by the same sender asked again, its first answer gone: a question, and they're out as they were. A look that says the
+  // new way settles it; one that says the old way leaves it a question (nobody says they didn't leave).
+  const left = (sources, live = true) => ({ ...idol(sources, { live }), kind: "elimination", method: "Voted Out" });
+  const how = (r) => [r.factStatus, r.live, r.method];
+  assert.deepEqual(how(one(left([{ ...yes("c2", "high", "Voted Out"), first: 200 }]), [again], opts(null, 300))), ["reported", true, "Voted Out"]);
+  assert.deepEqual(how(one(left([yes("c2", "high", "Quit")]), [again], opts(null, 300))), ["disputed", true, "Voted Out"]);
+  assert.deepEqual(how(one(left([yes("c2", "high", "Quit"), yes("t", "high", "Quit")]), [again, full("t", "bot:tiebreak", 500)], opts(null, 300))), ["confirmed", true, "Quit"]);
+  assert.deepEqual(how(one(left([yes("c2", "high", "Quit"), yes("t", "high", "Voted Out")]), [again, full("t", "bot:tiebreak", 500)], opts(null, 300))), ["disputed", true, "Voted Out"]);
+  // Nothing decided by anyone: one look is enough, as it was.
+  assert.deepEqual(how(one(left([yes("c2", "high", "Quit")]), [again], opts(null))), ["reported", true, "Quit"]);
+  // An answer from before its final time: it had its results, whatever a person decided and when; a person's own answer never waits.
+  assert.deepEqual(stand(one(idol([yes("c")]), [FIRST], { finalAt: FINAL, hadResults: true, decided: { exits: null, moments: 300 } })), ["reported", false]);
+  assert.deepEqual(stand(one(idol([yes("p")]), [full("p", "riley", 400)], opts(300))), ["reported", true]);
+});
+
+test("when a person first decided a result: the earliest its changes keep, never a fix's", () => {
+  const found = (was, more = {}) => ({ fix: false, reopen: false, was, ...more });
+  // Classic's, with no line in the History; and one decided on the desk.
+  assert.equal(firstDecided(300, []), 300);
+  assert.equal(firstDecided(300, [found(null)]), 300);
+  // Decided again, and again: the time on it is the last one's.
+  assert.equal(firstDecided(300, [found(null), found(100), found(200)]), 100);
+  // A fix's lock is nobody's decision; a result it found decided was, and one a person decided after it is.
+  assert.equal(firstDecided(300, [found(null, { fix: true })]), null);
+  assert.equal(firstDecided(300, [found(100, { fix: true })]), 100);
+  assert.equal(firstDecided(300, [found(null, { fix: true }), found(200)]), 300);
+  assert.equal(firstDecided(300, [found(null, { fix: true }), found(200, { fix: true })]), null);
+  // Left to the answers again, then decided.
+  assert.equal(firstDecided(300, [found(100, { reopen: true }), found(null)]), 300);
 });
 
 test("an admin's decision stays as it is", () => {
