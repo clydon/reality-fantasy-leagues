@@ -266,6 +266,6 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
     }
   }
 
-  return { ready, game, sides, ordered, couch, behind, m, at, choices, def, calls, callOf, players, midGame, quick, amounts, live, pick, missing, moved, leaderOf, playerOf, chosen, ofP, fetched, autoLine, lineNow, askOf, squares, start, busy };
+  return { ready, now, game, sides, ordered, couch, behind, m, at, choices, def, calls, callOf, players, midGame, quick, amounts, live, pick, missing, moved, leaderOf, playerOf, chosen, ofP, fetched, autoLine, lineNow, askOf, squares, start, busy };
 }
 export type MakeModel = ReturnType<typeof useMakeModel>;

@@ -156,6 +156,34 @@ dismisses if you ignore it." The full design round is the sports lane's; this is
 - **Left out:** a team's own number (the engine settles only a game's total: BACKLOG 545), catches (the projections read has yards
   alone), the two-minute warnings, overtime, every sport but football. A tie in the 2nd half counts for nobody (11% of games).
 
+## Mid-game calls 1.1: the best call right now, and the odds (2026-12-21, branch midgame-v1; the site admin's screen only)
+
+The user: "I want the game button to suggest the calculated best prediction call to ask. It won't repeat if it was already asked." "Maybe
+in the best suggested call you can reroll or swipe to go to another call." "Show projections or odds of one prediction vs the other."
+- **The card** (`src/new/sports/best-call.tsx`) tops Make a game's squares: the popup's own plate (`call-ask.tsx`, shared: the question, its
+  numbers, one tap to call it), Another or a swipe for the next, dots for how many. The deal holds while the drive does; opened again on the
+  same drive, it's where it was left. It's the same height whatever it asks. Nothing good: no card. While the sheet's open no popup comes.
+- **The picker** (`call-prompt.ts` `bestCalls`): the popup's own question first while one's due, then the same kinds in the same order, at
+  most six, each another kind or person. Without the popup's pacing, but never one asked on this game (the couch's, yours, or the popup's on
+  this phone; a drive's, only about the same drive), nor about something about to start (`OPEN_MS`: clear of nine in ten of the drives on
+  2026-12-20's 12 games), nor an answer over 80% likely. During a drive a number is about the next quarter or the 2nd half ("the rest of
+  the half" would leave the drive out); in the 4th, "from the Rams' next drive on".
+- **The odds** (`call-odds.ts`, NFL only), on every answer, on the card and the popup. **Fitted on the 2025 season** (285 games, each with its
+  line) by `scripts/dev-test/call-odds.js`, which also checks them:
+  - *A drive's end:* a multinomial logistic on 9,983 asks (where the drive starts when it's known, else where the other side has the ball;
+    time left in the half; the score late on; the side's expected points from the line). Log loss 1.293 on games held out, 1.350 saying
+    the season's shares every time. On Sunday 2026-12-20's 12 games, never fitted: said 34% on average, 37% happened; 23%, 24%; 16%, 14%;
+    43%, 46%; log loss 1.255 against 1.311.
+  - *Who wins the 2nd half:* the line's margin (logistic, 253 halves; 32 were level and count for nobody). Not ESPN's live win
+    probability: that's the whole game's, and the summary we keep leaves it out. The score at the half isn't in it.
+  - *A number over a line:* 50% for a player's; both teams' points by the number (45 to 56%). The lines were reset to earn it (`MIDDLE`):
+    points in the rest of the half asked in the 1st went over only 31% of the time. Now 49 to 50% for each of the four, on 23,601 asks
+    in the season; on Sunday's games, not fitted: passing 44%, receiving 47, rushing 51, points 48.
+- **Two fits exist:** the sports lane's (redesign-sports, `src/new/dev/midgame-lab/chances.ts`) is the other; one of them goes.
+- **Checks:** tests/sports-call-prompt.test.js; `scripts/dev-test/check-best-call.js`; `call-prompts-replay.js --button=<minutes>` prints
+  what the button would deal through a real game.
+- **Not in it:** college football's odds (its rates are its own), other sports, a team's own number.
+
 ## Noticed, not done
 
 - A part game's results come live only through the season's games read (season-games.ts `liveFor`: a viewer shown everything);
