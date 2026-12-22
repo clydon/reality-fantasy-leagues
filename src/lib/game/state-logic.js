@@ -2479,9 +2479,11 @@ class SnakeDraftStrategy {
   // Keeps draftOrder in sync in case players were added/removed some other way. Inactive players
   // (joined after the draft concluded, not yet activated) are deliberately left out until
   // RosterLogic.activatePlayer() folds them in -- otherwise they'd silently re-enter the snake rotation.
+  // Written only where it changes: asking whose turn it is (currentTurn) is a look, often at a state many looks share.
   static syncOrder(state){
-    state.draftOrder = state.draftOrder.filter(pid => Core.getPlayer(state, pid));
-    state.players.forEach(p=>{ if(p.active !== false && !isGhost(p) && !state.draftOrder.includes(p.id)) state.draftOrder.push(p.id); });
+    const order = state.draftOrder.filter(pid => Core.getPlayer(state, pid));
+    state.players.forEach(p=>{ if(p.active !== false && !isGhost(p) && !order.includes(p.id)) order.push(p.id); });
+    if(order.length !== state.draftOrder.length || order.some((id, i) => id !== state.draftOrder[i])) state.draftOrder = order;
   }
   // Snake draft turn: round 0 goes draftOrder[0..N-1], round 1 goes reversed, etc.
   static currentTurn(state){

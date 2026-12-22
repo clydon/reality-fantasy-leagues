@@ -439,7 +439,8 @@ async function viewsOf(user: SessionUser, seasonId: string, here: GameHere[], me
   const read = await Promise.all(
     here.map((h) =>
       viewWithCalls(user, seasonId, h, memo).then(
-        (view) => ({ h, view }),
+        // The view is the request's, every part's that asks for it; what a reveal of it carries (revealAlong) is written on this read's own.
+        (view) => ({ h, view: view.catchUp ? { ...view, catchUp: { ...view.catchUp } } : view }),
         (e) => {
           console.error(`[season-games] league ${h.game.leagueId}:`, e);
           return null;
