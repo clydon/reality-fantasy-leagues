@@ -10,7 +10,8 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { sportOf } from "@/lib/sports";
-import { catValue, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
+import { catValue, glanceCats, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
+import { stakeWords } from "@/lib/sports/game-glance";
 import type { GameView } from "../data";
 import { first } from "../show/moves";
 import { ordinal } from "@/lib/sports/team-season";
@@ -115,8 +116,16 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   // The plate over it says the result ("Beat Cy · 8 of 9 categories": the check's P1, said twice); the card says which categories.
   const lead = `You took ${week.won} of ${n} against ${them}${tieWords}`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
+  // The season's last week (part 63): what it asks of you, over what last week came to, as the watch along's door says it.
+  const stake = g.over ? undefined : glanceCats(g)?.stake;
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
+      {stake && (
+        <div data-cat-stake className="mb-3 border-b border-border pb-3">
+          <p className="text-detail text-muted-foreground">The final week</p>
+          <b className="mt-0.5 block text-[18px] font-semibold leading-snug">{stakeWords(stake, v.stats.length)}</b>
+        </div>
+      )}
       <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}

@@ -1688,6 +1688,14 @@ class MatchupLogic {
     const week = Cats.categoryWeek(totals, MatchupLogic.seatsAt(state, ep.number), ep.number - startEpisode(state), parts.categories, state.statDefs || {}, { odd: parts.odd, quiet: 'tie' });
     return { number: ep.number, games: week.games.map(g => ({ a: g.a, b: g.b, cats: g.matchup ? g.matchup.cats : null, aWins: g.matchup ? g.matchup.a.wins : null, bWins: g.matchup ? g.matchup.b.wins : null })) };
   }
+  // Lane 6 part 63: who plays whom in a week to come of the regular season, by categories ({ a, b }, b null against the others' middle
+  // or on a bye), off the same round robin, for the views alone (the last week's stake before it begins).
+  static pairsAt(state, number){
+    const parts = StatsLogic.categories(state);
+    if(!parts || parts.by === 'roto' || number < startEpisode(state)) return [];
+    const totals = StatsLogic.totals(state, [], (state.players || []).map(p => p.id), parts.categories);
+    return Cats.categoryWeek(totals, MatchupLogic.seatsAt(state, number), number - startEpisode(state), parts.categories, state.statDefs || {}, { odd: parts.odd, quiet: 'tie' }).games.map(g => ({ a: g.a, b: g.b }));
+  }
   // The score rows with each one's `matchups` (their record, seed, how far they went), ranked as the game ranks (rankKey), then by
   // their points.
   static apply(state, rows){

@@ -65,6 +65,13 @@ export function stakeWords(stake: { need: number | null; slip: string[] }, n: nu
   return `You can still win it if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
 }
 
+/** The same for a row, before the week begins (part 63): "final week: take 8 of 9 to win". */
+export function stakeShort(stake: { need: number | null; slip: string[] }, n: number): string {
+  if (stake.need === 0) return "you've won the season";
+  if (stake.need !== null) return `final week: take ${stake.need === n ? `all ${n}` : `${stake.need} of ${n}`} to win`;
+  return stake.slip.length ? `final week: you need ${stake.slip.map(first).join(" and ")} to slip too` : "1st is out of reach";
+}
+
 /** Head to head by points as your seat stands (lane 6 part 47; results.ts, watch-yours.tsx): whom you play next and in which round, out
  *  of the playoffs or not (match-words.ts matchOf), your week as it's played (each side's points so far: GameView.weekLive), your last
  *  result and everyone's record, so a glance says the matchup ("Ann · up 1.9", "The championship · Ann next"), never a points race. */
@@ -588,6 +595,12 @@ function catsWords(x: SportGlanceIn, c: GlanceCats): SportGlance | null {
   }
   const w = c.week;
   if (!w || !you) return null;
+  // The season's last week next: what it asks of you, never last week's result (part 63; the watch along's door says it while it's on).
+  if (c.stake) {
+    const at = placeWords(you.place, records.filter((r) => r.place === you.place).length > 1);
+    const asks = stakeShort(c.stake, c.n);
+    return { shape: "place", line: `${at} · ${asks}`, chip: ordinal(you.place), watcher: watcher || `${at} · ${asks}`, fact: asks.charAt(0).toUpperCase() + asks.slice(1) };
+  }
   // The count is yours, said with "took" (the check: after "lost to Ann" a bare "3 of 9" read as three lost), and the row fits beside its
   // chip at 390 (38 characters: "categories" was cut on the odd one out's, so the unit is the page's to say; the odd one out plays "the
   // middle" here, "the others' middle" on the page, where there's room).

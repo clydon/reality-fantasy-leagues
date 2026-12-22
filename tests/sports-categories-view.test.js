@@ -100,3 +100,15 @@ test("seasonEndWords: the champion or 1st, and where you finished", () => {
   assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: false }, { name: "Cy P", place: 2, you: true, record: { champion: true } }]), "You won the season");
   assert.equal(seasonEndWords([{ name: "Bo B", place: 1, you: true }, { name: "Cy P", place: 1, you: false }]), null, "everyone level: no winner said");
 });
+
+test("the last week, next and not begun, says what it asks of you on a row, never last week's result (lane 6 part 63)", () => {
+  const { catsLead, stakeShort } = jiti("../src/lib/sports/game-glance.ts");
+  assert.equal(stakeShort({ need: 8, slip: [] }, 9), "final week: take 8 of 9 to win");
+  assert.equal(stakeShort({ need: 9, slip: [] }, 9), "final week: take all 9 to win");
+  assert.equal(stakeShort({ need: 0, slip: [] }, 9), "you've won the season");
+  assert.equal(stakeShort({ need: null, slip: ["Bo Reed"] }, 9), "final week: you need Bo to slip too");
+  assert.equal(stakeShort({ need: null, slip: [] }, 9), "1st is out of reach");
+  const c = { by: "categories", n: 9, week: { episode: 5, against: "Cy", median: false, won: 0, lost: 9, tied: 0 }, records: [{ name: "Bo", place: 1, wins: 25, losses: 19, ties: 0, you: false }, { name: "Ann", place: 2, wins: 21, losses: 24, ties: 0, you: true }], stake: { need: 8, slip: [] } };
+  assert.equal(catsLead(c).fact, "Final week: take 8 of 9 to win");
+  assert.match(catsLead({ ...c, stake: undefined }).fact, /^Lost to Cy/);
+});

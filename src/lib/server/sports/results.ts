@@ -318,7 +318,9 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).
-  const scored = g.table.some((r) => r.total !== 0 || (!!r.record && r.record.wins + r.record.losses + r.record.ties > 0));
+  // Roto shares every category's points out from the start, so level at 20 each before a game's played isn't a place (lane 6 part 63).
+  const roto = g.categories?.by === "roto" ? (g.categories.roto ?? []) : null;
+  const scored = roto ? roto.some((r) => Object.values(r.values).some((v) => !!v)) : g.table.some((r) => r.total !== 0 || (!!r.record && r.record.wins + r.record.losses + r.record.ties > 0));
   // Mid-week (nothing scored by the engine yet, a final settled): the table as the page counts it, places shared on a tie.
   // Head to head on a week's picks (lane 6 part 51, the gallery's Head-to-head pick'em): the season is the record's, never a table by
   // this week's picks ("4th · 1 point behind Jordan"); this week's right picks so far are the matchup's race instead (match.live), a
