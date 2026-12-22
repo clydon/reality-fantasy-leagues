@@ -8,6 +8,7 @@ import { addOrFix, votesSeen, type Landing, type Stage } from "@/lib/game/score-
 import { runtimeText } from "@/lib/game/watch-along";
 import type { LiveSeen, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
+import { FitName } from "../ui/fit-line";
 import { useSheetHistory } from "../ui/sheet-history";
 import { CastFace, firstOf, GroupChip, whoCan } from "./live-view";
 import { Option, StageChips } from "./score-stages";
@@ -330,7 +331,9 @@ function ReadCard({ r, sc, at, saving, index, lead, vote, stages, results, onSco
               <span className={`rounded-[4px] ${who === n ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
                 <CastFace name={n} sc={sc} size={52} />
               </span>
-              <span className="w-full truncate text-center text-[12.5px] font-semibold">{firstOf(sc, n)}</span>
+              <span className="w-full text-center text-[12.5px] font-semibold">
+                <FitName px={12.5}>{firstOf(sc, n)}</FitName>
+              </span>
             </button>
           ))}
         </div>

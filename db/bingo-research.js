@@ -21,6 +21,7 @@ const { askedAs } = require("../src/lib/game/show-asked.js");
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { kindOf, partWord } = require("../src/lib/game/formats/rulebook-schema.js");
 const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
+const { calledIn, listed, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 const { seasonRulebook } = require("./rulebooks.js");
 const { resolveFormat } = require("./show-formats.js");
@@ -74,9 +75,10 @@ function phaseLines(phases, n, stillIn) {
 
 /**
  * The prompt. `episode` null writes the season's own bank (any regular episode, no names). `stillIn`: who's still in when it airs
- * (names as to write them), [] for a show without a cast; `avoid`: the show's scoring moments' labels.
+ * (names as to write them), [] for a show without a cast; `called`: what the show calls them; `avoid`: the show's scoring moments'
+ * labels.
  */
-function buildBingoPrompt({ showName, season, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], term = "people", avoid = [] }) {
+function buildBingoPrompt({ showName, season, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], called = {}, term = "people", avoid = [] }) {
   const ep = part.singular;
   const forSeason = episode == null;
   const which = forSeason ? null : episodeKind({ n: episode, count, title, note });
@@ -113,7 +115,8 @@ function buildBingoPrompt({ showName, season, kind = "competition", part = { sin
     "  goes fishing\", \"A chat at the water well\"), never as a question, never \"someone does something\".",
     "- Different from each other: no two squares that the same moment would tick.",
     named ? `- About anyone in particular: at most ${NAMED} squares may name someone, and only someone from this list of the ${term} still in, written as listed:` : null,
-    named ? `  ${stillIn.join(", ")}` : forSeason ? "- About nobody in particular: no names, since anyone could be gone by the time a square is dealt." : null,
+    named ? `  ${listed(stillIn, called).join(", ")}` : forSeason ? "- About nobody in particular: no names, since anyone could be gone by the time a square is dealt." : null,
+    named && listedNote(stillIn, called) ? `  ${listedNote(stillIn, called)}` : null,
     "",
     "Give each square a likelihood:",
     `- likely: it comes up in most ${part.plural}`,
@@ -139,13 +142,14 @@ function tidy(label) {
   return t ? cap(t) : "";
 }
 
-/** Whether a square names one of `names` (a whole name, or a first name of three letters or more). */
-function namesSomeone(label, names) {
+/** Whether a square names one of `names` (a whole name, a first name of three letters or more, or what the show calls them). */
+function namesSomeone(label, names, called = {}) {
   const words = ` ${fold(label)} `;
   return names.some((n) => {
     const full = fold(n);
     const first = full.split(" ")[0];
-    return (full && words.includes(` ${full} `)) || (first.length >= 3 && words.includes(` ${first} `));
+    const by = called[n] ? fold(called[n]) : "";
+    return (full && words.includes(` ${full} `)) || (first.length >= 3 && words.includes(` ${first} `)) || (!!by && words.includes(` ${by} `));
   });
 }
 
@@ -155,7 +159,7 @@ function namesSomeone(label, names) {
  * names someone in at most NAMED squares (`anyone` false: the season's own bank, which names nobody). Throws only when there's no
  * JSON at all.
  */
-function parseBingoAnswer(text, { avoid = [], names = [], anyone = true } = {}) {
+function parseBingoAnswer(text, { avoid = [], names = [], called = {}, anyone = true } = {}) {
   const raw = JSON.parse(Research.extractJsonObject(String(text || "")));
   const list = Array.isArray(raw.squares) ? raw.squares : Array.isArray(raw) ? raw : [];
   const scored = new Set(avoid.map(fold));
@@ -182,7 +186,7 @@ function parseBingoAnswer(text, { avoid = [], names = [], anyone = true } = {}) 
               ? "written twice"
               : scored.has(fold(label))
                 ? "one of the show's scoring moments"
-                : namesSomeone(label, names) && (!anyone || ++named > NAMED)
+                : namesSomeone(label, names, called) && (!anyone || ++named > NAMED)
                   ? anyone
                     ? `more than ${NAMED} squares name someone`
                     : "names someone (the season's squares name nobody)"
@@ -324,12 +328,13 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
   if (!head[0]) throw new Error("Season not found");
   const [blocks, { rows: cast }] = await Promise.all([
     blocksOf(pool, seasonId),
-    pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
+    pool.query("SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
   ]);
   const avoid = [...new Set(momentsFor(blocks).filter((m) => !m.off && m.label).map((m) => String(m.label).replace(/\.$/, "")))];
   const base = {
     /** Everyone in the season, for the parse's names check. */
     cast: cast.map((c) => c.name),
+    called: calledIn(cast),
     showName: askedAs(head[0]),
     season: head[0].season_number,
     kind: kindOf(blocks),
@@ -349,7 +354,7 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
       [seasonId, episode]
     ),
   ]);
-  const roster = { castaways: cast.map((c, i) => ({ id: String(i), name: c.name })) };
+  const roster = rosterOf(cast.map((c) => c.name), base.called);
   const gone = new Set(exits.map((e) => (StateLogic.Core.findCastawayByName(roster, e.castaway_name).castaway || {}).name).filter(Boolean));
   return {
     ...base,

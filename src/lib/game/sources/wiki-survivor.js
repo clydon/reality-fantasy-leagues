@@ -15,8 +15,10 @@
 //
 // Pure: `tables.page` is the API's answer for the whole page ({ parse: { text } }). html-table.js turns its tables into grids.
 
-/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { gridsIn } = require('./html-table.js');
+const { quotedName } = require('../cast-name.js');
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 const plain = (s) =>
   String(s || '')
@@ -29,8 +31,9 @@ const uniq = (cells) => [...new Set(cells.filter(Boolean))];
 /** A cell that says nothing: empty, a dash, "None", "TBD", or only those between its slashes and brackets ("TBD / (TBD)"). */
 const blank = (t) => !String(t || '').split(/[\/()\[\],]/).some((part) => part.trim() && !/^(—|–|-|none|tbd|tba|n\/a|·|no vote)$/i.test(part.trim()));
 
-/** The people a cell names: the app's own names, by full name, else by a first (or only) name one person has. */
-function namesIn(text, people) {
+/** The people a cell names: the app's own names, by full name or what the show calls them (`called`: cast-listed.js), else by a first
+ *  (or only) name one person has. */
+function namesIn(text, people, called = {}) {
   const found = [];
   const parts = String(text || '')
     .replace(/\([^)]*\)/g, ' ')
@@ -40,7 +43,8 @@ function namesIn(text, people) {
   for (const part of parts) {
     // A wiki calls people by the name the show does: a first name, a nickname, sometimes a surname (Kilby). So: the whole
     // name, or any one word of it, when only one person on the list has it.
-    const hits = people.filter((p) => plain(p) === part || plain(p).split(' ').includes(part) || plain(p).startsWith(`${part} `));
+    const own = people.filter((p) => plain(called[p] || quotedName(p)) === part);
+    const hits = own.length === 1 ? own : people.filter((p) => plain(p) === part || plain(p).split(' ').includes(part) || plain(p).startsWith(`${part} `));
     if (hits.length === 1 && !found.includes(hits[0])) found.push(hits[0]);
   }
   return found;
@@ -77,7 +81,7 @@ function guideFor(grid, episode) {
 }
 
 /** The voting history for one episode: its votes in order, each { out, count, cast: Map(voter name → [words]) }. */
-function votesFor(grid, episode, people) {
+function votesFor(grid, episode, people, called) {
   if (!grid) return [];
   // A row's label is its first cell (Wikipedia: "Eliminated", then data; the Survivor Wiki spans its label over two).
   const label = (row) => plain(row[0] ? row[0].text : '');
@@ -96,8 +100,8 @@ function votesFor(grid, episode, people) {
   }
   for (const row of grid.slice(grid.indexOf(outs) + 1)) {
     // The voter is the row's first cell, or its second where the first is only a marker.
-    const first = namesIn(row[0] ? row[0].text : '', people);
-    const who = first.length === 1 ? first : namesIn(row[1] && row[1] !== row[0] ? row[1].text : '', people);
+    const first = namesIn(row[0] ? row[0].text : '', people, called);
+    const who = first.length === 1 ? first : namesIn(row[1] && row[1] !== row[0] ? row[1].text : '', people, called);
     if (who.length !== 1) continue;
     for (const v of votes) {
       // A cell that isn't theirs alone (a note across the row) or that names themselves isn't a vote. Someone who casts two
@@ -105,7 +109,7 @@ function votesFor(grid, episode, people) {
       const said = uniq(v.cols.map((c) => row[c]))
         .filter((cell) => cell !== row[0] && cell !== row[1] && !v.seen.has(cell) && v.seen.add(cell))
         .map((cell) => cell.text)
-        .filter((t) => t && !/^(—|–|-|·)$/.test(t) && !namesIn(t, people).includes(who[0]));
+        .filter((t) => t && !/^(—|–|-|·)$/.test(t) && !namesIn(t, people, called).includes(who[0]));
       if (said.length) v.cast.set(who[0], [...(v.cast.get(who[0]) || []), ...said]);
     }
   }
@@ -127,7 +131,7 @@ function exitOf(words, exitMethods) {
   return want && exitMethods.includes(want) ? want : null;
 }
 
-function read(tables, { episode, people, checklist, episodeFields = [], exitMethods = [] }) {
+function read(tables, { episode, people, called = {}, checklist, episodeFields = [], exitMethods = [] }) {
   const html = tables.page && tables.page.parse ? tables.page.parse.text : '';
   const grids = gridsIn(typeof html === 'string' ? html : (html && html['*']) || '');
   const guide = gridWith(grids, [/immunity/i, /reward/i, /eliminated/i]);
@@ -143,35 +147,35 @@ function read(tables, { episode, people, checklist, episodeFields = [], exitMeth
   const g = guide ? guideFor(guide, episode) : null;
   if (!g || !g.out.some((t) => !blank(t))) return { found: false, through };
 
-  const votes = votesFor(history, episode, people);
+  const votes = votesFor(history, episode, people, called);
   const has = new Set(checklist.map((f) => f.key));
   const yes = (b) => (b ? 'yes' : 'no');
   // A win is one person's when the cell names one person outside its brackets: two or more is a pair or a team, which the
   // table can't tell apart from the checklist's "on the tribe that won". Who they took along is inside the brackets.
   // Named among several, it isn't said either way (undefined): that's for a source that knows what kind of challenge it was.
   const wonAlone = (cells, name) => {
-    const lists = cells.map((t) => namesIn(t.replace(/\[[^\]]*\]/g, ''), people));
+    const lists = cells.map((t) => namesIn(t.replace(/\[[^\]]*\]/g, ''), people, called));
     if (lists.some((n) => n.length === 1 && n[0] === name)) return 'yes';
     return lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
   };
-  const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people).includes(name));
-  const outNames = uniq(g.out.flatMap((t) => namesIn(t, people)));
+  const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people, called).includes(name));
+  const outNames = uniq(g.out.flatMap((t) => namesIn(t, people, called)));
   const repeats = [];
   const unmatched = [];
-  for (const t of g.out) if (!blank(t) && !namesIn(t, people).length) unmatched.push(t);
+  for (const t of g.out) if (!blank(t) && !namesIn(t, people, called).length) unmatched.push(t);
   // Only a cell that names someone is a vote. An episode whose council had none ("None" all the way down) says nothing
   // about who was there.
-  const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people).length)));
+  const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people, called).length)));
   const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled)/i;
 
   const peopleOut = people.map((name) => {
     const cast = votes.flatMap((v) => (v.cast.get(name) || []).filter((said) => !absent.test(said)).map((said) => ({ said, v })));
-    const targets = cast.flatMap((x) => namesIn(x.said, people));
+    const targets = cast.flatMap((x) => namesIn(x.said, people, called));
     for (const other of targets.slice(1)) if (other !== targets[0]) repeats.push({ name, key: 'votedFor', value: other });
-    const against = votes.reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people).includes(name)).length, 0), 0);
+    const against = votes.reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people, called).includes(name)).length, 0), 0);
     const left = outNames.includes(name);
-    const mine = g.went.find((w) => namesIn(w.text, people).includes(name));
-    const myVote = votes.find((v) => namesIn(v.out, people).includes(name));
+    const mine = g.went.find((w) => namesIn(w.text, people, called).includes(name));
+    const myVote = votes.find((v) => namesIn(v.out, people, called).includes(name));
     const all = {
       leftTheGame: yes(left),
       exitMethod: left ? exitOf(`${mine ? `${mine.finish} ${mine.text}` : ''} ${myVote ? myVote.count : ''}`, exitMethods) : null,

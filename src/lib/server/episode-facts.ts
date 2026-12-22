@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Facts from "@/lib/game/formats/episode-facts.js";
 import type { FactEntry, FactOutcome } from "@/lib/game/formats/episode-facts.js";
+import type { Called } from "@/lib/game/formats/cast-listed.js";
 import type { ResearchWord } from "@/lib/game/show-calls";
 import type { LeagueState } from "@/lib/game/types";
 import { pool } from "./db";
@@ -39,7 +40,7 @@ export async function episodeFactsFor(state: LeagueState, view: LeagueState, now
       WHERE sh.slug = $1 AND er.season_number = $2 AND er.source = 'combined'`,
     [s.showId, Number(s.wikiSeason), now]
   );
-  const cast = (view.castaways ?? []).map((c) => ({ id: c.id, name: c.name }));
+  const cast = (view.castaways ?? []).map((c) => ({ id: c.id, name: c.name, goesBy: c.goesBy }));
   const out = new Map<number, Record<string, FactOutcome>>();
   const recent = new Set<number>();
   for (const r of rows) {
@@ -114,10 +115,11 @@ export function factContextKept(seasonId: string, now = Date.now()): Promise<Rec
 }
 
 /** Research's word on who says an episode's title quote, for a show call on it (show-calls.ts), from its stored episodeFacts section:
- *  someone in `people` by their name there (research may spell it without its accents, and an answer is matched whole), someone outside
+ *  someone in `people` by their name there (research may spell it without its accents, and an answer is matched whole) or by what the
+ *  show calls them (`called`), someone outside
  *  the cast as research says it, none said (not shown), or null for nothing sure yet. Pure. */
-export function quoteWord(section: unknown, people: string[]): ResearchWord | null {
-  const o = Facts.outcomeOf(Facts.looseEpisodeFacts(section), "titleQuote", people.map((name) => ({ id: name, name })));
+export function quoteWord(section: unknown, people: string[], called: Called = {}): ResearchWord | null {
+  const o = Facts.outcomeOf(Facts.looseEpisodeFacts(section), "titleQuote", people.map((name) => ({ id: name, name, goesBy: called[name] })));
   if (o?.state === "who") return { answer: o.who };
   if (o?.state === "outside") return { answer: o.name };
   return o?.state === "none" ? { notShown: true } : null;

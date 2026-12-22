@@ -33,6 +33,7 @@ import { seenThrough } from "./guard";
 import { ListingsUnavailable, showCast } from "./listings";
 import { castAnchor, castPhotosFor, findArtLater, notThisSeason } from "./show-art";
 import { followSeason } from "./sports/season";
+import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { libraryTemplates, otherSeasonRulebook } from "./templates";
 
@@ -753,6 +754,7 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
     }
     if (cast.length) {
       await c.query("INSERT INTO season_cast_changes (season_id, field, after, changed_by) VALUES ($1, 'created', $2, $3)", [seasonId, String(cast.length), user.id]);
+      if (row.cast_from !== "listing" && row.cast_answer?.includes('"goesBy"')) await c.query(NAMES_CAME, [seasonId]);
     }
     await c.query(
       `UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true, cast_size = $3, cast_approved_at = CASE WHEN $3 > 0 THEN now() END,

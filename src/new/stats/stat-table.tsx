@@ -9,6 +9,7 @@ import { fullWords } from "@/lib/stats/words";
 import { useSeasonStats } from "../data";
 import { Face } from "../show/parts";
 import { FreePlate, Plates } from "../show/people-look";
+import { FitName } from "../ui/fit-line";
 
 export { fullWords };
 
@@ -373,10 +374,16 @@ export function StatTable({
             <Face src={x.r.photo} name={x.r.name} className={`size-[30px] flex-none rounded-[6px] text-[12px] ${dim ? "opacity-70 grayscale" : ""}`} />
             {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
             <span className="grid min-w-0 justify-items-start gap-0.5">
-              <b className={`max-w-full truncate text-row font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
-                {x.r.short}
-                {x.r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{x.r.number}</span> : null}
-              </b>
+              {x.r.number ? (
+                <b className={`max-w-full truncate text-row font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
+                  {x.r.short}
+                  <span className="type-num ml-1 font-normal text-muted-foreground">#{x.r.number}</span>
+                </b>
+              ) : (
+                <b className={`min-w-0 max-w-full text-row font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
+                  <FitName px={15}>{x.r.short}</FitName>
+                </b>
+              )}
               {sub}
             </span>
           </button>

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
 import { airTime, lockTime } from "../clock";
+import { calledOf } from "@/lib/game/cast-name.js";
 import { inShowWords, type ShowWords } from "@/lib/game/show-words";
 import { backstage, gameAdmin, type WaiverAdminGame, type WaiverWeek } from "../data";
 import { Pictogram } from "../couch/gallery-bold/icons";
@@ -69,7 +70,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                   onClick={() => setSpot(id)}
                   className={`flex h-9 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === id ? (week.replace.includes(id) ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background") : "bg-secondary"}`}
                 >
-                  {week.replace.includes(id) ? "Replace" : "Drop"} {first(face(id)?.name ?? "someone")}
+                  {week.replace.includes(id) ? "Replace" : "Drop"} {calledOf(face(id)) || "someone"}
                 </button>
               ))}
             </div>

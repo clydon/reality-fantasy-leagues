@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Check, ChevronLeft, Link2, Shuffle, X } from "lucide-react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { ruleAnswers } from "@/components/waivers/waivers-words";
 import type { LeagueState } from "@/lib/game/types";
@@ -525,8 +526,6 @@ function Avatar({ c, size = "md", dim }: { c: SampleCastaway; size?: "sm" | "md"
   );
 }
 
-const firstName = (name: string) => name.split(" ")[0];
-
 function Heading({ children }: { children: ReactNode }) {
   return <h3 className="type-caption mb-2 text-[15px] tracking-[0.04em] text-muted-foreground">{children}</h3>;
 }
@@ -593,7 +592,7 @@ function TeamRow({ label, team }: { label: string; team: SampleCastaway[] }) {
           <In key={c.id} n={n}>
             <li className="flex flex-col items-center gap-1.5">
               <Avatar c={c} size="md" />
-              <span className="w-full truncate text-center text-[13px] font-semibold">{firstName(c.name)}</span>
+              <span className="w-full truncate text-center text-[13px] font-semibold">{calledOf(c)}</span>
             </li>
           </In>
         ))}
@@ -654,7 +653,7 @@ function Ladder({ sample, size, onShuffle }: { sample: Sample; size: number; onS
           <In key={p.castaway.id} n={n}>
             <li className="flex h-12 items-center gap-2 border-t border-border px-2">
               <Avatar c={p.castaway} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{firstName(p.castaway.name)}</span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{calledOf(p.castaway)}</span>
               {moments.map((m) => {
                 const v = at(p.points, m.k);
                 // The episode they went out is the one that shows "Out"; after it, their final, greyed.
@@ -707,7 +706,7 @@ function LineupRows({ sample }: { sample: Sample }) {
           <In key={c.id} n={from + n}>
             <li className="flex flex-col items-center gap-1.5">
               <Avatar c={c} dim={dim} />
-              <span className={cn("w-full truncate text-center text-[13px] font-semibold", dim && "text-muted-foreground")}>{firstName(c.name)}</span>
+              <span className={cn("w-full truncate text-center text-[13px] font-semibold", dim && "text-muted-foreground")}>{calledOf(c)}</span>
             </li>
           </In>
         ))}
@@ -774,7 +773,7 @@ function PickupCard({ out, replacement, gone }: { out: SampleCastaway; replaceme
     <div className="flex items-center justify-center gap-4">
       <In n={0} className="flex flex-col items-center gap-2">
         <Avatar c={out} size="lg" dim />
-        <span className="max-w-24 truncate text-[13px] font-semibold text-muted-foreground">{firstName(out.name)}</span>
+        <span className="max-w-24 truncate text-[13px] font-semibold text-muted-foreground">{calledOf(out)}</span>
         {gone && (
           <span className="type-caption bg-live px-2 py-1 text-[13px] tracking-[0.04em] text-live-foreground">Went home</span>
         )}
@@ -782,7 +781,7 @@ function PickupCard({ out, replacement, gone }: { out: SampleCastaway; replaceme
       <ArrowRight className="size-6 shrink-0 text-muted-foreground" strokeWidth={2.2} aria-hidden />
       <In n={2} className="flex flex-col items-center gap-2">
         <Avatar c={replacement} size="lg" />
-        <span className="max-w-24 truncate text-[13px] font-semibold">{firstName(replacement.name)}</span>
+        <span className="max-w-24 truncate text-[13px] font-semibold">{calledOf(replacement)}</span>
         <span className="type-caption bg-good px-2 py-1 text-[13px] tracking-[0.04em] text-good-foreground">Picked up</span>
       </In>
     </div>
@@ -859,7 +858,7 @@ function UsedGrid({ picks, pool }: { picks: SampleCastaway[]; pool: SampleCastaw
             <li className="flex flex-col items-center gap-1.5">
               <Avatar c={c} dim={used.has(c.id)} />
               <span className={cn("w-full truncate text-center text-[13px] font-semibold", used.has(c.id) && "text-muted-foreground line-through")}>
-                {firstName(c.name)}
+                {calledOf(c)}
               </span>
             </li>
           </In>

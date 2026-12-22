@@ -45,9 +45,9 @@ function exitFrom(result, exitMethods) {
 
 /**
  * The app's names matched to the data's people, once: by full name, else by the short name the data uses when only one
- * person in the season has it, else by first name the same way. Returns Map(app name → castaway_id) and who found no match.
+ * person in the season has it (or what the show calls them, `called`, is it), else by first name the same way. Returns Map(app name → castaway_id) and who found no match.
  */
-function matchPeople(people, cast) {
+function matchPeople(people, cast, called = {}) {
   const ids = new Map();
   const unmatched = [];
   const only = (rows) => (new Set(rows.map((c) => c.castaway_id)).size === 1 ? rows[0].castaway_id : null);
@@ -56,6 +56,7 @@ function matchPeople(people, cast) {
     const id =
       only(cast.filter((c) => plain(c.full_name) === n)) ||
       only(cast.filter((c) => plain(c.castaway) === n)) ||
+      only(cast.filter((c) => called[name] && plain(c.castaway) === plain(called[name]))) ||
       only(cast.filter((c) => n.startsWith(`${plain(c.castaway)} `) || plain(c.full_name).endsWith(` ${n.split(' ').pop()}`))) ||
       only(cast.filter((c) => plain(c.full_name).split(' ')[0] === n.split(' ')[0]));
     if (id) ids.set(name, id);
@@ -64,7 +65,7 @@ function matchPeople(people, cast) {
   return { ids, unmatched };
 }
 
-function read(tables, { show, season, episode, people, checklist, episodeFields = [], exitMethods = [], hasMerge = false }) {
+function read(tables, { show, season, episode, people, called = {}, checklist, episodeFields = [], exitMethods = [], hasMerge = false }) {
   const vs = `${show.version}${String(season).padStart(2, '0')}`;
   const of = (t) => rowsOf(tables[t]).filter((r) => r.version_season === vs);
   const cast = of('castaways');
@@ -80,7 +81,7 @@ function read(tables, { show, season, episode, people, checklist, episodeFields 
   const trips = at('journeys');
   const here = at('boot_mapping');
   const kinds = new Map(of('advantage_details').map((d) => [d.advantage_id, d.advantage_type]));
-  const { ids, unmatched } = matchPeople(people, cast);
+  const { ids, unmatched } = matchPeople(people, cast, called);
   const nameOf = new Map([...ids].map(([name, id]) => [id, name]));
   const has = new Set(checklist.map((f) => f.key));
   const typeOf = new Map(checklist.map((f) => [f.key, f.type]));

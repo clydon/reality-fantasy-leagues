@@ -22,6 +22,7 @@
 const StateLogic = require("../src/lib/game/state-logic.js");
 const BotCalls = require("./bot-calls.js");
 const { jsonIn } = require("./card-research.js");
+const { listedAs } = require("../src/lib/game/formats/cast-listed.js");
 
 /** How many minutes before its lock the call run is due (no sooner than CALL_AFTER_PREV after the episode before it ends, no later
  *  than CALL_LAST before the lock). */
@@ -65,8 +66,8 @@ function answerWords(q, faces, listed) {
 }
 
 /**
- * The prompt. `asked`: the windows to call, [{ id (the question's), q, faces ([{ id, name }] or null) }]; `cast`: who's still in,
- * [{ id, name }] (the people a person question names, listed once); `airAt`, when episode n airs (words), or null; `term` what the
+ * The prompt. `asked`: the windows to call, [{ id (the question's), q, faces ([{ id, name, goesBy? }] or null) }]; `cast`: who's still in,
+ * [{ id, name, goesBy? }] (the people a person question names, listed once, with what the show calls them); `airAt`, when episode n airs (words), or null; `term` what the
  * show calls its cast. Pure.
  */
 function buildCallPrompt({ showName, season, episode: n, airAt = null, asked, cast = [], term = "cast members", state }) {
@@ -85,14 +86,14 @@ function buildCallPrompt({ showName, season, episode: n, airAt = null, asked, ca
   ];
   if (cast.length) {
     lines.push("", `The ${term} still in the game (use these ids exactly; if one of them has already left, don't name them):`);
-    for (const c of cast) lines.push(`- ${c.id}: ${c.name}`);
+    for (const c of cast) lines.push(`- ${c.id}: ${listedAs(c.name, c.goesBy)}`);
   }
   lines.push("", "The questions:");
   for (const a of asked) {
     const listed = same(a.faces);
     const said = str(a.q.ask) || a.id;
     lines.push(`- ${a.id}: ${/[.?!]$/.test(said) ? said : `${said}.`} About ${aboutWords(state, a.q, n)}. Answer with ${answerWords(a.q, a.faces, listed)}.`);
-    if (Array.isArray(a.faces) && !listed) for (const f of a.faces) lines.push(`    - ${f.id}: ${f.name}`);
+    if (Array.isArray(a.faces) && !listed) for (const f of a.faces) lines.push(`    - ${f.id}: ${listedAs(f.name, f.goesBy)}`);
   }
   const sample = (q) => {
     if (q.answer === "yesNo") return '"yes"';
@@ -120,8 +121,8 @@ function coerce(q, faces, v) {
     case "group": {
       const byName = new Map();
       for (const f of faces || []) {
-        const k = str(f.name).toLowerCase();
-        byName.set(k, byName.has(k) ? null : f.id);
+        // By name, or by what the show calls them ("Kilby").
+        for (const k of new Set([f.name, f.goesBy].map((x) => str(x).toLowerCase()).filter(Boolean))) byName.set(k, byName.has(k) ? null : f.id);
       }
       const ids = new Set((faces || []).map((f) => f.id));
       const one = (x) => {
@@ -230,14 +231,16 @@ async function calledOn(pool, leagueId) {
 async function windowsToCall(pool, state, episode, { now = Date.now(), airAt = null, skip = null } = {}) {
   const open = BotCalls.windowsAt(state, episode, { now, airAt }).filter((w) => !skip || !skip.has(`${w.q.id}|${w.window}`));
   const fgs = open.length ? await BotCalls.formatGroups(pool, state) : undefined;
+  const goes = new Map((state.castaways || []).filter((c) => c.goesBy).map((c) => [c.id, c.goesBy]));
   const asked = [];
   const waiting = [];
   for (const w of open) {
-    const faces = BotCalls.facesFor(state, w.q, fgs ? fgs.get(episode) : undefined);
+    const offered = BotCalls.facesFor(state, w.q, fgs ? fgs.get(episode) : undefined);
+    const faces = Array.isArray(offered) ? offered.map((f) => (goes.has(f.id) ? { ...f, goesBy: goes.get(f.id) } : f)) : offered;
     if (Array.isArray(faces) && !faces.length) waiting.push(w.q.id);
     else asked.push({ id: w.q.id, window: w.window, q: w.q, faces });
   }
-  const cast = (state.castaways || []).filter((c) => c.status !== "eliminated").map((c) => ({ id: c.id, name: c.name }));
+  const cast = (state.castaways || []).filter((c) => c.status !== "eliminated").map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}) }));
   return { asked, cast, waiting };
 }
 

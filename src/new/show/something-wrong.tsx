@@ -5,6 +5,7 @@ import { Check, ChevronRight, CircleQuestionMark, KeyRound, Plus, RotateCcw } fr
 import { called } from "@/lib/game/cast-name.js";
 import { flagResult, useAfterResults, useEpisodeResults, type Correction, type EpisodeResults } from "../data";
 import { Btn, Chip } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { airedAt } from "../clock";
@@ -222,7 +223,9 @@ export function DisputeSheet({ seasonId, couchId, episode, who: start = null, mi
                 <button key={p.name} type="button" data-dispute-who={p.name} onClick={() => setWho(p.name)} className="nd-press flex flex-col overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground">
                   <Face src={p.photo} name={p.name} className="aspect-square w-full text-2xl" />
                   <span className="px-1.5 py-1">
-                    <b className="type-caption block truncate text-detail">{first(p.name)}</b>
+                    <b className="type-caption block text-detail">
+                      <FitName px={13}>{first(p.name)}</FitName>
+                    </b>
                     <small className="block text-badge text-plate-muted">
                       {p.results.length} {p.results.length === 1 ? "result" : "results"}
                     </small>

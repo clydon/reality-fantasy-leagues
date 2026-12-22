@@ -1,3 +1,4 @@
+import { calledOf, fromName } from "@/lib/game/cast-name.js";
 import { buildCastPrompt, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { askedAs } from "@/lib/game/show-asked.js";
 import type { CastFormat } from "@/lib/game/formats/cast-prompt";
@@ -21,7 +22,7 @@ import type { MoveLine } from "./desk-episode";
 import { deskSetup, type SeasonDelete } from "./desk-setup";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castAnchor, castPhotosFor, notThisSeason } from "./show-art";
-import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows } from "./season-cast";
+import { applyApprovedCastToLeagues, NAMES_CAME, renameInSeasonDecisions, seasonCastRows } from "./season-cast";
 import { syncSeasonLeagues } from "./season-decisions";
 
 // A season's Cast on the desk (docs/PLAN-desk-parity.md step 5, part 5a; the mock's desk-cast.js csPage): its lower third (In
@@ -116,12 +117,14 @@ interface AnswerRow {
   who: string | null;
   created_at: Date;
   sent_at: Date | null;
+  /** It was asked what they go by (goesBy: an answer from before the question asked it has none). */
+  named: boolean;
 }
 
 const latestAnswer = async (id: string): Promise<AnswerRow | null> =>
   (
     await pool.query<AnswerRow>(
-      `SELECT a.id, a.source, a.people, a.by_user, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, a.created_at, a.sent_at
+      `SELECT a.id, a.source, a.people, a.by_user, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, a.created_at, a.sent_at, a.answer LIKE '%"goesBy"%' AS named
          FROM season_cast_answers a LEFT JOIN "user" u ON u.id = a.by_user WHERE a.season_id = $1 ORDER BY a.created_at DESC LIMIT 1`,
       [id]
     )
@@ -176,6 +179,8 @@ export interface CastFace {
   /** Their properties (season_cast.props) and bio, as the desk keeps them. */
   props: CastProps;
   bio: CastBio | null;
+  /** What they go by, where the season says. */
+  goesBy: string | null;
 }
 
 export interface CastReviewChange {
@@ -252,7 +257,7 @@ export async function deskCast(user: SessionUser, id: string, now = new Date()):
   let review: DeskCast["review"] = null;
   if (r.open) {
     const changes = r.changes.map((change) => ({ change, photo: photoOf(ours, change), note: null as string | null }));
-    await groupNotes(id, changes, terms);
+    await groupNotes(id, changes, terms, ours);
     const by = r.pending ? fromWords(r.pending, user.id) : null;
     const n = r.changes.length;
     review = {
@@ -287,7 +292,7 @@ export async function deskCast(user: SessionUser, id: string, now = new Date()):
     groups,
     properties: r.properties,
     hold: { on: s.tribes_from_episode != null, episode: s.tribes_from_episode ?? 1 },
-    cast: ours.map((c) => ({ id: c.id, name: c.name, group: c.group, photo: publicMediaSrc(c.photo), locked: c.locked, out: out.get(c.name.toLowerCase()) ?? null, props: c.props, bio: c.bio })),
+    cast: ours.map((c) => ({ id: c.id, name: c.name, group: c.group, photo: publicMediaSrc(c.photo), locked: c.locked, out: out.get(c.name.toLowerCase()) ?? null, props: c.props, bio: c.bio, goesBy: c.goesBy })),
     history,
     delete: setup.delete,
   };
@@ -300,14 +305,14 @@ function photoOf(ours: Ours[], c: CastChange): string | null {
 }
 
 /** A starting group the answer has differently: when a game already has them on its group now (a swap), it may mean that. */
-async function groupNotes(id: string, changes: CastReviewChange[], terms: Terms): Promise<void> {
+async function groupNotes(id: string, changes: CastReviewChange[], terms: Terms, ours: Ours[]): Promise<void> {
   const g = changes.filter((x) => x.change.k === "group");
   if (!g.length) return;
   const { rows } = await pool.query(`SELECT l.state FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE ss.id = $1 AND l.deleted_at IS NULL ORDER BY l.created_at LIMIT 1`, [id]);
   const st = rows[0]?.state as LeagueState | undefined;
   for (const x of g) {
     const c = x.change as Extract<CastChange, { k: "group" }>;
-    const first = c.name.split(" ")[0];
+    const first = calledOf(ours.find((o) => o.id === c.id) ?? c);
     const inGame = st?.castaways.find((k) => k.seasonCastId === c.id);
     const now = inGame ? st!.tribes.find((t) => t.id === inGame.tribeId)?.name : null;
     x.note =
@@ -534,22 +539,22 @@ export async function sendCast(
   const plan = castPlan(r.changes, picksOf(body.picks));
   const after = ours.length + plan.add.length;
   const before = s.cast_approved_at ? ours.length : 0;
-  const first = (name: string) => name.split(" ")[0];
   if (body.preview === true) {
+    const short = (x: { id: string; name: string }) => calledOf(ours.find((o) => o.id === x.id) ?? x);
     const face = (cid: string) => {
       const c = ours.find((x) => x.id === cid)!;
       return { name: c.name, photo: publicMediaSrc(c.photo) };
     };
     const lines: MoveLine[] = [
-      ...plan.rename.map((x) => ({ face: face(x.id), icon: null, label: x.from, change: `Renamed ${first(x.to)}` })),
-      ...plan.regroup.map((x) => ({ face: face(x.id), icon: null, label: first(x.name), change: `Starts on ${x.to}` })),
-      ...plan.rephoto.map((x) => ({ face: { name: x.name, photo: publicMediaSrc(x.to) }, icon: null, label: first(x.name), change: "This season's photo" })),
+      ...plan.rename.map((x) => ({ face: face(x.id), icon: null, label: x.from, change: `Renamed ${fromName(x.to)}` })),
+      ...plan.regroup.map((x) => ({ face: face(x.id), icon: null, label: short(x), change: `Starts on ${x.to}` })),
+      ...plan.rephoto.map((x) => ({ face: { name: x.name, photo: publicMediaSrc(x.to) }, icon: null, label: short(x), change: "This season's photo" })),
       ...(plan.recall ?? []).map((x) => ({ face: face(x.id), icon: null, label: x.name, change: `Goes by ${x.to}` })),
       ...(plan.reprops.length + plan.rebio.length > 4
         ? [{ face: null, icon: "user" as const, label: detailsLabel(plan.reprops.length, plan.rebio.length), change: "Shown on their sheets" }]
         : [
-            ...plan.reprops.map((x) => ({ face: face(x.id), icon: null, label: first(x.name), change: propsLine(x.to, r.properties) })),
-            ...plan.rebio.map((x) => ({ face: face(x.id), icon: null, label: first(x.name), change: "Their bio" })),
+            ...plan.reprops.map((x) => ({ face: face(x.id), icon: null, label: short(x), change: propsLine(x.to, r.properties) })),
+            ...plan.rebio.map((x) => ({ face: face(x.id), icon: null, label: short(x), change: "Their bio" })),
           ]),
       ...(plan.add.length > 4
         ? [{ face: null, icon: "plus" as const, label: plural(plan.add.length, `new ${terms.person}`, `new ${terms.people}`), change: "Join as nobody's" }]
@@ -624,6 +629,7 @@ export async function sendCast(
         added.push(rows[0].id);
         await log(rows[0].id, "added", null, x.name);
       }
+      if (r.pending?.named) await c.query(NAMES_CAME, [id]);
     } catch (e) {
       if ((e as { code?: string }).code === "23505") throw new HttpError(409, "Someone in the cast already has one of those names: send it as the same person instead");
       throw e;
@@ -685,6 +691,7 @@ export async function fillCastDetails(id: string): Promise<number> {
         await log(x.id, "goesBy", null, x.to);
       }
     }
+    if (r.pending?.named) await c.query(NAMES_CAME, [id]);
     const rest = r.changes.length > plan.reprops.length + rebio.length + recall.length ? "; the rest of our bot's answer waits in Who's in it" : "";
     const text = `The catch-up filled in ${people.size === 1 ? "1 person's details" : `${people.size} people's details`}${rest}`;
     await logDesk(c, { entity: "season", entityId: id, action: "cast", text, userId: null });
@@ -694,7 +701,7 @@ export async function fillCastDetails(id: string): Promise<number> {
 }
 
 /** Every game on the season gets its cast as it is now; results waiting on someone in it land. */
-async function toGames(id: string, removed: string[] = []): Promise<void> {
+export async function toGames(id: string, removed: string[] = []): Promise<void> {
   const s = await seasonRow(id);
   const cast = s.cast_approved_at ? await seasonCastRows(id) : [];
   await applyApprovedCastToLeagues(s.slug, s.season_number, cast, s.tribes_from_episode ?? null, { removed });

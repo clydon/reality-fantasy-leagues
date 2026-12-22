@@ -1,4 +1,6 @@
 import { after } from "next/server";
+import { fromName } from "@/lib/game/cast-name.js";
+import { calledIn, listed, type Called } from "@/lib/game/formats/cast-listed.js";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { capRecap, HEADLINE_MAX, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { epName, showWords } from "@/lib/game/show-words";
@@ -31,6 +33,8 @@ interface Plan {
   show: string;
   /** Who's in this season ([] when we don't have them, or a sport): which version of the show it is, and what an answer is checked by. */
   cast?: string[];
+  /** What the show calls them, where it isn't their first name: how the recaps say them. */
+  called?: Called;
   seasonLabel: string;
   kind: string;
   words: ReturnType<typeof showWords>;
@@ -98,7 +102,7 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
     ),
     db.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     marksOn([seasonId], db),
-    db.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
+    db.query('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC', [seasonId]),
   ]);
   const r = rows[0];
   const schedule = schedules.get(seasonId);
@@ -109,6 +113,7 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
   return {
     show: askedAs({ name: r.name as string, listing: r.listing }),
     cast: r.kind === "sport" ? [] : cast.map((c) => c.name as string),
+    called: r.kind === "sport" ? {} : calledIn(cast),
     seasonLabel: r.season_name || (r.season_number ? `season ${r.season_number}` : "this season"),
     kind: r.kind,
     // A team's season names its games ("Chiefs at Bills, Week 12"): the prompt says which game each number is.
@@ -128,15 +133,15 @@ const lettersOf = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]
 const TITLES = new Set(["dr", "mr", "mrs", "ms", "miss", "sir", "lady", "lord", "the"]);
 
 /**
- * Whether an answer is about other people: at least half its write-ups name nobody in this season's cast, by first or last name
- * (another country's version of the show, 2026-12-15: The Traitors Australia 3 got the American season's). Half, not all: two
- * casts often share a first name. A cast too small to tell by: never. Pure.
+ * Whether an answer is about other people: at least half its write-ups name nobody in this season's cast, by first or last name or by
+ * what the show calls them (another country's version of the show, 2026-12-15: The Traitors Australia 3 got the American season's).
+ * Half, not all: two casts often share a first name. A cast too small to tell by: never. Pure.
  */
-export function aboutOthers(texts: string[], cast: string[]): boolean {
+export function aboutOthers(texts: string[], cast: string[], called: Called = {}): boolean {
   if (cast.length < 4 || !texts.length) return false;
   const names = cast.flatMap((name) => {
     const words = lettersOf(name).trim().split(" ").filter((w) => w.length > 1 && !TITLES.has(w));
-    return words.length ? [words[0], words[words.length - 1]] : [];
+    return words.length ? [words[0], words[words.length - 1], lettersOf(called[name] ?? fromName(name)).trim()] : [];
   });
   const strangers = texts.filter((t) => !names.some((w) => lettersOf(t).includes(` ${w} `)));
   return strangers.length * 2 >= texts.length;
@@ -152,7 +157,7 @@ export function recapPrompt(plan: Plan): string {
     `Search the web for what happened in each of these ${plan.words.episodes.toLowerCase()} of ${plan.show} (${plan.seasonLabel}). Answer with JSON only, in this shape:`,
     `{"episodes": [{"number": 1, "headline": "...", "summary": "..."}]}`,
     ...(plan.cast?.length
-      ? [`Who's in this season: ${plan.cast.slice(0, CAST_ASKED).join(", ")}. Other countries' versions and other seasons can share its name and number: a page about different people is about another one, so don't use it.`]
+      ? [`Who's in this season: ${listed(plan.cast.slice(0, CAST_ASKED), plan.called).join(", ")}. Other countries' versions and other seasons can share its name and number: a page about different people is about another one, so don't use it.`]
       : []),
     sport
       ? `Each summary is two or three plain sentences in the past tense: the final score and who won first, then what decided it and who stood out.`
@@ -322,7 +327,7 @@ async function runAsk(seasonId: string, bot?: string, budgetMs = BUDGET_MS, only
     const asked = plan.missing.map((e) => e.number);
     const recaps = readRecaps(answer, asked);
     if (!recaps.size) throw new Error("ChatGPT didn't find any recaps. Try again later, or paste an answer.");
-    if (aboutOthers([...recaps.values()], plan.cast ?? [])) throw new Error("ChatGPT wrote about another version of the show. Try again.");
+    if (aboutOthers([...recaps.values()], plan.cast ?? [], plan.called)) throw new Error("ChatGPT wrote about another version of the show. Try again.");
     const filled = await saveRecaps(seasonId, recaps, readHeadlines(answer, asked), pool, { over: !!only });
     await done(null, filled);
     return filled;
@@ -384,7 +389,7 @@ export async function pasteRecaps(user: SessionUser, seasonId: string, answer: u
   const asked = plan.missing.map((e) => e.number);
   const recaps = readRecaps(text, asked);
   if (!recaps.size) throw new HttpError(400, "That answer has no recaps in it. Paste the AI's whole answer, JSON and all.");
-  if (aboutOthers([...recaps.values()], plan.cast ?? [])) throw new HttpError(400, "That answer names nobody in this season. It may be about another country's version of the show: ask again.");
+  if (aboutOthers([...recaps.values()], plan.cast ?? [], plan.called)) throw new HttpError(400, "That answer names nobody in this season. It may be about another country's version of the show: ask again.");
   const filled = await saveRecaps(seasonId, recaps, readHeadlines(text, asked));
   return { ...(await recapState(user, seasonId)), filled };
 }

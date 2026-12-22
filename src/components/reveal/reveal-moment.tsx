@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useLinkedOrder } from "@/components/league-swipe";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState, ScoreRow } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useLeagueStore, useSpoilersOn } from "@/lib/store";
@@ -292,7 +293,7 @@ function inkOn(hex: string): string {
 }
 
 function firstName(c: Castaway) {
-  return c.name.split(" ")[0];
+  return calledOf(c);
 }
 
 type Linked = { name: string; others: { name: string; state: LeagueState; me: string | null }[] };

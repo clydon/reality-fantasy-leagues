@@ -34,14 +34,16 @@ export interface QuickContext {
   season: number;
   episodeNumber: number;
   castNames: string[];
+  /** What the show calls them, where it isn't their first name (cast-listed.js). */
+  called?: Record<string, string>;
   terms?: { castaways?: string; castaway?: string };
   format?: { exitMethods?: string[] };
 }
 /** The quick check's question: who left in this episode, and the headline, as a small fixed JSON. Backstage (step 5)
  *  hands it to Ask an AI; the bot asks it on its schedule. */
 export function buildQuickPrompt(ctx: QuickContext, airedAt: Date | null, tz: string): string;
-/** The quick check's answer, each name matched to `castNames` where it can be. Throws when it isn't JSON. */
-export function parseQuickAnswer(text: string, castNames: string[]): QuickAnswer;
+/** The quick check's answer, each name (or what the show calls them) matched to `castNames` where it can be. Throws when it isn't JSON. */
+export function parseQuickAnswer(text: string, castNames: string[], called?: Record<string, string>): QuickAnswer;
 
 /** An asked episode's run that ended its ask (it worked, or was its last try): whoever asked, to tell. */
 export interface SettledAsk {

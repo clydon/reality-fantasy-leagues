@@ -14,6 +14,7 @@ import { runNext, planRuns } from "@db/bot-research.js";
 import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
+import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -42,12 +43,14 @@ import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/epis
 // So is the catch-up (catch-up.ts, docs/PLAN-cast-properties.md 6c): a call that ran no research and no Getting it ready job runs
 // the earliest due catch-up step (`catchup`: its season), and `next` counts it.
 //
-// Last, the write-ups (episode-recaps.ts runDueRecaps; the user, 2026-11-23: every show, sports too): a call that ran none of
+// Then the write-ups (episode-recaps.ts runDueRecaps; the user, 2026-11-23: every show, sports too): a call that ran none of
 // those asks for the earliest season someone follows or plays whose newest aired episodes lack a write-up and headline
 // (`recaps`: its season and how many it filled), two hours after an episode ends; `next` counts it.
 //
 // Before all of those but the research, a fix someone sent from an Episodes tab that our bot couldn't check when it was sent
 // (result-fixes.ts runDueFix; `fix`: its id): a person is waiting on it. `next` counts it.
+// Last, what a season's people go by (goes-by.ts runDueGoesBy, migration 0494): a call that asked nothing else looks it up for the
+// season that's due, twice in a season's life (`names`: the season, which of the two, and how many it filled); `next` counts it.
 //
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.
 export const maxDuration = 300;
@@ -61,13 +64,13 @@ function nowFrom(req: Request): Date {
   return d;
 }
 
-const earliest = (a: Date | null, b: Date | null) => (a && b ? (a < b ? a : b) : (a ?? b));
+const earliest = (...at: (Date | null)[]) => at.reduce((a, b) => (a && b ? (a < b ? a : b) : (a ?? b)), null);
 
 export const GET = apiRoute(async (req) => {
   requireCron(req);
   const now = nowFrom(req);
   const { due, next: research } = await planRuns(pool, { now });
-  const next = earliest(earliest(earliest(earliest(research, await fixesNextAt()), await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(now));
+  const next = earliest(research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), await goesByNextAt());
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
     next,
@@ -90,10 +93,11 @@ export const POST = apiRoute(async (req) => {
   const fill = out.job || fix ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
   const catchup = out.job || fix || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const next = earliest(earliest(earliest(earliest(out.next, await fixesNextAt()), await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(nowFrom(req)));
+  const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const next = earliest(out.next, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(nowFrom(req)), await goesByNextAt());
   const listings = !out.job && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
-  return NextResponse.json({ ...out, next, fix, fill, catchup, recaps, listings });
+  return NextResponse.json({ ...out, next, fix, fill, catchup, recaps, names, listings });
 });

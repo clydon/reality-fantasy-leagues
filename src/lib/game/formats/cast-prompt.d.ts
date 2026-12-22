@@ -52,4 +52,8 @@ export function cleanBio(raw: unknown, repairs: { at: string; message: string }[
 export function cleanProps(raw: unknown, props: RulebookCastProperty[], repairs: { at: string; message: string }[], at: string): Record<string, string>;
 /** What someone goes by as answered, or null where their first name says it (or it isn't stated). */
 export function cleanGoesBy(raw: unknown, name: string): string | null;
+/** The same as a person sets it by hand: what they type, or null for nothing and for what the name says by itself. */
+export function setGoesBy(raw: unknown, name: string): string | null;
+/** What someone goes by, in the words every question asks it with. */
+export const GOES_BY: { ask: string; only: string; none: string; strict: string };
 export const BIO_KEYS: (keyof CastBio)[];

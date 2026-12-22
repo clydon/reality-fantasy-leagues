@@ -8,6 +8,7 @@
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
+//   score     Score it opened on the night's last stage (who went home): the cast's faces to tap (nothing is saved)
 //   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W19,W5; the quick way)
 //   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
@@ -18,7 +19,8 @@
 //   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
 //             end each of its cards swiped in (life-W1-1.png, -2, -3), and the page's Standings ("Who's in" before the start)
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
-// (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
+// (each frame's words in the first view, any words over words, and `cut`: where the world has `names`, which of them are cut short in any
+// of the view's frames, check-names-fit.js). The draft state's views are draft-fixture's couch (zt_dr_).
 //
 //   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
 //        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390] [--height=844] [--motion=reduce] [--scored]
@@ -33,7 +35,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, api, BASE } = require("./browser");
-const { overlapsIn } = require("./overlaps");
+const { cutIn, overlapsDown, overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -297,6 +299,18 @@ const STEPS = {
     ])
   ),
   wa: { go: (p) => watchIn(p) },
+  score: {
+    go: async (p) => {
+      await watchIn(p);
+      if (!(await tap(p.locator("[data-score-it]").first()))) return "none";
+      await p.waitForTimeout(900);
+      // The night's last stage: who went home (an earlier one can be a tribe's).
+      const ids = await p.locator("[data-stage]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")).filter((s) => s !== "other"));
+      if (!ids.length || !(await tap(p.locator(`[data-stage="${ids.at(-1)}"]:visible`).first()))) return "none";
+      await p.locator("[data-stage-faces]").first().waitFor({ timeout: 8000 });
+      await p.waitForTimeout(900);
+    },
+  },
   // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
   ...Object.fromEntries(
     WS.map((w) => [
@@ -527,10 +541,23 @@ async function only(w) {
       });
     });
     await p.context().addCookies([{ name: "gys_tour", value: "off", url: BASE }]).catch(() => {});
+    let cut = [];
+    let down = [];
+    if (WORLD.names) {
+      const shoot = p.screenshot.bind(p);
+      p.screenshot = async (o) => {
+        for (const c of await cutIn(p, WORLD.names)) cut.push({ frame: path.basename(o.path, ".png"), ...c });
+        // A whole page's frame: words over words all the way down it (a name run over the next square's).
+        if (o.fullPage) down.push(...(await overlapsDown(p, H).catch(() => [])));
+        return shoot(o);
+      };
+    }
     for (const view of VIEWS) {
       const step = STEPS[view];
       if (!step) continue;
       const t0 = Date.now();
+      cut = [];
+      down = [];
       try {
         const r = await step.go(p, dir);
         if (r === "none") {
@@ -540,9 +567,9 @@ async function only(w) {
         await p.screenshot({ path: path.join(dir, `${view}${tag}.png`) });
         if (step.whole) await p.screenshot({ path: path.join(dir, `${view}${tag}-whole.png`), fullPage: true });
         const words = await firstView(p);
-        const over = await overlapsIn(p, H).catch(() => []);
+        const over = [...(await overlapsIn(p, H).catch(() => [])), ...down];
         if (step.sheet) await sheetWhole(p, path.join(dir, `${view}${tag}-whole.png`));
-        record[`${who}/${view}${tag}`] = { words, over, ms: Date.now() - t0 };
+        record[`${who}/${view}${tag}`] = { words, over, ...(WORLD.names ? { cut } : {}), ms: Date.now() - t0 };
       } catch (e) {
         record[`${who}/${view}${tag}`] = { error: String(e.message || e).split("\n")[0] };
       }

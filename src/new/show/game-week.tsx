@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { ordinal } from "../games";
 import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
@@ -148,7 +149,9 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
     // His number under his surname, in plain figures (the part 9 check: "#17 20.3" read as two scores, "C. MCCAFF…" cut for it).
     const name = (
       <span className={`flex min-w-0 flex-1 flex-col ${end ? "items-start" : "items-end"}`}>
-        <b className="max-w-full truncate text-row font-semibold leading-none">{castName(c, g)}</b>
+        <b className={`max-w-full text-row font-semibold leading-none ${end ? "" : "text-right"}`}>
+          <FitName px={15}>{castName(c, g)}</FitName>
+        </b>
         {c?.number && <span className="mt-0.5 text-badge leading-none tabular-nums text-muted-foreground">#{c.number}</span>}
       </span>
     );
@@ -247,7 +250,9 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
 function PickName({ name, number }: { name: string; number: string | null }) {
   return (
     <span className="flex w-full flex-col items-center">
-      <span className="w-full truncate text-detail font-semibold leading-tight">{name}</span>
+      <span className="w-full text-detail font-semibold leading-tight">
+        <FitName px={13}>{name}</FitName>
+      </span>
       {number && <span className="text-badge leading-none tabular-nums text-muted-foreground">#{number}</span>}
     </span>
   );
@@ -597,7 +602,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 <span className="min-w-0 flex-1">
                   <b className={`flex min-w-0 items-center gap-1.5 text-row font-semibold ${c.knocked || !yours ? "text-muted-foreground" : ""}`}>
                     {/* An athlete by surname (athlete-last-name-number; lane 6 part 32: "Gardner Minshew II" here, "Minshew II" in the card). */}
-                    <span className="truncate">{league ? castName(c, g) : c.name}</span>
+                    <span className={league ? "truncate" : "min-w-0 leading-snug"}>{league ? castName(c, g) : c.name}</span>
                     {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
                     {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
                     {isCap && cap && (
@@ -1024,7 +1029,9 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
                 <button type="button" data-door-cast={l.id} onClick={() => onFace(l.id)} className={`nd-press flex min-h-11 w-full flex-col justify-center border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
                   <span className="flex w-full items-center gap-1.5">
                     <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
-                    <span className={`min-w-0 flex-1 truncate ${caps ? `font-semibold ${dim ? "text-detail" : "text-row"}` : "text-body-small font-semibold"}`}>{castName(c, g)}</span>
+                    <span className={`min-w-0 flex-1 ${caps ? `font-semibold ${dim ? "text-detail" : "text-row"}` : "text-body-small font-semibold"}`}>
+                      <FitName px={caps ? (dim ? 13 : 15) : 14}>{castName(c, g)}</FitName>
+                    </span>
                     {(slots.get(l.id) ?? c?.role) && <span className="text-badge font-bold tracking-[0.04em] text-muted-foreground">{slots.get(l.id) ?? slotWord(c?.role)}</span>}
                     {played ? <b className={`type-num text-num-row ${caps ? (dim ? "font-normal text-muted-foreground" : "") : l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{caps ? proj1(l.points) : signed(l.points)}</b> : lens === "projected" ? <span className={`tabular-nums text-muted-foreground ${dim ? "text-detail" : "text-body-small"}`} data-column-proj>{c?.projected != null ? proj1(c.projected) : "–"}</span> : lens ? <span className="type-num text-num-row text-muted-foreground">{fmt(c?.points ?? 0)}</span> : null}
                   </span>
@@ -1277,7 +1284,9 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                   <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left font-normal">
                     <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="flex min-h-11 max-w-[104px] items-center gap-1.5">
                       <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />
-                      <span className={`truncate text-detail font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
+                      <span className={`min-w-0 text-detail font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>
+                        <FitName px={13}>{castName(c, g)}</FitName>
+                      </span>
                       {c?.role && <span className="text-badge font-bold text-muted-foreground">{c.role}</span>}
                     </button>
                   </th>
@@ -1862,7 +1871,9 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
                       <button type="button" data-door-cast={c.id} onClick={() => onFace(c.id)} className="flex min-h-12 w-[120px] items-center gap-2 border-t border-border pr-2 text-left">
                         <Face src={c.photo} name={c.name} out={c.left} className="size-7 flex-none rounded-[2px] text-[12px]" />
                         <span className="min-w-0 flex-1">
-                          <b className={`block truncate text-row font-semibold leading-tight ${c.left ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
+                          <b className={`block text-row font-semibold leading-tight ${c.left ? "text-muted-foreground" : ""}`}>
+                            <FitName px={15}>{castName(c, g)}</FitName>
+                          </b>
                           {whose(c, yours)}
                         </span>
                       </button>

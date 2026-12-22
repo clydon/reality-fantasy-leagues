@@ -6,6 +6,7 @@ import { ChartColumn, Check, ChevronRight, Plus } from "lucide-react";
 import { airTime } from "../clock";
 import { pollsApi, useAfterPoll, useSeasonPolls, type Poll, type PollOption, type SeasonPolls } from "../data";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -152,7 +153,9 @@ function Options({ p, busy, onVote }: { p: Poll; busy: boolean; onVote: (key: st
                   <Check className="size-3" strokeWidth={3} aria-hidden />
                 </span>
               )}
-              <b className="type-caption mt-1 block truncate text-body-small">{first(o.label)}</b>
+              <b className="type-caption mt-1 block text-body-small">
+                <FitName px={14}>{first(o.label)}</FitName>
+              </b>
             </button>
           );
         })}

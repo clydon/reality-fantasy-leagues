@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, Lock } from "lucide-react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { formatDateTime } from "@/lib/game/selectors";
@@ -313,7 +314,7 @@ export function BlindReveal({ state }: { state: LeagueState }) {
           <PhotoGrid cast={mine} badge={badge} />
           <p className="text-[13px] text-muted-foreground">
             The number is how many teams share that {terms.castaway}.
-            {onlyMine.length > 0 && ` Only you have ${listNames(onlyMine.map((c) => c.name.split(" ")[0]))}.`}
+            {onlyMine.length > 0 && ` Only you have ${listNames(onlyMine.map((c) => calledOf(c)))}.`}
           </p>
         </section>
       )}

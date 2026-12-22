@@ -16,6 +16,7 @@ const { askedAs } = require("../src/lib/game/show-asked.js");
 // The answer read as the GPT's is: the whole span, else the last object that parses (a chat that corrects itself writes two).
 const { objectIn } = require("../src/lib/game/game-words/read.js");
 const FactsRun = require("./facts-research.js");
+const { listed, listedNote, whoIs } = require("../src/lib/game/formats/cast-listed.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -44,7 +45,7 @@ const ASK_MS = 150_000;
  * The run's prompt: the episode (its title when known), each moment asked (`moments`: added-moments.js addedOf's, those the stored
  * answer left unsure), the names research was asked about (`cast`), and the JSON to answer in. Pure.
  */
-function buildMomentsPrompt({ showName, season, episode, title = null, cast = [], term = "cast members", moments = [] }) {
+function buildMomentsPrompt({ showName, season, episode, title = null, cast = [], called = {}, term = "cast members", moments = [] }) {
   return [
     `${showName} season ${season}, episode ${episode}${title ? `, titled "${title}"` : ""}.`,
     "",
@@ -55,7 +56,8 @@ function buildMomentsPrompt({ showName, season, episode, title = null, cast = []
     ...moments.map((m, i) => `${i + 1}. ${m.id}: ${questionOf(m)}`),
     "",
     `The ${term} in this episode (use their names exactly as written):`,
-    ...cast.map((name, i) => `${i + 1}. ${name}`),
+    ...listed(cast, called).map((name, i) => `${i + 1}. ${name}`),
+    ...(listedNote(cast, called) ? [listedNote(cast, called)] : []),
     "",
     "Reply with only this JSON, in a ```json code block, one entry for each question by its id:",
     `{"episodeTitle": "", "moments": {${moments.map((m) => `"${m.id}": {"happened": "unknown", "who": [], "sure": "low", "source": null}`).join(", ")}}}`,
@@ -69,13 +71,12 @@ function buildMomentsPrompt({ showName, season, episode, title = null, cast = []
 
 /**
  * The run's answer, read loosely: { moments: { [id]: { happened, who, sure, source } } }, or the entries at the top. Only the
- * moments asked (`ids`) are kept; a bad value is read as unknown (and said in `repairs`), a name not on the list (`cast`) is left
- * out (said too). { found, moments, episodeTitle, repairs }; throws only when there's no JSON at all. Pure.
+ * moments asked (`ids`) are kept; a bad value is read as unknown (and said in `repairs`), a name not on the list (`cast`, nor what the
+ * show calls someone on it: `called`) is left out (said too). { found, moments, episodeTitle, repairs }; throws only when there's no JSON at all. Pure.
  */
-function parseMomentsAnswer(text, ids = [], cast = []) {
+function parseMomentsAnswer(text, ids = [], cast = [], called = {}) {
   const raw = answerObject(text);
   const section = isObj(raw.moments) ? raw.moments : raw;
-  const names = new Map(cast.map((n) => [String(n).trim().toLowerCase(), n]));
   const repairs = [];
   const out = {};
   for (const id of ids) {
@@ -88,7 +89,7 @@ function parseMomentsAnswer(text, ids = [], cast = []) {
     }
     const who = [];
     for (const n of Array.isArray(a.who) ? a.who : typeof a.who === "string" && a.who.trim() ? [a.who] : []) {
-      const found = names.size ? names.get(String(n).trim().toLowerCase()) : str(n);
+      const found = cast.length ? whoIs(n, cast, called) : str(n);
       if (found) {
         if (!who.includes(found)) who.push(found);
       } else repairs.push(`${id}: "${n}" isn't on the list`);
@@ -119,7 +120,8 @@ async function aboutEpisode(pool, seasonId, n) {
   const { rows } = await pool.query(
     `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, r.blocks, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
-            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names
+            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
+            (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN rulebooks r ON r.id = ss.rulebook_id
        LEFT JOIN episode_research er ON er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.episode_number = $2 AND er.source = 'combined'
@@ -141,6 +143,7 @@ async function aboutEpisode(pool, seasonId, n) {
     stored: !!r.research_id,
     title: str(r.title) || str(r.listed),
     cast: asked.length ? asked : r.cast_names || [],
+    called: r.called || {},
     moments,
     ask: r.research_id ? Added.unsureIn(castaways, moments, n) : moments.filter((m) => n >= m.from),
   };
@@ -199,7 +202,7 @@ async function askUnsure(pool, season, episode, ask, run) {
   const { answer } = await ask(buildMomentsPrompt({ ...about, moments: about.ask }), { budgetMs: ASK_MS });
   let parsed;
   try {
-    parsed = parseMomentsAnswer(answer, ids, about.cast);
+    parsed = parseMomentsAnswer(answer, ids, about.cast, about.called);
   } catch {
     return { asked: ids, line: "Added moments: no JSON in the answer", changed: [], repairs: [] };
   }

@@ -7,6 +7,7 @@ import { addOrFix, anotherOf, landmarks, nthOf, ordinal, otherMoments, stageMark
 import { runtimeText } from "@/lib/game/watch-along";
 import type { LiveSeen, ScoreAdd, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { useSheetHistory } from "../ui/sheet-history";
 import { CastFace, firstOf, groupOf, whoCan } from "./live-view";
@@ -261,7 +262,7 @@ function NameTag({ sc, name, line, out }: { sc: ScoreIt; name: string; line: str
     <div data-name-tag={name} className="flex h-[76px] items-stretch overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
       <CastFace name={name} sc={sc} size={76} />
       <span className="flex min-w-0 flex-1 flex-col justify-center px-3">
-        <b className="type-caption truncate text-[28px] leading-[.95]">{firstOf(sc, name)}</b>
+        <b className="type-caption name-gap truncate text-[28px] leading-[.95]">{firstOf(sc, name)}</b>
         <small className="mt-1 truncate text-[12.5px] font-bold text-plate-muted">{line}</small>
       </span>
       {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-detail text-live-foreground">Out</span>}
@@ -560,7 +561,9 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
                   <span className={`rounded-[4px] ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
                     <CastFace name={n} sc={sc} size={offered.length <= 4 ? 96 : offered.length <= 9 ? 76 : 70} mark={on ? <b className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-foreground text-background"><Check className="size-3.5" strokeWidth={3} aria-hidden /></b> : null} />
                   </span>
-                  <span className="w-full truncate text-center text-[13.5px] font-semibold">{firstOf(sc, n)}</span>
+                  <span className="w-full text-center text-[13.5px] font-semibold">
+                    <FitName px={13.5}>{firstOf(sc, n)}</FitName>
+                  </span>
                 </button>
               );
             })}
@@ -715,7 +718,9 @@ function OtherSheet({ on, sc, startedAt, results, act, onClose }: { on: boolean;
                   <span className={`rounded-[4px] ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
                     <CastFace name={n} sc={sc} size={names.length <= 4 ? 96 : names.length <= 9 ? 76 : 70} mark={on ? <b className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-foreground text-background"><Check className="size-3.5" strokeWidth={3} aria-hidden /></b> : null} />
                   </span>
-                  <span className="w-full truncate text-center text-[13.5px] font-semibold">{firstOf(sc, n)}</span>
+                  <span className="w-full text-center text-[13.5px] font-semibold">
+                    <FitName px={13.5}>{firstOf(sc, n)}</FitName>
+                  </span>
                 </button>
               );
             })}

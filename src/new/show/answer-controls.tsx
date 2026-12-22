@@ -8,6 +8,7 @@ import { headlinePoints, SportPick, type PickCandidate } from "../stats/sport-pi
 import { Check, ChevronDown, Minus, Plus, TrendingUp } from "lucide-react";
 import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
 import { TeamMark } from "../sports/parts";
@@ -129,7 +130,9 @@ function FaceButton({ f, on, dim, badge, onClick, group, label }: { f: QuestionF
           {badge === "✓" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : badge}
         </span>
       )}
-      <b className="type-caption mt-1 block truncate text-body-small">{group ? f.name : (label ?? first(f.name))}</b>
+      <b className="type-caption mt-1 block text-body-small">
+        <FitName px={14}>{group ? f.name : (label ?? first(f.name))}</FitName>
+      </b>
     </button>
   );
 }

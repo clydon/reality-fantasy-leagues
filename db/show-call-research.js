@@ -15,6 +15,7 @@
 const { objectIn } = require("../src/lib/game/game-words/read.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const FactsRun = require("./facts-research.js");
+const { listed, listedNote, whoIs } = require("../src/lib/game/formats/cast-listed.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -93,7 +94,7 @@ const optionsOf = (q, cast) => {
  * The run's prompt: the episode, each call by its key with its question, the names research may answer with, and the JSON to answer
  * in. Pure.
  */
-function buildCallsPrompt({ showName, season, episode, title = null, cast = [], term = "cast members", calls = [] }) {
+function buildCallsPrompt({ showName, season, episode, title = null, cast = [], called = {}, term = "cast members", calls = [] }) {
   return [
     `${showName} season ${season}, episode ${episode}${title ? `, titled "${title}"` : ""}.`,
     "",
@@ -104,7 +105,8 @@ function buildCallsPrompt({ showName, season, episode, title = null, cast = [], 
     ...calls.map((q) => `${q.key}: ${questionOf(q)}`),
     "",
     `The ${term} in this episode (use their names exactly as written):`,
-    ...cast.map((name, i) => `${i + 1}. ${name}`),
+    ...listed(cast, called).map((name, i) => `${i + 1}. ${name}`),
+    ...(listedNote(cast, called) ? [listedNote(cast, called)] : []),
     "",
     "Reply with only this JSON, in a ```json code block, one entry for each question by its key:",
     `{"episodeTitle": "", "calls": {${calls.map((q) => `"${q.key}": {${{ count: '"count": null', answers: '"answers": []', answer: '"answer": null' }[shapeOf(q)]}, "shown": "unknown", "sure": "low", "source": null}`).join(", ")}}}`,
@@ -123,7 +125,7 @@ function buildCallsPrompt({ showName, season, episode, title = null, cast = [], 
  * or `{ unsure: true }`) and why (`repairs`). An answer counts only when research is sure and it's one of the call's own; "shown":
  * "no" is not shown. { found, words: { [key]: ResearchWord }, episodeTitle, repairs }; throws only when there's no JSON at all. Pure.
  */
-function parseCallsAnswer(text, calls = [], cast = []) {
+function parseCallsAnswer(text, calls = [], cast = [], called = {}) {
   const raw = answerObject(text);
   const section = isObj(raw.calls) ? raw.calls : raw;
   const repairs = [];
@@ -138,7 +140,8 @@ function parseCallsAnswer(text, calls = [], cast = []) {
       continue;
     }
     const options = optionsOf(q, cast);
-    const find = (x) => options.find((o) => o.toLowerCase() === String(x).trim().toLowerCase());
+    // One of its answers, or someone on the list by what the show calls them.
+    const find = (x) => options.find((o) => o.toLowerCase() === String(x).trim().toLowerCase()) ?? whoIs(x, options.filter((o) => cast.includes(o)), called) ?? undefined;
     if (shapeOf(q) === "count") {
       const n = typeof a.count === "number" ? a.count : typeof a.count === "string" && /^\d+$/.test(a.count.trim()) ? Number(a.count) : null;
       if (a.count != null && (n == null || !Number.isInteger(n) || n < 0)) repairs.push(`${q.key}: "${a.count}" isn't a count`);
@@ -184,7 +187,8 @@ async function aboutCalls(pool, seasonId, n) {
   const { rows } = await pool.query(
     `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
-            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names
+            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
+            (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN episode_research er ON er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.episode_number = $2 AND er.source = 'combined'
        LEFT JOIN season_episodes se ON se.season_id = ss.id AND se.number = $2
@@ -217,6 +221,7 @@ async function aboutCalls(pool, seasonId, n) {
     stored: !!r.research_id,
     title: str(r.title) || str(r.listed),
     cast: asked.length ? asked : r.cast_names || [],
+    called: r.called || {},
     calls: [...byKey.values()],
   };
 }
@@ -253,7 +258,7 @@ async function askCalls(pool, season, episode, ask) {
   const { answer } = await ask(buildCallsPrompt({ ...about }), { budgetMs: ASK_MS });
   let parsed;
   try {
-    parsed = parseCallsAnswer(answer, about.calls, about.cast);
+    parsed = parseCallsAnswer(answer, about.calls, about.cast, about.called);
   } catch {
     return { asked: keys, line: "Calls: no JSON in the answer", changed: [], repairs: [] };
   }

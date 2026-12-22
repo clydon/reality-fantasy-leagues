@@ -11,6 +11,7 @@ import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
@@ -467,7 +468,9 @@ export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open:
                 </span>
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block truncate text-body-small">{first(c?.name ?? "?")}</b>
+                <b className="type-caption block text-body-small">
+                  <FitName px={14}>{first(c?.name ?? "?")}</FitName>
+                </b>
               </span>
             </button>
           );

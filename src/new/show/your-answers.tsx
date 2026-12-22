@@ -14,6 +14,7 @@ import { firstName, num, signed, type GlanceM } from "@/lib/game/glance";
 import { useEpisodesCalls, useGameQuestions, useSheetsQuestions } from "../data";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import type { ShowData } from "../screens/show-space";
 import { Face } from "./parts";
 
@@ -159,7 +160,9 @@ export function YourAnswers({ show, wg, gl, onNight }: { show: ShowData; wg: Gam
                       </i>
                     )}
                   </span>
-                  <span className={`max-w-full truncate text-badge ${t ? "text-foreground" : "text-muted-foreground"}`}>{firstName((t ?? c)?.name ?? "")}</span>
+                  <span className={`max-w-full text-center text-badge ${t ? "text-foreground" : "text-muted-foreground"}`}>
+                    <FitName px={11}>{firstName((t ?? c)?.name ?? "")}</FitName>
+                  </span>
                   {same && <span className="-mt-1 text-badge text-muted-foreground">same night</span>}
                 </div>
               );

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
+import { calledOf, plainName } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import { CastawayAvatar } from "@/components/castaway-avatar";
 import { RoleBadge } from "@/components/role-badge";
@@ -13,16 +14,16 @@ import { cn } from "cn";
 // select it, then confirm in a bar that sits above the tab bar. Nothing is drafted, assigned or swapped
 // by a single tap on a tile.
 
-/** First names, with a last initial wherever two castaways in the list share one. */
-export function shortNames(cast: Pick<Castaway, "id" | "name">[]): Map<string, string> {
-  const first = (n: string) => n.trim().split(/\s+/)[0] || n;
+/** What each is called (cast-name.js: their first name unless the show says otherwise), with a last initial wherever two castaways in
+ *  the list share one. */
+export function shortNames(cast: Pick<Castaway, "id" | "name" | "goesBy">[]): Map<string, string> {
   const counts = new Map<string, number>();
-  for (const c of cast) counts.set(first(c.name), (counts.get(first(c.name)) ?? 0) + 1);
+  for (const c of cast) counts.set(calledOf(c), (counts.get(calledOf(c)) ?? 0) + 1);
   return new Map(
     cast.map((c) => {
-      const f = first(c.name);
+      const f = calledOf(c);
       if ((counts.get(f) ?? 0) < 2) return [c.id, f];
-      const parts = c.name.trim().split(/\s+/);
+      const parts = plainName(c.name).split(/\s+/);
       return [c.id, parts.length > 1 ? `${f} ${parts[parts.length - 1][0]}.` : c.name];
     }),
   );

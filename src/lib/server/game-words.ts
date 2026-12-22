@@ -192,7 +192,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   const rules: SpecContext = sport ? sport.ctx : (showRules as SpecContext);
   const [{ rows: cast }, { rows: outs }, members, here, now_] = await Promise.all([
     // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from): through their mark only.
-    pool.query("SELECT id, name, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast WHERE season_id = $1 AND (shown_from IS NULL OR shown_from <= $2) ORDER BY sort_order, name", [seasonId, mark]),
+    pool.query("SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast WHERE season_id = $1 AND (shown_from IS NULL OR shown_from <= $2) ORDER BY sort_order, name", [seasonId, mark]),
     // Who's gone, and who's with whom: a show's (nobody goes home in a sport, and its groups are its teams).
     sport
       ? Promise.resolve({ rows: [] as Record<string, unknown>[] })
@@ -231,7 +231,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
       const gone = out.get(String(c.name).toLowerCase());
       const key = String(c.name).toLowerCase();
       const group = now_ && now_.has(key) ? now_.get(key)! : ((c.tribe_name as string | null) ?? null);
-      return { id: c.id as string, name: c.name as string, in: !gone, out: gone ?? null, group: gone ? ((c.tribe_name as string | null) ?? null) : group };
+      return { id: c.id as string, name: c.name as string, called: (c.goes_by as string | null) ?? null, in: !gone, out: gone ?? null, group: gone ? ((c.tribe_name as string | null) ?? null) : group };
     }),
     ...(sport && cast.length > SPORT_CAST ? { castMore: cast.length - SPORT_CAST } : {}),
     ctx: rules,

@@ -8,6 +8,7 @@ import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { CoveredLine } from "./covered";
 
@@ -188,7 +189,7 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
             <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[3px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-foreground" : ""} ${s.counts ? "" : "opacity-60"}`}>
               {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
-                <b className="block truncate text-row">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
+                <b className="block text-row leading-tight">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
                 <small className="block truncate text-detail text-muted-foreground">
                   {s.counts ? (
                     <span className="inline-flex items-center gap-0.5 font-bold text-good">
@@ -457,7 +458,9 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
           {sc.cast.map((c) => (
             <button key={c.name} type="button" aria-pressed={step.who === c.name} onClick={() => setTrail([{ ...step, who: step.who === c.name ? null : c.name }])} className={`flex w-[52px] flex-none flex-col items-center gap-1 rounded-[4px] p-0.5 ${step.who === c.name ? "outline-2 outline-chyron" : ""}`}>
               <CastFace name={c.name} sc={sc} size={44} />
-              <small className="w-full truncate text-center text-badge">{called(c.name)}</small>
+              <small className="w-full text-center text-badge">
+                <FitName px={11}>{called(c.name)}</FitName>
+              </small>
             </button>
           ))}
         </div>
@@ -506,7 +509,9 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
         {names.map((n) => (
           <button key={n} type="button" data-face={n} onClick={() => onPick(n)} className="nd-press flex flex-col items-center gap-1">
             <CastFace name={n} sc={sc} size={names.length <= 4 ? 96 : names.length <= 9 ? 76 : 62} mark={mark(n) ?? (badge(n) ? <b className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-chyron px-1 text-badge font-extrabold text-chyron-foreground">{badge(n)}</b> : null)} />
-            <span className="w-full truncate text-center text-body-small font-semibold">{firstOf(sc, n)}</span>
+            <span className="w-full text-center text-body-small font-semibold">
+              <FitName px={14}>{firstOf(sc, n)}</FitName>
+            </span>
           </button>
         ))}
       </div>
@@ -690,7 +695,9 @@ function ExactlySheet({ sc, e, moment, names, because, mine, act, onBack, onClos
           {names.map((name) => (
             <button key={name} type="button" onClick={() => void tap(name)} className="flex flex-col items-center gap-1">
               <CastFace name={name} sc={sc} size={76} mark={on.includes(name) ? <b className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-chyron text-chyron-foreground"><Check className="size-3.5" strokeWidth={3} aria-hidden /></b> : null} />
-              <span className="w-full truncate text-center text-detail font-semibold">{name}</span>
+              <span className="w-full text-center text-detail font-semibold">
+                <FitName px={13}>{name}</FitName>
+              </span>
             </button>
           ))}
         </div>

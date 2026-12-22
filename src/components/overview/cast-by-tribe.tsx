@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { LeagueState, Player } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useShowTerms } from "@/lib/use-show-terms";
@@ -104,7 +105,7 @@ export function CastByTribe({
                         )}
                       />
                       <span className={cn("w-full truncate text-center text-[12px] leading-tight", out ? "text-muted-foreground" : "font-semibold")}>
-                        {c.name.split(" ")[0]}
+                        {calledOf(c)}
                       </span>
                       {/* Whose, in words (Research's owner line): yours carry the outline instead, so say nothing. */}
                       {hasRoster && (

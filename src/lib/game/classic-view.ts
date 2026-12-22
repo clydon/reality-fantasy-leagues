@@ -1,4 +1,5 @@
 import type { Castaway, Episode, LeagueState, Player } from "./types";
+import { calledOf } from "./cast-name.js";
 import StateLogic from "./state-logic.js";
 import * as Seq from "./sequence/index.js";
 
@@ -74,7 +75,7 @@ export function episodeGains(state: LeagueState, ep: Episode): EpisodeGain[] {
 export function gainDetail(g: EpisodeGain): string {
   return [
     g.stillIn > 0 && `${g.stillIn} still in, +${g.each} each`,
-    ...g.out.map((o) => `${o.castaway.name.split(" ")[0]} out, ends on ${o.final}`),
+    ...g.out.map((o) => `${calledOf(o.castaway)} out, ends on ${o.final}`),
   ]
     .filter(Boolean)
     .join(" · ");

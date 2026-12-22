@@ -18,7 +18,7 @@ const http = require("http");
  *  6c part 2: what a show change the couches confirmed adds), or Make it a game's two (step 10 part 2a): how a new show
  *  works ("setup", the rulebook prompt with no change: Check for changes on the desk asks it too) and who's in it ("cast");
  *  bingo's squares ("bingo") and their check ("bingoCheck", docs/PLAN-bingo-bank.md step 2); What scores ("scores",
- *  docs/PLAN-rulebook-research.md). */
+ *  docs/PLAN-rulebook-research.md); what a season's people go by ("names", formats/goes-by.js). */
 function kindOf(prompt) {
   if (/These are bingo squares for people watching/.test(prompt)) return "bingoCheck";
   if (/Write \d+ bingo squares/.test(prompt)) return "bingo";
@@ -28,6 +28,7 @@ function kindOf(prompt) {
   if (/as a rulebook for a fantasy game/.test(prompt)) return /changed how the game is played/.test(prompt) ? "rulebook" : "setup";
   if (/which rung of the ladder below each moment stands on/.test(prompt)) return "scores";
   if (/List the full starting cast of/.test(prompt)) return "cast";
+  if (/what does the show itself call them, nearly every time/.test(prompt)) return "names";
   // The Start-a-game GPT (docs/PLAN-start-a-game-gpt.md step G1): the words to a game, a typed change to one, and the
   // reliability ask for a moment the show doesn't have.
   if (/You turn the words someone typed into a game/.test(prompt)) return /THE CHANGE THEY TYPED NOW/.test(prompt) ? "gameChange" : "gameWords";

@@ -57,6 +57,7 @@ function packOf(input) {
     cast: cast.map((c) => ({
       ...(str(c.id) ? { id: c.id } : {}),
       name: c.name.trim(),
+      ...(str(c.called) ? { called: c.called.trim() } : {}),
       in: c.in !== false,
       ...(isObj(c.out) && int(c.out.episode) ? { out: { episode: c.out.episode, ...(str(c.out.how) ? { how: c.out.how } : {}) } } : {}),
       ...(str(c.group) ? { group: c.group } : {}),

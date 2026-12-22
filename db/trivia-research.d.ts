@@ -5,7 +5,7 @@ export interface TriviaAbout {
   showName: string;
   season: number;
   term?: string;
-  cast: { name: string; out: number | null }[];
+  cast: { name: string; goesBy?: string; out: number | null }[];
 }
 /** Who's in the season and when each left, for a trivia run about episode `n`. */
 export function castFor(pool: Pool, seasonId: string, n: number): Promise<TriviaAbout>;

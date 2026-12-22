@@ -168,7 +168,7 @@ export function EpisodeLedger({
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <b className={`block truncate text-row font-semibold ${isSeen ? "" : "text-muted-foreground"}`}>
+                <b className={`block text-row font-semibold leading-snug ${isSeen ? "" : "text-muted-foreground"}`}>
                   {title ?? (out.length ? `${out.map((c) => calledOf(c)).join(" and ")} out` : (dayOf(e?.airAt) ?? nameOf(s, n)))}
                 </b>
                 <small className="block text-detail text-muted-foreground">

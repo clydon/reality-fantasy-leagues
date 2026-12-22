@@ -396,7 +396,8 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   // Every answer in: still made in place (to see or change), the strip quiet.
   if (g.sheet && g.sheet.of > 0 && inPlace) {
     const lock = g.sheet.closesAt ? ctx.when(g.sheet.closesAt) : (g.catchingUp && g.pace) || g.ownPace ? "you start watching" : airs;
-    const called = g.sheet.of === 1 && g.sheet.called ? g.sheet.called.split(/\s+/)[0] : null;
+    const named = g.sheet.of === 1 ? g.sheet.called : null;
+    const called = named ? calledOf(g.cast.find((c) => c.name === named) ?? { name: named }) : null;
     return { kind: "answers", tag: "Set", tone: "quiet", title: called ? `Your call: ${called}` : g.sheet.of === 1 ? "Your answer is in" : `Your ${g.sheet.of} answers are in`, line: g.sheet.games?.next ? "Change each pick until its game starts" : lock ? `Change until ${lock}` : "Change until it locks", due: false, inPlace, go: { sheet: true } };
   }
   if (g.bingo?.open) return { kind: "bingo", tag: "Bingo", tone: "chy", title: `Your card for ${epName(ctx.words, g.bingo.episode)}`, line: `Tick it as it airs · ${plural(g.bingo.ticked, "square")} so far`, due: true, inPlace: false, go: { bingo: g.bingo.episode } };

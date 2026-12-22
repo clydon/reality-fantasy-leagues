@@ -1,4 +1,5 @@
 import type { LeagueState } from "./types";
+import { calledOf } from "./cast-name.js";
 import StateLogic from "./state-logic.js";
 import { ordinal } from "./selectors";
 import { pickWindow } from "./pool-view";
@@ -89,7 +90,7 @@ export function statusPlate(
       const airs = ep.airsAt ? shortWhen(Date.parse(ep.airsAt)) : null;
       return {
         tag: `Ep ${ep.number}`,
-        title: `You picked ${c.name.split(" ")[0]}`,
+        title: `You picked ${calledOf(c)}`,
         detail: airs ? `Change it until it airs, ${airs}` : "Change it until it airs",
         action: "Change",
         href: "/pick",

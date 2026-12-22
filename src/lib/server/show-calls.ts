@@ -212,15 +212,16 @@ const msOf = (t: string | Date) => new Date(t).getTime();
  */
 async function quoteFact(seasonId: string, n: number, people?: string[]): Promise<ResearchWord | null> {
   const [{ rows }, cast] = await Promise.all([
-    pool.query<{ facts: unknown }>(
-      `SELECT er.payload->'episodeFacts' AS facts FROM episode_research er
+    pool.query<{ facts: unknown; called: Record<string, string> | null }>(
+      `SELECT er.payload->'episodeFacts' AS facts, (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) AS called
+         FROM episode_research er
          JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
         WHERE ss.id = $1 AND er.episode_number = $2 AND er.source = 'combined' LIMIT 1`,
       [seasonId, n]
     ),
     people ?? castAt(seasonId, n).then((c) => c.people),
   ]);
-  return rows.length ? quoteWord(rows[0].facts, cast) : null;
+  return rows.length ? quoteWord(rows[0].facts, cast, rows[0].called ?? {}) : null;
 }
 const researchOf = async (r: CallRow, seasonId: string, n: number): Promise<ResearchWord | null> => (r.ask.form === "quote" ? quoteFact(seasonId, n) : r.research);
 

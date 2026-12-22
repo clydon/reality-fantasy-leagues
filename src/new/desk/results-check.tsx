@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { chatLink } from "@/lib/ai-brief";
+import { called } from "@/lib/game/cast-name.js";
 import type { CheckMoment, ResultsCheck as Checked } from "@/lib/server/results-check";
 import { Face } from "../show/parts";
 import { Btn } from "../ui/parts";
@@ -953,7 +954,7 @@ function PersonLevel({
           })}
         </section>
       ) : (
-        <p className="rounded-[4px] bg-secondary p-3.5 text-detail text-muted-foreground">Nothing in the games for {name.split(" ")[0]} in this episode.</p>
+        <p className="rounded-[4px] bg-secondary p-3.5 text-detail text-muted-foreground">Nothing in the games for {called(name)} in this episode.</p>
       )}
       <button type="button" aria-expanded={adding} data-add-moment onClick={() => setAdding(!adding)} className="nd-press mt-3 flex min-h-[52px] w-full items-center gap-2.5 text-left text-row font-bold">
         <Plus aria-hidden className="size-5" />

@@ -8,7 +8,7 @@ import type { Castaway, LeagueState } from "@/lib/game/types";
 // It never uses a real outcome: the boot ladder is a shuffle, events are the league's own scoring
 // rules handed to random people, and a cast with results never has its real next boot placed first.
 
-export type SampleCastaway = Pick<Castaway, "id" | "name" | "photoUrl">;
+export type SampleCastaway = Pick<Castaway, "id" | "name" | "photoUrl" | "goesBy">;
 export interface SampleEvent {
   label: string;
   points: number;

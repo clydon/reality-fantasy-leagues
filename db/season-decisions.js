@@ -28,11 +28,11 @@ async function seasonIdFor(pool, showId, seasonNumber) {
  */
 async function seasonCastState(pool, seasonId) {
   const { rows } = await pool.query(
-    "SELECT id, name, tribe_name FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
+    "SELECT id, name, goes_by, tribe_name FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
     [seasonId]
   );
   return {
-    castaways: rows.map((r) => ({ id: r.id, name: r.name, tribeName: r.tribe_name, status: "active" })),
+    castaways: rows.map((r) => ({ id: r.id, name: r.name, ...(r.goes_by ? { goesBy: r.goes_by } : {}), tribeName: r.tribe_name, status: "active" })),
     tribes: [],
     episodes: [],
     settings: {},

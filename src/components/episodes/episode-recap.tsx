@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, Episode, LeagueState } from "@/lib/game/types";
 import { episodeExits } from "./episode-status";
 import type { ReactNode } from "react";
@@ -123,7 +124,7 @@ export function EpisodeHappenings({ ep, state }: { ep: Episode; state: LeagueSta
   const roles = ep.roles || [];
   const groups = ep.groups || [];
   if (wins.length === 0 && roles.length === 0 && groups.length === 0) return null;
-  const first = (id: string) => StateLogic.getCastaway(state, id)?.name.split(" ")[0] ?? "?";
+  const first = (id: string) => calledOf(StateLogic.getCastaway(state, id)) || "?";
 
   const byRole = new Map<string, string[]>();
   for (const r of roles) byRole.set(r.role, [...(byRole.get(r.role) ?? []), r.castawayId]);
@@ -159,7 +160,7 @@ export function EpisodeHappenings({ ep, state }: { ep: Episode; state: LeagueSta
                   castaway={c}
                   className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-secondary text-[9px] font-bold text-muted-foreground [&_img]:object-top"
                 />
-                {c.name.split(" ")[0]}
+                {calledOf(c)}
               </span>
             ))}
           </>

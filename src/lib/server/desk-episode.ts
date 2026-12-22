@@ -1,3 +1,5 @@
+import { calledIn, whoIs } from "@/lib/game/formats/cast-listed.js";
+import { calledOf } from "@/lib/game/cast-name.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { holdsWaiting, movesLine } from "./catch-up";
 import { holdingFact, ledger, snapshotDisagreements } from "@/lib/game/holdings";
@@ -382,7 +384,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     ),
     // Who was still in for it (Correct it's choices): nobody an earlier episode put out.
     pool.query(
-      `SELECT c.name, c.photo_url, EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'elimination' AND d.status = 'accepted'
+      `SELECT c.name, c.goes_by, c.photo_url, EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'elimination' AND d.status = 'accepted'
                 AND d.episode_number < $2 AND lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) = lower(c.name)) AS out
          FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name`,
       [id, n]
@@ -420,6 +422,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
   ]);
   const castNames = cast.map((c) => c.name as string);
   const castLower = new Set(castNames.map((c) => c.toLowerCase()));
+  const called = calledIn(cast.map((c) => ({ name: c.name as string, goesBy: c.goes_by as string | null })));
   const photo = new Map(cast.map((c) => [String(c.name).toLowerCase(), publicMediaSrc(c.photo_url)]));
   const subById = new Map(subs.map((x) => [x.id, x]));
   const keyOf = (x: SubRow) => x.submitted_by ?? `bot:${x.source}`;
@@ -458,7 +461,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     const names = [...new Set(said.map((x) => subById.get(x.research_id)!).map((x) => (x.submitted_by === user.id ? "yours" : x.who ? `${x.who}'s` : x.source === "quick" ? "a quick check" : "our bot's")))];
     const decidedBy = locked ? (f.locked_by === user.id ? "you" : (f.locked_name ?? (f.checked ? "our bot" : "an admin"))) : null;
     const flag = flags.find((x) => x.decision_id === f.id);
-    const guess = unknown ? guessName(name, castNames) : null;
+    const guess = unknown ? (whoIs(name, castNames, called) ?? guessName(name, castNames)) : null;
     const why =
       state === "wait"
         ? unknown
@@ -511,7 +514,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
   const disputed = view.filter((f) => f.state === "disputed");
   const outs = live.filter((f) => f.kind === "elimination");
   const nobody = live.find((f) => f.kind === "noexit");
-  const wentHome = outs.length ? `${outs.map((f) => f.name.split(" ")[0]).join(" and ")} ${outs[0].label.toLowerCase()}` : nobody ? "Nobody went home" : null;
+  const wentHome = outs.length ? `${outs.map((f) => calledOf({ name: f.name, goesBy: called[f.name] })).join(" and ")} ${outs[0].label.toLowerCase()}` : nobody ? "Nobody went home" : null;
   const today = airAt && mdIn(airAt, tz, now) === mdIn(now, tz, now);
   const endsAt = airAt && !aired ? timeIn(new Date(airAt.getTime() + (ep?.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000), tz) : null;
   return {

@@ -12,6 +12,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { deskSend, useAfterDesk, useDesk, type DeskCastaway } from "./data";
 import { bioLine, genderGuessed, propsLine } from "@/lib/cast-props-words";
+import { fromName, quotedName } from "@/lib/game/cast-name.js";
 import { DeleteRow, DeskHeader, DeskRow, Facts, Field, FieldRow, IconLead, LatestHistory, LockRow, LowerThird, Section, useChangeToast } from "./parts";
 
 // A castaway's page under its season's Cast (docs/PLAN-desk-parity.md step 5, part 5b; the mock's desk-cast.js csPersonPage,
@@ -111,7 +112,7 @@ export function CastawayPage({ seasonId, id }: { seasonId: string; id: string })
       </Section>
       <Section title="About them">
         <FieldRow data="name" label="Name" value={c.name} onOverride={() => setSheet("name")} />
-        <FieldRow data="goesBy" label="Goes by" value={c.goesBy ?? `${c.first} · their first name`} onOverride={() => setSheet("goesBy")} />
+        <FieldRow data="goesBy" label="Goes by" value={c.goesBy ?? `${c.first} · ${quotedName(c.name) ? "the nickname in their name" : "their first name"}`} onOverride={() => setSheet("goesBy")} />
         <FieldRow data="photo" label="Photo" value={c.photoFrom} onOverride={() => setSheet("photo")} />
         <FieldRow data="group" label={`Starting ${T.group}`} value={groupValue} onOverride={() => setSheet("group")} />
         {c.properties.length > 0 && (
@@ -249,15 +250,16 @@ function NameSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () =>
   );
 }
 
-/** Override · goes by: the short name every screen uses ("Kilby" for Danny Kilby); blank, their first name. */
+/** Override · goes by: the short name every screen uses ("Kilby" for Danny Kilby); blank, what their name says by itself (their first
+ *  name, or a nickname in quotes in it). */
 function GoesBySheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => void; c: DeskCastaway; onSave: (v: string) => Promise<void> }) {
   const [by, setBy] = useState(c.goesBy ?? "");
   const s = useSave(onClose);
-  const firstName = c.name.split(" ")[0];
+  const byName = fromName(c.name);
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Override · goes by" subtitle={c.reach}>
-      <Field data="cast-goes-by" data-override-input="" label="What the show calls them" placeholder={firstName} maxLength={30} value={by} onChange={(e) => setBy(e.target.value)} error={s.error} />
-      <p className={NOTE}>The short name every screen, reveal and notification uses, from Episode 1. Leave it blank to use {firstName}.</p>
+      <Field data="cast-goes-by" data-override-input="" label="What the show calls them" placeholder={byName} maxLength={30} value={by} onChange={(e) => setBy(e.target.value)} error={s.error} />
+      <p className={NOTE}>The short name every screen, reveal and notification uses, from Episode 1. Leave it blank to use {byName}.</p>
       <Btn
         data-override-save
         tone="must"

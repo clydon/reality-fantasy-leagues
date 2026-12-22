@@ -17,6 +17,7 @@
 // bot research's 'trivia' run (db/bot-research.js), due a day before the next episode airs.
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { calledIn, listedAs, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 
 /** How many questions the prompt asks for: half about the episode, half the season so far. */
@@ -27,13 +28,14 @@ const MAX_OPTION = 80;
 const MAX_WHY = 300;
 
 /**
- * The prompt. `cast`: everyone in the season, [{ name, out }] with `out` the episode they left in (null:
+ * The prompt. `cast`: everyone in the season, [{ name, goesBy?, out }] with `out` the episode they left in (null:
  * still in after episode n), so wrong options can be people who were still there.
  */
 function buildTriviaPrompt({ showName, season, episode: n, airedAt = null, cast, term = "cast members" }) {
   const when = airedAt ? ` (aired ${airedAt})` : "";
   const half = QUESTIONS / 2;
-  const roster = cast.map((c) => `- ${c.name}${c.out != null && c.out <= n ? ` (left in episode ${c.out})` : ""}`);
+  const roster = cast.map((c) => `- ${listedAs(c.name, c.goesBy)}${c.out != null && c.out <= n ? ` (left in episode ${c.out})` : ""}`);
+  const note = listedNote(cast.map((c) => c.name), calledIn(cast));
   const about = n > 1 ? `episodes 1 to ${n}` : "episode 1";
   return [
     `Search the web for ${showName} season ${season}. Episode ${n}${when} is the latest to air; episode ${n + 1} hasn't aired yet.`,
@@ -61,6 +63,7 @@ function buildTriviaPrompt({ showName, season, episode: n, airedAt = null, cast,
     "",
     `The ${term}, with names exactly as to write them when an option is a person:`,
     ...roster,
+    note,
     "",
     "Reply with only this JSON, in a ```json code block, and nothing after it:",
     '{"found": true, "questions": [{"episode": 1, "question": "", "options": ["", "", "", ""], "answer": "", "why": "", "source": "https://..."}]}',
@@ -118,11 +121,11 @@ function checkQuestion(raw, n, roster) {
 
 /**
  * The bot's answer: { found, questions, dropped }. Never throws on a bad question (it's dropped, with why);
- * throws only when there's no JSON at all. `castNames`: everyone in the season.
+ * throws only when there's no JSON at all. `castNames`: everyone in the season; `called`: what the show calls them.
  */
-function parseTriviaAnswer(text, n, castNames) {
+function parseTriviaAnswer(text, n, castNames, called = {}) {
   const raw = JSON.parse(Research.extractJsonObject(String(text || "")));
-  const roster = { castaways: castNames.map((name, i) => ({ id: String(i), name })) };
+  const roster = rosterOf(castNames, called);
   const list = Array.isArray(raw.questions) ? raw.questions : [];
   const questions = [];
   const dropped = [];
@@ -203,7 +206,7 @@ async function castFor(pool, seasonId, n) {
   );
   if (!head[0]) throw new Error("Season not found");
   const [{ rows: cast }, { rows: exits }] = await Promise.all([
-    pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
+    pool.query("SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
     pool.query(
       `SELECT castaway_name, min(episode_number) AS out FROM season_decisions
         WHERE season_id = $1 AND kind = 'elimination' AND status <> 'rejected' AND episode_number <= $2 GROUP BY castaway_name`,
@@ -212,14 +215,15 @@ async function castFor(pool, seasonId, n) {
   ]);
   if (!cast.length) throw new Error("No cast to write trivia about: pull the season's cast first");
   const names = cast.map((c) => c.name);
-  const roster = { castaways: names.map((name, i) => ({ id: String(i), name })) };
+  const called = calledIn(cast);
+  const roster = rosterOf(names, called);
   const out = new Map();
   for (const e of exits) {
     const { castaway } = StateLogic.Core.findCastawayByName(roster, e.castaway_name);
     if (castaway && !out.has(castaway.name)) out.set(castaway.name, Number(e.out));
   }
   const term = head[0].castaway_term ? `${head[0].castaway_term.toLowerCase()}s` : "cast members";
-  return { showName: askedAs(head[0]), season: head[0].season_number, term, cast: names.map((name) => ({ name, out: out.get(name) ?? null })) };
+  return { showName: askedAs(head[0]), season: head[0].season_number, term, cast: names.map((name) => ({ name, ...(called[name] ? { goesBy: called[name] } : {}), out: out.get(name) ?? null })) };
 }
 
 /**

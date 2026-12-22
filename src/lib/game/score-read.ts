@@ -5,13 +5,14 @@
 // the names; a tie is a choice of two or three; words no moment takes are a note, which never scores; names alone, or no names, are
 // chat. Nothing here completes a name or a moment that wasn't typed in part, and nothing leans on a result (spoilers).
 
+import { fromName, plainName, quotedName } from "./cast-name.js";
 import type { Entry, EntryShapes } from "./formats/rulebook-entry";
 
 /** What the reader needs of Score it's read (server/score-it.ts ScoreIt) and of the stages (score-stages.ts). */
 export interface ReadSource {
   shapes: EntryShapes;
   labels: Record<string, string>;
-  cast: { name: string; photo: string | null; group: string | null }[];
+  cast: { name: string; goesBy?: string | null; photo: string | null; group: string | null }[];
   groups: { name: string; color: string | null }[];
   /** The stages on tonight, in the night's order: their outcomes rank first and name a moment the way the stages row does. */
   stages: { id: string; name: string; outcome: Entry | null }[];
@@ -122,10 +123,9 @@ function names(word: string, part: string): boolean {
   return word.length >= 4 && near(word, part, part.length >= 7 ? 2 : 1);
 }
 
-/** A person's name parts: first, last, and a nickname in quotes ('Kristina "Kris" Chen'). */
-function partsOf(name: string): string[] {
-  const nick = [...name.matchAll(/["“”']([^"“”']+)["“”']/g)].map((m) => norm(m[1]));
-  return [...new Set([...tokens(name.replace(/["“”'][^"“”']+["“”']/g, " ")), ...nick.flatMap((n) => n.split(" "))])].filter((p) => p.length >= 2);
+/** A person's name parts: first, last, a nickname in quotes ('Kristina "Kris" Chen'), and what the show calls them ("Boston Rob"). */
+function partsOf(name: string, goesBy?: string | null): string[] {
+  return [...new Set([...tokens(plainName(name)), ...tokens(quotedName(name) ?? ""), ...tokens(goesBy ?? "")])].filter((p) => p.length >= 2);
 }
 
 // ---------- the moments ----------
@@ -197,7 +197,7 @@ const clauses = (text: string) =>
 /** Read what was typed into what it would save: a read a moment said, in the order typed. */
 export function readTyped(text: string, src: ReadSource): Read[] {
   const all = candidates(src);
-  const people = src.cast.map((c) => ({ name: c.name, parts: partsOf(c.name) }));
+  const people = src.cast.map((c) => ({ name: c.name, parts: partsOf(c.name, c.goesBy), called: norm(c.goesBy || fromName(c.name)) }));
   const groups = src.groups.map((g) => ({ name: g.name, parts: tokens(g.name) }));
   const reads: Read[] = [];
   for (const words of clauses(text)) {
@@ -215,7 +215,9 @@ export function readTyped(text: string, src: ReadSource): Read[] {
         continue;
       }
       // A whole name part beats a start of one ("kristin" is Kristin, not Kristina).
-      const exact = people.filter((p) => p.parts.includes(w));
+      // What someone's called is theirs, though another has the word in their name: "Chris" beside a Chris who's only ever CT.
+      const called = people.filter((p) => p.called === w);
+      const exact = called.length === 1 ? called : people.filter((p) => p.parts.includes(w));
       const hits = exact.length ? exact : people.filter((p) => p.parts.some((part) => names(w, part)));
       if (hits.length && !BANK[w] && !STOP.has(w)) {
         if (hits.length === 1 && !named.includes(hits[0].name)) named.push(hits[0].name);

@@ -6,3 +6,9 @@ export function noteCalled(names: Record<string, string> | null | undefined): vo
 export function called(name: string | null | undefined): string;
 /** The same for a person or a face that carries it (`goesBy`); "" for nobody. */
 export function calledOf(c: { name: string; goesBy?: string | null } | null | undefined): string;
+/** The nickname in quotes in someone's own name ("Chris “CT” Tamburello": CT), never an apostrophe's; null where there's none. */
+export function quotedName(name: string | null | undefined): string | null;
+/** A name without the nickname in it ("Chris Tamburello"). */
+export function plainName(name: string | null | undefined): string;
+/** What a name says by itself, whatever anyone has said they go by: the nickname in quotes in it, else its first word. */
+export function fromName(name: string | null | undefined): string;

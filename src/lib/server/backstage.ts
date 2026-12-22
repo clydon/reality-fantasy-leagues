@@ -4,6 +4,7 @@ import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFac
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
 import { exitMethodFor, previewLines, QUICK_DOUBTS, quickVerdict, type PreviewLine, type QuickDoubt } from "@/lib/game/results-changes";
+import { calledIn } from "@/lib/game/formats/cast-listed.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState, StagedResearchDecision } from "@/lib/game/types";
 import { buildQuickPrompt, parseQuickAnswer, tiebreakNext, tiebreakOn, tiebreakQuestions, type QuickAnswer } from "@db/bot-research.js";
@@ -501,7 +502,7 @@ export async function resultsPrompt(scope: BackstageScope, n: number, kind: "qui
       const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt;
       const stillIn = castGoingInto(first.state, n).map((c) => c.name);
       return {
-        prompt: buildQuickPrompt({ ...ctx, castNames: stillIn }, airAt ? new Date(airAt) : null, schedule?.airTz ?? "America/New_York"),
+        prompt: buildQuickPrompt({ ...ctx, castNames: stillIn, called: calledIn(first.state.castaways) }, airAt ? new Date(airAt) : null, schedule?.airTz ?? "America/New_York"),
         task: `finding out who went home in episode ${n}`,
       };
     }
@@ -614,7 +615,7 @@ export async function pasteResults(scope: BackstageScope, n: number, kind: "quic
     const stillIn = castGoingInto(first.state, n).map((c) => c.name);
     let q;
     try {
-      q = parseQuickAnswer(answer, stillIn);
+      q = parseQuickAnswer(answer, stillIn, calledIn(first.state.castaways));
     } catch {
       throw new HttpError(400, "That doesn't look like the whole answer. Copy all of it, from { to }.");
     }

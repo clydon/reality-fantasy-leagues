@@ -22,6 +22,7 @@ run only from its command line on our machines. `@anthropic-ai/sdk` is still a d
 | Cast, rulebook check and What scores (desk, Getting it ready, the catch-up) | desk-cast-page.ts, desk-rulebooks.ts, season-fill.ts | site admins; whoever fills a season; the clock | the bot | ours |
 | The catch-up's episode research | catch-up.ts | the clock; site admins | the bot (Codex first) | ours |
 | Episode recaps | episode-recaps.ts | whoever fills a season; the clock | the bot | ours |
+| What the show calls people ("Kilby" for Danny Kilby) | goes-by.ts | the clock, twice in a season's life, two questions each | the bot | ours |
 | Make a game: rules and cast | make-game.ts | any signed-in person; the clock | the bot | ours |
 | Describe your game, a team's game words, rating moments | game-words.ts, team-words.ts | any signed-in person (a daily cap) | the bot | ours |
 | Made-for games, suggested moments | made-games.ts, suggested-moments.ts | site admins | the bot | ours |
@@ -42,7 +43,7 @@ asks are counted only when an AI reads a parked brief, which is the copied-promp
 
 One recorder (src/lib/server/ai-usage.ts) writes a row at each gateway:
 
-- **askBot**, for all 19 bot call sites. The row says which AI really answered, so a ChatGPT ask sent to Codex while ChatGPT is
+- **askBot**, for all 20 bot call sites. The row says which AI really answered, so a ChatGPT ask sent to Codex while ChatGPT is
   signed out reads as Codex.
 - **The research run writer** (db/bot-research.js runJob). Its asks carry the run's season, episode and row (`ref = run:<id>`) and who
   set it off. A full run that found nothing left to ask writes a `none` row, so the saving is counted.

@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useLeagueStore, useCanManage, useMyPlayerId } from "@/lib/store";
@@ -64,7 +65,7 @@ function CastPickGrid({
                 {max > 1 ? idx + 1 : "✓"}
               </span>
             )}
-            <span className={cn("w-full truncate text-center text-[12px] leading-tight", picked && "font-semibold")}>{c.name.split(" ")[0]}</span>
+            <span className={cn("w-full truncate text-center text-[12px] leading-tight", picked && "font-semibold")}>{calledOf(c)}</span>
           </button>
         );
       })}

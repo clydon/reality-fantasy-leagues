@@ -451,7 +451,7 @@ function SeenRow({ e, who, ro, word, names }: { e: EpisodeRow; who?: Mark[]; ro:
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-base font-semibold">{out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
+        <b className="block text-base font-semibold leading-snug">{out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
         <small className="mt-0.5 block truncate text-detail text-muted-foreground">
           {rowLine(e, ro)}
           {e.stage === "early" ? " · full scores to come" : ""}

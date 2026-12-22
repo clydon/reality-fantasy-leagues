@@ -108,6 +108,11 @@ export async function renameInSeasonDecisions(db: Pool | PoolClient, seasonId: s
   );
 }
 
+/** A cast answer that says what its people go by (cast-prompt.js asks it) has gone in: the first of the season's two askings about it is
+ *  done (goes-by.ts; migration 0494). Run in the writer's own transaction, with the season's id. */
+export const NAMES_CAME = `INSERT INTO season_name_asks (season_id, stage, done_at) VALUES ($1, 'cast', now())
+  ON CONFLICT (season_id, stage) DO UPDATE SET done_at = COALESCE(season_name_asks.done_at, now()), heard = NULL`;
+
 /** The season's staged/approved cast, in the order an admin arranged it. */
 export async function seasonCastRows(seasonId: string): Promise<SeasonCastRow[]> {
   const { rows } = await pool.query(

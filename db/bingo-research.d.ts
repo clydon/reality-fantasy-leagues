@@ -29,6 +29,8 @@ export interface BingoContext {
   term: string;
   avoid: string[];
   cast: string[];
+  /** What the show calls them, where it isn't their first name (cast-listed.js). */
+  called: Record<string, string>;
   /** null: the season's own bank. */
   episode: number | null;
   airAt?: string | null;
@@ -44,7 +46,7 @@ export interface ParsedSquare {
   status: "live" | "dropped";
   note: string | null;
 }
-export function parseBingoAnswer(text: string, opts?: { avoid?: string[]; names?: string[]; anyone?: boolean }): { squares: ParsedSquare[]; skipped: number };
+export function parseBingoAnswer(text: string, opts?: { avoid?: string[]; names?: string[]; called?: Record<string, string>; anyone?: boolean }): { squares: ParsedSquare[]; skipped: number };
 
 export const BOT_MIN: number;
 export interface CheckVerdict {

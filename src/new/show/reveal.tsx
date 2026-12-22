@@ -10,6 +10,7 @@ import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
 import { Avatar } from "../ui/bars";
+import { FitLine, FitName } from "../ui/fit-line";
 import { useFinalLine } from "../final-words";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
@@ -906,8 +907,8 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
         {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
       <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground [container-type:inline-size] ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
-        {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px. */}
-        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
+        {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px, then takes two lines. */}
+        <b className={`type-caption name-gap min-w-0 leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
           {first(f.name)}
         </b>
         <Wedge colour={f.tribe?.colour} />
@@ -922,7 +923,9 @@ function PlateHero({ f, i }: { f: Plated; i: number }) {
     <div data-plate={first(f.name)} className="nd-plate flex h-[112px] items-stretch shadow-plate" style={{ ["--i" as string]: i }}>
       <Face src={f.photo} name={f.name} className="aspect-[4/5] h-full flex-none rounded-l-[3px] text-[40px]" />
       <div className="nd-strip relative flex min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 pr-9 text-plate-foreground">
-        <b className="type-caption block truncate text-[44px] leading-[.9]">{first(f.name)}</b>
+        <b className="type-caption block text-[44px] leading-[.9]">
+          <FitLine two className="name-gap" sizes={[44, 38, 32, 28]}>{first(f.name)}</FitLine>
+        </b>
         {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
         <Wedge colour={f.tribe?.colour} wide />
       </div>
@@ -1051,7 +1054,9 @@ function VoteCards({ r }: { r: SeasonReveal }) {
                 </span>
               </div>
               <div className="px-2 pb-2 pt-1.5">
-                <b className="type-caption block truncate text-body leading-none">{first(c.name)}</b>
+                <b className="type-caption block text-body leading-none">
+                  <FitName px={16}>{first(c.name)}</FitName>
+                </b>
                 <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{c.mine && mixed ? "On your team" : (c.method ?? "Out")}</small>
               </div>
             </div>
@@ -1253,7 +1258,9 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
             </FateTag>
           </div>
           <div className="nd-strip relative flex h-[40px] items-center overflow-hidden rounded-b-[4px] bg-plate pl-3 pr-8 text-plate-foreground">
-            <b className="type-caption truncate text-[26px] leading-none">{first(f.name)}</b>
+            <b className="type-caption min-w-0 flex-1 text-[26px] leading-none">
+              <FitLine className="name-gap" sizes={[26, 23, 20, 18, 16]}>{first(f.name)}</FitLine>
+            </b>
             <Wedge colour={f.tribe?.colour} wide />
           </div>
         </div>

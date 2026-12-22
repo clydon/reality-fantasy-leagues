@@ -12,7 +12,7 @@ export interface PackInput {
   phases?: { id: string; name?: string; starts?: number }[];
   castWord?: { one?: string; many?: string };
   groupWord?: string;
-  cast?: { id?: string; name: string; in?: boolean; out?: { episode: number; how?: string } | null; group?: string | null; role?: string | null }[];
+  cast?: { id?: string; name: string; /** What the show calls them, where the season says. */ called?: string | null; in?: boolean; out?: { episode: number; how?: string } | null; group?: string | null; role?: string | null }[];
   /** G3: people left out of a long cast (a sport's many teams). */
   castMore?: number;
   ctx?: SpecContext | null;
@@ -78,7 +78,7 @@ export interface Pack {
   episodes: { aired: number; total?: number; next: { number: number; airs?: string } | null };
   phases: { id: string; name: string; starts?: number }[];
   words: { person: string; people: string; group?: string };
-  cast: { id?: string; name: string; in: boolean; out?: { episode: number; how?: string }; group?: string; role?: string }[];
+  cast: { id?: string; name: string; called?: string; in: boolean; out?: { episode: number; how?: string }; group?: string; role?: string }[];
   castMore?: number;
   stillIn: number;
   /** A show's (a sport's page has none). */

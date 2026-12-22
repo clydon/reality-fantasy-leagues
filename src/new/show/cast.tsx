@@ -14,6 +14,7 @@ import { PlayerRow } from "../stats/pick-list";
 import { useBrowseNumbers, type PickCandidate } from "../stats/sport-pick";
 import type { TableRow } from "@/lib/stats/table";
 import { EmptyState } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { SheetCaption, plate, type Athlete } from "./cast-sheet";
 import { useGameDrill } from "./game-sheets";
 import { GameTable, POSITION_ORDER, slotWord } from "./game-week";
@@ -402,7 +403,9 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                 const body = (
                   <>
                     <Face src={c.photo} name={c.first} out={out} className={`mb-1 aspect-[4/5] w-full rounded-[3px] ${out ? "opacity-60" : ""}`} />
-                    <b className={`type-caption block truncate text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
+                    <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
+                      <FitName px={14}>{c.first}</FitName>
+                    </b>
                     {(out || what || c.finish) && <small className="block truncate text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
                   </>
                 );

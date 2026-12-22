@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { PageBackLink } from "@/components/back-link";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Episode, LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useLeagueStore, useCanManage, useMyPlayerId } from "@/lib/store";
@@ -369,7 +370,7 @@ function BootOrder({ state, ep }: { state: LeagueState; ep: Episode }) {
               <span className={cn("type-num text-[17px] leading-none", isKnockedOut(state, c) ? "text-live" : "text-good")}>
                 {place ? ordinal(place) : "Out"}
               </span>
-              <span className="w-full truncate text-center text-[11px] leading-tight text-muted-foreground">{c.name.split(" ")[0]}</span>
+              <span className="w-full truncate text-center text-[11px] leading-tight text-muted-foreground">{calledOf(c)}</span>
             </li>
           );
         })}
@@ -456,7 +457,7 @@ function EveryonesPicks({ state, ep }: { state: LeagueState; ep: Episode }) {
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate text-base font-semibold">
                 {player.name}{" "}
-                <span className="font-normal text-muted-foreground">{c ? `picked ${c.name.split(" ")[0]}` : "didn't pick"}</span>
+                <span className="font-normal text-muted-foreground">{c ? `picked ${calledOf(c)}` : "didn't pick"}</span>
               </span>
               <span className="text-[13px] text-muted-foreground">
                 {correct ? `Streak ${streak}` : ended > 0 ? `Streak ends at ${ended}` : "No streak"}
