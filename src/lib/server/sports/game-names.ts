@@ -28,7 +28,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
-  const { rows: events } = await ask(
+  const eventsRead = ask(
     pool,
     `SELECT season_id, episode, name FROM season_events
       WHERE season_id = ANY($1::uuid[]) AND part IS NULL AND name IS NOT NULL AND btrim(name) <> ''
@@ -36,8 +36,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       ORDER BY season_id, episode`,
     [seasonIds]
   );
-  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
-  const { rows } = await ask(
+  const matchupsRead = ask(
     pool,
     `SELECT m.season_id, m.key, m.provider, m.league, m.regular_through, e.episode, COALESCE(f.teams, e.teams) AS teams, COALESCE(f.starts_at, e.starts_at) AS starts_at, e.note
        FROM sports_matchups m JOIN season_events e ON e.season_id = m.season_id
@@ -46,6 +45,8 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       ORDER BY m.season_id, e.episode`,
     [seasonIds]
   );
+  const [{ rows: events }, { rows }] = await Promise.all([eventsRead, matchupsRead]);
+  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();

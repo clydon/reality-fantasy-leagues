@@ -12,6 +12,7 @@ import { hiddenFromGroup } from "./late-join";
 import { notifyCouchChat } from "./push-events";
 import { seasonSchedules } from "./schedule";
 import { games } from "./show-space";
+import { ask } from "./ask";
 
 // One chat per couch and show (docs/PLAN-new-design.md step 4; GET/POST /api/seasons/[id]/chat?couch=). A couch's
 // chat about a season is every message in the couch's games on it (league_id: classic's linked-group chat, so both
@@ -54,8 +55,7 @@ export interface ChatScope {
 export async function chatScope(user: SessionUser, seasonId: string, couchId: string | null): Promise<ChatScope> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (!couchId) throw new HttpError(400, "couch required");
-  const role = await requireCouch(user, couchId);
-  const { rows } = await pool.query("SELECT 1 FROM show_seasons WHERE id = $1", [seasonId]);
+  const [role, { rows }] = await Promise.all([requireCouch(user, couchId), ask(pool, "SELECT 1 FROM show_seasons WHERE id = $1", [seasonId])]);
   if (!rows.length) throw new HttpError(404, "Season not found");
   const here = await games(user.id, { couchIds: [couchId], seasonId });
   const leagueIds = here.map((g) => g.leagueId);

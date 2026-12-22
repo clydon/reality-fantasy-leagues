@@ -14,6 +14,8 @@ import { stampTwists } from "./twists";
 import { stampHostCards } from "./host-cards";
 import { DEFAULT_RUNTIME_MIN } from "./schedule";
 import { ask } from "./ask";
+import { pool } from "./pool";
+import { sharing } from "./request-once";
 
 // Stamps each episode with when it airs (ep.airsAt), from the league's season schedule in the
 // catalog (show_seasons' premiere/air time/zone, overridden by the wiki's own per-episode dates --
@@ -31,6 +33,9 @@ import { ask } from "./ask";
 // game's walk with the vote records and roles stamped. Part 6: a rotating host's card, each episode's filed once the host's time is
 // up and stamped (host-cards.ts), after the air times its close reads.
 export async function stampAirTimes(db: Pool | PoolClient, state: LeagueState, leagueId?: string): Promise<void> {
+  // The schedule every stamp below reads, asked now, beside the first of them (a request's reads only: it's there for stampAirs).
+  const { showId, wikiSeason } = state.settings ?? {};
+  if (db === pool && sharing() && showId && wikiSeason != null) airRows(db, showId, wikiSeason).catch(() => {});
   // Step A11 part 4: head to head's playoffs at the season's end read its length (stampSeasonLength, below).
   await stampSeasonLength(db, state);
   // Step 2.7: a sport's game with no end of its own (through the final) ends with its season, once that's over (stampSeasonLast).
@@ -45,6 +50,19 @@ export async function stampAirTimes(db: Pool | PoolClient, state: LeagueState, l
   await stampHostCards(db, state, leagueId);
   await stampTwists(db, state, leagueId);
 }
+
+/** A season's schedule as its games' air times are stamped from it. */
+const airRows = (db: Pool | PoolClient, showId: string, wikiSeason: number) =>
+  ask(
+    db,
+    `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
+            sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release
+       FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+       -- The wiki's dates with research-confirmed starts over them (0067): a week off moves the locks too.
+       LEFT JOIN season_air_dates sad ON sad.season_id = ss.id
+      WHERE s.slug = $1 AND ss.season_number = $2`,
+    [showId, wikiSeason]
+  );
 
 async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<void> {
   const clear = () => state.episodes.forEach((ep) => {
@@ -64,16 +82,7 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
     clear();
     return stampShownGames(db, state, showId, wikiSeason);
   }
-  const { rows } = await ask(
-    db,
-    `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
-            sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release
-       FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
-       -- The wiki's dates with research-confirmed starts over them (0067): a week off moves the locks too.
-       LEFT JOIN season_air_dates sad ON sad.season_id = ss.id
-      WHERE s.slug = $1 AND ss.season_number = $2`,
-    [showId, wikiSeason]
-  );
+  const { rows } = await airRows(db, showId, wikiSeason);
   if (!rows.length) return clear();
   const season = { premiereDate: rows[0].premiere_date, airTime: rows[0].air_time, airTz: rows[0].air_tz };
   const wikiAirDates = rows[0].wiki_air_dates || {};

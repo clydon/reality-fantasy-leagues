@@ -91,6 +91,9 @@ export const GET = apiRoute(async (req) => {
 async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
   const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;
+  // Through cards: your games' cards in one read (home-cards.ts), in place of their states; asked first, since nothing below says which.
+  const viaRead = viaCards ? Cards.readHome(user.id, { readOnly: isImpersonating(session) }) : null;
+  viaRead?.catch(() => {}); // awaited below; a failure surfaces there
   const { rows: couchRows } = await pool.query(
     "SELECT c.id, c.name, cm.role FROM couch_members cm JOIN couches c ON c.id = cm.couch_id WHERE cm.user_id = $1 AND c.deleted_at IS NULL ORDER BY c.name, c.id",
     [user.id]
@@ -158,9 +161,6 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     (id) => !seasonIds.includes(id)
   );
   sw.mark("follows");
-  // Through cards: your games' cards in one read (home-cards.ts), in place of their states.
-  const viaRead = viaCards ? Cards.readHome(user.id, { readOnly: isImpersonating(session) }) : null;
-  viaRead?.catch(() => {}); // awaited below; a failure surfaces there
   const [headers, schedules, moves, guideHidden] = await Promise.all([
     seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]),
     seasonSchedules([...seasonIds, ...theirs]),

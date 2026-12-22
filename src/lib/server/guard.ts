@@ -4,7 +4,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { SHARE_DEFAULT, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { pool } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { leagueStates } from "./league-states";
+import { statesAt } from "./league-states";
 import { advanceAuto } from "./keep-up";
 
 // The spoiler guard, server side (docs/PLAN-new-design.md step 0b; the mock's guard.js rules). Every read
@@ -68,11 +68,11 @@ export const MEMBER_IMMEDIATE_SQL = `COALESCE((SELECT f.results = 'now' FROM sho
 /** The furthest episode this person has revealed in their games at their own pace on a season (seats catching up), else null. */
 async function paceMark(userId: string, seasonId: string, db: Queryable): Promise<number | null> {
   const { rows: seats } = await db.query(
-    `SELECT l.id, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN} WHERE m.user_id = $1 AND ss.id = $2`,
+    `SELECT l.id, l.updated_at::text AS hash, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN} WHERE m.user_id = $1 AND ss.id = $2`,
     [userId, seasonId]
   );
   if (!seats.length) return null;
-  const states = await leagueStates(seats.map((s) => s.id));
+  const states = await statesAt(seats as { id: string; hash: string }[]);
   const marks: number[] = [];
   for (const s of seats) {
     const st = states.get(s.id) as LeagueState | undefined;
@@ -108,6 +108,9 @@ export async function seenThrough(userId: string, seasonId: string, db: Queryabl
 }
 
 async function readSeenThrough(userId: string, seasonId: string, db: Queryable): Promise<number> {
+  // Side by side, but for a write's own transaction (one connection asks one thing at a time).
+  const pace = db === pool ? paceMark(userId, seasonId, db) : null;
+  pace?.catch(() => {}); // awaited below
   const { rows } = await db.query(
     `SELECT (SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2) AS mark,
             (SELECT keep_up FROM show_follows WHERE user_id = $1 AND season_id = $2) AS keep_up,
@@ -120,7 +123,7 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
   const immediate = !!rows[0]?.immediate;
   // Never further on than your own-pace games there: following a finished season marks it seen to its end (the user, 2026-11-09:
   // Challenge 42 read "up to Episode 13" with their game on Episode 4).
-  const own = await paceMark(userId, seasonId, db);
+  const own = await (pace ?? paceMark(userId, seasonId, db));
   if (own !== null) mark = mark === null ? own : Math.min(mark, own);
   const sport = !!rows[0]?.sport;
   // BACKLOG 471, 10: a sport's games held (the spoiler shield) that you've shown, every one begun past your mark, are seen: the
@@ -130,11 +133,11 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
   if (!immediate && !shownAll) return progressFrom(mark, false, []);
   // A sport's season, live: everything, unless a seat is a late joiner's (an own-pace game goes by its mark), even one only followed.
   const { rows: seats } = await db.query(
-    `SELECT l.id, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
+    `SELECT l.id, l.updated_at::text AS hash, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
       WHERE m.user_id = $1 AND ss.id = $2`,
     [userId, seasonId]
   );
-  const states = await leagueStates(seats.map((s) => s.id));
+  const states = await statesAt(seats as { id: string; hash: string }[]);
   // A seat at its own pace that you've caught up by showing every game begun (BACKLOG 471: locked in, GhostLogic.watchedLive) holds
   // nothing back; one still catching up does.
   const held = seats.filter((s) => states.has(s.id)).map((s) => {

@@ -1,6 +1,7 @@
 import type { LeagueState } from "@/lib/game/types";
 import { copyState } from "@/lib/game/copy-state.js";
 import { pool } from "./db";
+import { frozenForChecks } from "./request-once";
 
 // A league's state is 20-40 KB (a MB on a long season), and the polls read the same few every few seconds (the league poll,
 // the chat checks, the action bar). Neon meters every byte a query sends back, and on the Free plan a month's allowance running
@@ -20,12 +21,25 @@ function remember(id: string, hash: string, state: LeagueState) {
   if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value!);
 }
 
-/** The current state of each league that exists, by id (a missing league is simply absent). */
+/** The current state of each league that exists, by id (a missing league is simply absent), each a copy of your own. */
 export async function leagueStates(ids: string[]): Promise<Map<string, LeagueState>> {
   const unique = [...new Set(ids)];
-  const out = new Map<string, LeagueState>();
-  if (!unique.length) return out;
+  if (!unique.length) return new Map();
   const { rows } = await pool.query("SELECT id, updated_at::text AS hash FROM leagues WHERE id = ANY($1::uuid[])", [unique]);
+  const out = await statesAt(rows);
+  for (const [id, state] of out) out.set(id, copyState(state));
+  return out;
+}
+
+/**
+ * The states themselves, never a copy, at the versions a query of the caller's own has just said (`updated_at::text AS hash`), so it
+ * costs no trip of its own and no copying (docs/PLAN-speed.md step 3: a mark read ten games' whole states, a trip and ten copies, for
+ * whether each is at your own pace). **Read only**: they're everyone's. Under ONCE_FREEZE=1 (the checks' servers) they're frozen, so a
+ * writer fails loudly.
+ */
+export async function statesAt(rows: { id: string; hash: string }[]): Promise<Map<string, LeagueState>> {
+  const out = new Map<string, LeagueState>();
+  if (!rows.length) return out;
   const stale = rows.filter((r) => cache.get(r.id)?.hash !== r.hash).map((r) => r.id as string);
   const refreshed = new Set<string>();
   if (stale.length) {
@@ -40,7 +54,7 @@ export async function leagueStates(ids: string[]): Promise<Map<string, LeagueSta
   }
   for (const r of rows) {
     const hit = cache.get(r.id);
-    if (hit && (hit.hash === r.hash || refreshed.has(r.id))) out.set(r.id, copyState(hit.state));
+    if (hit && (hit.hash === r.hash || refreshed.has(r.id))) out.set(r.id, frozenForChecks(hit.state));
   }
   return out;
 }

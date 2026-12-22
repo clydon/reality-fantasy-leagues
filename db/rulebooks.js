@@ -343,6 +343,9 @@ async function leaguesUsing(db, id) {
     const { rows } = await db.query(`${pick} WHERE l.id=$1 OR l.rulebook_id=$2 ORDER BY l.name`, [row.league_id, id]);
     return { following: [], ownCopies: rows };
   }
+  // (A write's one connection asks one thing at a time.)
+  const reading = "release" in db ? null : ownCopiesOf(db, pick, id);
+  if (reading) reading.catch(() => {}); // awaited below
   let following = [];
   if (row.owner_kind === "season") {
     ({ rows: following } = await db.query(
@@ -352,13 +355,15 @@ async function leaguesUsing(db, id) {
       [row.season_id]
     ));
   }
-  const { rows: ownCopies } = await db.query(
+  const { rows: ownCopies } = await (reading || ownCopiesOf(db, pick, id));
+  return { following, ownCopies };
+}
+const ownCopiesOf = (db, pick, id) =>
+  db.query(
     `${pick} JOIN rulebooks r ON r.id = l.rulebook_id
       WHERE r.owner_kind='league' AND r.parent_kind='rulebook' AND r.parent_id=$1 AND r.status <> 'archived' ORDER BY l.name`,
     [String(id)]
   );
-  return { following, ownCopies };
-}
 
 /**
  * Where a rulebook comes from and what's made from it: `parents` from the nearest up (each { id, name, ownerKind,

@@ -72,6 +72,9 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
   const out = new Map<string, SeasonHeader>();
   const ids = [...new Set(seasonIds)];
   if (!ids.length) return out;
+  // A team's season's games by name, asked beside the headers (a show's season has none: sportsGameNames).
+  const naming = sportsGameNames(ids, providers);
+  naming.catch(() => {}); // awaited below
   const { rows } = await pool.query(
     `SELECT ss.id, ss.season_number, ss.name, ss.status, ss.episode_count, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date,
             ss.release, ss.drop_at, s.set_up_at IS NOT NULL AS ready, s.sports_league IS NOT NULL AND s.kind = 'sport' AS league_season,
@@ -128,8 +131,8 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
   }
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
   // (sportsGameNames takes only a team's season, by its key: a league's slate and a matchup keep their own names.)
-  const teams = rows.filter((r) => r.kind === "sport").map((r) => r.id as string);
-  if (teams.length) for (const [id, names] of await sportsGameNames(teams, providers)) out.get(id)!.gameNames = names;
+  const teams = new Set(rows.filter((r) => r.kind === "sport").map((r) => r.id as string));
+  if (teams.size) for (const [id, names] of await naming) if (teams.has(id)) out.get(id)!.gameNames = names;
   return out;
 }
 

@@ -17,6 +17,7 @@ import { leagueStates } from "./league-states";
 import { checkState, type CheckState } from "./rulebook-checks";
 import { seasonCastRows } from "./season-cast";
 import { games, seasonHeaders } from "./show-space";
+import { shared } from "./ask";
 
 // How it works for a season (docs/PLAN-new-design.md step 1; GET /api/seasons/[id]/how-it-works), for everyone,
 // playing or not: R1's view model (formats/rulebook-describe.js) on the rulebook the couch's games here play by, else
@@ -35,16 +36,18 @@ export interface HowItWorksPage {
 }
 
 export async function seasonHowItWorks(user: SessionUser, seasonId: string, couchId: string | null): Promise<HowItWorksPage> {
-  const header = (await seasonHeaders([seasonId])).get(seasonId);
+  const [headers, seen, [here, states]] = await Promise.all([
+    seasonHeaders([seasonId]),
+    seenThrough(user.id, seasonId),
+    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await leagueStates(l.map((g) => g.leagueId))] as const),
+  ]);
+  const header = headers.get(seasonId);
   if (!header) throw new HttpError(404, "Season not found");
-  const seen = await seenThrough(user.id, seasonId);
   const mark = seen === EVERYTHING ? null : seen;
 
   // The game whose rules it tells: one you play before one you don't, a Weekly Lineup first (its points are the
   // ones What scores lists; the others don't score by moments).
-  const here = await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId });
   // Step R1: a game that scores by moments (its spec's score.by), never a type compared by name.
-  const states = await leagueStates(here.map((g) => g.leagueId));
   const byMoments = new Set(here.filter((g) => { const s = states.get(g.leagueId); return !!s && StateLogic.piecesOf(s).scores === "moments"; }).map((g) => g.leagueId));
   const moments = (g: (typeof here)[number]) => byMoments.has(g.leagueId);
   const rank = (g: (typeof here)[number]) => (g.yourRole ? 0 : 2) + (moments(g) ? 0 : 1);
@@ -59,10 +62,14 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
   const updates: RulebookUpdate[] = [];
   if (game && state) {
     // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the cast below.
-    const [{ rows }] = await Promise.all([pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]), fillPeople(pool, state)]);
+    const [{ rows }, book] = await Promise.all([
+      pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]),
+      rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings }),
+      fillPeople(pool, state),
+    ]);
     const view = StateLogic.GhostLogic.viewFor(state, rows[0]?.player_id ?? null, mark);
     format = StateLogic.formatOf(view);
-    row = await rulebookForLeague(pool, { leagueId: game.leagueId, settings: state.settings });
+    row = book;
     const tribes = new Map((view.tribes || []).map((t) => [t.id, t.color]));
     cast = view.castaways.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: tribes.get(c.startTribeId || c.tribeId) ?? null }));
     if (moments(game)) points = state.settings.eventPoints;
@@ -80,7 +87,7 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     // Every change the game adopted, from the full state: one from an episode they haven't seen is only counted.
     for (const c of state.settings.adoptedRuleChanges ?? []) updates.push({ episode: c.effectiveEpisode, kind: "showChanged", detail: c.summary ?? "" });
   } else {
-    row = await seasonRulebook(pool, seasonId);
+    row = await seasonRulebook(shared, seasonId);
     const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
     format = row?.compiled ? formatForRulebook(row.compiled, row.reader) : await resolveFormat(pool, rows[0]?.format ?? null);
     // The season's cast without groups: a season's tribes can be held back until an episode shows them.
@@ -90,16 +97,19 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
 
   // A game still on its show's format (its season's leagues don't play by rulebooks yet) is told the format it plays.
   const plays = !(game && state) || !!state.settings.rulebook || row?.compiledSource === "legacy";
-  const edits = row && plays ? await inForceEdits(pool, row.id) : [];
+  // Side by side: the rulebook's changes in force, where it came from and who plays by it, and who made it.
+  const [edits, line, by] = await Promise.all([
+    row && plays ? inForceEdits(pool, row.id) : [],
+    row ? lineage(shared, row.id) : null,
+    row?.provenance?.from === "made" ? pool.query(`SELECT COALESCE(username, name) AS who FROM "user" WHERE id = $1`, [row.createdBy]).then((r) => r.rows) : [],
+  ]);
   for (const e of edits) updates.push({ episode: e.fromEpisode, kind: "showChanged", detail: e.summary ?? "" });
   const book = row?.blocks && plays ? { blocks: blocksAt(row.blocks, edits, mark ?? Infinity), aliases: row.aliases } : rulebookFor(format.id, format.data);
   const phaseStarts = row && Object.keys(row.phaseStarts || {}).length ? row.phaseStarts : await knownPhaseStarts(pool, seasonId, book.blocks);
-  const line = row ? await lineage(pool, row.id) : null;
   // A rulebook someone made with Make it a game (step 10 part 2a) says so, and that it's new until another couch checks it
   // (step 10 part 3: Looks right to us), unless the desk made it or took it over.
   let made: string | null = null;
   if (row?.provenance?.from === "made") {
-    const { rows: by } = await pool.query(`SELECT COALESCE(username, name) AS who FROM "user" WHERE id = $1`, [row.createdBy]);
     const { rows: parent } = row.provenance.via === "template" && row.parentId ? await pool.query("SELECT name FROM rulebooks WHERE id::text = $1", [row.parentId]) : { rows: [] };
     const how = row.provenance.via === "template" ? `Made from the ${parent[0]?.name ?? "library"} rulebook` : "Made with ChatGPT";
     const state = row.reviewStatus === "unreviewed" ? " · new until another couch checks it" : row.reviewStatus === "checked" ? " · checked by another couch" : "";
@@ -107,7 +117,7 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     const desk = !!row.approvedBy && row.approvedBy === row.createdBy;
     made = `${how}${by[0]?.who && !desk ? ` by ${by[0].who}` : ""}${state}`;
   }
-  const seasonBook = row?.ownerKind === "season" ? row : await seasonRulebook(pool, seasonId);
+  const seasonBook = row?.ownerKind === "season" ? row : await seasonRulebook(shared, seasonId);
   // One word for an episode (docs/BACKLOG.md item 10): the show's (episode_term), as Start a game, the hub and Game settings say
   // it, wherever the rulebook would say its own ("Ends with Game 6", "Each game").
   const words = showWords(header.show.terms);

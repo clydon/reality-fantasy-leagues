@@ -13,6 +13,8 @@ import { sportsProviders } from "./index";
 import { keyOf, liveLines, type LiveRow } from "./live-lines";
 import { requestSports } from "./request-sports";
 import type { SportsProvider } from "./types";
+import { ask } from "../ask";
+import { once } from "../request-once";
 
 // A league's sports games as the server reads them (docs/PLAN-start-a-game-gpt.md track L, L3 parts 1 and 3): each episode's game
 // or event (a field's, a card's), from the counts saved with it once it was final (finals.ts, sports_events.lines, people and
@@ -82,10 +84,7 @@ export interface LeagueGames {
 async function seasonIdOf(state: LeagueState): Promise<string | null> {
   const s = (state.settings ?? {}) as { showId?: string; wikiSeason?: unknown };
   if (!s.showId || s.wikiSeason == null || !Number.isFinite(Number(s.wikiSeason))) return null;
-  const { rows } = await pool.query(
-    "SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2",
-    [s.showId, Number(s.wikiSeason)]
-  );
+  const { rows } = await ask(pool, "SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2", [s.showId, Number(s.wikiSeason)]);
   return (rows[0]?.id as string | undefined) ?? null;
 }
 
@@ -521,10 +520,11 @@ function stampOf(g: LeagueGames): Stamp {
 }
 
 /** A season's fingerprint (its finals, links, cast and, for a part of a game, its kept plays), as it stands now. Games read side by
- *  side ask for it once between them. */
+ *  side ask for it once between them, and a request's once for all of it. */
 interface Print { key: string; rows: string; people: string; alive: boolean }
 const fingerprints = new Map<string, Promise<Print>>();
-function fingerprint(seasonId: string, plays: boolean): Promise<Print> {
+const fingerprint = (seasonId: string, plays: boolean): Promise<Print> => once(`print:${seasonId}|${plays}`, () => readFingerprint(seasonId, plays));
+function readFingerprint(seasonId: string, plays: boolean): Promise<Print> {
   const k = `${seasonId}|${plays}`;
   const going = fingerprints.get(k);
   if (going) return going;

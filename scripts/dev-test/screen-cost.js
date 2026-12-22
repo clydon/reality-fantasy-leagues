@@ -6,7 +6,7 @@
 //
 //   node scripts/dev-test/db-far.js                                             (the far database: :5433, its control on :5434)
 //   (a build through it: next build, then node --inspect=9345 node_modules/next/dist/bin/next start -p <port>, AUTH_DATABASE_URL=...:5433/<db>)
-//   node scripts/dev-test/screen-cost.js --port=<port> --db=<db> --inspect=9345 --user=<id> --paths=/,/show/<seasonId>/tonight [--ms=28] [--times=5] [--reads=<path,path>, reads alone]
+//   node scripts/dev-test/screen-cost.js --port=<port> --db=<db> --inspect=9345 --user=<id> --paths=/,/show/<seasonId>/tonight [--ms=28] [--times=5] [--reads="<path> <path>", these reads alone, no screen; a screen's whole call as /api/screen?p=...&p=...]
 //
 // In a row: (its time far - its time near) / the distance: the trips nothing else could overlap. Each read is asked alone, warm, the median
 // of --times; a screen's own calls share a request's reads (one auth, one season's marks), so a wave costs less than its reads added up.
@@ -40,7 +40,36 @@ const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?
   await c.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '2 hours', now(), now())`, [crypto.randomUUID(), token, arg("user", "")]);
   const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
   const cpu = await inspector(arg("inspect", "9345"));
+  /** One read asked alone: its queries, far and near, its CPU and size. */
+  const cost = async (p) => {
+    let bytes = 0;
+    const ask = async () => { const t = performance.now(); bytes = (await (await fetch(`${BASE}${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).arrayBuffer()).byteLength; return performance.now() - t; };
+    await ask();
+    const before = (await far()).queries[DB] || 0;
+    const slow = [];
+    for (let i = 0; i < TIMES; i++) slow.push(await ask());
+    await new Promise((r) => setTimeout(r, 120));
+    const queries = Math.round((((await far()).queries[DB] || 0) - before) / TIMES);
+    await far("?ms=0");
+    const c0 = await cpu.cpu();
+    const near = [];
+    for (let i = 0; i < TIMES; i++) near.push(await ask());
+    const work = ((await cpu.cpu()) - c0) / TIMES;
+    await far(`?ms=${MS}`);
+    const row = { name: short(p), queries, far: Math.round(median(slow)), near: Math.round(median(near)), cpu: Math.round(work), kb: Math.round(bytes / 1024) };
+    row.inRow = Math.max(0, Math.round((row.far - row.near) / MS));
+    row.live = live(row);
+    return row;
+  };
   try {
+    if (arg("reads", "")) {
+      console.log("queries  in a row   far ms  near ms  cpu ms      KB  live ms  read");
+      for (const p of arg("reads", "").split(" ").filter(Boolean)) {
+        const r = await cost(p);
+        console.log(`${String(r.queries).padStart(7)} ${String(r.inRow).padStart(9)} ${String(r.far).padStart(8)} ${String(r.near).padStart(8)} ${String(r.cpu).padStart(7)} ${String(r.kb).padStart(7)} ${String(r.live).padStart(8)}  ${r.name.slice(0, 90)}`);
+      }
+      return;
+    }
     for (const at of arg("paths", "/").split(",")) {
       await far(`?ms=${MS}`);
       let waves = [];
@@ -64,23 +93,7 @@ const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?
       for (const w of waves) {
         const names = [];
         for (const p of w.reads) {
-          let bytes = 0;
-          const ask = async () => { const t = performance.now(); bytes = (await (await fetch(`${BASE}${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).arrayBuffer()).byteLength; return performance.now() - t; };
-          await ask();
-          const before = (await far()).queries[DB] || 0;
-          const slow = [];
-          for (let i = 0; i < TIMES; i++) slow.push(await ask());
-          await new Promise((r) => setTimeout(r, 120));
-          const queries = Math.round((((await far()).queries[DB] || 0) - before) / TIMES);
-          await far("?ms=0");
-          const c0 = await cpu.cpu();
-          const near = [];
-          for (let i = 0; i < TIMES; i++) near.push(await ask());
-          const work = ((await cpu.cpu()) - c0) / TIMES;
-          await far(`?ms=${MS}`);
-          const row = { name: short(p), queries, far: Math.round(median(slow)), near: Math.round(median(near)), cpu: Math.round(work), kb: Math.round(bytes / 1024) };
-          row.inRow = Math.max(0, Math.round((row.far - row.near) / MS));
-          row.live = live(row);
+          const row = await cost(p);
           rows.push(row);
           names.push(row);
         }

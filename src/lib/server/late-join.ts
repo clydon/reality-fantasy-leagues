@@ -4,7 +4,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { groupLeagueIds, groupOrder } from "./league-groups";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { leagueState, leagueStates } from "./league-states";
+import { leagueState, leagueStates, statesAt } from "./league-states";
 import { markResultsSeen, resultsSeenThrough } from "./results-seen";
 import { leftOutOfBroadcasts } from "./push-targets";
 import { seatMark } from "./shared-seats";
@@ -187,8 +187,8 @@ export async function outOfGroupChat(leagueIds: string[]): Promise<Set<string>> 
  * (chat-fold.ts), so it's spoiler-safe for them, which classic's league chat isn't (outOfGroupChat).
  */
 export async function hiddenFromGroup(leagueIds: string[]): Promise<Set<string>> {
-  const { rows } = await pool.query("SELECT user_id, player_id, league_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagueIds]);
-  const states = await leagueStates(leagueIds);
+  const { rows } = await pool.query("SELECT m.user_id, m.player_id, m.league_id, l.updated_at::text AS hash FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.league_id = ANY($1::uuid[])", [leagueIds]);
+  const states = await statesAt([...new Map(rows.map((r) => [r.league_id as string, r.hash as string]))].map(([id, hash]) => ({ id, hash })));
   const seen = new Set<string>();
   const all = new Set<string>();
   for (const r of rows) {

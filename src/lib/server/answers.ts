@@ -577,8 +577,10 @@ async function readOf(user: SessionUser, seasonId: string, leagueId: unknown, no
 
 /** A game already read (season-games.ts gamesHere) ready for its questions. `rows`: its answers when they've been read already. */
 async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerRow[], userId: string | null = null): Promise<Read> {
-  const schedule = (await seasonSchedules([seasonId], now)).get(seasonId);
+  const schedules = seasonSchedules([seasonId], now);
+  schedules.catch(() => {}); // awaited below
   const w = await walked({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: rows ?? h.answers });
+  const schedule = (await schedules).get(seasonId);
   return { h, view: w.view, facts: w.facts, rows: w.rows, walk: w.walk, lines: w.lines ?? null, schedule, finale: finaleEpisode(schedule), now, userId, seasonId };
 }
 
