@@ -137,7 +137,7 @@ const gotLine = (p: { you: boolean; name: string; moves: WaiverMove[] }, nm: Nam
  * happened, at a glance, then a page of its own). A run: the game's label in its colour, what you got as a headline, your swaps as
  * faces (who left, faded, then who came in), everyone else in a line. A week still open: what's due, to the Waivers page.
  */
-export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean }) {
+export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean; /** A show's: what it does, not what it's called (the Waivers page explains waivers). */ plain?: boolean }) {
   return (
     <Names seasonId={props.seasonId}>
       <WaiverEpisodeRowBody {...props} />
@@ -145,10 +145,11 @@ export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; ru
   );
 }
 
-function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean }) {
+function WaiverEpisodeRowBody({ seasonId, week, run, many, plain }: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean; plain?: boolean }) {
   const nm = useContext(CastNames);
   const ran = usePushedPage("waivers-ran", ["wv", "run"]);
-  const label = many ? `${week.name} waivers` : "Waivers";
+  const label = plain ? `Swaps in ${week.name}` : many ? `${week.name} waivers` : "Waivers";
+  const owed = names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")));
   if (run) {
     const { players } = byPlayer(run);
     const lead = players[0];
@@ -205,10 +206,10 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-base font-semibold">
-          {label} · after Episode {week.period?.episode}
+          {plain ? `${week.replace.length ? `Replace ${owed}` : "Swap players"} in ${week.name}` : `${label} · after Episode ${week.period?.episode}`}
         </b>
         <small className="mt-0.5 block text-detail text-muted-foreground">
-          Open · {week.replace.length ? `replace ${names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")))}` : "optional add/drops"}
+          {plain ? `Open since Episode ${week.period?.episode}${week.replace.length ? "" : ". Only if you want to"}` : `Open · ${week.replace.length ? `replace ${owed}` : "optional add/drops"}`}
         </small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

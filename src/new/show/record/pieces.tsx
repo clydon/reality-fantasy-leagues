@@ -129,15 +129,26 @@ export function Worth({ mo, ctx, flat, className = "" }: { mo: Moment; ctx: Ctx;
   if (each == null) return null;
   const paid = paidOf(mo, ctx.night, ctx.facts);
   const many = sum(mo.units.map((u) => u.people.length)) > 1;
+  // One person, once: the number is what it paid you, said once ("−3 to you").
+  const same = !many && paid === each;
   return (
     <span data-worth className={`flex-none whitespace-nowrap ${flat ? "flex items-baseline gap-1.5" : "text-right"} ${className}`}>
       <span className={flat ? "" : "block leading-none"}>
         <Num v={each} className="type-num text-num" />
-        {many && <span className="type-small opacity-70"> each</span>}
+        {many && <span className="type-small opacity-85"> each</span>}
       </span>
-      {!!paid && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>{signed(paid)} to you</b>}
+      {!!paid && same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>to you</b>}
+      {!!paid && !same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>{signed(paid)} to you</b>}
     </span>
   );
+}
+
+/** The same, for whoever hears the page: ", −3 each, −3 to you". */
+export function worthWords(mo: Moment, ctx: Ctx): string {
+  const each = worthOf(mo, ctx.night, ctx.facts);
+  if (each == null) return "";
+  const paid = paidOf(mo, ctx.night, ctx.facts);
+  return `, ${signed(each)}${sum(mo.units.map((u) => u.people.length)) > 1 ? " each" : ""}${paid ? `, ${signed(paid)} to you` : ""}`;
 }
 
 // ---------- the plate ----------
@@ -271,7 +282,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
   const cls = "relative isolate block w-full overflow-hidden text-left text-white";
   if (!onOpen) return <div className={cls}>{inside}</div>;
   return (
-    <button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${whoOf(units, ctx.call, 4)}: ${mo.label}. Open it`} className={`nd-press ${cls}`}>
+    <button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${whoOf(units, ctx.call, 4)}: ${tagged ? (out ? wayWords(mo) : mo.label) : mo.label}${worthWords(mo, ctx)}. Open it`} className={`nd-press ${cls}`}>
       {inside}
     </button>
   );
@@ -284,7 +295,7 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
   const calm = !!useReducedMotion() || !ctx.play;
   const news = newsOf(ctx.fixes, mo);
   return (
-    <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
+    <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}${worthWords(mo, ctx)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
       <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
       {mo.units.every((u) => u.group) ? (
         // A tribe: its colour with its name on it, its people beside it.
@@ -308,13 +319,13 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
           </Swap>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
             <Swap of={mo.units.map((u) => u.name).join("|")} className="block">
-            <b className={`type-caption leading-[.98] [overflow-wrap:anywhere] ${Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > 10 ? "text-row" : "text-num"}`}>{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
+            <b className={`type-caption leading-[.98] [overflow-wrap:anywhere] ${Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > (mo.units.length > 1 ? 7 : 10) ? "text-row" : "text-num"}`}>{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
             </Swap>
             <News f={news} ctx={ctx} />
           </span>
         </>
       )}
-      <span className="flex flex-none items-center pr-3">
+      <span className="flex flex-none items-center pl-2.5 pr-3">
         <Worth mo={mo} ctx={ctx} />
       </span>
     </m.button>
@@ -345,15 +356,22 @@ export function Line({ mo, ctx, onOpen, first }: { mo: Moment; ctx: Ctx; onOpen:
 
 // ---------- the vote, as a board ----------
 
-/** How the vote went: a line for each way, its people by name and face. */
+/** How the vote went, then who was voted for: a line for each way, its people by name and face. */
 export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ctx; onOpen: (m: Moment) => void }) {
   if (!moments.length) return null;
-  // How they voted, then who was voted for: the rulebook lists its counts the other way round.
+  // The rulebook lists its counts the other way round.
   const votes = (x: Moment) => (/^voted/i.test(x.label) ? 0 : 1);
   const rows = moments.slice().sort((a, b) => votes(a) - votes(b) || Number(/against/i.test(a.label)) - Number(/against/i.test(b.label)));
+  const parts = [
+    { head: "How they voted", rows: rows.filter((x) => !votes(x)) },
+    { head: "Who got votes", rows: rows.filter(votes) },
+  ].filter((p) => p.rows.length);
   return (
     <div data-votes className="rounded-[4px] bg-card px-3.5">
-      {rows.map((mo, i) => {
+      {parts.map((p, at) => (
+        <section key={p.head} className={at ? "border-t border-border" : ""}>
+          <h3 className="type-label pt-3 text-muted-foreground">{p.head}</h3>
+          {p.rows.map((mo, i) => {
         const names = mo.units.flatMap((u) => u.people);
         const each = worthOf(mo, ctx.night, ctx.facts);
         return (
@@ -368,30 +386,38 @@ export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ct
             {each != null && <Num v={each} className="type-num min-w-[42px] flex-none text-right text-num" />}
           </button>
         );
-      })}
+          })}
+        </section>
+      ))}
     </div>
   );
 }
 
 // ---------- a person's night on their face ----------
 
-/** What of someone's night their card says: what only a few did, and every line that scored, so its lines always add up to its number (a way
- *  out is the red word on their photo; reaching the end, or winning it, is a line). */
+/** What of someone's night their card says: what leaving cost (the way out itself is the red word on their photo), what only a few did, and every
+ *  line that scored, so its lines always add up to its number. With no game, how the vote went for them where nothing else did. */
 export function linesOn(night: Moment[], ctx: Ctx, name: string): { mo: Moment; points: number }[] {
-  const all = night.filter((x) => !leaving(x)).map((mo) => ({ mo, points: pointsFor(mo, ctx.night, name, ctx.facts) }));
-  const said = [...all.filter((x) => !x.mo.minor), ...all.filter((x) => x.mo.minor && x.points)];
-  return said.length || night.some(leaving) ? said : all.slice(0, 1);
+  const all = night.map((mo) => ({ mo, points: pointsFor(mo, ctx.night, name, ctx.facts) })).filter((x) => !leaving(x.mo) || x.points);
+  const said = [...all.filter((x) => leaving(x.mo)), ...all.filter((x) => !x.mo.minor && !leaving(x.mo)), ...all.filter((x) => x.mo.minor && x.points)];
+  return said.length || night.some(leaving) ? said : all.slice(0, ctx.night ? 1 : 2);
 }
+/** The lines a card has room for: past six, five and what the rest come to (their night has them all). */
+const LINES = 6;
 
 /** Someone's whole night on their face: the photo, what they brought, and what they did. Two lines that can't both be true sit together. */
 export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; night: Moment[]; ctx: Ctx; onOpen: () => void; i?: number }) {
   const still = !!useReducedMotion();
   const calm = still || !ctx.play;
   const gone = night.find(leaving);
-  const lines = linesOn(night, ctx, name);
+  const every = linesOn(night, ctx, name);
   const came = ctx.night ? broughtBy(ctx.night, name) : null;
   const called = ctx.call(name);
   const news = newsFor(ctx.fixes, ctx.ep, name);
+  // A card with a fix on it keeps every line: the one it's about may be any of them.
+  const lines = every.length > LINES && !news ? every.slice(0, LINES - 1) : every;
+  const rest = every.slice(lines.length);
+  const over = sum(rest.map((x) => x.points));
   // The card keeps its height while a fix lands, so the page under it never moves.
   const hold = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -402,7 +428,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
       type="button"
       data-person={name}
       onClick={onOpen}
-      aria-label={`${name}: ${night.map((x) => x.label).join(", ")}${came ? `, ${signed(came.points)}` : ""}. Open their night`}
+      aria-label={`${name}${gone ? `, ${wayWords(gone)}` : ""}${came ? `, ${signed(came.points)}${came.yours ? " for you" : ""}` : ""}: ${every.map((x) => `${chipOf(x.mo, ctx.sc)}${x.points ? ` ${signed(x.points)}` : ""}`).join(", ") || "a quiet night"}. Open their night`}
       className="nd-press relative flex min-w-0 flex-col overflow-hidden rounded-[3px] bg-card text-left"
       initial={calm ? false : { y: 8, opacity: 0.4 }}
       whileInView={{ y: 0, opacity: 1 }}
@@ -415,7 +441,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         {came?.yours && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
         {gone && <Tag tone="live" className="absolute left-0 top-2">{wayOf(gone)}</Tag>}
         <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1 text-white">
-          <b className={`type-caption min-w-0 leading-none [overflow-wrap:anywhere] ${called.length > 7 ? "text-detail" : "text-body"}`}>{called}</b>
+          <b className={`type-caption min-w-0 leading-none [overflow-wrap:anywhere] ${called.length > 11 ? "text-badge [word-break:normal] [overflow-wrap:break-word]" : called.length > 7 ? "text-detail" : "text-body"}`}>{called}</b>
           {came && <Num v={came.points} className="type-num flex-none text-num leading-none" />}
         </span>
       </span>
@@ -438,6 +464,12 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
             </m.span>
           ))}
         </AnimatePresence>
+        {rest.length > 0 && (
+          <span data-more={rest.length} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2] text-muted-foreground">
+            <span className="min-w-0">{rest.length} more</span>
+            {over !== 0 && <b className="type-num flex-none text-detail">{signed(over)}</b>}
+          </span>
+        )}
         {/* A captain, or a night that counts double: the number is theirs times this. */}
         {came && came.times !== 1 && (
           <span className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]">

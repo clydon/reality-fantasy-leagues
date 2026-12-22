@@ -4,7 +4,7 @@
 // beside the episode's date, the lower third over the tab bar (what to tap; then being checked, fixed with what it moved, or no change and
 // why), and the tag a fix leaves on what it's about. The colours say one thing each: quiet while it's checked or nothing changed, green once
 // it's fixed, never yellow.
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
 import { ExternalLink, PencilLine, Plus, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
@@ -19,21 +19,29 @@ import { keptOf, labelOf, movedWords, saysOf } from "./fixes";
 import { listed, sitesOf } from "./moments";
 import type { Ctx } from "./pieces";
 
-/** Fix something is on (the page asks for the thing that's wrong), and Add's sheet with what it starts from. */
-export const useFixing = create<{ on: boolean; add: string | null; setOn: (on: boolean) => void; openAdd: (seed?: string) => void; closeAdd: () => void }>((set) => ({
+/** Fix something is on (the page asks for the thing that's wrong), and Add's sheet with what it starts from (`addType`: the kind of moment, where
+ *  that's known already). */
+export const useFixing = create<{ on: boolean; add: string | null; addType?: string; setOn: (on: boolean) => void; openAdd: (seed?: string, type?: string) => void; closeAdd: () => void }>((set) => ({
   on: false,
   add: null,
   setOn: (on) => set({ on }),
-  openAdd: (seed = "") => set({ add: seed, on: false }),
+  openAdd: (seed = "", type) => set({ add: seed, addType: type, on: false }),
   closeAdd: () => set({ add: null }),
 }));
 
 export function FixButton() {
   const { on, setOn } = useFixing();
+  useEffect(() => {
+    if (!on) return;
+    // Escape leaves it, unless it's closing a sheet over the page.
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("[role=dialog]:not([aria-hidden=true] *)") && setOn(false);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [on, setOn]);
   return (
-    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className="nd-press type-row flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[rgba(16,14,21,.6)] pl-2.5 pr-3.5 font-bold text-white outline-1 -outline-offset-1 outline-white/45">
-      <PencilLine className="size-[18px]" aria-hidden />
-      Fix
+    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press type-row flex h-11 min-w-[78px] flex-none items-center justify-center gap-1.5 rounded-[3px] border font-bold ${on ? "border-white bg-white px-3 text-background" : "border-white/45 bg-[rgba(16,14,21,.6)] pl-2.5 pr-3.5 text-white"}`}>
+      {!on && <PencilLine className="size-[18px]" aria-hidden />}
+      {on ? "Done" : "Fix"}
     </button>
   );
 }
@@ -73,6 +81,8 @@ export const sentBy = (f: Pick<FixView, "by">) => {
   const names = f.by.map((p) => (p.you ? "You" : (p.name ?? null))).filter((x): x is string => !!x);
   return names.length ? listed(names.sort((a, b) => Number(b === "You") - Number(a === "You"))) : "Another couch";
 };
+/** The same, as what they did: "You asked", so nobody reads it as who it's about. */
+export const askedBy = (f: Pick<FixView, "by">) => `${sentBy(f)} asked`;
 /** A moment's news under its words. */
 export function News({ f, ctx, className = "" }: { f: FixView | undefined; ctx: Ctx; className?: string }) {
   if (!f) return null;
@@ -85,7 +95,7 @@ export function News({ f, ctx, className = "" }: { f: FixView | undefined; ctx: 
           keptOf(f, ctx.sc, ctx.call)
         ) : (
           <>
-            {sentBy(f)}: {s.who} {(s.struck || f.verb === "moment" || f.verb === "add") && <Struck on={s.struck}>{s.what}</Struck>}
+            {askedBy(f)}: {s.who} {(s.struck || f.verb === "moment" || f.verb === "add") && <Struck on={s.struck}>{s.what}</Struck>}
           </>
         )}
       </span>

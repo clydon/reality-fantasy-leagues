@@ -3,6 +3,7 @@
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
 import { stagesOf } from "@/lib/game/score-stages";
+import { shortFlags } from "@/lib/stats/words";
 import type { Entry } from "@/lib/game/formats/rulebook-entry";
 import type { RecordFact, RecordNight, ResultsRecord } from "@/lib/server/episode-record";
 import type { ScoreIt } from "@/lib/server/score-it";
@@ -70,7 +71,6 @@ export const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.
 export const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 /** An id as words ("tribeImmunity" → "Tribe immunity"), where the rulebook has none for it. */
 const readable = (id: string) => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ (\w)/g, (_, c: string) => ` ${c.toLowerCase()}`);
-const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 /** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Round Table". */
 export const partName = (seg: string) => seg.replace(/\s+(challenge|competition|ceremony)$/i, "");
 
@@ -93,8 +93,9 @@ export function eventOf(sc: ScoreIt, type: string): EventInfo {
     if (!moment) continue;
     const stage = seg ? stagesOf(sc).find((s) => s.id === seg.id) : null;
     const full = sc.labels[moment] ?? entry.label;
-    const won = !!stage && /^(\w+\s+)?won\b/i.test(full);
-    return { label: won ? `Won ${stage!.name}` : full, full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
+    // Winning the part itself ("Won the Mission", "Won a Mission individually"), never something else won in it ("Won a special power").
+    const won = !!stage && /^(\w+\s+)?won\b/i.test(full) && (entry === stage.outcome || full.toLowerCase().includes(partName(stage.segName).replace(/^the /i, "").toLowerCase()));
+    return { label: won ? `Won ${stage!.name}` : voteWords({ label: full }), full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
   }
   const label = sc.labels[type] ?? readable(type);
   return { label, full: label, part: null, entry: null, outcome: false };
@@ -119,7 +120,8 @@ export function unitsOf(people: string[], sc: Pick<ScoreIt, "groups" | "cast">, 
   return [...out, ...people.filter((n) => left.has(n)).map((n) => ({ name: n, group: false, people: [n] }))];
 }
 
-/** Entries one person answers: two people in one that night are two of it (a finale's two immunities), never a tie. */
+/** Entries one person answers: on the night the season ends, two people in one are two of it (a finale's two immunities); any other night they won it
+ *  together. Which came first isn't in the results, so it's never said. */
 const ONE_PERSON = new Set(["one", "faceOff", "order", "save"]);
 const WON = /sole survivor|winner|^won/i;
 /** The one who won the season. */
@@ -150,13 +152,16 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
   for (const f of here) if (f.kind === "group" && f.method) joined.set(f.method, [...(joined.get(f.method) ?? []), f]);
   for (const [g, fs] of joined) add(moved, { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, facts: fs });
 
-  // How many episodes each kind has happened in: what's worth nothing and happens most weeks isn't news (a mutiny is).
+  // How many episodes each kind had happened in by this one: what's worth nothing and happens most weeks isn't news (a mutiny is). By this one,
+  // never by how far you've watched: everyone who has seen an episode sees the same night.
+  const till = facts.filter((f) => f.ep <= ep);
   const weeks = new Map<string, Set<number>>();
-  for (const f of facts) if (f.kind === "event") weeks.set(f.type, (weeks.get(f.type) ?? new Set()).add(f.ep));
-  const all = new Set(facts.map((f) => f.ep)).size;
-  const usual = (type: string) => (weeks.get(type)?.size ?? 0) * 3 >= all;
+  for (const f of till) if (f.kind === "event") weeks.set(f.type, (weeks.get(f.type) ?? new Set()).add(f.ep));
+  const all = new Set(till.map((f) => f.ep)).size;
+  const usual = (type: string) => (weeks.get(type)?.size ?? 0) > 1 && weeks.get(type)!.size * 3 >= all;
   const by = new Map<string, RecordFact[]>();
   for (const f of here) if (f.kind === "event" && f.type) by.set(f.type, [...(by.get(f.type) ?? []), f]);
+  const finale = left.moments.some(ended);
   const outcomes = [...by.keys()].map((t) => eventOf(sc, t)).filter((e) => e.outcome).map((e) => e.part?.id);
   for (const [type, fs] of by) {
     const e = eventOf(sc, type);
@@ -165,8 +170,8 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
     const twoKinds = e.outcome && outcomes.filter((id) => id === e.part?.id).length > 1;
     const people = [...new Set(fs.map((f) => f.name))];
     const base = { ep, type, kind: "event" as const, label: twoKinds ? e.full : e.label };
-    if (e.outcome && !twoKinds && !sc.groups.length && people.length > 1 && people.length < 4 && ONE_PERSON.has(e.entry?.type ?? "")) {
-      people.forEach((n, i) => add(into, { ...base, label: e.label.replace(/^Won /, `Won the ${nth(i + 1)} `), key: `${ep}:${type}:${n}`, units: [{ name: n, group: false, people: [n] }], minor: false, facts: fs.filter((f) => f.name === n) }));
+    if (finale && e.outcome && !twoKinds && !sc.groups.length && people.length > 1 && people.length < 4 && ONE_PERSON.has(e.entry?.type ?? "")) {
+      people.forEach((n) => add(into, { ...base, key: `${ep}:${type}:${n}`, units: [{ name: n, group: false, people: [n] }], minor: false, facts: fs.filter((f) => f.name === n) }));
       continue;
     }
     const zero = !!night && !night.lines.some(([, t, p]) => t === type && p);
@@ -187,6 +192,13 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
   // A part with nothing in it after the ones with something (a short phone's first view shows a winner, never a gap).
   const run = [...parts.values()];
   return [left, moved, ...run.filter((p) => p.moments.length), ...run.filter((p) => !p.moments.length), along].filter((p) => p.moments.length || p.gap);
+}
+
+/** What a win is called on its lower third: its part ("Immunity"); where the part was won two ways that night, which ("Mission individually"). */
+export function wonWord(mo: Moment, part: Pick<Part, "name" | "moments">, sc: ScoreIt): string {
+  if (part.moments.filter((x) => isOutcome(sc, x)).length < 2) return part.name;
+  const word = mo.label.replace(/^(\w+\s+)?won\s+(the\s+|an?\s+)?/i, "").replace(/\s+(challenge|competition|ceremony)$/i, "");
+  return word ? word[0].toUpperCase() + word.slice(1) : part.name;
 }
 
 /** The same way out on one night is one plate ("Kristin and Kilby"); each still opens as itself. */
@@ -212,15 +224,15 @@ export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label
 /** The rulebook's long line for a vote count, short enough to scan; anything else as the rulebook says it. */
 export const voteWords = (mo: Pick<Moment, "label">) => (/^received votes/i.test(mo.label) ? "Got votes and stayed" : /^zero votes/i.test(mo.label) ? "Got no votes" : mo.label);
 /** A moment as a line on a card: the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its
- *  mark where those run long ("Cancelled votes"). */
+ *  mark where those run long ("Cancelled votes") and the mark says the same thing: never one cut off ("Made a service"), nor a bare "Was safe". */
 export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels">): string {
-  if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : wayOf(mo);
+  if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : "For leaving";
   const { marks = {}, labels } = sc;
   const mark = marks[mo.type];
   const plain = voteWords(mo).replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "").replace(/ privately$/, "");
   const twin = Object.entries(marks).some(([k, v]) => v === mark && labels[k] !== labels[mo.type]);
-  // The mark only where the words themselves run long: a mark cut to fit ("Played a Shot") says less than the words.
-  return plain.length > 30 && mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !twin ? mark : plain;
+  const says = !!mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !/^was \w+$/i.test(mark) && !shortFlags(mark, labels[mo.type] ?? mo.label).length;
+  return plain.length > 30 && says && !twin ? mark : plain;
 }
 
 // ---------- points ----------

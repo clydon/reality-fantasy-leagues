@@ -43,6 +43,7 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
               <>
                 <Num v={came.points} className="type-score text-headline" />
                 <span className="type-small">{came.yours ? "for you " : ""}in {ctx.rec.game!.name}</span>
+                {!came.yours && !!ctx.night?.yours.length && <span className="type-small -mt-1 text-white/85">Not in your lineup</span>}
               </>
             ) : (
               <span className="type-head">{night.length === 1 ? "1 moment" : `${night.length} moments`}</span>
@@ -50,7 +51,7 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
             {gone && <Tag tone="live">{wayOf(gone)}</Tag>}
           </span>
         </div>
-        {!ctx.show.readOnly && rows.length > 0 && <h4 className="type-label pb-1 pt-4 text-muted-foreground">Not right? Tap it</h4>}
+        {!ctx.show.readOnly && rows.length > 0 && <h3 className="type-label pb-1 pt-4 text-muted-foreground">Not right? Tap it</h3>}
         {rows.map((x, i) => {
           const u = x.units.find((y) => y.people.includes(name));
           const points = pointsFor(x, ctx.night, name, ctx.facts);
@@ -60,6 +61,7 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
                 <span className="type-row block">{x.label}</span>
                 {u?.group && <small className="type-small block text-muted-foreground">With {u.name}</small>}
                 {x.kind === "elimination" && place && <small className="type-small block text-muted-foreground">Finished {ordinal(place)}</small>}
+                {x.facts.some((f) => f.name === name && f.outIn) && <small className="type-small block text-muted-foreground">Doesn’t count in {ctx.rec.game?.name}</small>}
                 <News f={newsOf(ctx.fixes, x)} ctx={ctx} className="mt-1" />
               </span>
               {ctx.night && x.kind !== "group" && <b className={`type-num flex-none text-num ${points ? "" : "text-muted-foreground"}`}>{signed(points)}</b>}
@@ -91,13 +93,13 @@ export function WhoSaysSo({ ctx, mo, people }: { ctx: Ctx; mo: Moment; people: s
   const said = results.data?.people.flatMap((p) => p.results).find((r) => ids.has(r.id))?.line ?? null;
   // Put in by a fix: whoever settled it checked it. One that's here is never "Removed" (a result with no answer behind it).
   const fixed = ctx.fixes.find((f) => f.state === "fixed" && f.ep === mo.ep && (f.done?.puts ?? []).some((p) => p.type === mo.type && people.includes(p.name)));
-  const line = fixed?.how === "bot" ? "Checked by our bot" : fixed?.how === "link" ? "Checked with ChatGPT" : said === "Removed" ? null : said;
+  const line = fixed?.how === "bot" ? "Checked by our bot" : fixed?.how === "link" ? "Checked with ChatGPT" : said === "Removed" ? null : said === "Checked by an admin" ? "Checked by whoever runs the site" : said;
   const only = facts.find((f) => f.only)?.only;
   const outIn = facts.find((f) => f.outIn)?.outIn;
   const by = [...new Set(facts.map((f) => f.by).filter((b): b is string => !!b))];
   return (
     <div>
-      <h4 className="type-label text-muted-foreground">Who says so</h4>
+      <h3 className="type-label text-muted-foreground">Who says so</h3>
       {sites.length ? (
         <button type="button" data-pages onClick={() => setOpen((v) => !v)} aria-expanded={open} className="nd-press flex min-h-11 w-full items-center gap-2 text-left">
           <span className="type-row min-w-0 flex-1">{listed(sites.map((p) => p.name), 2)}</span>

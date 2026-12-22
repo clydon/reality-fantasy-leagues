@@ -3,7 +3,7 @@
 // Add something missing to an episode that's over (docs/PLAN-episodes-tab.md part 2): typed, and read as it's typed by Score it's own reader
 // (lib/game/score-read.ts), so "devin won immunity" is a face, a moment and who it moves. A vague word asks which; nobody named asks who;
 // what no game keeps can still be told, in words. Opened by the foot, a gap, the Fix bar, or a link (`?page=ep8&add=1`).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { bodiesFor, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
 import { stagesOf } from "@/lib/game/score-stages";
@@ -16,13 +16,22 @@ import { Faces, LinkField, NoteForm, Outcome, PickMoment, PickWho } from "./mome
 import type { Ctx } from "./pieces";
 import type { ScoreIt } from "@/lib/server/score-it";
 
-export function AddSheet({ ctx, seed, onClose }: { ctx: Ctx; seed?: string; onClose: () => void }) {
+export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string; /** What's known to be missing (a gap's own Add): only who is asked. */ type?: string; onClose: () => void }) {
   const { sc, ep } = ctx;
   const [text, setText] = useState(seed ?? "");
   const [telling, setTelling] = useState(false);
   const stages = useMemo(() => stagesOf(sc), [sc]);
   const reads = useMemo(() => (text.trim() ? readTyped(text, { shapes: sc.shapes, labels: sc.labels, cast: sc.cast, groups: sc.groups, stages, next: null }) : []), [text, sc, stages]);
   const r = reads[0] ?? null;
+  // The box takes the keyboard as it opens, before the sheet can see what opened it: that has it back when it closes.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      setTimeout(() => opener instanceof HTMLElement && opener.isConnected && (document.activeElement ?? document.body) === document.body && opener.focus({ preventScroll: true }), 60);
+    },
+    [opener]
+  );
+  const known = type && text === seed ? choiceOf(type, sc) : null;
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={telling ? "What happened?" : "Add something missing"} subtitle={`Episode ${ep}`} tall back={telling ? { label: "Back", onClick: () => setTelling(false) } : undefined}>
       {telling ? (
@@ -53,11 +62,18 @@ export function AddSheet({ ctx, seed, onClose }: { ctx: Ctx; seed?: string; onCl
               </Btn>
             </div>
           )}
-          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
+          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} known={known} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
         </div>
       )}
     </Sheet>
   );
+}
+
+/** A kind of moment as the reader's own choice of it. */
+function choiceOf(type: string, sc: ScoreIt): ReadChoice | null {
+  const { entry, label } = eventOf(sc, type);
+  const moment = entry?.moments.find((x) => (sc.events[x] ?? x) === type);
+  return entry && moment ? { label, entry: entry.key, bodies: [], how: { moment, as: entry.type === "group" ? "group" : "each" } } : null;
 }
 
 /** The kinds of moment a vague word can mean: the reader's own few, then every other the show has that says it ("idol": got one, played one, gave
@@ -76,9 +92,9 @@ function everyKind(r: Read, sc: ScoreIt): ReadChoice[] {
 }
 
 /** One read: sure, it's shown with who it moves; a vague one asks which, then who with their faces. */
-function ReadIt({ r, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>; ctx: Ctx; onDone: () => void; onTell: () => void }) {
+function ReadIt({ r, known, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>; known?: ReadChoice | null; ctx: Ctx; onDone: () => void; onTell: () => void }) {
   const { sc, call, ep, facts } = ctx;
-  const [chosen, setChosen] = useState<ReadChoice | null>(r.kind === "sure" ? r.choice : null);
+  const [chosen, setChosen] = useState<ReadChoice | null>(known ?? (r.kind === "sure" ? r.choice : null));
   const [who, setWho] = useState<string[]>(r.kind === "who" ? [] : r.people);
   const [replace, setReplace] = useState<boolean | null>(null);
   const [any, setAny] = useState(false);
@@ -109,18 +125,14 @@ function ReadIt({ r, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>
       <PickMoment
         ctx={ctx}
         except=""
-        onPick={(t, l) => {
-          const e = eventOf(sc, t).entry;
-          const moment = e?.moments.find((x) => (sc.events[x] ?? x) === t);
-          if (e && moment) setChosen({ label: l, entry: e.key, bodies: [], how: { moment, as: e.type === "group" ? "group" : "each" } });
-        }}
+        onPick={(t) => setChosen(choiceOf(t, sc))}
         onNone={onTell}
       />
     );
   if (!chosen)
     return (
       <div data-read={r.kind} className="flex flex-col gap-2">
-        <h4 className="type-head">Which was it?</h4>
+        <h3 className="type-head">Which was it?</h3>
         <div className="flex flex-col overflow-hidden rounded-[4px] bg-secondary">
           {choices.map((c, i) => (
             <button key={c.entry + c.label} type="button" data-choice={c.entry} onClick={() => setChosen(c)} className={`nd-press type-row flex min-h-[52px] items-center px-3.5 py-1.5 text-left ${i ? "border-t border-border" : ""}`}>
@@ -136,7 +148,7 @@ function ReadIt({ r, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>
   if (!people.length)
     return (
       <div data-read="who" className="flex flex-col gap-3">
-        <h4 className="type-head">{label}: who?</h4>
+        <h3 className="type-head">{label}: who?</h3>
         <PickWho ctx={ctx} groups={chosen.how.as === "group"} except={[]} onPick={(u) => setWho(u.people)} />
       </div>
     );
@@ -204,6 +216,6 @@ function ReadIt({ r, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>
 
 /** Add's sheet, wherever it was opened from. */
 export function AddHost({ ctx }: { ctx: Ctx }) {
-  const { add, closeAdd } = useFixing();
-  return add === null ? null : <AddSheet ctx={ctx} seed={add} onClose={closeAdd} />;
+  const { add, addType, closeAdd } = useFixing();
+  return add === null ? null : <AddSheet ctx={ctx} seed={add} type={addType} onClose={closeAdd} />;
 }

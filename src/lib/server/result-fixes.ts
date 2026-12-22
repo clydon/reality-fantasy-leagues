@@ -132,6 +132,8 @@ export interface FixesRead {
   /** Whose games you'd settle by hand, and the games of yours you could change alone. */
   hand: "everyone" | "couch" | null;
   runs: { id: string; name: string }[];
+  /** Your games here (everyone's, for someone who only watches) that score by what happens in an episode: what a result is worth is said for each. */
+  scoring: { id: string; name: string }[];
   /** Our bot is there to ask. */
   bot: boolean;
 }
@@ -864,7 +866,7 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
   const ids = who.here.map((g) => g.id);
   const named = new Map(who.here.map((g) => [g.id, g.name]));
   const mine = who.here.filter((g) => g.yours).map((g) => g.id);
-  const needed = rows.some((f) => f.moved && ids.some((id) => f.moved![id])) ? await leagueStates(ids) : new Map<string, LeagueState>();
+  const needed = await leagueStates(ids);
   const { rows: seats } = needed.size ? await pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [ids, user.id]) : { rows: [] };
   const seat = new Map(seats.map((s) => [s.league_id, s.player_id]));
   const hands = [...new Set(rows.map((f) => f.settled_by).filter((x): x is string => !!x))];
@@ -915,6 +917,7 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
     opinions: asked.map((o): OpinionView => ({ id: o.id, ep: o.ep, type: o.type, name: o.name, from: person(o.asked_by, o.from_name, true), who: person(o.asked_of, o.of_name, true), answer: o.answer, words: o.words })),
     hand: who.hand,
     runs: who.runs,
+    scoring: (mine.length ? who.here.filter((g) => g.yours) : who.here).filter((g) => needed.has(g.id) && StateLogic.piecesOf(needed.get(g.id)!).scores === "moments").map((g) => ({ id: g.id, name: g.name })),
     bot: available,
   };
 }

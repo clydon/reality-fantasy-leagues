@@ -4,6 +4,7 @@
 // (tonight/strip.tsx: Tonight's own), then the episode the page is on, by its title. An episode you haven't seen has no title here: one
 // can give it away. Its frame paints from the first frame on the cached show; the strip and the title hold their places until known.
 import type { ReactNode } from "react";
+import { called } from "@/lib/game/cast-name.js";
 import { episodesOf, isTabOf, type ShowData } from "../../screens/show-space";
 import { useFinalLine } from "../../final-words";
 import { useCameFrom, useNav } from "../../nav";
@@ -41,7 +42,10 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
   // Opened by a link on another of the show's tabs ("Ep 8 in full" on Tonight): Back goes there, and says so.
   const from = useCameFrom();
   const tab = from && from !== paths.show(h.seasonId, "episodes") && isTabOf(h.seasonId)(from) ? (from.split("/")[3] as ShowTab) : null;
-  const to = tab && !show.readOnly ? { label: tabLabel(tab, { episodes: show.words.episodesTab, cast: show.words.peopleTab }), onClick: () => nav.back(paths.show(h.seasonId, tab)) } : back;
+  // A page under a tab (a stat's, or someone's: /cast/stats/<stat>, /cast/people/<name>): Back is that page, by its own name.
+  const under = tab ? from!.split("/").slice(4) : [];
+  const word = under[0] === "people" && under[1] ? called(decodeURIComponent(under[1])) : under[0] === "stats" ? "Stats" : tabLabel(tab ?? "episodes", { episodes: show.words.episodesTab, cast: show.words.peopleTab });
+  const to = tab && !show.readOnly ? { label: word, onClick: () => nav.back(under.length ? from! : paths.show(h.seasonId, tab)) } : back;
   const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
   // Past your mark it has no title here, so its number is said once.
   const name = (lab && n <= lab.mark && lab.titles[n]) || null;

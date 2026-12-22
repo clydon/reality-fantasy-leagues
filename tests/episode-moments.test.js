@@ -56,18 +56,51 @@ test("who left leads, each a moment of their own that share a plate", () => {
   assert.equal(plate[0].label, "Voted out");
 });
 
-test("a finale: the winner first, then who else reached the end, then who left; two immunities are two", () => {
+test("a finale: the winner first, then who else reached the end, then who left; two immunities are two, in no said order", () => {
   const facts = [out("Bo", "Voted Out"), out("Cy", "Lost Final Tribal (Jury Vote)"), out("Ann", "Sole Survivor"), ev("Ann", "immunityWon"), ev("Cy", "immunityWon")];
   const parts = M.partsOf(facts, 1, sc({ merged: true }));
   assert.deepEqual(parts[0].moments.map((m) => m.units[0].name), ["Ann", "Cy", "Bo"]);
   assert.ok(M.ended(parts[0].moments[0]) && M.finalist(parts[0].moments[1]) && M.leaving(parts[0].moments[2]));
-  assert.deepEqual(parts.find((p) => p.id === "immunity").moments.map((m) => m.label), ["Won the 1st Immunity", "Won the 2nd Immunity"]);
+  assert.deepEqual(parts.find((p) => p.id === "immunity").moments.map((m) => m.label), ["Won Immunity", "Won Immunity"]);
 });
 
 test("a part nobody won says so; an episode with nothing in has no gaps to fill", () => {
   const parts = M.partsOf([ev("Ann", "tribeImmunity"), out("Di")], 1, sc());
   assert.deepEqual(parts.filter((p) => p.gap).map((p) => p.gap.label), ["Reward"]);
   assert.deepEqual(M.partsOf([], 1, sc()), []);
+});
+
+test("only winning the part is its result: a special power won in it isn't, and two wins in one part are told apart", () => {
+  const s = sc({ merged: true });
+  s.shapes.segments[1].entries.push(entry("power", "any", ["wonPower"]), entry("alone", "any", ["wonImmunityAlone"]));
+  Object.assign(s.labels, { wonPower: "Won a special power", wonImmunityAlone: "Won an Immunity individually" });
+  assert.equal(M.eventOf(s, "wonPower").outcome, false);
+  assert.equal(M.eventOf(s, "wonPower").label, "Won a special power");
+  const word = (facts) => {
+    const p = M.partsOf(facts, 1, s).find((x) => x.id === "immunity");
+    return p.moments.filter((m) => M.isOutcome(s, m)).map((m) => M.wonWord(m, p, s));
+  };
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "wonPower")]), ["Immunity"]);
+  // Two people on an ordinary night won it together: one line.
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "immunityWon")]), ["Immunity"]);
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "wonImmunityAlone")]), ["Immunity", "Immunity individually"]);
+});
+
+test("an episode reads the same however far you've watched", () => {
+  // Worth nothing, once by episode 2 and in every one after: news on the night it was, for someone on 2 and on 6 alike.
+  const facts = [ev("Ann", "tribeImmunity"), ev("Bo", "idolPlayed", 2), ...[3, 4, 5, 6].map((n) => ev("Cy", "idolPlayed", n))];
+  const night = { lines: [], yours: [], total: 0, captainTimes: 1, times: 1 };
+  const minor = (mark, ep) => M.partsOf(facts.filter((f) => f.ep <= mark), ep, sc(), night).flatMap((p) => p.moments).find((m) => m.type === "idolPlayed").minor;
+  assert.deepEqual([minor(2, 2), minor(6, 2)], [false, false]);
+  assert.deepEqual([minor(5, 5), minor(6, 5)], [true, true]);
+});
+
+test("a card's words are never cut off, or a bare Was safe", () => {
+  const s = sc();
+  Object.assign(s.labels, { service: "Made a service or operational mistake", shot: "Was safe with a Shot in the Dark", cancel: "Played an idol or advantage that cancelled votes" });
+  Object.assign(s.marks, { service: "Made a service", shot: "Was safe", cancel: "Cancelled votes" });
+  const chip = (type) => M.chipOf({ kind: "event", type, label: s.labels[type] }, s);
+  assert.deepEqual(["service", "shot", "cancel"].map(chip), ["Made a service or operational mistake", "Was safe with a Shot in the Dark", "Cancelled votes"]);
 });
 
 test("how the vote fell is never a headline", () => {

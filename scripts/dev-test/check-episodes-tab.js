@@ -64,9 +64,9 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
 
       // Lines add up.
       if (rec.game) {
-        const cards = await page.locator("[data-everyone] [data-person]").evaluateAll((els) => els.map((el) => ({ who: el.dataset.person, yours: !!el.querySelector("[data-yours]"), n: el.querySelector("span .type-num")?.textContent, lines: [...el.querySelectorAll("[data-chip] .type-num")].map((b) => b.textContent), out: !!el.querySelector(".bg-live") })));
-        const exit = (name) => (rec.game.nights[n].lines.filter(([w, , , x]) => w === name && x).reduce((t, l) => t + l[2], 0));
-        const off = cards.filter((c) => Math.abs(num(c.n) - c.lines.reduce((t, l) => t + num(l), 0) - (c.out ? exit(c.who) : 0)) > 0.001);
+        const cards = await page.locator("[data-everyone] [data-person]").evaluateAll((els) => els.map((el) => ({ who: el.dataset.person, yours: !!el.querySelector("[data-yours]"), n: el.querySelector("span .type-num")?.textContent, lines: [...el.querySelectorAll("[data-chip] .type-num, [data-more] .type-num")].map((b) => b.textContent) })));
+        // What's on the card and nothing else: what leaving cost, and what the lines past the last come to, are lines too.
+        const off = cards.filter((c) => Math.abs(num(c.n) - c.lines.reduce((t, l) => t + num(l), 0)) > 0.001);
         check(!off.length, `${who}: every card's lines add up to its number`, off);
         const total = num(await page.locator("[data-your-total]").first().textContent());
         check(Math.abs(total - cards.filter((c) => c.yours).reduce((t, c) => t + num(c.n), 0)) < 0.001, `${who}: your team adds up to ${total}`);

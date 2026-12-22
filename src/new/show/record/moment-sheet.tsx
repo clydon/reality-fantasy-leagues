@@ -17,11 +17,11 @@ import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { first } from "../moves";
 import { EASE } from "../tonight/motion";
-import { AskChatGpt, sentBy, StateTag, Struck, TakeBack, useFixing } from "./fixing";
+import { askedBy, AskChatGpt, StateTag, Struck, TakeBack, useFixing } from "./fixing";
 import { anotherFix, checkFix, keptOf, labelOf, momentFix, movedWords, newsOf, personFix, placeWords, removeFix, saysOf, storedIn, type Fix } from "./fixes";
 import { eventOf, listed, partName, signed, sitesOf, whoOf, worthOf, type Moment, type Unit } from "./moments";
 import { Pic, Plate, UnitPic, type Ctx } from "./pieces";
-import { WhoSaysSo } from "./sheets";
+import { Door, WhoSaysSo } from "./sheets";
 
 // ---------- what a fix does ----------
 
@@ -36,13 +36,15 @@ export const bodyOf = (ep: number, fix: Pick<Fix, "verb" | "type" | "takes" | "p
 
 /** Who a change moves, a line a game and a column a person, you first. */
 export function Moves({ w, failed, head, none, places }: { w: Moved | undefined; failed?: boolean; head: string; none: string; places?: boolean }) {
+  const [every, setEvery] = useState(false);
   const who = [...new Map((w?.games ?? []).flatMap((g) => g.players).map((p) => [`${p.you}|${p.name}`, p])).values()].sort((a, b) => Number(b.you) - Number(a.you));
-  // Four columns fit beside the game's name at 390; past that, whoever's left is counted.
-  const cols = who.slice(0, who.length > 4 ? 3 : 4);
-  const more = who.length - cols.length;
+  // Four columns fit beside the game's name at 390; past that, whoever's left is counted, and a tap has them in rows of their own.
+  const lots = who.length > 4;
+  const runs = every ? Array.from({ length: Math.ceil(who.length / 4) }, (_, i) => who.slice(i * 4, i * 4 + 4)) : [who.slice(0, lots ? 3 : 4)];
+  const more = who.length - runs.flat().length;
   return (
     <div data-moves>
-      <h4 className="type-label pb-1.5 text-muted-foreground">{head}</h4>
+      <h3 className="type-label pb-1.5 text-muted-foreground">{head}</h3>
       {failed ? (
         <p className="type-row font-normal text-muted-foreground">Couldn’t work it out. Check your connection</p>
       ) : !w ? (
@@ -50,7 +52,8 @@ export function Moves({ w, failed, head, none, places }: { w: Moved | undefined;
       ) : !w.games.length ? (
         <p className="type-row font-normal text-muted-foreground">{w.places.length ? placeWords(w) : none}</p>
       ) : (
-        <table className="w-full table-fixed border-separate border-spacing-0">
+        runs.map((cols, at) => (
+        <table key={at} className={`w-full table-fixed border-separate border-spacing-0 ${at ? "mt-3" : ""}`}>
           <thead>
             <tr>
               <th className="w-[84px] p-0" />
@@ -59,7 +62,13 @@ export function Moves({ w, failed, head, none, places }: { w: Moved | undefined;
                   {p.you ? "You" : first(p.name)}
                 </th>
               ))}
-              {more > 0 && <th className="p-0 pb-1 text-right text-detail font-semibold text-muted-foreground">+{more}</th>}
+              {more > 0 && (
+                <th className="p-0 text-right">
+                  <button type="button" data-moves-more onClick={() => setEvery(true)} className="nd-press -mb-1 -mr-2 -mt-4 min-h-11 px-2 text-detail font-semibold underline decoration-input underline-offset-4">
+                    {more} more
+                  </button>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -79,6 +88,7 @@ export function Moves({ w, failed, head, none, places }: { w: Moved | undefined;
             ))}
           </tbody>
         </table>
+        ))
       )}
       {places && w && w.games.length > 0 && (
         <p data-places className="type-row mt-2.5">
@@ -86,6 +96,45 @@ export function Moves({ w, failed, head, none, places }: { w: Moved | undefined;
         </p>
       )}
       {!!w?.also.length && <p className="type-small mt-1.5 text-muted-foreground">{listed(w.also, 3)} may change too</p>}
+    </div>
+  );
+}
+
+/** What a moment was worth, a row for each of your games that scores by moments: they're known before the numbers are, so nothing under it moves
+ *  when those come in. */
+function Worths({ w, failed, games, own, nobody }: { w: Moved | undefined; failed?: boolean; games: { id: string; name: string }[]; /** What it scores in the game this page reads, whoever had them. */ own: { id: string; each: number } | null; nobody: string }) {
+  const who = [...new Map((w?.games ?? []).flatMap((g) => g.players).map((p) => [`${p.you}|${p.name}`, p])).values()].sort((a, b) => Number(b.you) - Number(a.you));
+  return (
+    <div data-moves data-worths={games.length}>
+      <h3 className="type-label pb-1.5 text-muted-foreground">What it was worth</h3>
+      <ul>
+        {games.map((g, i) => {
+          const at = w?.games.find((x) => x.id === g.id);
+          const [each, had] = [own?.id === g.id ? own.each : 0, who.filter((p) => at?.players.some((x) => x.name === p.name && x.you === p.you))];
+          return (
+            <li key={g.id} data-worth-game={g.name} className={`flex min-h-9 items-center gap-3 py-1 ${i ? "border-t border-border" : ""}`}>
+              <span className="type-small w-[92px] flex-none leading-tight text-muted-foreground">{g.name}</span>
+              {failed ? (
+                <span className="type-row min-w-0 flex-1 text-right font-normal text-muted-foreground">Couldn’t work it out</span>
+              ) : !w ? (
+                <span aria-busy className="ml-auto h-4 w-24 rounded-[2px] bg-secondary/60" />
+              ) : had.length ? (
+                <span className="flex min-w-0 flex-1 justify-end gap-x-3.5 overflow-hidden">
+                  {had.slice(0, had.length > 3 ? 2 : 3).map((p) => (
+                    <span key={p.name} className="flex min-w-0 items-baseline gap-1.5">
+                      <span className={`truncate text-detail ${p.you ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{p.you ? "You" : first(p.name)}</span>
+                      <b className="type-num flex-none text-body">{signed(at!.players.find((x) => x.name === p.name && x.you === p.you)!.delta)}</b>
+                    </span>
+                  ))}
+                  {had.length > 3 && <span className="flex-none text-detail font-semibold text-muted-foreground">{had.length - 2} more</span>}
+                </span>
+              ) : (
+                <span className="type-row min-w-0 flex-1 text-right font-normal text-muted-foreground">{each ? <><b className="type-num text-body text-foreground">{signed(each)}</b>, but {nobody}</> : nobody[0].toUpperCase() + nobody.slice(1)}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -127,7 +176,8 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
   };
   const send = async (byHand: boolean) => {
     const r = await resultFixes.send(ctx.seasonId, ctx.couchId, { ...body, ...extra, ...(byHand ? { hand: true } : {}) });
-    await done(byHand ? (hand === "everyone" ? `Episode ${ep} fixed` : "Fixed in your games") : r.joined ? "Someone asked about this too. It’s being checked" : undefined);
+    // Fixed for everyone, the page says so itself as the number moves.
+    await done(byHand ? (hand === "everyone" ? undefined : "Fixed in your games") : r.joined ? "Someone asked about this too. It’s being checked" : undefined);
   };
   const here = async () => {
     const r = await resultFixes.here(ctx.seasonId, ctx.couchId, body);
@@ -191,9 +241,9 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
         </p>
       )}
       {fix.twins ? (
-        <Offer attr="twins" onClick={() => onFix(fix.twins!.with())} lead={<Faces units={fix.twins.units} ctx={ctx} on="var(--secondary)" />} title={`${whoOf(fix.twins.units, call)} too?`} small="Down for both that night as well" />
+        <Offer attr="twins" onClick={() => onFix(fix.twins!.with())} lead={<Faces units={fix.twins.units} ctx={ctx} on="var(--secondary)" />} title={`${whoOf(fix.twins.units, call)} too?`} small="Down for both that night as well" yes={`${whoOf(fix.twins.units, call, 1)} too`} />
       ) : (
-        fix.linked && <Offer attr="linked" onClick={() => onFix(fix.linked!.with())} title={`Take this off ${listed(fix.linked.names.map(call))} too?`} small={fix.linked.label} />
+        fix.linked && <Offer attr="linked" onClick={() => onFix(fix.linked!.with())} title={`Take this off ${listed(fix.linked.names.map(call))} too?`} small={fix.linked.label} yes="Take it off" />
       )}
       <Moves w={w} failed={!!tried.error} head={only ? "What changes" : "If it checks out"} none={`${ctx.rec.game ? `Nobody had ${listed(names)} in, so no` : "No"} game changes`} places />
       {only ? (
@@ -210,14 +260,14 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
               {hand === "everyone" ? "Fix it now, without a check" : "Fix it in your games now"}
             </Quiet>
           )}
-          {hand === "couch" && <p className="type-small text-center text-muted-foreground">Everyone else’s once another couch, or our bot, agrees</p>}
+          {hand === "couch" && <p className="type-small text-center text-muted-foreground">Yours change now. Everyone else’s do once another couch, or our bot, agrees</p>}
         </div>
       )}
     </div>
   );
 }
 
-function Offer({ attr, lead, title, small, onClick }: { attr: string; lead?: ReactNode; title: string; small: string; onClick: () => void }) {
+function Offer({ attr, lead, title, small, yes, onClick }: { attr: string; lead?: ReactNode; title: string; small: string; /** What a tap does, in the offer's own words. */ yes: string; onClick: () => void }) {
   return (
     <button type="button" {...{ [`data-${attr}`]: true }} onClick={onClick} className={`nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary pr-2 text-left ${lead ? "pl-2" : "pl-3.5"}`}>
       {lead}
@@ -225,10 +275,7 @@ function Offer({ attr, lead, title, small, onClick }: { attr: string; lead?: Rea
         <b className="type-row block">{title}</b>
         <small className="type-small block text-muted-foreground">{small}</small>
       </span>
-      <span className="type-row mr-2 flex flex-none items-center gap-1.5 font-bold">
-        <Plus className="size-[18px]" aria-hidden />
-        Add
-      </span>
+      <span className="type-row mr-2 max-w-[110px] flex-none text-right font-bold underline decoration-input underline-offset-4">{yes}</span>
     </button>
   );
 }
@@ -302,7 +349,7 @@ export function PickMoment({ ctx, kind = "event", except, also = [], onPick, onN
         const rows = p.rows.filter((r, i) => r.type.toLowerCase() !== except.toLowerCase() && (p.rows === also || !theirs.has(r.type)) && p.rows.findIndex((x) => x.label === r.label) === i);
         return rows.length ? (
           <section key={p.name || "all"}>
-            {p.name && <h4 className="type-label pb-1 text-muted-foreground">{p.name}</h4>}
+            {p.name && <h3 className="type-label pb-1 text-muted-foreground">{p.name}</h3>}
             {rows.map((r, i) => (
               <button key={r.type} type="button" data-moment-to={r.type} onClick={() => onPick(r.type, r.label)} className={`nd-press type-row flex min-h-12 w-full items-center py-1.5 text-left ${i ? "border-t border-border" : ""}`}>
                 {r.label}
@@ -356,7 +403,7 @@ export function NoteForm({ ctx, about, start = "", onDone }: { ctx: Ctx; about?:
   return (
     <div data-note-form className="flex flex-col gap-3 pt-1">
       <label className="flex flex-col gap-1.5">
-        <span className="type-label text-muted-foreground">What happened?</span>
+        <span className="type-label text-muted-foreground">In your words</span>
         <textarea data-note value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={400} className="resize-none rounded-[4px] bg-background p-3 text-body outline-1 -outline-offset-1 outline-edge focus:outline-foreground" />
       </label>
       <LinkField value={link} onChange={setLink} />
@@ -392,7 +439,7 @@ type Step =
   | { k: "ask" };
 
 /** One moment. `who`: opened from one person's night, so it's about them and nothing asks which one. */
-export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onClose }: { ctx: Ctx; moment: Moment; who?: string; asked?: OpinionView | null; onBack?: () => void; onClose: () => void }) {
+export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNight, onClose }: { ctx: Ctx; moment: Moment; who?: string; asked?: OpinionView | null; onBack?: () => void; /** To someone's whole night, from a moment opened on the page. */ onNight?: (name: string) => void; onClose: () => void }) {
   const { sc, show, call, facts } = ctx;
   const me = useMe();
   const setFixing = useFixing((s) => s.setOn);
@@ -435,7 +482,7 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onCl
     unit: "Which one?",
     who: step.k === "who" && step.verb === "another" ? "Who else?" : "Who was it?",
     what: "What was it?",
-    note: "What was it?",
+    note: "What happened?",
     outcome: step.k === "outcome" ? outcomeTitle(step.fix, ctx) : "",
     ask: "A second opinion",
   };
@@ -470,6 +517,14 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onCl
             </div>
             {mine.length > 0 && mo.units.length > mine.length && <p className="type-small -mt-2 text-muted-foreground">Also {whoOf(mo.units.filter((u) => !mine.includes(u)), call)}</p>}
             {units.some((u) => u.group) && <p className="type-small -mt-2 text-muted-foreground">{units.flatMap((u) => u.people).map(call).join(", ")}</p>}
+            {/* Opened off the page: more about them first, whatever's wrong after. */}
+            {!who && onNight && units.length < 3 && units.every((u) => !u.group) && (
+              <div className="-my-2 flex flex-col">
+                {units.map((u) => (
+                  <Door key={u.name} icon={UserRound} attr="night" onClick={() => onNight(u.name)}>{`${call(u.name)}’s whole night`}</Door>
+                ))}
+              </div>
+            )}
             {asked && <Answer ctx={ctx} o={asked} />}
             {f && <Stands ctx={ctx} f={f} onDone={onClose} />}
             {said.map((o) => (
@@ -481,12 +536,12 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onCl
               </Btn>
             )}
             <WhoSaysSo ctx={ctx} mo={mo} people={units.flatMap((u) => u.people)} />
-            {ctx.rec.game && mo.kind === "event" && !ro && !gameOnly && !checking && <Moves w={value} failed={!!worth.error} head="What it was worth" none={worthOf(mo, ctx.night, facts) ? `Nobody had ${names} in` : "0 in every game"} />}
+            {ctx.rec.game && mo.kind === "event" && !ro && !gameOnly && !checking && !!ctx.fix?.scoring.length && <Worths w={value} failed={!!worth.error} games={ctx.fix.scoring} own={{ id: ctx.rec.game.id, each: worthOf(mo, ctx.night, facts) ?? 0 }} nobody={worthOf(mo, ctx.night, facts) ? `nobody had ${names} in` : "nothing"} />}
             {!ro && !checking && (gameOnly && !runsIt ? (
               <p className="type-row text-muted-foreground">Whoever runs {gameOnly.name} can change it there</p>
             ) : (
               <>
-                <h4 className="type-label -mb-2.5 text-muted-foreground">What’s wrong?</h4>
+                <h3 className="type-label -mb-2.5 text-muted-foreground">Not right?</h3>
                 {choices}
                 {!gameOnly && !no && (
                   <button type="button" data-second onClick={() => go({ k: "ask" })} className="nd-press -mt-1 flex min-h-12 items-center gap-2.5 px-3 text-left">
@@ -617,21 +672,22 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
           ? `Reading ${listed(sites, 2)}`
           : "Reading the pages that cover it"
         : ctx.fix?.bot
-          ? "Our bot will try again. ChatGPT can check it now"
-          : "Our bot can’t look right now. ChatGPT can check it"
+          ? "Our bot will try again. Or ask ChatGPT now: it opens with the question written, and its answer comes back here"
+          : "Our bot can’t look right now. ChatGPT can: it opens with the question written, and its answer comes back here"
       : [f.state === "kept" ? keptOf(f, ctx.sc, ctx.call) : null, f.why ?? settledWords(f)].filter(Boolean).join(". ");
   const overrule = (to: "fixed" | "back", words: string) => async () => {
     const r = await resultFixes.overrule(ctx.seasonId, ctx.couchId, f.id, to);
     await stands();
     onDone();
     void refresh();
-    toast(r.everyone ? words : "Changed in your games");
+    // Fixed for everyone, the page says so itself as the number moves.
+    if (!r.everyone || to === "back") toast(r.everyone ? words : "Changed in your games");
   };
   return (
     <div data-stands={f.state} className="rounded-[4px] bg-secondary px-3.5 py-3">
       <StateTag f={f} />
       <p className="type-row mt-2">
-        {sentBy(f)}: <span className="font-normal">{s.who}</span> <span className="font-normal"><Struck on={s.struck}>{s.what}</Struck></span>
+        {askedBy(f)}: <span className="font-normal">{s.who}</span> <span className="font-normal"><Struck on={s.struck}>{s.what}</Struck></span>
       </p>
       {reason && <p className="type-row mt-1 font-normal text-muted-foreground">{reason}</p>}
       {f.state !== "checking" && sites.length > 0 && <p className="type-small mt-1 text-muted-foreground">{listed(sites, 3)}</p>}
@@ -684,9 +740,8 @@ function SecondOpinion({ ctx, mo, units, me, onAsked, onClose }: { ctx: Ctx; mo:
         </span>
         <span className="min-w-0 flex-1">
           <b className="type-row block">Check it again</b>
-          <small className="type-small block text-muted-foreground">Can change the result</small>
+          <small className="type-small block text-muted-foreground">The pages are read again. You’ll see it here</small>
         </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
       {others.length > 0 && (
         <div className="rounded-b-[4px] bg-secondary px-3.5 pb-3.5 pt-3">
@@ -765,6 +820,8 @@ function Answer({ ctx, o }: { ctx: Ctx; o: OpinionView }) {
           {o.from.name} asks: is this right for {ctx.call(o.name)}?
         </b>
       </div>
+      {/* Over the answers: one of them sends both. */}
+      <input data-say-words value={words} onChange={(e) => setWords(e.target.value)} maxLength={200} placeholder="Say more first, if you like" aria-label="Say more first, if you like" className="h-12 rounded-[4px] bg-background px-3 text-body outline-1 -outline-offset-1 outline-edge placeholder:text-muted-foreground focus:outline-foreground" />
       <div className="grid grid-cols-3 gap-1.5">
         {(["yes", "no", "unsure"] as const).map((a) => (
           <Btn key={a} data-say={a} action={answer(a)} className="!px-1">
@@ -772,7 +829,6 @@ function Answer({ ctx, o }: { ctx: Ctx; o: OpinionView }) {
           </Btn>
         ))}
       </div>
-      <input data-say-words value={words} onChange={(e) => setWords(e.target.value)} maxLength={200} placeholder="Say more, if you like" aria-label="Say more, if you like" className="h-12 rounded-[4px] bg-background px-3 text-body outline-1 -outline-offset-1 outline-edge placeholder:text-muted-foreground focus:outline-foreground" />
     </div>
   );
 }

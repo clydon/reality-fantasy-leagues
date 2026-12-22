@@ -3,7 +3,7 @@
 The user, 2026-12-21: "The most important thing is ease of viewing data and corrections (add, remove, modify, maybe even an ask for a second
 opinion to change something)." The design is settled: the Episodes round's combined one ([design-round/episodes-round2.md](design-round/episodes-round2.md),
 section 8; the lab `src/new/dev/episodes-lab`, `?d=remix`; its frames in C:\Users\conor\rfl-nba\.ui-atlas\episodes2\shots). This plan builds it
-as a show's Episodes tab on branch `tonight-motion` (C:\Users\conor\rfl-reddit), part by part. It ships in release 2 with Tonight A 2.0;
+as a show's Episodes tab on branch `tonight-motion` (C:\Users\conor\rfl-reddit), part by part. It ships in the release after release 2 (the main session, 2026-12-22);
 nothing here is released by these sessions.
 
 **Decided before the build (the user, or the main session for them):**
@@ -285,7 +285,7 @@ any database but a `restore_fix_*` on this machine, and prints game ids, seats a
 Thien An's Episode 11 vote ("Received votes at Tribal Council and survived") needs no decision: production has it, and all three games count it. It was only missing from the
 stats lane's local copy.
 
-**On production, once release 2 is live** (the user, or whoever is signed in as the site's admin; under a minute):
+**On production, once the release with the Episodes tab is live** (release 2 goes out without it; nothing is changed there before) (the user, or whoever is signed in as the site's admin; under a minute):
 1. Survivor 51, Episodes, box 8 on the strip.
 2. Under Your team, tap Kristin's card, then "Played an idol or advantage".
 3. "It was something else", then "Played a Shot in the Dark".

@@ -11,7 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { airTime, airedAt, dayDiff } from "../../clock";
+import { airedAt, dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
@@ -34,7 +34,7 @@ import { useOpenWatch } from "../watch-along";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { useArrival, useHeldOrder, useLanding } from "./landing";
-import { ended, isOutcome, isVote, nightOf, partsOf, together, worthOf, type Moment } from "./moments";
+import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
 import { newsOf } from "./fixes";
@@ -161,14 +161,14 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
     if (mo) setMoment({ mo, who: names.length === 1 ? names[0] : undefined });
     else setChanges(true);
   };
-  const partOf = (m: Moment) => parts.find((p) => p.id === m.part)!.name;
+  const partOf = (m: Moment) => wonWord(m, parts.find((p) => p.id === m.part)!, sc);
   const board = "grid grid-cols-3 gap-1.5";
   const card = (name: string, i: number) => <FaceCard key={name} i={i} name={name} night={read.nightBy(name)} ctx={ctx} onOpen={() => setPerson(name)} />;
   const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
   const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
   return (
     // With less motion asked for, an arrival is one short fade.
-    <m.div data-record={ep} data-arrives={arrival.play || undefined} initial={arrival.fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: T.quick }}>
+    <m.div data-record={ep} className="[&_button]:scroll-mb-[92px] [&_button]:scroll-mt-16" data-arrives={arrival.play || undefined} initial={arrival.fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: T.quick }}>
       {/* The desk's read-only look: whether the game that's open counted it. */}
       {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
       {!moments.length && coming}
@@ -182,7 +182,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
         ))}
         {/* Early results are who left and no more: nobody's missing from the rest yet. */}
         {e.stage !== "early" && parts.filter((p) => p.gap).map((p) => (
-          <button key={p.id} type="button" data-gap={p.gap!.type} disabled={ro} onClick={() => openAdd(`won ${p.gap!.label.toLowerCase()}`)} className="nd-press flex min-h-[56px] w-full items-center gap-3 bg-card px-4 text-left">
+          <button key={p.id} type="button" data-gap={p.gap!.type} disabled={ro} onClick={() => openAdd(`won ${p.gap!.label.toLowerCase()}`, p.gap!.type)} className="nd-press flex min-h-[56px] w-full items-center gap-3 bg-card px-4 text-left">
             <span className="type-row min-w-0 flex-1 font-normal text-muted-foreground">{p.name}: no winner recorded</span>
             {!ro && (
               <span className="type-row flex items-center gap-1.5 font-bold">
@@ -224,7 +224,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
       )}
       {votes.length > 0 && (
         <section className="px-4 pt-8">
-          <h2 className="type-section mb-3">How they voted</h2>
+          <h2 className="type-section mb-3">The vote</h2>
           <VoteBoard moments={votes} ctx={ctx} onOpen={open} />
         </section>
       )}
@@ -241,7 +241,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
       <div className="pt-8">
         {!ro && moments.length > 0 && (
           <div className="px-4 pb-3">
-            <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-card outline-1 -outline-offset-1 outline-edge">
+            <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] border border-edge bg-card">
               <Plus className="size-5" aria-hidden />
               Add something missing
             </button>
@@ -261,6 +261,10 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
           who={moment.who}
           asked={moment.asked}
           onBack={moment.who && person ? () => setMoment(null) : undefined}
+          onNight={(name) => {
+            setMoment(null);
+            setPerson(name);
+          }}
           onClose={() => {
             setMoment(null);
             setPerson(null);
@@ -296,7 +300,7 @@ function progressLine(show: ShowData): string | null {
   const parts = (show.play ?? [])
     .map((g) => g.progress)
     .filter((p) => !!p && !seen.has(p.label) && !!seen.add(p.label))
-    .map((p) => `${p!.done} of ${p!.of} ${p!.label}`);
+    .map((p) => `${p!.done} of ${p!.of} ${p!.label === "picked" ? "picks made" : p!.label}`);
   return parts.length ? parts.join(" · ") : null;
 }
 
@@ -346,7 +350,7 @@ function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: Show
               small: n === mark + 1 ? "What happened shows here once you have" : `Episode ${mark + 1} comes first`,
               act: ro || !(show.following || show.plays) ? undefined : { label: `I’ve watched Episode ${mark + 1}`, run: () => setAsking({ n: mark + 1, play: false }) },
             }
-          : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${airTime(at)}` : "Date to come", small: ahead || null };
+          : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
   const Icon = s.icon;
   // Who goes into it: the one after yours, or one nobody has seen. Further on, the ones between come first.
   const faces = n === mark + 1 || !out;
@@ -386,7 +390,7 @@ const soon = (at: number, now: number) => {
 export function Held() {
   return (
     <div aria-busy data-record-held>
-      <div className="h-[196px] bg-card" />
+      <div className="h-[300px] bg-card" />
       <div className="mt-0.5 h-[68px] bg-plate/60" />
       <div className="mt-0.5 h-[68px] bg-plate/60" />
       <div className="grid grid-cols-3 gap-1.5 px-4 pt-[72px]">

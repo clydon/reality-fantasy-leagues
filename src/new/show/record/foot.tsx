@@ -21,7 +21,7 @@ import { GifStack, openGif, showLabel, type GifTarget } from "../react";
 import { useOpenReveal } from "../reveal";
 import { ShowChangeCard } from "../show-change";
 import { CallsAfter } from "../show-calls";
-import { CorrectionPlate } from "../something-wrong";
+import { CorrectionPlate, CorrectionsPlate } from "../something-wrong";
 import { useEpisodeResults } from "../../data";
 import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
@@ -42,7 +42,7 @@ function RowInside({ icon: Icon, small, end, children }: { icon: typeof Play; sm
       <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 py-1.5">
         <span className="type-row block">{children}</span>
-        {small && <small className="type-small line-clamp-2 block text-muted-foreground">{small}</small>}
+        {small && <small className="type-small line-clamp-2 text-muted-foreground">{small}</small>}
       </span>
       {end}
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -75,16 +75,25 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
   const going = fixes.filter((f) => f.state === "checking").length;
   const made = fixes.filter((f) => f.state === "fixed").length + corrections.length;
   const rulings = corrections.filter((c) => c.ruling).length;
+  // What one save changed is said once.
+  const saves = new Map<string, typeof corrections>();
+  for (const c of corrections) {
+    const k = c.ruling || c.hereOnly || !c.batch ? c.decisionId : c.batch;
+    saves.set(k, [...(saves.get(k) ?? []), c]);
+  }
+  const story = e.summary ? writeUpOf(e, (e.out ?? []).map((c) => c.name), "").sentence ?? e.summary : ro ? "No recap yet" : "No recap yet. Anyone here can get one";
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
       <CallsAfter seasonId={seasonId} couchId={couchId} n={n} title={`Ep ${n}`} />
-      <div className="px-4">
-        <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
-        <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
-      </div>
+      {plays && (
+        <div className="px-4">
+          <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
+          <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
+        </div>
+      )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
-        <FootRow icon={FileText} data-foot-story small={e.summary ? writeUpOf(e, (e.out ?? []).map((c) => c.name), "").sentence : ro ? "No recap yet" : "No recap yet. Anyone here can get one"} onClick={() => (e.summary || ro ? setOpen("story") : openEpisodeAsk(n))}>
+        <FootRow icon={FileText} data-foot-story small={story} onClick={() => (e.summary || ro ? setOpen("story") : openEpisodeAsk(n))}>
           What happened
         </FootRow>
         {plays && (
@@ -120,7 +129,7 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
       {weeks.length > 0 && (
         <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
           {weeks.map(({ w, r }) => (
-            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} />
+            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
           ))}
         </section>
       )}
@@ -130,9 +139,7 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
             {fixes.map((f) => (
               <Stands key={f.id} ctx={ctx} f={f} onDone={() => setChanges(false)} />
             ))}
-            {corrections.map((c) => (
-              <CorrectionPlate key={c.decisionId} c={c} />
-            ))}
+            {[...saves].map(([k, list]) => (list[0].ruling || list[0].hereOnly ? <CorrectionPlate key={k} c={list[0]} /> : <CorrectionsPlate key={k} list={list} />))}
           </div>
         </Sheet>
       )}

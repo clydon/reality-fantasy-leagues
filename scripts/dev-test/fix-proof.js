@@ -119,7 +119,9 @@ function paths(a, b, at = "") {
   };
   const fixes = `/api/seasons/${season}/fixes?couch=${couch}`;
   const idOf = async (name, ep, type) => (await q("SELECT id FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND castaway_name = $3 AND COALESCE(applied->>'eventType', event_type) = $4 AND status = 'accepted'", [season, ep, name, type]))[0]?.id;
-  const bell = (since) => q("SELECT user_id, type, key, title FROM notifications WHERE created_at > $1 OR key LIKE 'fix:%' ORDER BY created_at", [since]);
+  // (Rows an earlier run left are none of this one's.)
+  const old = (await q("SELECT key FROM notifications WHERE key LIKE 'fix:%'")).map((r) => r.key);
+  const bell = (since) => q("SELECT user_id, type, key, title FROM notifications WHERE (created_at > $1 OR key LIKE 'fix:%') AND NOT (COALESCE(key, '') = ANY($2::text[])) ORDER BY created_at", [since, old]);
   const fixRow = async (id) => (await q("SELECT id, state, moved, settled_by, settled_how, change_id, takes, puts FROM result_fixes WHERE id = $1", [id]))[0];
   const settled = async (id, state) => {
     for (let i = 0; i < 120; i++) {
@@ -182,7 +184,7 @@ function paths(a, b, at = "") {
     await page.locator(card).first().click();
     await page.locator(`[data-record-night] ${M(TYPE)}`).click();
     await page.locator('[data-moment-sheet="main"]').waitFor();
-    await page.locator("[data-moment-sheet] [data-moves] table, [data-moment-sheet] [data-moves] p").first().waitFor();
+    await page.locator("[data-moment-sheet] [data-worth-game] .type-num").first().waitFor();
     await shot("the-moment");
     await page.locator('[data-fix="moment"]').click();
     await shot("what-was-it");

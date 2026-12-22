@@ -88,6 +88,17 @@ the engine settles it between those two alone (`settle.of` a list of provider id
   read again his back-up has none, and the question is left out rather than asked of a third-stringer. A shorter keep in a game's last
   hours would close it (one ask of Sleeper, ~2 MB). [S · hosting]
 
+**660. The Episodes tab shows one of your teams** (its check, 2026-12-22; docs/design-round/episodes-tab-check.md). "Your team", the white edge and
+"to you" are the first of your games that scores by moments. Someone in a lineup league and a best ball on one season sees only the first; the others
+are in "Your games that night" and on a moment's "What it was worth". A small choice beside the game's name, kept on the phone, would do it: its own
+design. The couch has one such game today. [S · redesign]
+
+**661. No way to say an episode had no Reward challenge** (the same check). "Reward: no winner recorded" stays for good on a week that had none. It
+needs a result of its own ("There wasn't one", beside "Nobody went home"), that no game scores. [S · redesign]
+
+**662. Faces from waist-up photos are small on the Episodes tab** (the same check): Below Deck's cast in the picker and the vote. A crop that knows
+where the face is, for every small face in the app. [S · redesign]
+
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
   The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
