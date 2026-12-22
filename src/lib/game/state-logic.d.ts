@@ -1118,6 +1118,8 @@ declare const StateLogic: {
     onAt(state: LeagueState, playerId: string, t: number): Set<string>;
     eligible(state: LeagueState, castawayId: string): boolean;
     healthy(state: LeagueState, playerId: string): string[];
+    /** Why a seat makes no more IR moves (knocked out, out of the playoffs), read as the league stands; null while it can. */
+    doneProblem(state: LeagueState, playerId: string): string | null;
     addProblem(state: LeagueState, playerId: string): string | null;
     openSpots(state: LeagueState, playerId: string): number;
     placeProblem(state: LeagueState, playerId: string, castawayId: string, now?: number): string | null;

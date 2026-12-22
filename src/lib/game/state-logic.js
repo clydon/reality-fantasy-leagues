@@ -3350,12 +3350,19 @@ class IrLogic {
     const whole = !!ActiveRosterLogic.bestOf(state) || StatsLogic.wholeTeam(state);
     return whole || ActiveRosterLogic.lineupFor(state, ep.id, playerId).includes(castawayId) ? `${name} is in a lineup that's locked: move them once its results are in` : null;
   }
+  // Why a seat makes no more IR moves, or null: knocked out, or out of the playoffs (lane 6 part 61: Yahoo's "Lock eliminated teams"
+  // stops these with the claims: WaiverLogic.doneProblem, the same rule). A result: the route asks a seat behind to see it first.
+  static doneProblem(state, playerId){
+    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    return MatchupLogic.isOut(state, playerId) ? 'Out of the playoffs: no more roster moves' : null;
+  }
   // Why a seat can't put someone on IR now, or null.
   static placeProblem(state, playerId, castawayId, now){
     const c = IrLogic.config(state);
     if(!c) return 'This game has no IR';
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return 'No such player';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     if(!x || !ownerListOf(x).includes(playerId)) return 'They’re not on your roster';
     const ir = IrLogic.onNow(state, playerId);
@@ -3373,7 +3380,8 @@ class IrLogic {
   // Why a seat can't bring someone back from IR now (`dropId`: whom it drops to make room, or none), or null.
   static backProblem(state, playerId, castawayId, dropId, now){
     if(!IrLogic.on(state)) return 'This game has no IR';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     const ir = IrLogic.onNow(state, playerId);
     if(!x || !ir.has(castawayId)) return 'They’re not on your IR';
@@ -3397,7 +3405,8 @@ class IrLogic {
   static dropProblem(state, playerId, castawayId, now){
     if(!IrLogic.on(state)) return 'This game has no IR';
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return 'No such player';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     if(!x || !ownerListOf(x).includes(playerId)) return 'They’re not on your roster';
     return IrLogic.onNow(state, playerId).has(castawayId) ? null : IrLogic.lockedProblem(state, playerId, castawayId, now);
