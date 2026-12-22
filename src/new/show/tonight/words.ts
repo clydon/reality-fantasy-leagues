@@ -1,7 +1,7 @@
 // Tonight A 2.0's words (docs/design-round/tonight-a2/: spec.md, first-view.md), pure so the unit cases read them without a screen
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
-import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
+import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -226,12 +226,12 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
 /**
  * A recap card's write-up (body-shape.md, 3; today's WriteUp's rules, tonight.tsx): the episode's summary only where it names someone
  * who left (another episode's write-up never sits under them; nobody left: any), the episode's own sentence only where it agrees with
- * it (names someone who left, its vote count the summary's), and never the caps headline said twice. Vote counts keep their dashes
- * whole. Nothing to show: both null, and the card leaves nothing in their place (or the ask for one).
+ * it (names someone who left, its vote count the summary's), in sentence case, and never the caps headline said twice (nor only who left
+ * and how, which the caps and the row under it have: `short`, what they're called). Vote counts keep their dashes whole. Nothing to show: both null, and the card leaves nothing in their place (or the ask for one).
  */
-export function writeUpOf(e: { summary?: string | null; headline?: string | null }, out: string[], caps: string): { sentence: string | null; summary: string | null } {
+export function writeUpOf(e: { summary?: string | null; headline?: string | null }, out: string[], caps: string, short: string[] = []): { sentence: string | null; summary: string | null } {
   const summary = e.summary && namesAnyone(e.summary, out) ? e.summary : null;
-  const sentence = summary && e.headline && e.headline !== caps && headlineAgrees(e.headline, summary, out) ? keepCounts(e.headline) : null;
+  const sentence = summary && e.headline && e.headline !== caps && headlineAgrees(e.headline, summary, out) && !onlyWhoLeft(e.headline, [...out, ...short]) ? keepCounts(sentenceCase(e.headline, summary, [...out, ...short])) : null;
   return { sentence, summary: summary ? keepCounts(summary) : null };
 }
 

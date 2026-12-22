@@ -36,8 +36,8 @@ const kind = (c: Out): "won" | "final" | "out" => (c.place === 1 ? "won" : !c.kn
 export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
-  const won = outs.find((c) => kind(c) === "won");
-  if (won) return `${short(won)} wins`;
+  const won = outs.filter((c) => kind(c) === "won");
+  if (won.length) return won.length === 1 ? `${short(won[0])} wins` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
@@ -179,7 +179,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const moments = lab.moments[e.number] ?? [];
   const caps = capsHeadline(e, lab);
   // The sentence under the caps: the episode's own headline, where it agrees with the write-up; without one, nothing (the write-up follows).
-  const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps);
+  const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps, outs.map((c) => short(c.name)));
   return (
     <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>

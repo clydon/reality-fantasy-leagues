@@ -239,15 +239,20 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
 // ---------- the final order ----------
 
 /** The season over: the winner crowned, the finalists by place, everyone else greyed with their place, then your games in one line. */
-export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) => void; seasonId: string }) {
+export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string }) {
   const short = shortOf(lab);
   const order = lab.cast.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
-  const [w, ...rest] = order;
+  // Winners by name (The Traitors can have several): one is crowned large, several stand side by side, each with the tag.
+  const winners = order.filter((c) => c.won || c.place === 1);
+  const w = winners.length === 1 ? winners[0] : null;
+  const rest = order.filter((c) => !winners.includes(c));
+  // The show's own title for it ("Sole Survivor", "Winner"), as its results say it.
+  const title = lab.seen.flatMap((e) => e.out ?? []).find((o) => o.place === 1)?.method || "Winner";
   const finalists = rest.filter((c) => c.place != null && c.place <= 3);
   const others = rest.filter((c) => !(c.place != null && c.place <= 3));
   return (
     <Waits className="mt-6 px-4" data-final-order="">
-      <Head aside={`${lab.cast.length} ${lab.cast.length === 1 ? "castaway" : "castaways"}`}>The final order</Head>
+      <Head aside={`${lab.cast.length} ${word.toLowerCase()}`}>The final order</Head>
       {w && (
         // The crowning: the plate rises in, her photo blooms from grey into colour, the name rises, the green tag snaps in last.
         <Enter delay={0.2} y={16} duration={T.slow} className="mt-3">
@@ -257,7 +262,7 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
             </span>
             <span className="flex flex-col justify-end gap-1.5 p-3.5">
               <Enter as="span" delay={0.75} x={-16} className="self-start">
-                <Tag tone="good">Sole Survivor</Tag>
+                <Tag tone="good">{title}</Tag>
               </Enter>
               <b className="type-caption text-headline-card leading-[.95]">
                 <Rise delay={0.5}>{w.name}</Rise>
@@ -266,6 +271,18 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
             </span>
           </button>
         </Enter>
+      )}
+      {winners.length > 1 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {winners.map((c, i) => (
+            <Enter key={c.id} delay={0.2 + i * STEP.standard} y={12} duration={T.slow}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex w-full flex-col overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
+                <Photo c={c} className="aspect-[4/3] w-full" mark={<Tag tone="good" className="absolute left-0 top-0">{title}</Tag>} />
+                <b className="p-2.5 type-caption text-num-lead leading-none [overflow-wrap:anywhere]">{c.name}</b>
+              </button>
+            </Enter>
+          ))}
+        </div>
       )}
       {finalists.length > 0 && (
         <div className="mt-2.5 grid grid-cols-2 gap-2">

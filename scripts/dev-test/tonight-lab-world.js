@@ -91,6 +91,8 @@ const real = require("./real-season");
       await require("./fixture-art").borrow(pool, s.copy.slug, s.copy.show);
       for (const [who, seen] of Object.entries(s.copy.seen))
         await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3", [uid[who], c.seasonId, seen]);
+      // The same season copied: its people go by what they do there ("Kilby"), from its first episode.
+      await pool.query("UPDATE season_cast c SET goes_by = o.goes_by FROM season_cast o WHERE c.season_id = $1 AND o.season_id = $2 AND o.name = c.name", [c.seasonId, w.seasonId]);
       seasonId = c.seasonId;
     }
     if (args.includes("--no-count")) await pool.query("UPDATE show_seasons SET episode_count = NULL WHERE id = $1", [seasonId]);

@@ -130,9 +130,9 @@ test("until says time in words, never a bare clock", () => {
 
 // Part 2: Last time's card keeps today's write-up rules (tonight.tsx WriteUp), and trivia's answers fold in EpisodeExtras'.
 test("a card's write-up shows only where it names someone who left, its sentence only where it agrees", () => {
-  const e = { summary: "Kristin and Kilby were voted out together, 8–3.", headline: "Kristin and Kilby were voted out together" };
+  const e = { summary: "Kristin and Kilby were voted out together, 8–3.", headline: "Jelly's idol sent Kristin and Kilby home" };
   const w = writeUpOf(e, ["Kristin Flickinger", "Danny Kilby"], "Kristin and Kilby out");
-  assert.equal(w.sentence, "Kristin and Kilby were voted out together");
+  assert.equal(w.sentence, "Jelly's idol sent Kristin and Kilby home");
   // The vote count never breaks at its dash.
   assert.equal(w.summary, "Kristin and Kilby were voted out together, 8⁠–⁠3.");
   // Another episode's write-up never sits under who left: nothing, never "No write-up yet".
@@ -230,4 +230,18 @@ test("how long ago an episode aired, beside the couch's talk", () => {
   assert.equal(agoWords("2026-11-11T13:00:00-05:00", at), "Yesterday");
   assert.equal(agoWords("2026-11-04T20:00:00-05:00", at), "Wed Nov 4");
   assert.equal(agoWords(null, at), undefined);
+});
+
+test("a research headline: in sentence case, its names and the write-up's own capitals kept; only who left, not said", () => {
+  const { sentenceCase, onlyWhoLeft } = jiti("../src/lib/game/recap-text.ts");
+  assert.equal(sentenceCase("Chef Moe Defended the Crew on Their Night Off", "Strangers confronted the crew, and Chef Moe stepped in to defend everyone.", []), "Chef Moe defended the crew on their night off");
+  assert.equal(sentenceCase("Jelly Played Her Idol at Tribal Council", "Jelly played it. At the next Tribal Council, she stayed.", ["Jelly Loblack"]), "Jelly played her idol at Tribal Council");
+  // Already sentence case: as it is.
+  assert.equal(sentenceCase("Joe was banished, Ben was murdered", "", ["Joe Vanella", "Ben McDonnell"]), "Joe was banished, Ben was murdered");
+  assert.equal(onlyWhoLeft("Kristin and Kilby Were Voted Out Together", ["Kristin Flickinger", "Danny Kilby"]), true);
+  assert.equal(onlyWhoLeft("Brady Booker Was Voted Out", ["Brady Booker"]), true);
+  assert.equal(onlyWhoLeft("Rob Quit, Patt Was Blindsided", ["Rob Tate", "Patt Cannaday"]), false);
+  assert.equal(onlyWhoLeft("The crew sent home", []), false);
+  const w = writeUpOf({ headline: "Kristin and Kilby Were Voted Out Together", summary: "Kristin and Danny Kilby left." }, ["Kristin Flickinger", "Danny Kilby"], "Kristin and Kilby out", ["Kristin", "Kilby"]);
+  assert.deepEqual(w, { sentence: null, summary: "Kristin and Danny Kilby left." });
 });

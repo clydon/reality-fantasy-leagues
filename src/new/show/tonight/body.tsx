@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { useSeasonStats } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";
-import { Head } from "./parts";
+import { FinalsLine, Head } from "./parts";
 import { A2Pager } from "./pager";
 import { OnTheCouch } from "./couch";
 import { BestOnTheNight, FinalOrder, Roster, StatsBoard, Trivia } from "./sections";
@@ -43,7 +43,13 @@ export function TonightBody({
   const complete = lab.stage === "complete";
   return (
     <>
-      {complete && <FinalOrder lab={lab} open={open} seasonId={seasonId} />}
+      {complete && lab.winner && <FinalOrder lab={lab} open={open} seasonId={seasonId} word={show.words.people} />}
+      {/* A season nobody wins (Below Deck): no order to give, only how your games came out; the roster stays below. */}
+      {complete && !lab.winner && lab.finals.length > 0 && (
+        <div className="mt-6 px-4">
+          <FinalsLine lab={lab} seasonId={seasonId} />
+        </div>
+      )}
       {before}
       {lab.last && (
         <section className="mt-8" data-a2-last-time={lab.last.number}>
@@ -56,7 +62,7 @@ export function TonightBody({
       {under}
       {lab.last && <OnTheCouch show={show} lab={lab} bingo={bingo} />}
       <Trivia show={show} lab={lab} />
-      {!complete && <Roster show={show} lab={lab} open={open} />}
+      {!(complete && lab.winner) && <Roster show={show} lab={lab} open={open} />}
       {/* Players only: a watcher has no games' numbers (spec.md, A watcher). */}
       {lab.last && !lab.watcher && <BestOnTheNight lab={lab} open={open} />}
       <StatsBoard d={stats.data ?? null} lab={lab} open={open} complete={complete} show={show} />
