@@ -72,10 +72,10 @@ interface Row {
 }
 
 const fmt = (c: Col, v: number | null) => (v == null ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: c.digits, maximumFractionDigits: c.digits }).replace(/^-/, "−"));
-const rangeWords = (a: number, b: number) => (a === b ? `Ep ${a}` : `Ep ${a}–${b}`);
+export const rangeWords = (a: number, b: number) => (a === b ? `Ep ${a}` : `Ep ${a}–${b}`);
 
 /** The presets: the season so far, the last few, the last episode, then the season's turning points (latest first). */
-function presetsOf(seen: number, turns: { label: string; from: number }[]): [string, number, number][] {
+export function presetsOf(seen: number, turns: { label: string; from: number }[]): [string, number, number][] {
   const base: [string, number, number][] = [
     ["Season so far", 1, seen],
     ["Last 5", seen - 4, seen],
@@ -594,7 +594,7 @@ function ChipRow({ chips, value, pad, onPick }: { chips: Chip[]; value: string; 
 /** When: what's counted in words, presets (a tap closes the panel), and a stop per episode you've watched: a tap counts that one
  *  episode, a second makes the range between them. Never past your mark; episodes aired since stand dimmed, "count once you've
  *  watched". Past 12 episodes the stops narrow to a track, numbered every 5th and at the span's ends. */
-function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = null }: { span: [number, number]; seen: number; latest: number | null; turns: { label: string; from: number }[]; pad: number; onPick: (s: [number, number], keep: boolean) => void; presets?: [string, number, number][]; tonight?: { n: number; at: string } | null }) {
+export function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = null }: { span: [number, number]; seen: number; latest: number | null; turns: { label: string; from: number }[]; pad: number; onPick: (s: [number, number], keep: boolean) => void; presets?: [string, number, number][]; tonight?: { n: number; at: string } | null }) {
   const [a, b] = span;
   const out = Math.max(seen, latest ?? seen);
   const many = out > 12;
