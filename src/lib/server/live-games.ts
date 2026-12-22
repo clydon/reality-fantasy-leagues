@@ -19,7 +19,8 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { colourInName } from "@/lib/game/group-colour.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { pool } from "./db";
-import { stageWalk } from "./answer-points";
+import { serverFacts, stageWalk } from "./answer-points";
+import { pointsPerLine } from "@/lib/game/bingo";
 import { leagueBingo } from "./bingo";
 import { leagueCalls } from "./calls";
 import { groupColors } from "./desk-cast";
@@ -244,8 +245,12 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
         const b = teamEpisodeBreakdown(draft, ep.id, r.playerId);
         const face = (l: (typeof b.started)[number]) => {
           const cap = b.captain === l.c.id && b.captainTimes !== 1 ? { captain: b.captainTimes } : {};
+          // Each moment at what it paid tonight: a captain's and the episode's times are on the face's number, so its parts add up to it ("+4 −2"
+          // beside +2; they said +1 and −0.5: lane 7 part 17).
+          const raw = Math.round(l.items.reduce((t, i) => t + i.points, 0) * 100) / 100;
+          const by = raw ? l.points / raw : (cap.captain ?? 1) * b.times;
           const why = [...l.items].filter((i) => i.points !== 0).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))[0];
-          return { ...cap, name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}), moments: l.items.map((i) => ({ label: i.label, points: i.points, ...(i.type ? { type: i.type } : {}) })) };
+          return { ...cap, name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}), moments: l.items.map((i) => ({ label: i.label, points: Math.round(i.points * by * 100) / 100, ...(i.type ? { type: i.type } : {}) })) };
         };
         return { playerId: r.playerId, total: b.total, faces: b.started.map(face), bench: b.benched.map(face) };
       }),
@@ -377,14 +382,17 @@ function slotsTonight(draft: LeagueState, ep: Episode, playerId: string): LiveSl
 /** What a game of questions can still move tonight (finale-need.ts): the most a seat can gain on another, from the questions' points and the
  *  bets placed (`answers`, tonight's); null where it has no bound (a ranking, calls, a team that scores). `calls`: what the season's calls
  *  settled by the finale pay at most, which someone with nobody left can still earn. */
-function boundsOf(draft: LeagueState, answers: { playerId: string; question: string; episode: number; answer: unknown }[], n: number, me: string): { swing: number | null; calls: number } {
+function boundsOf(draft: LeagueState, answers: { playerId: string; question: string; episode: number; answer: unknown }[], n: number, me: string, round = 0): { swing: number | null; calls: number } {
   type Ask = { id: string; asked?: string; answer?: string; points?: number; pick?: number; share?: string; rollover?: boolean; wager?: unknown; odds?: number; pays?: number[]; split?: { odds?: number } };
   const asks = (StateLogic.gameOf(draft).ask ?? []) as unknown as Ask[];
   const once = asks.filter((q) => q.asked === "once");
   const calls = once.reduce((t, q) => t + (q.points ?? 0) * (q.pick ?? 1), 0);
   const pieces = StateLogic.piecesOf(draft);
+  // A bingo card holds eight lines at most.
+  if (pieces.hasBingo) return { swing: 8 * pointsPerLine(draft), calls };
   if (!pieces.hasQuestions || pieces.hasRoster || once.length) return { swing: null, calls };
   const nightly = asks.filter((q) => q.wager == null);
+  if (round && nightly.length === 1 && nightly[0].answer === "trivia") return { swing: round * (nightly[0].points ?? 1), calls };
   if (nightly.some((q) => !["person", "group", "yesNo", "choice", "number", "overUnder"].includes(q.answer ?? ""))) return { swing: null, calls };
   // A pot can have rolled over since the game began.
   const points = nightly.reduce((t, q) => t + (q.points ?? 0) * (q.pick ?? 1) * (q.rollover ? n : 1), 0);
@@ -624,6 +632,18 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   const { rows: seats } = await pool.query<{ league_id: string; player_id: string; user_id: string | null }>("SELECT league_id, player_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues.map((l) => l.id)]);
   const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
   const counted = countable(seen);
+  // What only the server knows of a game's answers (a trivia round's key, an episode's facts, the couch's word), as you've seen it: graded
+  // without it, a game of trivia said "New · No points yet" on the watch along all season (lane 7 part 17).
+  const serverKnows = new Map(
+    await Promise.all(
+      leagues.map(async (l) => {
+        const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
+        if (!StateLogic.piecesOf(st).hasQuestions) return [l.id, {}] as const;
+        const facts = await serverFacts(st, StateLogic.GhostLogic.viewFor(st, l.player_id, n - 1), l.id, n - 1).catch((e) => (console.error("[live-games] couldn't read a game's facts:", e), {}));
+        return [l.id, facts] as const;
+      })
+    )
+  );
   // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
   const { rows: answerRows } = await pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
     "SELECT league_id, player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = ANY($1::uuid[])",
@@ -662,7 +682,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
     // `with_`: the results the draft has in it, so a stage's picture has the same ones (with every one, no result was worth anything).
     const ranked = (draft: LeagueState, with_: typeof counted = counted): { rows: TableRow[]; season: TableRow[]; picture: LiveGamePicture | null } => {
-      const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), StateLogic.AnswerLogic.facts(draft)).points : null;
+      const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), { ...StateLogic.AnswerLogic.facts(draft), ...serverKnows.get(l.id) }).points : null;
       const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : out?.read.right);
       const sd = stageView ? stageOn(with_) : null;
       const picture = sd ? pictureOf(sd, n, tableOf(sd, l.player_id, userOf(l.id))) : pictureOf(draft, n, t, StateLogic.gameOver(view));
@@ -715,7 +735,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     const weekly = StateLogic.gameOf(view).rank.by === "weeks" && !over;
     const standing = weekly ? began : season;
     const stuck = new Set(shaped?.kind === "team" ? shaped.players.filter((p) => !p.in).map((p) => p.playerId) : []);
-    const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, standing, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageNow(l.id)?.name ?? null, seasonLast, began, shaped?.kind === "picks" && !shaped.scored ? shaped.picks : null, stuck, boundsOf(drafted, answersOf(l.id), n, l.player_id));
+    const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, standing, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageNow(l.id)?.name ?? null, seasonLast, began, shaped?.kind === "picks" && !shaped.scored ? shaped.picks : null, stuck, boundsOf(drafted, answersOf(l.id), n, l.player_id, (serverKnows.get(l.id) as { trivia?: Map<number, unknown[]> } | undefined)?.trivia?.get(n)?.length ?? 0));
     // What the game's own rule does (lane 8 part 3): for the row's line and cells, and the door's parts.
     const me = l.player_id;
     const subs = new Map<string, string>();

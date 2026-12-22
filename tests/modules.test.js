@@ -326,7 +326,7 @@ test("one fact a row, a tie with whom, a leader by what they have (lane 7 part 1
   assert.deepEqual([level.chip, level.fact], ["Tied 1st", "With Riley · 4 episodes won"]);
   // Level on episodes won, split on points by the engine: no shared place ("Tied 4th" in a game of four), and a leader's gap is said too.
   const split = (you) => M.leadWords({ lead: "weeks-won", seats: seats([["Alex", 1, 4], ["Riley", 2, 3], ["Sam", 3, 2, you === "Sam"], ["Jordan", 4, 2, you === "Jordan"]]) });
-  assert.deepEqual([split("Jordan").chip, split("Jordan").fact], ["4th", "2 episodes won · Riley has 3"]);
+  assert.deepEqual([split("Jordan").chip, split("Jordan").fact], ["4th", "2 episodes won · Riley in 2nd has 3"]);
   assert.equal(split("Sam").chip, "3rd");
   assert.equal(M.leadWords({ lead: "weeks-won", seats: seats([["Alex", 1, 5, true], ["Jordan", 2, 4]]) }).fact, "5 episodes won · Jordan has 4");
   assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 2, 9, true], ["Jordan", 1, 9], ["Sam", 3, 4]]) }).fact, "Level with Jordan");

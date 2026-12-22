@@ -122,13 +122,7 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     // Decided as far as everyone's played, waiting on someone at their own pace: the game page's line.
     const waits = g.waitingOn ? waitingWords(show.words, g) : null;
     if (waits) return [waits.lead, waits.rest].filter(Boolean).join(" · ");
-    if (byTotal && you) {
-      // The gap is to the next place up; with someone else leading, their number too ("3 behind Riley" of someone 3rd read as Riley first).
-      const top = gl.byPlace[0];
-      const next = [...gl.field].filter((p) => p.value > you.value && !p.out).sort((a, b) => a.value - b.value)[0];
-      const line = totalAndGap(you.value, alone ? null : lead.fact, unit);
-      return life.life !== "final" && !o.stage && top && next && top !== next && top.value > next.value && / behind /.test(line) ? `${line} · ${top.first} has ${unit === "bank" ? Math.round(top.value).toLocaleString("en-US") : num(top.value)}` : line;
-    }
+    if (byTotal && you) return totalAndGap(you.value, alone ? null : lead.fact, unit);
     // Head to head: the record and who's next (the last result is the night's own row below).
     if (kind === "head-to-head" && you && PLACE.test(lead.line)) return [recordWords(you.record), lead.line.replace(PLACE, "")].filter((x, i, xs) => xs.indexOf(x) === i).join(" · ");
     return lead.fact;
@@ -138,7 +132,7 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     const lost = g.coop.lost.at(-1)?.episode ?? null;
     return none([life.life === "final" ? "Finale next" : null, `${plural(g.coop.lives, "life", "lives")} left`, lost ? `lost one in ${epName(show.words, lost, "short")}` : "none lost yet"].filter(Boolean).join(" · "));
   }
-  const w = cardWords({ ...lead, fact: own() }, life, you, finaleTimesOf(g.page.facts));
+  const w = cardWords({ ...lead, fact: own() }, life, you, finaleTimesOf(g.page.facts), g.page.facts.times && g.twists?.times?.episode === g.through + 1 ? g.twists.times : null);
   // A pick to win is the line: "Still in" beside it said it twice.
   if (isSeasonWinner(lead.fact)) return none(w.fact);
   const stageName = !o.stage ? null : o.stage.name.startsWith(`${g.name} · `) ? o.stage.name.slice(g.name.length + 3) : o.stage.name;

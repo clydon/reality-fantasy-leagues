@@ -5,6 +5,7 @@ import type { RowPick } from "./game-plays";
 import type { GameView, TableRow } from "./game-view";
 import { pickAsk, pickSet } from "./move-words";
 import { matchOf } from "./match-words";
+import { nextUp } from "./next-up";
 import { runWords } from "./playoff-runs";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
@@ -162,6 +163,7 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   }
   const each = qs.filter((q) => q.section !== "once");
   if (each.length === 1 && (each[0].control === "confidence" || each[0].riders.some((r) => r.kind === "rank"))) return "Rank who goes home, surest first";
+  if (each.length === 1 && each[0].control === "trivia") return "Trivia on each episode";
   return `${plural(each.length, "question")} an episode`;
 }
 
@@ -387,7 +389,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   // ---- the standing line: the nearest goal, in the game's own words ----
   let standing = "";
   let goal = "";
-  const above = (p: GPerson) => byPlace.filter((q) => q.value > p.value && !q.out).sort((a, b) => a.value - b.value)[0] ?? null;
+  const above = (p: GPerson, valueOf: (q: GPerson) => number = (q) => q.value) => nextUp(byPlace.filter((q) => !q.out), valueOf(p), valueOf, (q) => q.first);
   const below = (p: GPerson) => byPlace.filter((q) => q.value < p.value && !q.out).sort((a, b) => b.value - a.value)[0] ?? null;
   const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
@@ -446,11 +448,11 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       // The place is the engine's (lives, then points), as the page's plate says it (lane 4 part 5's check: sam's Games row said
       // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
       const ties = alive.filter((p) => p !== you && p.place === you.place);
-      const ahead = alive.filter((p) => lv(p) > lv(you)).sort((a, b) => lv(a) - lv(b));
+      const ahead = above(you, lv);
       const behind = alive.filter((p) => lv(p) < lv(you)).sort((a, b) => lv(b) - lv(a));
       const place = ord(you.place);
       standing = ties.length ? `Tied ${place} with ${ties.length > 2 ? plural(ties.length, "other") : ties.map(nameOf).join(" and ")}` : place;
-      goal = ahead[0] ? `${plural(lv(ahead[0]) - lv(you), "life", "lives")} behind ${ahead[0].first}` : behind[0] ? `${plural(lv(you) - lv(behind[0]), "life", "lives")} ahead of ${behind[0].first}` : `${plural(lv(you), "life", "lives")} left`;
+      goal = ahead ? `${plural(ahead.by, "life", "lives")} behind ${ahead.who}` : behind[0] ? `${plural(lv(you) - lv(behind[0]), "life", "lives")} ahead of ${behind[0].first}` : `${plural(lv(you), "life", "lives")} left`;
     }
     // An extra only while it can save you (A11): a mulligan unspent; on your last life, a buyback unspent.
     const pl = g.twists?.pool;
@@ -485,11 +487,11 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       // Outlast (round e3o): a chase only where this seat's reach (boots left for its people still in, and the finale call while it's
       // unsettled) can close it; never before a refill at a later stage has run (a refilled team can come back).
       goal =
-        reach && reach.most < a.value
+        reach && reach.most < a.seat.value
           ? reach.stillIn === 0 && reach.call > 0
-            ? `can't catch ${a.first} · the call is your last ${amount(reach.call)}`
-            : `can't catch ${a.first}`
-          : `${gapOf(a.value - you.value)} behind ${a.first}`;
+            ? `can't catch ${a.seat.first} · the call is your last ${amount(reach.call)}`
+            : `can't catch ${a.seat.first}`
+          : `${gapOf(a.by)} behind ${a.who}`;
     }
   }
 
@@ -591,6 +593,10 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.title = L.starters.length === 0 ? "Set your lineup" : `Lineup ${short} short`;
       const gone = L.roster.filter((id) => g.cast.find((c) => c.id === id)?.out === g.through).map(castName);
       now.sub = gone.length ? `${gone.join(" and ")} went home` : "";
+    } else if (L.captainless) {
+      now.state = "due";
+      now.title = "Pick a captain";
+      now.sub = "";
     } else if (now.thin) {
       now.state = "set";
       now.title = `${L.starters.length} of ${L.slots} starting`;
@@ -645,7 +651,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     if (answered < of) {
       now.state = "due";
       // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
-      now.title = S?.rank ? "Rank who goes home" : S?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.title = S?.rank ? "Rank who goes home" : S?.trivia ? "Play the trivia" : S?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
       now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";

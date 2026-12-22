@@ -11,6 +11,7 @@ import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
+import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
 import { episodesOf } from "../screens/show-space";
@@ -975,6 +976,19 @@ function LineupEntry(p: LeagueProps) {
       setBusy(false);
     }
   };
+  // The captain, one tap on a starter (lane 7 part 17), the lineup as it is; Undo leaves nobody, and the ask is back.
+  const pickCaptain = async (id: string) => {
+    setBusy(true);
+    try {
+      await write.lineup(wg.leagueId, L.epId, wg.playerId, L.starters, id);
+      await after();
+      toast(`${nameOf(id)} is your captain`, { undo: () => void write.lineup(wg.leagueId, L.epId, wg.playerId, L.starters, null).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)) });
+    } catch (e) {
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
   const act = (id: string) => {
     if (!inPlace) return edit();
     if (lift === id) {
@@ -1095,6 +1109,9 @@ function LineupEntry(p: LeagueProps) {
           {chooser} scored most in {epName(show.words, tw.next!.episode - 1, "short")} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
       )}
+      {L.captainless && editable && cap && (
+        <CaptainAsk was={L.captainWas ? `${nameOf(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"}` : null} times={cap.times} busy={busy} also={times > 1 ? `×${num(cap.times * times)} in ${epName(show.words, L.episode, "short")}` : null} of={starters.map((c) => ({ id: c.id, name: firstName(c.name), photo: c.photo, line: plural(c.points ?? 0, "point") }))} onPick={(id) => void pickCaptain(id)} />
+      )}
       <p className="mb-1.5 mt-1.5 flex items-baseline gap-2 type-label text-muted-foreground">
         <span className="min-w-0 flex-1">
           {/* Nobody starts for someone who can't score any more, so nothing reads as one short (lane 7 part 12). */}
@@ -1175,7 +1192,7 @@ function LineupEntry(p: LeagueProps) {
       <SlotRows wg={wg} group={show.header?.show.terms.tribe ?? null} />
       {gone.length > 0 && <GoneList>{gone.map((c) => row(c, null))}</GoneList>}
       {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
-      {cap && (
+      {cap && !(L.captainless && editable) && (
         <p data-page-captain className="mt-2.5 text-detail leading-snug text-muted-foreground">
           {cap.castawayId ? (
             <>
@@ -1185,7 +1202,7 @@ function LineupEntry(p: LeagueProps) {
               {` · captain ×${num(cap.times)}${times > 1 ? ` and the episode's ×${num(times)}` : ""}${tw && tw.next!.choice ? ` · ×${num(cap.times * times * (tw.twist.of.find((o) => o.id === tw.next!.choice)?.times ?? 1))} with your ${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name.toLowerCase() ?? "twist"}` : tw ? ` · ×${num(cap.times * times * Math.max(...tw.twist.of.map((o) => o.times)))} if the twist doubles it` : ""}`}
             </>
           ) : (
-            "No captain yet: name one in your lineup"
+            "No captain yet: pick one in your lineup"
           )}
         </p>
       )}
@@ -1205,12 +1222,34 @@ function LineupEntry(p: LeagueProps) {
         )
       ) : (
         editable && (
-          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-row font-bold ${n.state === "due" && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
-            {n.state === "due" ? "Set your lineup" : "Edit lineup"}
+          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-row font-bold ${n.state === "due" && !L.captainless && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
+            {n.state === "due" && !L.captainless ? "Set your lineup" : "Edit lineup"}
           </button>
         )
       )}
     </Panel>
+  );
+}
+
+/** Everyone's in and nobody is the captain: who scores double, asked where the lineup is, a tap on one of them (lane 7 part 17). */
+function CaptainAsk({ of, times, also, was, busy, onPick }: { /** Why it's asked again: who was, and what became of them. */ was: string | null; /** An episode that counts more itself: what it comes to ("×4 in Ep 6"). */ also: string | null; of: { id: string; name: string; photo: string | null; line: string }[]; times: number; busy: boolean; onPick: (id: string) => void }) {
+  return (
+    <div data-pick-captain className="mb-3 mt-3" role="group" aria-label="Pick a captain">
+      <b className="type-head flex items-center gap-2">
+        <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
+        Pick a captain
+      </b>
+      <small className="block text-detail text-muted-foreground">{was ? `${was}. ` : ""}{[times === 2 ? "Yours scores double" : times === 3 ? "Yours scores triple" : `Yours scores ×${num(times)}`, also].filter(Boolean).join(", ")}</small>
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+        {of.map((c) => (
+          <button key={c.id} type="button" data-captain-pick={c.id} disabled={busy} onClick={() => onPick(c.id)} className="nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] bg-secondary px-1 py-2.5 text-center">
+            <Face src={c.photo} name={c.name} className="size-14 rounded-[3px]" />
+            <b className="type-row block w-full truncate">{c.name}</b>
+            <small className="block text-detail text-muted-foreground">{c.line}</small>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -2478,7 +2517,7 @@ function teamWords(wg: GameView, gl: GlanceM, me: string): { bold: string; rest:
   const ahead = T.teams.filter((t) => t.place < mine.place).sort((a, b) => b.place - a.place)[0];
   const behind = T.teams.filter((t) => t.place > mine.place).sort((a, b) => a.place - b.place)[0];
   const gap = (n: number) => plural(Math.round(Math.abs(n) * 10) / 10, "point");
-  const rest = ahead ? `${gap(ahead.points - mine.points)} behind ${names(ahead)}` : behind ? `${gap(mine.points - behind.points)} ahead of ${names(behind)}` : "";
+  const rest = ahead ? `${gap(ahead.points - mine.points)} behind ${whoAt(T.teams.filter((t) => t.place === ahead.place).map(names), ahead.place)}` : behind ? `${gap(mine.points - behind.points)} ahead of ${names(behind)}` : "";
   return { bold, rest };
 }
 const andWords = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

@@ -8,6 +8,7 @@ import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, leadOf, leadWords, ordinal, placeWords, togetherWords } from "@/lib/game/modules";
 import type { SeasonReveal } from "../data";
+import { CardReveal } from "./bingo";
 import { gameMark } from "../ui/fold";
 import { lockTime } from "../clock";
 import { Avatar } from "../ui/bars";
@@ -79,8 +80,11 @@ export function GameSlide({
   same = null,
   league = null,
   episode = null,
+  card = null,
 }: {
   s: RevealSlide;
+  /** A game of bingo: whose card, on which episode (its slide is the card). */
+  card?: { seasonId: string; couchId: string | null } | null;
   n: number;
   /** An earlier slide's game with the same starters (the check's cold read: the same rows six times read as a stuck reveal). */
   same?: string | null;
@@ -163,6 +167,7 @@ export function GameSlide({
           ))}
         </div>
       )}
+      {card && <CardReveal target={{ ...card, episode: n }} />}
       {!s.lineup && (g?.answers ?? s.answers ?? []).length > 0 && <Answers list={(g?.answers ?? s.answers)!} />}
       {!s.lineup && own?.faces && own.faces.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">

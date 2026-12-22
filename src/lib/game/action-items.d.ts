@@ -30,6 +30,8 @@ export interface ActionItem {
   draft?: DraftKindOf | null;
   /** An auction's "blindDraft": what there is to bid with, and for how many. */
   budget?: { total: number; each: number };
+  /** "lineup" only: everyone's in, and nobody of theirs is the captain (the one they had went home, or none picked yet). */
+  captain?: boolean;
   /** What a reminder says in place of `text` (what not making it costs). */
   remind?: string;
   /** "draftStart" only: its time is set at or after the game's first episode airs (that's `episode`): move it, or start it now. */

@@ -111,6 +111,8 @@ export const wentHome = (g: Pick<GameView, "cast">, n: number): Cast[] => g.cast
 
 /** The night in one line, first in the card (A1): the exits where they decide it, who won it, the start only one of you made. */
 export function happened(gl: GlanceM, g: GameView, n: number, o: { name: (c: Cast) => string; ep: string; watcher?: boolean }): string | null {
+  // Not in a game of trivia: the round still to play asks it ("Alexis and Linnea went home" over "Who went home in Episode 5?").
+  if (g.page.questions.some((q) => q.control === "trivia")) return null;
   const gone = wentHome(g, n);
   const k = gl.design.compare;
   const exits = gone.length ? `${and(gone.map(o.name))} went home` : "Nobody went home";

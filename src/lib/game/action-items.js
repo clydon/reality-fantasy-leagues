@@ -321,6 +321,10 @@ function liveItems(state, playerId, seenThrough) {
           // Lineups lock when the episode starts airing.
           deadline: ep.airsAt || null,
         });
+      } else if (fielded.length && StateLogic.ActiveRosterLogic.captainNeeded(state, ep.id, playerId)) {
+        // Everyone's in but nobody counts double (lane 7 part 17): none picked yet, or the one they had went home or was benched. It read
+        // "All set" while their points were the ones being lost. The lineup sheet has the captain's row, so it opens as a lineup does.
+        items.push({ kind: "lineup", captain: true, text: "Pick a captain", href: "/lineup", episode: ep.number, deadline: ep.airsAt || null });
       }
     }
   }

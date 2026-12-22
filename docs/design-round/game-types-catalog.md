@@ -398,7 +398,7 @@ Questions, calls, bets and their payoffs.
 - **F:** —
 - **Grandma:** A quiz, kept quiet. **Data lover:** Who knows the show best.
 - **Turned on by:** `twist:trivia-too`, `dial:ask.answer=trivia`, `dial:ask.settle=trivia`
-- **Status** (before, draft, mid, final, end, archived): Game page `--PP--`; Games tab's card `--PP--`; Watch along: chip + row `------`; Watch along: its door `------`; Games sheet row `------`; Home plate + strip `------`; Bell + push `------`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBB-`; Games tab's card `--BBB-`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BBB-`; Home plate + strip `--BB--`; Bell + push `--BB--`; Reveal's game slide `--BBB-`
 
 ## Cards, boards, events
 
@@ -412,7 +412,7 @@ Bingo, squares and what happens to a season (a merge, a bounty, secret roles).
 - **F:** My card
 - **Grandma:** A card you mark as it happens. **Data lover:** Which moments hit, who got bingo first.
 - **Turned on by:** `base:bingo`, `main:card`, `family:weekly-bingo`, `dial:get.by=card`, `dial:score.by=lines`, `dial:card.from=moments`, `dial:card.from=bot`, `dial:card.from=host`
-- **Status** (before, draft, mid, final, end, archived): Game page `B-BBPM`; Games tab's card `--BB--`; Watch along: chip + row `--BM--`; Watch along: its door `--BP--`; Games sheet row `--BPPP`; Home plate + strip `--PP--`; Bell + push `--BM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `B-BBBB`; Games tab's card `--BB--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BBBB`; Home plate + strip `--BB--`; Bell + push `--BB--`; Reveal's game slide `--BB--`
 - Tonight shows only a muted "+1"; the watch along says "N playing" though bingo is played during it.
 
 ### Squares board (`squares`)
@@ -452,7 +452,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** Set your captain in My team
 - **Grandma:** One face marked double. **Data lover:** Captain points over the season.
 - **Turned on by:** `twist:captain`, `dial:multiply.on=captain`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBM`; Games tab's card `--BB--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `--MM--`; Home plate + strip `--PP--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Games tab's card `--BB--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BB--`; Home plate + strip `--BB--`; Bell + push `--BB--`; Reveal's game slide `--BB--`
 - The CAPT badge is a white block (BACKLOG 575.3).
 
 ### Double points (`multipliers`)
@@ -463,7 +463,7 @@ Badges and lines a module carries: captain, ×2, the cut, extras, who else holds
 - **F:** The header chip; the episode
 - **Grandma:** Double points, said once. **Data lover:** What the multiplier added.
 - **Turned on by:** `twist:finale-double`, `twist:first-double`, `dial:score.times=episode`, `dial:score.times=from`, `dial:score.times=phase`, `dial:score.times=finale`, `dial:multiply.on=when`, `dial:multiply.on=joined`, `dial:multiply.on=rank`, `dial:multiply.on=streak`, `dial:multiply.on=picked`, `dial:score.multiply.joined=draft`, `dial:score.multiply.joined=pickup`, `dial:score.multiply.joined=replacement`, `dial:score.multiply.joined=swap`, `dial:score.multiply.per=team`, `dial:score.multiply.per=slot`, `dial:score.multiply.then=repeat`, `dial:score.multiply.then=ratio`
-- **Status** (before, draft, mid, final, end, archived): Game page `--BBBM`; Games tab's card `--BB--`; Watch along: chip + row `--MM--`; Watch along: its door `--MM--`; Games sheet row `--MP--`; Home plate + strip `--MM--`; Bell + push `--MM--`; Reveal's game slide `--MM--`
+- **Status** (before, draft, mid, final, end, archived): Game page `--BBBB`; Games tab's card `--BB--`; Watch along: chip + row `--BB--`; Watch along: its door `--BB--`; Games sheet row `--BB--`; Home plate + strip `--BB--`; Bell + push `--BB--`; Reveal's game slide `--BB--`
 
 ### The cut and the playoffs (`cut-line`)
 
@@ -609,11 +609,11 @@ Counts of modules a view carries in a state: built / partly / designed / missing
 
 | View | Before the start | The draft | Mid-season | The final | Won / ended | Archived |
 |---|---|---|---|---|---|---|
-| Game page | 29 / 0 / 0 / 0 | 3 / 0 / 0 / 0 | 42 / 1 / 0 / 0 | 40 / 2 / 0 / 2 | 41 / 1 / 0 / 1 | 36 / 0 / 0 / 7 |
-| Games tab's card | 16 / 0 / 0 / 1 | 2 / 0 / 0 / 0 | 36 / 1 / 2 / 1 | 36 / 1 / 2 / 2 | 16 / 0 / 0 / 1 | 1 / 0 / 0 / 0 |
-| Watch along: chip + row | 15 / 0 / 0 / 1 | — | 33 / 1 / 0 / 3 | 32 / 1 / 0 / 5 | 15 / 0 / 0 / 1 | — |
-| Watch along: its door | 15 / 0 / 0 / 1 | — | 35 / 0 / 0 / 3 | 34 / 1 / 0 / 4 | 15 / 0 / 0 / 1 | — |
-| Games sheet row | 22 / 0 / 0 / 0 | 3 / 0 / 0 / 0 | 28 / 0 / 0 / 2 | 25 / 4 / 0 / 2 | 18 / 1 / 0 / 2 | 17 / 1 / 0 / 3 |
-| Home plate + strip | 21 / 0 / 0 / 1 | 3 / 0 / 0 / 0 | 27 / 2 / 0 / 2 | 27 / 2 / 0 / 3 | 18 / 0 / 0 / 2 | — |
-| Bell + push | 0 / 1 / 0 / 1 | 2 / 0 / 0 / 0 | 31 / 1 / 0 / 3 | 33 / 0 / 0 / 3 | 22 / 0 / 0 / 0 | — |
-| Reveal's game slide | — | — | 36 / 0 / 0 / 4 | 35 / 1 / 0 / 5 | 20 / 0 / 0 / 1 | — |
+| Game page | 29 / 0 / 0 / 0 | 3 / 0 / 0 / 0 | 43 / 0 / 0 / 0 | 41 / 1 / 0 / 2 | 43 / 0 / 0 / 1 | 39 / 0 / 0 / 4 |
+| Games tab's card | 16 / 0 / 0 / 1 | 2 / 0 / 0 / 0 | 37 / 0 / 2 / 1 | 37 / 0 / 2 / 2 | 17 / 0 / 0 / 1 | 1 / 0 / 0 / 0 |
+| Watch along: chip + row | 15 / 0 / 0 / 1 | — | 36 / 1 / 0 / 1 | 36 / 1 / 0 / 2 | 15 / 0 / 0 / 1 | — |
+| Watch along: its door | 15 / 0 / 0 / 1 | — | 38 / 0 / 0 / 1 | 38 / 0 / 0 / 2 | 15 / 0 / 0 / 1 | — |
+| Games sheet row | 22 / 0 / 0 / 0 | 3 / 0 / 0 / 0 | 31 / 0 / 0 / 0 | 29 / 2 / 0 / 1 | 20 / 0 / 0 / 2 | 18 / 0 / 0 / 3 |
+| Home plate + strip | 21 / 0 / 0 / 1 | 3 / 0 / 0 / 0 | 31 / 0 / 0 / 1 | 31 / 0 / 0 / 2 | 18 / 0 / 0 / 2 | — |
+| Bell + push | 0 / 1 / 0 / 1 | 2 / 0 / 0 / 0 | 34 / 1 / 0 / 1 | 37 / 0 / 0 / 0 | 22 / 0 / 0 / 0 | — |
+| Reveal's game slide | — | — | 40 / 0 / 0 / 0 | 39 / 1 / 0 / 1 | 21 / 0 / 0 / 1 | — |

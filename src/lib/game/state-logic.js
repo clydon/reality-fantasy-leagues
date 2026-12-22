@@ -5073,6 +5073,12 @@ class ActiveRosterLogic {
     }
     return id && ActiveRosterLogic.lineupFor(state, epId, playerId).includes(id) ? id : null;
   }
+  // Whether a seat's lineup for the episode has nobody as captain while it could (lane 7 part 17): a move of its own once everyone's in.
+  // Never a whole team's, which always has one (captainFor).
+  static captainNeeded(state, epId, playerId){
+    if(!ActiveRosterLogic.captainTimes(state) || StatsLogic.wholeTeam(state)) return false;
+    return ActiveRosterLogic.lineupFor(state, epId, playerId).length > 0 && !ActiveRosterLogic.captainFor(state, epId, playerId);
+  }
   // Null when naming `castawayId` captain for the episode is fine (null: no captain), else why not -- as validateLineup says
   // it (the episode, its lock, the game's span, the player), against `lineup` (the one being set with it) or the one they have.
   static validateCaptain(state, epId, playerId, castawayId, lineup){

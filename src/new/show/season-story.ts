@@ -1,3 +1,4 @@
+import { nextUp } from "@/lib/game/next-up";
 import type { GameView, TableRow } from "../data";
 
 // How a season went, in numbers every end-of-season surface says the same way (round e3r, docs/design-round/e3r-spec.md §2-§5:
@@ -77,7 +78,7 @@ export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | nul
 
 /** Where a seat finished, said for the end: "Won by 3 over Fan", "Finished 2nd · 3 behind Drive-by". */
 export function finishLine(table: TableRow[], you: TableRow): string {
-  const ahead = table.filter((r) => r.total > you.total).sort((a, b) => a.total - b.total)[0] ?? null;
+  const ahead = nextUp(table, you.total, (r) => r.total, (r) => r.name.split(" ")[0]);
   const behind = table.filter((r) => r.playerId !== you.playerId && r.total <= you.total).sort((a, b) => b.total - a.total)[0] ?? null;
   const first = (r: TableRow) => r.name.split(" ")[0];
   if (!ahead) {
@@ -85,7 +86,7 @@ export function finishLine(table: TableRow[], you: TableRow): string {
     return behind ? `Won by ${plural(you.total - behind.total, "point")} over ${first(behind)}` : "You won";
   }
   const place = you.rank.startsWith("T") ? `tied ${ordinal(you.place)}` : ordinal(you.place);
-  return `Finished ${place} · ${plural(ahead.total - you.total, "point")} behind ${first(ahead)}`;
+  return `Finished ${place} · ${plural(ahead.by, "point")} behind ${ahead.who}`;
 }
 
 /**

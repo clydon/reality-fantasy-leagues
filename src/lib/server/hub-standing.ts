@@ -118,6 +118,8 @@ export interface HubStanding {
   matchups: boolean;
   teams: boolean;
   match?: GameStanding["match"];
+  /** The next episode, when its points count more (GameStanding.counts). */
+  counts?: GameStanding["counts"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
   /** A turn-based draft on now (GameStanding.draft). */
@@ -152,6 +154,16 @@ export function draftTurnOf(state: LeagueState, me: string | null): GameStanding
   if (!turn || turn.isComplete || !turn.playerId) return null;
   const p = state.players.find((x) => x.id === turn.playerId);
   return p ? { turn: p.name, yours: turn.playerId === me } : null;
+}
+
+/** The episode after the seat's last with results, when the game's own rule makes its points count more (score.times), as its copy knows
+ *  it: the page's "Ep 6 counts double" chip (game-twists.ts `times`). Never the top scorer's twist, which is someone's choice to file. */
+function countsNext(state: LeagueState, me: string | null, mark: number | null, through: number): GameStanding["counts"] {
+  if (!Array.isArray((StateLogic.gameOf(state).score as { times?: unknown }).times)) return null;
+  const view = StateLogic.GhostLogic.viewFor(state, me, mark);
+  const n = through + 1;
+  const times = StateLogic.ActiveRosterLogic.timesFor(view, n) / (StateLogic.gameOf(state).score.by === "moments" ? StateLogic.TwistLogic.timesAt(view, n) : 1);
+  return times !== 1 && StateLogic.inPlay(view, n) ? { episode: n, times } : null;
 }
 
 /** The seat's own call for who wins the season, in a game that asks it once, and whether they're still in at `mark` (seasonWinnerOf's,
@@ -223,6 +235,7 @@ export async function standingAt(
     teams: now.teams,
     ...(now.match ? { match: now.match } : {}),
     lead: leadOfState(state),
+    ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
     ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
@@ -258,6 +271,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
+    ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),

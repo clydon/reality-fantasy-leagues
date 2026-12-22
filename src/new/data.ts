@@ -236,6 +236,8 @@ export interface Move {
   leagueName: string;
   episode?: number;
   deadline?: string | null;
+  /** "lineup": everyone's in, and nobody is the captain (action-items.js). */
+  captain?: boolean;
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;

@@ -573,7 +573,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     <>
       {dot}
       {/* The time kept whole on one line ("Thu 8:00 / PM" broke at 390). */}
-      <span className="line-clamp-2 font-semibold text-foreground">{[m.draft === "auction" ? `Place your bids · $${m.budget?.total ?? 100} to spend` : (MOVE_SHORT[m.kind] ?? moveWords(m.text)), m.deadline ? `${m.kind === "pickup" ? "due" : "locks"} ${lockOf(m.deadline).replace(/ (AM|PM)\b/, "\u00a0$1")}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="line-clamp-2 font-semibold text-foreground">{[m.draft === "auction" ? `Place your bids · $${m.budget?.total ?? 100} to spend` : ((m.captain ? null : MOVE_SHORT[m.kind]) ?? moveWords(m.text)), m.deadline ? `${m.kind === "pickup" ? "due" : "locks"} ${lockOf(m.deadline).replace(/ (AM|PM)\b/, "\u00a0$1")}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // A fact games still playing on a show share, said once on its band (lane 7 part 6, PFD R1: "Finale next" opened 18 rows, "Starts

@@ -4991,6 +4991,57 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 17: who's just above by their place, a captain, double points, bingo and trivia (the redesign lane, session 67; BACKLOG 622)
+
+The main session's order (5:35 AM): the leader line, then the grid's cells outside the fourteen tiles that any game can turn on (44 of the 94 open), then the sports auction, which
+moves to part 18: its places nobody bid for are filled at random, so a team could end with no quarterback, and that's an engine change with its own screens. Intent
+l7-p17-marks-intent.md (intent:wireframe), PFD l7-p17-marks-pfd.md (solve), Impeccable shape l7-p17-marks-shape.md; the check l7-p17-critique.md (28/40),
+l7-p17-pfd-eval.md (71), l7-p17-cold-read.md, on the frames before the one batch that followed. Story https://claude.ai/artifact/NqRLjNWezzeDNRqsjMgtC9; the grid version 26.
+
+**Who's just above, one rule on every line** (src/lib/game/next-up.ts, tests/next-up.test.js; the main session's words)
+- "3 points behind Riley" is the leader; from 3rd down "3 points behind Riley in 2nd"; two or more level there, "3 points behind 2nd" (and "behind 1st"). Lives, couch teams, a market's
+  dollars, episodes won ("Riley in 2nd has 3"), roto points, the reveal, the bell, the watch along, a season's end and the graph's sentence all take it. "· Jordan has 30" is off the card.
+- A pool on lives named the first in the list with more lives, not the nearest. A finale line has a test that does what it says and checks it wins against both of the others.
+
+**A captain**
+- **Nobody chosen is a move.** When a captain goes home or is benched nobody counts double until another is named, and every view said "All set". "Pick a captain" is due wherever a
+  lineup's ask is (action-items.js, `captainless`): Home, the Games row, Tonight's strip, the card, the reminder. **Decided here:** it's due like a lineup, not a hint.
+- **Asked where the lineup is:** the page's panel leads with the starters as faces; one tap names them, Undo in the toast. The sheet's captain row says what it does ("Pick who scores double"), the
+  chosen one the grey lift, not white.
+- **On the watch along,** the page's quiet "×2" on their face, in the row and on the door. A face's moments are at what they paid ("+4 −2" beside +2); they were the game's plain points, so a
+  captain's night, or a double one, never added up.
+**The next episode counts more:** the row's fact starts with it, in the finale's form: "Ep 6 counts double · You and Sam · 4.5 behind" (the gap without its unit, as the watch along's); a due move
+keeps its line, and Home says it beside the game ("Pick Two · finale counts double"). A game whose named episode is the finale says "Finale counts double" too, and so does the bell the
+night before. The top scorer's twist isn't said ahead: it's the chooser's secret till it airs.
+**Bingo's reveal is your card:** the squares that came up lifted, a full line ringed in green, then the ladder; it was a table and a number. "You've won it: nobody can catch you" when nobody can fill
+enough lines (eight a card), where it said "nobody outscores you by more than 18".
+**A game's own trivia** (typed, or Two games at once; Tonight's round is for everyone)
+- **A round is its questions.** Once graded, each is a question of its own (answers.ts roundQuestions), so the night is "2 of 3 right" on the card, the slide, the bell and the page, with who got
+  each; it said "Trivia about the episode before · 1 of 1 right" of three. The season's row is one, its nights with the number right.
+- The move is "Play the trivia"; the round "Trivia on Ep 5"; the game "Trivia on each episode".
+- **The watch along said "New · No points yet" all season** of a game of trivia: it graded without what only the server knows (answer-points.ts serverFacts: a round's key, an episode's facts, the
+  couch's word). Every such game's place was wrong there.
+- A choice or a number that was right read "Someone" on the opened card.
+
+**From the check, in the batch**
+- **A bingo ring only on a line that counts:** three rings sat over "+2 lines", one still waiting on a second say. The page's cards and the mini too.
+- **The card of a trivia game doesn't say who went home:** it was the answer to the round still to play.
+- **The bench is at what it would have paid on a doubled night** (team-episode-breakdown.ts): +2.5 sat under starters at twice theirs, and "starting Devin would've put you 2nd" was worked out short.
+- **"Pick a captain" says why it asks again:** "Thien went home · locks Wed 8 PM", or "Thien's on your bench".
+- With a mark in front, couch teams' line says whom the gap is to: "Ep 6 counts double · 4.5 behind Jordan and Riley" (Your team is on every other line of the row). A team's night says "on average".
+- A trivia question about people has their faces, on the page and in the reveal; the ×2 sits inside the photo's corner; the bell says your place first, "finale counts double" after it; "You've won
+  it" where the last round is too small to catch you.
+**Not taken:** the card's button in yellow (part 16's: one yellow a screen, the strip's); "counts double", "Double points tonight" and "double night" as two words, not three (before, during, after); the
+trivia round's "+1" beside its name.
+
+**The grid:** 44 cells closed by a frame of the final code, none marked as not applying (a captain 13, double points 13, bingo 12, trivia 6), and a trivia game's row, card, bell and watch along,
+which it had as "doesn't apply", are frames too. Left open: the sports modules (50 cells: categories 22, a bracket 13, a slate 9, squares 6), lane 6's.
+**A doubt:** once a bingo season ends, the game page, its card and the reveal say "You won" while Home and the Games row say "You lead · Sam still has to watch" (BACKLOG 622).
+
+Checks: tsc; eslint at HEAD's count on every touched file but the world script's four `require` lines; the unit files 3,730 of 3,732 (2 skipped); new: next-up, captain-move, answers-trivia-round and
+bench-double-night; scoring-shapes --diff, every read the same. No long checks: nothing scores or ranks differently. CARDS_FORMAT 29.
+
+
 ## 2026-12-22 · Lane 7, part 16: a game's card on the Games tab, closed and opened, for every kind of game (the redesign lane, session 66; BACKLOG 622)
 
 The grid's last column. Since release 2 the only card a game has is on a show's Games tab (board.tsx GameCard); the column was still "Tonight's card" and its three

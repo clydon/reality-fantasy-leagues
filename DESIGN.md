@@ -312,6 +312,12 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
 - **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
 
+### What a rule changes, said once
+A game's own rule is said where it changes what someone does or how they read a number, one mark a line (lane 7 part 17):
+- **Before:** "Ep 6 counts double" first in the row's fact, "Finale counts double" on the eve; on Home beside the game's name under a due move. **During:** "Double points tonight". **After:** "+8 points, double night".
+- **A captain:** the quiet "×2" inside the corner of their photo (`CaptainTag`), "×2" after the name where the face is 20 px; nobody chosen is a due move, "Pick a captain", asked in the lineup's panel with the starters as faces.
+- **Who's just above:** a bare name is the leader; "Riley in 2nd" from further down; "2nd" where two are level (`lib/game/next-up.ts`). Never build that line by hand.
+
 ### The auction (sealed bids)
 `draft.tsx` AuctionRoom, its sums in `lib/game/auction-sheet.ts` (lane 7 part 15). A row a bid in one connected panel: the face, the name, down, the
 price (`type-num`), up, each a 36px outlined square in a 44px target; what's left is the page's one `type-score` number, at the foot beside Lock in. A price

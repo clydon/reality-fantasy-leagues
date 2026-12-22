@@ -72,9 +72,10 @@ export function YourAnswers({ show, wg, gl, onNight }: { show: ShowData; wg: Gam
         const s = q.settle as Settle;
         nights.push({
           episode: eps[i],
-          id: q.id,
-          ask: q.ask,
-          mine: !!you,
+          // A trivia round's questions are one row, the season's trivia.
+          id: q.round ?? q.id,
+          ask: q.round || q.answer === "trivia" ? "Trivia" : q.ask,
+          mine: !!you && !(q.round && you.answer === null),
           right: off ? null : (you?.right ?? null),
           off,
           earned: you?.earned ?? 0,
@@ -295,8 +296,8 @@ function AnswerRowView({ r, bank, calls, ep, onNight }: { r: AnswerRow; bank: bo
       {Array.from({ length: Math.ceil(r.cells.length / 13) }, (_, li) => r.cells.slice(li * 13, li * 13 + 13)).map((line, li) => (
         <div key={li} className="mt-2 flex gap-[3px]">
           {line.map((c, i) => (
-            <span key={c.episode} data-mark={c.mark} role="img" aria-label={`${ep(c.episode)} · ${MARK_WORDS[c.mark]}${c.earned ? ` · ${signed(c.earned)}` : ""}`} className="flex flex-col items-center gap-0.5">
-              <MarkCell mark={c.mark} />
+            <span key={c.episode} data-mark={c.mark} role="img" aria-label={`${ep(c.episode)} · ${c.got ? `${c.got.right} of ${c.got.of} right` : MARK_WORDS[c.mark]}${c.earned ? ` · ${signed(c.earned)}` : ""}`} className="flex flex-col items-center gap-0.5">
+              <MarkCell mark={c.mark} got={c.got} />
               <span className={`h-3 text-badge leading-3 text-muted-foreground ${i === 0 || i === line.length - 1 ? "" : "invisible"}`}>{c.episode}</span>
             </span>
           ))}
@@ -328,7 +329,9 @@ function AnswerRowView({ r, bank, calls, ep, onNight }: { r: AnswerRow; bank: bo
 
 const MARK_WORDS: Record<Mark, string> = { right: "right", wrong: "wrong", none: "no answer", off: "it didn't happen", waiting: "still to settle" };
 
-function MarkCell({ mark }: { mark: Mark }) {
+/** `got`: several asked that night, some of them right: how many, never a cross over two of three. */
+function MarkCell({ mark, got }: { mark: Mark; got?: { right: number; of: number } }) {
+  if (got && got.right > 0) return <span className={`type-num grid size-5 place-items-center rounded-[3px] text-badge ${got.right === got.of ? "bg-good text-good-foreground" : "bg-good/25 text-foreground"}`}>{got.right}</span>;
   if (mark === "right")
     return (
       <span className="grid size-5 place-items-center rounded-[3px] bg-good text-good-foreground">

@@ -9,6 +9,7 @@
 // data, so a line on 0 never reads as the axis; a step may be labelled by any node (a Pick'em's two logos a game); `RaceSwatch` ties a
 // row elsewhere on the page to its line. The canonical race graph: the show side's season graph is to take it (src/new/show).
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { nextUp } from "@/lib/game/next-up";
 import { leadersOf, spreadLabels, type Race } from "@/lib/sports/race";
 import { Avatar } from "../ui/bars";
 import { useLookOrNull } from "../show/people-look";
@@ -64,12 +65,12 @@ export function raceSentence(race: Race, unit: string): string {
   }
   const place = 1 + ends.filter((e) => e.t > you.t).length;
   const level = ends.filter((e) => e !== you && e.t === you.t);
-  const above = ends.filter((e) => e.t > you.t).at(-1) ?? null;
+  const above = nextUp(ends.map((e) => ({ ...e, place: 1 + ends.filter((o) => o.t > e.t).length })), you.t, (e) => e.t, (e) => e.l.name);
   const below = ends.find((e) => e.t < you.t) ?? null;
   const ord = ["", "1st", "2nd", "3rd"][place] ?? `${place}th`;
   if (place === 1 && !level.length) return `${head} You lead with ${num(you.t)}${below ? `, ${num(you.t - below.t)} ahead of ${below.l.name}` : ""}.`;
   const tied = level.length ? `tied ${ord} with ${level.length === 1 ? level[0].l.name : `${level.length} others`} on ${num(you.t)}` : `${ord} with ${num(you.t)}`;
-  return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
+  return `${head} You're ${tied}${above ? `, ${num(above.by)} behind ${above.who}` : ""}.`;
 }
 
 export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint, money = false, finish = null, at = null, onAt }: {

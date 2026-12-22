@@ -41,8 +41,8 @@ test("head to head: the week's game, then where it left you and the record", () 
 
 test("a whole team: one of yours going home leads", () => {
   const game = { leagueId: "L", gameName: "Couch Cup", gameType: "", title: "You lost Ori", line: "", faces: [{ name: "Ori", fate: "out" }] };
-  const w = teamNightWords(part(field(row("Alex", at(2, 26), at(3, 27), true)), { game }), 6);
-  assert.deepEqual(w, { head: "Ori went home", body: "Down to tied 3rd · 3 points behind Riley" });
+  const w = teamNightWords(part([row("Jordan Ames", at(1, 30), at(1, 40)), row("Riley Cho", at(3, 25), at(2, 30)), row("Alex", at(2, 26), at(3, 27), true)], { game }), 6);
+  assert.deepEqual(w, { head: "Ori went home", body: "Down to 3rd · 3 points behind Riley in 2nd" });
 });
 
 test("Knockouts: you cut, or another cut", () => {

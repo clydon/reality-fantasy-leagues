@@ -1,4 +1,5 @@
 import type { GameView, TableRow } from "./game-view";
+import { nextUp } from "./next-up";
 
 // A survival pool in its own terms (round e3p, docs/design-round/e3p-spec.md): who lasts, not points. One source for every surface
 // (the header, standings, Final, Tonight's finished card, the reveal), so the place rule and the champion rule can't disagree
@@ -97,10 +98,12 @@ export function livesWords(me: PoolSeat, seats: PoolSeat[], rank: string, rankOf
   const tied = seats.filter((x) => x.playerId !== me.playerId && x.out == null && x.lives === me.lives && (!rankOf || rankOf(x.playerId) === rank));
   const place = placeWords(rank);
   const bold = tied.length && rank.startsWith("T") ? `${place.replace(/^Tied /, "Tied ")} with ${join(tied.map(whoWords))}` : place;
-  const above = seats.find((x) => x.out == null && (x.lives ?? 0) > (me.lives ?? 0));
+  // Whoever's just above on lives (next-up.ts), by the place their row says.
+  const lv = (x: { lives: number | null }) => x.lives ?? 0;
+  const placed = seats.map((x, i) => ({ ...x, place: Number((rankOf?.(x.playerId) ?? String(i + 1)).replace(/^T/, "")) || i + 1 }));
+  const above = nextUp(placed.filter((x) => x.out == null), lv(me), lv, whoWords);
   const below = seats.find((x) => x.playerId !== me.playerId && x.out == null && (x.lives ?? 0) < (me.lives ?? 0));
-  const gap = (d: number, word: string, who: PoolSeat) => `${plural(d, "life", "lives")} ${word} ${whoWords(who)}`;
-  const rest = above ? gap((above.lives ?? 0) - (me.lives ?? 0), "behind", above) : below ? gap((me.lives ?? 0) - (below.lives ?? 0), "ahead of", below) : "";
+  const rest = above ? `${plural(above.by, "life", "lives")} behind ${above.who}` : below ? `${plural(lv(me) - lv(below), "life", "lives")} ahead of ${whoWords(below)}` : "";
   return { bold, rest };
 }
 

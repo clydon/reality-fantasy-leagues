@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -33,6 +33,7 @@ import { usePeopleLook } from "./people-look";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
+import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
 
@@ -337,6 +338,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         n={n}
         episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
         league={show.header?.sportsLeague ?? null}
+        cards={cardsOf(show, play)}
         r={r}
         error={error}
         replay={replay}
@@ -461,6 +463,7 @@ function Beats({
   podiums = [],
   episodeName = null,
   league = null,
+  cards = null,
   end,
   onClose,
   onLeftEarly,
@@ -487,6 +490,8 @@ function Beats({
   episodeName?: string | null;
   /** A sport's league ("basketball/nba"), for its slides' words (a categories strip's names). */
   league?: string | null;
+  /** The games here won on a bingo card: their slide is your card (bingo.tsx CardReveal), read as the reveal opens so it's there at its slide. */
+  cards?: { seasonId: string; couchId: string | null; leagues: Set<string> } | null;
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -500,6 +505,7 @@ function Beats({
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size);
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const beats: { key: string; node: ReactNode; action?: ReactNode }[] = r
     ? [
@@ -523,7 +529,7 @@ function Beats({
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
-                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} /> };
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
@@ -713,6 +719,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           endings={endingsOf(play, Math.max(...reveals.map((x) => x.episode)))}
           podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
+          cards={cardsOf(show, play)}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}
           onClose={onClose}
@@ -774,6 +781,10 @@ export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; on
 }
 
 // ---------- the beats ----------
+
+/** The season's games won on a bingo card, for their slides. */
+const cardsOf = (show: ShowData, play: GameView[]) =>
+  show.header ? { seasonId: show.header.seasonId, couchId: show.solo ? null : (show.couch?.id ?? null), leagues: new Set(play.filter((g) => g.page.main === "card").map((g) => g.leagueId)) } : null;
 
 function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
@@ -1393,7 +1404,8 @@ function standingNote(r: SeasonReveal): string | null {
   if (tied.length) return `You're tied ${ordinal(me.after.place)} with ${tied.map((x) => x.name).join(" and ")}.`;
   const gap = (a: number, b: number) => Math.round(Math.abs(a - b) * 10) / 10;
   if (i === 0) return rows[1] ? `You're 1st, ${gap(me.after.total, rows[1].after.total)} ahead of ${rows[1].name}.` : "You're 1st.";
-  return `You're ${ordinal(me.after.place)}, ${gap(rows[i - 1].after.total, me.after.total)} behind ${rows[i - 1].name}.`;
+  const above = rows.filter((x) => x.after.place === rows[i - 1].after.place);
+  return `You're ${ordinal(me.after.place)}, ${gap(above[0].after.total, me.after.total)} behind ${whoAt(above.map((x) => x.name), above[0].after.place)}.`;
 }
 
 /** How a game that ended tonight ended for you, as its Final line says it: "You won", "Conor won · you 2nd of 3". */

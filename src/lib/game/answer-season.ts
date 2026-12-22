@@ -33,6 +33,8 @@ export interface AnswerCell {
   episode: number;
   mark: Mark;
   earned: number;
+  /** Several asked that night (a trivia round): how many you got, of how many. */
+  got?: { right: number; of: number };
 }
 export interface AnswerRow {
   id: string;
@@ -127,7 +129,8 @@ export function answerSeasonOf(nights: NightAnswer[], { from, through, unit = "p
     const points = xs.reduce((s, x) => s + (x.mine ? x.earned : 0), 0);
     const cells = eps.map((n) => {
       const on = xs.filter((x) => x.episode === n);
-      return { episode: n, mark: markOf(on), earned: on.reduce((s, x) => s + (x.mine ? x.earned : 0), 0) };
+      const said = on.filter((x) => x.mine && !x.off && x.right !== null);
+      return { episode: n, mark: markOf(on), ...(said.length > 1 ? { got: { right: said.filter((x) => x.right).length, of: said.length } } : {}), earned: on.reduce((s, x) => s + (x.mine ? x.earned : 0), 0) };
     });
     const by = new Map<string, { id: string; name: string; you: boolean; right: number; of: number }>();
     for (const x of xs)

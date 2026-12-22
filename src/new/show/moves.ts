@@ -52,6 +52,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   const key = `${m.kind}-${m.leagueId}`;
   // Playing at your own pace (docs/PLAN-own-pace-games.md): the episode aired and you haven't watched it, so it's still yours, and
   // the card says why.
+  if (m.captain) return { key, title: m.text, line: `${m.late ? "before you start watching" : when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Pick one", tab: "lineup", leagueId: m.leagueId };
   if (m.late && (m.kind === "lineup" || m.kind === "pick")) {
     const why = `${m.episode != null ? epAt(m.episode) : `${episodeWord} ${m.episode}`} aired · you haven't watched it · ${m.kind === "lineup" ? "set your lineup" : "pick"} first${which}`;
     return m.kind === "lineup"
@@ -223,7 +224,7 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
 /** The dock's one line: "1 open slot · no pick · 2 calls". */
 export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
-    if (m.kind === "lineup") return plural(slotsOf(m), "open slot");
+    if (m.kind === "lineup") return m.captain ? "no captain" : plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";

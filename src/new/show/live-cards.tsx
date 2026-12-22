@@ -499,7 +499,10 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false,
             {c.both.map((f) => (
               <button key={f.name} type="button" data-both-face={f.name} aria-expanded={open === `b:${f.name}`} onClick={() => toggle(`b:${f.name}`)} className="nd-press flex h-11 items-center gap-1.5">
                 <CastFace name={f.name} sc={sc} size={20} />
-                <span className="text-detail font-semibold">{firstOf(sc, f.name)}</span>
+                <span className="text-detail font-semibold">
+                  {firstOf(sc, f.name)}
+                  {f.captain && <span data-wa-captain className="font-normal text-muted-foreground"> ×{f.captain}</span>}
+                </span>
                 <span className={`type-num text-detail ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
               </button>
             ))}

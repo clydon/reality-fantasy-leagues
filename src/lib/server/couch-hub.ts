@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { andList, cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -79,6 +79,8 @@ export interface PlayingGame {
    *  leads, and nobody has won yet (lane 7 part 13: the bell waits for the last of you, and Home named a winner). */
   waiting?: boolean;
   showId?: string;
+  /** The episode to come when its points count more ("Ep 6 counts double"), for a line that says the move that's due (lane 7 part 17). */
+  counts?: string;
 }
 
 export interface FeedItem {
@@ -152,7 +154,7 @@ export interface HubVia {
   where?: Map<string, string>;
 }
 
-type GameGlance = Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId" | "together" | "waiting">;
+type GameGlance = Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId" | "together" | "waiting" | "counts">;
 
 /** A game's words at a glance for the one reading (the Games sheet's row), from its standing at their mark: the composer's lead over its
  *  seats, its lifecycle, and the card's chip and fact (modules.ts cardWords, as Tonight's card says them). */
@@ -233,7 +235,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
   const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place && !me.side) } : null;
-  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null, g.counts ?? null);
   // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
   const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : g.line ? lineWords(g.line) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
@@ -253,6 +255,8 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
     ...(gone ? { out: true } : {}),
     line: waitLine ?? lw.line,
     showId: g.showId,
+    // The episode to come counts more, on its own for a row whose line is the move that's due.
+    ...((x) => (x && !over && !gone ? { counts: `${life === "final" ? "Finale" : `Ep ${g.counts!.episode}`} ${countsWords(x)}` } : {}))((life === "final" ? lead.finaleTimes : null) ?? g.counts?.times ?? null),
     ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}),
     ...(over && (g.coop || teams) ? { together: g.coop ? ("couch" as const) : ("team" as const) } : {}),
     ...(waits ? { waiting: true } : {}),

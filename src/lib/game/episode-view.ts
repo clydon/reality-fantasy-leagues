@@ -10,6 +10,7 @@ import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
 import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
+import { nextUp } from "./next-up";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, weekFor } from "../sports/categories-view";
@@ -1193,11 +1194,11 @@ export function teamNightWords(
     const atT = placeWords(yours.after.place, tiedT).toLowerCase();
     const moved = yours.after.place < yours.before.place ? `up to ${atT}` : yours.after.place > yours.before.place ? `down to ${atT}` : `still ${atT}`;
     const d = Math.round((yours.after.total - yours.before.total) * 10) / 10;
-    const up = t.teams.filter((x) => x.after.total > yours.after.total).sort((a, b) => a.after.total - b.after.total)[0];
+    const up = nextUp(t.teams.map((x) => ({ place: x.after.place, total: x.after.total, name: x.name })), yours.after.total, (x) => x.total, (x) => x.name);
     const down = t.teams.filter((x) => x !== yours && x.after.total <= yours.after.total).sort((a, b) => b.after.total - a.after.total)[0];
-    const gapT = up ? `${amountOf(Math.round((up.after.total - yours.after.total) * 10) / 10)} behind ${up.name}` : down && down.after.total < yours.after.total ? `${amountOf(Math.round((yours.after.total - down.after.total) * 10) / 10)} ahead of ${down.name}` : "";
+    const gapT = up ? `${amountOf(Math.round(up.by * 10) / 10)} behind ${up.who}` : down && down.after.total < yours.after.total ? `${amountOf(Math.round((yours.after.total - down.after.total) * 10) / 10)} ahead of ${down.name}` : "";
     const goneT = extra.gone?.length ? `${andNames(extra.gone)} went home` : null;
-    return { head: goneT ?? `your team's ${moved}`, body: [goneT ? `Your team's ${moved}` : d ? `${d < 0 ? "−" : "+"}${amountOf(Math.abs(d))}` : "No points", gapT].filter(Boolean).join(" · ") };
+    return { head: goneT ?? `your team's ${moved}`, body: [goneT ? `Your team's ${moved}` : d ? `${d < 0 ? "−" : "+"}${amountOf(Math.abs(d))}${yours.mean ? " on average" : ""}` : "No points", gapT].filter(Boolean).join(" · ") };
   }
   // The game's own lead where it counts something else (a race's finish, episodes won, worth); points otherwise.
   const own = extra.lead && ["race", "weeks-won", "worth"].includes(extra.lead.module) ? extra.lead : null;
@@ -1232,10 +1233,10 @@ export function teamNightWords(
   // Worth (a market): the team's worth and the gap in dollars, the night's change when you lead.
   if (own?.module === "worth") {
     const mine = seats.find((x) => x.you)!.value;
-    const up = seats.filter((x) => x.value > mine).sort((a, b) => a.value - b.value)[0];
+    const up = nextUp(seats, mine, (x) => x.value, (x) => x.name.split(" ")[0]);
     const down = seats.filter((x) => !x.you && x.value <= mine).sort((a, b) => b.value - a.value)[0];
     const $ = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
-    const tail = up ? `${$(up.value - mine)} behind ${up.name.split(" ")[0]}` : down ? `${$(mine - down.value)} ahead of ${down.name.split(" ")[0]}` : "";
+    const tail = up ? `${$(up.by)} behind ${up.who}` : down ? `${$(mine - down.value)} ahead of ${down.name.split(" ")[0]}` : "";
     return { head, body: [`Team worth ${$(mine)}`, tail].filter(Boolean).join(" · ") };
   }
   const first = head === change ? points : cap(change);

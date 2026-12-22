@@ -234,7 +234,7 @@ export function bellNight(part: RevealPart, view: LeagueState, me: string, n: nu
  * in. `stand`: Home's own standing line ("2nd · 4.5 points behind Jordan"). `body` says the finale's next; the bell keeps that for the
  * top one of a reveal's rows, and the rest say `rest` (part 14's check: it was on 22 rows of 24).
  */
-export function eveWords(game: string, night: Pick<BellNight, "head" | "first" | "last"> | null, stand: string): { title: string; body: string; rest: string } {
+export function eveWords(game: string, night: Pick<BellNight, "head" | "first" | "last"> | null, stand: string, counts: string | null = null): { title: string; body: string; rest: string } {
   const title = night ? `${game}: ${night.head}` : `Finale next in ${game}`;
   const final = /^Final · (.+) next$/.exec(stand);
   if (final) {
@@ -253,5 +253,10 @@ export function eveWords(game: string, night: Pick<BellNight, "head" | "first" |
   if (night?.last) s = told ? night.last : `${place} · ${night.last}`;
   else if (night?.first) s = `${night.first} · ${place}`;
   else if (told) s = s.replace(/^(?:tied )?\d+(?:st|nd|rd|th)(?: with [^·]+)? · /, "");
+  // The finale's points count more ("Finale counts double"): said on every row it's true of, in place of "Finale next".
+  if (counts) {
+    const line = `${cap(s.replace(/ points? (?=behind|ahead)/, " "))} · ${lower(counts)}`;
+    return { title, body: line, rest: line };
+  }
   return { title, body: night ? `Finale next · ${s}` : cap(s), rest: cap(s) };
 }

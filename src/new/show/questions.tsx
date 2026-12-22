@@ -327,7 +327,7 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "order") return v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" › ");
   if (q.each) return "Settled for each one";
   if (q.answer === "group") return (v.groups ?? []).map((id) => cast.get(id)?.name ?? "A group").join(", ");
-  const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : first(cast.get(id)?.name ?? "Someone")));
+  const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : cast.has(id) ? first(cast.get(id)!.name) : q.answer === "choice" || q.answer === "number" ? id : "Someone"));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
   if (q.answer === "person") {
     if (how(q) === "results:out") return `${list} went home${ep === null ? " first" : ""}`;
@@ -405,6 +405,7 @@ function worth(q: QuestionView): string {
     return `${pts(q.points)} if you're right and the bot isn't${q.status === "open" ? ". The bot answers too: its call shows when it locks." : ""}`;
   }
   if (q.answer === "chips") return `${pts(q.points)} for each chip on someone right`;
+  if (q.answer === "trivia") return `${pts(q.points)} for each one right`;
   if (q.answer === "order") return `${pts(q.points)} for each one in the right place`;
   if (q.answer === "confidence") return "Your surest scores the most";
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
@@ -1807,7 +1808,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
     return (
       <div data-sheet-door="answers">
         <b className="block text-detail text-muted-foreground">Your answers for {ep}</b>
-        {tonight.some(open) ? move(`Answer ${tonight.filter(open).length} ${tonight.filter(open).length === 1 ? "question" : "questions"}`) : <p className="type-small mt-1 text-muted-foreground">No answers from you</p>}
+        {tonight.some(open) ? move(tonight.filter(open).every((q) => q.answer === "trivia") ? "Play the trivia" : `Answer ${tonight.filter(open).length} ${tonight.filter(open).length === 1 ? "question" : "questions"}`) : <p className="type-small mt-1 text-muted-foreground">No answers from you</p>}
       </div>
     );
   return (

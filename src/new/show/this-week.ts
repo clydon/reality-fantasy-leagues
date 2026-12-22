@@ -4,6 +4,7 @@ import { ordinal } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { raceStep } from "@/lib/sports/race";
 import { recordWords as recordInWords } from "@/lib/game/glance";
+import { whoAt } from "@/lib/game/next-up";
 import { playoffRun, runWords } from "@/lib/game/playoff-runs";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
@@ -330,7 +331,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = "Lineups locked · results when they're in";
       tone = "locked";
     } else if (g.lineup && !g.lineup.set) {
-      state = g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
+      state = g.lineup.captainless ? "Nobody is your captain" : g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
       tone = due ? "due" : "plain";
     } else if (g.lineup?.set && g.lineup.games && g.lineup.starters.some((id) => g.lineup!.games![id]?.bye)) {
       // Round e3n: a starter whose team has no game this week isn't set: said by name.
@@ -418,7 +419,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     state:
       g.from === null || (g.through < g.from && !(g.early != null && g.early >= g.from))
         ? `${g.players} playing · nothing counted yet`
-        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${first(above!.name)}` : me.place === 1 && !me.rank.startsWith("T") ? (below ? ` · ${gapWords(count(me) - count(below))} ahead of ${first(below.name)}` : " · in front") : ""}`,
+        : g.twists?.outAfter != null ? `${place} of ${g.players} · ${total} · out` : `${place} of ${g.players} · ${total}${g.early != null ? " so far" : ""}${gap && gap > 0 ? ` · ${gapWords(gap)} behind ${whoAt(g.table.filter((r) => r.place === above!.place).map((r) => first(r.name)), above!.place)}` : me.place === 1 && !me.rank.startsWith("T") ? (below ? ` · ${gapWords(count(me) - count(below))} ahead of ${first(below.name)}` : " · in front") : ""}`,
     ...(shutWords ? { note: shutWords } : {}),
     tone: g.over ? "over" : due ? "due" : behind ? "behind" : "plain",
     score: null,

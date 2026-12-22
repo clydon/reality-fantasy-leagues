@@ -746,6 +746,8 @@ declare const StateLogic: {
     timesFor(state: LeagueState, number: number): number;
     /** The captain who counts for a player in an episode (named for it, else carried from the last they named), or null. */
     captainFor(state: LeagueState, epId: string, playerId: string): string | null;
+    /** Whether a seat's lineup has nobody as captain while it could: a move of its own. */
+    captainNeeded(state: LeagueState, epId: string, playerId: string): boolean;
     validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[]): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
     /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */

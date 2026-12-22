@@ -97,6 +97,15 @@ export function CastFace({ name, sc, size = 40, mark }: { name: string; sc: Scor
   );
 }
 
+/** A captain's times at the corner of their face, in a span that's `relative`: the game page's quiet tag, never a white block. */
+export function CaptainTag({ times }: { times: number }) {
+  return (
+    <b data-wa-captain className="type-num absolute right-0 top-0 rounded-bl-[3px] bg-[#0b0e15]/85 px-[3px] text-badge leading-[13px] text-foreground">
+      ×{times}
+    </b>
+  );
+}
+
 export function GroupChip({ name, sc }: { name: string; sc: ScoreIt }) {
   const color = sc.groups.find((g) => g.name === name)?.color ?? "var(--secondary)";
   return (

@@ -450,7 +450,7 @@ export async function notifyReveal(userId: string, leagueIds: string[], seen: nu
 
 /** The night before a game's finale as one row (bell-night.ts eveWords): the night's news, then the finale next and where you stand. */
 function onEve(finale: Row, night: Row | null, game: string): Row {
-  const w = eveWords(game, night && { head: night.head ?? "", first: night.first, last: night.last }, finale.message.body);
+  const w = eveWords(game, night && { head: night.head ?? "", first: night.first, last: night.last }, finale.message.body, finale.counts ?? null);
   return { ...finale, weight: night?.weight ?? 2, ...(night?.same ? { same: night.same, alt: night.alt } : {}), rest: w.rest, message: { ...finale.message, title: w.title, body: w.body } };
 }
 
@@ -494,6 +494,8 @@ interface Row {
   last?: string;
   /** The finale's eve: its game's name, and its body once a row above has said the finale's next. */
   game?: string;
+  /** Its finale's points count more ("Finale counts double"). */
+  counts?: string | null;
   rest?: string;
   message: Omit<PushMessage, "url"> & { url?: string };
 }
@@ -620,6 +622,7 @@ async function finaleRow(userId: string, leagueId: string, seen: number): Promis
     type: "episodeResults",
     weight: 2,
     game: r.name,
+    counts: w.glance.counts ?? null,
     message: { title: n.title, body: n.body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `finale-${leagueId}`, key: `finale:${leagueId}`, seasonId: ls.seasonId },
   };
 }

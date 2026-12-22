@@ -759,6 +759,17 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 67, 2026-12-22: lane 7, part 17, who's just above by their place, a captain, double points, bingo and a game's trivia** (BACKLOG 622; decisions.md "Lane 7, part 17";
+  Intent l7-p17-marks-intent.md (intent:wireframe), PFD l7-p17-marks-pfd.md (solve), Impeccable shape l7-p17-marks-shape.md; the check l7-p17-critique.md 28/40, l7-p17-pfd-eval.md 71,
+  l7-p17-cold-read.md, and one batch; story https://claude.ai/artifact/NqRLjNWezzeDNRqsjMgtC9; the grid version 26). 94 open cells to 50, all sport. New: src/lib/game/next-up.ts (who's just above, one rule for every
+  line: tests/next-up.test.js); "Pick a captain" as a due move (action-items.js `captain`, LineupMove.captainless and captainWas, league-page.tsx CaptainAsk, strip, moves.ts); the next episode
+  that counts more (GameStanding.counts, modules.ts countsWords and cardWords' `next`); bingo.tsx CardReveal; a graded trivia round as its questions (answers.ts roundQuestions, SheetMove.trivia
+  and round). Fixed at the source: live-games.ts graded games of questions without the server's facts (serverFacts); the bench on a doubled night (team-episode-breakdown.ts); a pool on lives named
+  the leader, not the nearest. CARDS_FORMAT 29.
+  Tools: scripts/dev-test/check-captain.js (new: a captain picked on the page, Undo, and Home; all pass), game-types-world.js `--trivia` (W24 Quiz Night, its key written from the season's results) and `--captainless`; .ui-atlas/scratch/final17.sh shoots every frame of this part (one world after
+  another, about 50 min; never two at once: stopping a background shoot leaves its shell running, and `only`'s mark (settings.ztOnly) in the database till `game-types-world.js only --w=all`).
+  Passing: tsc; eslint as HEAD; the unit files 3,730 of 3,732 (2 skipped). No long checks (no scoring, rulebook or ranking read changed), no migration.
+  **Next: the sports auction** (part 18: BACKLOG 622, its first line: the engine's fill, then the sheet).
   **Session 66, 2026-12-22: lane 7, part 16, a game's card on the Games tab for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 16"; Intent
   l7-p16-card-intent.md (intent:wireframe), PFD l7-p16-card-pfd.md (solve), Impeccable shape l7-p16-card-shape.md; the check l7-p16-critique.md 27/40, l7-p16-pfd-eval.md 67,
   l7-p16-cold-read.md, and one batch; story https://claude.ai/artifact/SkoeXEWNQn7Zqos12josWD; the grid version 25). **The fourteen tiles' list of open cells is empty** (59 to 0);

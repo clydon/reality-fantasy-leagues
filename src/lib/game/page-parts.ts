@@ -160,6 +160,9 @@ export function pageNeed(wg: GameView, gl: Pick<GlanceM, "field" | "design">): {
     raceTo: wg.page.facts.raceTo,
     coop: wg.coop ? { lives: wg.coop.lives, saves: wg.page.facts.saves ?? "one" } : null,
     calls,
+    // A bingo card holds eight lines at most, so the last one moves nobody further.
+    // A game of trivia alone: the last round's questions, a point each.
+    swing: wg.page.main === "card" ? 8 * (wg.linePoints || 1) : wg.sheet?.round && wg.page.get === "none" && wg.page.questions.every((q) => q.control === "trivia") ? wg.sheet.round * (wg.page.questions[0].points ?? 1) : null,
     picks: wg.pick?.second ? 2 : 1,
     ahead: true,
   });

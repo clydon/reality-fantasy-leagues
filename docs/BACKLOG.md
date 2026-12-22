@@ -184,9 +184,21 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0; the cells outside the list, 94 to 50 after part 17). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 17 done (session 67): who's just above by their place, a captain, double points, bingo and trivia** (decisions.md "Lane 7, part 17"; 94 open cells to 50, all
+  sport: categories 22, a bracket 13, a slate 9, squares 6, lane 6's). Left from it:
+  - **The sports auction (part 18).** Its engine first: AuctionLogic.outcome's fill draws the places nobody bid for at random, so a team of 15 can end with no quarterback; it should fill the
+    lineup's slots first, best first. Then the sheet. The room already draws DraftList (search, positions, best first by the season's numbers); Sleeper projects a week, not a season, so a
+    price to start from has no source yet: say nothing, or work it from last season's points at the game's table. [M engine + L screens]
+  - **A bingo game's end says two things:** Home and the Games row wait for the last of you ("You lead · Sam still has to watch"), the game page, the Games tab's card and the reveal say "You
+    won". GameView.waitingOn does this for a game at its own pace; bingo needs it from the couch's marks, as couch-hub.ts stillWatching reads them. [S to M · every end view]
+  - A captain nobody picks stays nobody: a default (the best starter) would be a scoring change, the user's word first.
+  - The top scorer's twist on the next episode isn't said on Home or the Games row (it's sealed till the lock; the page says who chooses). [XS]
+  - A trivia round's "+1" beside "Trivia on Ep 5" can read as a point won; Ep 6's round and "Ep 5: +1 point" sit on one card. [XS]
+  - The bell's long rows about bingo lines, one a person a night, bury the rest: group them by episode. [S]
+  - Not shot: 200% text, 320 px, nine people or more, a game at its own pace with a captain to pick, six or more starters to pick a captain from, a sport's lineup with a captain.
 - **Part 16 done (session 66): the Games tab's card, closed and opened as one list** (decisions.md "Lane 7, part 16"; 59 open to 0, 58 by a frame and 1 marked as not
   applying). **The list of the fourteen tiles is empty.** It never listed what no tile has on by default, so 94 cells of the whole grid are still open: a captain (13) and
   double points (13), which any lineup game on a show can turn on, on every view but the page and the Games tab's card; bingo (12: it lives in the watch along) and trivia

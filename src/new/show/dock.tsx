@@ -289,7 +289,7 @@ function MovesBody({
   const open = (t: SheetTab): boolean => {
     const g = game(t.leagueId);
     if (g && pickup(g.leagueId)) return true;
-    if (t.kind === "lineup") return !!g && lineupOpen(g) && (lineups[g.leagueId]?.length ?? 0) < g.lineup!.need;
+    if (t.kind === "lineup") return !!g && lineupOpen(g) && ((lineups[g.leagueId]?.length ?? 0) < g.lineup!.need || (!!g.lineup!.captainless && !captains[g.leagueId]));
     if (t.kind === "pool") return !!g && pickOpen(g) && (picks[g.leagueId]?.length ?? 0) < (g.pick?.each ?? 1);
     return false;
   };
@@ -1416,7 +1416,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
     <div data-captain-row className="mt-3.5 border-t border-border pt-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="type-label text-muted-foreground">Captain ×{times}</p>
-        <small className="text-detail text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
+        <small className="text-detail text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? `Pick who scores ${times === 2 ? "double" : `×${times}`}` : "Start someone first"}</small>
       </div>
       {captain && <p className="mt-1 text-detail text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
       <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Captain">
@@ -1431,11 +1431,11 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
               aria-checked={on}
               data-captain={id}
               onClick={() => onCaptain(on ? null : id)}
-              className={`nd-press flex min-h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-left ${on ? "bg-foreground text-background" : "bg-background text-foreground outline-1 -outline-offset-1 outline-border"}`}
+              className={`nd-press flex min-h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-left ${on ? "chosen text-foreground" : "bg-background text-foreground outline-1 -outline-offset-1 outline-border"}`}
             >
               {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
               <b className="type-caption text-row">{first(c?.name ?? "")}</b>
-              <small className={`text-[12px] ${on ? "text-background/70" : "text-muted-foreground"}`}>{c?.points ?? 0} {c?.points === 1 ? "point" : "points"}</small>
+              <small className="text-[12px] text-muted-foreground">{c?.points ?? 0} {c?.points === 1 ? "point" : "points"}</small>
             </button>
           );
         })}

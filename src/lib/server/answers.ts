@@ -88,10 +88,18 @@ export interface QuestionFace {
   number?: string | null;
 }
 
+/** The castaways a trivia question's options name, by option; null unless every one is (a number, a place). */
+function peopleNamed(options: string[], cast: { id: string; name: string }[]): Map<string, string> | null {
+  const by = new Map(options.map((o) => [o, cast.find((c) => c.name === o)?.id ?? null]));
+  return options.length && [...by.values()].every((id) => !!id) ? (by as Map<string, string>) : null;
+}
+
 /** A13: one question of a trivia round (its key's, the bot's trivia research), as the round shows it: the right answer, why and its
  *  page only once it's graded as far as you've seen. */
 export interface TriviaRoundItem {
   id: string;
+  /** Its options' photos, where they're all people on the show. */
+  photos?: Record<string, string | null>;
   /** The episode it's about (the one before the round's, or earlier). */
   episode: number;
   kind: "cast" | "number" | "text";
@@ -118,6 +126,8 @@ export interface QuestionPerson {
 
 export interface QuestionView {
   id: string;
+  /** A question of a trivia round that's been graded: the round it's of (lane 7 part 17). */
+  round?: string;
   ask: string;
   answer: Question["answer"];
   /** What settles it (the results' who went home or won, a moment): the screen's words for what was right. */
@@ -652,6 +662,37 @@ const hostNotOut = (hours: number | null) =>
 /** Step A14 part 6: why the host can't answer their own card (a card whose host sits it out). */
 const HOST_SITS_OUT = "You chose this episode's card, so you sit it out.";
 
+/**
+ * A trivia round that's been graded, a question of its own each (lane 7 part 17): what it asked, everyone's answer to it, right or not and
+ * what it paid, so every view that tells a night says them as it says any sheet's ("2 of 3 right", who else had it). As one question it read
+ * "Trivia about the episode before · 1 of 1 right" of three. `round`: the question they're the round of, for the season's one row.
+ */
+export function roundQuestions(q: QuestionView, v: Extract<Verdict, { state: "known" }>, cast: { id: string; name: string }[] = []): QuestionView[] {
+  const said = (answer: unknown, id: string) => ((answer && typeof answer === "object" ? (answer as Record<string, unknown>)[id] : null) ?? null) as string | null;
+  const known = (q.trivia ?? []).filter((t) => t.answer !== null);
+  if (!known.length) return [q];
+  return known.map((t) => {
+    // About people: their ids, so each is drawn with a face as any question's are.
+    const who = peopleNamed(t.options, cast);
+    const as = (o: string | null) => (o !== null && who ? (who.get(o) ?? o) : o);
+    return {
+      ...q,
+      id: `${q.id}:${t.id}`,
+      round: q.id,
+      ask: t.question,
+      ...(who ? { answer: "person" as const, pick: 1, options: null } : { answer: "choice" as const, options: t.options }),
+      trivia: null,
+      mine: as(said(q.mine, t.id)),
+      verdict: { ...v, right: [as(t.answer)!], each: undefined } as Verdict,
+      people: q.people.map((p) => {
+        const a = said(p.answer, t.id);
+        const right = a === null ? null : a === t.answer;
+        return { ...p, answer: as(a), right, earned: right ? q.points : 0 };
+      }),
+    };
+  });
+}
+
 /** The game's bank (step C6: score.bank), or null: beside one, every stake is drawn from it (Spec.drawsOnBank). */
 const bankOf = (state: LeagueState) => Spec.bankOf(StateLogic.gameOf(state));
 
@@ -784,7 +825,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       const played = await playedOf(r, r.userId, ep, key.map((t) => t.id));
       round = key.map((t) => {
         const right = v?.state === "known" && v.each?.[t.id]?.state === "known";
-        return { id: t.id, episode: t.episode, kind: t.kind, question: t.question, options: t.options, played: played.has(t.id), answer: right ? t.answer : null, why: right ? t.why : null, source: right ? t.source : null };
+        return { id: t.id, episode: t.episode, kind: t.kind, question: t.question, options: t.options, ...((who) => (who ? { photos: Object.fromEntries([...who].map(([o, id]) => [o, publicMediaSrc(view.castaways.find((c) => c.id === id)?.photoUrl) ?? null])) } : {}))(peopleNamed(t.options, view.castaways)), played: played.has(t.id), answer: right ? t.answer : null, why: right ? t.why : null, source: right ? t.source : null };
       });
     }
     const triviaOff = round && !round.length ? (v?.state === "off" ? v.why : "No trivia questions for this round yet") : null;
@@ -794,7 +835,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     const line = card0 && StateLogic.HostLogic.sitsOut(h.state, ep, h.playerId) ? { ...card0, sitOut: true as const } : card0;
     const view1: QuestionView = {
       id: q.id,
-      ask: line?.label ? `${q.ask}: ${line.label}` : q.ask,
+      // A trivia round by the episode it's about ("Trivia on Ep 5"), never "the episode before".
+      ask: line?.label ? `${q.ask}: ${line.label}` : Spec.isTrivia(q) && ep > 1 ? `Trivia on Ep ${ep - 1}` : q.ask,
       answer: q.answer,
       settle: q.settle,
       points: q.points,
@@ -914,11 +956,11 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       const call = Spec.isBeat(q) ? Spec.botCall(q, ep, facts) : undefined;
       if (view1.bot && call !== undefined) view1.bot = { called: true, answer: call, right: Spec.botRight(q, v as Verdict, call, list, facts) };
     }
-    out.push(view1);
+    out.push(...(view1.trivia && v?.state === "known" ? roundQuestions(view1, v, view.castaways) : [view1]));
   }
   // A game that names nobody (a Pick'em, an over/under: Spec.needsPeople) sends no one and no groups: its answers are sides, numbers
   // and choices, named from its games. An NFL Pick'em's were the league's 2,673 players and 32 teams (docs/PLAN-settle-once.md step 1).
-  const people = Spec.needsPeople(StateLogic.gameOf(view));
+  const people = Spec.needsPeople(StateLogic.gameOf(view)) || qs.some(Spec.isTrivia);
   const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: publicMediaSrc(c.photoUrl) })) : [];
   // Only the groups your copy has anyone on (where they started, or a swap you've seen): a tribe a later swap or the merge made is
   // in the league's list from the moment it's recorded, and its name would say it happened.
@@ -1334,6 +1376,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     points: open.length === 1 ? open[0].points : null,
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
+    ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
@@ -1611,6 +1654,7 @@ export function sheetMoveText(m: SheetMove): string {
   }
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
+  if (m.trivia && !m.answered) return "Play the trivia";
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
   if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
   return m.answered ? `Answer ${m.of - m.answered} more (${m.answered} of ${m.of} answered)` : `Answer ${m.of} ${m.of === 1 ? "question" : "questions"}`;

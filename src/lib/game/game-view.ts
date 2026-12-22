@@ -170,6 +170,10 @@ export interface LineupMove {
   /** Your team: still in first, then who's out. */
   roster: string[];
   set: boolean;
+  /** Everyone's in and nobody is the captain (none picked, or the one they had went home): not set until one is. */
+  captainless?: boolean;
+  /** With `captainless`: who was, and whether they've gone home (else they're on your bench). */
+  captainWas?: { id: string; out: boolean } | null;
   /** Not chosen for this episode, and the last lineup you set stands in (false when there's none to: a first week). */
   carried: boolean;
   /** BACKLOG 469 (h): filled from your draft (bot-logic.js draftFill), and you haven't changed it. */
@@ -266,6 +270,10 @@ export interface BingoMove {
 /** A game's sheet of questions to answer now (step A4 part 2 of docs/PLAN-start-a-game-gpt.md; answers.ts sheetOf): a game of
  *  questions' this week (and its own), or a draft's finale predictions. */
 export interface SheetMove {
+  /** It asks one thing, a trivia round: played, not answered (lane 7 part 17). */
+  trivia?: boolean;
+  /** How many that round asks. */
+  round?: number;
   /** The episode this week's questions are for, or null (only the game's own). */
   episode: number | null;
   /** Questions you can answer now, and how many of them you have. */
@@ -1377,6 +1385,13 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
   };
 }
 
+/** The last captain a seat named before or for an episode, when they can't be it now (gone home, or on the bench); null with none named. */
+function captainBefore(view: LeagueState, n: number, me: string): { id: string; out: boolean } | null {
+  const named = [...view.episodes].filter((e) => e.number <= n && e.captains?.[me]).sort((a, b) => b.number - a.number)[0]?.captains?.[me];
+  const c = named ? StateLogic.getCastaway(view, named) : null;
+  return c && c.ownerIds.includes(me) ? { id: c.id, out: c.status === "eliminated" } : null;
+}
+
 function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueState): LineupMove | null {
   const ep = StateLogic.currentEpisode(view);
   if (!ep) return null;
@@ -1407,7 +1422,7 @@ function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueSta
     need,
     starters,
     roster: teamOrder(mine).map((c) => c.id),
-    set: starters.length >= need,
+    ...((none) => ({ set: starters.length >= need && !none, ...(none ? { captainless: true, captainWas: captainBefore(view, ep.number, me) } : {}) }))(!locked && starters.length >= need && AR.captainNeeded(view, ep.id, me)),
     // Only when something stands in: a first week (or a lineup whose every starter has gone) carries nothing in.
     carried: AR.lineupIsCarried(view, ep.id, me) && starters.length > 0,
     fromDraft: !!ep.draftFilled?.[me],
