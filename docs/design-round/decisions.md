@@ -5809,10 +5809,13 @@ world's numbers).
 - **A team's game is read through your mark, so only the game itself can hide it**; a week of picks still counts each hidden game.
 - **Expected to start** is each place's first on the depth chart who isn't out. Hockey's power play and baseball's pitchers aren't read.
 - **What waits on you comes before what's on**, on the league's Games tab: a matchup as a longer game does.
-- **Proposed, not built: a player who never played voids the question** ("or fewer" wins today, his 0 counted). A sportsbook voids it. Being
+- **Decided by the main session (2026-12-22; the user can overturn it), built in part 63: a player who never played voids the question** for everyone,
+  no points either way, its card saying why ("Called off · Maye didn't play"). He played at all, then left hurt: it stands on what he did. Who has
+  more, between two named: off if either never played. The most of a side, anyone in it: it stands, and whoever picked him gets nothing.
+  Today "or fewer" wins, his 0 counted. A sportsbook voids it. Being
   missing from the box isn't enough: a receiver who played and wasn't thrown to is missing from it too, and "or fewer" is right. ESPN's own
   list for the game says who sat (types.ts gameList, `sat`), so the final has to keep that list's sat ids beside its lines, and
-  answers.js's `value` goes off for one of them. It changes what a pick is worth, so it waits for the main session's word.
+  answers.js's `value` goes off for one of them (ESPN's core first: the event's competitor roster has didNotPlay and active a person).
 - **Letters:** best ball's and categories' watch along at the end, to built; both doors at the end, to partly.
 
 Checks: tsc, eslint (style baseline, two fewer) on touched files; the full unit set 3,730 pass, 2 skip, and one failure beside a running world
