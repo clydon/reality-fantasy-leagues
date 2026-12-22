@@ -106,6 +106,13 @@ const saidOf = (u: TeamUnit, places: string[]) =>
     .map((x, i) => (i && /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x))
     .join(", ");
 
+/** A sport of one unit's places: its positions in order, a chart's own (hockey's LD) after the one it charts before it. */
+function placesOf(positions: string[], charts: string[]): string[] {
+  const out = [...positions];
+  charts.forEach((at, i) => !out.includes(at) && out.splice(i ? out.indexOf(charts[i - 1]) + 1 : 0, 0, at));
+  return out;
+}
+
 /** What's last said of each person's health. */
 function notesOf(f: SheetFacts): Map<string, Note> {
   const out = new Map<string, Note>();
@@ -141,10 +148,11 @@ function holdersOf(spots: DepthSpot[], can: Set<string>, twice: boolean): Map<st
 
 /** One team's sheet for one game, and everyone on it with the status this game's page shows of them. */
 export function playersSheet(sport: Pick<Sport, "positions" | "groups" | "sheet">, f: SheetFacts): { people: MatchupPlayer[]; sheet: PlayersSheet } {
-  const { starts, startWord = "Starters", apart = [] } = sport.sheet;
-  const units: TeamUnit[] = sport.sheet.units ?? [{ key: "team", label: "", places: sport.positions.map((p) => p.key) }];
+  const { starts, charts, startWord = "Starters", apart = [] } = sport.sheet;
+  const units: TeamUnit[] = sport.sheet.units ?? [{ key: "team", label: "", places: placesOf(sport.positions.map((p) => p.key), charts ?? []) }];
   const list = f.list?.some((x) => x.started) ? f.list : null;
-  const depth = f.over && !list ? [] : (f.depth ?? []);
+  // Before the game and while nobody has said who started; of a sport of one unit, its own places alone.
+  const depth = f.over && !list ? [] : (f.depth ?? []).filter((s) => !charts || charts.includes(s.at));
   const listed = new Map((list ?? []).map((x) => [x.id, x]));
   // The roster's, and whoever the game's list has besides: called up for it, or gone since.
   const onRoster = new Set(f.roster.map((p) => p.id));

@@ -146,8 +146,8 @@ export class Hockey extends TeamSport {
   readonly name = "Hockey";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  /** ESPN never says who starts a hockey game: its three groups instead. */
-  readonly sheet: SheetShape = { apart: [{ group: "forwards" }, { group: "defense" }, { group: "goalies" }] };
+  /** ESPN never says who started a hockey game: its depth chart's first line and goalie are who's expected to, then its three groups. */
+  readonly sheet: SheetShape = { charts: ["C", "LW", "RW", "LD", "RD", "G"], apart: [{ group: "forwards" }, { group: "defense" }, { group: "goalies" }] };
   readonly statGroups = [
     { key: SKATING, label: "Skating" },
     { key: GOALTENDING, label: "Goaltending" },

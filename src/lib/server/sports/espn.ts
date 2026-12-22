@@ -392,7 +392,7 @@ export function readRoster(raw: { athletes?: (RawAthlete & { position?: unknown;
 }
 
 interface RawDepth {
-  depthchart?: { positions?: Record<string, { position?: { abbreviation?: string }; athletes?: RawAthlete[] }> }[];
+  depthchart?: { name?: string; positions?: Record<string, { position?: { abbreviation?: string }; athletes?: RawAthlete[] }> }[];
 }
 
 /** A team's depth chart (site.api …/teams/{id}/depthcharts): every formation's places ("3WR 1TE", "Base 3-4 D", "Special Teams"), each with
@@ -400,6 +400,8 @@ interface RawDepth {
 export function readDepthChart(raw: RawDepth | null): DepthSpot[] | null {
   const out: DepthSpot[] = [];
   for (const formation of raw?.depthchart ?? []) {
+    // Hockey's power play and penalty kill are the same people again, not who starts.
+    if (/^(power play|penalty kill)/i.test(formation.name ?? "")) continue;
     for (const spot of Object.values(formation.positions ?? {})) {
       const at = str(spot.position?.abbreviation)?.toUpperCase();
       const people = (spot.athletes ?? []).filter((a) => idOf(a.id)).map((a) => ({ id: idOf(a.id), injury: injuryOf(a.injuries?.[0]) }));

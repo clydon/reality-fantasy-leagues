@@ -110,6 +110,9 @@ export interface SheetShape {
   /** Where who starts comes from: the game's own list, each team's depth chart before it ("list"), or the game's box score ("box":
    *  TeamSport.listed). Left out where nobody says (hockey's). */
   starts?: "list" | "box";
+  /** For a sport of one unit, its depth chart's places that say who's expected to start, in order (basketball's PG to C); none of the
+   *  rest is read (baseball's pitchers: the chart's first is the rotation's best, not today's). */
+  charts?: string[];
   /** Its starters' own word ("Batting order"), else "Starters". */
   startWord?: string;
   /** Position groups listed on their own (hockey's three; baseball's pitchers), `opener` what the one who starts there is called. */

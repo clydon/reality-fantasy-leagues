@@ -174,8 +174,8 @@ export class Basketball extends TeamSport {
   readonly name: string = "Basketball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  /** Its box score marks the five who started (from the tip-off; nobody before it). */
-  readonly sheet: SheetShape = { starts: "box" };
+  /** Its box score marks the five who started (from the tip-off); before it, each place's first on the depth chart. */
+  readonly sheet: SheetShape = { starts: "box", charts: ["PG", "SG", "SF", "PF", "C"] };
   readonly statGroups = [{ key: BOX, label: "Box score" }, { key: "plays", label: "The play-by-play" }];
   readonly stats = [...STATS, ...kindStats(BASKETBALL_KINDS)];
   readonly kinds = BASKETBALL_KINDS;

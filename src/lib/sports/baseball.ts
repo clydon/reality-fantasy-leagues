@@ -348,7 +348,7 @@ export class Baseball extends TeamSport {
   readonly name: string = "Baseball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  readonly sheet: SheetShape = { starts: "box", startWord: "Batting order", apart: [{ group: "pitchers", opener: "Starting pitcher" }] };
+  readonly sheet: SheetShape = { starts: "box", charts: ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"], startWord: "Batting order", apart: [{ group: "pitchers", opener: "Starting pitcher" }] };
   readonly statGroups = [
     { key: BATTING, label: "Batting" },
     { key: PITCHING, label: "Pitching" },
