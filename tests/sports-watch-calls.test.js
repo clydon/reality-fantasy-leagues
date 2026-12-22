@@ -1,11 +1,14 @@
 // Your calls on the watch along (src/new/sports/watch-yours.tsx callAnswers): each one's words and mark at your moment. A half as it
-// goes, ended and tied; one player at his own number, right or wrong only at the final (lane 6 part 61). Run with `npm test`.
+// goes, ended and tied; one player at his own number, right or wrong only at the final (lane 6 part 61); and the night's count (yourNights,
+// call-view.ts countOf), which reads the same answers, the calls that come up during the game among them. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 globalThis.React = require("react"); // the screens' modules make elements as they load
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") }, jsx: true });
-const { callAnswers } = jiti("../src/new/sports/watch-yours.tsx");
+const { callAnswers, yourNights } = jiti("../src/new/sports/watch-yours.tsx");
+const { midAnswers, nightOf } = jiti("../src/new/sports/midgame/use-midgame.ts");
+const { countOf } = jiti("../src/lib/sports/call-view.ts");
 const { gameAsks } = jiti("../src/lib/sports/game-asks.ts");
 
 const sides = [{ id: "21", short: "Eagles", name: "Eagles", abbr: "PHI", color: null, home: false }, { id: "20", short: "Jets", name: "Jets", abbr: "NYJ", color: null, home: true }];
@@ -39,4 +42,26 @@ test("one player at his own number: his yards so far, past it nothing yet, then 
   assert.deepEqual([said.state, said.second], ["right", "214 yds"]);
   // Behind live, nothing read of him at your moment: no number, never "0 yds".
   assert.equal(mine("line.PYDS", "over", at({ lines: {} })).second, null);
+});
+
+test("the night's count says what the row does: a tied half counts for nobody, a player's number only at the final", () => {
+  const asked = (id, answers) => ({ ...offers.find((o) => o.id === id), game: { answers: Object.entries(answers).map(([who, answer]) => ({ userId: who, name: who, answer })), result: null } });
+  const model = { games: [], meId: "me", asks: [asked("part.h1", { me: "20", sam: "21" }), asked("line.PYDS", { me: "under", sam: "over" })] };
+  const plays = [play(2, 7, 7, "end-of-half"), play(3, 14, 7)];
+  const counts = (o) => {
+    const { right, decided, rows } = countOf(yourNights(model, at(o)));
+    const row = callAnswers(model, at(o));
+    assert.deepEqual([row.filter((a) => a.state === "right").length, row.filter((a) => a.state).length], [right, decided], "the row's own ticks");
+    return rows.map((r) => [r.name, r.points, r.of]);
+  };
+  assert.deepEqual(counts({ period: 3, score: { 21: 14, 20: 7 }, plays, lines: { 1: { PYDS: 220 } } }), [], "past his number, the half tied: nothing's settled");
+  assert.deepEqual(counts({ period: 4, over: true, score: { 21: 14, 20: 7 }, plays, lines: { 1: { PYDS: 209 } } }), [["me", 1, 1], ["sam", 0, 1]]);
+});
+
+test("a call during the game that counts for nobody is off as a tied half is: not in the count, nothing left to settle", () => {
+  const view = { lead: "", ask: "Who has more?", short: "Who has more?", title: "More yards", answers: [{ value: "A", label: "A" }, { value: "B", label: "B" }], team: null, person: null, track: null };
+  const call = (answer) => ({ item: { key: "a:1", at: 1, make: null, text: "Who has more?", view, odds: null, by: null, play: "1", game: null }, shut: true, mine: "A", said: [{ who: "me", name: "You", userId: "me", you: true, bot: false, answer: "A" }], s: { answer, at: 2, now: null, both: null } });
+  const said = (answer) => (([a]) => [a.state, a.off ?? null])(midAnswers([call(answer)], sides, "football/nfl"));
+  assert.deepEqual([said(null), said("A"), said("B"), said("off")], [[null, null], ["right", null], ["wrong", null], [null, true]]);
+  assert.equal(countOf([nightOf(call("off"))]).decided, 0);
 });
