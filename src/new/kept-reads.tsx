@@ -62,13 +62,22 @@ let client: QueryClient | null = null;
 let hiddenNow: number | null = null;
 const updating = () => !!client && waitingFor(client).length > 0;
 
-/** Once what's on screen is the server's (or it has said no, or 8 s have gone: the write then goes as it always has). */
-function answered(): Promise<void> {
-  return new Promise((resolve) => {
+/** Once what's on screen is the server's and drawn (or it has said no, or 8 s have gone: the write then goes as it always has), or the
+ *  app is put away: a tap just before it's closed still counts. */
+async function answered(): Promise<void> {
+  const away = () => document.visibilityState === "hidden";
+  await new Promise<void>((resolve) => {
     const from = Date.now();
-    const look = () => (!updating() || Date.now() - from > 8000 ? resolve() : setTimeout(look, 40));
+    const look = () => {
+      if (updating() && !away() && Date.now() - from <= 8000) return void setTimeout(look, 40);
+      document.removeEventListener("visibilitychange", look);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", look);
     look();
   });
+  // Two frames, so the answer is drawn; a page put away draws none.
+  if (!away()) await new Promise<void>((resolve) => (requestAnimationFrame(() => requestAnimationFrame(() => resolve())), setTimeout(resolve, 250)));
 }
 
 /** The last thing tapped while the page was still what was kept, and whether the server's answer took it away. */
@@ -85,10 +94,10 @@ if (typeof window !== "undefined" && !(window as { __gysKept?: boolean }).__gysK
     if (method === "GET" || method === "HEAD" || !updating()) return base(input, init);
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/auth/")) return base(input, init);
+    // One that has to outlive the page (where you've got to, leaving a watch along) goes at once: it says what you've seen, whatever's changed.
+    if (init?.keepalive) return base(input, init);
     const by = tapped && Date.now() - tapped.at < 1000 ? tapped : null;
     await answered();
-    // Two frames, so the answer is drawn.
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (by?.gone) throw new Error(CHANGED);
     return base(input, init);
   };

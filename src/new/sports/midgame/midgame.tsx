@@ -50,7 +50,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
           {shown.phase === "tally" ? (
             <Tally list={mid.list} onOpen={() => (mid.leave(), onCalls())} />
           ) : shown.phase === "put" || shown.phase === "off" ? (
-            <PutAway off={shown.phase === "off"} onOff={mid.turnOff} />
+            <PutAway off={shown.phase === "off"} waits={mid.list.length > 0 || !!document.querySelector('[data-wa-chip="calls"]')} onOff={mid.turnOff} />
           ) : !item ? null : shown.phase === "result" ? (
             <Result item={item} mine={shown.mine} mid={mid} sides={sides} league={league} />
           ) : (
@@ -209,10 +209,10 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
 }
 
 /** Put away by its x: gone, and for a moment the switch that stops them, since that's when it's wanted. */
-function PutAway({ off, onOff }: { off: boolean; onOff: () => void }) {
+function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
   return (
     <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : "Still in Calls"}</span>
+      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : waits ? "Still in Calls" : "Put away"}</span>
       {!off && (
         <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
           Turn these calls off
@@ -225,6 +225,9 @@ function PutAway({ off, onOff }: { off: boolean; onOff: () => void }) {
 /** The night's calls at the final, by person: whoever answered some. A tap opens them. */
 function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
   const { rows } = countOf(list.map((x) => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said })));
+  // Three at most, you always among them.
+  const you = rows.findIndex((r) => r.you);
+  const top = you > 2 ? [...rows.slice(0, 2), rows[you]] : rows.slice(0, 3);
   return (
     <button type="button" data-mid-tally onClick={onOpen} className="block w-full pb-3 pl-3 pr-5 pt-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
       <span className="flex items-center justify-between">
@@ -232,7 +235,7 @@ function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
       <span className="mt-2 flex gap-4">
-        {rows.slice(0, 3).map((r) => (
+        {top.map((r) => (
           <span key={r.who} className="flex min-w-0 items-center gap-2">
             <Avatar id={r.who} name={r.name} size={28} bot={r.who.startsWith("bot:")} />
             <span className="min-w-0">
@@ -377,7 +380,7 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
       </span>
       {/* Your other calls are behind it: the one still climbing leads. */}
       <button type="button" data-wa-door="calls" aria-label={`Open your calls${more ? `, ${more} more` : ""}`} onClick={onDoor} className="nd-press flex h-full flex-none items-center gap-0.5 pl-1 pr-3 text-muted-foreground">
-        {more > 0 && <small className="type-small tabular-nums">+{more}</small>}
+        {more > 0 && <small className="type-small tabular-nums">{more} more</small>}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </>
@@ -414,7 +417,7 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
               <span key={x.who} className="flex min-w-0 items-center gap-1">
                 <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
                 <span className="truncate">
-                  {x.name} {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
+                  {x.name}: {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
                 </span>
               </span>
             ))}

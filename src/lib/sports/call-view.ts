@@ -82,7 +82,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
       ...base,
       lead: x.has || y.has ? `${x.name} has ${x.has}, ${y.name} ${y.has}` : "Neither has any yet",
       ask: `Who has more ${unit} ${soon}?`,
-      short: `More ${unit.replace(/ yards$/, "")} ${row}?`,
+      short: `More ${unit} ${row}?`,
       title: `More ${unit}`,
       answers: [x, y].map((p) => ({ value: p.name, label: p.name, person: bare(p.id), has: p.has })),
     };
