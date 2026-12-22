@@ -1395,7 +1395,8 @@ const CHANGES = [
     fits: (s) => fitsOr(isQuestions(s) && asks(s).some(finaleCall), 'This goes with a call on who wins, or who makes the end'),
     on: (s) => asks(s).some((q) => isInt(q.early, 1)),
     apply: (s) => ({ ...s, ask: asks(s).map((q) => (finaleCall(q) ? { ...q, asked: 'once', closes: 'finale', early: 2 } : q)) }),
-    off: (s) => ({ ...s, ask: asks(s).map((q) => Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'early'))) }),
+    // Off, a call locks as the game starts again, as it did before; one that opens late or is worth more early needs the finale's lock.
+    off: (s) => ({ ...s, ask: asks(s).map((q) => (isInt(q.early, 1) ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'early' && (k !== 'closes' || q.opens || q.shrink))) : q)) }),
     controls: [stepper('early', 'Locks this many episodes before the finale', [1, S.MAX_WINDOW], 2, {
       read: (s) => { const q = asks(s).find((x) => isInt(x.early, 1)); return (q && q.early) || 2; },
       write: (s, v) => ({ ...s, ask: asks(s).map((q) => (isInt(q.early, 1) ? { ...q, early: v } : q)) }),
