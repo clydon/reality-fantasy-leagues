@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, EyeOff } from "lucide-react";
 import type { MatchupPlayer, MatchupSide, StatRow } from "../data";
+import { Segmented } from "../settings/controls";
 import { Face } from "../show/parts";
 import { Sheet } from "../ui/sheet";
 import { TeamMark } from "./parts";
@@ -16,8 +17,9 @@ import { regulationOf } from "@/lib/sports/game-line";
 // state, on the matchup screen and as the watch along's Stats tab. A head (each team's chance before kickoff; the line score, quiet, once
 // it's begun), three two-sided rows (the forecast against the score, then the sport's two that lead: football's total yards and
 // takeaways, the same slot before as a season a game and after as this game), View team stats opening the rest in place by Offense,
-// Defense and Discipline (live and final, each with the season's figure under it), then each team's players a tap away. It draws what
-// it's given: the caller decides what's held (the spoiler shield) and whose clock the numbers are (the watch along's, your moment's).
+// Defense and Discipline (live and final, each with the season's figure under it), then each team's players a tap away (who starts, the
+// bench, who's out: lib/sports/players-sheet.ts), held or not: they're public before kickoff. It draws what it's given: the caller decides
+// what's held (the spoiler shield) and whose clock the numbers are (the watch along's, your moment's).
 
 export interface PanelTeam {
   id: string;
@@ -58,6 +60,8 @@ export interface StatsPanelProps {
   title?: string;
   /** The rows the plays can't count yet (the watch along behind live: box-only stats wait for the end). */
   partial?: boolean;
+  /** You're behind the game live: nothing said of a player since it began (hurt in it) shows, as while it's held. */
+  behind?: boolean;
   /** View team stats held by the caller (the watch along: kept open across Plays and Stats). */
   fold?: [boolean, (open: boolean) => void];
 }
@@ -124,7 +128,9 @@ function CoveredRow() {
 export function StatsPanel(p: StatsPanelProps) {
   const own = useState(false);
   const [open, setOpen] = p.fold ?? own;
+  // Whose players are open, and whose were last (the sheet keeps them as it slides away).
   const [team, setTeam] = useState<0 | 1 | null>(null);
+  const [last, setLast] = useState<0 | 1>(0);
   const [a, h] = p.sides;
   const colours: [string | null, string | null] = [a.color, h.color];
   const begun = p.moment !== "pre";
@@ -140,7 +146,7 @@ export function StatsPanel(p: StatsPanelProps) {
   const names: [string, string] = [a.short, h.short];
   const periods = regulationOf(p.league)?.periods ?? (p.league.startsWith("baseball/") ? 9 : 4);
   const final = p.moment === "final" && !p.held && a.score != null && h.score != null;
-  const doors = !!p.rosters && p.held !== "after" && (p.rosters[0] || p.rosters[1]);
+  const doors = !!p.rosters && (p.rosters[0] || p.rosters[1]);
   return (
     <section data-stats-panel={p.moment} data-stats-held={p.held ?? undefined} aria-label={p.title ? undefined : "Team stats"} aria-labelledby={p.title ? "stats-panel-title" : undefined} className="px-4">
       {p.title && (
@@ -222,7 +228,10 @@ export function StatsPanel(p: StatsPanelProps) {
                 data-stats-roster={s.id}
                 data-yours={mine ? "1" : undefined}
                 disabled={!p.rosters?.[i]}
-                onClick={() => setTeam(i)}
+                onClick={() => {
+                  setLast(i);
+                  setTeam(i);
+                }}
                 className={`nd-press flex min-h-12 min-w-0 items-center gap-2 bg-card px-2.5 text-left disabled:opacity-50 ${mine ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""} ${i ? "rounded-r-[4px]" : "rounded-l-[4px]"}`}
               >
                 <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
@@ -237,15 +246,17 @@ export function StatsPanel(p: StatsPanelProps) {
           })}
         </div>
       )}
-      {doors && <TeamSheet league={p.league} team={team === null ? null : p.sides[team]} side={team === null ? null : (p.rosters?.[team] ?? null)} onClose={() => setTeam(null)} />}
+      {doors && <TeamSheet league={p.league} team={p.sides[last]} side={p.rosters?.[last] ?? null} open={team !== null} going={p.held === "after" || !!p.behind} onClose={() => setTeam(null)} />}
     </section>
   );
 }
 
-const STATUS: Record<string, string> = { O: "Out", D: "Doubtful", Q: "Questionable", IR: "Injured reserve", PUP: "Unable to practice" };
-const SEVERE = (code: string) => code === "O" || code === "IR" || code === "PUP" || /^IL\d+$/.test(code);
+const STATUS: Record<string, string> = { O: "Out", D: "Doubtful", Q: "Questionable", IR: "Injured reserve", PUP: "Unable to practice", SUSP: "Suspended" };
+const SEVERE = (code: string) => code === "O" || code === "IR" || code === "PUP" || code === "SUSP" || /^IL\d+$/.test(code);
 
-function PlayerRow({ p }: { p: MatchupPlayer }) {
+/** One player: their face, surname and number, where they play (`as`: their place in this game's lineup), and what's said of their health. */
+function PlayerRow({ p, as, going }: { p: MatchupPlayer; as?: string; going: boolean }) {
+  const code = going && p.since ? null : p.code;
   return (
     <li data-team-player={p.id} className="flex min-h-14 items-center gap-3 border-b border-border py-2">
       <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-full bg-secondary object-cover object-top text-row" />
@@ -254,56 +265,79 @@ function PlayerRow({ p }: { p: MatchupPlayer }) {
           {surname(p.name)}
           {p.jersey ? <span className="type-num ml-1 font-normal text-muted-foreground">#{p.jersey}</span> : null}
         </b>
-        <span className="block text-detail text-muted-foreground">{p.position ?? ""}</span>
+        <span className="block text-detail text-muted-foreground">{as ?? p.position ?? ""}</span>
       </span>
-      {p.code && (
-        <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${SEVERE(p.code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[p.code] ?? p.status ?? p.code}</span>
-      )}
+      {code && <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${SEVERE(code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[code] ?? p.status ?? code}</span>}
     </li>
   );
 }
 
-/** A team's players for this game: who's hurt first (out first), then everyone by the sport's positions. */
-export function TeamSheet({ league, team, side, onClose }: { league: string; team: PanelTeam | null; side: MatchupSide | null; onClose: () => void }) {
+/**
+ * A team's players for this game (lib/sports/players-sheet.ts), a unit at a time where the sport has them (football's Offense, Defense and
+ * Special teams: the first each time it opens): who starts, the bench, who's out at the bottom. `going`: only what was known going in (its
+ * score is held, or you're behind it).
+ */
+export function TeamSheet({ league, team, side, open, going, onClose }: { league: string; team: PanelTeam; side: MatchupSide | null; open: boolean; going: boolean; onClose: () => void }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<string | null>(null);
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
+    if (open) setAt(null);
+  }
   const roster = side?.roster ?? [];
-  const hurt = roster.filter((p) => p.code).sort((x, y) => Number(!SEVERE(x.code!)) - Number(!SEVERE(y.code!)));
-  const well = roster.filter((p) => !p.code);
+  const sheet = side?.sheet ?? null;
+  const units = sheet?.units ?? [];
+  const unit = units.find((u) => u.key === at) ?? units[0];
+  const people = new Map(roster.map((p) => [p.id, p]));
+  const counts = [sheet?.starters != null ? `${sheet.starters} starters` : `${roster.length} on the roster`, sheet?.out ? `${sheet.out} out` : null];
   return (
     <Sheet
-      open={!!team}
+      open={open}
       onOpenChange={(o) => !o && onClose()}
       title={
-        team ? (
-          <span className="inline-flex items-center gap-2">
-            <TeamMark abbr={team.abbreviation} color={team.color} size="sm" team={`team:${league}:${team.id}`} />
-            {team.short} players
-          </span>
-        ) : (
-          ""
-        )
+        <span className="inline-flex items-center gap-2">
+          <TeamMark abbr={team.abbreviation} color={team.color} size="sm" team={`team:${league}:${team.id}`} />
+          {team.short} players
+        </span>
       }
-      subtitle={roster.length ? `${roster.length} on the roster${hurt.length ? ` · ${hurt.length} hurt` : ""}` : undefined}
+      subtitle={roster.length ? counts.filter(Boolean).join(" · ") : undefined}
+      // The switch stays put over the list, and its height with it, however many a unit has.
+      tall={units.length > 1}
+      bar={
+        units.length > 1 ? (
+          <div className="flex-none px-4 pb-2">
+            <Segmented
+              label="Which players"
+              options={units.map((u) => ({ id: u.key, title: u.label }))}
+              value={unit.key}
+              attrs={(id) => ({ "data-team-unit": id })}
+              onPick={(id) => {
+                setAt(id);
+                body.current?.parentElement?.scrollTo({ top: 0 });
+              }}
+            />
+          </div>
+        ) : undefined
+      }
     >
-      <div data-team-sheet={team?.id ?? ""} className="pb-6">
+      <div ref={body} data-team-sheet={team.id} className="pb-6">
         {!side?.rosterKnown ? (
           <p className="py-6 text-center text-detail text-muted-foreground">No roster from the league yet</p>
+        ) : !unit ? (
+          <p className="py-6 text-center text-detail text-muted-foreground">No players listed</p>
         ) : (
-          <>
-            {hurt.length > 0 && (
-              <>
-                <h3 className="type-label mt-1 text-muted-foreground">Hurt</h3>
-                <ul>{hurt.map((p) => <PlayerRow key={p.id} p={p} />)}</ul>
-              </>
-            )}
-            {/* Everyone else under their position (the roster's own order: the sport's positions first), a real roster being ~53. */}
-            {[...new Set(well.map((p) => p.position ?? ""))].map((pos) => (
-              <div key={pos || "other"}>
-                <h3 className="type-label mt-5 text-muted-foreground">{pos || "Others"}</h3>
-                <ul>{well.filter((p) => (p.position ?? "") === pos).map((p) => <PlayerRow key={p.id} p={p} />)}</ul>
-              </div>
-            ))}
-            {!roster.length && <p className="py-6 text-center text-detail text-muted-foreground">No players listed</p>}
-          </>
+          unit.groups.map((g) => (
+            <div key={g.key} data-team-group={g.key} className="mt-5 first:mt-1">
+              <h3 className="type-label text-muted-foreground">{g.label}</h3>
+              <ul>
+                {g.rows.map((r) => {
+                  const p = people.get(r.id);
+                  return p && <PlayerRow key={r.id} p={p} as={r.as} going={going} />;
+                })}
+              </ul>
+            </div>
+          ))
         )}
       </div>
     </Sheet>

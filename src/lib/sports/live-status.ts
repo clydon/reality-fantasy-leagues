@@ -29,6 +29,8 @@ export interface GameInjury {
   status: string;
   /** The injury ("Knee", "Ankle"), when the report says. */
   why: string | null;
+  /** When it was said (ISO), when the report says: ESPN's on a game is always today's, however old the game. */
+  date?: string;
 }
 
 /** What someone's status is: out of the game (the report's Out, or ruled out in it), doubtful, questionable (or questionable to
@@ -65,7 +67,8 @@ export function readInjuries(summary: unknown): GameInjury[] {
       const status = s(i.status) ?? s((i.type as { description?: unknown } | undefined)?.description);
       if (!id || !name || !status || /^active$/i.test(status)) continue;
       const d = (i.details ?? {}) as { type?: unknown; detail?: unknown };
-      out.push({ id, name, team, position: s(a.position?.abbreviation), status, why: s(d.type) ?? s(d.detail) });
+      const date = s(i.date);
+      out.push({ id, name, team, position: s(a.position?.abbreviation), status, why: s(d.type) ?? s(d.detail), ...(date ? { date } : {}) });
     }
   }
   return out;

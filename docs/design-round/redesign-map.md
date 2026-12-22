@@ -551,8 +551,9 @@ The story: https://claude.ai/artifact/QZe12ADvvLUbHuD1vfFWXj (frames in `.ui-atl
   Total yards and Takeaways a game; live the quiet line score (the sport's own periods), Projected final, Total yards, Takeaways; final
   Final score with each side's projection under it. View team stats / Hide team stats opens the rest in place by Offense, Defense and
   Discipline (live and final: the season's figure under a rate while on, under every row at the final). The two team doors open
-  `TeamSheet` (hurt first, then by position). Held: before kickoff one held row with the records' Show; begun, a covered row ("hidden
-  with the score"), no control. Giveaways read from the defence's side (Takeaways, Interceptions, Fumbles recovered, Sacks); fewer-is-
+  `TeamSheet` (since 2026-12-22, the user's words: football's Offense, Defense and Special teams a switch, who starts, the bench, who's
+  out at the bottom: src/lib/sports/players-sheet.ts). Held: before kickoff one held row with the records' Show; begun, a covered row
+  ("hidden with the score"), no control, and the doors still, their sheets silent on who's been hurt since it began. Giveaways read from the defence's side (Takeaways, Interceptions, Fumbles recovered, Sacks); fewer-is-
   better rows give the longer bar to the better side; two close colours split further (split-bar.tsx).
 - **Its reads**: a team's season a game from ESPN's team statistics (src/lib/sports/season-averages.ts; espn.ts `teamSeason`, cache.ts
   12 h; on the matchup read with the whole roster); the game's box (matchup-game.ts, its pairs said "9 of 15"); at your own moment the

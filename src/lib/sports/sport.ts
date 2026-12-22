@@ -17,6 +17,7 @@ import { ordinal } from "@/lib/game/sports-stats";
 import { rateOf } from "@/lib/game/sequence/categories";
 import type { CategoryDefs, RateParts } from "@/lib/game/sequence/categories";
 import type { SportLeaders } from "./leaders";
+import type { ListedPlayer } from "./players-sheet";
 
 export { ordinal };
 
@@ -84,6 +85,35 @@ export interface Position {
   label: string;
   /** Its PositionGroup. */
   group: string;
+}
+
+/**
+ * A part of a team its players are looked at by (football's offense, defense and special teams: the Players sheet, players-sheet.ts), its
+ * places in the order the sport says them: a depth chart's spots ("LT", "KR") and a roster's positions ("OT") alike.
+ */
+export interface TeamUnit {
+  key: string;
+  label: string;
+  places: string[];
+  /** How a place is said on the sheet, where its own letters aren't what people call it: a chart's code ("LILB", an ILB), a job few
+   *  know by its letters ("KR", a kick returner). */
+  says?: Record<string, string>;
+  /** The depth chart alone says who starts here (a game's own list never names a kicker), and one person can hold two of its places
+   *  (kicks and punts returned). */
+  charted?: true;
+}
+
+/** How a team's players read for one game (players-sheet.ts), as the sport says it; what's left out is the general rule's. */
+export interface SheetShape {
+  /** The parts looked at apart, in order; none: the whole team as one, in `positions`' order. */
+  units?: TeamUnit[];
+  /** Where who starts comes from: the game's own list, each team's depth chart before it ("list"), or the game's box score ("box":
+   *  TeamSport.listed). Left out where nobody says (hockey's). */
+  starts?: "list" | "box";
+  /** Its starters' own word ("Batting order"), else "Starters". */
+  startWord?: string;
+  /** Position groups listed on their own (hockey's three; baseball's pitchers), `opener` what the one who starts there is called. */
+  apart?: { group: string; opener?: string }[];
 }
 
 /** A sport's word for a part of its game, and how many make a game before extra time. */
@@ -275,7 +305,7 @@ export interface EspnTable {
   keys?: string[];
   totals?: (string | number)[];
   athletes?: {
-    athlete?: { id?: string | number; displayName?: string; position?: { abbreviation?: string } };
+    athlete?: { id?: string | number; displayName?: string; jersey?: string; headshot?: { href?: string }; position?: { abbreviation?: string } };
     position?: { abbreviation?: string; name?: string };
     starter?: boolean;
     didNotPlay?: boolean;
@@ -466,6 +496,8 @@ export abstract class Sport {
   /** How long a game's broadcast usually runs, in minutes: a matchup's episodes' length on the guide (L7; a TV listing's
    *  episodes have their own). Three hours unless the sport says. */
   readonly runtime: number = 180;
+  /** How a team's players read for one game (players-sheet.ts). */
+  readonly sheet: SheetShape = {};
   /** Its leaders (leaders.ts: the Players tab's chips and the provider's league-wide numbers in the sport's keys); null for a
    *  sport whose places come from its results (a field's, a card's), or one not mapped yet. */
   readonly leaders: SportLeaders | null = null;
@@ -622,6 +654,12 @@ export abstract class TeamSport extends Sport {
   isPause(play: Play): boolean {
     void play;
     return false;
+  }
+
+  /** Everyone a game's box score lists for `team`, and who of them started it (the Players sheet of a sport whose `sheet.starts` is "box");
+   *  none before it has any. */
+  listed(summary: EspnSummary, team: string): ListedPlayer[] {
+    return boxTables(summary, team).flatMap((t) => (t.athletes ?? []).flatMap((row) => listedRow(row) ?? []));
   }
 
   /** ESPN's own box score, in the sport's keys; null when the summary has none. */
@@ -814,6 +852,18 @@ export function periodEnds(plays: Play[], sides: string[], o: { final: boolean; 
   const fin = plays.find((p) => p.final);
   if (o.final && fin && !fin.shootout) out[through - 1] = { ...out[through - 1], ...fin.score };
   return out;
+}
+
+/** A team's tables in a game's box score. */
+export const boxTables = (summary: EspnSummary, team: string): EspnTable[] => (summary.boxscore?.players ?? []).find((s) => idOf(s.team?.id) === team)?.statistics ?? [];
+
+/** Someone in a box score's table as the Players sheet lists them (TeamSport.listed), or null for a row that names nobody. */
+export function listedRow(row: NonNullable<EspnTable["athletes"]>[number]): ListedPlayer | null {
+  const id = idOf(row.athlete?.id);
+  const name = str(row.athlete?.displayName);
+  if (!id || !name) return null;
+  const position = str(row.athlete?.position?.abbreviation) ?? str(row.position?.abbreviation);
+  return { id, name, position: position?.toUpperCase() ?? null, jersey: str(row.athlete?.jersey), photo: str(row.athlete?.headshot?.href), started: row.starter === true, sat: row.didNotPlay === true };
 }
 
 /** The box score's two sides from its header: each team's id, name, home or away, score and winner. */

@@ -1,4 +1,5 @@
 import type { MostFacts } from "./game-asks";
+import type { PlayersSheet } from "./players-sheet";
 import type { ProjectedPlayer } from "./projections";
 import type { TeamSeason } from "./season-averages";
 // A game's matchup for someone picking a winner (docs/design-round/week-pickem-journey.md; the user, 2026-12-06: "matchups have some
@@ -30,7 +31,10 @@ export interface MatchupRosterPlayer {
   /** Their headshot, when the roster has one (a face goes with the name). */
   photo?: string | null;
   jersey?: string | null;
-  injury: { code: string; status: string } | null;
+  /** `date`: when it was said (ISO). */
+  injury: { code: string; status: string; date?: string | null } | null;
+  /** On the practice squad: not on the team for a game unless they're called up for it. */
+  practice?: boolean;
 }
 
 export interface MatchupSideIn {
@@ -40,6 +44,8 @@ export interface MatchupSideIn {
   roster: MatchupRosterPlayer[] | null;
   /** Its season a game (the team statistics read), when the provider has it. */
   season?: TeamSeason | null;
+  /** Who plays for it in this game (players-sheet.ts playersSheet), where the sport and the reads are to hand. */
+  players?: { people: MatchupPlayer[]; sheet: PlayersSheet } | null;
 }
 
 export interface MatchupResult {
@@ -78,13 +84,16 @@ export interface MatchupSide {
   hurt: MatchupHurt[];
   /** Whether a roster was read (an empty `hurt` then means nobody listed, not unknown). */
   rosterKnown: boolean;
-  /** The whole roster, the sport's positions in order then by name (the stats panel's roster, a tap away); empty when unread. */
+  /** Everyone on its Players sheet (the stats panel's, a tap away), the sport's positions in order then by name: the whole roster, and
+   *  whoever the game's own list has besides; empty when unread. */
   roster: MatchupPlayer[];
+  /** How that sheet lists them: who starts, the bench, who's out, by the sport's units (players-sheet.ts); null when unread. */
+  sheet: PlayersSheet | null;
   /** Its season a game (season-averages.ts), or null without one. */
   season: TeamSeason | null;
 }
 
-/** A player on a side's roster as the roster sheet shows them: face, surname and number, position, and an injury's code and words. */
+/** A player on a side's roster as the Players sheet shows them: face, surname and number, position, and an injury's code and words. */
 export interface MatchupPlayer {
   id: string;
   name: string;
@@ -93,6 +102,8 @@ export interface MatchupPlayer {
   jersey: string | null;
   code: string | null;
   status: string | null;
+  /** Said since the game began (hurt in it): not shown to someone its score is held from, or who's behind live. */
+  since?: true;
 }
 
 export interface PickMatchup {
@@ -104,6 +115,9 @@ export interface PickMatchup {
   /** Who each of the matchup screen's most questions is between (ask-people.ts), before it starts; absent once it has, and for a sport
    *  that asks none. */
   most?: MostFacts[];
+  /** Who plays may change within minutes: "late", ESPN was slow to say, so ask again in a moment; "due", the game's own list comes out
+   *  any time from an hour before it starts. */
+  lineups?: "late" | "due";
   /** Away first, home second. */
   sides: [MatchupSide, MatchupSide];
   /** Their finals against each other this season, the newest first: the winner's id (null for a tie) and the score, winner first. */
@@ -167,9 +181,12 @@ export function pickMatchup(event: string, away: MatchupSideIn, home: MatchupSid
       points: season.length ? { scored: Math.round((sums.f / season.length) * 10) / 10, allowed: Math.round((sums.a / season.length) * 10) / 10 } : null,
       hurt,
       rosterKnown: s.roster !== null,
-      roster: (s.roster ?? [])
-        .map((p) => ({ id: p.id, name: p.name, position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, code: p.injury?.code ?? null, status: p.injury?.status ?? null }))
-        .sort((a, b) => rank(a.position) - rank(b.position) || a.name.localeCompare(b.name)),
+      roster:
+        s.players?.people ??
+        (s.roster ?? [])
+          .map((p) => ({ id: p.id, name: p.name, position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, code: p.injury?.code ?? null, status: p.injury?.status ?? null }))
+          .sort((a, b) => rank(a.position) - rank(b.position) || a.name.localeCompare(b.name)),
+      sheet: s.players?.sheet ?? null,
       season: s.season ?? null,
     };
   };
