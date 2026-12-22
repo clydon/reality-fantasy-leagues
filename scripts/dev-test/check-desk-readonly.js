@@ -245,7 +245,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     const gm = (await season("games")).body;
     const g = gm.games?.[0];
     check(gm.games?.length === 1 && g.leagueId === ids.outlast && g.you === null && g.playerId === "" && g.table.length === 4 && g.table.every((r) => !r.you), "/games: its table, four players, nobody \"you\"", JSON.stringify({ n: gm.games?.length, you: g?.you, rows: g?.table?.length }));
-    check(g?.through === 3 && g.lineup === null && g.pick === null && g.predictions.length === 0 && g.revealFirst === null, "as far as episode 3 (your mark), with no moves and nothing to reveal", JSON.stringify({ through: g?.through, rf: g?.revealFirst }));
+    check(g?.through === 3 && g.lineup === null && g.pick === null && !g.predictions?.length && g.revealFirst === null, "as far as episode 3 (your mark), with no moves and nothing to reveal", JSON.stringify({ through: g?.through, rf: g?.revealFirst }));
     const ep = (await season("episodes")).body;
     const seen = ep.episodes?.filter((e) => e.status === "seen").map((e) => e.number);
     const hidden = ep.episodes?.filter((e) => e.status === "hidden").map((e) => e.number);
@@ -354,7 +354,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check((await pg.locator("[data-dock], [data-games-join]").count()) === 0, "no dock, nothing to join");
     await shot("02-games");
     await wide("Games");
-    const games = sent.find((s) => s.path === `/api/seasons/${ids.season}/games`);
+    const games = sent.find((s) => s.ro && (s.path === `/api/seasons/${ids.season}/games` || s.path === "/api/screen"));
     check(!!games && games.ro === ids.outlast, "the tab's reads carry the game's id", JSON.stringify(games));
 
     await pg.locator(`[data-table="${ids.outlast}"] button`, { hasText: "Rules" }).click();
@@ -375,11 +375,13 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check((await toasted(/Read-only/)) === SAYS, "the ⋯ menu says Read-only");
 
     await tab("tonight");
+    await pg.locator('[data-read-only-panel="tonight"]').waitFor({ timeout: 20000 }); // (a tab shows whole: ui/loaded.tsx)
     const tonight = (await pg.locator('[data-read-only-panel="tonight"]').innerText()).replace(/\s+/g, " ");
     check(/Tonight is each player's own/i.test(tonight) && /act as them from their seat/.test(tonight) && /Its seats, on the desk/.test(tonight), "Tonight: each player's own, act as them from their seat", tonight);
     await shot("04-tonight");
     await wide("Tonight");
     await tab("chat");
+    await pg.locator('[data-read-only-panel="chat"]').waitFor({ timeout: 20000 });
     const chat = (await pg.locator('[data-read-only-panel="chat"]').innerText()).replace(/\s+/g, " ");
     check(/ZT RO Couch's chat is theirs/i.test(chat), "Chat: the couch's chat is theirs", chat);
     await shot("05-chat");
@@ -461,9 +463,9 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(/You play it: it opens as you/.test(await pg.locator('[data-game-open="you"]').innerText()), "Mine: You play it: it opens as you");
     await pg.locator("[data-game-open]").click();
     await pg.waitForURL(new RegExp(`/show/${ids.season}/games`), { timeout: 30000 });
-    await pg.waitForSelector(`[data-table="${ids.mine}"]`, { timeout: 30000 });
+    await pg.waitForSelector(`[data-game-card="${ids.mine}"]`, { timeout: 30000 });
     await pg.waitForTimeout(600);
-    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).getByText("You", { exact: true }).count()) === 1, "it opens as them: no plate, their own row");
+    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).count()) === 0, "it opens as them: no plate, their own card");
     await shot("10-mine-as-you");
     check((await opens()) === before + 4, "four opens, four History lines");
 

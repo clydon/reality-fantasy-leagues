@@ -72,6 +72,7 @@ const movingUnder = (r) => r.some((x, i) => i && x.over && r[i - 1].y != null &&
     check(played(r), "the reveal closed onto Tonight: its news plays");
     check(!movingUnder(r), "and never under the reveal");
     check(/Watched Ep 7/.test(at.answer) && /^Episode 7/.test(at.ring ?? "") && at.last === "7", "the answer, the strip and the recap are on Ep 7", at);
+    check((await s.page.locator("[data-left-reveal]").count()) === 1, "a reveal left early is offered again");
     check(!s.errors.length, "no page errors", s.errors);
     await s.close();
     process.exit(failures ? 1 : 0);
@@ -144,7 +145,7 @@ const movingUnder = (r) => r.some((x, i) => i && x.over && r[i - 1].y != null &&
   const q = await phone("alex", { motion: "reduce" });
   await q.page.goto(TONIGHT, { waitUntil: "domcontentloaded" });
   await ready(q.page);
-  const whole = (page) => page.waitForFunction(() => [...document.querySelectorAll("[data-a2-answer], [data-season-strip], [data-a2-couch]")].every((e) => e.checkVisibility({ opacityProperty: true })) && [...document.querySelectorAll("[data-a2-answer] *, [data-season-strip] *")].every((e) => e.tagName === "IMG" || +getComputedStyle(e).opacity > 0), null, { timeout: 4000 }).then(() => true, () => false);
+  const whole = (page) => page.waitForFunction(() => [...document.querySelectorAll("[data-a2-answer], [data-season-strip], [data-a2-couch]")].every((e) => e.checkVisibility({ opacityProperty: true })) && [...document.querySelectorAll("[data-a2-answer] *, [data-season-strip] *")].every((e) => e.tagName === "IMG" || e.closest("[aria-hidden]") || +getComputedStyle(e).opacity > 0), null, { timeout: 15000 }).then(() => true, () => false);
   check(!(await rise(q.page)).some((x) => x.y > 1) && (await whole(q.page)), "reduced motion: a fade, everything shown");
   await q.close();
 

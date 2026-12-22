@@ -14,7 +14,8 @@
 //                           season's results and every game still have everyone on their old tribe (lib/game/one-group.ts reads it)
 //   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
 //     hardening (part 5), on top of any stage, the season Tonight opens: --no-count (its length isn't listed), --episodes=30, --long (a
-//     long show name, long names for who left), --solo (casey is on no couch and plays nothing; a show without groups is --stage=traitors)
+//     long show name, long names for who left), --drop (with --stage=premiere: every episode at once, a day
+//     and a half off), --solo (casey is on no couch and plays nothing; a show without groups is --stage=traitors)
 //   node scripts/dev-test/tonight-lab-world.js down     (the couch gone, the clock back to now)
 //
 // The season's research is read from --source, a local database holding Survivor 51's (the show's tables only: real-season.js), and
@@ -97,6 +98,7 @@ const real = require("./real-season");
     }
     if (args.includes("--no-count")) await pool.query("UPDATE show_seasons SET episode_count = NULL WHERE id = $1", [seasonId]);
     if (arg("episodes")) await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [seasonId, Number(arg("episodes"))]);
+    if (args.includes("--drop")) await pool.query("UPDATE show_seasons SET release = 'binge', drop_at = $2 WHERE id = $1", [seasonId, new Date(Date.parse(s.at) + 34 * 3600_000).toISOString()]);
     if (args.includes("--solo")) await pool.query("DELETE FROM couch_members WHERE user_id = $1", [uid.casey]);
     if (args.includes("--long")) {
       await pool.query("UPDATE shows SET name = 'ZT The Real Housewives of Salt Lake City' WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [seasonId]);

@@ -23,7 +23,7 @@ const HOMES = [
   ["the season, an episode a box", "[data-season-strip] [data-ep='1']", "tonight", P],
   ["the couch's faces on their episodes", "[data-season-strip] [data-ep] > div:first-child > span, [data-season-strip] button[aria-label*='go there']", "tonight", "after:alex after:casey after:sam pre:alex complete:alex traitors:alex below-deck:alex"],
   ["where everyone is", "button[data-a2-couch]", "tonight", P],
-  ["a box opens its episode", "[data-season-strip] button[aria-label$='Open its recap']", "tonight", "after:alex after:sam pre:alex complete:alex traitors:alex below-deck:alex"],
+  ["a box opens its episode", "[data-season-strip] button[aria-label$='Show its recap below']", "tonight", "after:alex after:sam pre:alex complete:alex traitors:alex below-deck:alex"],
   ["what's yours to do", "[data-strip], [data-night-plate], [data-plate-row]", "tonight", "after:alex pre:alex"],
   ["a runner's job", "[data-runner-line]", "tonight", "pre:alex"],
   ["Seen it? with its stakes", "[data-seen-it]", "tonight", "after:sam"],

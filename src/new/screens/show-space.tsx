@@ -330,11 +330,11 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
   const lab = useTonightLab(show, a2);
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
-  // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news).
+  // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
   const me = useMe();
   const covered = !!useSearchParams().get("page");
   const tuning = useTuningIn(seasonId);
-  const looking = { id: `${me.id}:${seasonId}`, ready: a2 && !!lab, shown: a2 && known && !!lab && !covered && !tuning, mark: lab?.mark ?? 0, stage: lab?.stage ?? "" };
+  const looking = { id: `${me.id}:${seasonId}`, ready: a2 && !ro && !!lab, shown: a2 && known && !!lab && !covered && !tuning, mark: lab?.mark ?? 0, stage: lab?.stage ?? "" };
   const seenKey = (show.people ?? []).map((p) => `${p.userId}:${p.seen ?? ""}`).join(",");
   const people = useMemo(() => Object.fromEntries((show.people ?? []).map((p) => [p.userId, p.seen ?? null])), [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
 

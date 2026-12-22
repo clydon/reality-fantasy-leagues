@@ -119,7 +119,7 @@ async function film({ reduced = false } = {}) {
   }
   await page.waitForTimeout(1300);
   // A box tapped: the one before your mark (the pager below follows it).
-  const box = page.locator("[data-season-strip] button[aria-label$='Open its recap']");
+  const box = page.locator("[data-season-strip] button[aria-label$='Show its recap below']");
   const n = await box.count();
   if (n > 1) {
     beat("tap a box; the pager follows");

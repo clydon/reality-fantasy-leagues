@@ -268,6 +268,13 @@ function DropPlate({ show }: { show: ShowData }) {
   const n = episodesOf(show);
   const who = (show.people ?? []).filter((p) => p.userId !== me.id && p.watching).map((p) => p.name);
   const line = [show.header.show.network, show.solo ? null : who.length ? `${namesOf(who)} ${who.length === 1 ? "is" : "are"} waiting for it` : "Be the first on the couch"];
+  // A show's Tonight has said when, how long until and that it's all at once (the header's answer): what's left is who's waiting, a line.
+  if (show.header.show.kind !== "sport")
+    return (
+      <p data-drop-plate className="mt-4 px-4 type-small text-muted-foreground">
+        {line.filter(Boolean).join(" · ")}
+      </p>
+    );
   return (
     <section className="mt-[18px] px-4">
       <div data-drop-plate className="flex flex-col gap-1 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">

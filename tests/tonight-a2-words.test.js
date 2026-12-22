@@ -127,6 +127,10 @@ test("until says time in words, never a bare clock", () => {
   assert.equal(until(3 * 3600_000 + 2 * 60_000, now), "in 3 hr 2 min");
   assert.equal(until(45 * 60_000, now), "in 45 min");
   assert.equal(until(6 * 86_400_000, now), "in 6 days");
+  // By the calendar: a night and a day off is tomorrow, 34 hours into a second morning is in 2 days, never "in 1 days".
+  const eve = Date.parse("2026-09-23T16:58:00-04:00");
+  assert.equal(until(Date.parse("2026-09-25T02:58:00-04:00"), eve), "in 2 days");
+  assert.equal(until(Date.parse("2026-09-24T23:58:00-04:00"), eve), "tomorrow");
 });
 
 // Part 2: Last time's card keeps today's write-up rules (tonight.tsx WriteUp), and trivia's answers fold in EpisodeExtras'.

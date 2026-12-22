@@ -11,7 +11,12 @@ export function until(at: number, now: number): string {
   const ms = Math.max(0, at - now);
   const h = Math.floor(ms / 3600_000);
   const m = Math.floor((ms % 3600_000) / 60_000);
-  if (h >= 30) return `in ${Math.round(ms / 86_400_000)} days`;
+  if (h >= 30) {
+    // By the calendar, as every other countdown here says it (clock.ts): 34 hours off, two nights from now, is "in 2 days", never "1 days".
+    const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+    const days = Math.round((day(at) - day(now)) / 86_400_000);
+    return days <= 1 ? "tomorrow" : `in ${days} days`;
+  }
   if (h >= 1) return `in ${h} hr${m ? ` ${m} min` : ""}`;
   return `in ${Math.max(1, m)} min`;
 }
