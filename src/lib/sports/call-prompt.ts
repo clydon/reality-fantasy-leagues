@@ -1,4 +1,4 @@
-import { statusesAt, type GameInjury } from "./live-status";
+import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { lineFor, partShare } from "./lines";
 import { keptPlays } from "./final";
 import { driveOdds, halfOdds, lineOdds } from "./call-odds";
@@ -306,7 +306,7 @@ function players(o: PromptIn, part: PartChoice, at: Stand, used: Used, not: stri
       .map((x) => x.id)
   );
   // And whoever the game's report has out now, whatever they did before it said so.
-  for (const i of o.injuries) if (/^(out|doubtful|injured reserve|physically unable|suspen)/i.test(i.status)) hurt.add(i.id);
+  for (const i of o.injuries) if (ruledOut(i.status)) hurt.add(i.id);
   const asked = used.filter((x) => x.person);
   const lastTeam = o.people.find((x) => x.id === lastAsked(used))?.team ?? null;
   const all: { made: Made; person: string; worth: number }[] = [];
