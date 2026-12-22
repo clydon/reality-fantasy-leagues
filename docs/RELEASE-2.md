@@ -55,17 +55,19 @@ queries instead of 250, on a copy of production); the warm-up makes the couch's 
 | Blind | The Traitors 4: 116 of 116 played through. Survivor 49: 164 of 164 |
 | The season rehearsal | on prod-2026-12-02, since Survivor 51 is over on the 12-20 backup and nothing would play forward: realistic and rough to the finale, every invariant holds, 1,008 reads a comparison, all the same as origin/master's |
 | tsc · eslint on every changed file, with the style baseline | 0 · no error in the source; tests and scripts carry the repo's `require()` style |
-| Unit set | UNITLINE |
+| Unit set | 3,681 tests: 3,679 pass, 0 fail, 2 skipped |
 | Production build | compiled; tonight-lab and tonight-round answer 404 outside development |
-| **Every page of a copy of production, as each person** (`crawl-copy.js`, new) | 63 show pages at 390 x 844, 24 at 390 x 667, 27 of the NFL's: no page error, no 5xx, nothing wider than the screen |
+| **Every page of a copy of production, as each person** (`crawl-copy.js`, new) | 65 pages on the final build, and 24 more at 390 x 667: no page error, no 5xx, nothing wider than the screen |
 | **A game that ends before its season** (`check-end-slides.js`, new) | one and three episodes: the winner's slide for the winner, for those who lost, and for someone two behind when they get there; the season-long games at the finale |
 | Tonight: check-tonight-look (and `--reveal`), check-tonight-homes on three stages | pass (trivia's two lines need somebody to have played: played, they're there) |
-| check-moves-run · check-reveal-wait (pace, airing, steps) · check-own-pace · check-whats-on · check-tune-in | pass (pace failed once beside golden and blind, then passed) |
+| check-moves-run · check-reveal-wait (pace, airing, steps) · check-own-pace · check-whats-on · check-tune-in | pass. Two timing steps failed once each on a busy machine, then passed: reveal-wait's pace (run again once) and tune-in's fold after a failed read (run again twice) |
 | check-home-cards · check-new-notify · check-call-prompts · check-ask-people · check-short-games · check-busy-buttons | pass |
 | check-double-taps | pass; its invite flow timed out once under load, then passed alone |
+| **A game started from the tiles** (`check-gallery-start.js`, new) | Just Ep 6 makes a game of Episode 6 alone; How long wins; a couch of one gets its computer player; no auction can be started |
 | check-start-a-game | the server's half passes; the browser's half stops at Computer players' controls, as before (BACKLOG 618) |
 | check-new-hub | everything through On the couch passes; two later steps are behind screens production changed before this release (BACKLOG 651) |
 | check-invite-join | not run: it needs a sports game still to come today |
+| The Traitors 3's Episode 6 revealed on the copy, ten games | a slide a game, no error; Tonight moves on to Episode 7 |
 | Someone brand new | signs up, Home, a show's Tonight, Games and Episodes: no error |
 
 ### What this check fixed
