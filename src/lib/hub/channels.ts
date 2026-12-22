@@ -4,7 +4,7 @@
 //
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
 // A sport has no channel of its own yet (slice 4): its due move is still said (`sportDue`).
-import { splitFrame } from "@/lib/art-frame";
+import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { showWords } from "@/lib/game/show-words";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
@@ -38,7 +38,7 @@ export interface Watch {
   full: string;
   /** What the show calls an episode. */
   word: string;
-  /** Its picture, and where across it the desk framed it (in %); its poster. */
+  /** Its wide picture (never a poster in its place), and where across it the middle of what matters is (0 to 1); its poster. */
   art: { src: string; x: number } | null;
   poster: string | null;
   yours: boolean;
@@ -90,7 +90,8 @@ export interface Now {
 
 /** The one thing to do on a channel. `due`: the screen's yellow. */
 export type Act = { title: string; line: string; href: string; due: boolean } & (
-  | { kind: "move"; soon: boolean }
+  /** `at`: when it locks. */
+  | { kind: "move"; soon: boolean; at: number | null }
   | { kind: "reveal" | "final" | "draft" | "game" }
   | { kind: "join" | "start"; faces: Person[] }
   /** `n`: the one to watch. */
@@ -169,13 +170,15 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
   const at = time(raw.upNext?.airAt);
   const began = raw.premiereDate ? Date.parse(`${raw.premiereDate.slice(0, 10)}T12:00:00Z`) : null;
   const behind = mine == null ? 0 : Math.max(0, out - mine);
-  const picture = splitFrame(raw.show.backdropUrl || raw.show.artUrl);
+  const wide = splitFrame(raw.show.backdropUrl);
+  // What the desk framed, in a crop as tall as the phone's.
+  const seen = wide.frame && frameWindow(wide.frame, 16 / 9, 390 / 640);
   return {
     id: raw.seasonId,
     name,
     full: `${name}${raw.seasonNumber ? ` ${raw.seasonNumber}` : ""}`,
     word: showWords(raw.show.terms).episode,
-    art: picture.src ? { src: picture.src, x: picture.frame?.x ?? 50 } : null,
+    art: wide.src ? { src: wide.src, x: seen ? seen.left + seen.width / 2 : 0.5 } : null,
     poster: splitFrame(raw.show.artUrl).src,
     yours: !!home,
     mine,
@@ -347,7 +350,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (m) {
     const by = byWords(m, now);
     const rest = moves.length > 1 ? `then ${moves.length - 1} more` : at != null && at === w.next?.at ? "before it airs" : by;
-    return { kind: "move", due: true, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: /^locks/.test(by) ? cap(by) : `${m.leagueName}, ${rest}`, href: moveHref(m, w.id) };
+    return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: /^locks/.test(by) ? cap(by) : `${m.leagueName}, ${rest}`, href: moveHref(m, w.id) };
   }
   const here = x.here.filter((y) => y.w?.id === w.id).map((y) => y.p);
   if (liveFor(w) || (startsSoon(w, now) && here.length)) {

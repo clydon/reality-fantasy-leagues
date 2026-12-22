@@ -1,0 +1,151 @@
+"use client";
+
+// Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
+import { useState, type ReactNode } from "react";
+import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
+import type { Hub, Person, Watch } from "@/lib/hub/channels";
+import { finishedWords } from "@/lib/hub/words";
+import type { Couch, CouchHub } from "../../data";
+import { openCouchSheet } from "../../couch/couch-sheets";
+import { ordinal } from "../../games";
+import { NavLink } from "../../nav";
+import { paths } from "../../routes";
+import { useStatsPage } from "../../show/stats";
+import { Sheet } from "../../ui/sheet";
+import { Face } from "./parts";
+import { Poster } from "./row";
+
+export function WhoSheet({ h, hub, couch, id, onClose }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void }) {
+  // The show it was opened on stays in it as it goes.
+  const [last, setLast] = useState(id);
+  if (id && id !== last) setLast(id);
+  const w = h.watches.find((x) => x.id === (id ?? last));
+  const n = w?.who.length ?? 0;
+  return (
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you" : `${n} of you`} on it, ${w.out} of ${w.total} out` : ""}>
+      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} />}
+    </Sheet>
+  );
+}
+
+/** Everyone on a show, furthest first; a tap opens them. (Ask is slice 2's, I've seen it slice 3's, a note slice 5's.) */
+function Who({ h, hub, couch, w, close }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void }) {
+  const stats = useStatsPage();
+  const game = hub?.games.find((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line));
+  const me = w.mine;
+  const rows = [...w.who].sort((a, b) => b.n - a.n || Number(b.p.you) - Number(a.p.you));
+  const said = (p: Person, n: number) => {
+    if (n === 0) return "Not started";
+    const gap = p.you || me == null ? null : n - me;
+    const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
+    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`, news?.ago].filter(Boolean).join(", ");
+  };
+  return (
+    <div>
+      <Season w={w} />
+      <div className="mt-4">
+        {rows.map(({ p, n }) => (
+          <button
+            key={p.id}
+            type="button"
+            data-who-row={p.id}
+            onClick={() => {
+              close();
+              openCouchSheet({ kind: "person", couchId: couch?.id ?? "", userId: p.id });
+            }}
+            className="nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border text-left first:border-t-0"
+          >
+            <Face p={p} size={40} ring={p.you ? "you" : "none"} />
+            <span className="min-w-0 flex-1">
+              <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
+              <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
+            </span>
+            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        ))}
+      </div>
+      {/* For whoever wants more than where we are: my place in the game on it, and the season's own numbers, up to my episode. */}
+      {game && (
+        <NavLink href={paths.gamePage(game.seasonId, game.leagueId)} data-who-game className="nd-press mt-2 flex min-h-[60px] items-center gap-3.5 border-t border-border">
+          <More icon={<span className="type-num text-num">{game.rank ? ordinal(Number(game.rank.replace(/^T/, ""))) : ""}</span>} title={game.name} line={(game.fact || game.line || "").replace(/ · /g, ", ")} />
+        </NavLink>
+      )}
+      {(me ?? 0) > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            stats.openAt(null, w.id);
+          }}
+          className="nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border text-left"
+        >
+          <More icon={<BarChart3 className="size-5" aria-hidden />} title="The season in numbers" line={`Everyone on it, up to ${w.word} ${me}`} />
+        </button>
+      )}
+      {me != null && w.left > 0 && (
+        <NavLink href={paths.watch(w.id, me + 1)} className="nd-press mt-4 flex h-[52px] items-center justify-center rounded-[3px] bg-foreground text-row font-bold text-background">
+          Watch {w.word} {me + 1}
+        </NavLink>
+      )}
+    </div>
+  );
+}
+
+const More = ({ icon, title, line }: { icon: ReactNode; title: string; line: string }) => (
+  <>
+    <span className="grid w-10 flex-none place-items-center">{icon}</span>
+    <span className="min-w-0 flex-1">
+      <b className="block text-row font-bold">{title}</b>
+      <span className="block text-detail text-muted-foreground">{line}</span>
+    </span>
+    <ArrowUpRight className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+  </>
+);
+
+export function ShelfSheet({ watches, now, open, onOpenChange }: { watches: Watch[]; now: number; open: boolean; onOpenChange: (o: boolean) => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Finished" subtitle="One comes back to your row when somebody starts it">
+      <div className="grid grid-cols-3 gap-x-3 gap-y-5">
+        {watches.map((w) => (
+          <NavLink key={w.id} href={paths.show(w.id)} data-shelf={w.id} className="nd-press block">
+            <span className="relative block aspect-[2/3] overflow-hidden rounded-[4px] bg-card">
+              <Poster w={w} />
+            </span>
+            <span className="mt-2 block text-row font-semibold leading-tight">{w.full}</span>
+            <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? finishedWords(w.finishedAt, now).replace(/^./, (x) => x.toUpperCase()) : `All ${w.total}`}</span>
+          </NavLink>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The season as one line, everyone's face at the last one they've seen, by share of its width (any phone's). */
+export function Season({ w, size = 30 }: { w: Watch; size?: number }) {
+  const groups = new Map<number, Watch["who"]>();
+  for (const x of w.who) groups.set(x.n, [...(groups.get(x.n) ?? []), x]);
+  const total = Math.max(1, w.total);
+  const pct = (n: number) => (Math.min(n, total) / total) * 100;
+  return (
+    <span className="relative block h-[52px]" role="img" aria-label={w.who.map((x) => `${x.p.you ? "You" : x.p.name} on ${w.word} ${x.n}`).join("; ")}>
+      <span className="absolute inset-x-0 bottom-[18px] h-[2px] rounded-full bg-foreground/20" />
+      <span className="absolute bottom-[18px] left-0 h-[2px] rounded-full bg-foreground/80" style={{ width: `${pct(w.out)}%` }} />
+      {[...groups.entries()].map(([n, xs]) => {
+        const few = xs.length > 3 ? [...xs].sort((a, b) => Number(b.p.you) - Number(a.p.you)).slice(0, 2) : xs;
+        const wide = size + (few.length - 1) * (size * 0.6) + (xs.length > few.length ? 22 : 0);
+        return (
+          // Its middle on the episode, held inside the line at either end.
+          <span key={n} className="absolute bottom-0 flex flex-col items-center" style={{ left: `clamp(0px, calc(${pct(n)}% - ${wide / 2}px), calc(100% - ${wide}px))`, width: wide, zIndex: xs.some((x) => x.p.you) ? 2 : 1 }}>
+            <span className="flex items-center">
+              {few.map((x, j) => (
+                <Face key={x.p.id} p={x.p} size={size} className={`${j ? "-ml-3" : ""} ${x.p.you ? "z-[1]" : ""}`} />
+              ))}
+              {xs.length > few.length && <span className="type-num ml-1 text-detail">+{xs.length - few.length}</span>}
+            </span>
+            <span className="type-num mt-[5px] text-num-row leading-none">{n}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}

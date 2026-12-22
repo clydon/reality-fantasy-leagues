@@ -1,10 +1,11 @@
 "use client";
 
 import type { Theme } from "@/lib/appearance";
-import { profileApi, useAfterTheme, type Profile } from "../data";
+import { profileApi, useAfterHub, useAfterTheme, useHome, type Profile } from "../data";
 import { showTheme, themeNow, useTheme } from "../appearance";
 import { toast } from "../ui/toast";
-import { Group, Segmented } from "./controls";
+import { useMe } from "../session";
+import { Group, Panel, Segmented, SwitchRow } from "./controls";
 
 // Appearance on Your settings (piece 5; docs/PLAN-new-design.md step 15 part 4, settings Round 1's C12 before it): one control, so
 // shown, not folded: Dark · Light · Same as phone, side by side, Dark preset (the looks are Night and Studio in DESIGN.md; on
@@ -21,6 +22,23 @@ const THEMES: { id: Theme; title: string }[] = [
 export function AppearanceGroup({ p }: { p: Profile | undefined }) {
   const theme = useTheme();
   const after = useAfterTheme();
+
+  // Channels, the new Home (docs/PLAN-hub.md): each person's own switch while it's being lived with; it goes with today's Home.
+  const home = useHome().data;
+  const me = useMe();
+  const channels = (home ? home.user.hub : me.hub) === "channels";
+  const afterHub = useAfterHub();
+  const pickHub = async (on: boolean, undo = true) => {
+    const to = on ? ("channels" as const) : null;
+    afterHub(to);
+    try {
+      await profileApi.save({ hub: to });
+      toast(on ? "Home is Channels" : "Home is as it was", undo ? { undo: () => pickHub(!on, false) } : {});
+    } catch (e) {
+      afterHub(on ? null : "channels");
+      toast.quiet((e as Error).message);
+    }
+  };
 
   const pick = async (t: Theme, undo = true) => {
     const before = themeNow();
@@ -42,6 +60,9 @@ export function AppearanceGroup({ p }: { p: Profile | undefined }) {
       <div data-settings-appearance data-theme-on={theme}>
         <Segmented<Theme> label="Appearance" options={THEMES} value={theme} disabled={!p} attrs={(id) => ({ "data-choice": `theme-${id}` })} onPick={(t) => void pick(t)} />
       </div>
+      <Panel data="hub" className="mt-2.5">
+        <SwitchRow on={channels} title="Channels on Home" line="One show fills Home at a time. Slide the posters to change it" data="hub" disabled={!home} onChange={(on) => void pickHub(on)} />
+      </Panel>
     </Group>
   );
 }

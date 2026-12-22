@@ -384,7 +384,7 @@ async function up(pool, stage) {
   }
   for (const [who, marks] of Object.entries(S1.marks))
     for (const [key, [seen, at]] of Object.entries(marks))
-      await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through, created_at, updated_at, finished_at) VALUES ($1, $2, $3, $4, $5, $6)", [users[who], seasons[key].seasonId, seen, S1.since?.[key] ?? "2026-09-15T12:00:00-04:00", et(at), seen >= seasons[key].count ? et(at) : null]);
+      await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through, created_at, updated_at, seen_at, finished_at) VALUES ($1, $2, $3, $4, $5, $5, $6)", [users[who], seasons[key].seasonId, seen, S1.since?.[key] ?? "2026-09-15T12:00:00-04:00", et(at), seen >= seasons[key].count ? et(at) : null]);
   // Said on the couch's own chat (no game carries it: casey plays none), each with how far they'd seen.
   for (const [who, key, seen, at, text] of S1.said ?? [])
     if (seasons[key]) await pool.query("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, created_at, author_seen) VALUES ($1, $2, $3, $4, 'message', $5, $6, $7)", [couchId, seasons[key].seasonId, users[who], who[0].toUpperCase() + who.slice(1), text, et(at), seen]);

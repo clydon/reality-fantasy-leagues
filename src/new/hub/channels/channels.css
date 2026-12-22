@@ -1,0 +1,77 @@
+/* Channels, the hub (docs/design-round/hub-channels.md): its display sizes past the house's steps, and its motion. Everything moves by
+   transform and opacity, under half a second a move; what loops says someone is there now, or a clock is running out, and nothing else. */
+.ch-says { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.ch-the { font-size: 26px; }
+.ch-do { font-size: 26px; }
+.ch-ep { font-size: 17px; }
+.ch-tag { font-size: 12px; }
+.ch-head { font-size: 34px; }
+.ch-more { font-size: 20px; }
+.ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
+
+@keyframes ch-breathe {
+  0%, 100% { transform: scale(0.86); opacity: 0.25; }
+  50% { transform: scale(1); opacity: 0.85; }
+}
+.ch-breathe { animation: ch-breathe 2.4s ease-in-out infinite; }
+@keyframes ch-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.ch-blink { animation: ch-blink 1.6s ease-in-out infinite; }
+
+/* Someone finished one: their face steps up, over and down onto the next, a ring going out from where it lands. */
+@keyframes ch-step {
+  0% { transform: translate(var(--ch-from), 0); }
+  45% { transform: translate(calc(var(--ch-from) * 0.42), -22px) scale(1.22); }
+  100% { transform: none; }
+}
+.ch-step { animation: ch-step 0.48s cubic-bezier(0.45, 0, 0.2, 1) both; }
+.ch-before { transform: translate(var(--ch-from), 0); }
+@keyframes ch-land {
+  from { transform: scale(0.9); opacity: 0.9; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+.ch-land { animation: ch-land 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
+
+/* A channel comes in from the side it's on; its light behind it. */
+@keyframes ch-in {
+  from { opacity: 0; transform: translate3d(var(--ch-dx, 26px), 0, 0); }
+}
+.ch-in { animation: ch-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ch-fade {
+  from { opacity: 0; }
+}
+.ch-fade { animation: ch-fade 0.36s ease both; }
+
+/* A move done: it says so, leaves, and what's next takes its place. */
+@keyframes ch-rise {
+  from { opacity: 0; transform: translateY(22px); }
+}
+.ch-rise { animation: ch-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.95s both; }
+@keyframes ch-leave {
+  to { opacity: 0; transform: translateX(-34px); }
+}
+.ch-leave { animation: ch-leave 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) 0.7s both; }
+
+/* The picture lags the page as it scrolls away: near and far. Browsers without scroll timelines show it still. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes ch-far {
+      to { transform: translateY(70px); }
+    }
+    .ch-far { animation: ch-far linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
+  }
+}
+@keyframes ch-gone {
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-breathe, .ch-blink { animation: none; opacity: 0.8; }
+  .ch-in, .ch-step { animation: none; }
+  .ch-leave { animation: ch-gone 0.2s both; }
+  .ch-rise { animation: ch-fade 0.2s both; }
+  .ch-t { transition: none !important; }
+  .ch-land { display: none; }
+  .ch-before { transform: none; }
+}

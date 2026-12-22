@@ -1,0 +1,144 @@
+"use client";
+
+// The picture a channel fills the phone with, and the light it throws down the page (docs/design-round/hub-channels.md). The name is at the
+// top, in the same place on every channel: the picture is set to it, never it to the picture. (The person standing in front of the name is
+// slice 6: until then every name is in front, whole.)
+import { memo, useEffect, type CSSProperties, type ReactNode } from "react";
+import type { Channel, Watch } from "@/lib/hub/channels";
+import { colourField } from "../../sports/team-field";
+import { Fit, nameLines, sized } from "./parts";
+
+/** The stage's height, under the phone's own bar. */
+const H = 640;
+/** Where every channel's name starts. */
+const NAME = 88;
+/** On a short phone the picture is smaller too, so its faces stay above the words. */
+const zoomOf = () => (typeof window !== "undefined" && window.innerHeight < 740 ? 0.92 : 1.2);
+/** How far down a 16:9 picture its faces start, near enough. */
+const FACES = 0.14;
+
+/** A show with no picture has a colour of its own, the same every time: its field, its poster, its light. */
+const HUES = ["#a76bb0", "#5089c9", "#35a596", "#e0703f", "#d1567f", "#6f77d6"];
+const hueOf = (id: string) => HUES[[...id].reduce((t, x) => t + x.charCodeAt(0), 0) % HUES.length];
+export const plainField = (id: string) => `linear-gradient(155deg, ${colourField(hueOf(id), "lit")}, ${colourField(hueOf(id), "rest")} 78%)`;
+
+/** What the channel throws on the room: its poster, a few pixels of it, grown until it's only light. */
+export const Light = memo(function Light({ w, moved }: { w: Watch; moved: boolean }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[340px] top-[240px] -z-20 block overflow-hidden bg-[#06080c] [mask-image:linear-gradient(180deg,#000_60%,transparent)]">
+      <span key={w.id} className={`absolute inset-0 block ${moved ? "ch-fade" : ""}`}>
+        {w.poster || w.art ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the season's own poster, its smallest file
+          <img src={sized(w.poster ?? w.art!.src, 92)} alt="" className="absolute -inset-10 h-[calc(100%+80px)] w-[calc(100%+80px)] max-w-none object-cover opacity-75 blur-[34px] brightness-[1.15] saturate-[1.7]" />
+        ) : (
+          <span className="absolute inset-0 block opacity-70" style={{ background: plainField(w.id) }} />
+        )}
+      </span>
+      {/* Under the page's end the room goes dark again, at the same depth the picture's shade leaves off. */}
+      <span className="absolute inset-x-0 bottom-0 block h-[340px] bg-[linear-gradient(180deg,rgba(6,8,12,.46),rgba(6,8,12,.94)_78%)]" />
+    </span>
+  );
+});
+
+/** The channels either side stand ready, so the next one is there the moment it's asked for. */
+export function Pictures({ row, i, dir }: { row: Channel[]; i: number; dir: number }) {
+  return (
+    <div className="absolute inset-x-0 top-0 -z-10 h-[calc(640px+env(safe-area-inset-top,0px))] overflow-hidden [mask-image:linear-gradient(180deg,#000_52%,transparent_92%)]">
+      <div className="absolute inset-x-0 bottom-0 h-[640px]">
+        {row.map((c, n) => (Math.abs(n - i) <= 1 ? <Picture key={c.id} w={c.w} on={n === i} dir={dir} /> : null))}
+      </div>
+    </div>
+  );
+}
+
+const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; dir: number }) {
+  // The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
+  const over = { opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 } as const;
+  const { the, lines } = nameLines(w.name);
+  const max = lines.length > 1 ? 84 : 118;
+  // How far down the name reaches, near enough: the picture starts its faces under it.
+  const foot = NAME + (the ? 24 : 0) + lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
+  const zoom = zoomOf();
+  const y = Math.min(170, foot - 8 - FACES * H * zoom);
+  const name = w.old ? <Name the={null} lines={[w.full]} max={64} /> : <Name the={the} lines={lines} max={max} />;
+  const wide = !w.old && !!w.art;
+  return (
+    <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over}>
+      {/* Its own colours above a picture that starts lower down, so there's no edge. */}
+      {(wide || w.poster) && (
+        // eslint-disable-next-line @next/next/no-img-element -- the picture's smallest file
+        <img src={sized(wide ? w.art!.src : w.poster!, 300)} alt="" aria-hidden decoding="async" className="absolute -inset-x-6 -top-[calc(24px+env(safe-area-inset-top,0px))] h-[calc(340px+env(safe-area-inset-top,0px))] w-[calc(100%+48px)] max-w-none object-cover object-top blur-[22px]" />
+      )}
+      {wide ? (
+        <span className="absolute inset-0 block overflow-hidden">
+          <span className="ch-far absolute inset-0 block" style={y > 0 ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the show's own art, any host; the tune in carries it into the show */}
+            <img src={w.art!.src} alt="" draggable={false} decoding="async" data-art={w.id} style={placed(w.art!.x, zoom, y)} />
+          </span>
+          <Shade />
+        </span>
+      ) : w.poster ? (
+        <>
+          {/* A season long over (the show's banner is this year's), or a show with no banner: its poster is its picture. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- the season's own poster, any host */}
+          <img src={w.poster} alt="" draggable={false} decoding="async" data-art={w.id} className="absolute inset-x-0 top-[94px] h-[540px] w-full object-cover object-[50%_10%] [mask-image:linear-gradient(180deg,transparent,#000_70px,#000_38%,transparent_60%)]" />
+          <span aria-hidden className="absolute inset-x-0 top-0 h-[230px] bg-[linear-gradient(180deg,rgba(6,8,12,.5)_50%,transparent)]" />
+        </>
+      ) : (
+        <span data-art={w.id} className="absolute inset-0" style={{ background: plainField(w.id) }} />
+      )}
+      {/* The name slides a little as the channel comes in. */}
+      <span className={`block ${on && dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 24}px` } as CSSProperties}>
+        {name}
+      </span>
+    </span>
+  );
+});
+
+const Shade = () => <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.38),rgba(6,8,12,.28)_30%,transparent_48%)]" />;
+
+/** Where a 16:9 picture sits so its middle (or what the desk framed) stands in the middle of the phone, whatever the phone's width. */
+function placed(x: number, zoom: number, y: number): CSSProperties {
+  const h = H * zoom;
+  const w = (h * 16) / 9;
+  return { position: "absolute", height: h, width: w, maxWidth: "none", objectFit: "cover", top: y, left: `min(0px, max(calc(100% - ${w}px), calc(52% - ${x * w}px)))` };
+}
+
+function Name({ the, lines, max }: { the: string | null; lines: string[]; max: number }): ReactNode {
+  return (
+    <span aria-hidden className="absolute inset-x-4 block" style={{ top: NAME }}>
+      {the && <span className="type-title ch-the block">{the}</span>}
+      {lines.map((l) => (
+        <span key={l} className="type-title ch-name block">
+          <Fit max={max}>{l}</Fit>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const asked = new Set<string>();
+/** The rest of the row's pictures, brought in while a thumb is on it (nearest first), so the one it stops on is there. Nothing's asked for
+ *  before then: most visits never leave the first channel. */
+export function usePicturesAhead(row: Channel[], i: number, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let off = false;
+    const near = row.map((c, n) => ({ c, d: Math.abs(n - i) })).sort((a, b) => a.d - b.d);
+    void (async () => {
+      for (const { c } of near) {
+        const src = c.w.old ? c.w.poster : (c.w.art?.src ?? c.w.poster);
+        if (off) return;
+        if (!src || asked.has(src)) continue;
+        asked.add(src);
+        const img = new Image();
+        img.src = src;
+        await img.decode().catch(() => {});
+      }
+    })();
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- from where the thumb came down; the rest follow in turn
+  }, [on]);
+}

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
+import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
@@ -81,6 +82,22 @@ export function HomeScreen() {
     window.history.replaceState(window.history.state, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAsked, ready]);
+  // Which Home is theirs (user_settings.hub, 0497: Settings, Appearance): Channels, one show filling the phone (docs/PLAN-hub.md), unless
+  // nobody here watches a show yet; the layout's own read says it before the home's is in, so neither shows in the other's place. A look
+  // asked for by address (`?hub=`) is today's.
+  const channels = !error && !asked && (home ? (home.user.hub ?? null) : (me.hub ?? null)) === "channels" && (!home || hasChannels(home, couch));
+  if (channels)
+    return (
+      <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
+        <LookProvider look={look}>
+          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={() => setProfile(true)} /> : <ChannelsLoading />}
+          <Tour home={home} hub={hub} solo={shape === "solo"} />
+        </LookProvider>
+        <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
+        <CouchPages home={home} couch={couch} hub={hub} />
+        {home && <GuidePage home={home} couch={couch} />}
+      </div>
+    );
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
       <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
