@@ -5,6 +5,7 @@ import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards"
 import { requireSeason } from "@/lib/server/couches";
 import { readOnlyFor } from "@/lib/server/read-only";
 import { couchOthers, seasonGames, seasonGamesViaCards } from "@/lib/server/season-games";
+import { noted } from "@/lib/server/request-once";
 
 // Your games on a show (docs/PLAN-new-design.md step 1): with `?couch=` that couch's games here that you play, else
 // all of yours. Each one's moves for the next episode, its table, its rules and its cast, as far as you've seen
@@ -58,7 +59,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
     const flag = await cardsMode("CARDS_GAMES");
     if (flag === "on") {
       const got = await seasonGamesViaCards(user, seasonId, couchId, { running }, { readOnly: acting }).catch(fallBack("[cards] games fell back to today's read:"));
-      if (got) return NextResponse.json(got);
+      // `settled`: the look settled something due in a game, so what Home said of your moves may be a read behind (useShow asks it again).
+      if (got) return NextResponse.json(noted("settled") ? { ...got, settled: true } : got);
     } else if (flag === "shadow" && !acting && shadowNow()) {
       // Cards first: a miss settles what's due in a game, and today's read then sees the same games, so a settle never shows as a difference.
       const where = new Map<string, string>();
@@ -68,7 +70,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
       return NextResponse.json(today);
     }
   }
-  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only, ahead });
+  const read = await seasonGames(user, seasonId, couchId, readOnly, { running, only, ahead });
+  const mine = noted("settled") ? { ...read, settled: true } : read;
   if (one && only && couchId && !readOnly && !mine.games.length) return NextResponse.json(await couchOthers(user, seasonId, couchId, { only: one }));
   return NextResponse.json(mine);
 });

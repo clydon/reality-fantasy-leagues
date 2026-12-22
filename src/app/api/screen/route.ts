@@ -26,6 +26,10 @@ const LOADERS: Record<ScreenPart, () => Promise<{ GET: unknown }>> = {
   "/api/seasons/[seasonId]/games": () => import("@/app/api/seasons/[seasonId]/games/route"),
   "/api/seasons/[seasonId]/episodes": () => import("@/app/api/seasons/[seasonId]/episodes/route"),
   "/api/seasons/[seasonId]/archive": () => import("@/app/api/seasons/[seasonId]/archive/route"),
+  "/api/seasons/[seasonId]/answers": () => import("@/app/api/seasons/[seasonId]/answers/route"),
+  "/api/seasons/[seasonId]/aired": () => import("@/app/api/seasons/[seasonId]/aired/route"),
+  "/api/seasons/[seasonId]/start": () => import("@/app/api/seasons/[seasonId]/start/route"),
+  "/api/seasons/[seasonId]/watch": () => import("@/app/api/seasons/[seasonId]/watch/route"),
   "/api/seasons/[seasonId]/polls": () => import("@/app/api/seasons/[seasonId]/polls/route"),
   "/api/seasons/[seasonId]/stats": () => import("@/app/api/seasons/[seasonId]/stats/route"),
   "/api/seasons/[seasonId]/trivia": () => import("@/app/api/seasons/[seasonId]/trivia/route"),
@@ -52,20 +56,18 @@ export const GET = apiRoute(async (req) => {
   const asked = url.searchParams.getAll("p");
   if (!asked.length || asked.length > MAX_SCREEN_PARTS) throw new HttpError(400, `Ask for 1 to ${MAX_SCREEN_PARTS} parts`);
   const parts = await Promise.all(
-    asked.map(async (p): Promise<[string, number, unknown]> => {
+    // Each part as text: its route's answer as it wrote it, never read back and written again (0.3 MB on a show's page).
+    asked.map(async (p): Promise<string> => {
+      const said = (status: number, body: string) => `[${JSON.stringify(p)},${status},${body}]`;
       const at = new URL(p, url.origin);
-      if (at.origin !== url.origin) return [p, 400, { error: "Not a part" }];
+      if (at.origin !== url.origin) return said(400, JSON.stringify({ error: "Not a part" }));
       const found = screenPartOf(at.pathname);
-      if (!found) return [p, 404, { error: "Not a part a screen asks for" }];
+      if (!found) return said(404, JSON.stringify({ error: "Not a part a screen asks for" }));
       const { GET: handler } = (await LOADERS[found.pattern]()) as { GET: Handler };
       const res = await handler(new Request(at, { method: "GET", headers: req.headers }), { params: Promise.resolve(found.params) });
       const text = await res.text();
-      try {
-        return [p, res.status, text ? JSON.parse(text) : null];
-      } catch {
-        return [p, res.status, null];
-      }
+      return said(res.status, text && (res.headers.get("content-type") ?? "").includes("json") ? text : "null");
     })
   );
-  return NextResponse.json({ parts }, { headers: { "cache-control": "private, no-store" } });
+  return new Response(`{"parts":[${parts.join(",")}]}`, { headers: { "content-type": "application/json", "cache-control": "private, no-store" } });
 });

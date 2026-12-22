@@ -10,6 +10,7 @@ import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
 import { stopwatch } from "./timing";
+import { note } from "./request-once";
 
 // What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
 // design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
@@ -125,6 +126,7 @@ export async function settleDue(leagueId: string, state: LeagueState): Promise<b
 async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnType<typeof stopwatch>, writes: Writes = atOnce): Promise<LeagueState | null> {
   if (!(await dueStamped(leagueId, state, sw))) return null;
   return writes(async () => {
+    note("settled");
     const before = draftTurn(state);
     const next = await withLeagueLock(leagueId, () => {});
     if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);

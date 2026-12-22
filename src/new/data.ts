@@ -458,7 +458,7 @@ export function useSeasonGames(seasonId: string, couchId: string | null, enabled
     queryKey: ["new-design", "games", seasonId, couchId],
     // Each game's computer players, kept for their faces (ui/bot-seats.ts: a robot wherever their seat's face is drawn).
     queryFn: () =>
-      get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${seasonId}/games${query}`).then((r) => {
+      get<{ seenThrough: number | null; games: GameView[]; settled?: true }>(`/api/seasons/${seasonId}/games${query}`).then((r) => {
         markBotSeats((r.games ?? []).flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
         return r;
       }),

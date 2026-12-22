@@ -83,18 +83,20 @@ export function useShow(seasonId: string) {
   if (play.data?.games?.length) markGames(play.data.games.map((g) => g.leagueId));
   // A game's read does what's come due in it (league-read.ts readyLeague: a waiver week opening, say), and the home's moves, read
   // beside it, can miss that: the strip said nothing of a replacement until the home's next read (step 3's Alex, 2026-11-15). So
-  // once a visit, a games read that lands after the home's reads the home again.
+  // once a visit, a games read that lands after the home's, and says it settled something (`settled`), reads the home again. (Every
+  // games read did until docs/PLAN-speed.md step 4: a second full Home on every open of Tonight and Games.)
   const qc = useQueryClient();
   const homeAgain = useRef(false);
+  const settled = !!play.data?.settled;
   useEffect(() => {
-    if (homeAgain.current || readOnly || !play.dataUpdatedAt || !home.dataUpdatedAt || play.dataUpdatedAt <= home.dataUpdatedAt) return;
+    if (homeAgain.current || readOnly || !settled || !play.dataUpdatedAt || !home.dataUpdatedAt || play.dataUpdatedAt <= home.dataUpdatedAt) return;
     homeAgain.current = true;
     // Several parts of a page hold this hook, and each asked: three full home reads at once, queued one behind the other by the browser
     // (2026-12-17). They ask once between them for each games read that lands.
     if (homeAskedFor.get(seasonId) === play.dataUpdatedAt) return;
     homeAskedFor.set(seasonId, play.dataUpdatedAt);
     void qc.invalidateQueries({ queryKey: ["new-design", "home"], exact: true });
-  }, [play.dataUpdatedAt, home.dataUpdatedAt, readOnly, qc, seasonId]);
+  }, [settled, play.dataUpdatedAt, home.dataUpdatedAt, readOnly, qc, seasonId]);
   const episodes = useSeasonEpisodes(seasonId, couchId, canRead);
   const couch = readOnly ? readOnlyCouch(readOnly, space.data) : yourCouch;
   const cached = readOnly ? undefined : home.data?.shows.find((s) => s.seasonId === seasonId);

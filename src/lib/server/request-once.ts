@@ -30,6 +30,13 @@ export function once<T>(key: string, read: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/** Something this request did that a part of it says in its answer (a game settled as it was looked at: league-read.ts). */
+export const note = (what: string) => void store.getStore()?.set(`note:${what}`, Promise.resolve(true));
+export const noted = (what: string) => !!store.getStore()?.has(`note:${what}`);
+
+/** Whether a request's reads are being shared now: something asked early (air-times.ts) is only then there for whoever needs it next. */
+export const sharing = () => !!store.getStore();
+
 /** Under ONCE_FREEZE=1 (the checks' servers), `v` frozen deep: something kept and shared across reads (a card's list) fails loudly if a
  *  reader changes it. Otherwise `v` as it is. */
 export function frozenForChecks<T>(v: T): T {
