@@ -5046,6 +5046,73 @@ of 3,495 (2 skipped, 0 failing), new: tests/plate-rows.test.js, tests/next-show.
 --diff, every read the same; golden.js against a22075be, 118 games on 5 seasons and 14,140 reads, every one the same (Below Deck 11 and 12
 made no game here: that show isn't set up as a game in this database); blind.js on The Challenge 41, 125 games all played through, one of
 them a head to head with playoffs. The blind run was stopped after that season (half an hour each); the season rehearsal wasn't run.
+## 2026-12-21 · Lane 8, part 2: the reveal's end slides (grid-8; the main session, 8:10 PM: "two-thirds empty")
+
+A season's end was "YOU WON", three small faces and a black screen. Impeccable alone (bolder, then the craft floor), as the note asked: no
+new round. Story https://claude.ai/artifact/N2jnds9cGRy4zfWv5j5nHu.
+
+- **The winner owns the slide as a team owns its half of a matchup** (won-picture.tsx WinnerField): their face at 184 px, crowned, on a
+  field of their own couch colour that fades into the ground, the title over the ground at its left. A tie, a couch team and the couch:
+  each face on its colour, the colours blending where they meet. The crown is green only when you won, as the title is. Everyone else is
+  under it by place, each a step smaller.
+- **How it was won, one picture a kind** (src/lib/game/won-story.ts, pure): points and a bank a race; a pool on lives a line a person,
+  broken by a cracked heart where a life went; a streak its nights, bright through the best run; a head to head's playoffs the bracket with
+  the winner's way through; questions, calls and lines a bar an episode; episodes won a cell an episode; Together everyone's right
+  answers under the nights the couch lost a life; a game in stages its stages' nights in one race. Season calls and a market keep no
+  nights, so they are totals. A picture whose numbers don't come to the table's is never drawn.
+- **One key for all of them, the race graph's:** yours white, the winner in the colour of their field, whoever the line names in theirs,
+  everyone else quiet.
+- **The turning point:** "Jordan led until Ep 5" only of someone who had led most of the way; where the lead kept changing hands,
+  "Jordan went in front in Ep 11" (the first frames said "Riley led until Ep 11" over a graph led by somebody else).
+- **Motion:** the picture draws an episode at a time (up to 0.9 s), then the winner, the crown and the line land with it: about 1.5 s,
+  and a tap goes on at any moment. The line waits for the winner, since "Sam never missed" told it early. Reduced motion: all there.
+- **It fits the phone it's on:** the picture takes what the stage has left, measured (360 by 667 holds every kind).
+- **Decided here:** a stage that ends with its whole game has no slide of its own ("Jordan won" twice, a tap apart). "Your season" says
+  "You won 3 of 5" and drops its race, which was the first game's again. The game page's end card keeps its small podium.
+- **RaceChart** (the sports lane's, shared) takes `height`, `paint` and no `onLit`: without it the graph is a picture, no buttons in it
+  (the "button inside a button" on the end slide, BACKLOG 624).
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,494 of 3,496 (2 skipped, 0 failing), tests/won-story.test.js new
+(8 cases). tests/game-spec.test.js's round trip left out the show's word for its groups, which game-rules.ts passes: it failed only with
+the One From Each witness in the database. No engine, scoring or rulebook code changed, so no long checks.
+
+## 2026-12-21 · Lane 8, part 1: the reveal's game slide, every kind of game (grid-8; BACKLOG 622)
+
+Lane 8 has the reveal, the watch along's chip, row and door, and the game page; lane 7 the bell, Home and the Games row. Intent
+l8-p1-slide-intent.md (intent:articulate), PFD l8-p1-slide-pfd.md (solve), Impeccable shape l8-p1-slide-shape.md (A1 to A14); the check
+l8-p1-critique.md (15/24, six heuristics apply), l8-p1-pfd-eval.md (45 before, 70 after), l8-p1-cold-read.md, then one batch. Story
+https://claude.ai/artifact/UU3RLWhRfzoBgdBDJuHTHv. The reveal's column is closed: 33 cells (316 open to 283).
+
+- **One slide for every game, five parts in one order:** the news, what it means, yours as rows, one line when a rule did something,
+  everyone. A new kind of game fills rows (reveal-slides.tsx NightRow), never a layout of its own.
+- **The news is the night in the game's own words** (episode-view.ts plainNight beside nightOf): "2 of 3 right", "+180", "Your 1st went
+  home", "3 of 5 goals", "Saved by Riley and Sam"; the place and the gap under it. **A last night says how you finished**, in green only
+  when you won, for every kind of game; the pick that went home is the line under it.
+- **A row:** a 40 px tile with its tick or cross, the name, every reason with its points (whole, never cut), the couch's faces who chose
+  it too, the points at the ladder's right edge. A rule that decided the pay is said ("Only you had it", "Split with Riley", "Riley and
+  Sam said it too, so it pays nobody"); a wrong answer says what was right.
+- **The rows add up to the night:** a bank's ticket has a row, a bounty and a secret role are rows, predictions stay under a shared
+  lineup's faces, couch teams show each person's night and "average", totals keep their decimal at any size.
+- **The one line** (slide-rows.ts ruleLine, extrasLeft): "Double points tonight, chosen by Jordan", "Sam was the Traitor", "You can still
+  use a mulligan and buy back in once", "Your bonus bets covered 20".
+- **Everyone's night in words** where a number can't say it: "Alexis went home", "Used a mulligan", "Bought back in", "3rd in New draft",
+  "Won it · 4 points" beside episodes won, "Cut Ep 8" once a guillotine is over. A record is in words ("1 win, 3 ties").
+- **Named choices, the defaults taken (the user can overturn them):**
+  - Someone who goes home from your bench isn't the news: the place is, and they keep a row ("Went home · on your bench") and the
+    replacement owed. All three checks read "Linnea went home" in red as a bad night on a night that led. The bell reads the same words.
+  - Points lost are in the ink of points won, with a minus: DESIGN.md's "red is for leaving" over the shape's A4.
+  - Grey is only someone who left. A wrong answer keeps its colour and gets the cross.
+  - A game over before the episode has no slide.
+- **Bugs found and fixed on the way:** the winner you had called read as "Out" at the finale; a win was in red when someone on the bench
+  went home; a pool's second pick was never named; the reveal read bingo and calls with the link's couch (often none), so your own ticks
+  settled alone and the slide's lines disagreed with the game's page (28 against 21); the winners' slides said dollars, episodes, calls and
+  lines as points, couch teams by seat, and a game won together as a four-way tie.
+- **The witnesses:** game-types-world.js `--rules` (a race to the finale, a double-points twist, tribe slots, Weekly Goals W21, One From
+  Each W22) on the season's real votes and tribes (.ui-atlas/tonight-round/real-votes.json, local only); `--through=7`; the games of
+  questions hold the real season's moments now, so "Who wins immunity?" settles as it happened.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,486 of 3,488 (2 skipped, 0 failing), tests/slide-rows.test.js new;
+scoring-shapes every read the same. No engine, scoring or rulebook code changed, so no long checks.
 
 ## 2026-12-21 · Lane 7, part 12: out of it, and over (the redesign lane, session 62; BACKLOG 622)
 

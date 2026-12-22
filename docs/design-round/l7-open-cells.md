@@ -5,12 +5,12 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 221 cells (137 missing, 84 partly, 0 designed). Rerun after every part.
+Open: 188 cells (113 missing, 75 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 13 |
-| Reveal's game slide | 17 |
+| Reveal's game slide | 0 |
 | Home plate + strip | 4 |
 | Watch along: chip + row | 11 |
 | Watch along: its door | 9 |
@@ -38,25 +38,7 @@ Open: 221 cells (137 missing, 84 partly, 0 designed). Rerun after every part.
 
 ## Reveal's game slide
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | final **M**, end **M** | Head-to-head league |
-| Fantasy league | A player's scoring (for, neutral, against) (`player-scoring`) | mid **P**, final **P** |  |
-| Fantasy league | Waivers (claims) (`claims`) | final **M** |  |
-| Fantasy league › Knockouts | Lives and still in (`still-in`) | end **P** | Survival pool › Last one standing |
-| Fantasy league › Race to a target | Race to a target (`race`) | final **M**, end **M** |  |
-| Fantasy league › A season of mini-games | Stages (`stages`) | mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | mid **P**, end **P** |  |
-| Survival pool › Weekly goals | Objectives (`objectives`) | mid **M**, final **M**, end **M** |  |
-| Prediction sheet | Your answers against the results (`answers`) | mid **P**, final **P**, end **M** | Confidence picks; Betting pool; Rotating host |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | final **P** |  |
-| Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
-| Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
-| Confidence picks | Stakes (confidence, chips) (`stakes`) | mid **M**, final **M** |  |
-| Season predictions | Season calls (`season-calls`) | mid **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | final **M**, end **M** |  |
+Nothing open.
 
 ## Home plate + strip
 

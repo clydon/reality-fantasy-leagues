@@ -13,7 +13,7 @@ import { leadersOf, spreadLabels, type Race } from "@/lib/sports/race";
 import { Avatar } from "../ui/bars";
 import { useLookOrNull } from "../show/people-look";
 
-const PLOT_H = 120;
+const PLOT = 120;
 const PAD = 8;
 const PITCH = 22;
 /** The run between the plot's end and the end labels, for a leader to a label pushed off its line's end. */
@@ -72,7 +72,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null }: {
+export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -86,9 +86,14 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   /** A label under some steps (index 1..n; the start is 0), null elsewhere: words (11 px caps), or any node (a game's logos). */
   xLabels: (ReactNode | null)[];
   lit: string | null;
-  onLit: (id: string | null) => void;
+  /** Left out, the graph is a picture: nothing on it takes a tap (the reveal's slides, whose tap goes on). */
+  onLit?: (id: string | null) => void;
   /** A control on the caption's line, at its right (a season's Wins | Points). */
   aside?: ReactNode;
+  /** The plot's height (120): the reveal's end slide gives it the screen it has. */
+  height?: number;
+  /** Some lines in a colour of the caller's, by person (the end slide's: the winner's, and whoever its line is about); yours stays white. */
+  paint?: Record<string, string>;
 }) {
   const look = useLookOrNull();
   const box = useRef<HTMLDivElement>(null);
@@ -126,8 +131,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   const leaderIds = youLead ? new Set<string>() : new Set([...leaders].slice(0, 2));
   const drawn = levelAll ? [] : band ? others.filter((l) => leaderIds.has(l.id) || l.id === lit) : others;
   const toneOf = raceTone(race, lit, (id) => look?.colour(id));
-  const tone = (id: string) => toneOf(id).stroke;
-  const order = [...drawn].sort((a, b) => Number(a.id === lit) - Number(b.id === lit) || Number(leaderIds.has(a.id)) - Number(leaderIds.has(b.id)));
+  const tone = (id: string) => paint?.[id] ?? toneOf(id).stroke;
+  const order = [...drawn].sort((a, b) => Number(!!paint?.[a.id]) - Number(!!paint?.[b.id]) || Number(a.id === lit) - Number(b.id === lit) || Number(leaderIds.has(a.id)) - Number(leaderIds.has(b.id)));
   // Lines level at a point are spread 3.5 px apart there (the main session's note: two people tied all the way read as one line under
   // two faces), yours kept exact, so two who took one path show as two lines; the start, where everyone is 0, stays one point.
   const onPlot = [...(you ? [you] : []), ...drawn];
@@ -179,7 +184,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
         {aside}
       </div>
       <div ref={box} className="relative" style={{ height: PLOT_H + xH }}>
-        <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={() => lit && onLit(null)}>
+        <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={onLit ? () => lit && onLit(null) : undefined}>
           <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />
           <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke="var(--border)" strokeWidth={1} />
           {/* The scale's one number, unless the leader's label already says it (the main session's note: "1,231" twice). */}
@@ -226,17 +231,9 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
           const faces = [...ls].sort((a, b) => Number(b.you) - Number(a.you) || Number(b.id === lit) - Number(a.id === lit));
           const isYou = ls.some((l) => l.you);
           const isLit = ls.some((l) => l.id === lit);
-          return (
-            <button
-              key={t}
-              type="button"
-              data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")}
-              onClick={() => (isYou ? onLit(null) : onLit(faces[0].id === lit ? null : faces[0].id))}
-              aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
-              aria-pressed={isYou ? undefined : isLit}
-              className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              style={{ left: pw + LEAD + 4, top: ys[k] - 11 }}
-            >
+          const place = { left: pw + LEAD + 4, top: ys[k] - 11 };
+          const end = (
+            <>
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
                   <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
@@ -246,6 +243,26 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
                 {faces.length > 3 && <span className="ml-0.5 text-badge font-semibold text-muted-foreground">+{faces.length - 3}</span>}
               </span>
               <b className={`type-num leading-none ${isYou ? "text-[17px] text-white" : isLit ? "text-row text-foreground" : "text-row text-muted-foreground"}`}>{num(t)}</b>
+            </>
+          );
+          if (!onLit)
+            return (
+              <span key={t} aria-hidden data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")} className="absolute flex h-[22px] items-center gap-1" style={place}>
+                {end}
+              </span>
+            );
+          return (
+            <button
+              key={t}
+              type="button"
+              data-race-end={isYou ? "you" : ls.map((l) => l.id).join(",")}
+              onClick={() => (isYou ? onLit(null) : onLit(faces[0].id === lit ? null : faces[0].id))}
+              aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
+              aria-pressed={isYou ? undefined : isLit}
+              className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              style={place}
+            >
+              {end}
             </button>
           );
         })}

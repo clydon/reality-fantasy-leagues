@@ -163,6 +163,13 @@ export function useOpenMorning() {
   return (n: number) => askMorning(n);
 }
 
+/** An episode's names for the end slides' pictures: "Ep 9", "the finale"; a sport's week by its own. */
+const endWords = (show: ShowData) => ({
+  ep: (n: number) => epName(show.words, n, "short"),
+  last: show.header?.sportsLeague ? null : "the finale",
+  each: show.words.episode.toLowerCase(),
+});
+
 const noop = () => () => {};
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
@@ -319,7 +326,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         error={error}
         replay={replay}
         endings={endingsOf(show.play, n)}
-        podiums={podiumsOf(show.play, n)}
+        podiums={podiumsOf(show.play, n, endWords(show))}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -685,7 +692,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           n={reveals[0].episode}
           r={paceBeats(reveals)}
           endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
-          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
+          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}

@@ -93,9 +93,6 @@ strip's "3 more" not saying more of what, the finished games' white See the fina
 - **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
   `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
   lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
-- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
-  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
-  its stage didn't hit it. [the redesign lane]
 - **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
   finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
   show 2nd and 3rd swapped on the tags. [the engine]
@@ -140,6 +137,23 @@ grid-8) has the reveal's slide, the watch along and the game page.
     sheetNightWords and delete lane 8's `ranked` lines in answers.ts revealAnswers.
   - A cold first load draws Home's plate before the couch's read is in, then its rows push the page down: hold the height.
   - Injured reserve: a seat out of the playoffs can still drop a player there (passed to the sports lane by the main session).
+- **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
+  won drawn under it. Left from it:
+  - A market's week by week isn't on the game's read (only now and the episode before), so The Market shows totals.
+  - Not shot: a winner with an uploaded photo, nine people or more, 200% text, a sport's season, a pool the whole couch lost.
+  - Two level on lives at the end by a tie-break say only when the last of them went out.
+- **Lane 8, part 1 done (grid-8): the reveal's game slide for every kind of game** (decisions.md "Lane 8, part 1"; 316 open to 283; the
+  reveal's column closed). Left from it:
+  - A whole team's faces carry no points (One From Each pays +6 and nothing says why), and The Market shows no team: a market's people
+    and what each is worth tonight.
+  - Head to head: three people level on record are 1st, 2nd and 3rd and nothing says what split them.
+  - "Same lineup as Lineup League" shows faces only; whoever skipped ahead never saw the reasons (part 2's choice, kept).
+  - Season calls: who else said each of the final three; nobody's standing before the finale.
+  - The next cut is read against the episodes made so far, not the season's length (game-view.ts twistsOf's `last`), so a guillotine that
+    cuts every four never says its next cut until the episode before it: every view, the engine's reader.
+  - The Pool's bell row names only the first of two picks (push-events.ts; lane 7 told). The bell's ranking still says "Alexis, your 1st"
+    where the slide says "Your 1st went home" (sheetNightWords: lane 7 told).
+  - Motion, 200% text, a solo player and the slow filmstrip weren't shot.
 - **Part 12 done (session 62): out of it, and over** (decisions.md "Lane 7, part 12"; 347 open to 316). Nobody who can't score any more is
   asked for a move (src/lib/game/seat-done.js), and the bell's end line says who won, how and your finish, in Home's words, for every kind
   of game. Left from it:
