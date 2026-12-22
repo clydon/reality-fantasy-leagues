@@ -286,7 +286,7 @@ function Moved({ by }: { by: number }) {
  * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode. `among`: the read its
  * stages are in, where it isn't yours (the couch's).
  */
-export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null }) {
+export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, picture = null }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** The game's season as one picture, over who's on your team (Play's lab: docs/design-round/play-shape.md). */ picture?: ReactNode }) {
   const seasonId = show.header?.seasonId ?? "";
   const [open, setOpen] = useState(startOpen);
   const ctx = { next: show.upNext?.number ?? null, watcher };
@@ -423,7 +423,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
             {overUnder ? <OverUnderFact show={show} g={g} watcher={watcher} /> : w.fact}
           </small>
         )}
-        {people}
+        {picture ?? people}
       </NavLink>
       {behind.length > 0 && <p className="-mt-1 pb-2.5 text-detail text-muted-foreground">Hidden from {behind.length > 2 ? `${behind.slice(0, -1).join(", ")} and ${behind[behind.length - 1]}` : behind.join(" and ")} until they finish</p>}
       {rows.map((m) => (
