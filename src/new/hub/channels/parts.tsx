@@ -29,7 +29,7 @@ export function Face({ p, size = 32, ring, live, className = "" }: { p: Person; 
           fontSize: Math.round(size * 0.44),
           // Not known yet: a quiet disc, never a face that guesses (release 1.3).
           background: known ? look.colour(p.id) : "#2a3140",
-          boxShadow: edge === "you" ? "0 0 0 2.5px #fff, 0 3px 10px rgba(0,0,0,.45)" : edge === "ground" ? "0 0 0 2px rgba(8,10,16,.9), 0 3px 10px rgba(0,0,0,.35)" : undefined,
+          boxShadow: live ? "0 0 0 2.5px var(--live), 0 3px 10px rgba(0,0,0,.4)" : edge === "you" ? "0 0 0 2.5px #fff, 0 3px 10px rgba(0,0,0,.45)" : edge === "ground" ? "0 0 0 2px rgba(8,10,16,.9), 0 3px 10px rgba(0,0,0,.35)" : undefined,
         }}
       >
         {picture ? (

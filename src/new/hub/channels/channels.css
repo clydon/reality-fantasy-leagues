@@ -10,13 +10,13 @@
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
 
 @keyframes ch-breathe {
-  0%, 100% { transform: scale(0.86); opacity: 0.25; }
-  50% { transform: scale(1); opacity: 0.85; }
+  0%, 100% { transform: scale(0.9); opacity: 0.35; }
+  50% { transform: scale(1.06); opacity: 0.9; }
 }
 .ch-breathe { animation: ch-breathe 2.4s ease-in-out infinite; }
 @keyframes ch-blink {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  50% { opacity: 0.45; }
 }
 .ch-blink { animation: ch-blink 1.6s ease-in-out infinite; }
 
@@ -34,6 +34,11 @@
 }
 .ch-land { animation: ch-land 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
 
+/* The picture comes further than the words in front of it, and settles once as the page opens. */
+@keyframes ch-slide {
+  from { transform: translate3d(var(--ch-dx, 0), 0, 0) scale(1.05); }
+}
+.ch-slide { animation: ch-slide 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* A channel comes in from the side it's on; its light behind it. */
 @keyframes ch-in {
   from { opacity: 0; transform: translate3d(var(--ch-dx, 26px), 0, 0); }
@@ -68,7 +73,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-breathe, .ch-blink { animation: none; opacity: 0.8; }
-  .ch-in, .ch-step { animation: none; }
+  .ch-in, .ch-step, .ch-slide { animation: none; }
   .ch-leave { animation: ch-gone 0.2s both; }
   .ch-rise { animation: ch-fade 0.2s both; }
   .ch-t { transition: none !important; }

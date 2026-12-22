@@ -41,7 +41,7 @@ const shot = async (page, name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: tr
 
 async function phone(who, o = {}) {
   const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, ...o });
-  await b.page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
+  if (o.clock !== false) await b.page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
   b.page.on("pageerror", (e) => check(false, "no page error", String(e).slice(0, 200)));
   return b;
 }
@@ -334,7 +334,8 @@ const PARTS = {
 
   "the switch": async () => {
     await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [WORLD.users.alex]);
-    const { page, close } = await phone("alex");
+    // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
+    const { page, close } = await phone("alex", { clock: false });
     try {
       await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
       await page.locator("[data-upnext]").waitFor({ timeout: 60000 });
@@ -359,14 +360,12 @@ const PARTS = {
       await row.scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       await row.tap();
-      // (A tap within a third of a second of an answer landing is let go: kept-reads.tsx onTap. Nobody's that quick.)
       await page.getByRole("button", { name: "Undo" }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole("button", { name: "Undo" }).tap();
       await page.waitForTimeout(300);
-      const at = [];
-      for (let k = 0; k < 8; k++) at.push(await row.getAttribute("aria-checked")), await page.waitForTimeout(500);
-      check(at.at(-1) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back", at);
+      await page.waitForTimeout(1500);
+      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back");
     } finally {
       await close();
       await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [WORLD.users.alex]);

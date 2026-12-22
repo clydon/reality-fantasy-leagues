@@ -1193,6 +1193,9 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 (branch `hub`, not released): Channels, the new hub, behind each person's own switch** (docs/PLAN-hub.md slice 1; migration
+  0497: two nullable columns and one small trigger on `show_follows`, which fires only when a mark moves). No read added, no query added;
+  the home read is a few dates longer.
 - **2026-12-22, scripts only (run by hand from a PC, nothing on the server):** backups hold 60 tables they had missed, secret roles and
   every sports score among them, and a test fails for a new table nobody listed (Backups, above). A backup reads about 4 MB more from Neon.
 - **2026-12-22 (not released yet): our bot looks up what a show calls its people** ("Kilby" for Danny Kilby; `src/lib/server/goes-by.ts`,

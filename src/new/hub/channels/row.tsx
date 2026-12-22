@@ -132,7 +132,12 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
         <span aria-hidden className={`ch-t absolute inset-x-0 top-0 h-[3px] bg-white ${on ? "" : "opacity-0"}`} style={{ transition: "opacity .2s" }} />
         {arrived(w.id) && <span aria-hidden className="ch-t absolute inset-0 bg-white" style={{ opacity: step ? 0 : 0.4, transition: "opacity .45s ease" }} />}
       </span>
-      {(due || c.live) && !(due && on) && <i aria-hidden className={`absolute -right-1 -top-1 size-3.5 rounded-full border-[2.5px] border-[#0a0d13] ${c.live ? "ch-blink bg-live" : "bg-chyron-line"}`} />}
+      {(due || c.live) && !(due && on) && (
+        <span aria-hidden className="absolute -right-1 -top-1 size-3.5">
+          {c.live && <i className="ch-breathe absolute -inset-1 rounded-full bg-live/70" />}
+          <i className={`absolute inset-0 rounded-full border-[2.5px] border-[#0a0d13] ${c.live ? "bg-live" : "bg-chyron-line"}`} />
+        </span>
+      )}
       {faces.length > 0 && (
         <span className="ch-t absolute bottom-[15px] right-[-5px] flex" style={landed ? { transform: step ? "none" : "translate(-8px,-64px) scale(1.25)", opacity: step ? 1 : 0, transition: `transform .46s ${EASE}, opacity .2s ease` } : undefined}>
           {landed && step === 1 && <i aria-hidden className="ch-land absolute inset-0 rounded-full border-2 border-white" />}
@@ -141,7 +146,7 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
           ))}
         </span>
       )}
-      <span className={`ch-tag mt-1.5 block whitespace-nowrap leading-tight ${on || c.lit ? "font-bold text-white" : "font-semibold text-white/75"}`}>{c.tag}</span>
+      <span className={`ch-tag mt-1.5 block whitespace-nowrap leading-tight ${on || c.lit ? "font-bold text-white" : "font-semibold text-white/85"}`}>{c.tag}</span>
     </button>
   );
 });

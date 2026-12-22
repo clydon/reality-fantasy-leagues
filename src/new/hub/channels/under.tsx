@@ -4,7 +4,7 @@
 // its channel), where everyone is on everything, the couch's talk (today's feed, until slice 2), a new couch's first steps, and the hub's
 // other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
 import type { ReactNode } from "react";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
 import type { Couch, CouchHub, Home } from "../../data";
@@ -24,6 +24,8 @@ import { Season } from "./sheets";
 export function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void }) {
   return (
     <Loaded fallback={<UnderLoading />}>
+      {/* The first thing under the row shows its head at the screen's foot: there's more below. */}
+      <div className="[&>:first-child]:!mt-0 [&>:first-child]:!pt-2">
       {home.sports !== false && (
         <>
           <ScoresStrip home={home} couch={couch} />
@@ -36,12 +38,13 @@ export function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch
       {!couch && <SoloWays home={home} />}
       {home.sports !== false && <Leagues home={home} couch={couch} hub={hub} />}
       <More home={home} hub={hub} h={h} />
+      </div>
     </Loaded>
   );
 }
 
 const UnderLoading = () => (
-  <div aria-hidden className="animate-pulse px-4 pt-12 motion-reduce:animate-none">
+  <div aria-hidden className="animate-pulse px-4 pt-2 motion-reduce:animate-none">
     <div className="h-8 w-52 rounded-[3px] bg-foreground/10" />
     {[0, 1, 2].map((k) => (
       <div key={k} className="mt-5 flex gap-4">
@@ -129,7 +132,7 @@ function Way({ k, title, line, onClick, guide }: { k: string; title: string; lin
     <button type="button" data-way={k} data-guide={guide || undefined} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-4 border-t border-border text-left first:border-t-0">
       <b className="type-caption ch-more flex-none">{title}</b>
       <span className="min-w-0 flex-1 text-right text-body-small leading-snug text-muted-foreground">{line}</span>
-      <ArrowUpRight className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
 }

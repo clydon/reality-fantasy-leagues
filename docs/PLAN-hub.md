@@ -1,8 +1,8 @@
 # Plan: Channels, the hub
 
-> **Status (2026-12-22): designed and drawn ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the states, where
-> today's things went). Nothing built. It waits on the user's yes to the drawing.** Its sibling, the place Games opens, is being designed
-> by another session; slice 1 leaves today's Games sheet behind the button until that's picked.
+> **Status (2026-12-22): the user said yes to the drawing ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the
+> states, where today's things went). Slice 1 is built on branch `hub`, not released ("Slice 1, as built", below); slice 2 is next.** Its
+> sibling, the place Games opens, is being built by another session; today's Games sheet stays behind the button until then.
 
 One show fills the phone and a row of posters changes it: what's due, where everyone is and the newest thing anyone did, with no scroll.
 It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/new/screens/home.tsx`, `src/new/hub/*`).
@@ -45,8 +45,41 @@ of what it guards. 6 can go any time after 1: until then every name stands in fr
 - Slice 6: no picture, no person, a crowd, a wide figure, a two-line name, a cut-out switched off; a real phone's smoothness under a thumb.
 - No long check in any slice: nothing here scores a game.
 
-## Open, for the user
+## Decided (the main session, 2026-12-22, unless the user says otherwise)
 
-1. The drawing itself: yes, or what to change.
-2. Either of the two later ideas, or neither.
-3. Slice 3's question: from Home, does "I've seen it" on a show you play go straight to its reveal? (Recommended: yes.)
+1. The drawing: yes, as it is.
+2. "It's been three weeks, remind me" is in, a small slice of its own after 3. "Wait for me?" comes later.
+3. "I've seen it" on a show you play goes straight to its reveal; on one you only watch it steps on the spot.
+
+## Slice 1, as built (2026-12-22, branch `hub`)
+
+`src/new/hub/channels/` draws it (channels.tsx the page, row.tsx the posters, stage.tsx the picture and its light, sheets.tsx, under.tsx,
+parts.tsx, channels.css); `src/lib/hub/channels.ts` and `words.ts` say everything on it, pure (`tests/hub-channels.test.js`). `screens/home.tsx`
+picks between it and today's Home. The lab (`/home/hub-stage`) stays as the reference until the last slice.
+
+- **The switch:** `user_settings.hub` (migration 0497), a row in Settings, Appearance: "Channels on Home". The signed-in layout reads it with
+  your face, so the first paint is of the right Home. `/home?hub=focus` still shows today's.
+- **What it paints from:** the home read alone, kept on the phone as it was (no read's number moved: every new field is optional). The couch's
+  read brings who's in something now and my place in a game into room held for them. The fifth line's room is always there, with
+  something in it or not, so every line keeps its place from one channel to the next. What's under the first view waits for its own reads.
+- **`show_follows.seen_at` (0497)** is set by a trigger, so every way a mark moves on counts, and never where nobody watched: a mark that
+  keeps up by itself, a show put on a list "up to Episode 6" (its first ten minutes), a mark moved back. `check-seen-at.js`.
+- **The home read says more:** `members[].moved` (this last week's), `latestAt`, `startedAt`, `movedAt`, `finishedAt`, `user.hub`. No query added.
+- **The row holds still once touched:** untouched, the page is on what can't wait, wherever the server's answer puts that; from the first
+  tap or slide, the channel and the order stay, through a show and back. Twenty minutes put away, it opens afresh.
+
+Decided while building:
+- **Results that are in for one I haven't seen** aren't a yellow Reveal (the check: the loudest thing on the page would spoil someone who
+  hasn't watched). The bar is Watch, "Your results are in", with I've seen it beside it, which is the reveal (it asks first). So half of slice 3
+  is here already: what's left is the spot step on shows I only watch.
+- **On now is mine only where I'm up to it.** Six behind, the bar is my own next one.
+- **A season I played and just finished** stays in the row two weeks, says "You won Lineup League" as a title, and its bar is See how it ended.
+  That's today's champion plate; there's no close.
+- **Someone who stopped partway doesn't hold a season in the row:** two months over with nobody moving in it, it's on the shelf.
+- **A sport's due move** has no channel yet, so the first channel's fifth line says it. A planned night is on its show's fifth line, with I'm in.
+- **A talk show** is only ever tonight's; someone with no spoiler protection is never behind.
+- **Nobody here watches a show yet** (only sports, or nothing): today's Home, until slice 4 and 7.
+- **On no couch:** the same page, the season in place of the faces, and today's solo ways under it.
+
+Not in it, by the plan: Ask, words and GIFs (2), the step from Home (3), the team's channel, so the scores strip, your sports games and the
+league cards are under the row as they were (4), notes (5), the person in front of the name (6).

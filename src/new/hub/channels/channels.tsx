@@ -60,8 +60,9 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   const c = row[i];
   const [opened] = useState(c?.id);
   // The row's lit edge moves with the thumb; the page behind it comes as fast as the phone can draw it.
-  const shown = useDeferredValue(i);
-  const on = row[Math.min(shown, row.length - 1)];
+  const later = useDeferredValue(c?.id);
+  const shown = Math.max(0, row.findIndex((x) => x.id === later));
+  const on = row[shown];
   const dir = sel.dir || (on?.id !== opened ? 1 : 0);
   const rowRef = useRef(row);
   useEffect(() => {
@@ -115,7 +116,7 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
               <Where h={h} c={on} open={() => setWho(on.id)} />
               <Do c={on} />
             </div>
-            <Living h={h} c={on} held={!hub && !!couch} go={go} />
+            <Living h={h} c={on} go={go} />
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={() => setShelf(true)} onThumb={onThumb} />
         </section>
@@ -203,9 +204,13 @@ export function ChannelsLoading() {
   const me = useMe();
   return (
     <section aria-busy className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end bg-[#06080c] text-white">
-      <header className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
-        <span className="block origin-left scale-[0.8]">
-          <Wordmark />
+      <header className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))]">
+        <span>
+          <span className="block origin-left scale-[0.8]">
+            <Wordmark />
+          </span>
+          {/* The couch's name comes under it. */}
+          <span className="-mb-1 block h-6" />
         </span>
         <span className="grid size-11 place-items-center">
           <Face p={{ id: me.id, name: me.name, you: true }} size={34} ring="none" />
@@ -235,6 +240,8 @@ const useHeld = (c: Channel) => useState(c.waits)[0];
 
 function Says({ c, enter }: { c: Channel; enter: () => void }) {
   const held = useHeld(c) && !!c.act;
+  // A season won is no ordinary day: it's said as a title.
+  const won = c.act?.kind === "end" && c.won;
   return (
     <>
       <Enter c={c} enter={enter} className="-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5">
@@ -244,7 +251,7 @@ function Says({ c, enter }: { c: Channel; enter: () => void }) {
             On now
           </span>
         )}
-        <b data-says className="ch-says">
+        <b data-says className={won ? "type-title ch-head" : "ch-says"}>
           {c.head}
         </b>
         <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
@@ -369,6 +376,7 @@ function Do({ c }: { c: Channel }) {
     ) : (
       <span className={`block ${held ? "mt-2.5 h-11" : "h-1.5"}`} />
     );
+  const seen = a.kind === "watch" ? a.seen : null;
   return (
     <span className="relative mt-3 block h-[70px]">
       {gone && (
@@ -384,28 +392,38 @@ function Do({ c }: { c: Channel }) {
         data-act={a.kind}
         // The first-time tour's moves and reveal steps light these (tour/steps.ts).
         data-status={a.kind === "move" ? "moves" : a.kind === "reveal" ? "reveal" : undefined}
-        className={`nd-press absolute inset-0 isolate flex items-center gap-3 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${a.due ? "text-chyron-foreground" : "text-white"} ${gone ? (step ? "ch-rise" : "opacity-0") : ""}`}
+        className={`nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${gone ? (step ? "ch-rise" : "opacity-0") : ""}`}
       >
-        <Bar a={a} />
+        <Bar a={a} seen={!!seen} />
       </NavLink>
+      {/* Watched it already, on the TV, last night: my results, which ask first. (On a show I only watch, it steps on the spot: slice 3.) */}
+      {seen && (
+        <NavLink href={seen} data-seen data-status="reveal" className="nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
+          I&rsquo;ve seen it
+        </NavLink>
+      )}
     </span>
   );
 }
 
-function Bar({ a }: { a: Act }) {
+/** Good news wears the app's colour for it. */
+const GOOD = new Set<Act["kind"]>(["final", "end"]);
+
+function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
   return (
     <>
-      <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : "bg-white/[.24]"}`} />
+      <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
       {(a.kind === "watch" || a.kind === "join") && a.faces.length > 0 && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
       <span className="min-w-0 flex-1 text-left">
         <b className={`type-caption block truncate ${a.title.length > 24 ? "text-num" : "ch-do"}`}>{a.title}</b>
-        <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due ? "opacity-80" : "text-white/85"}`}>
+        <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due || GOOD.has(a.kind) ? "opacity-80" : "text-white/85"}`}>
           {a.kind === "move" && a.soon && <i aria-hidden className="ch-blink size-2 flex-none rounded-full bg-current" />}
           <span className="truncate">{a.line}</span>
         </span>
       </span>
-      <ChevronRight className="mr-3 size-7 flex-none" strokeWidth={2.75} aria-hidden />
+      {!seen && <ChevronRight className="mr-3 size-7 flex-none" strokeWidth={2.75} aria-hidden />}
     </>
   );
 }
@@ -417,10 +435,10 @@ const doneWords = (move: string) => (/lineup/i.test(move) ? "Your lineup is set"
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
-function Living({ h, c, held: waiting, go }: { h: Hub; c: Channel; /** The couch's read is still to come, with who's in something now. */ held: boolean; go: (id: string) => void }) {
-  const [held] = useState(waiting);
+function Living({ h, c, go }: { h: Hub; c: Channel; go: (id: string) => void }) {
   const x = lineOf(h, c);
-  if (!x) return <span className={`block ${held ? "h-[66px]" : "h-2"}`} />;
+  // Its room is there with nothing in it: every line keeps its place from one channel to the next, and nothing moves when one comes.
+  if (!x) return <span className="block h-[66px]" />;
   const line = (face: ReactNode, end: ReactNode, onClick?: () => void) => (
     <div data-living={x.kind} className="mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
       {face}

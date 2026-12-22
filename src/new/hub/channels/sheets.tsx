@@ -38,7 +38,7 @@ function Who({ h, hub, couch, w, close }: { h: Hub; hub: CouchHub | undefined; c
     if (n === 0) return "Not started";
     const gap = p.you || me == null ? null : n - me;
     const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
-    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`, news?.ago].filter(Boolean).join(", ");
+    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`].filter(Boolean).join(", ") + (news ? `. Watched ${news.ago}` : "");
   };
   return (
     <div>
@@ -130,9 +130,12 @@ export function Season({ w, size = 30 }: { w: Watch; size?: number }) {
     <span className="relative block h-[52px]" role="img" aria-label={w.who.map((x) => `${x.p.you ? "You" : x.p.name} on ${w.word} ${x.n}`).join("; ")}>
       <span className="absolute inset-x-0 bottom-[18px] h-[2px] rounded-full bg-foreground/20" />
       <span className="absolute bottom-[18px] left-0 h-[2px] rounded-full bg-foreground/80" style={{ width: `${pct(w.out)}%` }} />
+      {pct(Math.max(...groups.keys())) < 90 && <span className="type-num absolute bottom-0 right-0 text-num-row leading-none text-muted-foreground">{w.total}</span>}
       {[...groups.entries()].map(([n, xs]) => {
-        const few = xs.length > 3 ? [...xs].sort((a, b) => Number(b.p.you) - Number(a.p.you)).slice(0, 2) : xs;
-        const wide = size + (few.length - 1) * (size * 0.6) + (xs.length > few.length ? 22 : 0);
+        // A crowd: one face a stop, its count on it, so two episodes side by side are two faces.
+        const crowd = w.who.length > 5;
+        const few = crowd ? [xs.find((x) => x.p.you) ?? xs[0]] : xs.length > 3 ? [...xs].sort((a, b) => Number(b.p.you) - Number(a.p.you)).slice(0, 2) : xs;
+        const wide = size + (few.length - 1) * (size * 0.6) + (xs.length > few.length && !crowd ? 22 : 0);
         return (
           // Its middle on the episode, held inside the line at either end.
           <span key={n} className="absolute bottom-0 flex flex-col items-center" style={{ left: `clamp(0px, calc(${pct(n)}% - ${wide / 2}px), calc(100% - ${wide}px))`, width: wide, zIndex: xs.some((x) => x.p.you) ? 2 : 1 }}>
@@ -140,7 +143,7 @@ export function Season({ w, size = 30 }: { w: Watch; size?: number }) {
               {few.map((x, j) => (
                 <Face key={x.p.id} p={x.p} size={size} className={`${j ? "-ml-3" : ""} ${x.p.you ? "z-[1]" : ""}`} />
               ))}
-              {xs.length > few.length && <span className="type-num ml-1 text-detail">+{xs.length - few.length}</span>}
+              {xs.length > few.length && (crowd ? <span className="type-num absolute -right-1.5 -top-1 z-[2] grid h-[17px] min-w-[17px] place-items-center rounded-full bg-foreground px-1 text-badge text-background">{xs.length}</span> : <span className="type-num ml-1 text-detail">+{xs.length - few.length}</span>)}
             </span>
             <span className="type-num mt-[5px] text-num-row leading-none">{n}</span>
           </span>

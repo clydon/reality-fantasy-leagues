@@ -56,11 +56,12 @@ test("an episode that has started is on now before the server says so, and over 
   assert.equal(the(make({ shows: [s], now: NOW + 45 * 60_000 }), "s").live, false);
 });
 
-test("results that are in come before a move, except one that locks by tonight", () => {
+test("results of one I haven't seen: it's one to watch, quietly, with its reveal for having seen it; before a move, except one that locks by tonight", () => {
   const s = (o) => show("s", { latestAired: 8, games: [game()], results: { reveal: { episode: 8, stage: "final", finalAt: null }, final: null }, ...o });
   const wait = the(make({ shows: [s()], moves: [lineup({ deadline: at(7) })] }), "s");
-  assert.equal(wait.act.kind, "reveal");
-  assert.equal(wait.act.line, "The results are in, then 1 move");
+  assert.deepEqual([wait.act.kind, wait.act.due, wait.act.title, wait.act.line], ["watch", false, "Watch Episode 8", "Your results are in, then 1 move"]);
+  assert.match(wait.act.seen, /page=reveal&ep=8$/, "it asks first: never &watched=1");
+  assert.equal(the(make({ shows: [s({ seenThrough: 8 })] }), "s").act.kind, "reveal", "one I've seen is mine to reveal");
   assert.equal(the(make({ shows: [s()], moves: [lineup({ deadline: at(0, 22) })] }), "s").act.kind, "move");
 });
 
@@ -110,7 +111,7 @@ test("the bar says what else is due here, and when it locks once that's close", 
   assert.equal(two.act.title, "Set your lineup");
   assert.equal(two.act.line, "Lineup League, then 1 more");
   assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, before it airs");
-  assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Locks in 40 minutes");
+  assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
 test("a finished season goes to the shelf once everyone's through it, and comes back when someone starts it", () => {

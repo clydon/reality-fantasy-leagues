@@ -70,7 +70,7 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
         <img src={sized(wide ? w.art!.src : w.poster!, 300)} alt="" aria-hidden decoding="async" className="absolute -inset-x-6 -top-[calc(24px+env(safe-area-inset-top,0px))] h-[calc(340px+env(safe-area-inset-top,0px))] w-[calc(100%+48px)] max-w-none object-cover object-top blur-[22px]" />
       )}
       {wide ? (
-        <span className="absolute inset-0 block overflow-hidden">
+        <span className={`absolute inset-0 block ${on ? "ch-slide" : ""}`} style={{ "--ch-dx": `${dir * 54}px` } as CSSProperties}>
           <span className="ch-far absolute inset-0 block" style={y > 0 ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the show's own art, any host; the tune in carries it into the show */}
             <img src={w.art!.src} alt="" draggable={false} decoding="async" data-art={w.id} style={placed(w.art!.x, zoom, y)} />
