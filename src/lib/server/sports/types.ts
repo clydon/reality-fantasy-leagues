@@ -68,6 +68,8 @@ export interface Competitor {
   place: number | null;
   /** Their season's record as the scoreboard has it ("6-2", "5-3-1"), when it says; an answer cached before has none. */
   record?: string | null;
+  /** A team's points by period once it's begun, in order (the scoreboard's); an answer cached before, or a field, has none. */
+  by?: number[];
 }
 
 /** A league as the provider names it: in full ("English Premier League", "National Basketball Association") and as people say
@@ -145,7 +147,7 @@ export interface SportsEvent {
   /** Its time isn't set yet (ESPN's timeValid false): `at` holds its day only. Absent when set (or not said). */
   tbd?: boolean;
   /** While it's on: its period and clock as the scoreboard had them (minutes old: the scores strip's live read is fresher). */
-  clock?: { period: number | null; display: string | null; detail: string | null; half: boolean } | null;
+  clock?: { period: number | null; display: string | null; detail: string | null; half: boolean; /** How many periods are over. */ ended?: number } | null;
 }
 
 /** A player on a team's roster (players only: a provider's coaches and staff are left out). */

@@ -27,6 +27,7 @@
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
+//   page-ask.<event>.<id>  the page of a question's own game (page-ask.EJ.part.h1; lane 6 part 60)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
 // frame's words in the first view).
 //
@@ -105,7 +106,7 @@ const firstView = (p) =>
     return out.join(" · ");
   });
 
-const game = (k) => WORLD.games[k];
+const game = (k) => WORLD.games[k] ?? WORLD.asks?.[k];
 /** The season's card (its heading, the race graph, the grid) scrolled to the top of the phone's view. */
 const toRace = (p) =>
   p.evaluate(() => {

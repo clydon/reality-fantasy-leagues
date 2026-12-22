@@ -12,7 +12,7 @@ import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
 import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
-import { gameAsks } from "@/lib/sports/game-asks";
+import { partOfAsk } from "@/lib/sports/game-asks";
 import { totalSaid } from "@/lib/sports/play-name";
 import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
@@ -519,13 +519,13 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
         const got = settledEarly({ line: q.line }, moment);
         if (got) settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { line: q.line, asked: q.id === "total" && q.shown === "picked", total: totalOf(moment), word: scoreWord(r.league as string) } }), at: passedAt(plays, q.line) });
       } else if (q.answer === "side" && q.settle?.take === "winner" && /^part\./.test(q.id)) {
-        const offer = gameAsks(r.league as string, { sides: [{ id: sides[0], name: sides[0] }, { id: sides[1], name: sides[1] }] }).find((o) => o.id === q.id);
-        if (!offer?.periods) continue;
-        const got = settledEarly({ part: { periods: offer.periods, toEnd: offer.toEnd } }, moment);
+        const part = partOfAsk(r.league as string, q.id);
+        if (!part) continue;
+        const got = settledEarly({ part }, moment);
         const side = got ? g.sides.find((x) => x.id === got.answer) : null;
         if (!got || !side) continue;
         const other = sides.find((x) => x !== got.answer)!;
-        settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { side: side.short, the: offer.make.words.the, score: [got.score[got.answer] ?? 0, got.score[other] ?? 0] } }), at: periodEndAt(plays, offer.periods[1]) });
+        settled.push({ q: q.id, answer: got.answer, said: callTruePush({ game, which, call: { side: side.short, the: part.the, score: [got.score[got.answer] ?? 0, got.score[other] ?? 0] } }), at: periodEndAt(plays, part.periods[1]) });
       }
     }
     if (!settled.length) continue;

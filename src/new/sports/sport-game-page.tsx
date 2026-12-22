@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CheckSquare, ChevronRight, Eye, Lock, Play, Star } from "lucide-react";
+import { Check, CheckSquare, ChevronRight, Eye, Lock, Play, Star, X } from "lucide-react";
 import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -11,8 +11,10 @@ import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore } from "./scores";
 import type { Side } from "./live-strip";
-import { startWord } from "@/lib/sports/make-game";
+import { scoreWord, startWord } from "@/lib/sports/make-game";
 import { callStanding } from "@/lib/sports/game-glance";
+import { callAt } from "@/lib/sports/call-settle";
+import { totalSaid } from "@/lib/sports/play-name";
 
 // A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
 // it's on as its card with Watch along (the one yellow), the couch's picks side by side (yours outlined; everyone's once it locks), how
@@ -32,7 +34,7 @@ export function sportOneQuestion(qs: Q[] | undefined): Q | null {
 
 const optionsOf = (q: Q, sides: Side[]): { value: string; label: string; side: Side | null }[] => {
   if (q.answer === "side") return sides.map((s) => ({ value: s.id, label: s.short, side: s }));
-  if (q.answer === "overUnder") return [{ value: "over", label: `Over${q.line != null ? ` ${q.line}` : ""}`, side: null }, { value: "under", label: `Under${q.line != null ? ` ${q.line}` : ""}`, side: null }];
+  if (q.answer === "overUnder") return ["over", "under"].map((v) => ({ value: v, label: totalSaid(v, q.line ?? null, q.id === "total" && q.shown), side: null }));
   if (q.answer === "yesNo") return [{ value: "yes", label: "Yes", side: null }, { value: "no", label: "No", side: null }];
   return (q.options ?? []).map((o) => ({ value: o, label: o, side: null }));
 };
@@ -48,7 +50,7 @@ function scoreOf(game: NonNullable<ReturnType<typeof useLiveGame>>): Record<stri
 export function SportGameCard({ seasonId, episode, league, onShown }: { seasonId: string; episode: number | null; league: string; onShown?: () => void }) {
   const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
   if (!ev) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
-  return <GameCardOf league={ev.league} event={ev.event} onShown={onShown} />;
+  return <GameCardOf league={ev.league} event={ev.event} startsAt={ev.startsAt} onShown={onShown} />;
 }
 
 /** Whether a one-game game's begun score is open to you (shown, never held, aged out of the shield), by the card's own test: the page
@@ -94,14 +96,15 @@ function PickStatsAt({ league, event, couchId, g, onStats }: { league: string; e
   return null;
 }
 
-function GameCardOf({ league, event, onShown }: { league: string; event: string; onShown?: () => void }) {
+function GameCardOf({ league, event, startsAt, onShown }: { league: string; event: string; startsAt: string | null; onShown?: () => void }) {
   const [showing, setShowing] = useState(false);
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
-  const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
+  // Its start as stored until the live read's first answer (lane 6 part 60: a game in its 3rd quarter said "Not set yet" for that moment).
+  const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : startsAt;
   const sc = useGameScore(game ? { id: event, at, state: game.status, final: game.status === "post" } : null);
   const openLive = useOpenSportLive();
-  if (!game) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
+  if (!game || (sc.started && game.asOf === null && !game.failures)) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
   const held = sc.started && !sc.open;
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;
@@ -216,9 +219,14 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
   const result = part !== "picks";
   const picks = part !== "result";
   const mineLabel = options.find((o) => o.value === mine)?.label ?? null;
+  const said = game && game.status !== "pre" && sc.started && mine && mineLabel ? mine : null;
+  // A total settled before the final (call-settle.ts, the watch along's ticks and the bell's), said as it came out: its point still to
+  // come. (A side's question, a part's winner too, is the matchup's screen: game-page.tsx ToMatchup.)
+  const total = q.answer === "overUnder" && q.id === "total" && q.line != null && game?.status === "in" && sides.length === 2 ? sides.reduce((n, s) => n + score(s.id), 0) : null;
+  const early = said && !right && !held && total !== null ? callAt({ line: q.line!, mine: said }, { sides: ["all"], score: { all: total }, ends: [], over: false }).state : null;
   const standing =
-    game && game.status !== "pre" && sc.started && mine && mineLabel && (q.answer === "side" || q.answer === "overUnder")
-      ? callStanding({ answer: q.answer, mine, label: mineLabel, sides: sides.map((s) => ({ id: s.id, short: s.short, score: score(s.id) })) })
+    said && (q.answer === "side" || q.answer === "overUnder")
+      ? callStanding({ answer: q.answer, mine: said, label: mineLabel!, sides: sides.map((s) => ({ id: s.id, short: s.short, score: score(s.id) })) })
       : null;
   return (
     <>
@@ -227,8 +235,8 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
           <span className="min-w-0">
             <b className="block text-body">
-              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}`}
-              {mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
+              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : right.length ? `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}` : "No winner"}
+              {!right.length ? ": it doesn't count" : mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
             <small className="mt-0.5 block text-detail text-muted-foreground">
               {[gained.length ? `${gained.map((p) => (p.you ? "You" : p.name)).join(", ")} +${q.points}` : null, others.length ? `${others.map((p) => (p.you ? "You" : p.name)).join(", ")} 0` : null].filter(Boolean).join(" · ")}
@@ -238,7 +246,19 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
       )}
       {/* On and shown, before it's settled: how your call stands, in the glance's words (lane 6 part 37: the live reveal lifted the
           score but never said what it meant for you). */}
-      {result && !right && !held && standing && (
+      {result && early && (
+        <section data-sport-settled={early} className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-secondary px-3.5 py-3">
+          {early === "right" ? <Check className="size-6 flex-none stroke-[3] text-good" aria-hidden /> : <X className="size-6 flex-none stroke-[2.5] text-muted-foreground" aria-hidden />}
+          <span className="min-w-0">
+            <b className="block text-body font-semibold">{`You were ${early}`}</b>
+            <small className="mt-0.5 block text-detail text-muted-foreground">
+              {`${total} ${scoreWord(league)} so far`}
+              {early === "right" ? ` · ${q.points === 1 ? "1 point" : `${q.points} points`} at the final` : ""}
+            </small>
+          </span>
+        </section>
+      )}
+      {result && !right && !early && !held && standing && (
         <section data-sport-standing className="mx-4 mt-5 flex items-center gap-2.5 rounded-[8px] bg-secondary px-3.5 py-3">
           {game?.status === "in" && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
           <b className="text-body font-semibold">{standing}</b>
@@ -314,7 +334,7 @@ export function SportHowItPlays({ q }: { q: Q }) {
   const closes = q.closesAt ? `${dayOf(q.closesAt)} ${clockOf(q.closesAt)}` : null;
   const lines: [typeof CheckSquare, string][] = [
     [CheckSquare, `Everyone answers: ${q.ask}`],
-    [Lock, `Picks lock when it starts${closes ? `, ${closes}` : ""}. Nobody sees anyone's until then.`],
+    [Lock, `Picks lock when it starts${closes ? `, ${closes}` : ""}. ${q.shown ? "Everyone sees each pick as it's made." : "Nobody sees anyone's until then."}`],
     [Star, `${q.points} ${q.points === 1 ? "point" : "points"} if you're right.`],
   ];
   return (

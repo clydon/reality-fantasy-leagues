@@ -127,7 +127,10 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const people = (value: string) => [...(mine === value ? [{ userId: meId, name: "You" }] : []), ...others.filter((p) => p.answer === value)];
   // How it came out, once it's over and shown: the right answers ([] where none counted: a part tied, nobody with the stat), else
   // null. A most's is the engine's verdict on the couch's read; the total's and a part's are read off the final's line score.
-  const result = moment === "final" && !held ? (a.shape === "person" ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
+  // Settled before the final (lane 6 part 60, call-settle.ts's rule): a part once it's over, a total once it's past its line.
+  const partOver = !!a.periods && !a.toEnd && (g.sides[0].lines.length > a.periods[1] || (g.sides[0].lines.length === a.periods[1] && /^(halftime|half-time|end)b/i.test(g.detail ?? "")));
+  const early = moment === "live" && !held && (a.id === "total" ? a.line !== null && g.sides.every((s) => s.score != null) && (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) > a.line : a.shape === "side" && partOver);
+  const result = (moment === "final" || early) && !held ? (a.shape === "person" ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
   const [away, home] = g.sides;
   // A leader's number: the season's going in; once it's on and shown, the game's so far (the read's leaders: each side's top), the
   // game's at the final; held, none.
@@ -218,7 +221,6 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   // While it's on, how the total is going (a score: held, nothing); a part once it's over, its score (a part to the end, the 2nd half,
   // is over only at the final).
   const word = a.ask.match(/ (\w+) in all\?$/)?.[1] ?? "points";
-  const partOver = !!a.periods && !a.toEnd && (away.lines.length > a.periods[1] || (away.lines.length === a.periods[1] && /half/i.test(g.detail ?? "")));
   const partScore = partPoints(a, g.sides);
   const total =
     moment !== "live" || held
@@ -234,7 +236,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     result === null
       ? null
       : a.id === "total"
-        ? `${(away.score ?? 0) + (home.score ?? 0)} in all`
+        ? `${(away.score ?? 0) + (home.score ?? 0)} ${early ? "so far" : "in all"}`
         : a.shape === "person"
           ? result.some((r) => numberOf(r)) || a.game?.result?.value == null
             ? null
@@ -242,7 +244,9 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           : partScore
             ? `${partScore[0]}–${partScore[1]}`
             : null;
-  const you = result && result.length && mine ? (result.includes(mine) ? "+1 point" : "0 points") : null;
+  // Its point comes with the final; settled before it, Right or Wrong alone.
+  const won = !!mine && !!result?.includes(mine);
+  const you = result && result.length && mine ? (early ? (won ? "Right" : "Wrong") : won ? "+1 point" : "0 points") : null;
   const nobody = result === null ? null : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
   return (
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
@@ -256,7 +260,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1 point" ? "right" : "wrong"} className={`flex-none ${you === "+1 point" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={won ? "right" : "wrong"} className={`flex-none ${won && !early ? "type-score text-[19px] text-good" : `text-body-small font-semibold ${won ? "text-good" : "text-muted-foreground"}`}`}>{you}</b>
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).

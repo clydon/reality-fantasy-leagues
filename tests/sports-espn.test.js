@@ -247,3 +247,20 @@ test("a slate's byes (step 1.5): each week's teams with no game, only once a lat
   assert.equal(byes.has(3), false, "the last week linked may be linked halfway: no byes said");
   assert.deepEqual([...byesOf([]).entries()], []);
 });
+
+test("a scoreboard's points by period and how many periods are over (lane 6 part 60)", () => {
+  const side = (id, homeAway, by) => ({ homeAway, team: { id, displayName: id }, score: String(by.reduce((n, v) => n + v, 0)), linescores: by.map((v, i) => ({ value: v, displayValue: String(v), period: i + 1 })) });
+  const board = (type, period, by = [[3, 7, 7], [7, 0, 7]]) => {
+    const status = { period, displayClock: "8:40", type: { state: "in", ...type } };
+    return readScoreboard("football/nfl", { events: [{ id: "9", name: "Eagles at Jets", date: "2026-12-20T18:00Z", status, competitions: [{ id: "9", status, competitors: [side("20", "home", by[0]), side("21", "away", by[1])] }] }] })[0];
+  };
+  const third = board({ name: "STATUS_IN_PROGRESS", shortDetail: "8:40 - 3rd" }, 3);
+  assert.deepEqual(third.competitors.map((c) => c.by), [[3, 7, 7], [7, 0, 7]]);
+  assert.equal(third.clock.ended, 2);
+  assert.equal(board({ name: "STATUS_HALFTIME", shortDetail: "Halftime" }, 2).clock.ended, 2);
+  assert.equal(board({ name: "STATUS_END_PERIOD", shortDetail: "End of 1st" }, 1).clock.ended, 1);
+  assert.equal(board({ name: "STATUS_IN_PROGRESS", shortDetail: "End 5th" }, 5).clock.ended, 5, "baseball between innings");
+  assert.equal(board({ name: "STATUS_IN_PROGRESS", shortDetail: "Bot 5th" }, 5).clock.ended, 4);
+  const [e] = readScoreboard("baseball/mlb", { events: [G1] });
+  assert.equal(e.clock, null, "a final has no clock");
+});

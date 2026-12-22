@@ -25,6 +25,7 @@ import { People } from "../show/whats-on";
 import { sportsGameName, totalSaid } from "@/lib/sports/play-name";
 import { athleteWords, listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
+import { endsOf } from "@/lib/sports/call-settle";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
 import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
@@ -141,8 +142,8 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
 }
 type Results = ReturnType<typeof useResults>;
 
-/** A live game's score by side (the results read has scores only at the final). */
-export type LiveScores = Map<string, Map<string, number>>;
+/** A live game's score by side (the results read has scores only at the final), and each period's end passed. */
+export type LiveScores = Map<string, { score: Map<string, number>; ends: Record<string, number>[] }>;
 
 /**
  * The live scores of your games on now that you see (BACKLOG 590 (e): a shown live Call it said "under way"), from the league's week
@@ -160,7 +161,7 @@ export function useLiveScores(league: string, res: Results, now: number): LiveSc
   for (const g of week.games) {
     if (g.final || g.state !== "in") continue;
     const sides = new Map(g.sides.filter((x) => x.score != null && Number.isFinite(Number(x.score))).map((x) => [x.id, Number(x.score)] as [string, number]));
-    if (sides.size === 2) out.set(g.id, sides);
+    if (sides.size === 2) out.set(g.id, { score: sides, ends: endsOf(Object.fromEntries(g.sides.map((x) => [x.id, x.by ?? []])), g.clock?.ended ?? 0) });
   }
   return out;
 }
@@ -182,7 +183,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
     const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
     const words = sportGlance({
       events: s.r.events,
-      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: live?.has(g.id) && !g.final ? g.sides.map((x) => ({ ...x, score: live.get(g.id)!.get(x.id) ?? x.score })) : g.sides })),
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
       picks: s.r.picks,
       asks: s.r.asks,
       over: s.r.over,

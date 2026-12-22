@@ -128,6 +128,8 @@ async function start(opts = {}) {
   });
   /** Each side's record, as a scoreboard lists it (records[0] the season's). */
   const recordOf = (e, i) => (e.records?.[i] ? { records: [{ name: "overall", type: "total", summary: e.records[i] }] } : {});
+  /** A side's points by period once it's begun, as ESPN's scoreboard lists them too. */
+  const linesOf = (e, id) => (e.state !== "pre" && e.lines?.[id] ? { linescores: e.lines[id].map((v, i) => ({ value: v, displayValue: String(v), period: i + 1 })) } : {});
   /** An event as a scoreboard lists it; a game still to play with its line (ESPN drops it once it starts). */
   const rawEvent = (e) => {
     const status = statusOf(e);
@@ -152,8 +154,8 @@ async function start(opts = {}) {
           notes: e.note ? [{ headline: e.note }] : [],
           ...(e.bestOf ? { series: { type: "playoff", title: "Playoff Series", totalCompetitions: e.bestOf } } : {}),
           competitors: [
-            { homeAway: "home", team: rawTeam(home), score: e.score ? String(e.score[0]) : "0", winner: e.state === "post" && e.score ? e.score[0] > e.score[1] : undefined, ...recordOf(e, 0) },
-            { homeAway: "away", team: rawTeam(away), score: e.score ? String(e.score[1]) : "0", winner: e.state === "post" && e.score ? e.score[1] > e.score[0] : undefined, ...recordOf(e, 1) },
+            { homeAway: "home", team: rawTeam(home), score: e.score ? String(e.score[0]) : "0", winner: e.state === "post" && e.score ? e.score[0] > e.score[1] : undefined, ...recordOf(e, 0), ...linesOf(e, e.home) },
+            { homeAway: "away", team: rawTeam(away), score: e.score ? String(e.score[1]) : "0", winner: e.state === "post" && e.score ? e.score[1] > e.score[0] : undefined, ...recordOf(e, 1), ...linesOf(e, e.away) },
           ],
           ...(e.network ? { broadcasts: [{ market: "national", names: [e.network] }] } : {}),
           ...(e.tbd ? { timeValid: false } : {}),

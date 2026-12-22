@@ -204,6 +204,14 @@ export function providerKey(ids: Record<string, string> | null | undefined): str
   return k && v ? `${k}:${v}` : null;
 }
 
+/** The part a question's id names ("part.h1": the 1st half), its periods and its words, for reading how it stands (call-settle.ts); null
+ *  for any other question. */
+export function partOfAsk(league: string, id: string | null | undefined): { periods: [number, number]; toEnd: boolean; the: string } | null {
+  if (!id || !/^part\./.test(id)) return null;
+  const a = gameAsks(league, { sides: [{ id: "a", name: "a" }, { id: "b", name: "b" }] }).find((o) => o.id === id);
+  return a?.periods ? { periods: a.periods, toEnd: a.toEnd, the: a.make.words.the } : null;
+}
+
 /** The spec a question makes (its span is the starter's: the one game): Make a game's, with the question's own id and words. */
 export function askSpec(league: string, a: GameAsk): Record<string, unknown> | null {
   const made = makeSpec(league, a.make);

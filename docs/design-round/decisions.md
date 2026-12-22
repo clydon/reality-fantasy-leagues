@@ -5074,6 +5074,18 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 60: a call settled mid-game says so everywhere
+
+Story https://claude.ai/artifact/89fSfwejXPPnLnHtRVd4nJ. Impeccable: shape started on the bell's folded finals (not built: next), clarify on the settled words.
+- **A settled call reads the same mid-game and at the final**: "Right · you said Eagles". A row never changes its words at the final whistle.
+- **The rule is the watch along's and the bell's** (call-settle.ts): a part at its end, an Over or an Under the moment the total passes the line. The 2nd half and who wins wait for the final.
+- **Only for someone who sees the score.** Held, or behind live on your own clock, it's your pick and nothing more.
+- **A part tied has no winner** and counts neither way, live as at the final.
+- **Its point still comes at the final**, so the matchup says Right or Wrong mid-game, never "+1 point".
+- **Beside several picks, what's settled then the score**: "0 of 1 right · Jets lead by 3", never the score lost to "4 to go".
+- **A question's answers are in its own words on its page too**: "More than 41" and "41 or fewer".
+- **Letters:** none changed; frames p60-*.
+
 ## 2026-12-21 · Lane 6 (sports), part 59: holding off waits for nothing; a skip is seen; hockey has its numbers
 
 Story https://claude.ai/artifact/BS5e1eGHbF3JTUVNAdVccY. Impeccable clarify on the bell's lines and the small words; critique on the part's frames (an independent reviewer and the detector: 25/40, its first four fixes made).

@@ -6,6 +6,8 @@ import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
 import { totalSaid } from "./play-name";
 import { payNames } from "./squares-view";
+import { callAt } from "./call-settle";
+import { partOfAsk } from "./game-asks";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
 // and `answers`; docs/design-round/l6-glance-spec.md): what the league's Games tab, Home's Games sheet and sports rows and the watch
@@ -32,6 +34,8 @@ export interface GlanceGame {
   live?: boolean;
   /** Away first, as the league lists them; a side's score once final (or live, where the caller has it and the viewer shows it). */
   sides: { id: string; short: string; score: number | null; winner?: boolean | null }[];
+  /** While it's on: each period's end passed, each side's score then (call-settle.ts endsOf), so a part's call is settled at its end. */
+  ends?: Record<string, number>[];
 }
 
 /** A categories game's facts (lane 6 S4; results.ts catsOf): how many categories; head to head's latest week of yours (null before
@@ -377,6 +381,11 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   }
   // Under way and shown: how your side stands, where the caller has the live score.
   if (!side) {
+    // Settled before the final (lane 6 part 60: the 1st half's call said "under way" in the 3rd quarter, an Over past its line "so far"),
+    // by the watch along's and the bell's rule (call-settle.ts), in the words the final keeps.
+    const early = settledNow(pick, g, x.league ?? null);
+    if (early === "off") return { ...same("No winner · it doesn't count"), chip: "Off", outcome: null, noContest: true };
+    if (early) return { ...same(`${early === "right" ? "Right" : "Wrong"} · you said ${team}`), chip: early === "right" ? "Right" : "Wrong", outcome: early };
     // The total's running points (lane 6 part 6, the check: "under way" after Show said nothing): "Over 41.5 · 31 so far".
     const total = pick.q === "total" ? callStanding({ answer: "overUnder", mine: pick.mine ?? "", label: team, sides: g.sides }) : null;
     return { ...same(total ?? `${yours} · under way`), chip: team };
@@ -386,6 +395,15 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   if (!line || mine?.score == null) return { ...same(`${yours} · under way`), chip: team };
   const d = mine.score - (g.sides.find((s) => s.id !== pick.mine)?.score ?? 0);
   return { ...same(line), chip: d > 0 ? "Winning" : d < 0 ? "Losing" : "Tied" };
+}
+
+/** A part's call or a total settled while its game is on, from the score the caller has; null while it isn't, or can't be read. */
+function settledNow(pick: SportGlanceIn["picks"][number], g: GlanceGame, league: string | null): "right" | "wrong" | "off" | null {
+  if (!pick.mine || g.sides.length !== 2 || g.sides.some((s) => s.score == null)) return null;
+  const at = { sides: g.sides.map((s) => s.id), score: Object.fromEntries(g.sides.map((s) => [s.id, s.score!])), ends: g.ends ?? [], over: false };
+  if (pick.q === "total" && pick.answer === "overUnder" && pick.line != null) return callAt({ line: pick.line, mine: pick.mine }, at).state;
+  const part = league && pick.answer === "side" ? partOfAsk(league, pick.q) : null;
+  return part ? callAt({ part, mine: pick.mine }, at).state : null;
 }
 
 /** A game of several questions on one game (a Prop sheet: who wins, the top passer, the total; lane 6 part 38), as the answers glance
@@ -650,7 +668,9 @@ function matchupSaid(all: SportGlance[]): string {
   if (!settled.length) return stands ? `${picks} · ${stands}` : xs.some((x) => /under way$/i.test(x.line)) ? `${picks} · under way` : `${picks} in`;
   const right = settled.reduce((n, x) => n + (x.count ? (x.count.right ?? 0) : x.outcome === "right" ? 1 : 0), 0);
   const done = settled.reduce((n, x) => n + (x.count?.picks ?? 1), 0);
-  return `${right} of ${done} right${done < many ? ` · ${many - done} to go` : ""}`;
+  // Some settled while it's on (lane 6 part 60: the 1st half's): what's settled, then the game as your pick reads it, never lost to
+  // "4 to go".
+  return `${right} of ${done} right${stands ? ` · ${stands}` : done < many ? ` · ${many - done} to go` : ""}`;
 }
 
 /** The square a live game's score is on: "On your square · 7–3", "On Sam's square · 7–3", "On an open square · 7–3" (the page's lead;

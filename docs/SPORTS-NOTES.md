@@ -70,6 +70,10 @@ still can't start a sports game.
   for it and every read, push and move agrees. It's a write at the first read after a kickoff, and holding on again doesn't undo it. The
   one read that differs is someone behind live on their own clock or as if live: season-games.ts `readHere` holds the week (`heldWeek`,
   `heldAt`), never written. A check's world needs `hide_sports_scores` false (redesign-map-world.js `--off=alex --own`), not `--shown`.
+- **A call can be settled before the final** (lane 6 parts 40 and 60: call-settle.ts): the engine grades it only at the final, so a screen
+  that says a call while the game's on asks `callAt` with the score and each period's end (off the league's week read: a side's `by`,
+  `clock.ended`, through `endsOf`; the phone's live game: its plays), after the hold. Never infer "over" from a line score's length: the
+  period being played is in it.
 - **Showing a score rereads the screens** (part 59: scores.tsx `setShownReread`): never add a refetch beside a Show; it runs once the
   server has it.
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into

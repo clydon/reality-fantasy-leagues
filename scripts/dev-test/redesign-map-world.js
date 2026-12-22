@@ -146,6 +146,21 @@ const PHASES = ["today", "live", "before", "over", "tied", "archived"];
 const TODAY = ["today", "live"];
 const OVER = ["over", "tied", "archived"];
 
+/** Each of the couch's questions' own game, by its event and id ("ask.EJ.part.h1"), so a view can open its page (lane 6 part 60:
+ *  sports-types-shots.js page-ask.EJ.part.h1). */
+async function questionGames(pool, couch, events) {
+  const { rows } = await pool.query(
+    `SELECT l.id, l.name, ss.id AS season_id, l.settings->'questions'->0->>'id' AS q, e.event_id
+       FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+       JOIN season_events e ON e.season_id = ss.id AND e.episode = (l.settings->>'startEpisode')::int
+      WHERE l.couch_id = $1 AND l.settings->'questions'->0->>'id' ~ '^(total|part|most)' AND e.event_id = ANY($2::text[])`,
+    [couch, Object.values(events).map(String)]
+  );
+  const key = Object.fromEntries(Object.entries(events).map(([k, id]) => [String(id), k]));
+  return Object.fromEntries(rows.map((r) => [`ask.${key[r.event_id]}.${r.q}`, { leagueId: r.id, seasonId: r.season_id, name: r.name, event: r.event_id }]));
+}
+
 async function up(pool, o = {}) {
   const phase = o.phase ?? "today";
   if (!PHASES.includes(phase)) throw new Error(`--phase is one of ${PHASES.join(", ")}`);
@@ -221,6 +236,7 @@ async function up(pool, o = {}) {
     [CG, G, "part.h2", [["sam", C], ["jordan", G]]],
   ];
   for (const [event, home, id, answers, line] of asks) for (const [who, answer] of answers) await ask(who, event, home, id, answer, line);
+  w.asks = await questionGames(pool, w.couch, { BK, EJ, CG });
 
   // The week's Pick'em: everyone on it picks every game still to come, each their own way.
   for (const who of ["riley", "jordan", "sam"]) await w.join(who);
@@ -691,6 +707,17 @@ async function up(pool, o = {}) {
   };
 }
 
+/** Points by quarter off a game's own play log where it has one that reaches its score (--quarter, --squares), so its line score and its
+ *  plays say the same half (lane 6 part 60: 17-0 on the matchup, 10-7 in the plays); null without. */
+function linesOfDrives(e, played) {
+  const plays = (e.drives ?? []).flatMap((d) => d.plays ?? []).filter((p) => p.homeScore != null);
+  const last = plays.at(-1);
+  if (!last || last.homeScore !== e.score?.[0] || last.awayScore !== e.score?.[1]) return null;
+  const after = (n) => plays.filter((p) => p.period.number <= n).at(-1) ?? { homeScore: 0, awayScore: 0 };
+  const by = (k) => Array.from({ length: played }, (_, i) => after(i + 1)[k] - after(i)[k]);
+  return { [e.home]: by("homeScore"), [e.away]: by("awayScore") };
+}
+
 /**
  * The matchup screen's fixture (docs/design-round/redesign-map.md piece 1; fake-espn.js serves it in each game's summary): every
  * football game here gets each side's points by quarter (adding up to its score; a live game's through its quarter), the team box
@@ -742,7 +769,7 @@ function dressMatchups(events) {
     // How much of the game's hour is played: a live game's through its clock.
     const share = e.state === "in" ? Math.min(1, ((played - 1) * 15 + (15 - Number((e.clock?.display ?? "15:00").split(":")[0]))) / 60) : 1;
     const [hs, as] = e.score ?? [0, 0];
-    e.lines = { [e.home]: quarters(hs, played, seed), [e.away]: quarters(as, played, (seed + 1) % 4) };
+    e.lines = linesOfDrives(e, played) ?? { [e.home]: quarters(hs, played, seed), [e.away]: quarters(as, played, (seed + 1) % 4) };
     const box = (team, pts, them, k) => {
       const yards = Math.round((220 + pts * 6 + (k % 50)) * share);
       const pass = Math.round(yards * (0.55 + (k % 15) / 100));
@@ -825,7 +852,7 @@ async function h2hLastWeek(pool, g) {
   await pool.query("UPDATE leagues SET state = jsonb_set(jsonb_set(state, '{settings,startEpisode}', to_jsonb($2::int)), '{matchupSeats}', $3::jsonb) WHERE id = $1", [g.leagueId, week, JSON.stringify(Object.fromEntries(rows.map((r) => [r.player_id, week])))]);
 }
 
-module.exports = { h2hLastWeek, up, dressMatchups, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
+module.exports = { questionGames, h2hLastWeek, up, dressMatchups, FB, PEOPLE, EJ, CG, BL, GE, BK, CB, LAST };
 
 if (require.main === module) {
   const { Pool } = require("pg");
@@ -869,6 +896,7 @@ if (require.main === module) {
       belowDeck: w.belowDeck,
       events: w.events,
       games: Object.fromEntries(Object.entries(w.games).map(([k, g]) => [k, { leagueId: g.leagueId, seasonId: g.seasonId, name: g.name ?? g.season ?? null, ...(g.event ? { event: g.event } : {}) }])),
+      asks: w.asks ?? {},
       people: Object.fromEntries(PEOPLE.map((p) => [p, `zt_nd_${p}`])),
       password: "zt-pass-12345",
       notes: w.notes,

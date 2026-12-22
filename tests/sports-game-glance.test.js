@@ -552,3 +552,25 @@ test("a player's chip never cuts a surname: line 1 the surname alone, the number
   }
   assert.equal(chipLines("Allen", "17", null).long, false);
 });
+
+test("a call settled before the final is said settled, never past a held score (lane 6 part 60)", () => {
+  // Bills 7-3 up after the 1st, Chiefs 10-7 at the half, Bills 14-10 in the 3rd.
+  const third = { ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 14 }, { id: "kc", short: "Chiefs", score: 10 }], ends: [{ buf: 7, kc: 3 }, { buf: 7, kc: 10 }] };
+  const half = (mine, game = third, more = {}) => sportGlance({ ...call(game, null, { league: "football/nfl", ...more }), picks: [{ answer: "side", event: "bk", mine, q: "part.h1", outcome: "waiting" }] });
+  assert.equal(half("kc").line, "Right · you said Chiefs");
+  assert.equal(half("kc").outcome, "right");
+  assert.equal(half("buf").line, "Wrong · you said Bills", "the half's, though the Bills lead now");
+  assert.equal(half("kc", third, { held: () => true }).line, "Your pick: Chiefs · game score hidden");
+  assert.equal(half("kc", { ...third, ends: third.ends.slice(0, 1) }).line, "Your pick: Chiefs · under way", "the half still on");
+  assert.equal(half("kc", { ...third, ends: undefined }).line, "Your pick: Chiefs · under way", "no line score read");
+  const tied = half("kc", { ...third, ends: [{ buf: 7, kc: 3 }, { buf: 10, kc: 10 }] });
+  assert.equal(tied.line, "No winner · it doesn't count");
+  assert.equal(tied.noContest, true);
+  const total = (mine, line, more = {}) => sportGlance({ ...call(third, null, { league: "football/nfl", ...more }), picks: [{ answer: "overUnder", event: "bk", mine, line, q: "total", outcome: "waiting" }] });
+  assert.equal(total("over", 20.5).line, "Right · you said Over 20.5");
+  assert.equal(total("under", 20.5).line, "Wrong · you said Under 20.5");
+  assert.equal(total("over", 41.5).line, "Your pick: Over 41.5 · 24 so far");
+  assert.equal(total("over", 20.5, { held: () => true }).line, "Your pick: Over 20.5 · game score hidden");
+  assert.equal(matchupWords([half("kc"), total("over", 41.5)]), "1 of 1 right · 1 to go");
+  assert.equal(matchupWords([half("kc"), total("over", 41.5), sportGlance(call(third, "buf"))]), "1 of 1 right · Bills lead by 4", "the game's score stays beside what's settled");
+});

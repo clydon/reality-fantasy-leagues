@@ -66,6 +66,8 @@ interface RawCompetitor {
   team?: RawTeam;
   athlete?: RawAthlete;
   score?: string | number | { displayValue?: string };
+  /** A scoreboard's: its points by period once it's begun ({ value: 7, period: 1 }). */
+  linescores?: { value?: number | string; displayValue?: string }[];
   winner?: boolean;
   order?: number;
   /** A scoreboard's: each side's records, the season's first ({ type: "total", summary: "6-2" }). */
@@ -205,6 +207,8 @@ function readCompetitor(c: RawCompetitor): Competitor {
     winner: typeof c.winner === "boolean" ? c.winner : null,
     place: Number.isInteger(c.order) ? (c.order as number) : null,
     record: str((c.records ?? []).find((r) => r.type === "total")?.summary ?? c.records?.[0]?.summary),
+    // A team's points by period (lane 6 part 60: a part's call is settled once the part is over). A field's rounds aren't these.
+    ...(c.team && Array.isArray(c.linescores) && c.linescores.length ? { by: c.linescores.map((l) => Number(l?.value ?? l?.displayValue) || 0) } : {}),
   };
 }
 
@@ -218,7 +222,11 @@ function networksOf(c: RawCompetition | undefined): string[] {
 /** A game on, its period and clock as the scoreboard has them (ESPN's status), or null. */
 function clockOfStatus(s: RawStatus | undefined): SportsEvent["clock"] {
   if (s?.type?.state !== "in") return null;
-  return { period: Number.isInteger(s.period) ? (s.period as number) : null, display: str(s.displayClock), detail: str(s.type?.shortDetail), half: s.type?.name === "STATUS_HALFTIME" };
+  const period = Number.isInteger(s.period) ? (s.period as number) : null;
+  const half = s.type?.name === "STATUS_HALFTIME";
+  // How many periods are over (sport.ts periodScores' rule): the one it's in too between periods.
+  const between = half || s.type?.name === "STATUS_END_PERIOD" || /^end\b/i.test(s.type?.shortDetail ?? "");
+  return { period, display: str(s.displayClock), detail: str(s.type?.shortDetail), half, ...(period === null ? {} : { ended: between ? period : Math.max(0, period - 1) }) };
 }
 
 /** A sportsbook's line (src/lib/sports/matchup.ts, shared with the phone's poller). */
