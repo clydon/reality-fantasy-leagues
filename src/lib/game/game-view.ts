@@ -21,6 +21,7 @@ import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
+import { pageSeasonOf, type PageSeason } from "./page-season";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
@@ -533,6 +534,9 @@ export interface GameView extends GameRefIn {
   /** A game played on a card of objectives (score.only 'card': objectives, weeks won): each episode's card as it scores, the one
    *  you'd pick for next and every one played as far as you've seen (docs/design-round/objectives-page.md). Absent otherwise. */
   card?: { next: CardDay | null; days: CardDay[] } | null;
+  /** What the game's own rule did over the season (page-season.ts, lane 8 part 4): goals and who hit them, a market's worth by episode,
+   *  what changed, whose place a face fills. Absent for a game with none, and on a read kept from before it. */
+  season?: PageSeason | null;
   /** Tonight's night (docs/design-round/tonight-night-spec.md): each seat's place before the latest counted episode (`through`), by
    *  player id, from the engine's own table at the mark before it; null before a second episode, or for a game the server ranks
    *  outside its state (calls, bingo, a game of questions: Tonight works theirs out from `plays`). */
@@ -734,6 +738,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
+    season: reads && !isPublic ? pageSeasonOf(view, me) : null,
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
     was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? (pieces.hasQuestions ? placesFromPlays(plays, through) : placesBefore(full, me, through, userOf)) : null,
   };

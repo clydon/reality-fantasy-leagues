@@ -141,7 +141,7 @@ export function ShowPick({
                   onClick={() => onTap(c.id)}
                   aria-pressed={on}
                   aria-label={`${c.name}, ${shown(lead, v)} ${lead.label.toLowerCase()}`}
-                  className={`nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "shadow-[inset_0_0_0_2.5px_var(--chyron-line)]" : ""}`}
+                  className={`nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "chosen" : ""}`}
                 >
                   <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
                   <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>

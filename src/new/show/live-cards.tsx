@@ -6,7 +6,6 @@ import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
-import { Check } from "lucide-react";
 import { FitLine } from "../ui/fit-line";
 import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
@@ -139,7 +138,7 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
   const outFrom = shown.findIndex((r) => r.out);
   const GAP = outFrom > 0 ? 10 : 0;
   const top = (i: number) => i * ROW + (cutAt >= 0 && i >= cutAt ? BAND : 0) + (outFrom > 0 && i >= outFrom ? GAP : 0);
-  // A game that's over (a race won, the last one standing) is no draft of tonight: no "Early", nobody to compare with.
+  // A game that's over (a race won, the last one standing) is no draft of tonight: no "So far", nobody to compare with.
   const over = game.life?.state === "end";
   // No bars until someone has a point (the check: an empty track on your plate read as a full bar).
   // At the finale each name's line says the gap in words, and takes the bars' room (they ran over them).
@@ -168,7 +167,7 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
         {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
         {!over && (!picks || (pic?.kind === "picks" && pic.scored)) && (
           <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
-            Early
+            So far
           </span>
         )}
         {(over || (picks && !(pic?.kind === "picks" && pic.scored))) && <span className="ml-auto" />}
@@ -707,11 +706,8 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                             {f.counted.n} of {f.counted.of}
                           </small>
                         ) : best && !out ? (
-                          // Tonight's number, a tick where it counts.
-                          <small className={`flex items-center gap-0.5 text-detail leading-[17px] ${f.counts ? "" : "text-muted-foreground"}`}>
-                            {f.counts && <Check aria-hidden className="size-3" strokeWidth={3.5} />}
-                            <b className="type-num">{signed(f.points)}</b>
-                          </small>
+                          // Tonight's number: bright where it counts, quiet where it doesn't (a tick means done or right, nothing else).
+                          <small data-counts={f.counts ? "" : undefined} className={`type-num text-detail leading-[17px] ${f.counts ? "font-extrabold" : "font-medium text-muted-foreground"}`}>{signed(f.points)}</small>
                         ) : tonight ? (
                           <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-badge font-bold leading-[17px] text-live-foreground">Out tonight</small>
                         ) : out ? (

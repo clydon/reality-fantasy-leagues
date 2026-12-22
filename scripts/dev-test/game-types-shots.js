@@ -8,6 +8,8 @@
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
+//   pages     every game's page and all its tabs in one browser, each tab's words in pages.json (--ws=W19,W5 --tabs=standings; the quick way)
+//   taps      something on a page tapped, the whole page after (--tap="W1@standings@[data-scrub] button:first-child*3;W1@?ep=3@")
 //   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W19,W5; the quick way)
 //   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
@@ -419,6 +421,57 @@ const STEPS = {
         await p.waitForTimeout(250);
       }
       fs.writeFileSync(path.join(dir, "each.json"), JSON.stringify(said, null, 2));
+    },
+  },
+  // Something on a game's page tapped (lane 8 part 4): --tap="W19@standings@[data-own-part=goals] li button;W1@standings@[data-scrub] button:first-child*3"
+  // (a witness, its tab, or its address's query with a "?"; a selector's first match, *3 three times): tap-W19-1.png the whole page after.
+  taps: {
+    go: async (p, dir) => {
+      const said = {};
+      for (const [k, t] of arg("tap", "").split(";").filter(Boolean).entries()) {
+        const [w, tab, sel0] = t.split("@");
+        if (!league(w)) continue;
+        await goto(p, `${show}/game/${league(w)}${tab.startsWith("?") ? tab : ""}`);
+        await p.locator("[data-league-tab-button]").first().waitFor({ timeout: 20000 }).catch(() => {});
+        await settle(p, 500);
+        if (!tab.startsWith("?")) await tap(p.locator(`[data-league-tab-button="${tab}"]`).first());
+        await settle(p, 700);
+        const [, sel, n] = /^(.*?)(?:\*(\d+))?$/.exec(sel0 ?? "");
+        for (let i = 0; sel && i < Number(n ?? 1); i++) await tap(p.locator(sel).first());
+        await settle(p, 600);
+        await p.screenshot({ path: path.join(dir, `tap-${w}-${k + 1}.png`), fullPage: true });
+        said[t] = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+      }
+      fs.writeFileSync(path.join(dir, "taps.json"), JSON.stringify(said, null, 2));
+    },
+  },
+  // Every game's page in one browser (lane 8 part 4; --ws=W19,W5: which, all by default; --tabs=standings,mine: which tabs): look-W19.png
+  // (the phone as the page opens), a whole-page frame a tab (page-W19-standings.png ...) and each tab's words in pages.json.
+  pages: {
+    go: async (p, dir) => {
+      const file = path.join(dir, "pages.json");
+      const said = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+      const tabs = arg("tabs", "").split(",").filter(Boolean);
+      for (const w of arg("ws", WS.join(",")).split(",")) {
+        if (!league(w)) continue;
+        await goto(p, `${show}/game/${league(w)}`);
+        await p.locator("[data-league-tab-button]").first().waitFor({ timeout: 20000 }).catch(() => {});
+        await settle(p, 500);
+        await p.screenshot({ path: path.join(dir, `look-${w}.png`) });
+        said[w] = { look: await firstView(p), over: await overlapsIn(p, H).catch(() => []) };
+        const ids = await p.locator("[data-league-tab-button]").evaluateAll((els) => els.map((el) => el.getAttribute("data-league-tab-button")));
+        for (const id of ids) {
+          if (tabs.length && !tabs.includes(id)) continue;
+          await tap(p.locator(`[data-league-tab-button="${id}"]`).first());
+          await settle(p, 700);
+          // A tab whose own reads are slow (Your answers reads a night at a time) is shot once nothing on it is loading.
+          await p.waitForFunction(() => !document.querySelector("[role=tabpanel] [aria-busy]"), null, { timeout: 10000 }).catch(() => {});
+          await p.waitForTimeout(150);
+          await p.screenshot({ path: path.join(dir, `page-${w}-${id}.png`), fullPage: true });
+          said[w][id] = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+        }
+      }
+      fs.writeFileSync(file, JSON.stringify(said, null, 2));
     },
   },
   reveal: {

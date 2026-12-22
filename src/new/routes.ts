@@ -97,7 +97,15 @@ export const paths = {
   backstage: (seasonId: string, page?: string) => `/show/${seasonId}/backstage${page ? `/${page}` : ""}`,
   showPage: (seasonId: string, page: "draft" | "blind" | "waivers" | "scoring") => `/show/${seasonId}/${page}`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */
-  gamePage: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}`,
+  /** A game's page; `at`, what was tapped, so it opens on it (the user, 2026-12-21: "the tap in should be contextual"): an episode (its
+   *  results), a person (you and them), a tab. */
+  gamePage: (seasonId: string, leagueId: string, at?: { ep?: number; who?: string; tab?: string }) => {
+    const q = new URLSearchParams();
+    if (at?.tab) q.set("tab", at.tab);
+    if (at?.ep) q.set("ep", String(at.ep));
+    if (at?.who) q.set("who", at.who);
+    return `/show/${seasonId}/game/${leagueId}${q.size ? `?${q}` : ""}`;
+  },
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,

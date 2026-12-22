@@ -131,7 +131,7 @@ test("The mid-season draft: someone of yours to replace is due; your claim isn't
   const due = yourMove(game(), ctx({ waivers: waivers() }));
   assert.equal(due.kind, "waivers");
   assert.equal(due.title, "Replace Carter");
-  assert.equal(due.line, "Claims close at Mon");
+  assert.equal(due.line, "Choose by at Mon");
   assert.equal(due.due, true);
   assert.equal(due.action, "Claim");
   assert.deepEqual(due.out, ["c0"]);

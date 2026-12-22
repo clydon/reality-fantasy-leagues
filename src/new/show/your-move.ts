@@ -136,7 +136,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         found.push({
           kind: "waivers",
           title: `Replace ${names(w.replace.map(by))}`,
-          line: closes ? `Claims close ${closes}` : "Pick who comes in",
+          line: closes ? `Choose by ${closes}` : "Pick who comes in",
           faces: [...w.replace, ...stillIn].slice(0, 3),
           out: w.replace,
           empty: 0,

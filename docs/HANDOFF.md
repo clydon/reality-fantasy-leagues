@@ -737,6 +737,13 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Lane 8, session 4, 2026-12-22: part 4, the game page** (branch grid-8; decisions.md "Lane 8, part 4"; Intent l8-p4-page-intent.md, PFD
+  l8-p4-page-pfd.md, Impeccable shape l8-p4-page-shape.md; the check l8-p4-critique.md, l8-p4-pfd-eval.md, l8-p4-cold-read.md, then one
+  batch). Story https://claude.ai/artifact/M22vAnp1YgwNrnVxAj8din. The grid 149 open to 100, and lane 8's four columns are closed but for the
+  auction's draft (lane 7's). New: src/lib/game/page-season.ts, page-parts.ts, src/new/show/own-part.tsx, scrub.tsx. Frames the quick way:
+  game-types-shots.js `--views=pages --ws=W14,W19 --tabs=standings`, and a page with something tapped, `--views=taps --tap=
+  "W1@standings@[data-scrub] button:first-child*3"`. Frames .ui-atlas/stories/game-types/l8p4-before|batch/. **Next:** the merge into
+  redesign (its notes are in BACKLOG 622).
   **Lane 8, session 3, 2026-12-21: part 3, the watch along's row and door** (branch grid-8; decisions.md "Lane 8, part 3"; Intent
   l8-p3-wa-intent.md, PFD l8-p3-wa-pfd.md, Impeccable shape l8-p3-wa-shape.md; the check l8-p3-critique.md, l8-p3-pfd-eval.md,
   l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the

@@ -4991,6 +4991,42 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 8, part 4: the game page, a picture for every kind of game (grid-8; BACKLOG 622)
+
+Intent l8-p4-page-intent.md (intent:articulate), PFD l8-p4-page-pfd.md (solve), Impeccable shape l8-p4-page-shape.md (A1 to A18); the check
+l8-p4-critique.md (20/32), l8-p4-pfd-eval.md (51 before, 68 after, both before the batch), l8-p4-cold-read.md, then one batch and one
+confirming shot. Story https://claude.ai/artifact/M22vAnp1YgwNrnVxAj8din. 49 cells closed (149 open to 100); the page has one left, the auction's draft, which lane 7 builds.
+
+- **The own part** (src/new/show/own-part.tsx): one panel that draws what makes this game different, first on Who's in, Standings and Final. A
+  race is a track with a lane a person; parts are a track with how each is played; couch teams are cards with their people inside; episodes
+  won is a cell an episode; goals are a list with how often you hit each; a ranking is a bar a night under the most it could pay; a market
+  is worth in dollars; the couch's lives are a mark a night. What it reads is made once, server side (page-season.ts, page-parts.ts, pure,
+  tested in tests/page-parts.test.js).
+- **Before the start** the page shows the rule at zero and who has whom, never "No places until Episode 6 counts". A drafted team is open;
+  a lineup or a pick stays sealed.
+- **The line under the name says what you do and how it's won**: "Start 3 each episode · first to 85 wins". It said "Lineup · first to 85".
+- **The finale card opens on what makes you win** (finale-need.ts, the watch along's own words before the night starts).
+- **The graph is a scrubber** (scrub.tsx): step back and the lines' ends, the places and the totals are that episode's; "Back to now".
+- **How it was won, per kind**: "Won by 4.5 points · got there in Ep 13", "Won by 2 episodes · led since Ep 2", "Won by $48".
+- **What changed** is a line an episode with a mark under it on the grid; a secret role, once out, leads it with what it paid.
+- **The page opens on what was tapped** (the main session, 11:30 PM): `paths.gamePage(id, league, { ep, who, tab })` and the page's `?ep=`,
+  `?who=`, `?tab=`. Nothing passes them yet outside this page.
+- **EARLY is "So far"** on the doors, and best ball shows who counts by weight, with no tick (the main session's two).
+- **Named choices, the defaults taken (the user can overturn them):**
+  - The own part sits above the standings; your place is already in the plate.
+  - Once a game of cuts is over everyone has a place and nobody is greyed out; a cut seat's line and grid stop at the cut.
+  - Together ranks nobody: right answers, most first, no places.
+  - A bank is whole numbers everywhere on the page.
+  - Couch teams' graph is the teams', not the people's.
+  - The best and worst night are words, not marks on the graph.
+- **Wrong before this part, found by the checks and fixed:** Together ended with four people at 1st and "You tied for 1st"; a bounty chart
+  showed with every bar even; The Market listed points nobody plays for; "T1 overall" before a game in parts had begun; a team game's
+  finale and plate spoke of one person to someone only watching; a night four people tied showed one face; names cut in Outlast's
+  rows and Together's answers.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,571 of 3,573 (2 skipped, 0 failing), new tests/page-parts.test.js (11
+cases); scoring-shapes every read the same against c8a59a19. No engine, scoring or rulebook code changed, so no long checks. CARDS_FORMAT 25.
+
 ## 2026-12-21 · Lane 8, part 3: the watch along's row and door, the games that said nothing of their own (grid-8; BACKLOG 622)
 
 Intent l8-p3-wa-intent.md (intent:articulate), PFD l8-p3-wa-pfd.md (solve), Impeccable shape l8-p3-wa-shape.md (A1 to A12); the check

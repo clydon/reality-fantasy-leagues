@@ -625,8 +625,10 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
   // season's points (lane 6 part 10's cold read).
   const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
-  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
+  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : g.weeksWon ? "Won" : m.couch.unit;
   const lives = p.lives;
+  // The episodes a game's rule changed (lane 8 part 4, A10): a mark under the number, its line in What changed.
+  const turned = new Set(tiles ? (g.season?.changes ?? []).filter((x) => !/: nobody gained$/.test(x.line)).flatMap((x) => x.episodes) : []);
   // The marks the next column draws (NextCell), named in the key under the tiles.
   const marks = new Set(tiles && p.next ? rows.filter((s) => rowOf.has(s.playerId)).map((s) => (s.you && due && !p.next!.set[s.playerId] ? "due" : p.next!.set[s.playerId] == null ? "" : p.next!.set[s.playerId] ? "set" : "not")).filter(Boolean) : []);
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
@@ -643,7 +645,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
       )}
       {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
       {chart}
-      {m.couch.teams && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
+      {m.couch.teams && !tiles && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
         {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
@@ -672,16 +674,18 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div style={{ width: many ? "max-content" : undefined }}>
             <div className={`grid ${HH}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `relative grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
                   {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
                   {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
+                  {turned.has(n) && <i aria-hidden data-col-turned className="absolute bottom-0 left-1/2 h-[3px] w-3 -translate-x-1/2 rounded-[1px] bg-muted-foreground" />}
                   {times?.[n] ? <span data-col-times className="text-badge font-extrabold not-italic text-foreground" aria-hidden>{`${times[n]}×`}</span> : null}
                 </button>
               ))}
               {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
-              const sq = p.rows[s.playerId] ?? [];
+              const cut = g.season?.cutAt?.[s.playerId] ?? null;
+              const sq = (p.rows[s.playerId] ?? []).map((x) => (cut != null && x.episode > cut ? { ...x, points: null, total: null, best: false } : x));
               return (
                 <div key={s.playerId}>
                   {cutAt(i) && <CutRow />}
@@ -725,7 +729,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                     <span className="mt-0.5 text-badge font-semibold text-muted-foreground">Seed {rowOf.get(s.playerId)!.record!.seed}</span>
                   ) : null
                 ) : (
-                  s.out && <span className="type-kicker mt-1 rounded-[2px] bg-live px-1 text-live-foreground">Out</span>
+                  s.out && !g.over && <span className="type-kicker mt-1 rounded-[2px] bg-live px-1 text-live-foreground">Out</span>
                 )}
               </div>
             </div>
@@ -763,11 +767,29 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         )}
         {/* The tiles' marks said once, under them, only those the grid shows (lane 3 part 5: a boxed square and a red dot went
             unexplained in the cold read). */}
-        {tiles && (lone.size > 0 || marks.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
+        {tiles && (said || lone.size > 0 || g.weeksWon || turned.size > 0 || marks.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
           <span data-grid-key className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {lone.size > 0 && (
+            {g.weeksWon && (
               <span className="inline-flex items-center gap-1.5">
-                <i aria-hidden className="type-num inline-grid h-4 place-items-center rounded-[2px] bg-foreground/15 px-1 text-badge font-black not-italic text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]">+4</i>
+                <i aria-hidden className="block size-3.5 rounded-[2px] bg-good" />
+                Won it
+              </span>
+            )}
+            {turned.size > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="block h-[3px] w-3 rounded-[1px] bg-muted-foreground" />
+                A rule changed it
+              </span>
+            )}
+            {said && (
+              <span className="inline-flex items-center gap-1.5">
+                <b className="type-num text-detail text-foreground">+4</b>
+                Top that {words.episode.toLowerCase()}
+              </span>
+            )}
+            {lone.size > 0 && !g.weeksWon && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="type-num inline-grid h-4 place-items-center rounded-[2px] bg-foreground/15 px-1 text-badge font-black not-italic text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]">{p.kind === "race" ? "14" : "+4"}</i>
                 Top that {words.episode.toLowerCase()}
               </span>
             )}
@@ -873,7 +895,8 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
   }
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
+  const say = (n: number) => (g.page.facts.bank != null ? Math.round(n).toLocaleString("en-US") : num(n));
+  const words = k === "race" ? num(v) : v > 0 ? `+${say(v)}` : v < 0 ? `−${say(-v)}` : "0";
   // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
   if (x.provisional) return <b data-provisional className={`${fit(words)} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
   // A game of questions (lane 5, C10): the episode's top in full ink, the rest muted, nothing boxed.

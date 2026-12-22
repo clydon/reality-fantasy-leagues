@@ -19,6 +19,8 @@ export interface NeedSeat {
   pick?: string | null;
   /** Nobody of theirs is left to score. */
   stuck?: boolean;
+  /** The most they can still add, where the game bounds it (an Outlast: how far theirs can still last, and an open call). */
+  most?: number;
   /** Couch teams: the seat's team, with its points. */
   side?: { id: string; points: number } | null;
 }
@@ -36,6 +38,8 @@ export interface NeedIn {
   calls?: number;
   /** How many a pool's night picks: one or two. */
   picks?: number;
+  /** Said before the night starts (the game's page), not from the couch: "in the finale", never "from here" or "tonight". */
+  ahead?: boolean;
 }
 
 const first = (s: string) => s.split(" ")[0];
@@ -44,6 +48,12 @@ const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0,
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<string, string> } {
+  const need = needOf(x);
+  if (!x.ahead || !need.line) return need;
+  return { ...need, line: need.line.replace(/ from here$/, " in the finale").replace(/\b(win|wins) tonight\b/i, "$1 the finale").replace(/ tonight$/, " in the finale") };
+}
+
+function needOf(x: NeedIn): { line: string | null; rows: Record<string, string> } {
   const none = { line: null, rows: {} };
   if (x.coop) {
     if (x.coop.lives <= 0) return none;
@@ -113,7 +123,7 @@ export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<strin
   // Nobody apart yet (season calls, before the last night settles them).
   if (!live.length || live.every((s) => at(s) === at(live[0]))) return none;
   // Someone with nobody left, or further back than the night can bring, has nothing to make up.
-  const reach = (s: NeedSeat) => (s.stuck ? (x.calls ?? 0) : x.swing != null ? x.swing : Infinity);
+  const reach = (s: NeedSeat) => (s.most != null ? s.most : s.stuck ? (x.calls ?? 0) : x.swing != null ? x.swing : Infinity);
   const rows = Object.fromEntries(live.filter((s) => at(s) < top).map((s) => [s.id, s.stuck && !teams ? "Nobody left" : top - at(s) > reach(s) ? "Can't win it now" : `${said(r1(top - at(s)))} to make up`]));
   if (!mine) return { line: null, rows };
   const rivals = live.filter((s) => !same(s, me!));
