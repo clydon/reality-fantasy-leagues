@@ -5793,6 +5793,32 @@ solve (R1 to R5), Impeccable shape and delight, motion-design; then one check (c
 Checks: tsc, eslint (style baseline); the full unit set 3,531 pass, 2 skip, 0 fail (new: tests/midgame-questions.test.js). No long checks: nothing
 in the app changed.
 
+## 2026-12-22 · Lane 6 (sports), part 62: nothing chosen is white; the lists say his yards; the last week, then who won
+
+Story https://claude.ai/artifact/2Li5qCL3zQeupFLWUuebY4. Impeccable: polish on the chosen things, clarify on the season's first weeks and the ends, critique on
+fourteen frames (a design reviewer and the detector, apart: 24/40; two of its three P1s and two of its P2s fixed; the third P1 was the test
+world's numbers).
+- **Chosen is a lift with a white rule, on every sports screen**, a filter or a tab at 3 px corners so the rule reads. An ink button is an
+  action, not a choice; the draft's last page has one thing to do, so that's the yellow.
+- **The Players tab never shows a rule nobody can meet.** Under three games in, it ranks on what's been played. Before anyone has played it's
+  last season's, said over the list and on its When button. A pick's own list never falls back: a number there reads as this season's.
+- **A player's yards so far are said wherever the pick is**, never Right or Wrong before the final: yards can go back.
+- **The week, then the season.** The last week's slide says what the week came to; only the end slide says who won.
+- **A drafted team where everyone scores is a lineup**, on the reveal: nobody in it is "In" or "Out", they've points.
+- **Over is over, on the watch along too:** Won, or your place, and who won by how much. "Behind" is for a race still on.
+- **A team's game is read through your mark, so only the game itself can hide it**; a week of picks still counts each hidden game.
+- **Expected to start** is each place's first on the depth chart who isn't out. Hockey's power play and baseball's pitchers aren't read.
+- **What waits on you comes before what's on**, on the league's Games tab: a matchup as a longer game does.
+- **Proposed, not built: a player who never played voids the question** ("or fewer" wins today, his 0 counted). A sportsbook voids it. Being
+  missing from the box isn't enough: a receiver who played and wasn't thrown to is missing from it too, and "or fewer" is right. ESPN's own
+  list for the game says who sat (types.ts gameList, `sat`), so the final has to keep that list's sat ids beside its lines, and
+  answers.js's `value` goes off for one of them. It changes what a pick is worth, so it waits for the main session's word.
+- **Letters:** best ball's and categories' watch along at the end, to built; both doors at the end, to partly.
+
+Checks: tsc, eslint (style baseline, two fewer) on touched files; the full unit set 3,730 pass, 2 skip, and one failure beside a running world
+(cards.test.js), which passes alone, 18 of 18; scoring-shapes --diff --ref=43e95874 every read the same; check-call-prompts.js twice. No long
+checks: nothing scores differently.
+
 ## 2026-12-22 · Lane 6 (sports), part 61: a sport's game and season end properly; one row a matchup; a star's own line
 
 Story https://claude.ai/artifact/HS68BNHadSUcd1kk5cXskh. Impeccable: clarify on the star's words, the behind line and the end strip's; shape (a settled brief) on the bell's folded row.

@@ -188,3 +188,9 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
 - **A question's over and under are said three ways** (part 61): play-name.ts `askedAs`, by the question's id: the total ("More than 41"), a
   player's number ("246 or more"), a line you picked yourself ("Over 41.5"). Never compare a `line.` question to the game's points.
 - **Comments on Reddit live are the wall clock's** (part 61): a replayed game's never show live, only behind (check-sport-live.js).
+- **A list knows a player by name, a star by ESPN's id** (part 62): a result's pick carries `stat` and `of`; the phone looks both up in the
+  matchup's box (matchup-game.ts `yards`, `yardsByName`), so a list costs that read only while such a game is on.
+- **A team's game is read at your mark, and the mark stops before anything hidden** (part 62; hold.ts shownMark): never count its hidden
+  games beside a standing. A game of picks shows game by game, so it does.
+- **The server keeps a live answer 4 s** (live-proxy.ts FLOOR_MS): a check that takes a replay back waits longer than that before it opens a page.
+- **ESPN's depth charts have more than one chart** (part 62): football's formations all count; hockey's power play and penalty kill don't.
