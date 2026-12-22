@@ -10,6 +10,10 @@
 //   node scripts/dev-test/game-types-world.js up --state=mid --pairwise --pools --predict --real --people=12
 //   const m = require("./more-people"); await m.add(pool, world, { people: 12 });   // world: game-types-world.js up's
 //
+// `--people=1` (lane 7 part 19): alex alone, on a couch of one, in every game Start a game offers one person (start-gallery's couchProblem:
+// no head to head, weeks won, knockouts, teams or secret roles, and a draft only where castaways are shared); a game that needs two is
+// taken away. The others' accounts go, so nothing of theirs is left on any view.
+//
 // zt_nd rows only, on a local database: the users go with new-fixture.js's down (their usernames start zt_nd_), as the games do.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 const crypto = require("crypto");
@@ -127,4 +131,61 @@ async function add(pool, world, { people = 12 } = {}) {
   return users;
 }
 
-module.exports = { add, seated, NAMES };
+/** `v` with nothing of `gone`'s in it: their rows in a list, their ids in one, their part of an object. */
+function without(v, gone) {
+  if (Array.isArray(v)) return v.filter((x) => !(typeof x === "string" ? gone.has(x) : x && typeof x === "object" && gone.has(x.playerId))).map((x) => without(x, gone));
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => !gone.has(k)).map(([k, x]) => [k, without(x, gone)]));
+}
+
+/** Whether one person can play it, by Start a game's own rule (its changes' `needCouch`, and a draft nobody shares made shared below). */
+function forOne(g) {
+  return !g.stages && !["matchups", "categories", "weeks"].includes(g.rank?.by) && !g.rank?.cut && !g.rank?.teams && !g.score?.roles && !g.score?.twist;
+}
+
+/** alex alone in every game one person can play; the rest taken away. Returns the witnesses left. */
+async function alone(pool, world) {
+  const me = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [nf.username("alex")])).rows[0].id;
+  const kept = [];
+  for (const [w, leagueId] of Object.entries(world.leagues)) {
+    const { rows } = await pool.query("SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1", [leagueId, me]);
+    const state = rows[0]?.state;
+    const game = state && S.gameOf(state);
+    if (!state || !forOne(game)) {
+      await pool.query("DELETE FROM leagues WHERE id = $1", [leagueId]);
+      delete world.leagues[w];
+      continue;
+    }
+    const mine = rows[0].player_id;
+    const gone = new Set(state.players.map((p) => p.id).filter((id) => id !== mine));
+    const out = without({ ...state, players: [] }, gone);
+    out.players = state.players.filter((p) => p.id === mine);
+    if ((game.get?.by === "draft" && game.get.own !== "shared") || game.score?.bounty) {
+      // (A bounty is taken from someone: none alone.)
+      const score = { ...game.score, bounty: undefined };
+      const get = game.get?.by === "draft" ? { ...game.get, own: "shared", order: "blind", budget: game.rank?.by === "worth" ? { ...game.get.budget, fallback: undefined } : undefined } : game.get;
+      let problems = S.setGame(out, { ...game, get, score }, {});
+      // (An Outlast's or a market's waivers are for castaways that come free: none do in a shared draft.)
+      if (problems.some((p) => /waivers/.test(p.at))) problems = S.setGame(out, { ...game, get, score, extras: { ...game.extras, waivers: undefined } }, {});
+      if (problems.length) throw new Error(`${w} shared: ${JSON.stringify(problems)}`);
+      out.blindDraft = { lockedPlayerIds: [mine], revealedAt: new Date(Date.now() - 90 * 86400000).toISOString() };
+    }
+    // (A question of what most of you say needs three: Start a game never offers it to one.)
+    const asked = S.gameOf(out).ask ?? [];
+    if (asked.some((q) => q.settle?.by === "players") && asked.length > 1) S.setGame(out, { ...S.gameOf(out), ask: asked.filter((q) => q.settle?.by !== "players") }, {});
+    if (Array.isArray(out.draftLog)) out.draftLog.forEach((e, i) => (e.n = i + 1));
+    if (state.draftPicksMade) out.draftPicksMade = out.draftLog?.length || state.draftPicksMade;
+    await pool.query("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [leagueId, JSON.stringify(out)]);
+    kept.push(w);
+  }
+  // Any other game of the couch's (the world's extra one), and what the bell kept of the others.
+  await pool.query("DELETE FROM leagues WHERE id <> ALL($1::uuid[]) AND id IN (SELECT league_id FROM league_memberships WHERE user_id = $2)", [Object.values(world.leagues), me]);
+  await pool.query("DELETE FROM notifications WHERE user_id = $1", [me]);
+  // The couch is hers alone; nobody else's calls, cards, answers or chat are left (their rows go with their accounts).
+  await pool.query("DELETE FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id <> $2", [Object.values(world.leagues), me]);
+  for (const [, leagueId] of Object.entries(world.leagues)) await pool.query("DELETE FROM game_answers a WHERE a.league_id = $1 AND NOT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = a.league_id AND m.player_id = a.player_id)", [leagueId]);
+  await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt_nd_%' AND id <> $1`, [me]);
+  return kept;
+}
+
+module.exports = { add, alone, seated, NAMES };

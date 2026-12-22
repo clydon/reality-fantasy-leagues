@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { aloneEnd, andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
@@ -185,7 +185,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const words0 = leadWords({
     lead: lead.module,
     cut,
-    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })),
+    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
     match: g.match ?? null,
@@ -203,7 +203,10 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, cutOut: lead.cut?.out ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
   const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  // Nobody else in the game (lane 7 part 19): its number and what it's measured against, never a place or a win.
+  const alone = rows.length === 1 && me?.alone !== undefined ? aloneEnd({ lives: me.lives ?? null, out: !!me.out, alone: me.alone }, words) : null;
   const lw0 = lifeWords({
+    alone,
     life,
     game: g.name,
     starts: g.from ?? null,
@@ -220,14 +223,16 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // "You and You tied for 1st").
   const over0 = life === "end" || life === "archived";
   const teams = lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null;
-  const together = !over0 ? null : togetherWords({ how, coop: g.coop ?? null, teams });
+  const together = !over0 ? null : togetherWords({ how, alone: rows.length === 1, coop: g.coop ?? null, teams });
   // Only the line's own first words lower ("the couch won", "your team won"): a name keeps its case (it said "jordan and Sam won").
   const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.replace(/^(The|Your) /, (w) => w.toLowerCase())}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
   const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place && !me.side) } : null;
-  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null, g.counts ?? null);
+  const w1 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null, g.counts ?? null);
+  // (With nothing it's measured against and no move due, the row says how far the number goes: "Through Ep 5".)
+  const w0 = !alone || !placed ? w1 : { chip: alone.chip, won: false, fact: (life === "end" || life === "archived" ? alone.fact : w1.fact || alone.fact) || (life === "end" || life === "archived" ? "Final" : `Through Ep ${g.through}`) };
   // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
   const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : g.line ? lineWords(g.line) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
@@ -254,7 +259,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
     ...(waits ? { waiting: true } : {}),
   };
   const second = rows.filter((r) => r.place === 2);
-  const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, coop: g.coop ?? null, teams };
+  const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, ...(alone ? { alone: alone.line } : {}), coop: g.coop ?? null, teams };
   return { glance, lead: words.line, out: gone, end };
 }
 

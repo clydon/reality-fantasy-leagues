@@ -4,7 +4,7 @@ import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
 import { seasonBench } from "@/lib/game/lineup-night";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { cutSide, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, ordinal, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { aloneEnd, cutSide, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, ordinal, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { num, signed } from "@/lib/game/glance";
@@ -30,6 +30,7 @@ import { seasonSchedules } from "./schedule";
 import { readDeal } from "./secret-roles";
 import { stampAirTimes } from "./air-times";
 import type { LiveSeen } from "./live-results";
+import type { Split } from "@/lib/game/level-split";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b; the design: Round 2c's Elevator with bars, the user's pick):
 // each of the couch's games on the season that you play, as a draft of tonight. Your own copy of the league as you've seen it (the
@@ -50,6 +51,8 @@ export interface LiveGameRow {
   place: number;
   /** The game's own measure: points, a best streak, worth. */
   total: number;
+  /** Level with the next row down, and what put this one above it (level-split.ts). */
+  split?: Split;
   /** The door's number in the game's unit where it isn't points (lane 7 part 4): "4 won", "$180", a record "2–0–2". */
   shown?: string;
   /** Cut from the game (Knockouts) or out of lives: the door says "Out" in the place's column. */
@@ -472,9 +475,9 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
     cut,
     tonight: true,
     finalNow,
-    seats: season.map((r) => ({ name: r.name, place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null, side: r.side ? { id: r.side.id, points: r.side.points } : null })),
+    seats: season.map((r) => ({ name: r.name, place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null, side: r.side ? { id: r.side.id, points: r.side.points } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: page.facts.raceTo,
-    unit: page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
+    unit: season.length === 1 && isBank(draft) ? "bank" : page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
     match,
     live,
     coop,
@@ -483,7 +486,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   // says when it scores; any other points game nobody has scored in yet, that nobody has.
   // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too.
   const bankStart = (StateLogic.gameOf(draft) as unknown as { score?: { bank?: { start?: number } | null } }).score?.bank?.start ?? 0;
-  const scoreless = leadId === "points-race" && season.length > 1 && season.every((r) => (r.total === 0 || r.total === bankStart) && r.total === season[0].total && !r.record && r.lives == null) && !coop;
+  const scoreless = leadId === "points-race" && (season.length > 1 || season[0]?.alone === null) && season.every((r) => (r.total === 0 || r.total === bankStart) && r.total === season[0].total && !r.record && r.lives == null) && !coop;
   const seasonOnly = page.questions.length > 0 && page.questions.every((q) => q.section === "once");
   const lead0 = scoreless
     ? { module: leadId, line: seasonOnly ? "Points at the finale" : "No points yet", chip: seasonOnly ? "Finale" : "New", fact: seasonOnly ? "Points at the finale" : "No points yet" }
@@ -562,7 +565,9 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   const top = season.filter((r) => placeOf(r) === 1);
   // How it was won, as Home and the Games row say it (couch-hub.ts): "reached 50 first", "won the final", "won by 6 points".
   const how = state === "end" ? endHowOf({ lead: leadId, seats: season.map((r) => ({ place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.total, lives: r.lives ?? null, out: outIds.has(r.playerId), side: r.side ? { id: r.side.id, points: r.side.points } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop, unit: bank ? "bank" : page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points", raceTo: page.facts.raceTo, cut: !!rule, final: !!seen && wonFinal(seen.playoffs) }) : null;
+  const alone = season.length === 1 && me?.alone !== undefined ? aloneEnd({ lives: me.lives ?? null, out: outIds.has(me.playerId), alone: me.alone }, words) : null;
   const w = lifeWords({
+    alone,
     life: state,
     game: "",
     starts: start,
@@ -572,7 +577,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
     you: me ? { place: me.place, tied: season.some((r) => r.playerId !== me.playerId && placeOf(r) === me.place && r.side?.id !== me.side?.id), won: me.place === 1 } : null,
   });
   // A game won together says so at its end, as Home and the slide do ("The couch won", "Your team won").
-  const together = state === "end" ? togetherWords({ how, coop, teams: leadId === "teams" ? season.map((r) => ({ name: r.name, place: placeOf(r), side: r.side?.id ?? null, you: r.you })) : null }) : null;
+  const together = state === "end" ? togetherWords({ how, alone: season.length === 1, coop, teams: leadId === "teams" ? season.map((r) => ({ name: r.name, place: placeOf(r), side: r.side?.id ?? null, you: r.you })) : null }) : null;
   // The finale is the episode you're watching (lane 7 part 4): "Finale · 2 points behind Jordan", never "Finale next".
   // A playoff round leads its own line ("Final · up 3 on Jordan", "The final: Alex 3, Jordan 1.5").
   const finale = state !== "final" ? null : (live && match?.round) || finalNow ? lead0.fact : `Finale · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}`;
@@ -816,7 +821,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     }
     const pictured: LiveGamePicture | null = over ? (picture?.kind === "team" && picture.players.some((p) => p.best) ? picture : picture?.kind === "picks" && picture.coop ? { ...picture, coop: { ...picture.coop, result: coop?.result ?? null }, picks: [] } : null) : picture;
     const subOf = (r: TableRow) => { const x = extras?.(r) ?? {}; const s = [subs.get(r.playerId), x.sub].filter(Boolean).join(" · "); return { ...x, ...(s ? { sub: s } : {}) }; };
-    const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total, ...doorRow(subOf(r)) });
+    const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total, ...(r.split ? { split: r.split } : {}), ...doorRow(subOf(r)) });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
     // as the draft with it less the draft without it.
     const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;

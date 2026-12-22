@@ -5,7 +5,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { pickAskOf } = require("./move-words.js");
+const { pickAskOf, twistWhy } = require("./move-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { calledOf } = require("./cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -22,6 +22,9 @@ const { askedToReplace, seatDone } = require("./seat-done.js");
 // `opts.commissioner`: this player runs the league, so an aired episode with no results is theirs to
 // fill in -- listed first, since everyone's week waits on it.
 //
+// `opts.twists`: a game's twist_choices rows ({ episode, playerId, filed }), which only the server holds (twists.ts), so the top
+// scorer's twist is asked for only where it read them.
+//
 // Each item says whose job it is (`who`: "you" for your own moves, "commish" for the commissioner's,
 // which Overview's control room shows apart from Up next) and when it's due (`deadline`, for byDue).
 function actionItems(state, playerId, seenThrough, opts = {}) {
@@ -30,7 +33,7 @@ function actionItems(state, playerId, seenThrough, opts = {}) {
   // An archived game (docs/PLAN-new-design.md step 10 part 2b) stands still: nothing's due in it.
   if (state.settings && state.settings.archivedAt) return [];
   const due = opts.commissioner ? resultsDueEpisode(state, opts.now) : null;
-  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough)].map((it) => ({
+  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough), ...twistItems(state, playerId, seenThrough, opts)].map((it) => ({
     ...it,
     who: it.kind === "results" ? "commish" : "you",
     deadline: it.deadline ?? null,
@@ -204,6 +207,23 @@ function waiversHref() {
 
 function resultsItem(state, ep) {
   return { kind: "results", text: `Fill in episode ${ep.number}'s results`, href: resultsHref(state, ep), episode: ep.number };
+}
+
+// The top scorer's twist (lane 7 part 19): nobody but its chooser can make it, and nothing said it was waiting. Due while the episode's
+// choice is open and theirs isn't in, by when it closes (hours before the episode airs). Whose it is says who scored most in the
+// episode before, so not until they've watched that one.
+function twistItems(state, playerId, seenThrough, opts) {
+  const T = StateLogic.TwistLogic;
+  const cfg = Array.isArray(opts.twists) ? T.of(state) : null;
+  if (!cfg || StateLogic.gameOver(state) || StateLogic.GhostLogic.needsStart(state, playerId) || StateLogic.GhostLogic.isCatchingUp(state, playerId)) return [];
+  const row = (n) => opts.twists.find((r) => r.episode === n);
+  const n = T.open(state, (x) => !!(row(x) && row(x).filed), opts.now);
+  if (n === null || (Number.isInteger(seenThrough) && seenThrough < n - 1)) return [];
+  const mine = row(n);
+  const who = T.chooserAt(state, n);
+  if ((mine && mine.playerId === playerId) || who.playerId !== playerId) return [];
+  const closes = T.closesAt(state, n);
+  return [{ kind: "twist", text: `Choose episode ${n}'s twist`, href: "", episode: n, detail: twistWhy(cfg, n - 1, null, who.tied), deadline: closes === null ? null : new Date(closes).toISOString() }];
 }
 
 // A player's own to-dos.

@@ -24,6 +24,8 @@ import { LEVEL_WORDS, playoffRun, runTail, wonFinal } from "@/lib/game/playoff-r
 import { wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
 import { CategoryStrip } from "../sports/categories";
+import { aheadWords } from "@/lib/game/level-split";
+import { NightBars } from "./night-bars";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -126,7 +128,7 @@ export function GameSlide({
       <div data-reveal-slide={s.leagueId} data-reveal-coop={g.coop.saved ? "saved" : "lost"}>
         <Kicker id={s.leagueId} name={name} tail={tail} />
         <CoopNight c={g.coop} />
-        <Big lost={!g.coop.saved} won={g.title === "The couch won"}>{g.title}</Big>
+        <Big lost={!g.coop.saved} won={/^(The couch|You) won$/.test(g.title)}>{g.title}</Big>
         <p className="mt-2 text-body leading-snug text-muted-foreground">{g.line}</p>
         {g.coop.people && g.coop.people.length > 0 && <CoopPeople list={g.coop.people} ask={g.coop.ask ?? null} />}
       </div>
@@ -204,6 +206,12 @@ export function GameSlide({
       {/* Everyone else's losses, quiet under yours (the night's others: "Riley's Danny went home"). */}
       {nt && !s.lineup && own?.others && own.others.length > 0 && <p className="type-small mt-2 text-muted-foreground">{own.line}</p>}
       {s.table && s.table.rows.length > 1 && !none && <Ladder t={s.table} />}
+      {/* Nobody else in it: your nights, tonight's the last one in (l7-p19-alone-shape.md S8). */}
+      {s.table?.nights && s.table.nights.length > 1 && s.table.nights.some((x) => x.points !== 0) && (
+        <div data-reveal-nights className="mt-6">
+          <NightBars nights={s.table.nights} height={64} lit $={s.table.unit === "worth" ? "$" : ""} />
+        </div>
+      )}
     </div>
   );
 }
@@ -548,7 +556,11 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
           >
             <span className="type-num w-9 text-num-row">{cutOut.has(x.playerId) ? "Out" : placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
-            <b className={x.did && !x.ran ? "flex-none text-row font-semibold" : "min-w-0 flex-1 truncate text-row font-semibold"}>{x.you ? "You" : first(x.name)}</b>
+            <span className={`flex flex-col justify-center ${x.did && !x.ran ? "flex-none" : "min-w-0 flex-1"}`}>
+              <b className="truncate text-row font-semibold leading-tight">{x.you ? "You" : first(x.name)}</b>
+              {/* Level with the next row, placed above it: what split them, in with the new order (lane 7 part 19). */}
+              {x.split && !x.ran && !x.lives && <small data-split className={`whitespace-nowrap text-badge leading-none text-muted-foreground transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{aheadWords(x.split)}</small>}
+            </span>
             {/* The playoffs decide the order once they're on (lane 7 part 11): how far each went, in with the new order. */}
             {x.ran && <small data-ran className={`flex-none text-detail font-semibold transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{x.ran.replace(/ · .*/, "")}</small>}
             {/* Their night in words, where a number can't say it (lane 8 part 1): a pool's pick, a mulligan spent, a place in the stage. */}
@@ -670,9 +682,11 @@ function finalLineOf(g: GameView, me: GameView["table"][number] | null): string 
 }
 
 /** `words`: the show's names for its episodes (`last` is said only of a game that ran to the season's end). */
-export function podiumsOf(play: GameView[] | null | undefined, n: number, words: Partial<StoryWords> = {}): Podium[] {
+export function podiumsOf(play: GameView[] | null | undefined, n: number, words: Partial<StoryWords> = {}, one = false): Podium[] {
   const out: Podium[] = [];
-  const ended = (g: GameView) => g.over && g.through === n && g.table.length >= 2;
+  // (Alone, nobody won it: its end is its number, on its own night's slide and page. The couch's own game is won or lost by one, too: `one`,
+  // its page's end card; the reveal said it on the game's own slide.)
+  const ended = (g: GameView) => g.over && g.through === n && (g.table.length >= 2 || (one && !!g.coop?.result));
   for (const g of play ?? []) {
     if (!ended(g)) continue;
     // A stage that ended with its whole game is in that game's own slide (lane 8 part 2: "Jordan won" twice, a tap apart).
@@ -689,7 +703,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
     const teamOf = (x: (typeof rows)[number]) => teams?.find((t) => t.members.includes(x.playerId)) ?? null;
     const placeOf = (x: (typeof rows)[number]) => teamOf(x)?.place ?? x.place;
     const tot = (x: (typeof rows)[number]) => (lives ? (x.lives ?? 0) : lead === "weeks-won" ? (g.weeksWon?.[x.playerId] ?? 0) : (teamOf(x)?.points ?? x.total));
-    const coop = g.coop?.result ? { title: g.coop.result === "won" ? "The couch won" : "The couch lost", line: g.coop.result === "won" ? `${g.coop.lives} ${g.coop.lives === 1 ? "life" : "lives"} left` : "No lives left", won: g.coop.result === "won" } : null;
+    const coop = g.coop?.result ? { title: `${g.table.length === 1 ? "You" : "The couch"} ${g.coop.result === "won" ? "won" : "lost"}`, line: g.coop.result === "won" ? `${g.coop.lives} ${g.coop.lives === 1 ? "life" : "lives"} left` : "No lives left", won: g.coop.result === "won" } : null;
     const seats = teams ? rows.map((x) => ({ name: x.name, place: placeOf(x), side: teamOf(x)?.id ?? null, you: x.you })) : null;
     const sides = teams ? [...teams].sort((a, b) => a.place - b.place) : [];
     const team = seats && me ? togetherWords({ teams: seats }) : null;

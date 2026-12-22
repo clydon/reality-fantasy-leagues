@@ -248,7 +248,7 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
 export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameView; gl: GlanceM; archived: boolean }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  const p = podiumsOf([wg], wg.through)[0] ?? null;
+  const p = podiumsOf([wg], wg.through, {}, true)[0] ?? null;
   if (!p) return null;
   const champ = championsOf(wg, gl).list[0] ?? null;
   const season = gl.you ?? champ;
@@ -271,7 +271,7 @@ export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameVi
         className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {cards.map((c, i) => (
-          <div key={c.key} data-end-card={c.key} role="group" aria-roledescription="slide" aria-label={`${c.label}, ${i + 1} of ${cards.length}`} className={`w-[330px] flex-none snap-start ${PANEL}`}>
+          <div key={c.key} data-end-card={c.key} role="group" aria-roledescription="slide" aria-label={`${c.label}, ${i + 1} of ${cards.length}`} className={`${cards.length > 1 ? "w-[330px]" : "w-full"} flex-none snap-start ${PANEL}`}>
             {c.node}
           </div>
         ))}

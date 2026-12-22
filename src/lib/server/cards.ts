@@ -33,6 +33,7 @@ import { once } from "./request-once";
 import { backgroundNow, promote, yieldToLooks, type Background } from "./looks";
 import { gameName } from "./league-season";
 import { kindOf } from "@/lib/game/spans";
+import { twistRows } from "./twists";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
@@ -100,7 +101,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 29: who's just above by their place ("3 points behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode
 // that counts more (`counts`), and the watch along's moments at what they paid (lane 7 part 17).
 // 30: a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
-export const CARDS_FORMAT = 30;
+// 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
+export const CARDS_FORMAT = 31;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -1085,10 +1087,11 @@ export async function homeList(
     const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
-      moves = actionItems(s1, player, seen, { commissioner: false });
+      const tw = await twistRows(pool, s1, leagueId);
+      moves = actionItems(s1, player, seen, { commissioner: false, ...tw });
       if (runs) {
         try {
-          const run = actionItems(s1, player, seen, { commissioner: true });
+          const run = actionItems(s1, player, seen, { commissioner: true, ...tw });
           if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
         } catch (e) {
           failed(e);

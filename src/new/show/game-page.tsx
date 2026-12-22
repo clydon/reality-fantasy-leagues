@@ -166,7 +166,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     line: inShowWords(x.short, show.words),
     seen: show.seenThrough,
     roles: roles ? { name: roles.roles.name, count: roles.roles.count, dealt: roles.dealt, mine: roles.mine, revealed: roles.revealed } : null,
-    twist: twist ? { options: twist.twist.of, next: twist.next, played: twist.played } : null,
+    twist: twist ? { who: twist.twist.who, by: twist.twist.by, options: twist.twist.of, next: twist.next, played: twist.played } : null,
     stageGames: x.leagueId === g.leagueId ? stageGames : [],
   });
   const m = pageModel(g, g.page, ctxOf(g, move));

@@ -2,6 +2,8 @@ import type { GameView } from "../data";
 import { awardsOf, firstName, num, plural, playsOf, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { episodesWon } from "@/lib/game/page-parts";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
+import { aheadWords } from "@/lib/game/level-split";
+import { playoffRun, runTail } from "@/lib/game/playoff-runs";
 
 // The Games tab's card opened (lane 7 part 16; docs/design-round/l7-p16-card-shape.md): one list, a row a person in the order that wins the
 // game, each carrying their night. Pure: tests/card-rows.test.js; drawn by card-open.tsx.
@@ -44,6 +46,8 @@ export interface CardRow {
   share: number | null;
   /** Yours only: who scored on the bench, or what a pool still lets you spend. */
   bench: string | null;
+  /** Level with the next row down, placed above it: what split them ("ahead on points"). */
+  split: string | null;
 }
 
 export interface CardTeam {
@@ -218,6 +222,7 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
       out: p.out ? (cutAt != null ? `Out after ${ep(cutAt)}` : "Out") : null,
       share: whole.page.facts.raceTo ? Math.max(0, Math.min(1, p.value / whole.page.facts.raceTo)) : null,
       bench: null,
+      split: playoffRun(whole.matchups?.playoffs, p.row.side?.id ?? p.playerId) ? runTail(playoffRun(whole.matchups?.playoffs, p.row.side?.id ?? p.playerId)!) : p.row.split && !whole.coop && !whole.teams?.set && !(p.out && !over) && !p.record?.seed ? aheadWords(p.row.split) : null,
     };
     if (whole.coop) {
       const nights = (whole.coop.nights ?? []).map((x) => ({ n: x.episode, a: x.answers.find((a) => a.seat === p.playerId) }));

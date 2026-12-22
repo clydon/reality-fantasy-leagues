@@ -204,7 +204,7 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
           <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={[me, vs]} everyone={season} lead final={!!final && !decided} slots={door?.slotsBy ?? null} />
         </div>
       )}
-      {(own || (door?.stages && !over)) && !tonight && <p className="type-label mt-4 text-muted-foreground">{door?.stages ? "Overall" : "Standings"}</p>}
+      {season.length > 1 && (own || (door?.stages && !over)) && !tonight && <p className="type-label mt-4 text-muted-foreground">{door?.stages ? "Overall" : "Standings"}</p>}
       {tonight && (
         <p className="type-label mt-4 flex justify-between text-muted-foreground">
           <span>Standings</span>
@@ -212,7 +212,9 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
           {!season.some((r) => r.ran) && <span>Won–lost–tied</span>}
         </p>
       )}
-      <ol className={`relative ${tonight || own || (door?.stages && !over) ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
+      {/* (Nobody else in it: no list of one. A lineup's people are the game: each with what it was for.) */}
+      {season.length === 1 && near && me && sc && pic && !own && <YourNight pic={pic} me={me} before={season[0].total - (pic.players.find((p) => p.playerId === me.playerId)?.total ?? 0)} sc={sc} onFace={onFace} />}
+      {season.length > 1 && <ol className={`relative ${tonight || own || (door?.stages && !over) ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
         {cutAt >= 0 && door?.cut && (
           // The next cut (Knockouts): a Live Red rule and its episode in its own band, above the seats it would take.
           <li aria-label={`Cut after Episode ${door.cut.after}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
@@ -265,7 +267,7 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
             )}
           </li>
         ))}
-      </ol>
+      </ol>}
       {/* A lineup game over before tonight (l7-p10-wa-shape.md A10): its season on the bench, under the final ladder. */}
       {over && door?.bench && <BenchSeason bench={door.bench} rows={season} sc={sc} />}
       </>
@@ -384,6 +386,36 @@ const reasonOf = (sc: ScoreIt, f: LineupFace) => {
   const split = splitWords(f, signed);
   return [f.captain ? `Captain ×${f.captain}` : null, split, ...words].filter(Boolean).join(" · ") || "Nothing yet";
 };
+
+/** Your lineup's night with nobody to compare it with (lane 7 part 19): each starter, why, and what; then the bench. */
+function YourNight({ pic, me, before, sc, onFace }: { pic: Extract<Picture, { kind: "lineup" }>; me: Row; /** What you had going into tonight. */ before: number; sc: ScoreIt; onFace?: (name: string) => void }) {
+  const mine = pic.players.find((p) => p.playerId === me.playerId);
+  if (!mine) return null;
+  return (
+    <div data-your-night className="mt-3">
+      <p className="flex items-baseline justify-between gap-2 text-detail font-semibold">
+        Your lineup tonight <span className="type-num text-num-lead">{signed(mine.total)}</span>
+      </p>
+      <p className="text-detail text-muted-foreground">{before.toLocaleString("en-US", { maximumFractionDigits: 1 })} {before === 1 ? "point" : "points"} before it</p>
+      {!mine.faces.length && <p className="mt-1 text-detail text-muted-foreground">No lineup tonight</p>}
+      <ul className="mt-1.5">
+        {mine.faces.map((f) => (
+          <li key={f.name} className="border-t border-border">
+            <button type="button" disabled={!onFace} onClick={() => onFace?.(f.name)} className="nd-press grid min-h-12 w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 py-1.5 text-left">
+              <CastFace name={f.name} sc={sc} size={32} />
+              <span className="min-w-0">
+                <b className="type-row block truncate">{firstOf(sc, f.name)}</b>
+                <small className="block text-detail text-muted-foreground">{reasonOf(sc, f)}</small>
+              </span>
+              <span className={`type-num text-num-row ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {mine.bench.length > 0 && <p data-your-bench className="border-t border-border pt-2 text-detail text-muted-foreground">On your bench: {mine.bench.map((f) => `${firstOf(sc, f.name)} ${signed(f.points)}`).join(", ")}</p>}
+    </div>
+  );
+}
 
 /** Who else started someone (A7), said only where it matters: over the seats beyond the ones named; nothing in a game of two, or where
  *  more than half of every seat started them. */

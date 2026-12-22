@@ -36,6 +36,7 @@ import { RaceChart, raceTone } from "../sports/race-chart";
 import { seasonRace, seasonRaceOf } from "@/lib/sports/race";
 import { bestLineup, howTheyWon, ledFrom, ledSince, slotsOf, totalsByEpisode } from "./season-story";
 import { episodesWon, reachedAt, reachLeft } from "@/lib/game/page-parts";
+import { AloneSeason, isAlone } from "./alone-season";
 
 // The season's lifecycle on the league page (Lane B round 1, docs/design-round/game-page-lifecycle.md; show-games-build.md slice 4;
 // the mock's state-finale and state-over-* frames): the finale's picks leading My team while they're due, and Final, the first tab
@@ -280,31 +281,14 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null, standings =
       </div>
     );
   }
-  // Alone with a bank (round e3b, R5): no podium of one; what you did with your bank against its start, then the season in points.
-  const bankStart = typeof wg.page.facts.bank === "number" ? wg.page.facts.bank : null;
-  if (gl.field.length === 1 && gl.you && bankStart != null) {
-    const v = gl.you.value;
+  // Alone (round e3r §5; every kind of game since lane 7 part 19): no podium of one; the number, what it's measured against, a bar a night.
+  if (isAlone(wg) && !onceOnly && gl.you)
     return (
-      <div data-final-tab="solo">
-        <section data-solo-season className="rounded-[14px] bg-card p-3.5">
-          <b className="block text-[22px] leading-tight">
-            {num(v)} from your {num(bankStart)}
-          </b>
-          <p className="mt-1 text-detail text-muted-foreground">{v === bankStart ? "Even on the season" : `${v > bankStart ? "Up" : "Down"} ${num(Math.abs(v - bankStart))} on the season`}</p>
-        </section>
-        <YourSeason show={show} wg={wg} gl={gl} />
-        <div className="mt-4">{again}</div>
-      </div>
-    );
-  }
-  // Alone (round e3r §5): no podium of one; the season against your best lineup.
-  if (gl.field.length === 1 && wg.gameType === "active-roster" && gl.you)
-    return (
-      <div data-final-tab="solo">
-        <SoloSeason show={show} wg={wg} />
+      <div data-final-tab="solo" className="grid gap-3">
+        <AloneSeason show={show} wg={wg} gl={gl} />
         <SeasonBest show={show} wg={wg} gl={gl} champ={champs.list[0] ?? null} />
         <YourSeasonPicks show={show} wg={wg} />
-        <div className="mt-4">{again}</div>
+        {again}
       </div>
     );
   return (
@@ -400,54 +384,6 @@ export function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
     <p data-how-won className="mx-1 mt-2.5 text-row font-semibold leading-snug">
       {line}
     </p>
-  );
-}
-
-/** Solo's Final (round e3r §5): the season total, how much of your best possible lineup you got, and each episode yours against it. */
-export function SoloSeason({ show, wg }: { show: ShowData; wg: GameView }) {
-  const you = wg.you!;
-  const y = bestLineup(you, slotsOf(wg));
-  const top = Math.max(1, ...(y?.weeks ?? []).map((w) => Math.max(w.best, w.got)));
-  return (
-    <section data-solo-season className="rounded-[14px] bg-card p-3.5">
-      <p className="type-label text-muted-foreground">Your season · {wg.name}</p>
-      <div className="mt-3 flex items-end gap-3">
-        <b className="type-num text-[72px] leading-[0.9]">{num(you.total)}</b>
-        <span className="pb-1 text-row leading-tight text-muted-foreground">
-          pts
-          {y && (
-            <>
-              <br />
-              <b className="text-foreground">{y.pct}% of your best lineup</b>
-            </>
-          )}
-        </span>
-      </div>
-      {y && (
-        <>
-          <div className="mt-4 flex items-end gap-[3px]" role="img" aria-label={`Each episode, your starters against your best possible lineup: ${y.weeks.map((w) => `${epName(show.words, w.episode, "short")} ${num(w.got)} of ${num(w.best)}`).join(", ")}`}>
-            {y.weeks.map((w) => (
-              <span key={w.episode} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                <span className="relative flex h-[72px] w-full max-w-[18px] items-end">
-                  <i className="absolute inset-x-0 bottom-0 rounded-t-[2px] shadow-[inset_0_0_0_1.5px_var(--edge)]" style={{ height: `${Math.round((w.best / top) * 70) + 2}px` }} />
-                  <i className={`relative block w-full rounded-t-[2px] ${w.got >= w.best ? "bg-good" : "bg-foreground"}`} style={{ height: `${Math.round((Math.max(0, w.got) / top) * 70) + 2}px` }} />
-                </span>
-                <small className="text-[10.5px] text-muted-foreground">{w.episode}</small>
-              </span>
-            ))}
-          </div>
-          {/* The key, a line a meaning (round e3r check: it broke mid-phrase); the best night is the season's best below, once. */}
-          <p className="mt-2 text-detail leading-snug text-muted-foreground">
-            <i className="mr-1 inline-block size-2.5 rounded-[2px] bg-foreground align-[-1px]" />
-            Your starters · <i className="mr-1 inline-block size-2.5 rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--edge)] align-[-1px]" />
-            your best possible lineup
-            <br />
-            <i className="mr-1 inline-block size-2.5 rounded-[2px] bg-good align-[-1px]" />
-            You started your best that night
-          </p>
-        </>
-      )}
-    </section>
   );
 }
 

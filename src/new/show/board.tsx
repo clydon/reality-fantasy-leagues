@@ -31,9 +31,10 @@ import { TeamSheet } from "./pace-plate";
 import { Face, moveButton } from "./parts";
 import { PersonTile } from "./people-look";
 import { SheetNight } from "./questions";
-import { bestLineup, slotsOf } from "./season-story";
 import { waitingWords } from "./waiting-words";
 import type { YourMove } from "./your-move";
+import { bestYet } from "@/lib/game/alone";
+import { isAlone, nightsHere } from "./alone-season";
 
 // The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; the lab's approved frames:
 // src/new/dev/tonight-lab/a2-games.tsx): its name with your place, your total and the one gap in words, your team as faces with whole
@@ -59,7 +60,7 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
   const alone = g.table.length === 1;
   const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
   const how = glanceHow(gl, g);
-  const together = togetherWords({ how, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+  const together = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
   if (together) return together;
   const pool = g.table.some((r) => r.lives !== undefined) ? poolSeatsOf(g) : null;
   const me = pool?.find((x) => x.you);
@@ -74,8 +75,7 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
   const say = v === "streak" ? (n: number) => `${num(n)} in a row` : v === "weeks" ? (n: number) => part(n, "won") : byTotal || v === "worth" || v === "total" ? (n: number) => amountOf(n, unit) : null;
   if (you && say) {
     const line = finishFact(gl.byPlace.map((p) => ({ name: p.name, you: p.you, bot: p.bot, place: p.place, total: p.value })), say, how);
-    const best = alone && g.gameType === "active-roster" && g.you ? bestLineup(g.you, slotsOf(g)) : null;
-    return best ? `${line} · ${best.pct}% of your best lineup` : line;
+    return line;
   }
   // Head to head: the season's record, and the final where there was one.
   const mine = v === "record" && you ? recordWords(you.record) : null;
@@ -103,6 +103,8 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody's scored yet");
     return none(g.page.facts.bank != null ? lead.watcher.replace(/ points?\b/, "") : lead.watcher);
   }
+  // Nobody else in it (lane 7 part 19): the number and what it's measured against, in every state; a pool on lives has its own words below.
+  if (isAlone(g) && g.table[0].lives === undefined && !isSeasonWinner(lead.fact)) return none(g.archived ? `Archived · ${lead.line}` : lead.line);
   const you = gl.you;
   const kind = leadOf(g.page);
   const unit: LeadIn["unit"] = g.page.facts.bank != null ? "bank" : (UNIT[gl.design.value] ?? "points");
@@ -209,7 +211,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   const go = () => {
     // A due move opens in the moves run (moves-run-store.ts): its own sheet, then the next due one's, back where you were.
     if (m.due && !m.kind.startsWith("pace")) {
-      const kind = m.kind === "waivers" ? "pickup" : m.kind === "pick" || m.kind === "lineup" ? m.kind : null;
+      const kind = m.kind === "waivers" ? "pickup" : m.kind === "pick" || m.kind === "lineup" || m.kind === "twist" ? m.kind : null;
       const step = runSteps(show).find((s) => s.leagueId === g.leagueId && (kind == null || s.kind === kind));
       if (step && startRun(show, step.key)) return;
     }
@@ -354,7 +356,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Season calls pay at the end: "0 points" a night said nothing.
   const overUnder = counted && !over && !!overUnderOf(g) && all.field.every((p) => p.value === 0);
   const later = overUnder || isSeasonWinner(glanceLead(all, g).fact);
-  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
+  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
   const before = !counted && !draft;
   const opens = opensOn(g, { over, before, has: has && counted, draft });
   const ep = epName(show.words, n, "short");

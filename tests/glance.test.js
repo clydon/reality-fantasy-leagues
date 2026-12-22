@@ -166,6 +166,29 @@ test("everyone's plays: a game of points has the night's awards, a pool groups w
   assert.equal(vs.series.length, g.plays.episodes.length);
 });
 
+test("nobody out before an episode has its best night, nor is level with it; cut at its end, they still do", { timeout: 300000 }, () => {
+  const g = structuredClone(world().games.lineup.views.conor.game);
+  const ep = g.through;
+  const [zoe, jo, ...rest] = g.table.filter((r) => !r.you);
+  g.table.forEach((r) => ((r.week = 1), (r.weeks = r.weeks.map((w) => (w.episode === ep ? { ...w, total: 1 } : w)))));
+  Object.assign(zoe, { week: 8 });
+  Object.assign(jo, { week: 5 });
+  const said = () => G.glanceOf(g).last.best;
+  assert.equal(said().value, "+8");
+  zoe.outAt = ep - 1;
+  assert.deepEqual([said().name, said().value], [jo.name.split(" ")[0], "+5"], "Zoe was cut before it");
+  assert.equal(G.playsOf(G.glanceOf(g), g, ep).find((r) => r.person.playerId === zoe.playerId).played, false);
+  // Level with the best, but gone: not in it; and everyone still playing is everyone.
+  zoe.week = 5;
+  assert.equal(said().also, undefined);
+  rest.forEach((r) => (r.week = 5));
+  g.table.find((r) => r.you).week = 5;
+  assert.equal(said().all, true);
+  zoe.outAt = ep;
+  zoe.week = 8;
+  assert.equal(said().value, "+8", "cut at the end of that very episode, the night was hers");
+});
+
 test("the Games card: a spec's line falls between two rows; every row says its state", { timeout: 300000 }, () => {
   const w = world();
   for (const [id, game] of Object.entries(w.games)) {

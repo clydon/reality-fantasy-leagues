@@ -135,6 +135,8 @@
   --chyron: #ffc531;
   --chyron-foreground: #121018;
   --chyron-line: #845800;
+  /* Your line and its number on a race graph: the ink of the ground (white on white in Studio: lane 7 part 19). */
+  --race-you: #14131a;
   --plate: #ffffff;
   --plate-foreground: #121018;
   --plate-muted: #4a4558;
@@ -214,6 +216,7 @@
   --chyron: #ffc531;
   --chyron-foreground: #121018;
   --chyron-line: #ffc531;
+  --race-you: #fff;
   /* A plate on Night is a lifted studio surface, never a white slab (the look round's check: at night a white block is the brightest
      thing after the hero and reads as chosen); its yellow tag still says "now". */
   --plate: #1e2534;

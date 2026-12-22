@@ -275,6 +275,9 @@ declare const StateLogic: {
     shutsAt(state: LeagueState): string | null;
     /** That kickoff has come: the draft takes no pick (currentTurn reads it over). */
     shut(state: LeagueState, now?: number): boolean;
+    /** Its set time has opened it (within a day) and nobody has been told: openByTime opens it, once. */
+    openDue(state: LeagueState, now?: number): boolean;
+    openByTime(state: LeagueState, now?: number): boolean;
   };
   LEAGUE_TYPES: Record<string, LeagueType>;
   SHOWS: Record<string, Show>;
@@ -1203,7 +1206,8 @@ declare const StateLogic: {
     episodes(state: LeagueState): number[];
     closesAt(state: LeagueState, n: number): number | null;
     closed(state: LeagueState, n: number, now?: number): boolean;
-    chooserAt(state: LeagueState, n: number, series?: unknown[]): { playerId: string } | { playerId: null; why: "first" | "waiting" | "tie" | "nobody" };
+    open(state: LeagueState, filed: (n: number) => boolean, now?: number): number | null;
+    chooserAt(state: LeagueState, n: number, series?: unknown[]): { playerId: string; tied?: true } | { playerId: null; why: "first" | "waiting" | "tie" | "nobody" };
     file(state: LeagueState, n: number, choice: { playerId: string; twist: string } | null, series?: unknown[]): { id: string | null; by: string | null; how: "chosen" | "fallback" };
   };
   /** Step A14 part 6: a rotating host's questions (card.from 'host'): the host's lines kept in the server's own table (host-cards.ts)

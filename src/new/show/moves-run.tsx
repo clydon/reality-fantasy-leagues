@@ -7,6 +7,7 @@ import { toast } from "../ui/toast";
 import { closeMoves, openMove } from "./moves";
 import { RunBar, runClosed, setRun, setRunClosers, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
+import { TwistSheet } from "./twist-sheet";
 import { ReplaceSheet } from "./waivers";
 
 // The moves run's host (moves-run-store.tsx says what a run is): on the show's screens, it opens each step's sheet, holds the gap between
@@ -39,6 +40,7 @@ export function MovesRun({ show }: { show: ShowData }) {
     <>
       {r?.phase === "gap" && <div data-run-gap aria-hidden className="fixed inset-0 z-[90]" />}
       {step?.kind === "pickup" && <ReplaceSheet key={step.key} show={show} seasonId={seasonId} leagueId={step.leagueId} bar={<RunBar sheet="pickup" />} onClose={() => runClosed("pickup")} />}
+      {step?.kind === "twist" && <TwistSheet key={step.key} show={show} leagueId={step.leagueId} game={step.game} bar={<RunBar sheet="twist" />} onClose={() => runClosed("twist")} />}
     </>
   );
 }

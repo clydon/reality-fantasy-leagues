@@ -50,7 +50,7 @@ const standing = (s: string) => cap(s.replace(/^Your team's /, "")).replace(/( t
 function placeChange(part: RevealPart): string | null {
   const rows = part.table.rows;
   const me = rows.find((r) => r.you);
-  if (!me) return null;
+  if (!me || part.table.nights) return null;
   const at = placeWords(me.after.place, rows.some((r) => r !== me && r.after.place === me.after.place)).toLowerCase();
   return `${me.after.place < me.before.place ? "up to" : me.after.place > me.before.place ? "down to" : "still"} ${at}`;
 }

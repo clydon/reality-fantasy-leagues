@@ -7,6 +7,7 @@ import { pickAsk, pickSet } from "./move-words";
 import { matchOf } from "./match-words";
 import { nextUp } from "./next-up";
 import { runWords } from "./playoff-runs";
+import { levelWords } from "./level-split";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
 // game-page-league.md). Every game the engine makes resolves to a main block (game-page/grammar.ts mainOf); GLANCE says, per main
@@ -303,8 +304,16 @@ export function outlastReachOf(g: GameView, value: number): { most: number; stil
 
 /** Who else had the night's best (nobody: nothing), and whether everyone did. */
 function levelWith(field: GPerson[], best: GPerson, nameOf: (p: GPerson) => string): { also?: string[]; all?: boolean } {
-  const also = field.filter((p) => p !== best && p.week === best.week);
-  return also.length ? { also: also.map(nameOf), ...(also.length === field.length - 1 ? { all: true } : {}) } : {};
+  const there = field.filter((p) => p.week != null);
+  const also = there.filter((p) => p !== best && p.week === best.week);
+  return also.length ? { also: also.map(nameOf), ...(also.length === there.length - 1 ? { all: true } : {}) } : {};
+}
+
+/** Whether a seat was already out of the game (a cut, its lives, a race lost) before episode `ep`: cut at the end of that very episode, it
+ *  still had the night. */
+export function goneBefore(g: Pick<GameView, "table"> & Partial<Pick<GameView, "season">>, playerId: string, ep: number): boolean {
+  const at = g.table.find((r) => r.playerId === playerId)?.outAt ?? g.season?.cutAt?.[playerId] ?? null;
+  return at != null && at < ep;
 }
 
 /** A market's night is what a seat's worth did in it, in its money, never points ("no change" beside a team that rose $35); null where the
@@ -359,7 +368,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       tied: String(r.rank).startsWith("T"),
       value,
       total: r.total,
-      week: design.value === "worth" ? worthMove(g, r.playerId) : at,
+      // (Out before that episode, nothing they'd have scored in it counts: they can't have the night's best, nor be level with it.)
+      week: goneBefore(g, r.playerId, g.through) ? null : design.value === "worth" ? worthMove(g, r.playerId) : at,
       record: r.record,
       out: outIds.has(r.playerId) || gone,
       lives: left,
@@ -391,7 +401,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   let goal = "";
   const above = (p: GPerson, valueOf: (q: GPerson) => number = (q) => q.value) => nextUp(byPlace.filter((q) => !q.out), valueOf(p), valueOf, (q) => q.first);
   const below = (p: GPerson) => byPlace.filter((q) => q.value < p.value && !q.out).sort((a, b) => b.value - a.value)[0] ?? null;
-  const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
+  // (Sharing the place, never level on the number alone: what split them is said, level-split.ts.)
+  const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && q.place === p.place && !q.out);
   const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
   const winner = !watcher ? seasonWinnerOf(g) : null;
   const picked = g.winners?.length && !field.some((p) => p.value !== 0) ? g.winners : null;
@@ -469,6 +480,10 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     const m = matchOf(g.matchups, you.playerId, (id) => field.find((p) => p.playerId === id)?.first ?? "Someone");
     standing = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : (m?.round ?? ord(you.place));
     goal = m?.out ? "" : m?.next ? `${m.next} next` : m?.bye ? `you sit out Ep ${m.bye}` : "";
+  } else if (you.row.alone !== undefined && you.lives == null) {
+    // Nobody else in it: the number, then what it's measured against (modules.ts leadWords has the same two for every other view).
+    standing = design.value === "streak" ? `${num(you.value)} in a row` : amount(you.value);
+    goal = you.row.alone ?? "";
   } else if (design.goal === "streak") {
     const best = Math.max(...field.map((p) => p.value));
     standing = you.value === best ? `Best streak · ${num(you.value)} in a row` : `${num(you.value)} in a row`;
@@ -477,7 +492,13 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   } else {
     const ties = tiedWith(you);
     const a = above(you);
-    if (!a) {
+    // Nobody has more, but someone level is placed apart: whom, and what split them (level-split.ts), never "1st" of a 2nd.
+    const same = ties.length ? [] : byPlace.filter((q) => q !== you && !q.out && q.value === you.value);
+    const over = same.filter((q) => q.place < you.place).at(-1) ?? null;
+    if (!a && same.length && design.value !== "record") {
+      standing = ord(you.place);
+      goal = levelWords(over ? over.row.split : you.row.split, nameOf(over ?? same[0]), !over).replace(/^./, (c) => c.toLowerCase());
+    } else if (!a) {
       const b = below(you);
       standing = ties.length ? "Tied 1st" : "1st";
       goal = ties.length ? `with ${ties.map(nameOf).join(", ")}` : b ? `${gapOf(you.value - b.value)} ahead of ${b.first}` : "";
@@ -500,7 +521,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const moved = (p: GPerson) => (p.was != null ? p.was - p.place : 0);
   const best = design.last === "points" || design.last === "week" ? [...field].filter((p) => p.week != null).sort((a, b) => (b.week ?? 0) - (a.week ?? 0))[0] : null;
   const last: LastM = { ep, words: "", tone: "flat", moved: you ? moved(you) : 0, unit: "", best: best && (best.week ?? 0) > 0 ? { name: nameOf(best), value: signed(best.week ?? 0), ...levelWith(field, best, nameOf) } : null, vs: null, score: null, pick: null };
-  if (you) {
+ if (you && goneBefore(g, you.playerId, ep) && (design.last === "points" || design.last === "week")) last.words = "Out";
+  else if (you) {
     const w = you.week ?? 0;
     if (design.last === "points" || design.last === "week") {
       last.words = signed(w);
@@ -692,7 +714,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 /** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
 const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
-export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions">> }): TabM[] {
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { table?: unknown[]; page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions">> }): TabM[] {
   const k = gl.design.compare;
   // Round e3b: a bank's answers are bets (a bank of nothing with bonus bets too: its start is 0, never null).
   const bank = g.page?.facts.bank != null;
@@ -702,13 +724,15 @@ export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick
   const said = bank ? "bets" : qs.length && (qs.every((q) => q.section === "once") || qs.some((q) => q.control === "calls")) ? "calls" : qs.length === 1 && (qs[0].control === "confidence" || qs[0].riders.some((r) => r.kind === "rank")) ? "ranking" : "answers";
   const Said = said === "ranking" ? "Rankings" : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
   const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? `My ${said}` : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
+  // Alone, your nights stand where the standings would (lane 7 part 19).
+  const table = !gl.watcher && g.table?.length === 1 ? "My season" : "Standings";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
-  if (gl.main === "card") tabs.push({ key: "scores", label: "Cards" }, { key: "standings", label: "Standings" });
+  if (gl.main === "card") tabs.push({ key: "scores", label: "Cards" }, { key: "standings", label: table });
   else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
-  else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
-  else if (k === "said") tabs.push({ key: "answers", label: Said }, { key: "standings", label: "Standings" });
-  else if (k === "called") tabs.push({ key: "couch", label: "The couch" });
-  else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
+  else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: table }, { key: "castaways", label: "Castaways" });
+  else if (k === "said") tabs.push({ key: "answers", label: Said }, { key: "standings", label: table });
+  else if (k === "called") tabs.push({ key: "couch", label: table === "Standings" ? "The couch" : table });
+  else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: table }, { key: "castaways", label: "Castaways" });
   return tabs;
 }
 
@@ -743,6 +767,7 @@ export function playsOf(gl: GlanceM, g: GameView, ep: number): PlayRow[] {
     const wk = p.row.weeks.find((w) => w.episode === ep);
     const timesOf = (id: string) => (wk?.captain?.id === id ? wk.captain.times : 1) * (wk?.times ?? 1);
     let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why, ...(timesOf(s.id) !== 1 ? { times: timesOf(s.id) } : {}) })) ?? [];
+    if (goneBefore(g, p.playerId, ep)) return { person: p, plays: [], total: 0, bench: [], played: false };
     if (!plays.length && p.picks.length) plays = p.picks.filter((x) => x.episode === ep && x.castawayId).map((x) => ({ id: x.castawayId!, pts: castPointsOf(g, x.castawayId!, ep), why: [] }));
     const sq = g.plays.rows[p.playerId]?.find((s) => s.episode === ep);
     const total = wk?.total ?? sq?.points ?? plays.reduce((s, x) => s + x.pts, 0);

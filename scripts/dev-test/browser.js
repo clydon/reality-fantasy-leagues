@@ -58,6 +58,8 @@ function findChrome() {
 // (check-new-tour.js).
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
+// THEME=studio (light) or night, and TEXT=2 (the phone's text size at 200%, as Android's and Safari's setting scales every size, px ones
+// too), for any script that opens a page here (lane 7 part 19).
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
 async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null } = {}) {
   const exe = findChrome();
@@ -72,6 +74,19 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     ...(phone && fs.existsSync(phone) ? { storageState: phone } : {}),
   });
   await motionTools.install(context, { mode: motion, watch });
+  if (process.env.THEME) await context.addInitScript((theme) => (document.cookie = `gys_theme=${theme}; path=/`), process.env.THEME);
+  if (process.env.TEXT)
+    await context.addInitScript((k) => {
+      const size = () => {
+        if (document.getElementById("zt-text-size") || !document.head) return;
+        const s = document.createElement("style");
+        s.id = "zt-text-size";
+        s.textContent = `html { -webkit-text-size-adjust: ${k * 100}% !important; text-size-adjust: ${k * 100}% !important; }`;
+        document.head.appendChild(s);
+      };
+      size();
+      document.addEventListener("DOMContentLoaded", size);
+    }, Number(process.env.TEXT));
   // Shot hygiene (the main session, 2026-12-21): Next's dev indicator (the "N" button, its portal) never shows in a frame. Added to
   // every document the context opens, so it outlives a navigation (a style added to the first page alone is lost on the next).
   await context.addInitScript(() => {

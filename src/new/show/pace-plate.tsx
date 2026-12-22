@@ -525,7 +525,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
       // Alone with a bank: the bank against its start (the review of 2026-12-12: the finale's last screen said "660.").
       const bank0 = typeof x.page.facts.bank === "number" ? x.page.facts.bank : null;
       if (bank0 != null) return x.over ? `You finish on ${y.total}, ${y.total === bank0 ? "level with" : `${y.total > bank0 ? "up" : "down"} ${Math.round(Math.abs(y.total - bank0) * 10) / 10} from`} your ${bank0}.` : `Bank ${y.total}${sofar}.`;
-      return b ? `${b.pct}% of your best lineup${sofar}.` : `${y.total}${sofar}.`;
+      return b ? `${b.pct}% of possible points${sofar}.` : `${y.total}${sofar}.`;
     }
     // Round e3f: decided as far as everyone else has played, waiting on whoever is still to play (one source with the game page).
     const waits = waitingWords(show.words, x);
@@ -685,7 +685,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       {/* Alone: the season's points against your best lineup (round e3r §5). */}
       {solo && g.you && g.gameType === "active-roster" && (
         <p data-finish-how className="text-[14.5px] font-semibold leading-snug">
-          {((y) => (y ? `${y.pct}% of your best lineup` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
+          {((y) => (y ? `${y.pct}% of possible points` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
         </p>
       )}
       {line && <p className="text-detail leading-snug text-plate-muted">{line}</p>}

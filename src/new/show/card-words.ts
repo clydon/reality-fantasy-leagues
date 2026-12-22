@@ -70,7 +70,7 @@ export interface NightWords {
 
 /** Your last episode in a game, from its glance (glance.ts LastM): the unit in whole words (never "pts"), a head-to-head's result said
  *  with whom ("tied Sam, 4.5 each": never "T +4.5 to +4.5"), a pool's pick by name. Null before anything's counted. */
-export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean; /** Lines that episode, where the table counts them (a bingo game: its rows carry no week). */ lines?: number | null; /** Right calls that episode, in a game of calls. */ calls?: number | null; /** A game ranked by worth: its night is money. */ money?: boolean; /** A bank's night, whole as the bank is ("+53", never "+53.3"). */ bank?: boolean }): NightWords | null {
+export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean; /** Lines that episode, where the table counts them (a bingo game: its rows carry no week). */ lines?: number | null; /** Right calls that episode, in a game of calls. */ calls?: number | null; /** A game ranked by worth: its night is money. */ money?: boolean; /** Nobody else in it: whether the night was your best so far, the one thing said of it. */ alone?: { best: boolean } | null; /** A bank's night, whole as the bank is ("+53", never "+53.3"). */ bank?: boolean }): NightWords | null {
   if (last.ep < 1) return null;
   const say = (bold: string, rest: string | null = null, lead = ""): NightWords => ({ lead, bold, rest, moved: last.moved });
   if (x.kind === "result") {
@@ -100,7 +100,8 @@ export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match
   const tops = last.best ? [last.best.name, ...(last.best.also ?? [])] : [];
   const rivals = tops.filter((n) => n !== "You");
   const mine = rivals.length < tops.length || last.best?.value === last.words;
-  const best = !last.best ? null : last.best.all ? "same as everyone" : mine ? (rivals.length ? `tied with ${rivals.length > 2 ? rivals.length : list(rivals)} for best` : "the night's best") : `best: ${rivals.length > 2 ? `${rivals.length} on` : list(rivals)} ${amount(last.best.value)}`;
+  const best = x.alone ? (x.alone.best ? "your best night yet" : null) : !last.best ? null : last.best.all ? "same as everyone" : mine ? (rivals.length ? `tied with ${rivals.length > 2 ? rivals.length : list(rivals)} for best` : "the night's best") : `best: ${rivals.length > 2 ? `${rivals.length} on` : list(rivals)} ${amount(last.best.value)}`;
+  if (last.words === "Out") return say("out", best);
   if (last.words === "Won it") return say(rivals.length ? (last.best?.all ? "everyone won it" : `you and ${rivals.length > 1 ? `${rivals.length} more` : rivals[0]} won it`) : "you won it");
   return say(`${last.words === "Won it" ? "you won it" : !unit && last.words === "0" ? "no change" : amount(last.words)}${unit}`, last.words === "Won it" ? null : best);
 }

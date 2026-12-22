@@ -127,7 +127,7 @@ test("who chooses: the episode's top scorer by the walk, bottom, the standings, 
   assert.deepEqual(T.chooserAt(low, 2), { playerId: "cy" });
   // Episode 2: ann's C1 and bo's C3 both win immunity (+3 each), cy's C7 voted out: the week ann 3, bo 3, cy -3; overall ann 6, bo 3.
   won(s, 2, 1); won(s, 2, 3); out(s, 2, 7);
-  assert.deepEqual(T.chooserAt(s, 3), { playerId: "ann" }, "a tie on the week goes to whoever's ahead overall");
+  assert.deepEqual(T.chooserAt(s, 3), { playerId: "ann", tied: true }, "a tie on the week goes to whoever's ahead overall, and says it was one");
   const none = league({ ...BEST, score: { ...BEST.score, twist: { of: TWISTS, tie: "none" } } });
   won(none, 1, 0); out(none, 1, 8); won(none, 2, 1); won(none, 2, 3); out(none, 2, 7);
   assert.deepEqual(T.chooserAt(none, 3), { playerId: null, why: "tie" });

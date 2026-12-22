@@ -48,7 +48,7 @@ interface Props {
 
 /** The page's own parts inside the card: no panel of their own. */
 const OWN = "[&_[data-own-part]]:bg-transparent [&_[data-own-part]]:p-0";
-const COLS = "grid grid-cols-[26px_28px_minmax(0,1fr)_auto_auto] items-center gap-x-2";
+const COLS = "grid grid-cols-[minmax(26px,max-content)_28px_minmax(0,1fr)_auto_auto] items-center gap-x-2";
 
 /** Whether the card has something to open that its closed face doesn't say. */
 export function opensOn(g: GameView, x: { over: boolean; before: boolean; has: boolean; draft: DraftGame | null }): boolean {
@@ -87,7 +87,7 @@ function Row({ r, watcher, extra = null, value = null, showNight, onOpen }: { r:
   const plays = extra?.plays ?? r.plays;
   const words = extra?.words ?? r.words;
   const why = me && plays.some((x) => x.why);
-  const under = plays.length > 0 || !!words || !!r.out || !!r.bench;
+  const under = plays.length > 0 || !!words || !!r.out || !!r.bench || !!r.split;
   return (
     <button type="button" data-board-standing={me ? "you" : r.p.first} onClick={onOpen} className={`nd-press block w-full px-1 py-2 text-left ${me ? "chosen rounded-[2px]" : ""}`}>
       <span className={COLS}>
@@ -99,6 +99,7 @@ function Row({ r, watcher, extra = null, value = null, showNight, onOpen }: { r:
       </span>
       {under && (
         <span data-row-plays className={`mt-1.5 pl-[34px] ${why ? "grid gap-1" : "flex flex-wrap items-center gap-x-3 gap-y-1"}`}>
+          {r.split && <span data-split className="w-full text-detail text-muted-foreground">{r.split.charAt(0).toUpperCase() + r.split.slice(1)}</span>}
           {/* Head to head: how it went, then who did it. */}
           {first && <span className="text-detail">{first}</span>}
           {plays.map((x) => (

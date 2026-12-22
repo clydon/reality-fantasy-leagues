@@ -10,6 +10,7 @@
 // as you've seen; a running game counts where it stands, a finished one where it ended.
 
 import type { MatchIn, ModuleId } from "./modules";
+import type { Split } from "./level-split";
 
 /** A game's first cut rule (rank.cut), as its lead keeps it. */
 export interface CutRule {
@@ -45,6 +46,10 @@ export interface StandingRow {
   out?: boolean;
   lives?: number | null;
   record?: { wins: number; losses: number; ties: number } | null;
+  /** Level with the next row down, and what put this one above it (level-split.ts). */
+  split?: Split;
+  /** Nobody else in the game: its yardstick (alone.ts), null for none. */
+  alone?: string | null;
 }
 
 export interface GameStanding {

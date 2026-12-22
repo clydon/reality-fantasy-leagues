@@ -1,6 +1,6 @@
 import { called as first } from "@/lib/game/cast-name.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
-import type { DraftGame, GameView, WaiverWeek } from "../data";
+import type { DraftGame, GameView, Move, WaiverWeek } from "../data";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -16,7 +16,7 @@ import type { MovesTab } from "./moves";
 
 export interface YourMove {
   /** What it's about (the card's data-your-move, for checks). */
-  kind: "draft" | "waivers" | "swaps" | "lineup" | "pick";
+  kind: "draft" | "waivers" | "swaps" | "lineup" | "pick" | "twist";
   title: string;
   line: string;
   /** Castaways to show (ids of the game's cast), and which of them are out (shown faded). */
@@ -43,6 +43,8 @@ export interface MoveContext {
   when: (iso: string) => string;
   draft?: DraftGame;
   waivers?: WaiverWeek;
+  /** The top scorer's twist, while it's yours to choose (the home's move of that kind: only the server knows). */
+  twist?: Move;
 }
 
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -248,6 +250,22 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         due: false,
       });
     }
+  }
+
+  // The top scorer's twist, for its chooser (lane 7 part 19).
+  const tw = o.twist;
+  if (tw?.episode != null) {
+    found.push({
+      kind: "twist",
+      title: `Choose ${epAt(tw.episode)}'s twist`,
+      line: [tw.detail, tw.deadline ? `by ${o.when(tw.deadline)}` : null].filter(Boolean).join(" · "),
+      faces: [],
+      out: [],
+      empty: 0,
+      action: "Choose",
+      due: true,
+      go: { href: paths.gamePage(o.seasonId, g.leagueId) },
+    });
   }
 
   // Last, a swap window set for a later episode (a merge swap). Replacing someone after any episode isn't shown until it happens.

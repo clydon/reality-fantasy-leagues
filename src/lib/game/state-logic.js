@@ -960,8 +960,15 @@ class TwistLogic {
     const at = TwistLogic.closesAt(state, n);
     return at !== null && (now === undefined ? Date.now() : now) >= at;
   }
+  /** The episode whose twist is being chosen now (the first the game plays that hasn't closed and isn't `filed`), or null; at your own
+   *  pace nothing's chosen (twists.ts stampTwists). */
+  static open(state, filed, now){
+    if(RevealLogic.isCatchingUp(state)) return null;
+    const n = TwistLogic.episodes(state).find(x => !filed(x) && !TwistLogic.closed(state, x, now));
+    return n === undefined ? null : n;
+  }
   /** Who chooses episode `n`'s twist, from episode n - 1's final results (the walk's series; `series` its, worked out once by a
-   *  caller filing several): { playerId } or { playerId: null, why: 'first' (the game's first episode, or before it) | 'waiting'
+   *  caller filing several): { playerId, tied? (level on the episode, and chosen by the standings) } or { playerId: null, why: 'first' (the game's first episode, or before it) | 'waiting'
    *  (n - 1's results aren't final) | 'tie' | 'nobody' (no seat playing) }. Among the seats in the game's rotation (TeamLogic's:
    *  nobody who left, no ghost); by the episode's points (that episode's total less the one before) or the standings through it,
    *  the most (top) or fewest (bottom); a tie broken by the standings (tie 'total') the same way, else nobody. */
@@ -979,8 +986,9 @@ class TwistLogic {
     const sign = cfg.who === 'bottom' ? -1 : 1;
     const most = (ids, f) => { const best = Math.max(...ids.map(id => sign * f(id))); return ids.filter(id => sign * f(id) === best); };
     let top = most(seats, cfg.by === 'total' ? total : week);
-    if(top.length > 1 && cfg.tie === 'total') top = most(top, total);
-    return top.length === 1 ? { playerId: top[0] } : { playerId: null, why: 'tie' };
+    const tied = top.length > 1;
+    if(tied && cfg.tie === 'total') top = most(top, total);
+    return top.length === 1 ? { playerId: top[0], ...(tied ? { tied: true } : {}) } : { playerId: null, why: 'tie' };
   }
   /** What episode `n` plays once its choice closes, changing nothing: { id (null: none), by, how }. `choice`: the one stored ({
    *  playerId, twist }) or null; it stands only if whoever made it still chooses by the data now, with one of the spec's twists. */
@@ -6413,6 +6421,22 @@ class DraftLogic {
     return ep && ep.airsAt && Number.isFinite(Date.parse(ep.airsAt)) ? ep.airsAt : null;
   }
   static shut(state, now){ const at = DraftLogic.shutsAt(state); return !!at && (now || Date.now()) >= Date.parse(at); }
+  // A draft its set time has opened that nobody has been told of (lane 7 part 19): a turn-based one, a blind one or an auction (a draw
+  // deals itself), not started by hand, no pick made, within a day of its time (one long past was never news). The server opens it once
+  // (openByTime, under the league's lock: league-read.ts on the first read, db/reminders.js hourly) and tells its people.
+  static openDue(state, now){
+    if(state.draftStartedAt || state.draftForceStarted || (state.settings && state.settings.archivedAt)) return false;
+    if(gameOf(state).get.by !== 'draft' || DrawLogic.on(state) || !DraftLogic.isStarted(state) || DraftLogic.begun(state) || DraftLogic.shut(state, now)) return false;
+    const at = Date.parse(gameOf(state).extras.draft.at);
+    return (now || Date.now()) - at < 24 * HOUR_MS && (state.castaways || []).some(c => c.status === 'active');
+  }
+  // Opens it: started at its set time, its first turn's clock from then. Whether it did.
+  static openByTime(state, now){
+    if(!DraftLogic.openDue(state, now)) return false;
+    state.draftStartedAt = new Date(gameOf(state).extras.draft.at).toISOString();
+    KeeperLogic.settle(state);
+    return true;
+  }
   static currentTurn(state){
     const turn = draftPiece(state).currentTurn(state);
     return turn && !turn.isComplete && DraftLogic.shut(state) ? { isComplete: true, shut: true } : turn;
