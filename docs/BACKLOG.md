@@ -78,7 +78,7 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
-**669. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
+**671. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
 - **Someone behind can see that a later exit was taken back:** when a fix takes out who went home in an episode they haven't seen, Home's "Set your
   lineup (1 empty slot)" becomes 2, and a game says somebody else's lineup is or isn't whole. Release 3's code does the same (`fix-rounds.js
   --only=behind`). It names nobody. [S]

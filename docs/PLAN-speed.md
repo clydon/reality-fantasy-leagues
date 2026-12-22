@@ -175,7 +175,7 @@ phone that has kept its pages shows them meanwhile. What was looked at and left:
   again; serving the old ones would turn a forgotten number into a page that fails for everyone's first look.
 - **The order of the warm-up** is already the cards looked at last, first, which with a couch of three is the order people come back.
 
-## Step 7: a page is fetched when a finger goes down on it (src/new/ahead.tsx; BACKLOG 669)
+## Step 7: a page is fetched when a finger goes down on it (src/new/ahead.tsx; BACKLOG 671)
 
 Next fetches every link that comes into view. These pages are made as they're asked for, so what that brought was only their outline: **the tap
 asked the server for the page again anyway**. It bought nothing, on a server with one slow core. Now a link fetches nothing until a finger goes
@@ -255,7 +255,7 @@ Release 3's reads were written before steps 3 and 4: they copied game states to 
 **The long checks** (once, c1e34c387 against d0aaaad59): golden.js, 5 seasons, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't
 make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 164 played through, the one a computer player's trivia answers (game 34), as before. The unit set: 3,765 pass, none fail, 2 skipped.
 
-`fix-rounds.js` has one line that fails on this and on release 3 alike (BACKLOG 669, the first).
+`fix-rounds.js` has one line that fails on this and on release 3 alike (BACKLOG 671, the first).
 
 **Not covered:** the crawl, `fix-rounds.js` and `marks-copy.js` ran on df6a444f1, before the last three changes to the reads (an episode's results, the record's
 kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
