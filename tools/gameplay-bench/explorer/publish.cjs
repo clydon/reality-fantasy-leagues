@@ -14,7 +14,7 @@ function resultsData(snap, document, contextId, eventId, status) {
   const before = world.facts.find(f => f.eventId === eventId)?.data.events?.[0]?.castawayId, gone = new Set(world.facts.filter(f => f.eventId !== eventId).flatMap(f => (f.data.events || []).map(o => o.castawayId)));
   const still = world.participants.filter(p => !gone.has(p.id) && (status !== 'corrected' || p.id !== before));
   if (still.length < 2) throw Error('Too few people still in to publish results');
-  const finale = event.number === world.events.length, format = F.formatFor(world.context.format.id);
+  const finale = event.number === world.events.length, format = require('./format.cjs').formatOf(world.context);
   const moments = (world.context.engine.moments || []).filter(m => !m.auto && !m.off).map(m => m.id), outs = RD.outcome(format, still.map(p => p.id), k => h(k === 'exit' ? 'out' : k), finale);
   const votes = RD.bounties(document) ? RD.voteFacts(format, still.map(p => p.id), outs, k => h('vote:' + k)) : undefined; // a bounty's votes (who voted for whom)
   return { events: outs, scoringEvents: moments.length ? [{ id: 'bench-' + eventId + '-' + status, type: moments[h('moment') % moments.length], castawayId: still[h('who') % still.length].id }] : [], ...(outs.length ? {} : { noExit: true }), ...(votes ? { votes } : {}) };
