@@ -289,7 +289,7 @@ test("ESPN's depth chart and a game's own list, read", () => {
   assert.deepEqual([E.readGameList("football/nfl", null), E.readGameList("football/nfl", { entries: [] })], [null, null], "none before it's out");
 });
 
-test("a depth chart is kept 6 hours; a game's list 10 minutes until it says who started, then a day, and read anew once it's final", async () => {
+test("a depth chart is kept 6 hours; a game's list 2 minutes until it says who started, then a day, and read anew once it's final", async () => {
   const now = Date.parse("2026-12-22T01:00Z");
   const kept = new Map();
   const db = {
@@ -308,7 +308,7 @@ test("a depth chart is kept 6 hours; a game's list 10 minutes until it says who 
   assert.equal(asked.length, 1, "kept");
   assert.equal(minutes("depth:football/nfl:17"), 360);
   assert.equal(await p.gameList("football/nfl", "401", "17"), null);
-  assert.equal(minutes("list:football/nfl:401:17"), 10);
+  assert.equal(minutes("list:football/nfl:401:17"), 2);
   kept.clear();
   list = LIST;
   assert.equal((await p.gameList("football/nfl", "401", "17", { over: false })).length, 55);

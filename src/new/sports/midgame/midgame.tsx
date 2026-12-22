@@ -50,7 +50,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
           {shown.phase === "tally" ? (
             <Tally list={mid.list} onOpen={() => (mid.leave(), onCalls())} />
           ) : shown.phase === "put" || shown.phase === "off" ? (
-            <PutAway off={shown.phase === "off"} onOff={mid.turnOff} />
+            <PutAway off={shown.phase === "off"} waits={mid.list.length > 0 || !!document.querySelector('[data-wa-chip="calls"]')} onOff={mid.turnOff} />
           ) : !item ? null : shown.phase === "result" ? (
             <Result item={item} mine={shown.mine} mid={mid} sides={sides} league={league} />
           ) : (
@@ -209,10 +209,10 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
 }
 
 /** Put away by its x: gone, and for a moment the switch that stops them, since that's when it's wanted. */
-function PutAway({ off, onOff }: { off: boolean; onOff: () => void }) {
+function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
   return (
     <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : "Still in Calls"}</span>
+      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : waits ? "Still in Calls" : "Put away"}</span>
       {!off && (
         <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
           Turn these calls off
@@ -225,6 +225,9 @@ function PutAway({ off, onOff }: { off: boolean; onOff: () => void }) {
 /** The night's calls at the final, by person: whoever answered some. A tap opens them. */
 function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
   const { rows } = countOf(list.map((x) => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said })));
+  // Three at most, you always among them.
+  const you = rows.findIndex((r) => r.you);
+  const top = you > 2 ? [...rows.slice(0, 2), rows[you]] : rows.slice(0, 3);
   return (
     <button type="button" data-mid-tally onClick={onOpen} className="block w-full pb-3 pl-3 pr-5 pt-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
       <span className="flex items-center justify-between">
@@ -232,7 +235,7 @@ function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
       <span className="mt-2 flex gap-4">
-        {rows.slice(0, 3).map((r) => (
+        {top.map((r) => (
           <span key={r.who} className="flex min-w-0 items-center gap-2">
             <Avatar id={r.who} name={r.name} size={28} bot={r.who.startsWith("bot:")} />
             <span className="min-w-0">
@@ -377,16 +380,16 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
       </span>
       {/* Your other calls are behind it: the one still climbing leads. */}
       <button type="button" data-wa-door="calls" aria-label={`Open your calls${more ? `, ${more} more` : ""}`} onClick={onDoor} className="nd-press flex h-full flex-none items-center gap-0.5 pl-1 pr-3 text-muted-foreground">
-        {more > 0 && <small className="type-small tabular-nums">+{more}</small>}
+        {more > 0 && <small className="type-small tabular-nums">{more} more</small>}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </>
   );
 }
 
-const RowOdds = ({ pc }: { pc: number }) => (
-  <span data-mid-odds={pc} className="type-small leading-tight tabular-nums text-muted-foreground">
-    {pc}%
+const RowOdds = ({ pc, has }: { pc: number | null; /** What a player has so far, beside their name. */ has?: number }) => (
+  <span data-mid-odds={pc ?? undefined} className="type-small whitespace-nowrap leading-tight tabular-nums text-muted-foreground">
+    {[has == null ? null : `has ${has}`, pc == null ? null : `${pc}%`].filter(Boolean).join(" · ")}
   </span>
 );
 
@@ -400,27 +403,29 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const wide = v.answers.length > 2;
   /** Between two players or two sides: each answer has its face or mark and its name, in the question's own mark's room. */
   const named = v.answers.some((a) => a.person || a.team);
+  /** What's said over the question. Between two, the question takes both lines (each one's number is at their name), and once you've
+   *  tapped, what's said takes its place. */
+  const over = phase === "mine" ? "Tap the other one to change it" : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : v.lead.replace(", both teams together", "");
+  const alone = named && !item.by && phase !== "ask";
   return (
     <>
       {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named ? null : <Mark v={v} sides={sides} league={league} size={32} />}
       <span aria-live="polite" className="min-w-0 flex-1" data-mid-ask={item.key} data-mid-phase={phase}>
-        <span className="type-small flex items-center gap-3 truncate text-muted-foreground">
-          {phase === "said" && others.length
-            ? others.slice(0, 2).map((x) => (
-                <span key={x.who} className="flex min-w-0 items-center gap-1">
-                  <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
-                  <span className="truncate">
-                    {x.name} {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
-                  </span>
+        {phase === "said" && others.length ? (
+          <span className={`type-small flex text-muted-foreground ${alone ? "flex-col" : "items-center gap-3"}`}>
+            {others.slice(0, 2).map((x) => (
+              <span key={x.who} className="flex min-w-0 items-center gap-1">
+                <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
+                <span className="truncate">
+                  {x.name}: {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
                 </span>
-              ))
-            : phase === "mine"
-              ? "Tap the other one to change it"
-              : item.by
-                ? `${item.by.name}'s call`
-                : v.lead}
-        </span>
-        <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>
+              </span>
+            ))}
+          </span>
+        ) : over ? (
+          <span className={`type-small text-muted-foreground ${alone ? "line-clamp-2 text-balance" : "block truncate"}`}>{over}</span>
+        ) : null}
+        {!alone && <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>}
       </span>
       {wide ? (
         <button type="button" data-mid-card={item.key} onClick={onCard} className="nd-press type-button mr-3 h-11 flex-none rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
@@ -436,9 +441,9 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
                 {named ? (
                   <span className="flex items-center gap-1.5">
                     <Mark v={{ ...v, person: a.person ?? null, team: a.team ?? null }} sides={sides} league={league} size={22} />
-                    <span className="flex min-w-0 max-w-[62px] flex-col text-left leading-tight">
+                    <span className="flex min-w-0 max-w-[84px] flex-col text-left leading-tight">
                       <b className="type-small truncate font-bold">{a.label}</b>
-                      {pc != null && <RowOdds pc={pc} />}
+                      {(pc != null || (a.has != null && !mine)) && <RowOdds pc={pc} has={a.has} />}
                     </span>
                   </span>
                 ) : (

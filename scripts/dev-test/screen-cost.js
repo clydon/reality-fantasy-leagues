@@ -1,10 +1,12 @@
 // Dev-only: where a screen's first load goes, read by read (docs/RELEASE-2.md, "What's next: speed"): the calls it makes in the order it
 // makes them (a wave waits for the one before), and for each read in them its queries, how many of those wait on one another, its time
-// with the database as far as production's, its work with no distance at all, and the server's own CPU.
+// with the database as far as production's, its work with no distance at all, the server's own CPU, what it sent (uncompressed) and what it
+// costs live: (in a row x --trip, 16 ms) + (CPU x --slower, 3.2), the live server as measured 2026-12-22 (docs/PLAN-speed.md). A wave's
+// live cost is its longest row of trips and all of its reads' CPU: one Node process does their work one after another.
 //
 //   node scripts/dev-test/db-far.js                                             (the far database: :5433, its control on :5434)
 //   (a build through it: next build, then node --inspect=9345 node_modules/next/dist/bin/next start -p <port>, AUTH_DATABASE_URL=...:5433/<db>)
-//   node scripts/dev-test/screen-cost.js --port=<port> --db=<db> --inspect=9345 --user=<id> --paths=/,/show/<seasonId>/tonight [--ms=28] [--times=5]
+//   node scripts/dev-test/screen-cost.js --port=<port> --db=<db> --inspect=9345 --user=<id> --paths=/,/show/<seasonId>/tonight [--ms=28] [--times=5] [--reads=<path,path>, reads alone]
 //
 // In a row: (its time far - its time near) / the distance: the trips nothing else could overlap. Each read is asked alone, warm, the median
 // of --times; a screen's own calls share a request's reads (one auth, one season's marks), so a wave costs less than its reads added up.
@@ -24,6 +26,9 @@ const { open, BASE } = require("./browser");
 const { inspector } = require("./cpu-cost");
 const MS = Number(arg("ms", "28"));
 const TIMES = Number(arg("times", "5"));
+const TRIP = Number(arg("trip", "16"));
+const SLOWER = Number(arg("slower", "3.2"));
+const live = (row) => Math.round(row.inRow * TRIP + row.cpu * SLOWER);
 const far = async (q = "") => (await fetch(`http://127.0.0.1:5434/${q}`)).json();
 const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?&](couch|tz)=[^&]*/g, "").replace(/^\/api\//, "");
@@ -59,7 +64,8 @@ const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?
       for (const w of waves) {
         const names = [];
         for (const p of w.reads) {
-          const ask = async () => { const t = performance.now(); await (await fetch(`${BASE}${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).arrayBuffer(); return performance.now() - t; };
+          let bytes = 0;
+          const ask = async () => { const t = performance.now(); bytes = (await (await fetch(`${BASE}${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).arrayBuffer()).byteLength; return performance.now() - t; };
           await ask();
           const before = (await far()).queries[DB] || 0;
           const slow = [];
@@ -72,16 +78,18 @@ const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?
           for (let i = 0; i < TIMES; i++) near.push(await ask());
           const work = ((await cpu.cpu()) - c0) / TIMES;
           await far(`?ms=${MS}`);
-          const row = { name: short(p), queries, far: Math.round(median(slow)), near: Math.round(median(near)), cpu: Math.round(work) };
+          const row = { name: short(p), queries, far: Math.round(median(slow)), near: Math.round(median(near)), cpu: Math.round(work), kb: Math.round(bytes / 1024) };
           row.inRow = Math.max(0, Math.round((row.far - row.near) / MS));
+          row.live = live(row);
           rows.push(row);
           names.push(row);
         }
-        console.log(`  from ${String(w.at).padStart(5)} to ${String(w.end ?? "?").padStart(5)} ms: ${names.map((n) => n.name).join(" + ")}`);
+        w.live = Math.round(Math.max(0, ...names.map((n) => n.inRow)) * TRIP + names.reduce((t, n) => t + n.cpu, 0) * SLOWER);
+        console.log(`  from ${String(w.at).padStart(5)} to ${String(w.end ?? "?").padStart(5)} ms: ${names.map((n) => n.name).join(" + ")} · live about ${w.live} ms`);
       }
-      console.log(`  ${"read".padEnd(34)} queries  in a row   far ms  near ms  cpu ms`);
-      for (const r of rows.sort((a, b) => b.far - a.far)) console.log(`  ${r.name.slice(0, 34).padEnd(34)} ${String(r.queries).padStart(7)} ${String(r.inRow).padStart(9)} ${String(r.far).padStart(8)} ${String(r.near).padStart(8)} ${String(r.cpu).padStart(7)}`);
-      console.log(`  ${rows.length} reads, ${rows.reduce((t, r) => t + r.queries, 0)} queries asked alone, ${rows.reduce((t, r) => t + r.cpu, 0)} ms of CPU`);
+      console.log(`  ${"read".padEnd(34)} queries  in a row   far ms  near ms  cpu ms      KB  live ms`);
+      for (const r of rows.sort((a, b) => b.live - a.live)) console.log(`  ${r.name.slice(0, 34).padEnd(34)} ${String(r.queries).padStart(7)} ${String(r.inRow).padStart(9)} ${String(r.far).padStart(8)} ${String(r.near).padStart(8)} ${String(r.cpu).padStart(7)} ${String(r.kb).padStart(7)} ${String(r.live).padStart(8)}`);
+      console.log(`  ${rows.length} reads, ${rows.reduce((t, r) => t + r.queries, 0)} queries asked alone, ${rows.reduce((t, r) => t + r.cpu, 0)} ms of CPU, ${rows.reduce((t, r) => t + r.kb, 0)} KB`);
     }
   } finally {
     await far(`?ms=${MS}`).catch(() => {});

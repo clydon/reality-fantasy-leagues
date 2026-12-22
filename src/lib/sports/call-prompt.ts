@@ -3,6 +3,7 @@ import { againChance, driveOdds, halfChance, moreChance, nextChance, percents, r
 import { keptPlays } from "./final";
 import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
+import { surname as surnameOf } from "./matchup-game";
 import type { ProjectedPlayer } from "./projections";
 import type { Play, Stats } from "./sport";
 import { windowOpenedAt, type PlayWindow } from "./window";
@@ -164,10 +165,8 @@ const plainName = (n: string) =>
     .normalize("NFD")
     .replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "")
     .replace(/[^a-z0-9]/g, "");
-const surname = (n: string) => {
-  const w = n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").trim().split(/\s+/);
-  return /^st\.?$/i.test(w[w.length - 2] ?? "") ? w.slice(-2).join(" ") : (w[w.length - 1] ?? n);
-};
+/** A player's name in a question: their surname as every other screen says it (matchup-game.ts: "St. Brown", "Van Noy"), without a suffix. */
+const surname = (n: string) => surnameOf(n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
 
 /** Where the game is as a question's asked. */
 export interface Now {
@@ -199,8 +198,10 @@ interface Stand {
   now: Now;
   plays: Play[];
   lines: Record<string, Stats>;
-  /** The question's window opens at the first play from this moment on. */
+  /** The question's window opens at the first play from this moment on: the first after `after`, the break's own play, for one that comes up
+   *  by itself. */
   from: number;
+  after?: string;
 }
 
 const addLines = (lines: Record<string, Stats>, p: Play) => {
@@ -271,7 +272,7 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   const { now, plays } = at;
   const last = plays[plays.length - 1];
   const [away, home] = o.sides;
-  const from: PlayWindow["from"] = { kind: "moment", at: at.from };
+  const from: PlayWindow["from"] = { kind: "moment", at: at.from, ...(at.after ? { after: at.after } : {}) };
   const next = nextDrive(plays, o.sides);
   const call = (kind: MakeAsk["call"], part: PlayWindow, w: PartWords, ofName?: string): MakeAsk => ({ kind: "call", stat: "", call: kind, part, words: w, ...(ofName ? { ofName } : {}) });
   if (k === "drive" || k === "ends") {
@@ -411,7 +412,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if ((p.period === 2 && !between && left < 75) || gone < 150 || (p.period === 4 && left < 150)) continue;
     // A call someone made: 10 minutes to itself.
     if (o.calls.some((c) => c.at <= at && at - c.at < AFTER_CALL_MS)) continue;
-    const stand: Stand = { now: { period: p.period, left, gone, between }, plays: plays.slice(0, i + 1), lines, from: at + 1 };
+    const stand: Stand = { now: { period: p.period, left, gone, between }, plays: plays.slice(0, i + 1), lines, from: at + 1, after: p.id };
     let made: Made | undefined;
     for (const k of kindsAt(kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
     if (!made) continue;

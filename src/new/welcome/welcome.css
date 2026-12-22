@@ -28,7 +28,7 @@
 .lp-hero{padding:26px 0 0}
 .lp-hero h1{font-size:54px;line-height:.88;margin-top:16px}
 .lp-hero h1 .lp-line{display:block}
-.lp-roll{display:block;margin:.04em 0 .06em;position:relative;background:var(--plate);color:var(--chyron-foreground);padding:.06em .34em .02em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .22em) 100%,0 100%);height:1.04em;overflow:hidden;max-width:100%}
+.lp-roll{display:block;margin:.04em 0 .06em;position:relative;background:var(--plate);color:var(--plate-foreground);padding:.06em .34em .02em .14em;clip-path:polygon(0 0,100% 0,calc(100% - .22em) 100%,0 100%);height:1.04em;overflow:hidden;max-width:100%}
 .lp-roll span{position:absolute;left:.14em;top:.06em;white-space:nowrap;transition:transform .55s var(--ease),opacity .4s}
 .lp-ctas{display:flex;flex-direction:column;gap:10px;margin-top:22px}
 .lp-ctas .lp-btn{height:56px;font-size:17px;font-weight:800}
@@ -69,7 +69,7 @@
 .lp-show .go svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2.6}
 .lp-hint{font-size:12px;color:var(--chyron-line);margin-top:8px;display:flex;align-items:center;gap:6px;font-weight:700}
 .lp-hint svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.6}
-.lp-invite{background:var(--plate);color:var(--chyron-foreground);border-radius:3px;padding:12px 14px;box-shadow:var(--plate-shadow);display:flex;align-items:center;gap:12px}
+.lp-invite{background:var(--plate);color:var(--plate-foreground);border-radius:3px;padding:12px 14px;box-shadow:var(--plate-shadow);display:flex;align-items:center;gap:12px}
 .lp-invite .code{font-size:38px;letter-spacing:.1em}
 .lp-invite small{display:block;font-size:12px;color:var(--plate-muted)}
 .lp-seats{display:flex;gap:8px;margin-top:10px}
@@ -77,12 +77,12 @@
 .lp-seat i{width:44px;height:44px;border-radius:3px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:20px;color:var(--chyron-foreground);font-stretch:62%}
 .lp-seat.empty i{outline:1.5px dashed var(--input);outline-offset:-1.5px;color:var(--muted-foreground)}
 .lp-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.lp-tile{background:var(--plate);color:var(--chyron-foreground);border-radius:3px;overflow:hidden}
+.lp-tile{background:var(--plate);color:var(--plate-foreground);border-radius:3px;overflow:hidden}
 .lp-tile img{width:100%;aspect-ratio:1;object-fit:cover}
 .lp-tile div{padding:5px 6px 1px;font-size:14px}
 .lp-tile small{display:block;font-size:10px;color:var(--plate-muted);padding:0 6px 6px;font-weight:600}
-.lp-plate{display:flex;align-items:stretch;min-height:46px;background:var(--plate);color:var(--chyron-foreground);border-radius:3px;overflow:hidden;margin-top:8px}
-.lp-plate .t{background:var(--chyron);font-size:13px;display:flex;align-items:center;padding:0 16px 0 8px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-right:-10px}
+.lp-plate{display:flex;align-items:stretch;min-height:46px;background:var(--plate);color:var(--plate-foreground);border-radius:3px;overflow:hidden;margin-top:8px}
+.lp-plate .t{color:var(--chyron-foreground);background:var(--chyron);font-size:13px;display:flex;align-items:center;padding:0 16px 0 8px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-right:-10px}
 .lp-plate .t.good{background:var(--good);color:var(--good-foreground)}
 .lp-plate .b{padding:5px 8px 5px 14px;display:flex;flex-direction:column;justify-content:center;gap:2px}
 .lp-plate .b b{font-size:16px}.lp-plate .b small{font-size:11px;color:var(--plate-muted)}
@@ -100,7 +100,7 @@
 .lp-dots i.on{background:var(--foreground);width:18px;border-radius:3px}
 .lp-team{display:flex;align-items:center;gap:8px;height:52px}
 .lp-team img{width:46px;height:46px;object-fit:cover;border-radius:2px}
-.lp-team .pl{flex:1;background:var(--plate);color:var(--chyron-foreground);height:46px;border-radius:3px;display:flex;flex-direction:column;justify-content:center;padding:0 10px}
+.lp-team .pl{flex:1;background:var(--plate);color:var(--plate-foreground);height:46px;border-radius:3px;display:flex;flex-direction:column;justify-content:center;padding:0 10px}
 .lp-team .pl b{font-size:17px}.lp-team .pl small{font-size:11px;color:var(--plate-muted);display:flex;align-items:center;gap:5px}
 .lp-team.out img{filter:grayscale(1);opacity:.6}.lp-team.out .pl{background:var(--secondary);color:var(--muted-foreground)}.lp-team.out .pl small{color:var(--muted-foreground)}
 .lp-chip{display:inline-block;font-size:10px;font-weight:800;padding:2px 5px;border-radius:2px;font-stretch:62%;text-transform:uppercase;letter-spacing:.04em}

@@ -39,6 +39,10 @@ function madeOf(qc: QueryClient) {
   return log;
 }
 
+/** A read made switched off, waiting for something it's keyed on (your couch, before Home is back), isn't about to start: when that's known it's
+ *  another read. A page opened from what the phone kept waited a second for four of them (docs/PLAN-speed.md step 2). */
+const off = (q: Query) => (q.options as { enabled?: unknown }).enabled === false;
+
 /** A read on screen still on its first load, or one just made that's about to start. */
 function reading(qc: QueryClient) {
   const at = madeOf(qc);
@@ -46,7 +50,7 @@ function reading(qc: QueryClient) {
   return qc
     .getQueryCache()
     .getAll()
-    .some((q) => q.state.status === "pending" && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : !watched.has(q) && now - (at.get(q) ?? -Infinity) < STARTING_MS));
+    .some((q) => q.state.status === "pending" && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : !watched.has(q) && !off(q) && now - (at.get(q) ?? -Infinity) < STARTING_MS));
 }
 
 const Shown = createContext(true);

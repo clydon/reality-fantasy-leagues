@@ -310,7 +310,7 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[] };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[]; hidden?: number };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -2688,14 +2688,16 @@ export function useTeamSchedule(league: string | null, team: string | null, agai
 
 /** A game's matchup for a pick (GET /api/sports/matchup: the line and total, each side's record, last five, points a game, who's
  *  hurt, their meetings this season), read when it's opened (docs/design-round/week-pickem-journey.md). ESPN slow to say who plays (`lineups`
- *  "late"), it's asked again a moment later, twice at most: the server has it by then. */
+ *  "late"), it's asked again a moment later, twice at most: the server has it by then. While who starts is due (from an hour before the start till it's
+ *  out), every two minutes, so a page left open through the start says who did. */
 export function useMatchup(league: string | null, event: string, away: string, home: string, enabled: boolean) {
   return useQuery({
     queryKey: ["new-design", "matchup", league, event],
     queryFn: () => get<PickMatchup>(`/api/sports/matchup?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event)}&away=${encodeURIComponent(away)}&home=${encodeURIComponent(home)}`),
     enabled: enabled && !!league,
     staleTime: 10 * 60_000,
-    refetchInterval: (q) => (q.state.data?.lineups === "late" && q.state.dataUpdateCount < 3 ? 4_000 : false),
+    refetchInterval: (q) => (q.state.data?.lineups === "late" && q.state.dataUpdateCount < 3 ? 4_000 : q.state.data?.lineups === "due" ? 2 * 60_000 : false),
+    refetchIntervalInBackground: false,
     retry: 1,
   });
 }
@@ -3463,7 +3465,8 @@ export function useAnswerMidgame(couchId: string | null, league: string, event: 
   const client = useQueryClient();
   return useCallback(
     async (body: { play: string; at: number; make: MakeAsk; answer: string; moment?: number; alone?: boolean }) => {
-      const { call } = await post<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, { league, event, ...body });
+      // keepalive: a tap just before the watch along's left still counts, and one never waits on a kept page (kept-reads.tsx): a break's short.
+      const { call } = await sendJson<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, "POST", { league, event, ...body }, { keepalive: true });
       client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
       return call;
     },

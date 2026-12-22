@@ -475,7 +475,7 @@ export function partChoices(league: string, at: GameAt): { choices: PartChoice[]
 export function callChoices(league: string, at: GameAt, sides: { id: string; short: string }[], score: Record<string, number> = {}): CallChoice[] {
   if (at.status !== "in") return [];
   const fam = familyOf(league);
-  const next: PlayWindow = { from: { kind: "moment", at: at.moment + 1 }, to: { kind: "score" } };
+  const next: PlayWindow = { from: { kind: "moment", at: at.moment + 1, ...(at.lastPlay ? { after: at.lastPlay } : {}) }, to: { kind: "score" } };
   const words = (label: string, the: string, closes: string): PartWords => ({ label, in: `on ${the}`, the, closes });
   const out: CallChoice[] = [];
   if (fam === "football") {

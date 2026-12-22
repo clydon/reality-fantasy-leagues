@@ -44,13 +44,21 @@ function within<T>(ask: Promise<T>, ms: number): Promise<T | undefined> {
 
 /** How old the game's summary may be for that: it changes little before kickoff, and every phone on the game's page asks for it anyway. */
 const GOING_MS = 5 * 60_000;
+/** From an hour before it, when who starts comes out (a box score's), and while it's on. */
+const DUE_MS = 60_000;
 
 /** The game's summary going in, as the live proxy keeps it (the one ask of ESPN every phone shares), or null when there's none to read.
  *  `fresh`: the newest it has (its own few seconds). */
 async function summaryOf(league: string, event: string, o: { base?: string; fresh?: boolean }): Promise<unknown> {
   const url = `/apis/site/v2/sports/${league}/summary?event=${encodeURIComponent(event)}`;
   const had = o.fresh ? null : keptAnswer("site", url, o.base);
-  const body = had && Date.now() - had.at < GOING_MS ? had.body : await liveAnswer("site", url, true, o.base ? { base: o.base } : {}).then((a) => a.body, () => null);
+  const old = had ? Date.now() - had.at : Infinity;
+  if (had && old < GOING_MS) {
+    const s = JSON.parse(had.body);
+    const g = old < DUE_MS ? null : matchupGameOf(s, event);
+    if (!g || g.state === "post" || !listDue({ at: g.at, final: false })) return s;
+  }
+  const body = await liveAnswer("site", url, true, o.base ? { base: o.base } : {}).then((a) => a.body, () => null);
   return body ? JSON.parse(body) : null;
 }
 

@@ -161,6 +161,18 @@ test("Patriots at Chiefs, 2026-12-21: Maye's ruled out, so nothing's ever asked 
   assert.deepEqual(run("4431452", { projections: [{ ...projections[0], name: "Drake Maye" }] }), [], "...and a projection from before he was ruled out");
 });
 
+test("a surname's said whole, as every other screen says it, and never with a suffix", () => {
+  const g = games[0];
+  const x = all[0].find((q) => q.kind === "player");
+  const who = g.people.find((p) => x.text.includes(p.name.split(" ").slice(1).join(" ")));
+  assert.ok(who, x.text);
+  for (const [full, said] of [["Andrew Van Ginkel", "Van Ginkel"], ["Amon-Ra St. Brown", "St. Brown"], ["Kenneth Walker III", "Walker"]]) {
+    const named = (p) => (p.name === who.name ? { ...p, name: full } : p);
+    const y = P.promptsOf({ ...g, people: g.people.map(named), projections: g.projections.map(named) }).find((q) => q.id === x.id);
+    assert.equal(y.text, x.text.replace(who.name.split(" ").slice(1).join(" "), said));
+  }
+});
+
 test("a call a person made has 10 minutes to itself", () => {
   const second = all[0][1];
   const theirs = P.promptsOf({ ...games[0], calls: [{ at: second.at - 60_000, text: "Who scores next?" }] });
@@ -328,4 +340,29 @@ test("the next drive named, in Make a game too; either team only when it isn't k
   const rest = M.partChoices("football/nfl", { ...at, period: 4, next: A }).choices.find((x) => x.id === "rest");
   assert.equal(rest.in, "from the Chiefs' next drive on");
   assert.ok(M.makeSpec("football/nfl", { kind: "ou", stat: "score", line: 9.5, part: rest.part, words: rest }).spec, "its words pass");
+});
+
+test("a touchdown with a flag on it: its time moves once the next play's in, and it's never inside the call that came up after it", () => {
+  const s = structuredClone(require("./fixtures/espn/nfl-401872958.json"));
+  const id = "4018729584232"; // Brissett's, 27-29, a flag declined
+  const asked = all[0].find((x) => x.id === id);
+  assert.equal(asked.kind, "again");
+  // The phone at the break: nothing after it yet.
+  const cut = structuredClone(s);
+  const drives = cut.drives.previous;
+  const d = drives.findIndex((x) => x.plays.some((p) => String(p.id) === id));
+  cut.drives.previous = drives.slice(0, d + 1);
+  cut.drives.previous[d].plays = drives[d].plays.slice(0, drives[d].plays.findIndex((p) => String(p.id) === id) + 1);
+  cut.header.competitions[0].status.type = { state: "in", completed: false };
+  const then = P.promptsOf({ ...games[0], plays: sportOf("football/nfl").timeline(cut) }).at(-1);
+  assert.equal(then.id, id);
+  assert.equal(then.text, asked.text);
+  assert.ok(from(games[0], asked).at > new Date(then.at).toISOString(), "the play's time has moved on since");
+  const next = games[0].plays[games[0].plays.indexOf(from(games[0], asked)) + 1];
+  for (const plays of [games[0].plays, keptPlays(games[0].plays)]) assert.equal(W.windowOpenedAt(plays, then.make.part), Date.parse(next.at), "open till the kickoff");
+  assert.equal(W.windowCall(games[0].plays, then.make.part, true), "yes");
+  assert.equal(games[0].plays.find((p) => Date.parse(p.at) === W.windowDecidedAt(games[0].plays, then.make.part, true)).kind, "field-goal", "yes at the field goal, never at the touchdown itself");
+  // Its play written again under another id, at the same time: still not inside.
+  const again = games[0].plays.map((p) => (p.id === id ? { ...p, id: "4018729584233", at: new Date(then.at).toISOString() } : p));
+  assert.equal(W.windowOpenedAt(again, then.make.part), Date.parse(next.at));
 });

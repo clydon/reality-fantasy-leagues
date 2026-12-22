@@ -4,7 +4,7 @@
 // AUTH_DATABASE_URL=...@localhost:5433/<db>.
 //
 //   node scripts/dev-test/db-far.js [--port=5433] [--ms=28]
-//   GET http://localhost:<port + 1>/  → { queries: { <db>: n }, conns }: ready-for-query answers so far, by database (home-load.js reads it);
+//   GET http://localhost:<port + 1>/  → { queries: { <db>: n }, opened: { <db>: n }, conns }: ready-for-query answers and connections opened so far, by database;
 //       ?ms=0 moves the database next door (screen-cost.js: what a read costs with no distance is its work, the rest its trips)
 //
 // Local only: it listens on 127.0.0.1 and forwards to 127.0.0.1:5432.
@@ -15,7 +15,23 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
 const PORT = Number(arg("port", "5433"));
 let MS = Number(arg("ms", "28"));
 const queries = {};
+const opened = {};
 let conns = 0;
+// Each packet at its moment, by turns of the event loop: Windows' timers wake every 15.6 ms, so setTimeout(16) waited up to 31 and even
+// setTimeout(0) cost each query 19 (found 2026-12-22: docs/RELEASE-2.md's "near" times hold that). A core spins while packets wait.
+const waiting = [];
+let turning = false;
+const turn = () => {
+  const now = performance.now();
+  while (waiting.length && waiting[0].at <= now) waiting.shift().go();
+  if (waiting.length) setImmediate(turn);
+  else turning = false;
+};
+const later = (go) => {
+  if (!MS) return go();
+  waiting.push({ at: performance.now() + MS, go });
+  if (!turning) { turning = true; setImmediate(turn); }
+};
 net.createServer((from) => {
   const to = net.connect(5432, "127.0.0.1");
   let db = "?";
@@ -24,8 +40,8 @@ net.createServer((from) => {
   from.setNoDelay(true);
   to.setNoDelay(true);
   from.on("data", (b) => {
-    if (first) { first = false; const m = /database\0([^\0]+)\0/.exec(b.toString("latin1")); if (m) db = m[1]; }
-    setTimeout(() => to.writable && to.write(b), MS);
+    if (first) { first = false; const m = /database\0([^\0]+)\0/.exec(b.toString("latin1")); if (m) { db = m[1]; opened[db] = (opened[db] || 0) + 1; } }
+    later(() => to.writable && to.write(b));
   });
   to.on("data", (b) => {
     // ReadyForQuery: 'Z', length 5, the transaction's state: one a query (a packet split across it is rare enough to miss).
@@ -41,5 +57,5 @@ net.createServer((from) => {
 http.createServer((req, res) => {
   const ms = /[?&]ms=(\d+)/.exec(req.url ?? "");
   if (ms) MS = Number(ms[1]);
-  res.end(JSON.stringify({ queries, conns, ms: MS }));
+  res.end(JSON.stringify({ queries, opened, conns, ms: MS }));
 }).listen(PORT + 1, "127.0.0.1");

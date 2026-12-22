@@ -65,6 +65,22 @@ async function playsOf(league: string, event: string): Promise<Game> {
   return g?.plays?.length ? { plays: g.plays, final: g.final } : null;
 }
 
+/** The same for the read every phone asks: the plays half a minute old at most. Reading a game's plays is most of what an ask costs (about
+ *  150 ms of the live server's time a new answer of ESPN's), and all a read has from them is what the phone works out for itself from its own:
+ *  what was right, and that it's too late. An answer reads them as they are. */
+const GLANCE_MS = 30_000;
+const glances = new Map<string, { at: number; game: Promise<Game> }>();
+function glanceOf(league: string, event: string): Promise<Game> {
+  const key = `${league}|${event}`;
+  const last = glances.get(key);
+  if (last && Date.now() - last.at < GLANCE_MS) return last.game;
+  const game = playsOf(league, event);
+  glances.delete(key);
+  glances.set(key, { at: Date.now(), game });
+  if (glances.size > 50) glances.delete(glances.keys().next().value!);
+  return game;
+}
+
 interface Row {
   id: string;
   play: string;
@@ -114,7 +130,7 @@ export async function midgameCalls(user: SessionUser, couchId: string, o: { leag
   const { league, event } = gameOf(o);
   await requireCouch(user, couchId);
   const { rows } = await pool.query<Row>("SELECT id, play, at, make, came, came_at FROM midgame_calls WHERE couch_id = $1 AND league = $2 AND event_id = $3 ORDER BY at", [couchId, league, event]);
-  const game = rows.some((r) => r.came == null) ? await playsOf(league, event) : null;
+  const game = rows.some((r) => r.came == null) ? await glanceOf(league, event) : null;
   await settle(rows, game);
   return callsOf(user, rows, league, game, moveMoment(o.at));
 }

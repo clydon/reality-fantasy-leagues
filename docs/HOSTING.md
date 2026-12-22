@@ -55,6 +55,14 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set. The warm-up knows it's
   production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
   set `CARDS_WARM=on`.
+- **Connections kept open** (`src/lib/server/pool.ts`, 2026-12-22, PLAN-speed step 1; not released yet): the server keeps an idle database
+  connection 4 minutes instead of 10 seconds (up to 10 of them), with TCP keepalive after 30 quiet seconds. Neon suspends its compute after
+  5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
+  automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
+  after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
+- **Pages kept on the phone** (PLAN-speed step 2, not released yet): a show's pages are kept in the browser (IndexedDB `gys-kept`, about 0.4 MB
+  a show, six shows), nothing on the server but migration 0493's `user_hidden_again`: a row each time something is hidden from a person
+  again, a few a season. No new read: its count rides on the signed-in layout's and the home read's.
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
@@ -688,9 +696,9 @@ three hours). An edge would keep that answer a minute. **Who plays in it** (2026
 who's out; `src/lib/sports/players-sheet.ts`) comes with the same read, from two new kinds of ask, football's only, each kept in
 `sports_cache` and shared by every viewer: a team's **depth chart** (site.api's, else site.web.api's, `/teams/{id}/depthcharts`: ~220 KB
 raw, ~5 KB kept 6 hours, whichever of its games is opened) and a team's **own list for the game** (the core's
-`/events/{id}/competitions/{id}/competitors/{team}/roster`: ~28 KB raw, ~11 KB kept), asked only from an hour before kickoff: every 10
+`/events/{id}/competitions/{id}/competitors/{team}/roster`: ~28 KB raw, ~11 KB kept), asked only from an hour before kickoff: every 2
 minutes at most until it says who started (a 404 until ESPN has it), then once a day, and once more when the game's final. So a game
-costs ESPN two depth charts per six hours, and from an hour before it two lists per ten minutes, however many look, and only while someone
+costs ESPN two depth charts per six hours, and from an hour before it two lists per two minutes, however many look, and only while someone
 does. Basketball's and baseball's starters are in the game's summary, which every team sport's matchup now reads as football's did (the
 live proxy's kept copy under five minutes old: the game's page asks for it anyway, so a new ask only from the week's picks). None of it
 holds the answer up: half a second past the rest and it goes without, and that phone asks again 4 seconds later, twice at most, when it's
@@ -1175,6 +1183,15 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 7:22 AM ET, released on the user's word (56aeb640, gys-56aeb640-x64, migrations 0491 and 0493): release 2.1, the calls during a game, a show that opens at once, and a team's players in order** ([RELEASE-2.1.md](RELEASE-2.1.md)). Live 46 s after the upload began; 17 cards made again in 9.3 s; no errors in the log.
+  - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
+  - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.
+  - A phone keeps a show's pages (about 350 KB a season, six shows): nothing new is asked of the server, and a row is added to `user_hidden_again` each time something is hidden from someone again.
+- **2026-12-22, release 2.1 (not released yet): the calls the app asks during a football game.** `/api/sports/midgame`: 4.6 asks a minute from
+  each phone on a live NFL game's watch along (every 25 s, every 5 while one's asking), 5 or 6 queries, about 120 ms live, 41 of it CPU; a
+  game's plays are read for it once in half a minute an instance (about 410 ms), never on every ask. Five phones through 3.5 hours: about 5
+  minutes of the server's CPU. `scripts/dev-test/midgame-cost.js` measures it. A matchup's page asks again every 2 minutes from an hour before a
+  start until it's known who started, and the game's summary is read at most a minute old then (five otherwise).
 - **2026-12-22 3:08 AM ET, released on the user's word (647f28c1, gys-647f28c1-x64, migration 0489): release 2, Tonight as the show's night, a card a game, fourteen games to start** ([RELEASE-2.md](RELEASE-2.md)). Built in 5 minutes, live 46 s after the upload began; 0489 adds one nullable column. The warm-up made the couch's 17 cards again in 11.9 s, before anyone looked. No errors in the log.
   - No new service, polling or scheduled job. Trivia is read on every Tonight (12 queries, a third of a second on a PC); Tonight reads the chat once, not every 5 seconds, so it asks less than before.
   - **What the live server costs, measured that night** (what "What's next: speed" in RELEASE-2.md didn't know): the same work takes it 3.2 times as long as the user's PC (600 ms against 190). A trip to Neon is about 16 ms on an open connection, of which 14.8 is the distance (the server is in Virginia, Neon in Ohio; Neon's Virginia address answers in 2.8). The 28 ms written below on 2026-12-21 had connections being opened again in it: pg-pool closes one after 10 quiet seconds, and over three days a read's sign-in step took 32 ms (middle) within 10 s of the last request, 144 ms after a longer pause and 227 ms with several reads at once. So a read costs about (trips in a row x 16 ms) + (CPU on a PC x 3.2). The speed lane (branch `speed`) works from that.

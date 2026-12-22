@@ -106,7 +106,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
       `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.champ_closed,
-              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture
+              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
     ),
@@ -289,6 +289,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       hubCouch: (face.rows[0]?.hub_couch as string | null) ?? null,
       // Home's champion plates you closed (0484), by season: closed on every device.
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
+      // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
+      hidden: Number(face.rows[0]?.hidden ?? 0),
     },
     couches: couchRows.map((c) => ({
       id: c.id,

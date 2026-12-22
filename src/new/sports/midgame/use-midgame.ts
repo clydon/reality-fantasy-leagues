@@ -44,6 +44,15 @@ const SHORT_PX = 280;
 // ---- the switch, kept on this phone ----
 
 const KEY = "gys-call-prompts";
+/** Set once you've answered one on this phone: until then a game's first two say what they are. */
+const KNOWN = "gys-call-known";
+const known = () => {
+  try {
+    return localStorage.getItem(KNOWN) === "1";
+  } catch {
+    return false;
+  }
+};
 const listeners = new Set<() => void>();
 const isOn = () => {
   try {
@@ -168,6 +177,11 @@ export function useMidgame(o: {
   const asking = up?.phase === "ask";
   const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : asking ? 5_000 : 25_000, on });
   const mids = read.data?.calls;
+  const { refetch } = read;
+  // The last read at the final, so every phone counts the same calls: a minute's worth of them could still be hidden from you in the one before.
+  useEffect(() => {
+    if (on && over) void refetch();
+  }, [on, over, refetch]);
   const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
   const open = useMemo(() => (on && asks && !over ? openPrompt(input) : null), [on, asks, over, input]);
 
@@ -330,6 +344,11 @@ export function useMidgame(o: {
         void after();
       }
       setUp((x) => (x?.phase === "sending" ? { ...x, phase: "said" } : x));
+      try {
+        localStorage.setItem(KNOWN, "1");
+      } catch {
+        // A private window: said again next time.
+      }
     } catch (e) {
       const why = (e as Error).message || "";
       toast.quiet(/begun|closed|under way/i.test(why) ? "Too late: it's under way" : /fetch|network|failed/i.test(why) || !why ? "That didn't go through" : why);
@@ -431,7 +450,7 @@ export function useMidgame(o: {
     reopen,
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
-    ahead: up?.phase === "ask" ? ahead(up.item!, mids, shown) : null,
+    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown) ?? (up.item?.play && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
     standing: shown?.s ?? NONE,
     list,
     watched,
@@ -466,7 +485,9 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string): Ans
     const state = !s.answer || s.answer === "off" ? null : s.answer === mine ? ("right" as const) : ("wrong" as const);
     const side = sides.find((x) => x.id === (v.team ?? mine)) ?? null;
     const face = v.person ?? v.answers.find((a) => a.value === mine)?.person ?? null;
-    const now = v.track && s.now != null ? (s.answer ? ` · got to ${s.now}` : ` · ${s.now} so far`) : "";
+    // Between two, yours first.
+    const pair = s.both && v.answers[1]?.value === mine ? [s.both[1], s.both[0]] : s.both;
+    const now = pair ? ` · ${pair[0]} to ${pair[1]}` : v.track && s.now != null ? (s.answer ? ` · got to ${s.now}` : ` · ${s.now} so far`) : "";
     return [
       {
         key: item.key,

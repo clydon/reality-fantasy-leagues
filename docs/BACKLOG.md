@@ -104,6 +104,15 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**654. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
+- **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to
+  answer sees the others' only at the result; computer players still answer for up to two minutes after a friend joins (useWatching's 120 s).
+- **`midgame_calls` and `midgame_call_answers` aren't in the backup** (scripts/backup-common.js): a night's calls would be lost with the database.
+- **A write that waits on a refetch after it** (league-page.tsx setStarters: the save, then every read again) shows nothing meanwhile: its
+  button should be a `Btn action`. [S]
+- **Home kept across an airing** says "by Wed 8 PM" until its read lands: HOME_READS have no `until`, as the shows' pages do. [S]
+- **check-contrast.js can't see a ground drawn as a sibling** (a team's colour), so light mode's list is mostly that.
+
 **651. Release 2's check: what it noticed and left** (release 2's check, 2026-12-22; docs/RELEASE-2.md). None holds the release:
 - **Say why an own-pace game or Bingo isn't over, and let whoever runs it end it.** One person who stops watching keeps the end from
   everyone else, and that's right: they can still change who won (the main session, 2026-12-22: don't stop waiting after a week). Home

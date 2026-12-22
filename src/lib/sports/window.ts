@@ -18,8 +18,10 @@ export type WindowStart =
   | { kind: "period"; period: number; half?: "top" | "bottom" }
   /** The first play of a new unit after the play `after` (football's next drive), `team`'s when set (the next drive of theirs). */
   | { kind: "next-unit"; after: string; team?: string }
-  /** The first play at or after a moment of the game (ms; a play's `at`): basketball's and hockey's "2 minutes after Start". */
-  | { kind: "moment"; at: number };
+  /** The first play at or after a moment of the game (ms; a play's `at`): basketball's and hockey's "2 minutes after Start". `after`: and
+   *  after that play, whatever its time comes to say: a flagged or reviewed play's moves on once the next one's in (sport.ts
+   *  holdOutcomes), and a touchdown would land inside the call made after it. */
+  | { kind: "moment"; at: number; after?: string };
 
 /**
  * Where a window ends: the game's end, or a period's last play (a half inning's, with `half`). A call's window (step 5, live calls in
@@ -109,7 +111,14 @@ export function windowFirst(plays: WindowPlay[], w: PlayWindow): number | null {
     return i < 0 ? null : i;
   }
   if (f.kind === "moment") {
-    const i = plays.findIndex((p) => real(p) && timeOf(p) >= f.at);
+    let i = plays.findIndex((p) => real(p) && timeOf(p) >= f.at);
+    if (f.after) {
+      let then = plays.findIndex((p) => p.id === f.after);
+      // A stoppage the kept plays leave out (below).
+      if (then < 0) then = lastBefore(plays, f.after);
+      const next = plays.findIndex((p, n) => n > then && real(p));
+      i = i < 0 || next < 0 ? -1 : Math.max(i, next);
+    }
     return i < 0 ? null : i;
   }
   let from = plays.findIndex((p) => p.id === f.after);

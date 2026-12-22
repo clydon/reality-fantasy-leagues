@@ -170,7 +170,8 @@ export function HoldSheet({
     }
   };
   const start = () => {
-    if (busy || pressed.current) return;
+    // (A finger on a switched-off button still sends its press: never before what it does is on the sheet.)
+    if (busy || pressed.current || (consequence === null && !body)) return;
     pressed.current = true;
     setHint(false);
     setHolding(true);
