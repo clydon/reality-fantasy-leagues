@@ -321,7 +321,7 @@ Every one now waits for the new tab, and each one's Episodes part passes (run on
 - **Their Episodes part passes; they still fail or stop on older redesigns of Tonight, Games, the hub or the game page** (not this job's: BACKLOG 665): check-new-show (46, 4 fail),
   check-new-streaming (52, stops), check-new-watching (72, stops), check-new-episode-games (118, 17 fail), check-tonight-up-next (16, stops), check-where-everyone (15, stops),
   check-drill-doors (32, 6 fail).
-- **One real fault, left failing on purpose:** check-new-reveal (49, 1 fail): BACKLOG 663.
+- **One real fault, left failing on purpose:** check-new-reveal (49, 1 fail), the reveal of early results reading as final. Fixed in release 3 (reveal-slides.tsx).
 - **Brought up to date, not run:** season-forward, shadow-leagues, walkthrough, capture-show-overview, check-explorer-proof, check-fidelity-study, corrections.js (used by three above),
   shoot-finale-exits, story-writeup, story-tonight-first-view, story-numbers, redesign-map-walk.
 - **They found two faults here, fixed:** Add couldn't record a finale's ways out ("Lost fire-making" was "No game scores that"), and that answer was a dead end. It reads every way
@@ -347,13 +347,12 @@ Every one now waits for the new tab, and each one's Episodes part passes (run on
 | hub/notes.tsx | A fix's icon and a second opinion's, in the bell |
 | ui/show-bar.tsx | A show's Episodes tab has a list for its icon (a sport's keeps the calendar) |
 
-**The doors between Castaways and Episodes, to walk once merged:**
-- *Into Episodes:* a stat's night opens `?page=ep8`; its Add opens `?page=ep8&add=1`; someone on it, `?page=ep8&who=<full name>`. Back is built here (`record/header.tsx`):
-  from `/cast/stats/<stat>` it says "Stats", from `/cast/people/<name>` what the show calls them, and goes to that page. It has the path only: use
-  `useCameFromAddress` there, or a stat opened on someone loses `?who=`.
-- *Out of Episodes, still to join:* `record/page.tsx`'s two `drill.open({ kind: "cast", name })` ("Kristin's season", and a face on an episode still to air) open their
-  story as a sheet; they should open `paths.person`. A moment's sheet gets "Everyone, all season" (`paths.stat`), beside "Kristin's whole night".
-- *Check:* Back both ways, from a sheet opened on the way, and on a page opened from the bell (no page behind it: Back says Home).
+**The doors between Castaways and Episodes. Joined in release 3** (2026-12-22, branch `release-3`), walked both ways by `check-episode-doors.js`:
+- *Into Episodes* (`paths.episode`): a stat's night opens `?page=ep8`; its Add, `&add=1`; Something wrong on someone's story, `&who=<full name>`.
+- *Out of Episodes:* "Kristin's season", and a face on an episode still to air, open `paths.person` (before anything's counted, who they are); a moment's sheet has "Everyone, all
+  season" (`paths.stat`, on them, that night marked).
+- *Back* is named by `every/pieces.tsx nameOf` on both ("Votes survived", "Devin", "Episodes"), and says Home with nothing behind it. A link is followed once: Back to the page finds it as
+  it was left (the episode turned to, no sheet up), and the same link opened again is a fresh one (`pick.ts`, by the history's own entry).
 
 ## Running it
 

@@ -113,8 +113,6 @@ whom, a person on it), `people.tsx` (a person, two people), `table.tsx`, `pieces
 - "The recaps count 8 and name 9 people" is the one line on Devin's night a grandma won't follow: put it behind the number (a tap on "8 votes against", or a small "why?"). "Jelly and
   Cristian cancelled votes that night" and "Kristin and Kilby went home instead" stay where they are: they're the story.
 - "20 never did", "14 never did": someone who left in Episode 1 never had the chance. If it's cheap, count only who was still there the first night it happened; if not, leave it.
-- Thien, Episode 11: a survived vote no game scored. Check it against the season's own record once the Episodes tab's fix exists, and write it down for the user as a fix to
-  offer, never one to make.
 - The secret-role fix is merged into release 2 (branch `release-2`, b8e4834e), whose review fixed two more places that told (a game's own sheets). They come here by merge.
 - The main session merges tonight-motion into this branch between sessions, once the Episodes lane's part 2 is done, taking its moments.ts, episode-record.ts and score-it.ts.
 
@@ -175,13 +173,11 @@ page's place). The confirming look found nothing more.
 - A result the format of a couch's game has no event for scores nothing there and is missing from today's table (Survivor's Shot in the Dark, on the fixture's games). Check
   whether any of the three real leagues' rulebook copies lack one the season has.
 - What someone holds reads "Has a shields" on The Traitors (`holdings.ts holdsLine`, from the twist's plural name).
-- Survivor 51, Episode 11's vote against Thien has no accepted result (design-round/every-stat.md, "Noticed"). **Next with the Episodes tab's fix:** check it against the season's own record on production, and
-  offer it to the user. Never make it.
 - **The castaway's sheet says a stat the rulebook's way** ("Won the Reward challenge", "2nd of 21", nights that got votes) where the pages say Won Reward, "Tied 2nd" and count votes. The same names are in every game's
   stats table and pick list, so it's a change of its own.
-- **Back from an episode opened on a stat's page.** `episodes.tsx` and the new tab's `record/header.tsx` go by the tab a page is in, so from `/cast/stats/…` Back says Castaways and goes to the tab, not the stat. Told
-  to the Episodes lane. The doors both ways (`?page=ep8`, `&add=1`, a card's stat) are still to be walked once the two branches are one.
+- **Joined with the Episodes tab in release 3** (2026-12-22; PLAN-episodes-tab.md, "Joined"): the doors both ways, Back by one naming (`every/pieces.tsx nameOf`). A game's points
+  here are the game's own now, a still-in castaway's secret ones too, as release 2 says them everywhere (`lib/game/told-later.ts`).
 - A night with two votes shows each person's one known vote; nobody says there were two.
 - Below Deck: the stat of the week (Moe, 5) isn't among Stats' leaders, which take each part's own result; its long sentences and whole-body photos.
 - A stat's old way in for a show, `?page=stats` on Tonight, opens nothing now (nothing links to it).
-- check-new-show.js stops at the old Tonight's move cards, check-new-hub.js at the old posters (before their Castaways parts).
+- check-new-hub.js stops at screens from before Tonight A 2.0 (BACKLOG 651).

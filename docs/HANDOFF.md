@@ -371,14 +371,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-- **Every stat, built** (branch `episodes-round`, ships in release 2; the user, 2026-12-21: "Yes build stats as shown"): Castaways' Stats, its pages, the ways in from Tonight, the hub and any
-  castaway's sheet, motion, the check and its one batch. Story https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** merge it with `tonight-motion` (the Episodes tab), then walk the
-  doors between the two both ways and Back; then Thien's Episode 11 vote. [PLAN-every-stat.md](PLAN-every-stat.md), "Noticed". It also stops the page behind from fading back over a new one, app-wide.
-- **Episodes tab, round 2** (2026-12-21, the same branch): the combined design and the season grid, liked by the user and being built in rfl-reddit.
-  docs/design-round/episodes-round2.md. Round 1, below, is superseded.
-- **Episodes tab, a design round** (2026-12-21, branch `episodes-round`, dev-only lab): three directions, the check run, recommended B (a
-  row a moment) with C (the season grid) as its second view. **Waits on the user:** which direction, and how fast a fix is checked.
-  docs/design-round/episodes-shape.md, "After the check"; story https://claude.ai/artifact/W65XipSPZ4LthrwNZWH9Vb.
+- **Release 3, merged** (2026-12-22, branch `release-3`, folder rfl-nba): release 2.1 with the new Episodes tab (`tonight-motion`) and every stat (`episodes-round`) as one branch. The doors between
+  the two are joined both ways, and what phones kept under 2.1 is proved on it (`check-episode-doors.js`, `check-kept-version.js`). Migration 0492. Plans: [PLAN-episodes-tab.md](PLAN-episodes-tab.md),
+  [PLAN-every-stat.md](PLAN-every-stat.md); stories https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe and https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** the long
+  checks, then the release. Left: BACKLOG 653, 660 to 662, 664 to 666.
 - **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
   results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
   said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left

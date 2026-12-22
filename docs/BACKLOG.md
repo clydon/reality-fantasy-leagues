@@ -164,12 +164,17 @@ needs a result of its own ("There wasn't one", beside "Nobody went home"), that 
 **662. Faces from waist-up photos are small on the Episodes tab** (the same check): Below Deck's cast in the picker and the vote. A crop that knows
 where the face is, for every small face in the app. [S · redesign]
 
-**663. The reveal of early results reads as final for a lineup game** (found 2026-12-22 by check-new-reveal, which fails on it until it's fixed). With only who
-left in, the game's slide says "Still 2nd · No points · 1 point behind jordan" and never "So far · full scores to come": reveal-slides.tsx says that only where the
-slide has no `night`, and since lanes 7 and 8 it has one. Also true on the release branches. [S · redesign]
-
 **664. "Here already" in Add can leave whoever runs a game stuck** (found 2026-12-22). "When did Ori go home?" opens Add on that person; if the season has the exit
 and only the game lacks it, Add says "Here already". It should offer Make every game match. Rare: the sync brings a game in line by itself. [S · redesign]
+
+**666. Release 3's merge: what it noticed and left** (2026-12-22; `tonight-motion` and `episodes-round` over release 2.1). None is wrong on a screen:
+- **The fixes aren't in the backup** (scripts/backup-common.js): `result_fixes`, `result_fix_people` and `result_opinions` (0492). What a fix changed is (season_decisions, league_changes); who asked, and why
+  it was settled so, would go with the database. 652 has the same for the mid-game calls. [S]
+- **One door by two names:** "Devin's season" on Episodes and "Everything Devin did" on a stat and in his sheet open the same page. Both were approved, each in its own story: the user's word. [XS]
+- **The installed app's own Back, with nothing behind an episode the bell opened,** goes to the tab first and Home on the next press (routes.ts upFrom takes `?page=` for a page pushed over the tab, as a
+  sport's still is); the header's Back goes Home. [S]
+- **Castaways and Episodes each work the season's facts out more than once in one call** (`seasonFactsFor`, for the stats, every stat and the record): for the speed lane, with BACKLOG 651's. [M · speed]
+- **Can go:** the design lab (`src/new/dev/episodes-lab`, 404 outside development); `DisputeSheet`'s `who` and `missing`, which nothing passes since the fix took them over. [XS]
 
 **665. Seven old dev checks stop on earlier redesigns** (2026-12-22; docs/PLAN-episodes-tab.md, "The old dev checks", has the list and the counts). Their Episodes parts
 pass. What stops them: Castaways' old views and the Games card's Rules (check-new-show), the hub's old rail, watching line and couch rows (check-new-streaming,
@@ -3527,12 +3532,11 @@ Lane 1 (parts 1 to 6, BACKLOG 576) built (6)'s share for L1: the peeks and the l
 
 **653. Every stat: what the build left** (branch `episodes-round`, 2026-12-22; the story:
 https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo; PLAN-every-stat.md, "Noticed").
-(a) Survivor 51 Ep 11's vote against Thien: check production's record, then offer the user the fix through the Episodes tab. [S]
-(b) The castaway's sheet, the games' stats tables and pick lists by the stats' short names and "Tied 2nd", votes counted as votes. [M]
-(c) A night with two votes: both of them, once a source has them (survivoR's `vote_history`, design-round/every-stat.md section 7). [M]
-(d) A result a couch's game has no event for scores nothing there: check the three real leagues' rulebook copies against the season's. [S]
-(e) "Has a shields" on The Traitors (`holdings.ts holdsLine`). [S]
-(f) check-new-show.js and check-new-hub.js read screens from before Tonight A 2.0: bring them forward or retire them. [M]
+(a) The castaway's sheet, the games' stats tables and pick lists by the stats' short names and "Tied 2nd", votes counted as votes. [M]
+(b) A night with two votes: both of them, once a source has them (survivoR's `vote_history`, design-round/every-stat.md section 7). [M]
+(c) A result a couch's game has no event for scores nothing there: check the three real leagues' rulebook copies against the season's. [S]
+(d) "Has a shields" on The Traitors (`holdings.ts holdsLine`). [S]
+(e) check-new-hub.js reads screens from before Tonight A 2.0: bring it forward or retire it (also 651). [M]
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew

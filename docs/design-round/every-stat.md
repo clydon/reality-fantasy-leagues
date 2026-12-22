@@ -182,8 +182,8 @@ A later step, not this one: the reader exists and files nothing. It runs days be
 - **Today's Totals leaves out every part nobody "decides"** (`lib/stats/show.ts showChips`): all of Below Deck's charter, 10 of its 13 counted things.
 - **Today's table shows, of people still in, "Completed a murder task" and "Played a recruitment offer"** on The Traitors: only a Traitor does those, and the rule is that a role is told once
   they've left (`cast-stats.ts secretEvents` reads for the role's name, and these don't say it). The lab shows what the app does today.
-- **Survivor 51, Episode 11:** the votes have one against Thien, and the accepted results have no "Received votes and survived" for them that night, so no game scored it (in the local copy,
-  restore_finale; check production's). No result says who got no votes that night either.
+- **Survivor 51, Episode 11:** the votes have one against Thien, and the local copy (restore_finale) has no "Received votes and survived" for them that night. Only that copy lacks it: production has the
+  result, and all three games count it.
 
 **The story:** https://claude.ai/artifact/QJubUXzUAuWYNRZhZtYDSL (private). Waiting on the user: Stats opening on the leaders with a page for each stat (recommended), or today's one page with an
 "All stats" button in its row.
