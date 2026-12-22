@@ -1,0 +1,174 @@
+{
+  "space": {
+    "n": 1,
+    "shape": "532db40f5376"
+  },
+  "games": {
+    "n": 2,
+    "shape": "1f470c1e355f"
+  },
+  "game": {
+    "n": 2,
+    "shape": "1f470c1e355f"
+  },
+  "games-others": {
+    "n": 2,
+    "shape": "0becacf8225b"
+  },
+  "episodes": {
+    "n": 1,
+    "shape": "a9743fa7e8aa"
+  },
+  "archive": {
+    "n": 1,
+    "shape": "c20273c0b5df"
+  },
+  "answers": {
+    "n": 2,
+    "shape": "bcd0a9d78b80"
+  },
+  "waivers": {
+    "n": 1,
+    "shape": "58efd4d910d2"
+  },
+  "stats": {
+    "n": 1,
+    "shape": "755b8ae75e21"
+  },
+  "how": {
+    "n": 1,
+    "shape": "a98e3b4f667c"
+  },
+  "aired": {
+    "n": 1,
+    "shape": "157287b75e83"
+  },
+  "calls": {
+    "n": 1,
+    "shape": "ecb816bae1bb"
+  },
+  "bingo": {
+    "n": 1,
+    "shape": "ce29446113eb"
+  },
+  "trivia": {
+    "n": 1,
+    "shape": "b0f411f37485"
+  },
+  "episode-gifs": {
+    "n": 1,
+    "shape": "100d4587a3c4"
+  },
+  "watch-card": {
+    "n": 1,
+    "shape": "f78602520b16"
+  },
+  "moment-votes": {
+    "n": 1,
+    "shape": "dff0101bc781"
+  },
+  "backstage": {
+    "n": 1,
+    "shape": "a22acc72c669"
+  },
+  "recaps": {
+    "n": 1,
+    "shape": "e6428c020ad3"
+  },
+  "scoring": {
+    "n": 1,
+    "shape": "83747425df68"
+  },
+  "chat": {
+    "n": 1,
+    "shape": "ebd67ab12c62"
+  },
+  "chat-badge": {
+    "n": 1,
+    "shape": "e7d1a9e7ca83"
+  },
+  "couch-games": {
+    "n": 1,
+    "shape": "c8f3950745be"
+  },
+  "episode-games": {
+    "n": 1,
+    "shape": "8d2001e0a3c6"
+  },
+  "fill": {
+    "n": 1,
+    "shape": "243c8a1e175e"
+  },
+  "start": {
+    "n": 1,
+    "shape": "e1f76eeceaaf"
+  },
+  "home": {
+    "n": 2,
+    "shape": "6fbea73da007"
+  },
+  "couch-hub": {
+    "n": 1,
+    "shape": "8fd6c11cc36e"
+  },
+  "on-now": {
+    "n": 1,
+    "shape": "90cc0e1fe7ce"
+  },
+  "couch-teams": {
+    "n": 1,
+    "shape": "4e649d527bf5"
+  },
+  "your-teams": {
+    "n": 1,
+    "shape": "609155435d5f"
+  },
+  "my-sports-games": {
+    "n": 1,
+    "shape": "937bd7fd6c89"
+  },
+  "sports-held": {
+    "n": 2,
+    "shape": "c548ba9e28a8"
+  },
+  "sports-recordings": {
+    "n": 1,
+    "shape": "1bf76908f61f"
+  },
+  "sports-results": {
+    "n": 2,
+    "shape": "0492566081ab"
+  },
+  "sports-week": {
+    "n": 2,
+    "shape": "a816149ad5ee"
+  },
+  "sports-schedule": {
+    "n": 2,
+    "shape": "a816149ad5ee"
+  },
+  "league-now": {
+    "n": 1,
+    "shape": "40cd3eaf32bb"
+  },
+  "matchup-game": {
+    "n": 1,
+    "shape": "cf62bf62979c"
+  },
+  "league-art": {
+    "n": 1,
+    "shape": "5cff17361fb8"
+  },
+  "listings-week": {
+    "n": 1,
+    "shape": "664b0e69d1f5"
+  },
+  "profile": {
+    "n": 1,
+    "shape": "027a1ea73458"
+  },
+  "team-pictures": {
+    "n": 1,
+    "shape": "8e8c6de6e619"
+  }
+}

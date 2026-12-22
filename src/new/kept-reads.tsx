@@ -21,7 +21,7 @@ import { toast } from "./ui/toast";
 // What's kept is only what this phone already showed this person: nothing new, no spoiler. And it's shown only while that still holds
 // (lib/kept-pages.ts usable):
 //   - Only this account's (`who`); signing out forgets everything (lib/auth-client.ts), and so does another person's coming in.
-//   - Only while nothing has been hidden from them again since (`hidden`, migration 0493: a mark moved back, scores held, a game started
+//   - Only while nothing has been hidden from them again since (`hidden`, migrations 0493 and 0496: a mark moved back, scores held, a game started
 //     behind where they'd got to, on any device). The signed-in layout says the number with the page itself, before anything kept shows;
 //     the home read says it again, and a number that's moved on forgets everything, here and in the store.
 //   - Only until a moment it names has come (an airing, a lock): past it the page waits for the server, as one never kept does.

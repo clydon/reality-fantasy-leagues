@@ -51,7 +51,7 @@ function scoreOf(game: NonNullable<ReturnType<typeof useLiveGame>>): Record<stri
 /** `onShown`: after Show the score (a held game's), once the server has it: a page that counts the game from then on reads again. */
 export function SportGameCard({ seasonId, episode, league, onShown }: { seasonId: string; episode: number | null; league: string; onShown?: () => void }) {
   const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
-  if (!ev) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
+  if (!ev) return <div aria-busy data-sport-game-card="" className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
   return <GameCardOf league={ev.league} event={ev.event} startsAt={ev.startsAt} onShown={onShown} />;
 }
 
@@ -120,7 +120,7 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : startsAt;
   const sc = useGameScore(game ? { id: event, at, state: game.status, final: game.status === "post" } : null);
   const openLive = useOpenSportLive();
-  if (!game || (sc.started && game.asOf === null && !game.failures)) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
+  if (!game || (sc.started && game.asOf === null && !game.failures)) return <div aria-busy data-sport-game-card="" className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
   const held = sc.started && !sc.open;
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;

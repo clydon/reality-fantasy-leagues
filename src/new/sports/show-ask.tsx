@@ -4,6 +4,7 @@ import { kindOf } from "@/lib/game/spans";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { forgetKeptReads } from "../kept-reads";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
@@ -54,10 +55,14 @@ export function ShowAsk() {
     });
     // A shown score, and a game counted as watched with it, reads again once it's kept: its points, its pays, its moves now closed.
     setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
-    // Behind live now: what was read live is dropped, not shown once more while the new read is asked.
+    // Behind live now: what was read live is dropped, here and in what this phone keeps, never shown once more while the new read is
+    // asked. (Your other phones hear it from the count: migration 0496.)
     setPlaceMoved((behind) => {
       const counts = { queryKey: ["new-design"], predicate: (q: { queryKey: readonly unknown[] }) => COUNTS.has(String(q.queryKey[1])) };
-      if (behind) client.removeQueries({ ...counts, type: "inactive" });
+      if (behind) {
+        forgetKeptReads();
+        client.removeQueries({ ...counts, type: "inactive" });
+      }
       void client.invalidateQueries(counts);
     });
     return () => (setShowAsker(null), setShownReread(null), setPlaceMoved(null));
