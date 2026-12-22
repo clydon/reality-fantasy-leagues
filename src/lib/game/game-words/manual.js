@@ -38,7 +38,7 @@ const WORDS = {
       snake: 'turns, for people nobody else can have (own exclusive)',
       blind: 'everyone picks in private, revealed at once (own shared)',
       draw: 'names out of a hat, dealt at random',
-      auction: 'sealed bids from a budget (own exclusive; get.budget { total, floor })',
+      auction: 'bidding for a team',
     },
   },
   'get.own': {

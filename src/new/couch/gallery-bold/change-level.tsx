@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { ChangeState, Control, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import { toast } from "../../ui/toast";
+import { waysNow } from "./draft-words";
 import { FOCUS } from "./parts";
 import { Group, PartLabel, Row, Seg, Stepper } from "./setup";
 import { BankHero, ChangePicture, PicTeam, StageStrip, usePic, WinArt } from "./pictures";
@@ -462,7 +463,8 @@ export function DraftWayPart({ gm, spec, pg, onSpec, person }: { gm: GM; spec: S
     requestAnimationFrame(() => document.querySelector('[data-pic="draftway"]')?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
     if (r.fitted.length) toast(r.fitted.map((f) => f.said).join("; "), { undo: () => onSpec(was) });
   };
-  const items = WAYS.map((w) => ({ ...w, why: w.id === order ? null : fitted(waySets(w.id, shared)).why }));
+  const offered: string[] = waysNow(order);
+  const items = WAYS.filter((w) => offered.includes(w.id)).map((w) => ({ ...w, why: w.id === order ? null : fitted(waySets(w.id, shared)).why }));
   const budget = k("budget");
   const short = k("short");
   return (

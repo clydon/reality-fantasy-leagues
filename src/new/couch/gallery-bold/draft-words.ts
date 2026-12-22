@@ -8,6 +8,8 @@ export type Way = "draw" | "blind" | "auction" | "snake";
 
 /** The ways, least asked of everyone first (the first-view doc's order): a hat asks nothing; by turns needs everyone, a pick at a time. */
 export const WAYS: Way[] = ["draw", "blind", "auction", "snake"];
+/** The ways on offer: bids only in a game that already has them, until the room to bid in is built (schema.js VOCAB get.order). */
+export const waysNow = (way: string): Way[] => WAYS.filter((w) => w !== "auction" || way === "auction");
 
 /** The draft as the spec has it: its way, whether anyone can share, and its money. A priced game is an auction's bids, a stock
  *  market's buying (a budget that trades), or a salary cap's prices (its own square says the cap). */

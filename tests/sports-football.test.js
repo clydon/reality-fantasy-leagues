@@ -400,7 +400,7 @@ test("the NFL's season game has a final between the top two; Season points, Guil
   assert.deepEqual(defaultsFor("football", "nfl").specs.season.spec.score, defaultsFor("football").specs.season.spec.score, "the same table as the sport's");
   assert.deepEqual(defaultsFor("football", "college-football").specs.season.spec.rank, { by: "matchups" });
   const rank = (base) => Gallery.sportSpec(base, "football/nfl", { from: 1, to: null }).rank;
-  for (const base of ["sp-league", "sp-keeper", "sp-auction"]) assert.deepEqual(rank(base).playoffs, { teams: 2 }, base);
+  for (const base of ["sp-league", "sp-keeper"]) assert.deepEqual(rank(base).playoffs, { teams: 2 }, base);
   assert.deepEqual(rank("sp-points"), { by: "total" });
   assert.deepEqual(rank("sp-weeks"), { by: "weeks" });
   assert.deepEqual(rank("sp-guillotine"), { by: "standing", cut: [{ at: { every: 1 }, out: 1 }] });

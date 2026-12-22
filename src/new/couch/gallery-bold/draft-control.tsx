@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Control, Spec } from "@/lib/game/start-gallery/index.js";
 import { toast } from "../../ui/toast";
-import { draftLine, draftOf, shareWords, sharingWords, WAY_TITLE, wayAsks, WAYS, type Way } from "./draft-words";
+import { draftLine, draftOf, shareWords, sharingWords, WAY_TITLE, wayAsks, waysNow, type Way } from "./draft-words";
 import { ControlView, GROUP, ROW, Radio } from "./parts";
 import { teamLine, teamOf } from "./team-control";
 
@@ -158,7 +158,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
 
   const views = useMemo(
     () =>
-      WAYS.map((w) => {
+      waysNow(d.way).map((w) => {
         if (w !== d.way) return toWay(w, w === "blind" ? true : w === "draw" ? d.shared : false, [["draft", "order", w]]);
         // The way there now: what it allows the team, as information.
         const lim = limitOf(d.shared);
@@ -183,8 +183,9 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   };
   // The arrows move between ways (quiet ones too, so their reason can be heard); Space or Enter chooses.
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const at = WAYS.indexOf((e.currentTarget.getAttribute("data-draft-way") ?? d.way) as Way);
-    const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? WAYS[(at + 1) % WAYS.length] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? WAYS[(at - 1 + WAYS.length) % WAYS.length] : e.key === "Home" ? WAYS[0] : e.key === "End" ? WAYS[WAYS.length - 1] : null;
+    const ways = waysNow(d.way);
+    const at = ways.indexOf((e.currentTarget.getAttribute("data-draft-way") ?? d.way) as Way);
+    const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? ways[(at + 1) % ways.length] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? ways[(at - 1 + ways.length) % ways.length] : e.key === "Home" ? ways[0] : e.key === "End" ? ways[ways.length - 1] : null;
     if (!to) return;
     e.preventDefault();
     refs.current.get(to)?.focus();

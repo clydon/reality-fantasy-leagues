@@ -192,7 +192,8 @@ test("every base, way to win and twist comes up somewhere", () => {
     }
   }
   for (const b of R.ROLL.bases) assert.ok(seen.bases.has(b.id), b.id);
-  for (const t of R.ROLL.twists) assert.ok(seen.twists.has(t.id), t.id);
+  // Never an auction while nothing on a screen can place a bid (schema.js VOCAB get.order).
+  for (const t of R.ROLL.twists) assert.equal(seen.twists.has(t.id), t.id !== "auction", t.id);
   for (const w of ["total", "own", "points", "standing", "matchups", "weeks", "coop", "race"]) assert.ok(seen.wins.has(w), w);
 });
 

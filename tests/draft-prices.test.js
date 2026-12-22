@@ -62,7 +62,8 @@ test("a draft's prices: their shape, defaults, words and settings; what's refuse
   const s04 = CAP(4, { total: 100 });
   for (const s of [s03, s04, AUCTION()]) {
     assert.deepEqual(at(s), [], JSON.stringify(s));
-    assert.deepEqual(G.specWaitsFor(s), []);
+    // An auction is well formed and plays in the engine, but waits for a screen to bid on (2026-12-22): nothing starts one until then.
+    assert.deepEqual(G.specWaitsFor(s).map((w) => w.at), s.get.order === "auction" ? ["get.order"] : []);
   }
   assert.equal(G.typeOf(AUCTION()), "classic-draft");
   assert.equal(G.typeOf(s03), "active-roster");

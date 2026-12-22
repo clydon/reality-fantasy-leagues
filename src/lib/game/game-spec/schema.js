@@ -215,7 +215,9 @@ const { PLAYOFFS } = require('../sequence/bracket.js');
 const VOCAB = {
   // L3 part 2e: squares on a team game's two scores (state-logic.js SquaresLogic on sequence/squares.js).
   'get.by': { draft: 'now', pick: 'now', card: 'now', none: 'now', squares: 'now' },
-  'get.order': { snake: 'now', blind: 'now', draw: 'now', auction: 'now' },
+  // An auction (A10 part 3b) plays in the engine, but nothing on a screen can place a bid yet (the draft room draws turns and a blind
+  // draft), so no game starts with one until the bidding room is built (2026-12-22): set it back to 'now' with that room.
+  'get.order': { snake: 'now', blind: 'now', draw: 'now', auction: 'later' },
   'get.own': { exclusive: 'now', shared: 'now' },
   // C5: a pick that repeats freely (anyone still in, every episode): a pick of several scored by what they do, or a pool.
   'get.repeat': { cycle: 'now', never: 'now', any: 'now' },
@@ -4878,6 +4880,7 @@ function specWaitsFor(spec) {
   // G3 part 3b: a pool's teams and positions play; a group waits.
   for (const where of isObj(s.pool) && isObj(s.pool.where) ? Object.keys(s.pool.where) : []) val('pool.where', 'pool.where', where, where === 'group' ? 'Picking from a group' : 'Picking from ' + where);
   if (isObj(s.get)) val('get.by', 'get.by', s.get.by, 'Squares');
+  if (isObj(s.get) && s.get.by === 'draft') val('get.order', 'get.order', s.get.order, 'Bidding for your team');
   if (isObj(s.get) && isObj(s.get.across)) val('get.across.of', 'get.across.of', s.get.across.of, 'A draft of a guy and a girl each');
   if (isObj(s.get) && isObj(s.get.budget)) val('get.budget.left', 'get.budget.left', s.get.budget.left, "Bidding on waivers with the draft's money left over");
   const count = countKind(s.count);

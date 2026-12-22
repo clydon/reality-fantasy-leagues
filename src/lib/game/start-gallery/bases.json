@@ -226,6 +226,7 @@
    "effort": "Bid once, then just watch",
    "len": "Season",
    "ref": "s03",
+   "coming": "the bidding room",
    "spec": {
     "preset": "weekly-lineup",
     "get": {

@@ -989,7 +989,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'draft', row: 'play', kinds: ['draft'], name: 'How the draft runs', line: 'By turns, in private, out of a hat, or bids', icon: 'order',
+    id: 'draft', row: 'play', kinds: ['draft'], name: 'How the draft runs', line: 'By turns, in private, or out of a hat', icon: 'order',
     on: () => true,
     controls: [
       segment('own', 'Can two of you have the same castaway?', 'get.own', [['shared', 'Yes', 'Drafted in private; anyone can join later'], ['exclusive', 'No', 'By turns; waivers for whoever is left']], 'shared', {
@@ -1003,7 +1003,7 @@ const CHANGES = [
           return { ...s, get };
         },
       }),
-      segment('order', 'The draft', 'get.order', [['snake', 'By turns'], ['blind', 'In private'], ['draw', 'Out of a hat'], ['auction', 'Bids']], 'snake', {
+      segment('order', 'The draft', 'get.order', [['snake', 'By turns'], ['blind', 'In private'], ['draw', 'Out of a hat'], ['auction', 'Bids', 'Coming']], 'snake', {
         read: (s) => (s.get && s.get.order) || 'snake',
         // Each way with the sharing it plays with (by turns and bids: nobody shares; in private: anyone can; a hat: either). Only an
         // auction's own budget goes when it's left: a salary cap's or a stock market's prices stay, wherever our check plays them.

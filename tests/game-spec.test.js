@@ -137,7 +137,8 @@ function roundTrip(state, label, sport) {
   // `sport`: a sport's league's page context (BACKLOG 78: a game scored by a sport's stats is checked against its sport, as the server
   // accepts it), else none.
   assert.deepEqual(G.specProblems(spec, sport), [], `${label}: its spec has no problems`);
-  assert.deepEqual(G.specWaitsFor(spec), [], `${label}: today's engine plays it`);
+  // (An auction already going plays on: only starting one waits, for a screen to bid on.)
+  assert.deepEqual(G.specWaitsFor(spec).filter((w) => !(w.at.endsWith("get.order") && w.step === "later")), [], `${label}: today's engine plays it`);
   assert.equal(G.typeOf(spec), S.getLeagueType(state).id, `${label}: the spec plays as its league type`);
   const owned = G.ownedFields(spec);
   const rebuilt = { ...state, settings: G.withSpec(omit(st, [...new Set([...owned, ...gameFields(state)])]), spec) };

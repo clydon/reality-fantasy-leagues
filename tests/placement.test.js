@@ -92,7 +92,12 @@ const CLOSED = [
   { why: "squares scored by anything but their squares", test: (n) => /^squares\|/.test(n), to: (was) => `${was[0]}p${was[2]}` },
 ];
 
-test("the placement corpus: every verdict as the seven shapes gave it, but the combinations part 4 opens", () => {
+test("the placement corpus: every verdict as the seven shapes gave it, but the combinations part 4 opens", (t) => {
+  // Where an auction sits in the scoring is the engine's, whether or not one can be started now (schema.js VOCAB get.order).
+  const order = G.VOCAB["get.order"];
+  const offered = order.auction;
+  order.auction = "now";
+  t.after(() => (order.auction = offered));
   const list = C.corpus();
   const was = C.record();
   assert.equal(was.length, list.length, "the record covers the corpus (remake it only before an opening, saying so)");
