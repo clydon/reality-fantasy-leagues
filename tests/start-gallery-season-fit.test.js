@@ -58,6 +58,17 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
   assert.deepEqual(C.galleryFor(S51).filter((v) => v.state === "off"), [], "every base plays on Survivor 51");
 });
 
+test("a team you play from each week starts with replacements on, whatever decides it: Head to head, Team battle, Race and Twist as Fantasy has them", () => {
+  // (A replayed season, 2026-12-22: with them off, one of three people had nobody left to play by Episode 8 in each of the four.)
+  const on = C.baseById("fantasy").spec.extras.waivers;
+  assert.equal(on.replace, "always");
+  for (const id of ["h2h", "teams", "race", "twist"]) {
+    assert.deepEqual(C.baseById(id).spec.extras?.waivers, on, id);
+    // On every show, and still a kind it can start.
+    for (const [show, pg] of [["Survivor", S51], ...OTHERS]) assert.equal(plays(id, pg).extras.waivers.replace, "always", `${id} on ${show}`);
+  }
+});
+
 test("Survivor 51 as Start a game read it: the merge, immunity, idols and the bases' own card lists, never the season's stand-ins", () => {
   for (const b of C.BASES.filter((x) => x.spec)) {
     const s = C.baseSpec(b, { from: S51_READ.from, to: null }, S51_READ);

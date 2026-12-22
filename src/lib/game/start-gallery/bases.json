@@ -163,13 +163,29 @@
    "about": "A fantasy league where each episode your team plays one of the couch's, and more points wins the episode. The two with the most wins meet in a final at the end.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "dial: head to head with playoffs",
+   "ref": "dial: head to head with playoffs. It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "matchups",
      "playoffs": {
       "teams": 2
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -1607,13 +1623,29 @@
    "about": "The couch splits into two teams at random. Everyone plays their own fantasy team, and a team's score is its players' average.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "p21 (teams)",
+   "ref": "p21 (teams). It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "total",
      "teams": {
       "of": 2
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -1631,13 +1663,29 @@
    "about": "A fantasy league with a finish line: the first to 50 points wins, and the game ends there.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "s36 (to 50)",
+   "ref": "s36 (to 50). It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "total",
      "race": {
       "to": 50
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -1985,7 +2033,7 @@
    "about": "A fantasy league where each episode's top scorer picks the next one's twist: double points, or half.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "s40",
+   "ref": "s40. It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "score": {
@@ -2004,6 +2052,22 @@
         "times": 0.5
        }
       ]
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
