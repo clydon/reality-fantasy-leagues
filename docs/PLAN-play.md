@@ -1,10 +1,9 @@
 # Play: the games' own place
 
-> **Status (2026-12-22): slices 1 and 2 are being built on branch `play`. Slice 1 is done:** (a) the card's one slot, the first seven pictures
-> and the step after a reveal; (b) a picture of its own for every kind that shared the race
-> ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)); the lab draws them.
-> Next: (c) the wall, the lines and its check. Slices 3 on wait for the user to have
-> seen the wall. The shape and its reasons:
+> **Status (2026-12-22): slices 1 and 2 are built on branch `play`, not merged.** Slice 1: the card's one slot, a picture for every kind that has
+> something to draw, and the step after a reveal ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)). Slice 2: every
+> kind's line, the wall at `/desk/wall` ([design-round/wall-shape.md](design-round/wall-shape.md)) and its release check.
+> Next: the user looks through the wall. Slices 3 on wait for that. The shape and its reasons:
 > [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. Lab: `/home/play` (dev only), branch `play-round-a`.
 
 The hub is for watching; Games is for playing, one tap from it. It holds what's due, how you're doing in each game, and kinds of game you
@@ -67,8 +66,15 @@ Each stands on its own. The user says yes before any is built.
    only the race any more: a lineup and its bench, a match, whose each episode was, the track to a number, answers night by night (the bot's row,
    a pot), bets, bingo cards, a season call still open, and a reversed team. The race is what they open to. What they draw is in the game's own
    read: `asked` (`src/lib/game/asked-nights.ts`), `cards` and `costs` (`game-view.ts`), each only as far as the viewer has seen.
-2. **The wall.** Admins' page under the desk: every kind, on one real season, on today's card. A check opens it at each release and stops the
-   release if a kind is blank or has no line.
+2. **The wall. Done.** Find › The wall, admins only, on the server too: every kind on a show they watch, as far as they've seen, on the Games tab's own card in
+   both its forms, with its line; what has no picture and what can't play say why (`src/lib/game/play-notes.ts`). The lines are beside each game's
+   definition (`line` in `start-gallery/bases.json`; `tests/play-lines.test.js` fails for a kind with none, one too long, or one in a show's words).
+   **Where its replays come from:** a tap starts `tools/gameplay-bench/preview/what-if-run.cjs`, a process of its own at the lowest priority, which is
+   handed the season (it reads no database and gets none of the site's settings) and writes a file a kind; the page reads what's there and says when it was
+   made (`src/lib/server/play-wall.ts`). The files are in the release's own folder, one season a person, so a release starts with none: what the
+   wall shows was played by the code that's live. 35 to 60 seconds here for all 57, so about 2 to 3 minutes on the server, and about 270 MB of its memory
+   while it runs. Slice 4 is this process with the table in place of the files; its seats are already the seat's own (`seat-1`), never a person's id.
+   **The release check:** `scripts/dev-test/check-wall.js` (DEPLOY.md, "Before a release").
 3. **Games, the page.** What's due, my games. The hub's Games button opens it. Replaces the Games sheet.
 4. **What-ifs, kept.** The run after an episode, the table that keeps them, one at a time on Games, "Play it for real" making the game for these
    people from the next episode with what matters set right, Undo for a minute.
@@ -84,13 +90,12 @@ and uploads them. Nobody takes one by hand.
 | Kind | Why | What it needs |
 |---|---|---|
 | Live calls, Two against one, Me vs the bot | not built | their own steps (A15, C8, E1) |
-| Call the finale early | the runtime has no adapter for its question | that adapter |
+| Call the finale early; on a researched rulebook, Prediction sheet and Redraft | the runtime has no adapter for its question, its settling, or a stage a format change starts | that adapter |
 | Title quote | research hasn't been asked who says it on these shows | the question asked |
 | Keeper league | needs last season's game | nothing: never promoted |
 | Season of mini-games, Two shows | a setup of their own | a default setup |
-| Team battle | needs four people | computer players, or a couch of four |
 | Trivia, Bingo & trivia | they play, on placeholder questions | the season's own trivia handed to the runner, before either is shown |
-| Season predictions, Boot order, Who does it most, Over/under, The final vote, Seal your winner, The show's calls | they play, and nothing is decided until the end | a finished season, or their picks shown |
+| Season predictions, Boot order, Who does it most, Over/under, The final vote, Seal your winner, The show's calls | they play, and nothing is decided until the end (two of them show who you named) | a finished season, or their picks shown |
 
 **On a sport,** a week by categories is settled once, at its end. The days before it are the engine run on the box scores so far.
 
@@ -108,16 +113,29 @@ and uploads them. Nobody takes one by hand.
   the season's, its cut the week's. With the redesign lane.
 - **A watcher's read of a market has no worth by episode** (`season.worth` is absent from the couch's other games), so its card has no lines for them.
 - **A sport's games have no card to put a picture in:** a sport's tab is `whats-on.tsx`, so the pull shows only on Play and the wall until it has a slot.
-- **39 of the 48 kinds that play have a picture of their own (part b);** none has only the race. The nine without: the wall says why.
-  - **In stages** (Two halves, Redraft, Bingo & trivia): the stage being played has its picture in the app; the wall is handed the whole game's
-    view, and `what-if.cjs` already returns each stage's (`run.stages`), so it could draw those.
+- **43 of the 49 kinds that play have a picture of their own;** none has only the race. The six without: the wall says why.
+  - **In stages** (Two halves, Redraft, Bingo & trivia): a replay carries the stage being played each week (`run.acts`), whose picture is drawn, as in the app.
   - **Nothing honest to show yet:** Boot order, Over/under and The final vote (nothing is settled until the end), Who outlasts whom (its points come as people go, on no night of its own), Seal your winner (a
     pick can still change until the finale, so nobody's is anyone else's to see), and The show's calls (a replay makes none).
-- **What a replay can't show of a twist:** Bounty hunters say their rule but no bounty has moved, since nobody hands the replay who voted for whom
-  (research has it for some seasons); Twist of the week's top scorer never chooses. On a real game both show. The bot in Beat the bot makes its
+- **A replay's twists move now:** who voted for whom comes from research where it has it (Survivor 51's bounties move; The Traitors 5's add up on one night of eight, and none
+  moves), and last week's top scorer chooses the twist (`players.cjs` twistMoves). Its waivers run the evening before each episode, so whoever lost somebody has the
+  replacement in time: a Fantasy league had been playing on with nobody. The bot in Beat the bot makes its
   own guess in a replay now (`players.cjs` botMoves, a seeded one where the app's asks a model).
 - **Fixed on the way:** the Games tab counted archived and finished games when it decided there were few enough to draw whole, so somebody with
   two games going and four archived got the low pictures.
 - **"Seal your winner" may tell on people, with the redesign lane:** `season-games.ts` fills `winners` ("Sharonda and Mike picked to win") for any
   game of season calls once its first episode has played, but this one's pick can change until the finale. Read, not tried.
-- **Only 8 of the 57 have their line** (and a sport's categories). The other 49 need one each.
+
+## Found on the wall
+
+What looking at all 49 at once showed, for whoever has these cards next. None is changed here.
+
+- **Four kinds run out of people.** Head-to-head league, Team battle, Race to a target and Twist of the week start with replacements off, where Fantasy starts with
+  them on. By Episode 8 of Survivor 51 one of three people had nobody left to play in all four. (Best ball does too, but nothing's asked of you there.) **For the user:** should the four start with replacements on?
+- **"Tied 1st" with 0 points** where nothing has been decided: Season predictions, Boot order, Who does it most, The final vote, Seal your winner, The show's calls.
+  Over/under already says nothing. The redesign lane's (`board.tsx` lineOf).
+- **A game in stages says two things:** the card's words are the whole game's ("23 points, 8 behind Jordan"), its picture the stage's (9 and 9). It should say which.
+- **What a card never says:** which moment a One-moment draft scores; the number in Over/under, in a replay; who is on which side in Team battle; whose turn it was in
+  Rotating host; "880 over the season" on Prop bets, without "bet".
+- **Head to head with three people:** the odd one plays the middle score, and the last match doesn't say so.
+- **Fixed on the way:** a bingo card whose lines are worth points called the points lines ("+10 lines" for two), everywhere (`board.tsx`).

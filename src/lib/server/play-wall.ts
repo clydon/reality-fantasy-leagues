@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
-import { NO_PICTURE, NOT_YET } from "@/lib/game/play-notes";
+import { NO_PICTURE, whyNot } from "@/lib/game/play-notes";
 import * as Formats from "@/lib/game/formats/index.js";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
@@ -106,7 +106,7 @@ export async function readWall(user: SessionUser, seasonId: string): Promise<Pla
     of: k?.index.of ?? Gallery.BASES.length,
     games: Gallery.BASES.map((b) => {
       const g = by.get(b.id);
-      return { id: b.id, name: b.name, line: b.line ?? null, ok: g?.ok ?? null, why: !g ? null : g.ok ? (g.picture ? null : (NO_PICTURE[b.id] ?? null)) : (NOT_YET[b.id] ?? g.why), picture: g?.picture ?? null };
+      return { id: b.id, name: b.name, line: b.line ?? null, ok: g?.ok ?? null, why: !g ? null : g.ok ? (g.picture ? null : (NO_PICTURE[b.id] ?? null)) : whyNot(b.id, g.why), picture: g?.picture ?? null };
     }),
   };
 }
@@ -158,7 +158,7 @@ export async function playWall(user: SessionUser, seasonId: string): Promise<voi
     // Its own environment: none of the site's settings, and little memory (the server has 1 GB).
     const env = Object.fromEntries(["PATH", "Path", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "NODE_ENV"].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
     const script = path.join(/* turbopackIgnore: true */ process.cwd(), "tools", "gameplay-bench", "preview", "what-if-run.cjs");
-    const child = spawn(process.execPath, ["--max-old-space-size=320", script], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "ignore", "pipe"] });
+    const child = spawn(process.execPath, ["--max-old-space-size=200", script], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "ignore", "pipe"] });
     let said = "";
     child.stderr.setEncoding("utf8").on("data", (x: string) => (said = (said + x).slice(-2000)));
     child.stdin.on("error", () => {});

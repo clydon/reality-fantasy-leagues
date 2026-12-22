@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { BASES, SPORT } = require("../src/lib/game/start-gallery/index.js");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { NOT_YET, NO_PICTURE } = jiti("../src/lib/game/play-notes.ts");
+const { NOT_YET, NO_PICTURE, whyNot } = jiti("../src/lib/game/play-notes.ts");
 const W = require("../tools/gameplay-bench/preview/what-if.cjs");
 const { season } = require("./fixtures/preview-season/season.js");
 
@@ -39,6 +39,9 @@ test("what can't play, and what has no picture, are kinds the gallery has, each 
     assert.match(why, /\.$/, id);
   }
   for (const id of Object.keys(NOT_YET)) assert.ok(!NO_PICTURE[id], id);
+  // Never the runtime's own words; and a show nobody leaves says so, whatever else is missing.
+  assert.equal(whyNot("sheet", "Settlement modifier needs an adapter"), whyNot("callearly", "Question rider needs an explicit adapter"));
+  assert.equal(whyNot("callearly", "The show's results don't say who goes home or wins"), "The show's results don't say who goes home or wins.");
 });
 
 test("a replay: whoever loses somebody has the replacement in time, a finished game stops there, and nobody else plays a game that's yours alone", () => {

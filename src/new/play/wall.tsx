@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import type { PlayWall } from "@/lib/server/play-wall";
 import { useCouchForSeason, useHome, type HomeShow } from "../data";
 import { deskGet, deskSend, useDesk } from "../desk/data";
@@ -146,11 +147,11 @@ function Wall({ seasonId }: { seasonId: string }) {
         <p className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground" role="status">
           {playing ? (
             <>
-              <b className="font-semibold text-foreground">Playing: {done} of {wall.of}.</b> Each shows up as it&apos;s done, and you can leave.
+              <b className="font-semibold text-foreground">{done} of {wall.of} played.</b> You can leave; it carries on.
             </>
           ) : wall.state === "stopped" ? (
             <>
-              <b className="font-semibold text-foreground">It stopped at {done} of {wall.of}.</b> Play them again to get the rest.
+              <b className="font-semibold text-foreground">It stopped at {done} of {wall.of}.</b> Play them all again to get the rest.
             </>
           ) : wall.behind ? (
             <>
@@ -158,31 +159,32 @@ function Wall({ seasonId }: { seasonId: string }) {
             </>
           ) : (
             <>
-              Played {made}, through Episode {wall.through}. Tap a card to stop it, or to play it again.
+              Played {made}, through Episode {wall.through}.
             </>
           )}
         </p>
         {!playing && (
           <Btn action={play} data-wall-play className="h-11 flex-none px-3.5">
-            Play again
+            Play them all again
           </Btn>
         )}
       </div>
-      {/* Always in reach: the card's two forms, so one kind can be seen both ways where you are. */}
+      {/* Always in reach: the card's two forms, so one kind can be seen both ways where you are. What can't play has no card. */}
       <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-10 mt-2 border-b border-border bg-background">
-        <div role="group" aria-label="How the cards are drawn" className="flex items-center gap-2 px-4 pt-2">
+        <div role="group" aria-label="How the cards are drawn" className={`items-center gap-2 px-4 pt-2 ${playing ? "pb-2" : ""} ${only === "stuck" ? "hidden" : "flex"}`}>
           {(
             [
-              ["few", "With a few games"],
-              ["many", "With many games"],
+              ["few", "Full cards", "3 games or fewer"],
+              ["many", "Short cards", "4 games or more"],
             ] as const
-          ).map(([k, label]) => (
-            <Chip key={k} on={form === k} data-wall-form={k} onClick={() => turn(k)} className="h-11 flex-1 justify-center px-2">
+          ).map(([k, label, when]) => (
+            <Chip key={k} on={form === k} data-wall-form={k} onClick={() => turn(k)} className="h-12 flex-1 flex-col justify-center px-2 leading-tight">
               {label}
+              <span className="text-badge font-medium text-muted-foreground">{when}</span>
             </Chip>
           ))}
         </div>
-        <div role="group" aria-label="Which kinds" className="flex gap-1 overflow-x-auto px-2.5 [scrollbar-width:none]">
+        <div role="group" aria-label="Which kinds" className={`gap-1 overflow-x-auto px-2.5 [scrollbar-width:none] ${playing ? "hidden" : "flex"}`}>
           {filters.map(([k, label, n]) => (
             <button key={k} type="button" data-wall-filter={k} aria-pressed={only === k} onClick={() => setOnly(k)} className={`nd-press flex h-11 flex-none items-center gap-1.5 px-1.5 text-detail font-semibold ${only === k ? "" : "text-muted-foreground"}`}>
               <span className={only === k ? "underline decoration-2 underline-offset-[5px]" : ""}>{label}</span> <span className="type-num text-num-row">{n}</span>
@@ -234,8 +236,8 @@ function KindCard({ g, at, made, show, form }: { g: Kind; at: string; made: stri
   }, []);
   const { data: run, isError } = useDesk<Run>(near ? `${at}&kind=${g.id}&made=${encodeURIComponent(made)}` : null);
   return (
-    <section ref={ref} data-kind={g.id} data-picture-kind={g.picture ?? "none"} className="min-w-0">
-      <h2 className="type-section">{g.name}</h2>
+    <section ref={ref} data-kind={g.id} data-picture-kind={g.picture ?? "none"} className="relative min-w-0">
+      <h2 className="type-section pr-12">{g.name}</h2>
       <Line g={g} />
       {run && show.header && show.space ? (
         <Playing run={run} show={show} on={on} form={form} />
@@ -252,5 +254,13 @@ function KindCard({ g, at, made, show, form }: { g: Kind; at: string; made: stri
 function Playing({ run, show, on, form }: { run: Run; show: ShowData; on: boolean; form: Form }) {
   // As the tab has it: nothing held over the card (that's Play's).
   const r = useRun(run, on, false);
-  return <RunCard run={run} show={show} r={r} as={form} className="mt-2.5" />;
+  const Icon = r.done ? RotateCcw : r.held ? Play : Pause;
+  return (
+    <>
+      <button type="button" data-replay aria-label={r.done ? "Play it again" : r.held ? "Carry on" : "Stop here"} onClick={r.done ? r.again : r.hold} className="nd-press absolute -right-3 -top-3 grid size-11 place-items-center text-muted-foreground">
+        <Icon className="size-4" aria-hidden />
+      </button>
+      <RunCard run={run} show={show} r={r} as={form} className="mt-2.5" />
+    </>
+  );
 }

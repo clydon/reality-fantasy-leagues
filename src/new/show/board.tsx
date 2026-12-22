@@ -367,7 +367,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Season calls pay at the end: "0 points" a night said nothing.
   const overUnder = counted && !over && !!overUnderOf(g) && all.field.every((p) => p.value === 0);
   const later = overUnder || isSeasonWinner(glanceLead(all, g).fact);
-  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
+  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: sq == null ? null : sq / (played.linePoints ?? 1), money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
   const before = !counted && !draft;
   const opens = opensOn(g, { over, before, has: has && counted, draft });
   const ep = epName(show.words, n, "short");

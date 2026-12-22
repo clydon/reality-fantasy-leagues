@@ -183,7 +183,7 @@
     "survivor draft"
    ],
    "plain": "Pick 3, then cheer for them to last",
-   "line": "Pick three once. They score by lasting.",
+   "line": "Pick three. The longer they last, the more you score.",
    "about": "Take turns picking three castaways, then just watch. Each scores a point for everyone who goes home before them, so the last one standing carries you.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -201,7 +201,7 @@
     "no lineups"
    ],
    "plain": "Pick 5; your best 3 count for you",
-   "line": "Pick five once. Your best three count.",
+   "line": "Pick five once. Your best three count each week.",
    "about": "A fantasy league with nothing to do each week. Everyone picks five, and every episode your three best scorers count by themselves.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -226,7 +226,7 @@
     "bidding draft"
    ],
    "plain": "Bid for your team, $100 to spend",
-   "line": "Bid in secret for a team, $100 each. Most points wins.",
+   "line": "You get $100 to bid for people. Most points wins.",
    "about": "Everyone has $100 to bid, in private, on the castaways they want; the highest bid gets each one. Then choose three to play each episode.",
    "effort": "Bid once, then just watch",
    "len": "Season",
@@ -287,7 +287,7 @@
     "buy low, sell high"
    ],
    "plain": "Buy and sell castaways like shares",
-   "line": "Buy people. Sell before they go home.",
+   "line": "Buy people, sell before they go home. Most money wins.",
    "about": "Castaways trade like shares, their prices following how they play. Buy and sell after each episode; your cash plus your team's worth is your score.",
    "effort": "Buy and sell each week",
    "len": "Season",
@@ -422,7 +422,7 @@
     "one from each group"
    ],
    "plain": "One from each tribe, then watch",
-   "line": "Pick one from each side. They score by lasting.",
+   "line": "Pick one from each side. Longest lasting wins.",
    "about": "Take turns picking three castaways, spread across the tribes (Toka and Savu), then just watch. The longer they last, the more they score.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -676,7 +676,7 @@
     "predict"
    ],
    "plain": "Rank who's going home, surest first",
-   "line": "Rank who's going home. Higher up scores more.",
+   "line": "Rank who'll go home. Higher on your list pays more.",
    "about": "Before each episode, rank everyone by how likely they are to go home, surest first. The higher you ranked whoever goes, the more you score.",
    "effort": "A ranking an episode",
    "len": "Season",
@@ -915,7 +915,7 @@
     "episode picks"
    ],
    "plain": "2 guesses each episode",
-   "line": "Make two guesses a week. Your couch says who's right.",
+   "line": "Make two guesses a week. You all say who was right.",
    "about": "Before each episode, make two guesses about what happens in it. The couch settles them as you watch; the most right wins.",
    "effort": "2 guesses an episode",
    "len": "Season",
@@ -950,7 +950,7 @@
     "totals"
    ],
    "plain": "Over or under a number?",
-   "line": "Will a number end up over or under? The season decides.",
+   "line": "Guess if a total ends over or under a number.",
    "about": "Will a number end up over or under a line? Idols played this season: over or under 6.5.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -990,7 +990,7 @@
     "who lasts longer"
    ],
    "plain": "Pairs: who lasts longer?",
-   "line": "Ten pairs: say who lasts longer. A point for each.",
+   "line": "Ten pairs: say who lasts longer. Most right wins.",
    "about": "Ten pairs of castaways, the same for everyone: guess who lasts longer in each. A point for each one you get.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -1209,7 +1209,7 @@
     "wagers"
    ],
    "plain": "Bet points on your guesses",
-   "line": "Bet points on the episode. Never money.",
+   "line": "Bet points, never money. The biggest bank wins.",
    "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
@@ -1499,7 +1499,7 @@
     "double up"
    ],
    "plain": "Bet your points: double or nothing",
-   "line": "Guess who goes home. Bet your points, double or nothing.",
+   "line": "Guess who goes home. Double your points or lose them.",
    "about": "Guess who goes home and bet any of your points on it. Right, you win as many again; wrong, you lose them.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1603,7 +1603,7 @@
     "tribes"
    ],
    "plain": "The couch in two teams",
-   "line": "The couch in two teams. The better average wins.",
+   "line": "Split into two teams. The better average wins.",
    "about": "The couch splits into two teams at random. Everyone plays their own fantasy team, and a team's score is its players' average.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -1833,7 +1833,7 @@
     "secret roles"
    ],
    "plain": "2 of you are secret traitors",
-   "line": "Pick three. Two of you are secretly against the rest.",
+   "line": "Pick three. Two of you secretly want the others' out.",
    "about": "Take turns picking three castaways, but two of you are secretly Traitors, scoring when the others' castaways go home. Nobody knows who until the end.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -1859,7 +1859,7 @@
     "game master"
    ],
    "plain": "Take turns setting the questions",
-   "line": "Take turns setting three questions. Everyone guesses.",
+   "line": "Take turns setting three questions. Most right wins.",
    "about": "Each episode a different one of you picks three moments for everyone to guess on, and plays too.",
    "effort": "3 guesses an episode",
    "len": "Season",
@@ -1957,7 +1957,7 @@
     "bounty hunter"
    ],
    "plain": "Vote theirs out, steal their points",
-   "line": "Pick three. When yours vote theirs out, steal points.",
+   "line": "Pick three. If yours vote a friend's out, steal points.",
    "about": "Take turns picking three castaways. When one of yours votes out someone else's, you take 2 points from them.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -1981,7 +1981,7 @@
     "chaos"
    ],
    "plain": "The top scorer picks a twist",
-   "line": "Play your team. Each week's best picks the next twist.",
+   "line": "Play a team. The week's best doubles or halves the next.",
    "about": "A fantasy league where each episode's top scorer picks the next one's twist: double points, or half.",
    "effort": "Choose who plays each episode",
    "len": "Season",

@@ -4,7 +4,7 @@
 //
 //   BASE=http://localhost:3033 node scripts/dev-test/play-lab-shots.js --views=first,traitors-guillotine,survivor-market,nba-s-cats
 //        [--film] [--mid] [--who=alex] [--short] [--out=.ui-atlas/play/shots]
-//        [--season=survivor] [--kinds=fantasy,pot|all] [--low] (with --views=wall: each kind on its own, at its season's end)
+// The wall is /desk/wall now: check-wall.js --shots.
 //   python scripts/dev-test/hub-round-film.py .ui-atlas/play/shots/film [--width=390] [--fps=24]     the films into .webp files
 //
 // --film: a folder of frames per view (film/<view>), from the season's start to a little after its end; --mid: a still at each beat of
@@ -30,8 +30,8 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
     Object.assign(D, { now: () => Real.now() + off, parse: Real.parse, UTC: Real.UTC });
     window.Date = D;
   }, Date.parse(CLOCK.at) + 5000 - Date.now());
-  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : v === "wall" ? `?wall=${arg("season", "survivor")}${args.includes("--low") ? "&low=1" : ""}` : `?w=${v}`}${q}`;
-  const at = "[data-what-if], [data-play-first], [data-wall]";
+  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : `?w=${v}`}${q}`;
+  const at = "[data-what-if], [data-play-first]";
   const ready = async () => {
     await page.waitForFunction(() => document.documentElement.dataset.labReady === "yes", null, { timeout: 240_000 });
     await page.locator(at).first().waitFor({ timeout: 180_000 });
@@ -53,17 +53,6 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
       await page.waitForTimeout(1200);
       await page.screenshot({ path: path.join(OUT, `${v}.png`) });
       await page.screenshot({ path: path.join(OUT, `${v}-whole.png`), fullPage: true });
-      if (v === "wall" && arg("kinds", "")) {
-        const want = arg("kinds", "").split(",");
-        for (const s of await page.locator("[data-kind]").all()) {
-          const id = await s.getAttribute("data-kind");
-          if (want[0] !== "all" && !want.includes(id)) continue;
-          await s.scrollIntoViewIfNeeded();
-          await page.evaluate((k) => Promise.all([...document.querySelectorAll(`[data-kind="${k}"] img`)].filter((i) => !i.complete).map((i) => new Promise((r) => ((i.onload = i.onerror = r), setTimeout(r, 6000))))), id);
-          await page.waitForTimeout(350);
-          await s.screenshot({ path: path.join(OUT, `${arg("season", "survivor")}-${id}.png`) });
-        }
-      }
       if (args.includes("--short")) {
         await page.setViewportSize({ width: 390, height: 667 });
         await page.waitForTimeout(300);
@@ -91,7 +80,7 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
         await page.goto(url(v), { waitUntil: "commit" });
         await page.waitForFunction((s) => document.querySelector(s), at, { polling: "raf", timeout: 180_000 });
         const began = Date.now() / 1000 + 0.15;
-        // Games: down to the first what-if, let it play, then the next one swiped in. The wall: down it.
+        // Games: down to the first what-if, let it play, then the next one swiped in.
         const glide = (sel, prop, to, ms) =>
           page.evaluate(
             ([sel, prop, to, ms]) =>
@@ -119,9 +108,6 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
           await page.waitForTimeout(5600);
           await glide(null, "scrollTop", 1900, 2600);
           await page.waitForTimeout(900);
-        } else if (v === "wall") {
-          await page.waitForTimeout(700);
-          await glide(null, "scrollTop", 6200, 9000);
         } else await page.waitForTimeout(Number(arg("secs", 9)) * 1000);
         await cdp.send("Page.stopScreencast");
         const got = frames;
