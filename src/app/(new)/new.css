@@ -886,6 +886,30 @@ html[data-nav="right"] .nd-dock {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* The same on whatever was tapped while a kept page is still being brought up to date (kept-reads.tsx heard): its own edges clip it. */
+[data-heard] {
+  overflow: hidden;
+}
+[data-heard]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, currentColor 30%, transparent), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  animation: nd-heard 1.2s linear infinite;
+}
+@keyframes nd-heard {
+  from { background-position: -150% 0; }
+  to { background-position: 250% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-heard]::after {
+    background: color-mix(in oklab, currentColor 12%, transparent);
+    animation: none;
+  }
+}
 .nd-busy-band::after {
   content: "";
   position: absolute;
