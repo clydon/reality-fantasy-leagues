@@ -309,7 +309,7 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     let g: StoredFinal = whole;
     if (part && !whole.kind) {
       // Its part's lines and score; without its plays it can't be scored as a part (still being played for the server).
-      const pg = partGame(whole, part);
+      const pg = partGame(whole, partIn(part, idOf));
       if (!pg) {
         out.live.delete(n);
         setGame(n, event, { status: "in", sides: known, lines: {}, teams: {} });
@@ -359,6 +359,15 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     out.playoffs = { ...playoffsFacts(games), listing: { name: null, startsAt: playoffsStart(games), sides: [...teamNames].map(([id, name]) => ({ id, name })) } };
   }
   return out;
+}
+
+/** A part whose call names players, in the league's own ids for them (its plays are renamed so). */
+function partIn(part: PlayWindow, idOf: (athlete: string) => string): PlayWindow {
+  const a = part.asks;
+  const own = (id: string) => idOf(id.replace(/^[a-z]+:/, ""));
+  if (a?.kind === "total" && a.of) return { ...part, asks: { ...a, of: own(a.of) } };
+  if (a?.kind === "more") return { ...part, asks: { ...a, of: a.of.map((x) => ({ ...x, id: own(x.id) })) } };
+  return part;
 }
 
 /**

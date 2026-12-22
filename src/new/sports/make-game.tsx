@@ -18,7 +18,6 @@ import * as MG from "@/lib/sports/make-game";
 import { useMakeModel, type Art, type Draft } from "./make-model";
 import { BestCall } from "./best-call";
 import type { Side } from "./live-strip";
-import { usePromptsFor } from "./call-prompt";
 
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 import { Glyph } from "./make-glyphs";
@@ -66,8 +65,8 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   const M = useMakeModel(league, event, d);
   const { game, sides, ordered, couch, behind, m, at, choices, def, callOf, players, midGame, pick, missing, moved, chosen, ofP, autoLine, lineNow, askOf, busy, playerOf } = M;
   void def;
-  // The best call right now, over the squares (best-call.tsx): a site admin's own screen only so far, as the calls that come up are.
-  const best = usePromptsFor(league);
+  // The best call right now, over the squares (best-call.tsx): football's so far, as the calls that come up are.
+  const best = league.startsWith("football/");
 
   // A square's picture, drawn from its data.
   const artOf = (a: Art): React.ReactNode =>

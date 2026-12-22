@@ -147,7 +147,7 @@ export function partGame(g: StoredGame, part: PlayWindow): { game: StoredGame; d
   const score = windowScore(g.plays, part, g.sides.map((x) => x.id));
   const decided = windowDone(g.plays, part, g.final);
   // A call's part (a drive, the next score, a side reaching a number): what happened in it, once it's decided.
-  const isCall = part.to.kind === "unit" || part.to.kind === "score" || part.to.kind === "reach";
+  const isCall = !!part.asks || part.to.kind === "unit" || part.to.kind === "score" || part.to.kind === "reach";
   const call = { callAt: decided ? windowDecidedAt(g.plays, part, g.final) : null, ...(isCall ? { call: decided ? windowCall(g.plays, part, g.final, { kicks: "FGA", punts: "PUNT" }) : null } : {}) };
   const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays, ...call };
   return { game, decided, opensAt: windowOpenedAt(g.plays, part) };

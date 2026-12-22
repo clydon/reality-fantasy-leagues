@@ -36,7 +36,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   if (going)
     return (
       <div data-watch-stats="pre" className="pt-3">
-        <StatsPanel league={league} moment="pre" held={null} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} yours={yours} fold={fold} />
+        <StatsPanel league={league} moment="pre" held={null} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} yours={yours} behind={started} fold={fold} />
       </div>
     );
   if (useBox) {
@@ -64,7 +64,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   const pace: [number, number] | null = projection?.score && played !== null ? [onPace(projection.score[0], st.score[a.id] ?? 0, played), onPace(projection.score[1], st.score[h.id] ?? 0, played)] : null;
   return (
     <div data-watch-stats="behind" className="pt-3">
-      <StatsPanel league={league} moment="live" held={null} sides={teamsOf(sides, lines, st.score)} chance={null} projected={projection?.score ?? null} pace={pace} rows={rows} season={season} rosters={rosters} yours={yours} partial fold={fold} />
+      <StatsPanel league={league} moment="live" held={null} sides={teamsOf(sides, lines, st.score)} chance={null} projected={projection?.score ?? null} pace={pace} rows={rows} season={season} rosters={rosters} yours={yours} partial behind fold={fold} />
     </div>
   );
 }

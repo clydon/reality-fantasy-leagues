@@ -311,7 +311,12 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           abbr={s.team.abbreviation}
           color={s.team.color}
           sub={sub}
-          action={<FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />}
+          action={
+            // On the team's own dark field in both themes.
+            <span className="dark flex-none text-foreground">
+              <FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />
+            </span>
+          }
         />
         <div className="mt-1.5 flex min-h-8 items-center gap-2" data-team-follow data-my-team={isMine || undefined}>
           {/* Who follows them is the couch's read: until it's in, a wordless plate (never "Nobody follows them" as a guess). */}

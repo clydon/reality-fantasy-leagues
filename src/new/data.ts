@@ -2663,13 +2663,17 @@ export function useTeamSchedule(league: string | null, team: string | null, agai
 }
 
 /** A game's matchup for a pick (GET /api/sports/matchup: the line and total, each side's record, last five, points a game, who's
- *  hurt, their meetings this season), read when it's opened (docs/design-round/week-pickem-journey.md). */
+ *  hurt, their meetings this season), read when it's opened (docs/design-round/week-pickem-journey.md). ESPN slow to say who plays (`lineups`
+ *  "late"), it's asked again a moment later, twice at most: the server has it by then. While who starts is due (from an hour before the start till it's
+ *  out), every two minutes, so a page left open through the start says who did. */
 export function useMatchup(league: string | null, event: string, away: string, home: string, enabled: boolean) {
   return useQuery({
     queryKey: ["new-design", "matchup", league, event],
     queryFn: () => get<PickMatchup>(`/api/sports/matchup?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event)}&away=${encodeURIComponent(away)}&home=${encodeURIComponent(home)}`),
     enabled: enabled && !!league,
     staleTime: 10 * 60_000,
+    refetchInterval: (q) => (q.state.data?.lineups === "late" && q.state.dataUpdateCount < 3 ? 4_000 : q.state.data?.lineups === "due" ? 2 * 60_000 : false),
+    refetchIntervalInBackground: false,
     retry: 1,
   });
 }
@@ -3020,6 +3024,8 @@ export const sportsApi = {
 export type { MakeOptions, MakePlayer, MakeAgain, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeOptions, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeAsk } from "@/lib/sports/make-game";
+import type { MidCall } from "@/lib/server/sports/midgame";
+export type { MidCall } from "@/lib/server/sports/midgame";
 
 /** Make a game's options (docs/PLAN-make-a-game.md step 4): the two teams' players with their averages, and the couch's Again. */
 export function useMakeOptions(league: string | null, teams: string[], couchId: string | null) {
@@ -3405,6 +3411,36 @@ export function useWatching(couchId: string | null, league: string) {
     staleTime: 30_000,
     refetchInterval: 120_000,
   });
+}
+
+/** The calls the app asks while the couch watches a game (server/sports/midgame.ts), as you may see them at your moment (`at()`: ms, null
+ *  live, read as it asks). `every`: asked again that often (ms), or not. */
+export function useMidCalls(couchId: string | null, league: string, event: string, o: { at?: () => number | null; every?: number | false; on?: boolean } = {}) {
+  const { at } = o;
+  return useQuery({
+    queryKey: midKey(couchId, league, event),
+    queryFn: () => {
+      const m = at?.() ?? null;
+      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}`);
+    },
+    enabled: !!couchId && league.startsWith("football/") && o.on !== false,
+    staleTime: 10_000,
+    refetchInterval: o.every ?? false,
+  });
+}
+const midKey = (couchId: string | null, league: string, event: string) => ["new-design", "midgame", couchId, league, event];
+/** Answer one; its call as it stands goes in the read at once. */
+export function useAnswerMidgame(couchId: string | null, league: string, event: string) {
+  const client = useQueryClient();
+  return useCallback(
+    async (body: { play: string; at: number; make: MakeAsk; answer: string; moment?: number; alone?: boolean }) => {
+      // keepalive: a tap just before the watch along's left still counts, and one never waits on a kept page (kept-reads.tsx): a break's short.
+      const { call } = await sendJson<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, "POST", { league, event, ...body }, { keepalive: true });
+      client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
+      return call;
+    },
+    [client, couchId, league, event]
+  );
 }
 
 export function useSetWatching(couchId: string | null, league: string) {

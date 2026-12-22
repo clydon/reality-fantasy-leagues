@@ -96,15 +96,28 @@ scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left
   2026-12-22). A week's sheet is still read whole for Home while a game on its season is being played, in about half the trips.
 - **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
 
-**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
-slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
-https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
-PROMPT_GAP_MS).
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The picked look is
+built on midgame-v1 for everyone on a couch: the graphic that slides out from under the field to ask, the Calls row to watch it, about 12 a
+game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the numbers). Left:
 - **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
   dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
 - **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
-  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
-  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts), and are
+  kept with each call as it was asked. [M]
+- **An invitation to make a call** ("Ask Casey and Sam?"), drawn in the round and not built. [S]
+- **A player who leaves the game** should call his number off. [S]
+- **Noticed, left alone:** answering a call a *person* made still joins their game, which tells its players "X joined" by push and bell
+  (couch-joins.ts notifyMemberJoined), 12-21; the app's own calls no longer do. And scripts/dev-test/check-strip-calls.js opens the live
+  view by a door that's gone (`[data-game-live] button`), so it stops at its first step, as it did before this. [S]
+
+**652. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
+- **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to
+  answer sees the others' only at the result; computer players still answer for up to two minutes after a friend joins (useWatching's 120 s).
+- **`midgame_calls` and `midgame_call_answers` aren't in the backup** (scripts/backup-common.js): a night's calls would be lost with the database.
+- **A write that waits on a refetch after it** (league-page.tsx setStarters: the save, then every read again) shows nothing meanwhile: its
+  button should be a `Btn action`. [S]
+- **Home kept across an airing** says "by Wed 8 PM" until its read lands: HOME_READS have no `until`, as the shows' pages do. [S]
+- **check-contrast.js can't see a ground drawn as a sibling** (a team's colour), so light mode's list is mostly that.
 
 **651. Release 2's check: what it noticed and left** (release 2's check, 2026-12-22; docs/RELEASE-2.md). None holds the release:
 - **Say why an own-pace game or Bingo isn't over, and let whoever runs it end it.** One person who stops watching keeps the end from

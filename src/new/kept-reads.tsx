@@ -4,6 +4,7 @@ import { Component, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { dehydrate, hydrate, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { HOME_READS, MAX_READ, PAGE_READS, pageRead, trueUntil, usable, type KeptRead } from "@/lib/kept-pages";
+import { SIGNED_OUT } from "@/lib/auth-client";
 import { airedAt } from "./clock";
 import type { GameView, Home } from "./data";
 import { forgetReads, keepRead, keptOf } from "./kept-store";
@@ -62,13 +63,22 @@ let client: QueryClient | null = null;
 let hiddenNow: number | null = null;
 const updating = () => !!client && waitingFor(client).length > 0;
 
-/** Once what's on screen is the server's (or it has said no, or 8 s have gone: the write then goes as it always has). */
-function answered(): Promise<void> {
-  return new Promise((resolve) => {
+/** Once what's on screen is the server's and drawn (or it has said no, or 8 s have gone: the write then goes as it always has), or the
+ *  app is put away: a tap just before it's closed still counts. */
+async function answered(): Promise<void> {
+  const away = () => document.visibilityState === "hidden";
+  await new Promise<void>((resolve) => {
     const from = Date.now();
-    const look = () => (!updating() || Date.now() - from > 8000 ? resolve() : setTimeout(look, 40));
+    const look = () => {
+      if (updating() && !away() && Date.now() - from <= 8000) return void setTimeout(look, 40);
+      document.removeEventListener("visibilitychange", look);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", look);
     look();
   });
+  // Two frames, so the answer is drawn; a page put away draws none.
+  if (!away()) await new Promise<void>((resolve) => (requestAnimationFrame(() => requestAnimationFrame(() => resolve())), setTimeout(resolve, 250)));
 }
 
 /** The last thing tapped while the page was still what was kept, and whether the server's answer took it away. */
@@ -85,15 +95,31 @@ if (typeof window !== "undefined" && !(window as { __gysKept?: boolean }).__gysK
     if (method === "GET" || method === "HEAD" || !updating()) return base(input, init);
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/auth/")) return base(input, init);
+    // One that has to outlive the page (where you've got to, leaving a watch along) goes at once: it says what you've seen, whatever's changed.
+    if (init?.keepalive) return base(input, init);
     const by = tapped && Date.now() - tapped.at < 1000 ? tapped : null;
-    // What was tapped breathes while it waits, whatever its own busy look (a one-tap pick has none: it's the server's word it waits for).
-    by?.el.classList.add("nd-kept-wait");
-    await answered();
-    by?.el.classList.remove("nd-kept-wait");
-    // Two frames, so the answer is drawn.
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    if (by?.gone) throw new Error(CHANGED);
-    return base(input, init);
+    const done = by ? heard(by.el) : () => {};
+    try {
+      await answered();
+      if (by?.gone) throw new Error(CHANGED);
+      return await base(input, init);
+    } finally {
+      done();
+    }
+  };
+}
+
+/** What was tapped says it was heard while its change waits: the band of light a waited write's button wears (new.css nd-busy-band),
+ *  unless it's wearing its own. Many of the page's quieter buttons have none: with the server slow they'd look dead for seconds. */
+function heard(el: Element): () => void {
+  const t = setTimeout(() => {
+    if (!(el instanceof HTMLElement) || el.closest("[data-busy]")) return;
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    el.dataset.heard = "";
+  }, 150);
+  return () => {
+    clearTimeout(t);
+    if (el instanceof HTMLElement) delete el.dataset.heard;
   };
 }
 
@@ -219,8 +245,12 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
   useEffect(() => {
     if (!who || hidden == null) return;
     let homeTimer: ReturnType<typeof setTimeout> | null = null;
+    let out = false;
+    const signedOut = () => ((out = true), due.clear());
+    window.addEventListener(SIGNED_OUT, signedOut);
     const saveHome = () => {
       homeTimer = null;
+      if (out) return;
       try {
         const raw = JSON.stringify({ v: VERSION, who, at: Date.now(), hidden: hiddenNow, shapes: HOME_READS, state: dehydrate(qc, { shouldDehydrateQuery: isHome }) });
         if (raw.length <= MAX_CHARS) localStorage.setItem(STORE, raw);
@@ -235,6 +265,7 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
     const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 50));
     const saveNext = () => {
       pageTimer = null;
+      if (out) return due.clear();
       const [hash, q] = due.entries().next().value ?? [];
       if (!hash || !q) return;
       due.delete(hash);
@@ -332,6 +363,7 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
     document.addEventListener("click", onTap, true);
     return () => {
       off();
+      window.removeEventListener(SIGNED_OUT, signedOut);
       document.removeEventListener("visibilitychange", away);
       document.removeEventListener("click", onTap, true);
       if (homeTimer) clearTimeout(homeTimer);

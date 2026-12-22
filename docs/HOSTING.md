@@ -690,7 +690,17 @@ line (`sports_events.odds`); read only when someone opens a game's matchup, so E
 football game it reads the game's summary too (2026-12-21: who each "Most passing yards?" is between, `src/lib/sports/ask-people.ts`), the
 live proxy's kept copy where it's under five minutes old, so an ask of ESPN a game per five minutes at most, whoever looks (an answer that
 starts a question asks for the newest, as before); with nobody projected and a season's leader ruled out, the league's leaders (cached
-three hours). An edge would keep that answer a minute. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
+three hours). An edge would keep that answer a minute. **Who plays in it** (2026-12-22: each team's Players sheet, who starts, the bench,
+who's out; `src/lib/sports/players-sheet.ts`) comes with the same read, from two new kinds of ask, football's only, each kept in
+`sports_cache` and shared by every viewer: a team's **depth chart** (site.api's, else site.web.api's, `/teams/{id}/depthcharts`: ~220 KB
+raw, ~5 KB kept 6 hours, whichever of its games is opened) and a team's **own list for the game** (the core's
+`/events/{id}/competitions/{id}/competitors/{team}/roster`: ~28 KB raw, ~11 KB kept), asked only from an hour before kickoff: every 2
+minutes at most until it says who started (a 404 until ESPN has it), then once a day, and once more when the game's final. So a game
+costs ESPN two depth charts per six hours, and from an hour before it two lists per two minutes, however many look, and only while someone
+does. Basketball's and baseball's starters are in the game's summary, which every team sport's matchup now reads as football's did (the
+live proxy's kept copy under five minutes old: the game's page asks for it anyway, so a new ask only from the week's picks). None of it
+holds the answer up: half a second past the rest and it goes without, and that phone asks again 4 seconds later, twice at most, when it's
+kept. The answer is ~10% bigger (an NFL game's 6.6 KB gzipped). **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
 one already made free) makes a matchup as before (a game, a series, their meetings: up to 30 games), or a team's whole regular season
 (up to 200: an MLB team's 162, ~162 rows each in `season_episodes`, `season_events` and `sports_events`, ~120 KB, and its cast from
 every opponent's roster, ~30 roster calls cached a day, ~780 people ~200 KB on `season_cast`); a game already played is never asked
@@ -1171,6 +1181,15 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 7:22 AM ET, released on the user's word (56aeb640, gys-56aeb640-x64, migrations 0491 and 0493): release 2.1, the calls during a game, a show that opens at once, and a team's players in order** ([RELEASE-2.1.md](RELEASE-2.1.md)). Live 46 s after the upload began; 17 cards made again in 9.3 s; no errors in the log.
+  - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
+  - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.
+  - A phone keeps a show's pages (about 350 KB a season, six shows): nothing new is asked of the server, and a row is added to `user_hidden_again` each time something is hidden from someone again.
+- **2026-12-22, release 2.1 (not released yet): the calls the app asks during a football game.** `/api/sports/midgame`: 4.6 asks a minute from
+  each phone on a live NFL game's watch along (every 25 s, every 5 while one's asking), 5 or 6 queries, about 120 ms live, 41 of it CPU; a
+  game's plays are read for it once in half a minute an instance (about 410 ms), never on every ask. Five phones through 3.5 hours: about 5
+  minutes of the server's CPU. `scripts/dev-test/midgame-cost.js` measures it. A matchup's page asks again every 2 minutes from an hour before a
+  start until it's known who started, and the game's summary is read at most a minute old then (five otherwise).
 - **2026-12-22 3:08 AM ET, released on the user's word (647f28c1, gys-647f28c1-x64, migration 0489): release 2, Tonight as the show's night, a card a game, fourteen games to start** ([RELEASE-2.md](RELEASE-2.md)). Built in 5 minutes, live 46 s after the upload began; 0489 adds one nullable column. The warm-up made the couch's 17 cards again in 11.9 s, before anyone looked. No errors in the log.
   - No new service, polling or scheduled job. Trivia is read on every Tonight (12 queries, a third of a second on a PC); Tonight reads the chat once, not every 5 seconds, so it asks less than before.
   - **What the live server costs, measured that night** (what "What's next: speed" in RELEASE-2.md didn't know): the same work takes it 3.2 times as long as the user's PC (600 ms against 190). A trip to Neon is about 16 ms on an open connection, of which 14.8 is the distance (the server is in Virginia, Neon in Ohio; Neon's Virginia address answers in 2.8). The 28 ms written below on 2026-12-21 had connections being opened again in it: pg-pool closes one after 10 quiet seconds, and over three days a read's sign-in step took 32 ms (middle) within 10 s of the last request, 144 ms after a longer pause and 227 ms with several reads at once. So a read costs about (trips in a row x 16 ms) + (CPU on a PC x 3.2). The speed lane (branch `speed`) works from that.

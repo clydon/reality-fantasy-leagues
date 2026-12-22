@@ -15,7 +15,7 @@ import type { Side } from "./live-strip";
 // best prediction call to ask ... maybe in the best suggested call you can reroll or swipe to go to another call"). The plate the
 // popup has, one tap to call it; Another, or a swipe, deals the next best (call-prompt.ts bestCalls: up to six, never one already
 // asked here), its dots saying how many. The deal holds while the drive does, so a question never changes under a finger; closed and
-// opened again on the same drive, it's where you left it. Nothing good to ask: no card. A site admin's only so far (usePromptsFor).
+// opened again on the same drive, it's where you left it. Nothing good to ask: no card.
 
 /** Where each game's deal was left: the drive, and the question. */
 const left = new Map<string, { drive: string; key: string }>();
@@ -50,7 +50,7 @@ export function BestCall({ league, event, game, sides, moment, now, couchId, onM
   const pager = useRef<PagerHandle>(null);
   const [answer, setAnswer] = useState<string | null>(null);
 
-  if (loading) return <div aria-busy aria-label="Finding the best call" className="mb-3 h-[184px] flex-none animate-pulse rounded-[12px] bg-secondary motion-reduce:animate-none" />;
+  if (loading) return <div aria-busy aria-label="Finding the best call" className="mb-3 h-[218px] flex-none animate-pulse rounded-[12px] bg-secondary motion-reduce:animate-none" />;
   if (!list.length) return null;
   const pick = async (q: CallPrompt, value: string) => {
     setAnswer(value);
@@ -64,7 +64,7 @@ export function BestCall({ league, event, game, sides, moment, now, couchId, onM
         count={list.length}
         index={index}
         onIndex={show}
-        page={(i) => <CallAsk held league={league} prompt={list[i]} sides={sides} couchId={couchId} answer={i === index ? answer : null} onAnswer={(v) => pick(list[i], v)} />}
+        page={(i) => <CallAsk league={league} prompt={list[i]} plays={plays} people={game.people} sides={sides} answer={i === index ? answer : null} onAnswer={(v) => pick(list[i], v)} />}
         label={list.length > 1 ? "Calls for right now: swipe for another, or use the arrow keys" : "A call for right now"}
         attrs={{ "data-best-pager": true }}
       />

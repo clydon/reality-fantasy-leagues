@@ -631,7 +631,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   // The bug runs down into the band: one dark surface that opens the game (PFD: a tap at the seam never picks).
   const Bug = canPick ? "button" : "span";
   const bug = (
-    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
+    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`dark absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center text-foreground [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
       {g.called ? (
         <b className="text-badge font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
@@ -677,7 +677,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   const awayP = pickers.get(awayQ.id) ?? [];
   const homeP = pickers.get(homeQ.id) ?? [];
   const band = (
-    <span className="grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
+    <span className="dark grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
       {awayP.length || homeP.length ? face(awayP, "away") : <span className="text-muted-foreground">No picks yet</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">

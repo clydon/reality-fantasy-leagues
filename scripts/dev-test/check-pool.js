@@ -5,7 +5,7 @@
 //
 //   node scripts/dev-test/db-far.js --ms=16
 //   (a build started with AUTH_DATABASE_URL=...@localhost:5433/<db>)
-//   node scripts/dev-test/check-pool.js --port=<port> --db=<db> --user=<id> --paths=/api/me/home,/api/me/on-now [--quiet=60]
+//   node scripts/dev-test/check-pool.js --port=<port> --db=<db> --user=<id> --paths=/api/me/home,/api/me/on-now [--quiet=60] [--far=5434]
 //
 // Prints the connections opened and the reads' times for each visit. Exit 1 when a read fails. Local databases only; its session goes when
 // it ends.
@@ -20,7 +20,7 @@ const DB = arg("db", "");
 url.pathname = `/${DB}`;
 const PATHS = arg("paths", "/api/me/home").split(",");
 const QUIET = Number(arg("quiet", "60"));
-const opened = async () => (await (await fetch("http://127.0.0.1:5434/")).json()).opened[DB] || 0;
+const opened = async () => (await (await fetch(`http://127.0.0.1:${arg("far", "5434")}/`)).json()).opened[DB] || 0;
 const rest = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
 (async () => {

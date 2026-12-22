@@ -15,6 +15,9 @@ import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./type
 //   a day's games        3 minutes while one is being played; 30 days once the day is two days gone and every game on it is over;
 //                        an hour otherwise (today's, a future day's: games get added and moved)
 //   a roster             a day
+//   a depth chart        6 hours (~5 KB a football team's: a game's Players sheet)
+//   a game's own list    a day once it says who started (~10 KB a football team's; read anew once the game's final); 2 minutes before, asked for from an
+//                        hour before the start
 //   a team's schedule    3 minutes while one of its games is being played; an hour when one starts within the day; else 12
 //                        hours (times move, games get added)
 //   a game's box score   for good once it's final; 3 minutes while it's being played; an hour before it starts
@@ -124,6 +127,13 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     teams: (league) => cached(key("teams", league), () => p.teams(league), () => 7 * DAY, at()),
     standings: (league) => cached(key("standings", league), () => p.standings(league), (s) => (s && s.groups.reduce((n, g) => n + g.entries.length, 0) <= 100 ? 15 * MIN : HOUR), at()),
     roster: (league, team) => cached(key("roster", league, team), () => p.roster(league, team), () => DAY, at()),
+    ...(p.depthChart ? { depthChart: (league: string, team: string) => cached(key("depth", league, team), async () => (await p.depthChart!(league, team)) ?? null, () => 6 * HOUR, at()) } : {}),
+    ...(p.gameList
+      ? {
+          gameList: (league: string, event: string, team: string, go?: { over?: boolean }) =>
+            cached(key("list", league, event, team, ...(go?.over ? ["final"] : [])), async () => (await p.gameList!(league, event, team, go)) ?? null, (l) => (l?.some((x) => x.started) ? DAY : 2 * MIN), at()),
+        }
+      : {}),
     boxScore: (league, event) =>
       cached(key("box", league, event), () => p.boxScore(league, event), (b) => (b?.final ? null : b?.state === "in" ? 3 * MIN : b?.state === "post" ? DAY : HOUR), at()),
     // L3 parts 1 and 3: a game's or an event's counts, asked once it's final and saved with it (finals.ts), so the cache keeps
