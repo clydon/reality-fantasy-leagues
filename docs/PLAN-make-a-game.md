@@ -135,6 +135,27 @@ WALKTHROUGH.md round 19 has the walk; BACKLOG 346-349 what's left.
 - Checks: scripts/dev-test/check-make-on-now.js (every kind of made game mid-game, on production's three seasons and on a one-game one;
   sport-live-fixture.js now gives its seasons production's statuses, its teams rosters, and `seasons: ["matchup", "slate"]`).
 
+## Calls that come up by themselves: v1 (2026-12-21, branch midgame-v1; the site admin's screen only)
+
+The user: "Automatically add the occasional midgame call while you're watching ... a little popup toast or something that eventually
+dismisses if you ignore it." The full design round is the sports lane's; this is the small first version.
+- **What and when:** `src/lib/sports/call-prompt.ts` (pure, NFL and college football). At a break (a score, a punt gone to a TV timeout, a
+  turnover, a quarter's end, the half), 5 minutes of game clock apart, 10 real minutes after a call a person made; about 7 or 8 a game.
+  Always about what starts now: the next drive, a player's yards or both teams' points to the half or the end, the next quarter at a
+  quarter's break, who wins the 2nd half at the half. Whole numbers ("55 or more", the line 54.5 underneath). Lines are the week's
+  projection moved by the game so far, times what really happened by window and score (`MIDDLE`: the sports lane's run on 272 games).
+  Nobody ruled out, on injured reserve, suspended or doubtful is asked about, nor anyone without both a touch and a projection.
+- **The popup:** `src/new/sports/call-prompt.tsx`, over the top of the chat; 20 seconds; the switch is Calls during the game in the
+  chat's filter. The call made has `make.prompt` (`MakeAsk.prompt`): a call whatever it asks (in the chat and the Calls, never a game's
+  chip), nobody pushed, two computer players when nobody else is watching. The server keeps the flag for a site admin only
+  (server/sports/start.ts); the screen's gate is `usePromptsFor`. **Opening it to everyone is those two places.**
+- **The next drive names its team everywhere** (`nextDrive`): right at 1,857 of 1,879 plays in Sunday's 12 games.
+- **Fixed on the way:** a drive of a kickoff and one snap (an interception on first down) never counted (window.ts windowCall).
+- **Checks:** tests/sports-call-prompt.test.js; `scripts/dev-test/check-call-prompts.js` (the popup, on a replayed game);
+  `scripts/dev-test/call-prompts-replay.js` (every question a real game would have had, and how it came out).
+- **Left out:** a team's own number (the engine settles only a game's total: BACKLOG 545), catches (the projections read has yards
+  alone), the two-minute warnings, overtime, every sport but football. A tie in the 2nd half counts for nobody (11% of games).
+
 ## Noticed, not done
 
 - A part game's results come live only through the season's games read (season-games.ts `liveFor`: a viewer shown everything);

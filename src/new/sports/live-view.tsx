@@ -738,7 +738,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     ) : lensIds.length > 0 ? (
       <YoursPanel
         rowRef={rowRef}
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided: decided.length } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall} callsFill={asksHere} />}
         row={
           sp.stop === "compact" ? null : chosen === "calls" ? (
             <SportsYoursRow

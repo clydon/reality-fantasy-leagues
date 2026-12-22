@@ -164,6 +164,34 @@ async function main() {
     ok((await card.getAttribute("data-call-state").catch(() => null)) !== "settled", "...its result held, though the live game has it", await card.getAttribute("data-call-state").catch(() => "no card"));
     await shoot("7-behind-made");
 
+    // Live again: both teams' points, tapped; and a player's number as its plate makes it, each settled at the final.
+    const pts = plan.find((x) => x.kind === "points");
+    const purdy = plan.find((x) => x.kind === "player");
+    await p.evaluate((k) => localStorage.removeItem(k), `gys-sport-clock:${w.league}:${w.event}`);
+    w.replay.set(pts.at - 60_000);
+    await goLive(p, w);
+    ok(await upTo(pts), "asked about both teams' points", await p.locator(PLATE).getAttribute("aria-label").catch(() => ""));
+    await p.waitForTimeout(600);
+    await shoot("9-points");
+    await p.locator(`${PLATE} [data-prompt-answer="over"]`).click();
+    await p.locator('[data-toast="done"] button').waitFor({ timeout: 20000 }).catch(() => {});
+    const q4 = { from: { kind: "period", period: 4 }, to: { kind: "period", period: 4 } };
+    const q4w = { label: "4th quarter", in: "in the 4th quarter", the: "the 4th quarter", closes: "when the 4th quarter starts" };
+    const one = await reader.call("POST", `/api/sports/start?couch=${w.couchId}`, { game: "make", tell: false, league: w.league, team: w.home.id, games: [w.event], only: true, make: { ...purdy.make, line: 40.5, part: q4, words: q4w, prompt: true } });
+    ok(one.status === 200, "a player's number starts", `${one.status} ${JSON.stringify(one.body).slice(0, 120)}`);
+    const put = await reader.call("POST", `/api/seasons/${one.body.seasonId}/answers?league=${one.body.leagueId}`, { episode: one.body.from, answers: { ou: "over" } });
+    ok(put.status === 200, "...and takes an answer", String(put.status));
+    await p.waitForTimeout(14000);
+    w.replay.set(w.last + 60_000);
+    await p.waitForTimeout(20000);
+    rows = await made();
+    for (const r of rows.slice(2)) {
+      const q = await reader.call("GET", `/api/seasons/${one.body.seasonId}/answers?league=${r.id}`);
+      const v = (q.body?.questions ?? [])[0];
+      ok(v?.verdict?.state === "known", `settled: ${v?.ask}`, JSON.stringify(v?.verdict ?? q.status));
+    }
+    await shoot("10-settled");
+
     // The switch.
     await p.locator("[data-chat-filter]").click();
     const sw = p.locator('[data-chat-switch="prompts"]');
@@ -195,9 +223,8 @@ async function main() {
     ok(browsers.every((b) => b.errors.length === 0), "no page errors", browsers.flatMap((b) => b.errors).slice(0, 3).join(" | "));
     // Her own ask for a prompt's call is the made game it would be without it.
     const api = await signIn({ user: fixture.username("riley"), pass: fixture.PASSWORD, headers: w.headers });
-    const q4 = { from: { kind: "period", period: 4 }, to: { kind: "period", period: 4 } };
     w.replay.set(plan[1].at);
-    const res = await api.call("POST", `/api/sports/start?couch=${w.couchId}`, { game: "make", tell: false, league: w.league, team: w.home.id, games: [w.event], only: true, make: { kind: "ou", stat: "score", line: 9.5, part: q4, words: { label: "4th quarter", in: "in the 4th quarter", the: "the 4th quarter", closes: "when the 4th quarter starts" }, prompt: true } });
+    const res = await api.call("POST", `/api/sports/start?couch=${w.couchId}`, { game: "make", tell: false, league: w.league, team: w.home.id, games: [w.event], only: true, make: { kind: "ou", stat: "score", line: 9.5, part: q4, words: q4w, prompt: true } });
     const { rows: hers } = await pool.query("SELECT settings->'make' AS make FROM leagues WHERE id = $1", [res.body?.leagueId ?? null]);
     ok(res.status === 200 && hers[0] && hers[0].make.prompt === undefined, "...nor does the server take one from her", `${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
   } finally {
