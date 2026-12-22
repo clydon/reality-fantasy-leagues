@@ -1,5 +1,6 @@
 "use client";
 
+import { clockFor } from "../clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
@@ -43,6 +44,8 @@ function grows(couch: Couch | null, meId: string) {
 }
 
 export function HomeScreen() {
+  // Times as people say them again, after a sport's pages (clock.ts).
+  clockFor(false);
   const me = useMe();
   const { data: read, error, refetch } = useHome();
   // The tour's reveal step: Home as it is when results are waiting (tour/practice-shows.ts), for that step alone.

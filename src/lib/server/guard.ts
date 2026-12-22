@@ -148,21 +148,25 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
 /**
  * seenThrough for every season this person has a mark on (their follows, and the seasons they play), in one query; someone
  * who sees results straight away has each season asked as seenThrough asks it. A season not in the map is episode 0.
+ * `showId`: that show's seasons only, side by side. Every sports week someone has followed is a season here, each a few queries in a
+ * row, so a read about one show never asks for them all (trivia's was 80 queries and 3 s of Tonight's wait: release 2's check).
  */
-export async function seenThroughAll(userId: string, db: Queryable = pool): Promise<Map<string, number>> {
+export async function seenThroughAll(userId: string, db: Queryable = pool, showId: string | null = null): Promise<Map<string, number>> {
   const { rows } = await db.query(
     `SELECT f.season_id, f.seen_through, f.keep_up, ${IMMEDIATE_SQL("$1", "f.season_id")} AS immediate,
             (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = f.season_id) AS sport
-       FROM show_follows f WHERE f.user_id = $1`,
-    [userId]
+       FROM show_follows f WHERE f.user_id = $1${showId ? " AND f.season_id IN (SELECT id FROM show_seasons WHERE show_id = $2)" : ""}`,
+    showId ? [userId, showId] : [userId]
   );
   const auto = rows.filter((r) => r.keep_up === "auto").map((r) => r.season_id as string);
   const moved = auto.length ? await advanceAuto(auto, userId, db) : new Map<string, number>();
   const out = new Map<string, number>();
-  for (const r of rows) {
+  const markOf = async (r: (typeof rows)[number]) => {
     const mark = moved.get(`${userId}/${r.season_id}`) ?? r.seen_through;
     out.set(r.season_id as string, r.immediate || r.sport ? await seenThrough(userId, r.season_id, db) : progressFrom(mark, false, []));
-  }
+  };
+  if (showId && db === pool) await Promise.all(rows.map(markOf));
+  else for (const r of rows) await markOf(r);
   return out;
 }
 

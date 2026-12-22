@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import { personName } from "./person-name";
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -28,9 +29,8 @@ export interface DraftActor {
 }
 
 const runs = (a: DraftActor) => roleAtLeast(a.membership.role, "admin");
-const first = (name: string | undefined) => (name ?? "someone").split(" ")[0];
 const nameOf = (s: LeagueState, playerId: string) => s.players.find((p) => p.id === playerId)?.name ?? "someone";
-const castName = (s: LeagueState, id: string) => first(s.castaways.find((c) => c.id === id)?.name);
+const castName = (s: LeagueState, id: string) => calledOf(s.castaways.find((c) => c.id === id)) || "someone";
 
 const SHUT = "The game has started: the draft closed then";
 

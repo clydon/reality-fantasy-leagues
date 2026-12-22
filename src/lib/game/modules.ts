@@ -1,3 +1,4 @@
+import { calledOf } from "./cast-name.js";
 import type { MainBlock } from "./game-page/grammar";
 import { matchOf, type MatchIn } from "./match-words";
 import { LEVEL_WORDS, runWords, wonFinal } from "./playoff-runs";
@@ -7,7 +8,6 @@ import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
-import { castCalled } from "./cast-called";
 
 // The game-type plan's composer (docs/PLAN-game-types.md, "The approach"; the catalog: docs/design-round/game-types-catalog.md, from
 // tools/game-types/catalog.cjs). A game is drawn from modules, each modifier that changes what a player wants to see turning one on,
@@ -568,6 +568,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
 /** A couch team by its people's first names, once each ("Jordan and Sam"). */
 const teamNames = (rows: { name: string; side: string | null }[], side: string) => [...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))].join(" and ");
 
+/** A team's place among the teams, however many people are on the ones before it (two teams: 2nd, never "3rd" after a pair who won). */
+const teamPlace = (rows: { place: number; side: string | null }[], me: { place: number }) => 1 + new Set(rows.filter((r) => r.side && r.place < me.place).map((r) => r.side)).size;
+
 /**
  * A game won together, said at its end as the reveal slide says it (lane 7 part 3): co-op "The couch won" / "The couch lost"; couch
  * teams by the team, "Your team won" or "Jordan and Sam won · your team was 2nd" (never "You and You tied for 1st"). Null for any
@@ -581,7 +584,7 @@ export function togetherWords(x: { how?: string | null; coop?: { result?: "won" 
   const win = rows.find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = rows.find((r) => r.you) ?? null;
   if (!win || !me) return null;
-  return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(me.place)}`;
+  return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(teamPlace(rows, me))}`;
 }
 
 export interface LifeIn {
@@ -766,7 +769,7 @@ export function endNotice(game: string, x: EndIn): { title: string; body: string
   if (x.coop) return x.coop.result === "lost" ? { title: `The couch lost ${game}`, body: "No lives left" } : { title: `The couch won ${game}`, body: say(how) };
   const win = (x.teams ?? []).find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = (x.teams ?? []).find((r) => r.you) ?? null;
-  if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(me.place)}`) };
+  if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(teamPlace(x.teams!, me))}`) };
   const others = x.winners.filter((w) => w !== "You").map(first);
   if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied in ${game}`, body: "For 1st" };
   if (x.you?.won) return { title: `You won ${game}`, body: after(how, x.second ? `${first(x.second)} was 2nd` : null) };
@@ -807,7 +810,9 @@ export function cutSide(seats: { value: number; you: boolean; out?: boolean }[],
 
 /** Your season's winner in a game whose calls wait for the finale: the one thing in it to follow till then (lane 5, C13; the hub's too
  *  since lane 7 part 13). */
-export const seasonWinnerWords = (w: { name: string; out: boolean }): string => `Your pick to win: ${castCalled(w.name)} · ${w.out ? "out" : "still in"}`;
+export const seasonWinnerWords = (w: { name: string; goesBy?: string | null; out: boolean }): string => `Your pick to win: ${calledOf(w)} · ${w.out ? "out" : "still in"}`;
+/** Whether a lead's fact is that call: it's no gap, so the Games tab's card puts no total before it. Kept beside its words. */
+export const isSeasonWinner = (fact: string): boolean => /^Your pick to win: /.test(fact);
 
 /** An over or under between episodes (lane 7 part 15): your side, then the count you've seen ("You said over 6.5 · idols played: 4 so far");
  *  once it's past the line the answer is known, though its points wait for the season's end. */
@@ -845,8 +850,31 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
   });
 }
 
+/** How a finished game was won (endHowOf), from its glance and its read, as Home and the bell say it from the standing: the Games tab's
+ *  card, its opened season and Tonight's finals line. A cut that left one seat standing is won by that, whatever it's ranked by: the
+ *  margin over someone knocked out weeks before says nothing. Null where nothing but the winner's name says it. */
+export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameView, "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams">>): string | null {
+  const lead = leadOf(g.page);
+  const top = gl.byPlace.filter((p) => p.place === 1);
+  const cut = !!g.page.facts.cut;
+  if (cut && lead !== "teams" && top.length === 1 && gl.byPlace.length > 1 && gl.byPlace.every((p) => p === top[0] || p.out)) return endHowOf({ lead: "still-in", seats: top.map((p) => ({ place: 1, value: p.value })), cut });
+  const sideOf = (id: string) => (g.teams?.set ? g.teams.teams.find((t) => t.members.includes(id)) : null);
+  return endHowOf({
+    lead,
+    seats: gl.byPlace.map((p) => {
+      const side = sideOf(p.playerId);
+      return { place: p.place, value: p.value, lives: p.lives, out: p.out, side: side ? { id: side.id, points: side.points } : null, ...(p.record ? { wins: p.record.wins } : {}) };
+    }),
+    coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
+    unit: g.page.facts.bank != null ? "bank" : gl.design.value === "lines" || gl.design.value === "calls" || gl.design.value === "worth" ? gl.design.value : "points",
+    raceTo: g.page.facts.raceTo,
+    cut,
+    final: !!g.matchups && wonFinal(g.matchups.playoffs),
+  });
+}
+
 /** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */
-export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name"> & Partial<Pick<GameView, "matchups">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
+export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "design">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name" | "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
   const life = lifeOf(g, seasonLast);
   const top = gl.byPlace.filter((p) => p.place === 1);
   const you = gl.you;
@@ -855,7 +883,7 @@ export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher">, g: 
     game: g.name,
     starts: g.from,
     playing: g.players,
-    how: g.matchups && wonFinal(g.matchups.playoffs) ? "won the final" : null,
+    how: life === "end" || life === "archived" ? glanceHow(gl, g) : null,
     winners: top.map((p) => (p.you ? "You" : p.name)),
     you: you ? { place: you.place, tied: gl.byPlace.some((p) => p !== you && p.place === you.place), won: you.place === 1 } : null,
     ended: g.to ?? g.last ?? g.through,

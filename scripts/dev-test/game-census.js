@@ -46,9 +46,11 @@ async function tonightAndGames(world, who, dir) {
   };
   const got = {};
   try {
-    await p.goto(`${BASE}/show/${S}`, { waitUntil: "load" });
+    // A game's night is its Games tab card, opened (Tonight A 2.0's part 3; the frames keep their old "tonight" folder).
+    await p.goto(`${BASE}/show/${S}/games`, { waitUntil: "load" });
     await p.waitForTimeout(6000);
     await hide();
+    for (const sel of ["[data-games-fold]", "[data-games-couch-fold]"]) if (await p.locator(sel).count()) await p.locator(sel).first().click().catch(() => null);
     for (const [id, leagueId] of leagues) {
       const row = p.locator(`[data-glance-row="${leagueId}"]`).first();
       if (!(await row.count())) continue;

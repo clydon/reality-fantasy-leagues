@@ -17,6 +17,8 @@ export interface CastBio {
 
 export interface CastRow {
   name: string;
+  /** What the show calls them for short, where it isn't their first name (season_cast.goes_by). */
+  goesBy?: string;
   photoUrl: string;
   /** Only present when the format has groups. */
   startingGroup?: string;
@@ -48,4 +50,6 @@ export function toCastRoles(parsed: ParsedCast, format: CastFormat): { castaways
 export function roleChoices(format: CastFormat): string[];
 export function cleanBio(raw: unknown, repairs: { at: string; message: string }[], at: string): CastBio | null;
 export function cleanProps(raw: unknown, props: RulebookCastProperty[], repairs: { at: string; message: string }[], at: string): Record<string, string>;
+/** What someone goes by as answered, or null where their first name says it (or it isn't stated). */
+export function cleanGoesBy(raw: unknown, name: string): string | null;
 export const BIO_KEYS: (keyof CastBio)[];

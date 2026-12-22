@@ -24,6 +24,7 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { useRevealAsk } from "./reveal";
+import { glanceHow, togetherWords } from "@/lib/game/modules";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { RaceChart, raceTone } from "../sports/race-chart";
@@ -338,7 +339,7 @@ function Champion({ wg, children }: { wg: GameView; children: ReactNode }) {
 
 /** How the champion won, one line under the podium for every seat (round e3r §5; E3: "nothing says how the champion won"): the margin,
  *  since when they led, their best night. A points game's; head to head's podium says its final already. */
-function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+export function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
   // Last one standing (round e3p): who lasted, in the pool's own terms.
   if (wg.table.some((r) => r.lives !== undefined)) {
     const seats = [...wg.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, wg.from ?? 1), wg.through));
@@ -350,11 +351,21 @@ function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
     ) : null;
   }
   if (["streak", "record", "weeks", "lines"].includes(gl.design.value) || wg.matchups) return null;
+  // Won together: never one person "tied for 1st" with their own side. The couch's own line has said it; teams by the team.
+  if (wg.coop) return null;
+  const sideOf = (id: string) => wg.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
+  const team = wg.teams?.set ? togetherWords({ how: glanceHow(gl, wg), teams: gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) }) : null;
+  if (team)
+    return (
+      <p data-how-won className="mx-1 mt-2.5 text-row font-semibold leading-snug">
+        {team}
+      </p>
+    );
   const rows = [...wg.table].sort((a, b) => a.place - b.place);
   const champ = rows[0];
   if (!champ) return null;
-  const tie = rows.filter((r) => r.place === champ.place).length > 1;
-  const line = howTheyWon(wg, champ, rows[1] ?? null, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie });
+  const tie = rows.filter((r) => r.place === champ.place && r !== champ).map((r) => (r.you ? "you" : r.name.split(" ")[0]));
+  const line = howTheyWon(wg, champ, rows[1] ?? null, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie: tie.length ? tie : undefined, how: glanceHow(gl, wg) });
   return (
     <p data-how-won className="mx-1 mt-2.5 text-row font-semibold leading-snug">
       {line}

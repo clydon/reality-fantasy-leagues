@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -314,7 +315,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
       const m = q.mine as { answer?: unknown; legs?: unknown };
       if (Array.isArray(m.legs)) return `A ticket of ${m.legs.length}`;
       const two = splitOf(q);
-      if (two) return two.map((id) => (cast.get(id)?.name ?? id).split(" ")[0]).join(" or ");
+      if (two) return two.map((id) => (calledOf(cast.get(id)) || id)).join(" or ");
       const a = typeof m.answer === "string" ? m.answer : "";
       return cast.get(a)?.name ?? a.charAt(0).toUpperCase() + a.slice(1);
     };
@@ -840,8 +841,8 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
             <Face src={c2.photo} name={c2.name} className={`-ml-2.5 size-6 rounded-[2px] text-badge shadow-[0_0_0_1.5px_var(--secondary)] ${two.correct === false ? "opacity-50 grayscale" : ""}`} />
           </span>
           <span className="leading-[1.15]">
-            {c && <small className={nm}>{c.name.split(" ")[0]}</small>}
-            <small className={nm}>{c2.name.split(" ")[0]}</small>
+            {c && <small className={nm}>{calledOf(c)}</small>}
+            <small className={nm}>{calledOf(c2)}</small>
           </span>
         </span>
       );
@@ -849,7 +850,7 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
     return (
       <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
         <NightCell g={g} pk={x.pick} tile bare={bare} />
-        {c && <small className={nm}>{c.name.split(" ")[0]}</small>}
+        {c && <small className={nm}>{calledOf(c)}</small>}
       </span>
     );
   }

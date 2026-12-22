@@ -5,15 +5,15 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 147 cells (94 missing, 53 partly, 0 designed). Rerun after every part.
+Open: 108 cells (63 missing, 45 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 0 |
 | Reveal's game slide | 0 |
 | Home plate + strip | 0 |
-| Watch along: chip + row | 11 |
-| Watch along: its door | 9 |
+| Watch along: chip + row | 0 |
+| Watch along: its door | 0 |
 | Games sheet row | 0 |
 | Tonight's card | 28 |
 | Game page | 18 |
@@ -32,33 +32,11 @@ Nothing open.
 
 ## Watch along: chip + row
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | final **P** | Head-to-head league |
-| Fantasy league › Race to a target | Race to a target (`race`) | final **P** |  |
-| Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **P**, final **P** |  |
-| Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Prediction sheet › Match the majority | Payoff rules (`payoff`) | mid **M**, final **M** | Betting pool › Parlay; Betting pool › Split the pot; Betting pool › Double or nothing; Betting pool › Jackpot |
-| Outlast › One from each | Group slots (`group-slots`) | mid **M**, final **M** |  |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
-| Best ball | Best ball (counted) (`best-ball`) | before **M**, end **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M** |  |
+Nothing open.
 
 ## Watch along: its door
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | final **M** | Head-to-head league |
-| Fantasy league | The finale card (`finale-card`) | final **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
-| Fantasy league › Race to a target | Race to a target (`race`) | final **M** |  |
-| Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, mid **P**, final **M**, end **M** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **M**, final **M**, end **M** |  |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
-| Best ball | Best ball (counted) (`best-ball`) | before **M**, mid **P**, final **P**, end **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M** |  |
+Nothing open.
 
 ## Games sheet row
 

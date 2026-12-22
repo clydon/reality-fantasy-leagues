@@ -1,9 +1,10 @@
 import StateLogic from "./state-logic.js";
 import { applyDecision, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
-import type { GameFormat } from "./formats/index";
+import { voteExits, type GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
+import { calledOf } from "./cast-name.js";
 import { finishOf, publicMediaSrc } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
@@ -29,6 +30,7 @@ export interface CastRow {
   name: string;
   tribeName: string | null;
   photoUrl: string | null;
+  goesBy?: string | null;
 }
 
 /**
@@ -65,18 +67,25 @@ export interface StatDef {
   /** An amount the rulebook asks for as a number with no test of its own (a gratuity share, a judge's score): counted and ranked
    *  as an amount, never as moments. */
   amount?: true;
+  /** Its name in two or three words, where the rulebook has one apart from its full name (a stats column's head; Tonight's season
+   *  strip says a standout's moment in it). */
+  short?: string;
 }
 
 export interface CastStat {
   name: string;
-  /** The first name, unless two share it. */
+  /** What they go by (cast-name.js: the season's word, else the first name); whole when two would read the same. */
   first: string;
+  /** What the season says they go by (absent: nothing; `first` is then their first name). */
+  goesBy?: string;
   photo: string | null;
   /** Their group now (as far as you've seen), and the one they started in. */
   group: string | null;
   start: string | null;
   /** The episode they left in, and how, when you've seen it. */
   out: number | null;
+  /** Where they finished, once out: the winner 1st (the season's own order: a night's exits as they came). */
+  place?: number;
   how: string | null;
   /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
    *  colour, never as going home. Absent for anyone in, or knocked out. */
@@ -158,8 +167,26 @@ function roleAnswers(format: GameFormat): Set<string> {
 }
 
 /**
+ * What only the secret role's side of the show does, in words: the part it decides alone (a segment the secret group votes in: "Murder"),
+ * recruiting where a role can change, and anything called secret. "Completed a murder task" and "Played a recruitment offer" name no
+ * role, and tell one all the same. Without the rulebook (`book` null), that part is the one a way out no open vote decides is named
+ * for ("Murdered").
+ */
+function secretDeeds(format: GameFormat, book: StatsBook | null): RegExp {
+  const open = new Set(voteExits(format));
+  const parts = book
+    ? (book.blocks.segments ?? []).filter((s) => (s as { voters?: string }).voters === "secretGroup").map((s) => s.name)
+    : (format.eventCategories ?? []).map((c) => c.label).filter((l) => (format.exitMethods ?? []).some((x) => !open.has(x) && x.toLowerCase().startsWith(l.toLowerCase())));
+  const recruits = (format.roles?.values ?? []).some((v) => /^recruit/i.test(v));
+  const words = [...parts.map((n) => n.replace(/^the /i, "").replace(/[^\w ]/g, "").trim()).filter(Boolean).map((n) => `${n}\\w*`), ...(recruits ? ["recruit\\w*"] : []), "secret"];
+  return new RegExp(`\\b(${words.join("|")})\\b`, "i");
+}
+
+/**
  * The results that give away someone's secret role: any a rule awards by testing a role (a fact, a role answer, a
- * vote by role), any whose name says one ("As a Traitor…", "…by the Traitors…"), and the secret role's own moments.
+ * vote by role), any whose name says one ("As a Traitor…", "…by the Traitors…"), the secret role's own moments, and
+ * anything on its side of the show (secretDeeds: a murder done, planned, survived or stopped by a shield; an offer to
+ * join). A way out says itself when they go, so only one named for a role is here.
  */
 export function secretEvents(format: GameFormat, book: StatsBook | null): Set<string> {
   const out = new Set<string>();
@@ -177,14 +204,32 @@ export function secretEvents(format: GameFormat, book: StatsBook | null): Set<st
     for (const k of ["award", "otherwise", "roleOnRole", "otherOnRole", "roleOnOther", "otherOnOther"]) if (typeof r[k] === "string") out.add(r[k] as string);
   }
   const says = rolesNamed(format, book)!;
-  for (const e of format.events) if (says.test(e.label)) out.add(e.id);
+  const deeds = secretDeeds(format, book);
+  // Kept safe by something: from the secret group's pick, wherever the show has one (deeds then has a word of its own).
+  const saved = (id: string) => /SavedBy(Other)?$/.test(id);
+  for (const e of format.events) if (says.test(e.label) || (!e.implied && (deeds.test(e.label) || saved(e.id)))) out.add(e.id);
   if (book) {
-    const twists = (book.blocks.twists ?? []).filter((t) => t.type === "secretRole").map((t) => t.id);
+    const twists = (book.blocks.twists ?? []).filter((t) => t.type === "secretRole" || deeds.test(t.name)).map((t) => t.id);
+    const parts = (book.blocks.segments ?? []).filter((s) => (s as { voters?: string }).voters === "secretGroup").map((s) => s.id);
     for (const m of momentsFor(book.blocks)) {
-      if (says.test(m.label) || (m.from.twist && twists.includes(m.from.twist))) out.add(book.aliases?.events?.[m.id] ?? m.id);
+      const theirs = (!!m.from.twist && twists.includes(m.from.twist)) || (!!m.from.segment && parts.includes(m.from.segment));
+      if (says.test(m.label) || (!m.from.wayOut && (theirs || deeds.test(m.label) || saved(m.id)))) out.add(book.aliases?.events?.[m.id] ?? m.id);
     }
   }
   return out;
+}
+
+/** Whether something held, or how it went ("<twist>:<how>:<name>", holdings.ts), gives a secret role away: an offer to recruit is the
+ *  Traitors' to make, so "Played a recruitment offer" is told as secretEvents tells it. */
+export function secretHolding(format: GameFormat, book: StatsBook | null): (eventType: string) => boolean {
+  if (!format.roles) return () => false;
+  const [says, deeds] = [rolesNamed(format, book)!, secretDeeds(format, book)];
+  const twists = new Map((book?.blocks.twists ?? []).map((t) => [t.id, t]));
+  return (eventType) => {
+    const [twist, , name = ""] = eventType.split(":");
+    const t = twists.get(twist);
+    return [t?.name ?? twist, name.replace(/-/g, " ")].some((x) => says.test(x) || deeds.test(x)) || t?.type === "secretRole";
+  };
 }
 
 /** Matches a name that says a secret role ("Traitor", "the Traitors", "Faithful"); null for a show without one. */
@@ -208,7 +253,8 @@ function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
       const amount = !!m.ask && (m.ask.type === "integer" || m.ask.type === "number") && !m.ask.when;
       // A number that needn't be whole (rulebook-moments.js: innings pitched, a judge's score) is an amount; an integer is a count.
       const measured = !!m.ask && m.ask.type === "number" && !m.ask.when;
-      add({ key: book.aliases?.events?.[m.id] ?? m.id, name: m.label, unit: amount ? "" : "times", ...(measured ? { amount: true as const } : {}) });
+      const short = m.short?.trim() && m.short.trim() !== m.label ? { short: m.short.trim() } : {};
+      add({ key: book.aliases?.events?.[m.id] ?? m.id, name: m.label, unit: amount ? "" : "times", ...(measured ? { amount: true as const } : {}), ...short });
     }
   }
   for (const e of format.events) if (!e.implied) add({ key: e.id, name: e.label, unit: "times" });
@@ -217,11 +263,8 @@ function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
 
 const firstNames = (cast: Castaway[]) => {
   const count = new Map<string, number>();
-  for (const c of cast) {
-    const f = c.name.split(" ")[0];
-    count.set(f, (count.get(f) ?? 0) + 1);
-  }
-  return (c: Castaway) => (count.get(c.name.split(" ")[0])! > 1 ? c.name : c.name.split(" ")[0]);
+  for (const c of cast) count.set(calledOf(c), (count.get(calledOf(c)) ?? 0) + 1);
+  return (c: Castaway) => (count.get(calledOf(c))! > 1 ? c.name : calledOf(c));
 };
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
@@ -292,10 +335,12 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     return {
       name: c.name,
       first: first(c),
+      ...(c.goesBy ? { goesBy: c.goesBy } : {}),
       photo: publicMediaSrc(c.photoUrl),
       group: groupOf(c.tribeId),
       start: groupOf(c.startTribeId === undefined ? c.tribeId : c.startTribeId),
       out: left,
+      ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
       how: left !== null ? c.exitMethod || null : null,
       ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,

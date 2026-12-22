@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Control, Spec } from "@/lib/game/start-gallery/index.js";
 import { toast } from "../../ui/toast";
-import { draftLine, draftOf, shareWords, sharingWords, WAY_TITLE, wayAsks, WAYS, type Way } from "./draft-words";
+import { draftLine, draftOf, shareWords, sharingWords, WAY_TITLE, wayAsks, waysNow, type Way } from "./draft-words";
 import { ControlView, GROUP, ROW, Radio } from "./parts";
 import { teamLine, teamOf } from "./team-control";
 
@@ -111,7 +111,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   const refs = useRef(new Map<Way, HTMLButtonElement | null>());
   const d = draftOf(spec);
   const t = teamOf(spec);
-  const ways = WAYS.filter((w) => w !== "auction" || bids || d.way === "auction");
+  const ways = waysNow(d.way, bids);
   const heading = `How everyone gets their ${people}`;
   // The cast's limit, said once over the group and as each way's effect, wherever the page knows the cast and the couch.
   const known = !!(pool && couch);

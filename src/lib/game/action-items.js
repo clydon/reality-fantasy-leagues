@@ -7,6 +7,8 @@ const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { pickAskOf } = require("./move-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { calledOf } = require("./cast-name.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { askedToReplace, seatDone } = require("./seat-done.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
@@ -218,6 +220,10 @@ function playerItems(state, playerId, seenThrough) {
     const view = G.viewFor(state, playerId, seenThrough);
     return liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick");
   }
+  // A game that's over asks nothing either: one that ends before its season (a race's finish reached, the last seat standing) still has an
+  // episode to come, and Tonight's strip asked the winner's couch for a lineup in it. Read at your mark: a move stays asked until your
+  // reveal says it ended, as a seat's going does (seat-done.js).
+  if (StateLogic.gameOver(state) && (!Number.isInteger(seenThrough) || StateLogic.gameOver(G.viewFor(state, playerId, seenThrough)))) return [];
   return [...liveItems(state, playerId, seenThrough), ...waiverItems(state, playerId, seenThrough)];
 }
 
@@ -239,7 +245,7 @@ function waiverItems(state, playerId, seenThrough) {
     const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
     if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
   }
-  const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
+  const names = owed.lossIds.map((id) => calledOf(StateLogic.getCastaway(state, id))).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.
   const text = W.fillsSpots(state, p)

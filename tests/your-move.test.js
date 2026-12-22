@@ -124,6 +124,14 @@ test("Outlast's draft: coming up, your turn, someone else's, blind; the draft ro
   const lockedIn = yourMove(game(), ctx({ draft: draft({ kind: "blind", phase: "live", locked: ["me"] }) }));
   assert.equal(lockedIn.title, "You're in");
   assert.equal(lockedIn.due, false);
+  assert.equal(lockedIn.line, "Waiting for riley · change until everyone's in", "whose sheet isn't in, by name");
+  // An auction's sealed bids (lane 7 part 15): the turn-based room's address, the money there is, and who the opening waits on.
+  const money = { kind: "auction", phase: "live", auction: { total: 100 } };
+  const bid = yourMove(game(), ctx({ draft: draft(money) }));
+  assert.deepEqual([bid.title, bid.line, bid.action, bid.due], ["Place your bids", "$100 for a team of 5, in secret", "Bid", true]);
+  assert.deepEqual(bid.go, { href: "/show/S/draft?game=L1" });
+  const bidsIn = yourMove(game(), ctx({ draft: draft({ ...money, locked: ["me"] }) }));
+  assert.deepEqual([bidsIn.title, bidsIn.line, bidsIn.action, bidsIn.due], ["Your bids are in", "Waiting for riley · change until everyone's in", "Change", false]);
   assert.equal(yourMove(game(), ctx({ draft: draft({ phase: "done" }) })), null, "a done draft says nothing");
 });
 
@@ -131,14 +139,17 @@ test("The mid-season draft: someone of yours to replace is due; your claim isn't
   const due = yourMove(game(), ctx({ waivers: waivers() }));
   assert.equal(due.kind, "waivers");
   assert.equal(due.title, "Replace Carter");
-  assert.equal(due.line, "Claims close at Mon");
+  // A show says what to do and by when; waivers and claims are the Waivers page's words (PLAN-tonight-a2 part 4), and a sport's.
+  assert.equal(due.line, "Choose by at Mon");
   assert.equal(due.due, true);
-  assert.equal(due.action, "Claim");
+  assert.equal(due.action, "Choose");
+  const sport = yourMove(game(), ctx({ sport: "football/nfl", waivers: waivers() }));
+  assert.deepEqual([sport.line, sport.action], ["Claims close at Mon", "Claim"]);
   assert.deepEqual(due.out, ["c0"]);
   assert.deepEqual(due.go, { href: "/show/S/waivers?game=L1" });
   const claimed = yourMove(game(), ctx({ waivers: waivers({ spots: [{ dropId: "c0", addIds: ["c6"] }] }) }));
   assert.equal(claimed.title, "Eric for Carter");
-  assert.equal(claimed.line, "Runs at Mon · change until then");
+  assert.equal(claimed.line, "You find out at Mon · change it until then");
   assert.equal(claimed.due, false);
   const swaps = yourMove(game(), ctx({ waivers: waivers({ replace: [], period: { id: "p", episode: 6, window: true, swaps: 2, due: "Mon", until: null }, swapsLeft: 2 }) }));
   assert.equal(swaps.kind, "swaps");
@@ -180,4 +191,10 @@ test("A sport's lineup that locks game by game: each player locks at their game,
   assert.equal(due.line, "Each player locks at their game · all by at Sun");
   assert.equal(due.due, true);
   assert.equal(due.empty, 2);
+});
+
+test("a seat that can't score any more is asked for nothing (seat-done.js)", () => {
+  const due = game({ gameType: "active-roster", lineup: lineup({ set: false, starters: [] }) });
+  assert.equal(movesOf(due, ctx()).length, 1);
+  for (const done of ["cut", "lives", "playoffs"]) assert.deepEqual(movesOf({ ...due, done }, ctx()), []);
 });

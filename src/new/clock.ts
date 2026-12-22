@@ -15,19 +15,33 @@ export function dayDiff(t: number, now = Date.now()): number {
   return Math.round((startOfDay(t) - startOfDay(now)) / DAY);
 }
 
-/** "Wed 8:05 PM". */
+/** Whether the season on screen is a sport's (useShow says so, as games.ts markGames does its games' colours): its times keep their
+ *  minutes ("Sun 1:00 PM"), beside a slate's 4:25s. */
+let sportHours = false;
+export function clockFor(sport: boolean) {
+  sportHours = sport;
+}
+/** A whole hour as people say it ("8 PM", never "8:00 PM"): Tonight's answer's words, on every lock and airing (PLAN-tonight-a2 part 4). */
+const spoken = (time: string) => (sportHours ? time : time.replace(/:00(?=\s?[AP]M)/, ""));
+
+/** An hour in a sentence: "8 PM", "8:05 PM". */
+export const hourOf = (t: number) => spoken(timeOf(t));
+
+/** "Wed 8:05 PM", "Wed 8 PM". */
 export function airTime(t: number): string {
-  return new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", "");
+  return spoken(new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", ""));
 }
 
 /**
  * "Wed 8:05 PM" within the coming week; past it, the date too ("Wed Dec 16, 8:05 PM"): a lock weeks away (finale
- * predictions close when the finale starts) read as the coming Wednesday otherwise.
+ * predictions close when the finale starts) read as the coming Wednesday otherwise. On a show, today's is "8 PM tonight": under "Ep 4
+ * tonight", "by Wed 8 PM" read as another day (the check).
  */
 export function lockTime(t: number, now = Date.now()): string {
+  if (!sportHours && dayDiff(t, now) === 0) return `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}`;
   if (dayDiff(t, now) < 7) return airTime(t);
   const d = new Date(t);
-  return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${timeOf(t)}`;
+  return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${spoken(timeOf(t))}`;
 }
 
 /** When an episode aired: "Wed 8:05 PM" within the last week; before that the day itself ("Jul 30"; "Dec 16, 2025" in another

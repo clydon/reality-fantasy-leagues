@@ -9,9 +9,10 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const { castawayEventStats } = jiti("../src/lib/game/active-roster-rows.ts");
-const { castStats, seasonFacts, secretEvents } = jiti("../src/lib/game/cast-stats.ts");
+const { castStats, seasonFacts, secretEvents, secretHolding } = jiti("../src/lib/game/cast-stats.ts");
 const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
-const { formatFor } = require("../src/lib/game/formats/index.js");
+const { formatFor, formatForRulebook } = require("../src/lib/game/formats/index.js");
+const { compileRulebook } = jiti("../src/lib/game/formats/rulebook-compile.js");
 const S = require("../src/lib/game/state-logic.js");
 
 const EPISODES = 12;
@@ -125,4 +126,103 @@ test("the Traitors: the faction is never a group, and nobody still in has a role
   assert.equal(by("Ivo Petrov").counts.turnedOnTraitor, 1, "told once they've left");
   assert.equal(by("Bea Lund").role, "Faithful");
   assert.ok(stats.stats.some((s) => s.key === "turnedOnTraitor"), "a stat once someone who's left has it");
+});
+
+// Production's own Traitors rulebook (2026-12-21): a research-made one, whose moments name the deed and never the role.
+test("a deed only the secret role does is as secret as its name: a murder, an offer to join, a secret mission", () => {
+  const custom = (id, label, during) => ({ id, label, ...(during ? { during } : {}), counted: "yesNo", answeredBy: "research", reliability: "reliable" });
+  const { blocks } = rulebookFor("traitors", formatFor("traitors").data);
+  const made = {
+    ...blocks,
+    twists: [
+      { id: "sides", type: "secretRole", name: "Traitors and Faithful", summary: "", roles: ["Traitor", "Faithful"], revealed: "whenTheyLeave", canSwitch: "recruited" },
+      { id: "shields", type: "advantage", name: "Shields", summary: "", oneIsCalled: "a Shield", gotBy: "wonAt", wonAt: "mission", does: ["keepsSafe"], lasts: "oneEpisode" },
+      { id: "offer", type: "advantage", name: "Recruitment", summary: "", oneIsCalled: "an offer", gotBy: "chosenByShow", does: ["hurtsSomeone"], lasts: "oneUse" },
+    ],
+    customMoments: [
+      custom("inPlainSight", "Committed a murder in plain sight", { segment: "murder" }),
+      custom("poisoned", "Poured the poison", { segment: "murder" }),
+      custom("stopped", "Shield prevented a Murder", { twist: "shields" }),
+      custom("undercover", "Undertook a secret mission"),
+      custom("standout", "Credited with a standout contribution to a Mission", { segment: "mission" }),
+      custom("accused", "Accused at the Round Table and survived", { segment: "roundTable" }),
+    ],
+    points: {}, momentNotes: {},
+  };
+  const { data } = compileRulebook(made, { reader: "research" });
+  const format = formatForRulebook(data, "research");
+  const book = { blocks: made, aliases: { events: {}, exits: {} } };
+  const secret = secretEvents(format, book);
+  for (const id of ["inPlainSight", "poisoned", "stopped", "undercover", "murderTargetedSurvived", "shieldsSavedBy", "offerGot", "offerPlayed", "offerUsedAgainst"]) assert.ok(secret.has(id), `${id} is secret`);
+  for (const id of ["standout", "accused", "missionWon", "roundTableZeroVotes", "roundTableSurvivedVotes", "shieldsGot", "murdered", "leftTheGame", "winner"]) assert.ok(!secret.has(id), `${id} isn't`);
+  // A game's own copy has the format and not the rulebook (episode-view.ts): the names alone still tell.
+  const bare = secretEvents(format, null);
+  for (const id of ["inPlainSight", "stopped", "undercover", "murderTargetedSurvived", "shieldsSavedBy"]) assert.ok(bare.has(id), `${id} is secret without the rulebook`);
+  for (const id of ["standout", "accused", "roundTableZeroVotes", "shieldsGot", "murdered"]) assert.ok(!bare.has(id), `${id} isn't, without the rulebook`);
+
+  // What was held says it too: the offer, never a shield.
+  for (const b of [book, null]) {
+    const tells = secretHolding(format, b);
+    assert.ok(tells("offer:played:recruitment") && tells("recruitment:given:recruitment"));
+    assert.ok(!tells("shields:won:shields"));
+  }
+  assert.ok(!secretHolding(formatFor("survivor"), survivor)("idol:found:hidden-immunity-idol"));
+
+  // Somebody still in: counted nowhere, in no stat, no points. Once they've left: told.
+  const cast = ["Ada Moss", "Bea Lund"].map((name, i) => ({ id: `t${i}`, name, tribeName: null, photoUrl: null }));
+  const decisions = [row(1, "event", "Ada Moss", "", "inPlainSight"), row(1, "event", "Ada Moss", "", "standout"), row(1, "event", "Bea Lund", "", "undercover"), row(2, "elimination", "Bea Lund", "Banished")];
+  const at = (seen) => castStats(seasonFacts({ settings: { rulebook: { data, reader: "research" } }, cast, withTribes: false, decisions, seen }), { seen, book });
+  assert.deepEqual(at(1).stats.map((s) => s.key), ["points", "standout"]);
+  const now = at(2);
+  assert.deepEqual(now.cast.map((c) => c.counts), [{ standout: 1 }, { undercover: 1 }]);
+  assert.ok(!JSON.stringify(now.cast[0]).includes("inPlainSight"));
+});
+
+// Production's couch on The Traitors (2026-12-21): the game's own views named what the stats held back.
+test("a game's views name no moment that tells a still-in castaway's secret role, and count its points all the same", () => {
+  const { gameView } = jiti("../src/lib/game/game-view.ts");
+  const { factsOf } = jiti("../src/lib/game/waiver-view.ts");
+  const { teamSeasonOf } = jiti("../src/lib/game/team-season.ts");
+  const names = ["Ada Moss", "Bea Lund", "Cy Vale", "Dee Orr", "Eli Poe", "Fay Kim", "Gus Lee", "Hal Ito", "Ivy Fox", "Jo Day", "Kit Roe", "Lou Ash"];
+  const traitors = {
+    id: "t", showId: "traitors", showName: "Test", seasonName: "Test", episodeCount: EPISODES, scoringEvents: [],
+    players: data.players, castaways: names.map((name, i) => ({ key: `c${i}`, name, placement: i + 1, exitEpisode: i + 1, exitMethod: "Banished" })),
+  };
+  const state = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(traitors, "active-roster", 5))));
+  const me = state.players[0].id;
+  const ep = state.episodes.find((e) => e.number === 3);
+  // Someone of yours who goes home in Ep 5: still in at 3, gone at 5.
+  const eli = state.castaways.find((c) => c.name === "Eli Poe");
+  ep.lineups[me] = [eli.id, ...(ep.lineups[me] ?? []).filter((id) => id !== eli.id)].slice(0, 3);
+  for (const [i, type] of ["onMurderShortlist", "declinedRecruitment", "accusedAtRoundTable"].entries()) ep.scoringEvents.push({ id: `s${i}`, type, castawayId: eli.id });
+  const game = { leagueId: "g", name: "g", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: "member" };
+  const secret = /murder|recruit|traitor/i;
+  const read = (seen) => {
+    const g = gameView(game, state, me, seen, () => null);
+    const cw = g.castWeeks;
+    const i = cw.episodes.indexOf(3);
+    return {
+      points: cw.points[eli.id][i],
+      sum: (cw.moments.of[eli.id]?.[i] ?? []).reduce((t, m) => t + m[1], 0),
+      moments: (cw.moments.of[eli.id]?.[i] ?? []).map(([l]) => cw.moments.keys[l]),
+      labels: cw.moments.labels,
+      line: g.table.find((r) => r.you).weeks.find((w) => w.episode === 3).started.find((s) => s.id === eli.id),
+      season: teamSeasonOf(g.table, me).find((x) => x.id === eli.id),
+      tag: factsOf(S.GhostLogic.viewFor(state, me, seen))("Eli Poe").tag,
+    };
+  };
+  const still = read(3);
+  // Its points as one line that names nothing, so the week adds up ("+6" beside "Nothing recorded" would be false).
+  assert.deepEqual([...still.moments].sort(), ["accusedAtRoundTable", "toldLater"]);
+  assert.ok(still.line.why.includes("Told once they've left"), still.line.why.join());
+  assert.equal(still.sum, still.points, "the week's lines add up to its points");
+  assert.ok(!still.labels.some((l) => secret.test(l)), still.labels.join());
+  assert.equal(still.line.why.length, still.line.whyPts.length);
+  for (const said of [...still.line.why, still.season.why?.label ?? "", still.tag ?? ""]) assert.ok(!secret.test(said), said);
+  const gone = read(5);
+  assert.deepEqual([...gone.moments].sort(), ["accusedAtRoundTable", "declinedRecruitment", "onMurderShortlist"]);
+  assert.ok(gone.line.why.some((w) => secret.test(w)) && gone.line.why.length === gone.line.whyPts.length);
+  assert.ok(secret.test(gone.tag), gone.tag);
+  assert.equal(still.points, gone.points, "the points are the game's either way");
+  assert.equal(still.line.points, gone.line.points);
 });

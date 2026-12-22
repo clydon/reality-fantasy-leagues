@@ -1,18 +1,18 @@
 "use client";
 
 import { MovesListSheet } from "../show/moves-list";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
-import { airTime, calm, justAired, ticks } from "../clock";
+import { airTime, calm, clockFor, justAired, ticks } from "../clock";
 import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useAiredEpisodes, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { leaveToDesk, ReadOnlyPanel, useReadOnly, type ReadOnlyGame } from "../read-only";
 import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
 import { useNav } from "../nav";
 import { isShowTab, paths, SHOW_TABS, type ShowTab } from "../routes";
-import { startTuneBack, tunedIn } from "../tune-in";
+import { startTuneBack, tunedIn, useTuningIn } from "../tune-in";
 import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
@@ -53,6 +53,10 @@ import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
 import { markGames } from "../ui/fold";
+import { TonightHeader, useTonightLab } from "../show/tonight/header";
+import { LookProvider } from "../show/tonight/motion";
+import { EpisodeFocus } from "../show/tonight/strip";
+import { TonightAction } from "../show/tonight/action";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
 // five tabs (Tonight · Episodes · Games · Cast · Chat; solo drops Chat; each in src/new/show/), the moves dock above
@@ -95,6 +99,8 @@ export function useShow(seasonId: string) {
   const couch = readOnly ? readOnlyCouch(readOnly, space.data) : yourCouch;
   const cached = readOnly ? undefined : home.data?.shows.find((s) => s.seasonId === seasonId);
   const header: SeasonHeader | undefined = space.data ?? cached;
+  // Its times as people say them ("Wed 8 PM"), a sport's with their minutes (clock.ts).
+  if (header) clockFor(header.show.kind === "sport");
   // Until the space comes back, the home's games for this show as the space picks them (show-space.ts games()): this
   // couch's and your own solo ones, not your games on another couch, so the count and your moves don't change once it's in.
   const games: GameRef[] = space.data?.games ?? cached?.games.filter((g) => (couchId ? g.couchId === couchId || (!!g.solo && !!g.yourRole) : !!g.yourRole)) ?? [];
@@ -162,6 +168,8 @@ export function useShow(seasonId: string) {
       void play.refetch();
       void episodes.refetch();
       void space.refetch();
+      // The stats too, where they're on screen: a watcher's cast on Tonight comes from them.
+      void qc.refetchQueries({ queryKey: ["new-design", "stats", seasonId], type: "active" });
     },
     /** How many episodes are out is known (the space's schedule or Home's): the timeline draws "out, not watched" only then. */
     airedKnown: space.data?.schedule != null || cached?.latestAired != null,
@@ -319,6 +327,18 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const dataKnown = show.known;
   const known = dataKnown && (tab !== "tonight" || whole);
   const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
+  // Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): a show's Tonight draws its art header (the answer, the season strip, the couch) in
+  // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
+  const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
+  const lab = useTonightLab(show, a2);
+  // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
+  // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
+  const me = useMe();
+  const covered = !!useSearchParams().get("page");
+  const tuning = useTuningIn(seasonId);
+  const looking = { id: `${me.id}:${seasonId}`, ready: a2 && !ro && !!lab, shown: a2 && known && !!lab && !covered && !tuning, mark: lab?.mark ?? 0, stage: lab?.stage ?? "" };
+  const seenKey = (show.people ?? []).map((p) => `${p.userId}:${p.seen ?? ""}`).join(",");
+  const people = useMemo(() => Object.fromEntries((show.people ?? []).map((p) => [p.userId, p.seen ?? null])), [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
@@ -327,43 +347,48 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // Room under the content for what sits over its foot: the tab bar, Chat's composer. (The dock went in the design round's step 3:
   // the strip under the show bar says what's yours to set on every tab but Chat.)
   const foot = 96 + (tab === "chat" ? 72 : 0);
+  const back = ro
+    ? { label: "Desk", onClick: () => leaveToDesk(nav, ro) }
+    : // Home: the Tune in's reverse, the header dropping into the show's card (else the usual move). Back past the show's own pages you
+      // jumped between, to the hub you came from, rather than a new hub on top of them.
+      { label: "Home", onClick: () => nav.back(paths.home, undefined, startTuneBack(seasonId) ? "tune" : undefined, (p) => p.startsWith(`/show/${seasonId}/`)) };
+  const menu = ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />;
   return (
-    <>
-      {show.header ? (
+    <LookProvider {...looking} people={people}>
+    {/* The strip and Last time's pager (part 2) on one episode (A 2.0: a tap on a box opens its card; the pager moves the ring). */}
+    <EpisodeFocus start={a2 ? (lab?.last?.number ?? null) : null}>
+      {a2 ? (
+        // The page appears once (the user, 2026-12-18): the answer and the strip with the rest of Tonight, their places held till then.
+        <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : show.header ? (
         <ShowBar
           show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           tall={tab === "tonight"}
-          back={
-            ro
-              ? { label: "Desk", onClick: () => leaveToDesk(nav, ro) }
-              : // Home: the Tune in's reverse, the header dropping into the show's card (else the usual move). Back past the
-                // show's own pages you jumped between, to the hub you came from, rather than a new hub on top of them.
-                {
-                  label: "Home",
-                  onClick: () => nav.back(paths.home, undefined, startTuneBack(seasonId) ? "tune" : undefined, (p) => p.startsWith(`/show/${seasonId}/`)),
-                }
-          }
+          back={back}
           // On Tonight the progress control says where the show is (step 3); the chip is the other tabs' short form of it.
           // The progress control says where the show is: tall on Tonight, a line under the bar elsewhere (step 4). Read-only keeps the chip.
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
-          menu={ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />}
+          menu={menu}
           below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} pageKnown={known} startCard={sit} upCard={tab === "tonight" && !sit && !fillOn && dataKnown} />}
         />
       ) : (
-        <div className={`animate-pulse bg-card ${tab === "tonight" ? "h-[250px]" : "h-24"}`} aria-busy />
+        <div className={`animate-pulse bg-card ${tab === "tonight" ? "min-h-[calc(100svh-300px)]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
+          {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
+          {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} />}
+          {a2 && !ro && <TonightAction show={show} sit={sit} />}
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
-          {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
+          {tab === "tonight" && !a2 && !ro && <LeftRevealRow show={show} />}
           {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
-          {tab === "tonight" && !ro && <SeenItCard show={show} play />}
-          {sit && <StartCard show={show} sit={sit} />}
+          {tab === "tonight" && !a2 && !ro && <SeenItCard show={show} play />}
+          {sit && !a2 && <StartCard show={show} sit={sit} />}
           {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
-          {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}
-          {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
+          {!sit && tab === "tonight" && !a2 && !ro && !fillOn && <UpNextCard show={show} />}
+          {!ro && !a2 && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
         </div>
         <TonightShown.Provider value={setWhole}>{children}</TonightShown.Provider>
       </main>
@@ -372,6 +397,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         tabs={tabs}
         current={tab}
         badges={ro ? {} : { tonight: show.movesDue + (show.episodes?.reveal ? 1 : 0), chat: tab === "chat" ? 0 : (badge.data?.unread ?? 0) }}
+        sport={show.header?.show.kind === "sport"}
         labels={show.header ? { episodes: show.words.episodesTab, cast: show.words.peopleTab } : null}
       />
       {/* Read-only (src/new/read-only.tsx): only what's for looking, How it works and the stats page. */}
@@ -403,7 +429,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <WaiverOverlays seasonId={seasonId} show={show} />
         </>
       )}
-    </>
+    </EpisodeFocus>
+    </LookProvider>
   );
 }
 

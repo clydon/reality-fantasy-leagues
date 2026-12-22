@@ -161,7 +161,7 @@ function winnerOf(state: LeagueState, me: string | null, mark: number | null, ro
   const q = (compileGame(StateLogic.gameOf(state) as unknown as Record<string, unknown>).questions ?? []).find((x) => x.control === "person" && x.pick <= 1 && /\bwin/i.test(x.ask));
   const id = q && rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
   const c = typeof id === "string" ? StateLogic.GhostLogic.viewFor(state, me, mark).castaways.find((x) => x.id === id) : null;
-  return c ? { name: c.name, out: c.status !== "active" } : null;
+  return c ? { name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), out: c.status !== "active" } : null;
 }
 
 /** An over or under the whole game is (one question, asked once, settled by how often a moment happens: Start a game's Over or under):

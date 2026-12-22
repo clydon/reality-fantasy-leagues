@@ -27,7 +27,7 @@ import { openSheet } from "./questions";
 import { useWakeLock } from "../ui/keep-awake";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
-// A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
+// A game at your own pace on Tonight (its plates a sport's alone since Tonight A 2.0's part 3; docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
 // (Pick · Watch · Reveal) is folded into the show's two parts since the design round's step 3 (the user, 2026-11-15: "fold"): the
 // move for your next episode is the strip's (strip.tsx), and watching it and its reveal are the progress control's (progress.tsx),
 // through usePaceReveal below: "Reveal Ep 4" there, the gap small on it past one ahead ("2 ahead of riley": the words are the
@@ -180,6 +180,7 @@ export function paceReveal(show: ShowData): PaceReveal | null {
  *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did. */
 export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const after = useAfterCouch();
+  const nav = useNav();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
@@ -227,11 +228,13 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
         setAsking(null);
         // Refused before anything moved ("Pick your team in Pool 6 first"): what to do, at once (every tap answers at once: the review
         // of the three asks, finding 3, it waited on the read below, "Revealing…" held for seconds on a slow server), and Show me for
-        // the plate that does it (Tonight's own-pace plates), scrolled to once the read is in.
+        // the plate that does it: a sport's on its Tonight, scrolled to once the read is in; a show's, its game's card on the Games tab.
         const msg = (e as Error).message;
         const read = after().catch(() => {});
         const plate = () => document.querySelector("[data-pace-team-plate], [data-pace-draft-plate]");
-        toast(msg, { quiet: true, label: "Show me", undo: () => void read.then(() => plate()?.scrollIntoView({ block: "center", behavior: "smooth" })), ms: 8000 });
+        const stuck = games.find((g) => g.pace?.team || g.pace?.draft) ?? games[0];
+        const showIt = () => (show.header?.show.kind === "sport" ? plate()?.scrollIntoView({ block: "center", behavior: "smooth" }) : nav.push(`${paths.show(seasonId, "games")}?game=${stuck.leagueId}`));
+        toast(msg, { quiet: true, label: "Show me", undo: () => void read.then(showIt), ms: 8000 });
       }
     } finally {
       inFlight.current = false;
@@ -270,7 +273,8 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
 /** A game you've seen to its end, at any pace (round e3r §2: strict had no finished card at all). */
 export const finishedIn = (g: GameView) => g.over && !g.catchUp && !!g.yourRole && !!g.you && !g.archived;
 
-/** Every own-pace game of yours here with a plate of its own (hasPacePlate), one plate each; and every game you've seen end. */
+/** A sport's own-pace games of yours with a plate of their own (hasPacePlate), one plate each; and every game you've seen end. A show's are
+ *  its Games tab's cards (board.tsx GameCard; card-words.ts paceMove). */
 export function OwnPacePlates({ show }: { show: ShowData }) {
   // A stage of a game in stages that's over isn't a final: its game goes on to the next stage (lane 3 part 4: "Final · Cut & Redraft ·
   // Guillotine · Jordan won" led Tonight while the game played its New draft).
@@ -423,7 +427,7 @@ function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel
 }
 
 /** Who you can have, as faces: tap to take, tap again to put back; the button counts down to your team. */
-function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open: boolean; onOpenChange: (o: boolean) => void; names?: Record<number, GameLabel> | null }) {
+export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open: boolean; onOpenChange: (o: boolean) => void; names?: Record<number, GameLabel> | null }) {
   const after = useAfterCouch();
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);

@@ -63,6 +63,7 @@ test("the couch's reading: stages say overall, a level record is no shared place
   const season = { lead: { ...points, asks: "points at the finale" }, rows: [row("Alex", 1, 0), row("Riley", 1, 0)] };
   assert.equal(glance(standing({ ...season, winner: { name: "Mike White", out: false } })).fact, "Your pick to win: Mike · still in");
   assert.equal(glance(standing({ ...season, winner: { name: "Mike White", out: true } })).fact, "Your pick to win: Mike · out");
+  assert.equal(glance(standing({ ...season, winner: { name: "Danny Kilby", goesBy: "Kilby", out: false } })).fact, "Your pick to win: Kilby · still in", "by what the show calls them (cast-name.js)");
   assert.equal(glance(standing(season)).fact, "Points at the finale");
 });
 
@@ -71,8 +72,19 @@ test("over for you while someone has episodes to watch: who leads and whom it wa
   const w = glance({ ...bingo, waiting: ["Sam"] });
   assert.deepEqual([w.fact, w.line, w.won, w.waiting], ["You lead · Sam still has to watch", "You lead · Sam still has to watch", false, true]);
   assert.equal(glance({ ...bingo, waiting: ["Riley", "Sam", "Jo"] }).fact, "You lead · Riley and 2 more still have to watch");
+  // Someone who doesn't share where they are ("") is counted, never named.
+  assert.equal(glance({ ...bingo, waiting: [""] }).fact, "You lead · still waiting on 1 more");
+  assert.equal(glance({ ...bingo, waiting: ["", "Sam"] }).fact, "You lead · Sam and 1 more still have to watch");
   assert.deepEqual([glance(bingo).fact, glance(bingo).won], ["You won by 9 lines", true]);
   assert.equal(glance({ ...bingo, waiting: ["Sam"] }, true).waiting, undefined, "an archived game is over where it stood");
+});
+
+test("a team two people share is one seat for both of them: each won, neither tied with the other", () => {
+  const shared = standing({ ended: true, through: 13, lead: { module: "points-race", raceTo: null, unit: "points" }, rows: [row("Sam", 1, 20, { seat: "s1" }), row("Alex", 1, 20, { seat: "s1" }), row("Riley", 2, 11)] });
+  for (const who of ["sam", "alex"]) {
+    const { end, glance } = standingWords(shared, who, false, 13);
+    assert.deepEqual([end.winners, end.you.tied, end.second, glance.winners.map((w) => w.userId)], [["You"], false, "Riley", [who]], who);
+  }
 });
 
 test("won together: one win of yours; the couch's own loss is none", () => {

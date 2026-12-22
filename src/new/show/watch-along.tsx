@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -108,7 +109,7 @@ import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
 import { GameChips, lensOf, MomentCard, useChipChanges, useLens, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
-import { CastRail, tonightOf } from "./live-cast-card";
+import { CastRail, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
@@ -1868,7 +1869,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                       bingo={chosen === "bingo"}
                       sc={sc}
                       n={n}
-                      night={{ seasonId, couchId, left: sc ? tonightOf(shown, sc).left : new Set(), happened: new Set(shown.filter((r) => !r.covered && r.result).map((r) => r.result!.moment)) }}
+                      night={{ seasonId, couchId, ...momentsOf(shown, sc) }}
                       onFace={(name) => drill.open({ kind: "cast", name })}
                       onDoor={() => (chosen === "bingo" ? openBingo({ seasonId, couchId, episode: n, label, solo: show.solo }) : chosen === "calls" ? lookInto("stack", null) : chosenGame ? lookInto("stack", `g:${chosenGame.leagueId}`) : undefined)}
                       onAnswer={showCallCard}
@@ -2732,7 +2733,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       }
       if (pic?.kind === "picks") {
         const mine = pic.picks.find((x) => x.playerId === me.playerId);
-        const line = mine?.castaway ? `${mine.castaway.split(" ")[0]} ${mine.out ? "went home" : "survived"}` : "No pick tonight";
+        const line = mine?.castaway ? `${called(mine.castaway)} ${mine.out ? "went home" : "survived"}` : "No pick tonight";
         return { id: g.leagueId, mark, name: g.name, line, big: String(mine?.out ? 0 : (mine?.streak ?? 0)), small: "in a row" };
       }
       if (pic?.kind === "lineup") {

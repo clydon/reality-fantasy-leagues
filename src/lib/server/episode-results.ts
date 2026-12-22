@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { secretEvents } from "@/lib/game/cast-stats";
+import { secretEvents, secretHolding } from "@/lib/game/cast-stats";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { episodeFacts, factLabel, type FactView } from "./community-results";
@@ -45,13 +45,14 @@ export async function episodeResults(user: SessionUser, seasonId: string, couchI
   // A secret role (the Traitors' faction), and any result that gives one away, only for someone who has left by now.
   const secretKinds = new Set(secretFields(format));
   const telling = secretEvents(format, view.book);
+  const tellsHolding = secretHolding(format, view.book);
   const people = new Map<string, EpisodeResults["people"][number]>();
   for (const f of shared) {
     // "Nobody went home" is about no one: the episode page says so itself (its stage), and "Something else" flags it.
     if (f.kind === "noexit") continue;
     const { castaway } = StateLogic.Core.findCastawayByName(state, f.name);
     const stillIn = castaway?.status !== "eliminated";
-    if (stillIn && (secretKinds.has(f.kind) || (f.kind === "event" && telling.has(f.eventType)))) continue;
+    if (stillIn && (secretKinds.has(f.kind) || (f.kind === "event" && telling.has(f.eventType)) || (f.kind === "holding" && tellsHolding(f.eventType)))) continue;
     const name = castaway?.name ?? f.name;
     const p = people.get(name) ?? { name, photo: publicMediaSrc(castaway?.photoUrl), results: [] };
     p.results.push({ id: f.id, kind: f.kind, status: f.status, line: f.line, flags: f.flags, yours: f.yours, label: factLabel(state, f) });

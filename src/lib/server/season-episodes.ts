@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealSlide, type RevealTable } from "@/lib/game/episode-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -139,17 +140,18 @@ export async function nightPart(user: SessionUser, seasonId: string, leagueId: s
 async function callsSaid(user: SessionUser, seasonId: string, couchId: string | null, n: number, h: GameHere): Promise<Pick<RevealSheet, "answers" | "news"> | null> {
   const d = await episodeCalls(user, seasonId, couchId, n);
   const seats = new Set(h.state.players.map((p) => h.userOf(p.id)).filter(Boolean));
+  const short = (o: { label: string; goesBy?: string }) => calledOf({ name: o.label, goesBy: o.goesBy });
   const answers = d.questions.flatMap((q) => {
     const mine = d.mine[q.key];
     if (!mine) return [];
     const v = d.verdicts?.[q.key] ?? null;
     const said = q.options.find((o) => o.key === mine);
     const mark = v?.state === "known" ? (v.right.includes(mine) ? ("right" as const) : ("wrong" as const)) : v?.state === "off" ? ("off" as const) : ("open" as const);
-    const right = v?.state === "known" ? q.options.filter((o) => v.right.includes(o.key)).map((o) => o.label.split(" ")[0]) : [];
+    const right = v?.state === "known" ? q.options.filter((o) => v.right.includes(o.key)).map(short) : [];
     const was = q.kind === "yesno" ? (right[0] === "Yes" ? "It happened" : "It didn't happen") : right.length ? `It was ${right.length > 1 ? `${right.slice(0, -1).join(", ")} and ${right.at(-1)}` : right[0]}` : null;
     const also = d.people.filter((p) => p.userId !== user.id && seats.has(p.userId) && p.calls[q.key] === mine).map((p) => ({ id: p.userId, name: p.name }));
     const rule = mark === "wrong" ? was : mark === "off" ? (v as { why: string }).why : mark === "open" ? "Still to settle" : null;
-    return [{ ask: q.what ? `${q.what}?` : q.lead, said: q.kind === "yesno" ? (said?.label ?? mine) : (said?.label.split(" ")[0] ?? "Answered"), photo: said?.photo ?? null, mark, payoff: mark === "right" ? "+1" : "", amount: mark === "right" ? "+1" : null, ...(rule ? { rule } : {}), ...(also.length ? { also } : {}) }];
+    return [{ ask: q.what ? `${q.what}?` : q.lead, said: q.kind === "yesno" ? (said?.label ?? mine) : said ? short(said) : "Answered", photo: said?.photo ?? null, mark, payoff: mark === "right" ? "+1" : "", amount: mark === "right" ? "+1" : null, ...(rule ? { rule } : {}), ...(also.length ? { also } : {}) }];
   });
   if (!answers.length) return null;
   const known = answers.filter((a) => a.mark === "right" || a.mark === "wrong");
@@ -247,6 +249,8 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
   const schedule = schedules.get(seasonId);
   const airAt = (n: number) => schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
   const finalAt = finalAtOf(schedule);
+  // Its title from the listings: only on an episode you've seen (a title can give one away), so Tonight's recap cards can say it.
+  const titleOf = (n: number) => schedule?.episodes.find((e) => e.number === n)?.title ?? null;
   const now = Date.now();
   const finished = (n: number) => {
     const ep = schedule?.episodes.find((e) => e.number === n);
@@ -284,7 +288,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
 
   // An episode you've seen carries its write-up too (Tonight's Last time, the episode's page: docs/design-round/tonight-writeup-spec.md),
   // not only a show's with no results: a competition's says how the vote went, which its Out plate can't.
-  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
+  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, title: titleOf(ep.number), summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
   // A show you only watch (step 10): every episode that's aired is listed, with results or not, seen by you or not yet.
   if (!here.length) {
     for (const e of schedule?.episodes ?? []) {
@@ -563,18 +567,22 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   if (replay && !again && before.seen !== EVERYTHING) throw new HttpError(400, "Only an episode you've revealed plays again");
   if (!again) refuseHole(before.here, n);
   // Each league once (reveal.ts moves its linked leagues too, and a second call for one of those is a no-op).
-  const tell = new Set<string>();
-  for (const h of replay ? [] : before.here) {
-    if (h.mark !== null && n > h.mark) {
-      try {
-        await markRevealed(user, h.game.leagueId, h.playerId, n, false, [], tell);
-      } catch (e) {
-        // A late joiner's league that isn't in step: left at its own week (it reveals one at a time).
-        if (!(e instanceof HttpError)) throw e;
+  const tell = new Map<string, number>();
+  try {
+    for (const h of replay ? [] : before.here) {
+      if (h.mark !== null && n > h.mark) {
+        try {
+          await markRevealed(user, h.game.leagueId, h.playerId, n, false, [], tell);
+        } catch (e) {
+          // A late joiner's league that isn't in step: left at its own week (it reveals one at a time).
+          if (!(e instanceof HttpError)) throw e;
+        }
       }
     }
+  } finally {
+    // The games that moved are told even when a later one broke: asked again, they're there already and say nothing.
+    tellReveal(user.id, tell, n);
   }
-  tellReveal(user.id, [...tell], n);
 
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
@@ -830,7 +838,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // couldn't be read): a carry into one whose write breaks failed the game carrying it, its own write done, and named the broken one
   // revealed (the review of the three asks, finding 2). The others linked to them still move with them.
   const asked = todo.map((h) => h.game.leagueId);
-  const tell = new Set<string>();
+  const tell = new Map<string, number>();
   for (const h of todo) {
     try {
       await markRevealed(user, h.game.leagueId, h.playerId, n, false, [...unread, ...asked.filter((id) => id !== h.game.leagueId)], tell);
@@ -840,7 +848,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it", retry: !(e instanceof HttpError) });
     }
   }
-  tellReveal(user.id, [...tell], n);
+  tellReveal(user.id, tell, n);
   const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
   for (const id of ids) {

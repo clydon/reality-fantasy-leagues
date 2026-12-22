@@ -169,3 +169,15 @@ test("the row for someone out: how far they went, beside the place, on every sta
   assert.equal(p.chip, "Out");
   assert.deepEqual(M.cardWords(p, { life: "final", line: "Finale next" }, { place: 4 }), { chip: "4th", fact: "Out of lives · 2 still in", won: false });
 });
+
+test("a game that ended before its season asks nobody for the next episode, once your mark has seen it end", () => {
+  const cut = league({ preset: "weekly-lineup", rank: { by: "standing", cut: [{ at: { every: 1 }, out: 1 }] } });
+  night(cut, 1, ["ann", "bo", "cy"]);
+  assert.ok(asked(cut, "ann", 1).includes("lineup"));
+  night(cut, 2, ["ann", "bo"]);
+  night(cut, 3, ["ann"]);
+  assert.equal(S.gameOver(cut), true);
+  assert.deepEqual(asked(cut, "ann", 3).filter((k) => k !== "results"), []);
+  // Behind: nothing says it ended until they've seen it.
+  assert.ok(asked(cut, "ann", 2).includes("lineup"));
+});

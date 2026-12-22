@@ -1,3 +1,4 @@
+import { telling, TOLD_LATER } from "./episode-view";
 import { momentNamer } from "./moment-names";
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
@@ -120,8 +121,9 @@ export interface CastWeeks {
   points: Record<string, number[]>;
   /** BACKLOG 251 (a castaway's sheet opened from a week leads with it): a show's moments behind each week's points, per castaway and
    *  episode (`episodes`' order), each [its name's index in `labels`, its points at the game's scoring, how many]; every moment,
-   *  those this game gives nothing for too; `keys[i]` is `labels[i]`'s moment key (the show's stats key it the same way). Absent for
-   *  a sport (its lines are stats, not moments). */
+   *  those this game gives nothing for too; `keys[i]` is `labels[i]`'s moment key (the show's stats key it the same way). Never one
+   *  that tells a still-in castaway's secret role (episode-view.ts telling): its points go under TOLD_LATER until they've left, so a
+   *  week still adds up. Absent for a sport (its lines are stats, not moments). */
   moments?: { labels: string[]; keys: string[]; of: Record<string, [number, number, number][][]> };
   /** What each episode's points multiply by (a finale's double, a phase's window, the top scorer's twist), only when one isn't 1. */
   times?: number[];
@@ -145,6 +147,8 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
     row[i] = StateLogic.roundPoints(row[i] + p);
   };
   const nameOf = momentNamer(view);
+  const tells = telling(view);
+  const byId = new Map(view.castaways.map((c) => [c.id, c]));
   const labels: string[] = [];
   const keys: string[] = [];
   const of: Record<string, [number, number, number][][]> = {};
@@ -160,18 +164,22 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
       if (!ev.castawayId) continue;
       const p = StateLogic.ActiveRosterLogic.eventPoints(view, ev, ep.number);
       add(ev.castawayId, i, p);
+      // Counted, never named, while it would tell a secret role (nor said at all where it's worth nothing here).
+      const who = byId.get(ev.castawayId);
+      const later = !!who && tells(who, ev.type);
+      if (later && p === 0) continue;
       // The moment in the show's words (the Started card's reason is the same string), one entry a name and its count.
-      const label = nameOf(ev.type);
+      const label = later ? TOLD_LATER : nameOf(ev.type);
       let at = labels.indexOf(label);
       if (at < 0) {
         at = labels.push(label) - 1;
-        keys.push(ev.type);
+        keys.push(later ? "toldLater" : ev.type);
       }
       const week = ((of[ev.castawayId] ??= eps.map(() => []))[i] ??= []);
       const had = week.find((x) => x[0] === at);
       if (had) {
         had[1] = StateLogic.roundPoints(had[1] + p);
-        had[2] += 1;
+        if (!later) had[2] += 1;
       } else week.push([at, p, 1]);
     }
   });

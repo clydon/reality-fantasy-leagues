@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useState } from "react";
 import { Check, Users } from "lucide-react";
 import { answerCouchMoment, useAfterResults, useCouchMoments, type CouchMoments } from "../data";
@@ -14,7 +15,6 @@ import { Face } from "./parts";
 // agreeing do, and every game on the couch counts it then. Only this couch sees it.
 
 type Moment = CouchMoments["moments"][number];
-const first = (name: string) => name.split(" ")[0];
 const pickLine = (picks: { name: string; times?: number }[]) => (picks.length ? picks.map((p) => `${first(p.name)}${p.times ? ` ×${p.times}` : ""}`).join(", ") : "Nobody");
 
 export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: string; couchId: string | null; episode: number }) {

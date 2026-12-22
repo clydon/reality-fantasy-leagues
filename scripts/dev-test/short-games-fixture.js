@@ -7,7 +7,8 @@
 // (Round 3's story), the next episode's games are still open for alex and sam: riley and jordan have answered, they haven't. With
 // `bots` (Round 3's couch of one against computer players), each short game is alex's alone against that many computer players
 // (Ada, Max, ...; normal), who answer as the rest do. With `next: false` (B3's Again), the next episode has no games yet: the
-// last episode's are the newest, with nothing on after them.
+// last episode's are the newest, with nothing on after them. `runs`: more games, each over its own few episodes ([{ from, to, kind }]:
+// a three-episode game that ends before the season does), in the list with their last episode.
 //
 //   node scripts/dev-test/short-games-fixture.js up [--episodes=20] [--through=19] [--each=3] [--open] [--bots=2] [--no-next]
 //   node scripts/dev-test/short-games-fixture.js down
@@ -36,24 +37,26 @@ const CTX = B.ctxOf({ show: "Survivor", season: 51, rulebook: "survivor" });
 const feel = (s) => crypto.createHash("sha256").update(s).digest().readUInt32BE(0) / 2 ** 32;
 const code = () => Array.from(crypto.randomBytes(6), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
 
-async function up(pool, { episodes = 20, through = 19, each = 3, open = false, bots = 0, next = true } = {}) {
+async function up(pool, { episodes = 20, through = 19, each = 3, open = false, bots = 0, next = true, runs = [] } = {}) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("short-games-fixture runs against a local database only");
   const fx = await fixture.up(pool, { episodes, through });
   const { data, seen, SHOW } = fixture.shape();
   const users = fx.users;
   const games = [];
-  for (let n = 1; n <= Math.min(episodes, through + (next ? 1 : 0)); n++) {
-    for (let k = 0; k < each; k++) {
-      const kind = KINDS[(n + k) % KINDS.length];
+  // Each short game: the episodes it plays, its slug's end and its kind.
+  const plan = runs.map((r, i) => ({ from: r.from, n: r.to, k: `run${i}`, kind: r.kind ?? "sheet" }));
+  for (let n = 1; n <= Math.min(episodes, through + (next ? 1 : 0)); n++) for (let k = 0; k < each; k++) plan.push({ from: n, n, k, kind: KINDS[(n + k) % KINDS.length] });
+  {
+    for (const { from, n, k, kind } of plan) {
       const seats = bots ? ["alex"] : SEATS;
       const state = JSON.parse(JSON.stringify(buildDemoState({ ...data, players: seats.map((key) => ({ key, name: key, color: "#888" })) }, "pickem", through)));
       S.migrateLeagueState(state);
       state.settings.showId = SHOW;
       state.settings.wikiSeason = 51;
-      const problems = S.setGame(state, { ...C.baseById(kind).spec, span: { from: n, to: n } }, { ctx: CTX });
+      const problems = S.setGame(state, { ...C.baseById(kind).spec, span: { from, to: n } }, { ctx: CTX });
       if (problems.length) throw new Error(`${kind} on Episode ${n}: ${JSON.stringify(problems)}`);
       for (let b = 0; b < bots; b++) Bots.addBot(state, "normal");
-      const name = `${C.baseById(kind).name} · Episode ${n}`;
+      const name = `${C.baseById(kind).name} · ${from === n ? `Episode ${n}` : `Episodes ${from} to ${n}`}`;
       const { rows } = await pool.query(
         `INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, now() - make_interval(days => $7::int)) RETURNING id`,
         [name, `zt-nd-short-${n}-${k}`, code(), JSON.stringify(state), users.alex, fx.couchId, 7 * (through + 1 - n) + 1]
@@ -66,14 +69,15 @@ async function up(pool, { episodes = 20, through = 19, each = 3, open = false, b
       }
       // Each person's answers for the episode, as the app stores them: who goes home among who was still in going into it (the one
       // who did, now and then), an idol found or not.
-      const stillIn = data.castaways.filter((c) => c.exitEpisode >= n).map((c) => state.castaways.find((x) => x.name === c.name)).filter(Boolean);
-      const out = data.castaways.find((c) => c.exitEpisode === n);
+      for (let ep = from; ep <= n; ep++) {
+      const stillIn = data.castaways.filter((c) => c.exitEpisode >= ep).map((c) => state.castaways.find((x) => x.name === c.name)).filter(Boolean);
+      const out = data.castaways.find((c) => c.exitEpisode === ep);
       for (const [j, p] of state.players.entries()) {
         const who = seats[j] ?? p.name;
-        if (open && n === through + 1 && (who === "alex" || who === "sam")) continue;
+        if (open && ep === through + 1 && (who === "alex" || who === "sam")) continue;
         const pid = p.id;
         for (const q of S.AnswerLogic.questions(state)) {
-          const r = feel(`${leagueId}|${who}|${q.id}`);
+          const r = feel(`${leagueId}|${who}|${q.id}${from === n ? "" : `|${ep}`}`);
           let answer;
           if (q.answer === "person") {
             const right = out && q.settle && q.settle.take === "out" ? state.castaways.find((x) => x.name === out.name) : null;
@@ -82,11 +86,12 @@ async function up(pool, { episodes = 20, through = 19, each = 3, open = false, b
           else continue;
           await pool.query(
             `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, NULL, 0, 0)`,
-            [leagueId, pid, q.id, n, JSON.stringify(answer)]
+            [leagueId, pid, q.id, ep, JSON.stringify(answer)]
           );
         }
       }
-      games.push({ leagueId, episode: n, kind });
+      }
+      games.push({ leagueId, episode: n, from, kind, name });
     }
   }
   return { ...fx, games };

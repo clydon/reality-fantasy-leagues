@@ -14,7 +14,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castPhotosFor } from "./show-art";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { bioLine, propsLine } from "@/lib/cast-props-words";
-import { cleanBio, type CastBio } from "@/lib/game/formats/cast-prompt.js";
+import { cleanBio, cleanGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
 import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tribesDue } from "./season-cast";
 
 // A season and its cast on the desk (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 5): a season's
@@ -143,11 +143,12 @@ interface CastRow {
   locked_at: Date | null;
   props: unknown;
   bio: unknown;
+  goes_by: string | null;
 }
 
 async function castRow(id: string): Promise<CastRow> {
   if (!isUuid(id)) throw new HttpError(404, "Not in any season's cast");
-  const { rows } = await pool.query<CastRow>("SELECT id, season_id, name, tribe_name, photo_url, locked_at, props, bio FROM season_cast WHERE id = $1", [id]);
+  const { rows } = await pool.query<CastRow>("SELECT id, season_id, name, tribe_name, photo_url, locked_at, props, bio, goes_by FROM season_cast WHERE id = $1", [id]);
   if (!rows.length) throw new HttpError(404, "Not in any season's cast");
   return rows[0];
 }
@@ -197,7 +198,10 @@ async function usesOf(c: CastRow, seasonId: string): Promise<CastawayUse> {
 export interface DeskCastaway {
   id: string;
   name: string;
+  /** Their short name everywhere: what they go by, else their first name. */
   first: string;
+  /** What they go by where the season says so (season_cast.goes_by); null: their first name. */
+  goesBy: string | null;
   group: string | null;
   /** Their starting group is named like a secret role: the page says it's hidden. */
   groupSecret: boolean;
@@ -251,7 +255,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     seasonCastProperties(s.id),
   ]);
   const views = propertyViews(properties);
-  const first = firstOf(c.name);
+  const first = c.goes_by ?? firstOf(c.name);
   const groupSecret = !!c.tribe_name && isSecretRole(c.tribe_name, roles);
   const joined = changes.some((r) => r.field === "added" && s.cast_approved_at && r.changed_at > s.cast_approved_at);
   const tag: DeskCastaway["tag"] = out.length ? "Out" : joined && !use.teams ? "New" : "Still in";
@@ -263,7 +267,9 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
   const field = (r: { field: string; before: string | null; after: string | null }) =>
     r.field === "name"
       ? `Renamed ${r.after} (was ${r.before})`
-      : r.field === "tribe"
+      : r.field === "goesBy"
+        ? goesByLine(r.after, r.before)
+        : r.field === "tribe"
         ? `Starting ${terms.group}: ${r.after ?? "none"} (was ${r.before ?? "none"})`
         : r.field === "photo"
           ? r.after
@@ -285,6 +291,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     id,
     name: c.name,
     first,
+    goesBy: c.goes_by,
     group: c.tribe_name,
     groupSecret,
     photo: publicMediaSrc(c.photo_url),
@@ -336,7 +343,9 @@ function whyNot(first: string, use: CastawayUse): { line: string; why: string } 
   return { line, why };
 }
 
-type CastField = "name" | "group" | "photo" | "props" | "bio";
+type CastField = "name" | "goesBy" | "group" | "photo" | "props" | "bio";
+/** "Goes by Kilby (was their first name)". */
+const goesByLine = (after: string | null, before: string | null) => `Goes by ${after ?? "their first name"} (was ${before ?? "their first name"})`;
 const jsonOr = (s: string | null): unknown => {
   if (!s) return null;
   try {
@@ -359,6 +368,9 @@ async function writeCastField(userId: string, id: string, field: CastField, valu
       await pool.query("UPDATE season_cast SET name = $2 WHERE id = $1", [id, value]);
       await renameInSeasonDecisions(pool, c.season_id, c.name, value);
       await log("name", c.name, value);
+    } else if (field === "goesBy") {
+      await pool.query("UPDATE season_cast SET goes_by = $2 WHERE id = $1", [id, value]);
+      await log("goesBy", c.goes_by, value);
     } else if (field === "photo") {
       await pool.query("UPDATE season_cast SET photo_url = $2 WHERE id = $1", [id, value]);
       await log("photo", c.photo_url, value);
@@ -387,7 +399,7 @@ async function writeCastField(userId: string, id: string, field: CastField, valu
         if (k?.photoUrl) k.photoUrl = undefined;
       });
   const before =
-    field === "name" ? c.name : field === "photo" ? c.photo_url : field === "props" ? JSON.stringify(propsOf(c.props)) : field === "bio" ? (c.bio ? JSON.stringify(c.bio) : null) : c.tribe_name;
+    field === "name" ? c.name : field === "goesBy" ? c.goes_by : field === "photo" ? c.photo_url : field === "props" ? JSON.stringify(propsOf(c.props)) : field === "bio" ? (c.bio ? JSON.stringify(c.bio) : null) : c.tribe_name;
   return { before, c, s };
 }
 
@@ -398,7 +410,7 @@ async function waitingAnswer(db: Db, seasonId: string): Promise<{ id: string; pe
 }
 
 const castNow = async (seasonId: string) =>
-  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => ({ id: r.id, name: r.name, group: r.tribe_name, photo: r.photo_url, locked: !!r.locked_at }));
+  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at, goes_by FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => ({ id: r.id, name: r.name, goesBy: r.goes_by, group: r.tribe_name, photo: r.photo_url, locked: !!r.locked_at }));
 
 /**
  * Noticed bh: an Override settles that person's line in a waiting answer. The admin has said what their name (or starting
@@ -434,14 +446,18 @@ async function settle(seasonId: string, plan: { id: string; people: TheirCastawa
 /** Override: an admin's change to a castaway's name, starting group or photo, for every game on the season (tier 1, Undo). */
 export async function overrideCastaway(user: SessionUser, id: string, body: { field?: unknown; value?: unknown }): Promise<DeskCastaway & { changeId: string; text: string }> {
   const field = body.field as CastField;
-  if (!["name", "group", "photo", "props", "bio"].includes(field)) throw new HttpError(400, "field is name, group, photo, props or bio");
+  if (!["name", "goesBy", "group", "photo", "props", "bio"].includes(field)) throw new HttpError(400, "field is name, goesBy, group, photo, props or bio");
   if (field === "props" || field === "bio") return overrideDetails(user, id, field, body.value);
-  const value = typeof body.value === "string" && body.value.trim() ? body.value.trim().slice(0, 300) : null;
+  const given = typeof body.value === "string" && body.value.trim() ? body.value.trim().slice(0, 300) : null;
+  // What they go by: their first name (or nothing) is none of its own.
+  const value = field === "goesBy" ? cleanGoesBy(given, (await castRow(id)).name) : given;
+  if (field === "goesBy" && given && given.length > 30) throw new HttpError(400, "That's too long to go by: 30 letters at most.");
   if (field === "name" && !value) throw new HttpError(400, "A name can't be blank.");
   if (field === "photo" && value && !/^https?:\/\/\S+$/i.test(value)) throw new HttpError(400, "That isn't a link. It starts https://");
   const was = await castRow(id);
   if (field === "name" && value === was.name) throw new HttpError(409, "That's their name already");
-  const plan = field === "photo" ? null : await planSettle(was.season_id, id, field, value);
+  if (field === "goesBy" && value === was.goes_by) throw new HttpError(409, value ? "They go by that already" : "They go by their first name already");
+  const plan = field === "photo" || field === "goesBy" ? null : await planSettle(was.season_id, id, field, value);
   const { before, c, s } = await writeCastField(user.id, id, field, value);
   const settled = plan ? await settle(c.season_id, plan) : false;
   const games = await gamesOn(s.id);
@@ -450,7 +466,9 @@ export async function overrideCastaway(user: SessionUser, id: string, body: { fi
   const line =
     field === "name"
       ? `Renamed ${value} (was ${before})`
-      : field === "photo"
+      : field === "goesBy"
+        ? goesByLine(value, before)
+        : field === "photo"
         ? value
           ? /tmdb\.org/i.test(value)
             ? "Photo from TMDB"
@@ -463,7 +481,9 @@ export async function overrideCastaway(user: SessionUser, id: string, body: { fi
   const text =
     field === "name"
       ? `Renamed ${value}${where}`
-      : field === "photo"
+      : field === "goesBy"
+        ? `${c.name} goes by ${value ?? first}${where}`
+        : field === "photo"
         ? value
           ? `${first}'s photo changed${where}`
           : `${first}'s photo removed`

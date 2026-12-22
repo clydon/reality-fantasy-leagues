@@ -79,6 +79,28 @@ export function headlineAgrees(headline: string, summary: string, out: string[])
   return namesAnyone(headline, out) && countsIn(headline).every((c) => inSummary.has(c));
 }
 
+/** A headline in sentence case: research sometimes writes one in title case ("Chef Moe Defended the Crew on Their Night Off"), which
+ *  reads loud under a caps headline. Only where most of its long words are capitalised; the first word, names and whatever the
+ *  write-up itself capitalises mid-sentence ("Tribal Council", "Chef") keep theirs, as do words in capitals ("JP", "FBI"). */
+export function sentenceCase(headline: string, summary: string, names: string[] = []): string {
+  const words = headline.split(" ");
+  const bare = (w: string) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/['’]s$/i, "");
+  const long = words.slice(1).filter((w) => bare(w).length > 3);
+  if (long.length < 2 || long.filter((w) => /^\p{Lu}/u.test(bare(w))).length < long.length * 0.6) return headline;
+  // Capitals that open a sentence say nothing; every other one in the write-up is a name of something.
+  const kept = new Set([...names.flatMap((n) => n.split(/\s+/)), ...summary.split(/(?<=[.!?:]["”’]?)\s+/).flatMap((s) => s.split(/\s+/).slice(1))].map(bare).filter((w) => /^\p{Lu}/u.test(w)));
+  return words.map((w, i) => (!i || kept.has(bare(w)) || /^\p{Lu}{2,}$/u.test(bare(w)) ? w : w.replace(/\p{L}/u, (c) => c.toLowerCase()))).join(" ");
+}
+
+/** Whether a headline only says again who left ("Kristin and Kilby Were Voted Out Together" under "Kristin and Kilby out"): their names
+ *  and the plain words for leaving, nothing else. */
+export function onlyWhoLeft(headline: string, out: string[]): boolean {
+  if (!out.length) return false;
+  const plain = new Set("and was were is are has have been got voted out eliminated banished murdered sent home left leaves leave the island game show castle tribal council at in from both together".split(" "));
+  const names = new Set(out.flatMap((n) => n.toLowerCase().split(/\s+/)));
+  return headline.toLowerCase().split(/[\s,]+/).map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")).filter(Boolean).every((w) => plain.has(w) || names.has(w));
+}
+
 /** A count never breaks across lines at its dash ("8–3–" / "3–1"): a word joiner each side of the dash. */
 export const keepCounts = (s: string) => s.replace(/(\d)\s*([–-])\s*(?=\d)/g, "$1⁠$2⁠");
 

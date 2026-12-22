@@ -1634,30 +1634,43 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
         {order.map((r, i) => {
           const place = places[i];
           const you = r.person.you;
+          const plays = (
+            <span className="flex gap-1">
+              {r.played ? (
+                r.plays.map((x) => {
+                  const c = castOf(x.id);
+                  return (
+                    // A 28px face at 2px, its first name under it, the points under that (games-shape §6; faces always with names).
+                    <span key={x.id} data-box-face={firstName(c?.name)} className={`grid justify-items-center gap-0.5 ${compact ? "min-w-10" : "w-10"}`}>
+                      <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
+                      <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker max-w-full truncate text-muted-foreground"}>{firstName(c?.name)}</small>
+                      <small className={`type-num text-[12px] ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</small>
+                    </span>
+                  );
+                })
+              ) : (
+                <span className="text-detail text-muted-foreground">{wg.lineup || r.bench.length ? "No lineup" : wg.page.places.some((x) => x.startsWith("move:pick")) || gl.design.value === "streak" ? "No pick" : "Nothing this episode"}</span>
+              )}
+            </span>
+          );
           const body = (
             <>
               <span className="type-num text-center text-num-row text-muted-foreground">{r.played ? place : "–"}</span>
               <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} bot={r.person.bot} />
-              <span className="min-w-0">
-                <b className="block truncate text-row">{you ? "You" : r.person.first}</b>
-              </span>
-              <span className="flex gap-1">
-                {r.played ? (
-                  r.plays.map((x) => {
-                    const c = castOf(x.id);
-                    return (
-                      // A 28px face at 2px, its first name under it, the points under that (games-shape §6; faces always with names).
-                      <span key={x.id} data-box-face={firstName(c?.name)} className="grid w-10 justify-items-center gap-0.5">
-                        <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
-                        <small className="type-kicker max-w-full truncate text-muted-foreground">{firstName(c?.name)}</small>
-                        <small className={`type-num text-[12px] ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</small>
-                      </span>
-                    );
-                  })
-                ) : (
-                  <span className="text-detail text-muted-foreground">{wg.lineup || r.bench.length ? "No lineup" : wg.page.places.some((x) => x.startsWith("move:pick")) || gl.design.value === "streak" ? "No pick" : "Nothing this episode"}</span>
-                )}
-              </span>
+              {/* On the Games tab's card (`compact`) names stay whole ("Sharonda", never "SHARO…"): short of room, the plays drop under. */}
+              {compact ? (
+                <span className="col-[3/5] flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                  <b className="text-row">{you ? "You" : r.person.first}</b>
+                  {plays}
+                </span>
+              ) : (
+                <>
+                  <span className="min-w-0">
+                    <b className="block truncate text-row">{you ? "You" : r.person.first}</b>
+                  </span>
+                  {plays}
+                </>
+              )}
               <b className={`type-num text-right text-num ${r.total < 0 ? "text-muted-foreground" : r.total === 0 ? "text-muted-foreground" : ""}`}>{r.played ? signed(r.total) : ""}</b>
               {/* The door's chevron at the row's end, as every door's (games-shape §6). */}
               {!you && !compact ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <span />}

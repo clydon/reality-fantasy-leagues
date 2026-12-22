@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Crown, HeartCrack, X } from "lucide-react";
+import { Crown, HeartCrack, HeartPlus, ShieldCheck, X } from "lucide-react";
 import type { BracketSide, NightCell, StoryPicture, StoryRow, StorySeat, Turn } from "@/lib/game/won-story";
 import { colourField } from "../sports/team-field";
 import { RaceChart } from "../sports/race-chart";
@@ -139,7 +139,12 @@ export function WonPicture({ picture: p, turn, seats, look, room, ep }: { pictur
   return (
     <figure data-won-picture={p.kind} className="mt-3">
       {/* A bracket's rounds are named over its columns. */}
-      {p.kind !== "bracket" && <figcaption className="type-label mb-2 flex min-h-8 items-center text-muted-foreground">{p.caption}</figcaption>}
+      {p.kind !== "bracket" && (
+        <figcaption className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-3 text-muted-foreground">
+          <span className="type-label">{p.caption}</span>
+          {p.kind === "nights" && p.of === "lives" && <LivesKey rows={p.rows} />}
+        </figcaption>
+      )}
       {p.kind === "nights" && <Nights p={p} who={who} look={look} room={room - 76} wipe={wipe} ep={ep} />}
       {p.kind === "bracket" && <Bracket p={p} who={who} look={look} room={room - 12} wipe={wipe} />}
       {p.kind === "bars" && <Totals p={p} who={who} look={look} room={room - 54} />}
@@ -214,6 +219,28 @@ function Nights({ p, who, look, room, wipe, ep }: { p: Extract<StoryPicture, { k
   );
 }
 
+/** What the marks beside a broken heart are, only when one is drawn: a life bought back, a mulligan spent. */
+function LivesKey({ rows }: { rows: StoryRow[] }) {
+  const has = (s: string) => rows.some((r) => r.cells.some((c) => c.state === s));
+  if (!has("back") && !has("saved")) return null;
+  return (
+    <span data-won-key className="type-small flex items-center gap-3">
+      {has("back") && (
+        <span className="flex items-center gap-1">
+          <HeartPlus aria-hidden className="size-4" />
+          Bought back in
+        </span>
+      )}
+      {has("saved") && (
+        <span className="flex items-center gap-1">
+          <ShieldCheck aria-hidden className="size-4" />
+          Mulligan
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Cell({ c, of, tone, joined, gap }: { c: NightCell; of: string; tone: string; joined: boolean; gap: number }) {
   if (c.state === "bar")
     return (
@@ -222,13 +249,20 @@ function Cell({ c, of, tone, joined, gap }: { c: NightCell; of: string; tone: st
       </span>
     );
   // A pool on lives is a line while they're in it, broken where a life went.
-  if (of === "lives")
+  if (of === "lives") {
+    const ink = { color: tone === QUIET ? "var(--muted-foreground)" : tone };
+    const Mark = c.state === "back" ? HeartPlus : c.state === "saved" ? ShieldCheck : c.state === "lost" ? HeartCrack : null;
     return (
-      <span className="relative grid min-w-0 flex-1 place-items-center">
-        {c.state !== "none" && <i className="absolute left-0 h-[3px]" style={{ background: tone, right: joined ? -gap : 0, opacity: c.state === "lost" ? 0 : 1 }} />}
-        {c.state === "lost" && <HeartCrack className="relative size-[18px] flex-none" style={{ color: tone === QUIET ? "var(--muted-foreground)" : tone }} />}
+      <span className="relative flex min-w-0 flex-1 items-center justify-center">
+        {c.state !== "none" && <i className="absolute left-0 h-[3px]" style={{ background: tone, right: joined ? -gap : 0, opacity: Mark ? 0 : 1 }} />}
+        {/* Two lives on one night (both picks went): two hearts. */}
+        {Array.from({ length: (c.lives ?? 1) - 1 }, (_, i) => (
+          <HeartCrack key={i} className="relative -mr-1.5 size-[18px] flex-none" style={ink} />
+        ))}
+        {Mark && <Mark className="relative size-[18px] flex-none" style={ink} />}
       </span>
     );
+  }
   if (c.state === "lost")
     return (
       <span className="grid min-w-0 flex-1 place-items-center">

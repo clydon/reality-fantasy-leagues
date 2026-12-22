@@ -75,9 +75,12 @@ const onArt = (kind: "primary" | "plate" | "outline") =>
       ? "bg-plate text-plate-foreground"
       : "bg-[rgba(16,14,21,.55)] text-white outline-[1.5px] -outline-offset-[1.5px] outline-white/60 backdrop-blur-sm";
 
+/** The answer that moves you on, off the art: solid ink, so it never reads as the quieter of the two. */
+const SOLID = "bg-foreground text-background";
+
 /** The control's line while behind: "Seen Ep 9?", when it aired and how many are out (the ruler's dashed run shows which), Yes
  *  (the one yellow only when the reveal holds it) and Not yet. */
-export function StepLine({ show, seen, latest, primary, onYes, onLater }: { show: ShowData; seen: number; latest: number; primary: boolean; onYes: () => void; onLater: () => void }) {
+export function StepLine({ show, seen, latest, primary, onYes, onLater, ground = false }: { show: ShowData; seen: number; latest: number; primary: boolean; onYes: () => void; onLater: () => void; /** On Tonight's own ground (A 2.0), not the art. */ ground?: boolean }) {
   const next = seen + 1;
   const air = useAirDates(show.header?.seasonId ?? null);
   const aired = airedOn(air.of(next));
@@ -92,7 +95,7 @@ export function StepLine({ show, seen, latest, primary, onYes, onLater }: { show
         <MarkDoor show={show} seen={seen} text={text} />
       </div>
       <span className="flex flex-none gap-1.5">
-        <button type="button" data-ask-yes onClick={onYes} className={`nd-press h-11 rounded-[4px] px-4 text-row font-bold ${onArt(primary ? "primary" : "plate")}`}>
+        <button type="button" data-ask-yes onClick={onYes} className={`nd-press h-11 rounded-[4px] px-4 text-row font-bold ${ground && !primary ? SOLID : onArt(primary ? "primary" : "plate")}`}>
           Yes
         </button>
         <button type="button" data-ask-later onClick={onLater} className={`nd-press h-11 flex-none rounded-[4px] px-3 text-row font-bold ${onArt("outline")}`}>
@@ -105,7 +108,7 @@ export function StepLine({ show, seen, latest, primary, onYes, onLater }: { show
 
 /** After Not yet: the line keeps its form, its answers in the same places: the next one's act where Yes was (Seen Ep 9, or Reveal
  *  Ep 9 on a show you play; the same guard), Watch along where Not yet was. No question any more, so no data-ask-line. */
-export function StepLaterLine({ show, seen, play, primary, onYes, onWatch }: { show: ShowData; seen: number; play: boolean; primary: boolean; onYes: () => void; onWatch: () => void }) {
+export function StepLaterLine({ show, seen, play, primary, onYes, onWatch, ground = false }: { show: ShowData; seen: number; play: boolean; primary: boolean; onYes: () => void; onWatch: () => void; ground?: boolean }) {
   const next = seen + 1;
   const air = useAirDates(show.header?.seasonId ?? null);
   const aired = airedOn(air.of(next));
@@ -116,7 +119,7 @@ export function StepLaterLine({ show, seen, play, primary, onYes, onWatch }: { s
         <MarkDoor show={show} seen={seen} text={aired ? `${epName(show.words, next, "short")} aired ${aired}` : `Through ${epName(show.words, seen, "short")}`} />
       </div>
       <span className="flex flex-none gap-1.5">
-        <button type="button" data-step-seen={next} onClick={onYes} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${onArt(primary ? "primary" : "plate")}`}>
+        <button type="button" data-step-seen={next} onClick={onYes} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${ground && !primary ? SOLID : onArt(primary ? "primary" : "plate")}`}>
           {play ? "Reveal" : "Seen"} {epName(show.words, next, "tag")}
         </button>
         <button type="button" data-ask-watch onClick={onWatch} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${onArt("outline")}`}>

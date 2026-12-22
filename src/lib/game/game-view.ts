@@ -16,11 +16,14 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { calledOf } from "./cast-name.js";
+import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
+import { telling, toldItems } from "./episode-view";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
@@ -32,6 +35,8 @@ import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type
 export interface CastFace {
   id: string;
   name: string;
+  /** What they go by where it isn't their first name ("Kilby": cast-name.js); a show's cast only. */
+  goesBy?: string;
   photo: string | null;
   /** Their group now, as far as you've seen. */
   tribe: { name: string; colour: string } | null;
@@ -486,6 +491,9 @@ export interface GameView extends GameRefIn {
   /** Step A11 part 3: a co-op game's lives (the couch's together) and its result, won or lost by all, as far as you've seen (its
    *  walk on your copy); null for any other game. What it shows is U1's. */
   coop: CoopWalk | null;
+  /** A game of secret roles, once they're out at your mark (never before: the viewer's copy carries no stamp till then): the role's name,
+   *  who had it and what it paid each of them over the season. Absent otherwise. */
+  roles?: { name: string; holders: { playerId: string; points: number }[] };
   /** Step A11 part 4: head to head, as far as you've seen: your record, this week's matchup and the last one, the playoffs (the
    *  seeds, the bracket so far, the champion); null for any other game, or with no seat. What it shows is U1's. */
   matchups: MatchupView | null;
@@ -713,6 +721,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     waiting,
     pace: null,
     coop: calls?.walk?.coop ?? null,
+    ...rolesOut(view),
     matchups,
     // The teams as the table ranked them (each row's side), not worked out again.
     teams: StateLogic.TeamLogic.view(view, seat ? me : null, everyone.map((r) => ({ playerId: r.playerId, total: r.points, team: r.side }))),
@@ -904,6 +913,14 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
 }
 
 /** A pool's history row as the table carries it (Round 5: with its night beyond right or wrong, game-plays.ts PickNight). */
+/** GameView.roles: the secret roles as this copy has them, nothing until they're revealed in it. */
+function rolesOut(view: LeagueState): Pick<GameView, "roles"> {
+  const R = StateLogic.SecretRoleLogic;
+  const cfg = R.of(view);
+  const known = cfg ? R.known(view) : null;
+  return cfg && known ? { roles: { name: cfg.name, holders: known.holders.map((id) => ({ playerId: id, points: R.pointsOf(view, id, known.holders) })) } } : {};
+}
+
 function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number }): RowPick {
   const out: RowPick = { episode: p.episode, castawayId: p.castawayId, correct: p.correct };
   if (p.second) out.second = { id: p.second.castawayId, correct: p.second.void ? null : p.second.correct, void: !!p.second.void };
@@ -992,6 +1009,8 @@ function weeksOrLines(view: LeagueState, playerId: string): LineupWeek[] {
 }
 
 export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
+  // The why (and its points) names nothing that tells a still-in castaway's secret role (toldItems); the points stay the game's own.
+  const tells = telling(view);
   return [...scoredEpisodes(view)]
     .sort((a, b) => a.number - b.number)
     .map((ep) => {
@@ -1000,7 +1019,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         episode: ep.number,
         total: b.total,
         predictions: b.predictions,
-        started: b.started.map((l) => { const why = whyOf(l.items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => l.items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
+        started: b.started.map((l) => { const items = toldItems(l.items, (t) => tells(l.c, t)); const why = whyOf(items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };
@@ -1031,12 +1050,14 @@ function cardDays(view: LeagueState, next: number | null): { next: CardDay | nul
  *  earned, and why), oldest first. Only scored episodes, so nobody's picks show before their episode has results. */
 function pickWeeksOf(view: LeagueState, playerId: string): LineupWeek[] {
   const nameOf = momentNamer(view);
+  const tells = telling(view);
+  const held = (id: string) => { const c = view.castaways.find((x) => x.id === id); return (type: string) => !!c && tells(c, type); };
   return [...scoredEpisodes(view)]
     .sort((a, b) => a.number - b.number)
     .map((ep) => {
       const sc = StateLogic.ActiveRosterLogic.episodeScore(view, ep, playerId) as { total: number; lines: { castawayId: string; points: number }[] };
       const evs = StateLogic.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
-      const why = (id: string) => whyOf(evs.filter((e) => e.castawayId === id).map((e) => ({ label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })));
+      const why = (id: string) => whyOf(toldItems(evs.filter((e) => e.castawayId === id).map((e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })), held(id)));
       return { episode: ep.number, total: sc.total, predictions: 0, started: sc.lines.map((l) => ({ id: l.castawayId, points: l.points, why: why(l.castawayId) })), bench: [] };
     })
     .filter((w) => w.started.length > 0);
@@ -1161,7 +1182,10 @@ export function castOf(view: LeagueState): CastFace[] {
     return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
   };
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
-  const tribes = new Map((view.tribes || []).map((t) => [t.id, t]));
+  // Their groups as they're shown: one group once the merge's phase has begun, whatever was recorded (one-group.ts).
+  const shown = shownGroups(view);
+  const tribes = new Map((shown.tribes || []).map((t) => [t.id, t]));
+  const groupIn = new Map(shown.castaways.map((c) => [c.id, c.tribeId]));
   // Best ball has no lineups but scores by moments, as a lineup does (lane 3 part 2: its cast read each still-in castaway's Outlast
   // points, "6 points" each on W5's board).
   const moments = pieces.hasActiveRoster || pieces.hasBestBall;
@@ -1173,13 +1197,15 @@ export function castOf(view: LeagueState): CastFace[] {
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
   return view.castaways.map((c: Castaway) => {
-    const tribe = tribes.get(c.tribeId);
+    const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
     const p = props?.[c.id];
     const role = (p && ((mainKey && p[mainKey]) || p.position)) || null;
     return {
       id: c.id,
       name: c.name,
+      // A crew's job isn't a sport's position: their short name stays the first (moves.ts nameForms reads a role as an athlete's).
+      ...(c.goesBy ? { goesBy: c.goesBy } : role && !p?.position ? { goesBy: calledOf(c) } : {}),
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),

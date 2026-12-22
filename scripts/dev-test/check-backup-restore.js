@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only check for step 0a's backup and restore (scripts/backup-leagues.js, scripts/restore-leagues.js):
 // a --group backup of backup-fixture.js's zt group restores into a scratch database and matches, every
 // backed-up table has rows (so the check covers them all), the one reference outside the group is settled,
@@ -41,11 +42,16 @@ const run = (script, ...args) => {
     assert.ok(!JSON.stringify(manifest).includes("zt-pass"), "no passwords");
     const chat = JSON.parse(fs.readFileSync(path.join(dir, "chat_messages.json"), "utf8"));
     assert.ok(chat.some((m) => !m.league_id && m.couch_id), "the couch's own chat about the season (0110) comes with it");
+    // The bot's run log without its parsed answers (backup-common.js LEFT_OUT).
+    const runs = fs.readFileSync(path.join(dir, "bot_research_runs.json"), "utf8");
+    assert.match(runs, /zt: one went home/);
+    assert.ok(!runs.includes("zt-parsed-answer") && !manifest.tables.bot_research_runs.columns.includes("result"), "a run's parsed answer is left out");
     for (const t of ["account", "session"]) assert.ok(!fs.existsSync(path.join(dir, `${t}.json`)), `no ${t} table`);
 
     r = run("restore-leagues.js", dir, "--into=restore_zt_check", "--drop");
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /everything matches/);
+    assert.match(r.out, /bot_research_runs +2 +2 +same/, "the run log restores and checks without that column");
     assert.match(r.out, /season_cast_changes +1 +1 +same data \(1 references nulled/, "the cast change made in zt-outside: kept, by_league nulled");
 
     // Changed after it was taken: one player's name in one league's state.

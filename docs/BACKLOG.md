@@ -63,7 +63,7 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
-**626. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane, numbered 623 until session 60 (release 1.1 took 623 on master),
+**626. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane,
 2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and
 last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
 Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
@@ -71,10 +71,32 @@ story, C The board, D The season line, on Survivor 51 as it happened and Below D
 round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
 couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
 trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
-plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
-headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
-"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
-strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+plain answer line and named couch row. **The user approved A 2.0 (2:20 PM); its build is docs/PLAN-tonight-a2.md, on
+tonight-motion.** The headline's case: a short caps headline with the sentence under it (the main session's call; the user can
+overturn it). The five Games items noticed here are done with part 3's one card a game (names whole; no yellow on a card; who's gone
+greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). **Built, all five
+parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
+Thien An Nguyen on the desk. [M · redesign]
+
+**644. A sports season's reads, faster still** (2026-12-21, after the user's "it took awhile to load in" on a week's picks). Fixed that night: each
+write of a game on had every read of the season fetch all of its box scores again (score.ts movedRows now reads only the games that moved;
+scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left, from the live server's own `[timing]` lines that evening:
+- **About 28 ms a trip to the database, and some reads make 20 to 40 one after another** (a week's picks 21, a season's games 41). Ask the
+  independent ones together. [M]
+- **Home's sheet moves** (`home ... sheetMoves=` 0.9 to 4.9 s): it reads each week's sheet in full to say whether a pick is due. [M]
+- **A read waits up to 2.5 s for ESPN's newest play** (live-lines.ts LIVE_WAIT_MS) even with an answer a few seconds old in hand: take that one
+  and ask for the next behind it. [S]
+- **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
+
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
+slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
+https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
+PROMPT_GAP_MS).
+- **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
+  dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
+- **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
+  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
 
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
@@ -143,7 +165,8 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - The finished row's place beside the winner's name ("Riley won with 6 wins · 3rd") read as Riley's place to one reviewer; Home's second move sits under rows
     that only wait.
   - The other two draft rooms still mark a chosen face in yellow (WallTile `selected`) and say "waiting for 2 more" where the auction names both.
-  - live-games.ts doesn't pass `wins` to endHowOf yet, so the watch along's end of a head to head says only who won (lane 8 has it, at the merge).
+  - live-games.ts doesn't pass `wins` to endHowOf yet, so the watch along's end of a head to head says only who won (lane 8 has it, at the merge). Done at
+    the merge with release 2 (2026-12-22), and in modules.ts glanceHow, which the Games tab's card and Tonight's finals line read.
 - **Part 14 done (session 64): the bell's night for every kind of game** (decisions.md "Lane 7, part 14"; 188 open to 168, 20 by a frame). The bell's
   column is closed. Left from it:
   - A bounty on the finale's eve and a secret role once it's out have no frame.
@@ -154,6 +177,15 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - The six-hour waiver reminder keeps the show's name and wraps; "waivers ran" is still what someone who hasn't revealed reads.
   - Couch teams' margins keep two decimals at the end ("By 26.25 points").
   - The bench in a game that counts episodes ("starting Mike would've won you Ep 12") isn't worked out: points games only.
+- **Lane 8, part 3 done (grid-8): the watch along's row and door** (decisions.md "Lane 8, part 3"; 283 open to 244, both columns closed). Left
+  from it:
+  - At the merge with lane 7's words: pass `cutOut` to firstNightWords in live-games.ts; the chip and the ladder then agree on ties; a shared
+    place's "with Sam" on Pool Party's line becomes theirs.
+  - "You and Riley and Sam tied for 1st" (modules.ts lifeWords) should be "You, Riley and Sam"; a tie at the top says a green WON on the chip.
+  - Couch Cup's finale draws 33 and 33 as 2nd and 3rd: the engine splits them on something the ladder never says.
+  - "Your winner:" still on the game page (glance.ts, league-page.tsx, life-cards.tsx): "Your pick to win:", in part 4.
+  - The benches are still a row a person in every lineup door (the PFD check: fold them into one line).
+  - Not shot: a bounty paid on the night (the season's real votes gave none a gain), 200% text, a solo player, nine people or more.
 - **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
   35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
   the hero's rule, and a seat out of the playoffs locked. Left from it:
@@ -1656,7 +1688,9 @@ waivers page's "Needs: 1 Deck · Out · Ep 5" is seen once at 390. [S · cast]
 names nobody who left, or a headline whose vote count isn't in the write-up (recap-text.ts namesAnyone, headlineAgrees), but a
 wrong count or a wrong twist with the right names still shows. Add an edit and a clear on the desk's season page, a re-ask when
 an episode's results go final, and a "Something wrong?" on the panel, in line with "the AI settles, a person overrides" (memory
-ai-settles-by-default). [M · tonight]
+ai-settles-by-default). Until then, by hand: `scripts/fix-episode-text.js` (2026-12-21: a JSON of { show, season, episode,
+headline?, summary? }, dry by default, `--apply --expect=<fingerprint>` writes only those fields in one transaction and refuses
+text changed since the dry run; production through a clipboard window). First used for Survivor 51's Ep 1 and 12. [M · tonight]
 
 **260. "In this episode", what the round left open** (docs/design-round/tonight-writeup-bolder.md, "Open"):
 - The headline on the episode's own page: Episodes' "What happened", which "Ep N recap" opens, shows the write-up but not the

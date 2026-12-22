@@ -368,6 +368,15 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
+  results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
+  said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left
+  (survivoR: Thien An voted out 4–2, five left). `scripts/fix-episode-text.js` (unit case tests/fix-episode-text.test.js), tested
+  end to end on a zt copy of restore_finale; production through the main folder's `.session-loop/fix-s51-writeups.ps1` (its
+  fixes in `fix-s51-writeups.json` beside it, pinned to fingerprint cb16f424ae50a2fa: production's 12-20 text). Shown with the
+  tallies stripped as every show's write-up is (recap-text.ts withoutTallies); both now pass namesAnyone and headlineAgrees, so
+  Tonight shows Ep 12's panel and headline where it hid them.
+
 - **Release 1: the final cut is `release-prep`, checked and waiting on the user's go-ahead** (2026-12-21, release prep step 3; [RELEASE-1.md](RELEASE-1.md) has every check's result). The redesign, redesign-sports to part 34 (all of the live tests' bug 3), both live tests' fixes, the busy buttons and release prep's fixes: two spoiler holes closed (a past week's final on the Games tab, a day-held league's week aged whole), the chips' whole names, the double-tap gate (check-double-taps.js, ALL PASS) and check-new-notify brought to the page (185/185). Migrations 0483 to 0487; the Neon rehearsal (e32efa9b) stands. The release is the main session's `release.sh` on the user's word; not on a Wednesday.
 
 **Lane R (Reddit in the watch along)** (folder rfl-reddit, branch `redesign-reddit` from `redesign`, port 3031, database rfl_rfl_reddit;
@@ -760,6 +769,11 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   (copied from rfl-release, local only). Frames .ui-atlas/stories/game-types/l7p14-before|after-*|batch-*/. Passing: tsc; eslint on the touched
   files (clean but the world and shots scripts' own `require` lines); the unit files 3,556 of 3,558 (2 skipped); tests/bell-night.test.js new (8
   cases). No long checks (no scoring, rulebook or ranking read changed), no migration, CARDS_FORMAT unchanged.
+  **Lane 8, session 3, 2026-12-21: part 3, the watch along's row and door** (branch grid-8; decisions.md "Lane 8, part 3"; Intent
+  l8-p3-wa-intent.md, PFD l8-p3-wa-pfd.md, Impeccable shape l8-p3-wa-shape.md; the check l8-p3-critique.md, l8-p3-pfd-eval.md,
+  l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the
+  finale says what makes you win (src/lib/game/finale-need.ts). Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. The grid 283 open to 244. Frames the quick way:
+  game-types-shots.js `--views=each`. **Next:** the game page (18 modules).
   **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
   l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
   l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid

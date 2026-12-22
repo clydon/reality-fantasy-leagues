@@ -38,11 +38,13 @@ export function ledSince(wg: GameView, playerId: string): number | null {
 }
 
 /** A points game's winner's line: "Won by 3 · led since Ep 9 · best night the finale, +27" (the computer: "Ada, the computer, won
- *  by 11.5"). `champ`: the winner's row; `second`: the runner-up's (null alone). */
-export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | null, o: { ep: (n: number) => string; bot?: boolean; tie?: boolean }): string {
+ *  by 11.5"). `champ`: the winner's row; `second`: the runner-up's (null alone). `how`: how it was won in the game's own terms
+ *  (modules.ts glanceHow: "reached 50 first", "won · last one standing", "won by $40"), in place of the margin in points. */
+export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | null, o: { ep: (n: number) => string; bot?: boolean; /** Whoever else is 1st, by name (or just that someone is). */ tie?: boolean | string[]; how?: string | null }): string {
   const parts: string[] = [];
   const who = champ.you ? "You" : champ.name.split(" ")[0];
-  if (o.tie) parts.push(`${who} tied for 1st`);
+  if (o.tie) parts.push(`${Array.isArray(o.tie) ? [who, ...o.tie.slice(0, -1)].join(", ") + ` and ${o.tie[o.tie.length - 1]}` : who} tied for 1st`);
+  else if (o.how) parts.push(`${o.bot ? `${who}, the computer,` : who} ${o.how}`);
   else if (second) parts.push(`${o.bot ? `${who}, the computer,` : who} won by ${plural(champ.total - second.total, "point")}`);
   else parts.push(`${who} won`);
   const since = second ? ledSince(wg, champ.playerId) : null;

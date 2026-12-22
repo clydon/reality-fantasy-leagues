@@ -75,6 +75,8 @@ test("a place that held is never the title: who scored most for you is", () => {
   const at = (p, n = 5) => bellNight(p, s, "ann", n);
   assert.deepEqual(at(part("still 1st", "+10 points · 4 points ahead of bo", { part: lineup(["Maggie Day", 5], ["Brady Oz", 2.5]) })), { head: "Maggie scored 5", body: "Still 1st · 4 points ahead of bo", weight: 1, same: "Maggie scored 5", alt: { head: "+10 points", body: "Still 1st · 4 points ahead of bo" } });
   assert.equal(at(part("still 1st", "+5 points · 4 points ahead of bo", { part: lineup(["Maggie Day", 2.5], ["Brady Oz", 2.5]) })).head, "Maggie and Brady scored 2.5 each");
+  // By what the show calls them, as every screen says it (cast-name.js).
+  assert.equal(at(part("still 1st", "+5 points · 4 points ahead of bo", { part: { lineup: { gameName: "G", starters: [{ name: "Danny Kilby", goesBy: "Kilby", points: 5 }], total: 5, soFar: false } } })).head, "Kilby scored 5");
   // Nobody scored: the night's points.
   const none = at(part("still 1st", "No points · 4 points ahead of bo", { part: lineup(["Maggie Day", 0]) }));
   assert.equal(none.head, "no points");
@@ -163,6 +165,9 @@ test("the draft's over: who you came out of it with, in the order picked", () =>
   const s = league({ preset: "outlast" });
   s.draftLog = [2, 0, 1].map((i, k) => ({ castawayId: cid(s, i), playerId: "ann", n: k + 1 }));
   assert.equal(draftedLine(s, "ann"), "You have C2, C0 and C1");
+  s.castaways[2].goesBy = "Kilby";
+  assert.equal(draftedLine(s, "ann"), "You have Kilby, C0 and C1");
+  delete s.castaways[2].goesBy;
   assert.equal(draftedLine(s, "nobody"), null);
   for (const i of [3, 4]) s.castaways[i].ownerIds = ["ann"];
   assert.equal(draftedLine(s, "ann"), "You have C2, C0, C1 and 2 more");

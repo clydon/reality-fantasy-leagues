@@ -2,6 +2,7 @@ import type { LeagueState, WaiverPair, WaiverPeriod, WaiverResult } from "./type
 import StateLogic from "./state-logic.js";
 import { askedToReplace, seatDone, type SeatDone } from "./seat-done.js";
 import { castawayEventStats } from "./active-roster-rows";
+import { telling } from "./episode-view";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
 import { phaseWord, ruleAnswers, waiversAhead } from "@/components/waivers/waivers-words";
 
@@ -156,10 +157,13 @@ export function factsOf(facts: LeagueState): FactsOf {
 
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 
-/** One quiet positive tag: the moment that's earned them the most, in the rulebook's words. */
+/** One quiet positive tag: the moment that's earned them the most, in the rulebook's words; never one that tells a secret role while
+ *  they're still in (episode-view.ts telling). */
 function tagOf(view: LeagueState, castawayId: string): string | null {
+  const tells = telling(view);
+  const who = view.castaways.find((c) => c.id === castawayId);
   const best = castawayEventStats(view, castawayId)
-    .byType.filter((s) => s.points > 0)
+    .byType.filter((s) => s.points > 0 && !(who && tells(who, s.type)))
     .sort((a, b) => b.points * b.count - a.points * a.count)[0];
   return best ? `${best.label}${best.count > 1 ? ` ×${best.count}` : ""}` : null;
 }

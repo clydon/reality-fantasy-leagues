@@ -1,5 +1,6 @@
 "use client";
 
+import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
@@ -208,6 +209,8 @@ export interface SeasonHeader {
     /** Where it airs, from its listing: the network, else the streaming service (step 14). */
     network?: string | null;
   };
+  /** Who in its cast goes by something else than their first name, by full name (cast-name.js; noted as it arrives, noteShows). */
+  called?: Record<string, string>;
   /** A team's season: each game's name by episode ("Week 11 at Bengals"; show-words.ts epName). */
   gameNames?: Record<number, { long: string; short: string; tag: string; col?: string; sides?: string[] }>;
   /** A sport's season: its league ("football/nfl"), for its art and its teams' pictures; absent for a show. */
@@ -402,7 +405,9 @@ const HOME_KEY = ["new-design", "home"] as const;
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
 export function useHome() {
-  return useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  const q = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  for (const s of q.data?.shows ?? []) noteCalled(s.called);
+  return q;
 }
 
 /** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
@@ -436,13 +441,15 @@ export function useCouchHub(couchId: string | null) {
 /** `enabled`: false until you know which couch to ask about (the home has to come back first). */
 export function useSpace(seasonId: string, couchId: string | null, enabled = true) {
   const query = couchId ? `?couch=${encodeURIComponent(couchId)}` : "";
-  return useQuery({
+  const q = useQuery({
     queryKey: ["new-design", "space", seasonId, couchId],
     queryFn: () => get<Space>(`/api/seasons/${seasonId}/space${query}`),
     staleTime: 60_000,
     enabled,
     retry: (n, e) => (e as { status?: number }).status !== 404 && n < 2,
   });
+  noteCalled(q.data?.called);
+  return q;
 }
 
 /** Your games on a show that are on (GET /api/seasons/[id]/games?running=1): moves, tables, rules and cast, as far as you've seen.
@@ -492,6 +499,14 @@ export function useGameViews(games: { seasonId: string; leagueId: string }[], ev
     const r = reads[seasons.indexOf(g.seasonId)];
     return !!r?.data && !r.data.games.some((x) => x.leagueId === g.leagueId);
   });
+  return [...running, ...useGamesAlone(gone)];
+}
+
+/** A season's games that have left its running list, each read alone (the reveal's end slides). */
+export const useEndedGames = (seasonId: string, ids: string[]): GameView[] => useGamesAlone(ids.map((leagueId) => ({ seasonId, leagueId })));
+
+/** Games read alone, as each one's page reads it (useSeasonGame's cache). */
+function useGamesAlone(gone: { seasonId: string; leagueId: string }[]): GameView[] {
   const pages = useQueries({
     queries: gone.map((g) => ({
       queryKey: ["new-design", "game", g.seasonId, null, g.leagueId],
@@ -499,7 +514,7 @@ export function useGameViews(games: { seasonId: string; leagueId: string }[], ev
       staleTime: 60_000,
     })),
   });
-  return [...running, ...pages.flatMap((q) => q.data?.games ?? [])];
+  return pages.flatMap((q) => q.data?.games ?? []);
 }
 
 export type { ArchivedGame, SeasonRecord };
@@ -715,8 +730,9 @@ export function useRoomActions(league: string, couchId: string | null) {
  * every 5 s while it's on screen. Each poll sends the version it has, and an unchanged chat keeps what's here.
  */
 /** The open chat, polled. `since` (step 15 part 4): once you've read back (Earlier messages), everything from the message the
- *  first window started at, so it never slides away under what you've read; its time goes too, for when it's been deleted. */
-export function useCouchChat(seasonId: string, couchId: string | null, unfold: number | null, since: Pick<ChatLine, "id" | "at"> | null = null) {
+ *  first window started at, so it never slides away under what you've read; its time goes too, for when it's been deleted.
+ *  `poll` false (Tonight's last few lines): read once, and again on coming back to it, never every 5 s. */
+export function useCouchChat(seasonId: string, couchId: string | null, unfold: number | null, since: Pick<ChatLine, "id" | "at"> | null = null, poll = true) {
   const client = useQueryClient();
   const key = ["new-design", "chat", seasonId, couchId, unfold, since?.id ?? null] as const;
   return useQuery({
@@ -732,7 +748,8 @@ export function useCouchChat(seasonId: string, couchId: string | null, unfold: n
       return "unchanged" in body && have ? have : (body as ChatRead);
     },
     enabled: !!couchId,
-    refetchInterval: 5_000,
+    staleTime: poll ? 0 : 30_000,
+    refetchInterval: poll ? 5_000 : false,
     refetchIntervalInBackground: false,
     // Show them asks again with `unfold`: the folded chat stays up until the unfolded one is back (this show's only).
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === seasonId && prevQuery?.queryKey[3] === couchId ? prev : undefined),

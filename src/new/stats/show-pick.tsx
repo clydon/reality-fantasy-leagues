@@ -1,5 +1,6 @@
 "use client";
 
+import { called as firstName } from "@/lib/game/cast-name.js";
 import { useMemo, useState, type ReactNode } from "react";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { SeasonStats } from "@/lib/server/season-stats";
@@ -28,7 +29,6 @@ export interface ShowChoice {
   owner?: string | null;
 }
 
-const firstName = (n: string) => n.split(" ")[0];
 
 /** A face's caption at a pick (Lane B round 3's pass): points with their unit; a count of times in words ("never", "once", "2 times"),
  *  the column being named in the line above. */

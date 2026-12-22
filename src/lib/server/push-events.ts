@@ -1,5 +1,6 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
-import type { LeagueState } from "@/lib/game/types";
+import type { Castaway, LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
 import { startWord } from "@/lib/sports/make-game";
 import { pool } from "./db";
@@ -21,7 +22,6 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { tableOf } from "@/lib/game/game-view";
 import { bellNight, benchHadIt, eveWords } from "@/lib/game/bell-night";
-import { castCalled } from "@/lib/game/cast-called";
 import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
@@ -226,9 +226,9 @@ export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserI
 /** "You have Jenna, Ori and Mike", in the order they were picked; past four, "You have Jenna, Ori, Mike and 11 more". */
 export function draftedLine(state: LeagueState, playerId: string): string | null {
   const nth = new Map((state.draftLog ?? []).map((e) => [e.castawayId, e.n]));
-  // An athlete by surname, as every sports list has them; a castaway by the name they go by.
-  const called = (name: string) => (StateLogic.StatsLogic.on(state) && !/ D\/ST$/.test(name) ? name.split(" ").slice(1).join(" ") || name : castCalled(name));
-  const mine = (state.castaways ?? []).filter((c) => c.ownerIds?.includes(playerId)).sort((a, b) => (nth.get(a.id) ?? 999) - (nth.get(b.id) ?? 999)).map((c) => called(c.name));
+  // An athlete by surname, as every sports list has them; a castaway by what they go by (cast-name.js).
+  const short = (c: Castaway) => (StateLogic.StatsLogic.on(state) && !/ D\/ST$/.test(c.name) ? c.name.split(" ").slice(1).join(" ") || c.name : calledOf(c));
+  const mine = (state.castaways ?? []).filter((c) => c.ownerIds?.includes(playerId)).sort((a, b) => (nth.get(a.id) ?? 999) - (nth.get(b.id) ?? 999)).map(short);
   if (!mine.length) return null;
   return `You have ${mine.length > 4 ? `${mine.slice(0, 3).join(", ")} and ${mine.length - 3} more` : andList(mine)}`;
 }
@@ -333,15 +333,21 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
     };
     return { userIds, seasonId: ls.seasonId, message, type: early ? "episodeResults" : "finalScores" };
   });
+  // Final, after its early results: what a reveal in between held back is told now, first (so an end there isn't pushed as well).
+  const held = async () => {
+    if (stage === "final") await tellHeld(leagueId, state, n).catch((err) => console.error("[push] held for the final results:", err));
+  };
   // The game's last results: whoever sees results straight away hears how it ended now (everyone else at their reveal: markRevealed).
   if (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? n) <= n)
     after(async () => {
+      await held();
       const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL", [leagueId]);
       for (const r of rows) if ((await markOf(r.user_id, (await leagueSeason(leagueId)).seasonId, leagueId)) >= n) await notifyGameEnded(r.user_id, leagueId, n, true);
     });
   // The finale next: whoever sees results straight away hears where they stand going in now (everyone else at their reveal).
   else
     after(async () => {
+      await held();
       const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL", [leagueId]);
       for (const r of rows) if ((await markOf(r.user_id, (await leagueSeason(leagueId)).seasonId, leagueId)) >= n) await notifyFinaleNext(r.user_id, leagueId, n, true);
     });
@@ -357,13 +363,68 @@ async function gamesOnSeason(userId: string, seasonId: string): Promise<number> 
   return rows[0]?.n ?? 1;
 }
 
+/** Whether an episode counts more in a game than its early results say (who went home): a lineup's and best ball's points, answers, calls, a
+ *  side bet on it. A whole team or a pool that counts who left is settled by them. */
+function countsMore(state: LeagueState, n: number): boolean {
+  const p = StateLogic.piecesOf(state);
+  const byExits = ["place", "survive"].includes(String((StateLogic.gameOf(state).score as { by?: string }).by)) && !(p.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(state));
+  const bets = !!StateLogic.betsOn(state) && !!state.episodes.find((e) => e.number === n)?.bets?.length;
+  return !byExits || !!p.hasQuestions || !!p.hasCalls || !!p.hasDraftQuestions || bets;
+}
+
+/** While only episode n's early results are in, such a game's night isn't told: its row is written once, so "No points" that night stood
+ *  after the points came (release 2's review). tellHeld tells it with the final results. */
+export function waitsForFinal(state: LeagueState, n: number): boolean {
+  const ep = state.episodes.find((e) => e.number === n);
+  return !!ep && StateLogic.resultsStage(ep) === "early" && countsMore(state, n);
+}
+
+/** Episode n's final results after its early ones: a game that waited for them says how the night went (or how it ended) to each person
+ *  told of the early ones and past the episode already. The bell only. Never whoever sees results straight away: they reveal nothing, so
+ *  no night of theirs was held back (the results' own notice and the game's end are told them as ever), and a row past the mark they'd
+ *  have if they hid scores again has no safe words (check-new-notify). One game at a time: a season's games hear of its results together,
+ *  and the same news in several of them (one lineup, three games) is said once here too, as at a reveal (notifyReveal). */
+export function tellHeld(leagueId: string, state: LeagueState, n: number): Promise<void> {
+  const next = holding.then(() => tellHeldNow(leagueId, state, n));
+  holding = next.catch(() => {});
+  return next;
+}
+let holding: Promise<unknown> = Promise.resolve();
+async function tellHeldNow(leagueId: string, state: LeagueState, n: number): Promise<void> {
+  if (!countsMore(state, n)) return;
+  const { seasonId } = await leagueSeason(leagueId);
+  const { rows } = await pool.query<{ user_id: string; player_id: string }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND player_id IS NOT NULL", [leagueId]);
+  for (const r of rows) {
+    // A seat still catching up in this game hears of it at its own reveal here, wherever the season has them.
+    const late = StateLogic.GhostLogic.lateJoinOf(state, r.player_id);
+    if (late?.catchingUp && (late.seenThrough ?? 0) < n) continue;
+    const mark = await markOf(r.user_id, seasonId, leagueId);
+    if (mark < n || mark === EVERYTHING || !(await keysOf(r.user_id, [`results:${seasonId ?? leagueId}:${n}`])).size) continue;
+    const end = await gameEndRow(r.user_id, leagueId, n, n - 1);
+    const row = end ?? (await gameNightRow(r.user_id, leagueId, n));
+    if (row?.same && row.alt && (await saidThatNight(r.user_id, seasonId, n, row.same))) row.message = { ...row.message, title: row.alt.title, body: row.alt.body };
+    if (row) await sendRow(r.user_id, row, false);
+  }
+}
+
+/** Whether the bell has said this news of episode n already, for another of their games on the season. */
+async function saidThatNight(userId: string, seasonId: string | null, n: number, news: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    "SELECT 1 FROM notifications WHERE user_id = $1 AND season_id = $2 AND key LIKE 'night:%' AND split_part(key, ':', 3) = $3 AND right(title, char_length($4::text) + 2) = ': ' || $4::text LIMIT 1",
+    [userId, seasonId, String(n), news]
+  );
+  return rows.length > 0;
+}
+
 /** A reveal's rows for one person (lane 7 part 12: one can write fourteen, and the bell lists the newest first), written from the least
  *  about them to the most, so a game they won is on top and a place that only held at the foot. A game is one row
- *  a reveal: its night and its finale next together (onEve). One that can't be made costs only itself. */
-export async function notifyReveal(userId: string, leagueIds: string[], seen: number): Promise<void> {
+ *  a reveal: its night and its finale next together (onEve). One that can't be made costs only itself. `before`: each
+ *  revealed game's mark before it (a linked game carried along goes by the lowest of them), so an end within it isn't told again. */
+export async function notifyReveal(userId: string, leagueIds: string[], seen: number, before?: ReadonlyMap<string, number>): Promise<void> {
   const made: Row[] = [];
+  const was = (id: string) => before?.get(id) ?? (before?.size ? Math.min(...before.values()) : null);
   const row = (make: typeof gameEndRow, id: string) =>
-    make(userId, id, seen).catch((err) => {
+    make(userId, id, seen, was(id)).catch((err) => {
       console.error(`[reveal] ${make.name} for ${id}:`, err);
       return null;
     });
@@ -384,7 +445,7 @@ export async function notifyReveal(userId: string, leagueIds: string[], seen: nu
   }
   for (const r of made) await sendRow(userId, r, false).catch((err) => console.error("[reveal] bell row:", err));
   // A game played as each of you watches ends for everyone with its last seat (stillToPlay): whoever got there first hears now.
-  for (const id of leagueIds) await tellTheOthers(userId, id, seen).catch((err) => console.error("[reveal] the others' end:", err));
+  for (const id of leagueIds) await tellTheOthers(userId, id, seen, was(id)).catch((err) => console.error("[reveal] the others' end:", err));
 }
 
 /** The night before a game's finale as one row (bell-night.ts eveWords): the night's news, then the finale next and where you stand. */
@@ -408,10 +469,10 @@ const playedAsYouWatch = (state: LeagueState) => StateLogic.GhostLogic.ownPace(s
 
 /** The end of a game played as each of you watches, to everyone else in it who has seen it, once the last of you has (each once: the
  *  row's key). They're not in the app, so it's a push too. */
-async function tellTheOthers(userId: string, leagueId: string, seen: number): Promise<void> {
+async function tellTheOthers(userId: string, leagueId: string, seen: number, was: number | null): Promise<void> {
   const { rows } = await pool.query<{ state: LeagueState | null }>("SELECT state FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId]);
   if (!rows[0]?.state || !playedAsYouWatch(StateLogic.migrateLeagueState(structuredClone(rows[0].state)))) return;
-  if (!(await gameEndRow(userId, leagueId, seen))) return;
+  if (!(await gameEndRow(userId, leagueId, seen, was))) return;
   const { rows: others } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND user_id <> $2", [leagueId, userId]);
   const { seasonId } = await leagueSeason(leagueId);
   for (const o of others) await notifyGameEnded(o.user_id, leagueId, await markOf(o.user_id, seasonId, leagueId), true);
@@ -449,8 +510,9 @@ export async function notifyGameEnded(userId: string, leagueId: string, seen: nu
 }
 
 /** Its row (lane 7 part 12, l7-p12-end-shape.md A5): "Jordan won Lineup League" / "By 8 points · you were 3rd", from the standing Home
- *  reads (couch-hub.ts gameWordsAt), so a game of questions, Weekly Calls, Bingo and a game in stages are told as the rest are. */
-async function gameEndRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
+ *  reads (couch-hub.ts gameWordsAt), so a game of questions, Weekly Calls, Bingo and a game in stages are told as the rest are. `was`:
+ *  their mark before this reveal. An end within it is no news (the bell drops a row after 30 days, its key too, so it was told again). */
+async function gameEndRow(userId: string, leagueId: string, seen: number, was: number | null = null): Promise<Row | null> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
     "SELECT l.state, l.name, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 WHERE l.id = $1 AND l.deleted_at IS NULL",
     [leagueId, userId]
@@ -463,7 +525,7 @@ async function gameEndRow(userId: string, leagueId: string, seen: number): Promi
   const stageOf = (state.settings as { stageOf?: string }).stageOf;
   if (stageOf) {
     const end = StateLogic.lastEpisode(state) ?? (StateLogic.seasonEnded(state) ? StateLogic.SpoilerLogic.latestWithResults(state) : null);
-    if (!StateLogic.gameOver(state) || end == null || end > seen) return null;
+    if (!StateLogic.gameOver(state) || end == null || end > seen || (was !== null && end <= was)) return null;
     const table = tableOf(StateLogic.spanView(state), r.player_id, () => null);
     const me = table.find((x) => x.you) ?? null;
     const { rows: fam } = await pool.query<{ id: string; name: string; state: LeagueState; stage_of: string | null }>(
@@ -502,7 +564,10 @@ async function gameEndRow(userId: string, leagueId: string, seen: number): Promi
   if (!pieces.hasQuestions && !pieces.hasCalls && !pieces.hasBingo && !StateLogic.StageLogic.on(state) && !StateLogic.gameOver(state)) return null;
   const { gameWordsAt } = await import("./couch-hub");
   const w = await gameWordsAt(userId, leagueId, seen);
-  if (!w?.end || (await stillToPlay(state, leagueId, w.standing.through))) return null;
+  if (!w?.end || (was !== null && w.standing.through <= was)) return null;
+  // Answers and calls the final results still settle can change who won (tellHeld tells it then).
+  if ((pieces.hasQuestions || pieces.hasCalls) && waitsForFinal(state, w.standing.through)) return null;
+  if (await stillToPlay(state, leagueId, w.standing.through)) return null;
   // 2nd by less than your bench scored all season (lane 7 part 14): said in the margin's place, in a game of points and lineups.
   const bench = benchHadIt(StateLogic.GhostLogic.viewFor(state, r.player_id, seen), r.player_id);
   const words = endNotice(r.name, { ...w.end, ...(bench ? { bench } : {}) });
@@ -562,7 +627,8 @@ async function finaleRow(userId: string, leagueId: string, seen: number): Promis
 /**
  * A game's night, said once to one person at their reveal of it, the bell only (they've just seen it; whoever sees results straight away
  * already has the results push): what happened, then where it left you ("Called It: 3 of 4 right" / "Up to 2nd · 6 points behind Riley").
- * Nothing on a night with nothing of yours, a stage's (its game says it), or the game's last night (its end notice says it).
+ * Nothing on a night with nothing of yours, a stage's (its game says it), the game's last night (its end notice says it), one that waits
+ * for its final results (waitsForFinal), or one after you were cut (told the night it happened, never every night after: bell-night.ts).
  */
 async function gameNightRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
   const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null }>(
@@ -572,6 +638,7 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
   const r = rows[0];
   if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string } | undefined)?.archivedAt) return null;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
+  if (waitsForFinal(state, seen)) return null;
   const pieces = StateLogic.piecesOf(state);
   if ((state.settings as { stageOf?: string }).stageOf || !StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return null;
   // Co-op (lane 4, A27): the couch's night, the same for everyone ("Together: the couch kept its lives" / "2 lives left · saved by Riley and Sam";

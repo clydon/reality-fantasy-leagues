@@ -4330,10 +4330,11 @@ class StatsLogic {
   // The keys a stamp writes, for a save that leaves them out (JSON.stringify's replacer: db.ts withLeagueLock).
   // L8 part 1's engine items: the server's game starts for a lineup locking at each game's (air-times.ts), never saved either.
   // Cast properties (docs/PLAN-cast-properties.md chunk 3: server/cast-props.ts stampCastProps): each castaway's values and the
-  // season's properties, read from the season's cast on every read, never saved.
+  // season's properties, read from the season's cast on every read, never saved. `groupsOver` (the phases that end
+  // its groups: one-group.ts) is stamped with them.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){
@@ -7096,6 +7097,7 @@ class RosterLogic {
       const created = RosterLogic.addCastaway(state, c.name);
       if(c.id) created.seasonCastId = c.id;
       if(c.photoUrl) created.photoUrl = c.photoUrl;
+      if(c.goesBy) created.goesBy = c.goesBy;
       if(c.tribeName){
         const t = tribeNamed.get(nameKey(c.tribeName));
         if(t) created.tribeId = t.id;
@@ -7232,7 +7234,8 @@ class RosterLogic {
     });
     return done;
   }
-  // Brings every LINKED castaway in line with their season_cast row: the name, the photo, and -- when
+  // Brings every LINKED castaway in line with their season_cast row: the name, what they go by (cast-name.js; none when the
+  // row has none, and left alone when the row doesn't say), the photo, and -- when
   // `withTribes` (the league may see starting tribes yet; see season-cast.ts's tribesDue) -- the
   // starting tribe. This is what makes the season cast the one copy: an admin's rename, new photo or
   // starting-tribe fix reaches every league in place.
@@ -7253,6 +7256,8 @@ class RosterLogic {
         if(state.castaways.some(x => x !== c && sameName(x.name, row.name))) result.conflicts.push({ from: c.name, to: row.name });
         else { result.renamed.push({ from: c.name, to: row.name }); c.name = row.name; }
       }
+      if(row.goesBy) c.goesBy = row.goesBy;
+      else if(row.goesBy === null) delete c.goesBy;
       if(row.photoUrl && c.photoUrl !== row.photoUrl){ c.photoUrl = row.photoUrl; result.photos.push(c.name); }
       if(opts.withTribes && row.tribeName){
         const startId = c.startTribeId !== undefined ? c.startTribeId : c.tribeId;
@@ -7287,7 +7292,7 @@ class RosterLogic {
       if(tribes) rows.forEach(c => {
         if(c.tribeName && !list.some(t => t.name.toLowerCase() === c.tribeName.toLowerCase())) list.push({ name: c.tribeName });
       });
-      return { tribes: list, castaways: rows.map(c => ({ id: c.id, name: c.name, tribeName: tribes ? c.tribeName : null, photoUrl: c.photoUrl })) };
+      return { tribes: list, castaways: rows.map(c => ({ id: c.id, name: c.name, tribeName: tribes ? c.tribeName : null, photoUrl: c.photoUrl, goesBy: c.goesBy })) };
     };
     const linked = RosterLogic.applySeasonCastLinks(state, RosterLogic.planSeasonCastLinks(state, cast));
     const synced = RosterLogic.syncSeasonCast(state, cast, { withTribes });

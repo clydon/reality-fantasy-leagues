@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Eye, MoreHorizontal, Plus, UserRound, X as Cross, Zap } from "lucide-react";
 import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, type ScoreIt } from "../data";
@@ -505,7 +506,7 @@ function PickTwo({ people, sc, pair, onPair }: { people: string[]; sc: ScoreIt |
             className={`nd-press relative flex flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center text-detail font-bold ${FOCUS} ${on ? PICKED : "outline-1 -outline-offset-1 outline-edge"}`}
           >
             {sc ? <CastFace name={p} sc={sc} size={50} /> : null}
-            <span className="w-full truncate">{p.split(" ")[0]}</span>
+            <span className="w-full truncate">{called(p)}</span>
             {on && <Check className="absolute right-1 top-1 size-4 stroke-[3]" aria-hidden />}
           </button>
         );
@@ -565,7 +566,7 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled, unitOf
             {faces ? <CastFace name={a} sc={sc!} size={two ? 64 : 50} /> : kind === "groups" ? <i aria-hidden className="block h-[22px] w-3 flex-none rounded-[3px]" style={{ background: colourOf(sc, a) }} /> : null}
             {/* Faces carry first names, as Score it's do (the full name is the button's label). */}
             {/* Anything else wraps to a second line rather than cutting off ("Orange …"). */}
-            <span className={faces ? "w-full truncate text-detail" : "line-clamp-2 min-w-0 flex-1 break-words py-1 leading-tight"}>{faces ? a.split(" ")[0] : label(a)}</span>
+            <span className={faces ? "w-full truncate text-detail" : "line-clamp-2 min-w-0 flex-1 break-words py-1 leading-tight"}>{faces ? called(a) : label(a)}</span>
             {won && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="What happened" />}
             {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
             {by.length > 0 && !won && !lost && (

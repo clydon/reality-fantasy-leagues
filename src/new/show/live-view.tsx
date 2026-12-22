@@ -1,5 +1,6 @@
 "use client";
 
+import { called } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
 import { Check, Info, MoreHorizontal, Plus, Undo2 } from "lucide-react";
 import type { Landing } from "@/lib/game/score-stages";
@@ -32,8 +33,8 @@ const shortSeg = (name: string) => cap(name.replace(/\s+(challenge|competition|c
 const thumbSeg = (name: string) => cap(name.replace(/\s+(challenge|competition|ceremony|council)$/i, ""));
 /** Someone by first name, as the mock names them (whole, when two share it). */
 export const firstOf = (sc: ScoreIt, name: string) => {
-  const f = name.split(" ")[0];
-  return sc.cast.filter((c) => c.name.split(" ")[0] === f).length > 1 ? name : f;
+  const f = called(name);
+  return sc.cast.filter((c) => called(c.name) === f).length > 1 ? name : f;
 };
 const lower1 = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 /** The segment an event belongs to, as a line names it ("Reward"), or null for an event no segment records. */
@@ -456,7 +457,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
           {sc.cast.map((c) => (
             <button key={c.name} type="button" aria-pressed={step.who === c.name} onClick={() => setTrail([{ ...step, who: step.who === c.name ? null : c.name }])} className={`flex w-[52px] flex-none flex-col items-center gap-1 rounded-[4px] p-0.5 ${step.who === c.name ? "outline-2 outline-chyron" : ""}`}>
               <CastFace name={c.name} sc={sc} size={44} />
-              <small className="w-full truncate text-center text-badge">{c.name.split(" ")[0]}</small>
+              <small className="w-full truncate text-center text-badge">{called(c.name)}</small>
             </button>
           ))}
         </div>

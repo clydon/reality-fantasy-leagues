@@ -1,5 +1,6 @@
 "use client";
 
+import { called as first } from "@/lib/game/cast-name.js";
 import { useState, useSyncExternalStore } from "react";
 import { ChartColumn, Check, ChevronRight, Plus } from "lucide-react";
 import { airTime } from "../clock";
@@ -57,7 +58,6 @@ export function PollSheets() {
 
 // ---------- the words ----------
 
-const first = (name: string) => name.split(" ")[0];
 const votes = (n: number) => `${n} ${n === 1 ? "vote" : "votes"}`;
 const closes = (p: Poll) => airTime(Date.parse(p.closesAt));
 

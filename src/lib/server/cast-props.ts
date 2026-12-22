@@ -3,17 +3,25 @@
 // league's state, so every game on a season reads the one set of values the desk keeps (decided item 4).
 import { castProperties, mainProperty, propertyPlural, withGender, type RulebookCastProperty } from "@/lib/game/formats/rulebook-schema.js";
 import type { CastBio } from "@/lib/game/formats/cast-prompt";
+import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
+import { groupsOverOf, type GroupsOver } from "@/lib/game/one-group";
 import { pool } from "./db";
 
 type Db = { query: typeof pool.query };
 
 /** A season's cast properties: its rulebook's, then Gender, which every season has (the user, 2026-11-16). */
 export async function seasonCastProperties(seasonId: string, db: Db = pool): Promise<RulebookCastProperty[]> {
+  return (await seasonCastRules(seasonId, db)).properties;
+}
+
+/** What a season's rulebook says of its people: their properties, and the phases that end their groups (one-group.ts: the merge). */
+async function seasonCastRules(seasonId: string, db: Db): Promise<{ properties: RulebookCastProperty[]; over: GroupsOver[] }> {
   const { rows } = await db.query(
-    "SELECT blocks->'cast' AS cast FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived' ORDER BY updated_at DESC LIMIT 1",
+    "SELECT blocks->'cast' AS cast, blocks->'season' AS season, phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived' ORDER BY updated_at DESC LIMIT 1",
     [seasonId]
   );
-  return withGender(castProperties({ cast: rows[0]?.cast ?? null } as never));
+  const r = rows[0] as { cast: unknown; season: RulebookBlocks["season"] | null; phase_starts: Record<string, number> | null } | undefined;
+  return { properties: withGender(castProperties({ cast: r?.cast ?? null } as never)), over: r?.season ? groupsOverOf({ season: r.season }, r.phase_starts) : [] };
 }
 
 /** What a page needs to show a season's properties: each one's key, its names, its values, and which is shown under a name. */
@@ -41,8 +49,8 @@ export function propertyViews(props: RulebookCastProperty[]): CastPropertyView[]
 /**
  * Stamps a game's state with its season's cast properties, per read and never saved (db.ts leaves the keys out:
  * StatsLogic.stampedKeys): `castProps`, each castaway's values by their id (a sport's roster position as `position`), and
- * `castPropDefs`, the season's properties. Read from the season's cast through each castaway's link, so every game on the season
- * reads the one set the desk keeps. A game with nobody linked to a season's cast gets nothing.
+ * `castPropDefs`, the season's properties, and `groupsOver`, the phases that end its groups (one-group.ts). Read from the season's cast through each castaway's link, so every game
+ * on the season reads the one set the desk keeps. A game with nobody linked to a season's cast gets nothing.
  */
 export async function stampCastProps<S extends { castaways?: { id: string; seasonCastId?: string | null }[] }>(state: S, db: Db = pool): Promise<S> {
   const st = state as S & { castProps?: Record<string, Record<string, string>>; castPropDefs?: CastPropertyView[] };
@@ -50,10 +58,11 @@ export async function stampCastProps<S extends { castaways?: { id: string; seaso
   if (!links.length) return state;
   // A read (not a write's own transaction) takes the season's people from the copy kept between reads; anyone it hasn't got is asked for.
   const kept = db === pool ? await seasonPeople(links[0].seasonCastId!) : null;
-  if (kept && links.every((c) => kept.people.has(c.seasonCastId!))) return stampFrom(st, links, kept.people, kept.defs);
+  if (kept && links.every((c) => kept.people.has(c.seasonCastId!))) return stampFrom(st, links, kept.people, kept.defs, kept.over);
   const { rows } = await db.query("SELECT id, season_id, props, role, injury, eligible, jersey FROM season_cast WHERE id = ANY($1::uuid[])", [links.map((c) => c.seasonCastId)]);
   if (!rows.length) return state;
-  return stampFrom(st, links, new Map(rows.map((r) => [r.id as string, r])), propertyViews(await seasonCastProperties(rows[0].season_id, db)));
+  const rules = await seasonCastRules(rows[0].season_id, db);
+  return stampFrom(st, links, new Map(rows.map((r) => [r.id as string, r])), propertyViews(rules.properties), rules.over);
 }
 
 interface CastRow {
@@ -64,13 +73,20 @@ interface CastRow {
   jersey: string | null;
 }
 
+/** A season as the stamp reads it: its people by row, its properties and the phases that end its groups. */
+interface SeasonPeople {
+  people: Map<string, CastRow>;
+  defs: CastPropertyView[];
+  over: GroupsOver[];
+}
+
 /** Each season's people and property definitions as the stamp reads them, kept while nothing about them changes. Every game on a
  *  season asked for its whole cast again on every read: a home read with 18 NFL games fetched 2,673 rows eighteen times (2026-12-17). */
-const keptPeople = new Map<string, { v: string; people: Map<string, CastRow>; defs: CastPropertyView[] }>();
+const keptPeople = new Map<string, SeasonPeople & { v: string }>();
 const MAX_KEPT_SEASONS = 12;
 /** Which season a cast row is in (a row never moves). */
 const seasonOfRow = new Map<string, string>();
-const asking = new Map<string, Promise<{ people: Map<string, CastRow>; defs: CastPropertyView[] } | null>>();
+const asking = new Map<string, Promise<SeasonPeople | null>>();
 
 async function seasonPeople(anyRow: string) {
   let season = seasonOfRow.get(anyRow);
@@ -98,11 +114,11 @@ async function readSeasonPeople(season: string) {
   const v = `${ver[0]?.people}|${ver[0]?.rules}`;
   const hit = keptPeople.get(season);
   if (hit && hit.v === v) return hit;
-  const [{ rows }, props] = await Promise.all([
+  const [{ rows }, rules] = await Promise.all([
     pool.query("SELECT id, props, role, injury, eligible, jersey FROM season_cast WHERE season_id = $1", [season]),
-    seasonCastProperties(season),
+    seasonCastRules(season, pool),
   ]);
-  const next = { v, people: new Map(rows.map((r) => [r.id as string, r as unknown as CastRow])), defs: propertyViews(props) };
+  const next = { v, people: new Map(rows.map((r) => [r.id as string, r as unknown as CastRow])), defs: propertyViews(rules.properties), over: rules.over };
   keptPeople.delete(season);
   keptPeople.set(season, next);
   if (keptPeople.size > MAX_KEPT_SEASONS) keptPeople.delete(keptPeople.keys().next().value!);
@@ -114,7 +130,8 @@ function stampFrom<S>(
   st: S & { castProps?: Record<string, Record<string, string>>; castPropDefs?: CastPropertyView[] },
   links: { id: string; seasonCastId?: string | null }[],
   byId: Map<string, CastRow>,
-  defs: CastPropertyView[]
+  defs: CastPropertyView[],
+  over: GroupsOver[]
 ): S {
   const out: Record<string, Record<string, string>> = {};
   // A sport's player's injury as their roster says it now (step 1.5: season_cast.injury), by castaway: a fact the lineup editor and
@@ -140,6 +157,7 @@ function stampFrom<S>(
   (st as { castInjuries?: typeof injuries }).castInjuries = injuries;
   if (Object.keys(eligible).length) (st as { castEligible?: typeof eligible }).castEligible = eligible;
   if (Object.keys(numbers).length) (st as { castNumbers?: typeof numbers }).castNumbers = numbers;
+  if (over.length) (st as { groupsOver?: GroupsOver[] }).groupsOver = structuredClone(over);
   st.castPropDefs = structuredClone(defs);
   return st;
 }

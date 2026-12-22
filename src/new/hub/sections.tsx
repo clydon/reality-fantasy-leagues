@@ -259,7 +259,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
               ? `${move.leagueName} · $${move.budget.total} to spend`
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
-              [move.leagueName, todo, lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${new Date(lockAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
       // most, in danger first, never one whose own move is due (that's the "Also" line's).

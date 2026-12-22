@@ -17,9 +17,10 @@ export interface StorySeat {
   won: boolean;
   place: number;
 }
-/** One episode on a seat's row: `on` it stayed, was right or won the night; `off` it wasn't; `lost` a life or the run went; `bar` that
+/** One episode on a seat's row: `on` it stayed, was right or won the night; `off` it wasn't; `lost` a life or the run went (`lives`: how
+ *  many, where two picks went on one night); `back` the last life went and they bought back in; `saved` a mulligan kept it; `bar` that
  *  night's points as a share of the most anyone had in one; `none` they weren't playing. */
-export type NightCell = { episode: number; state: "on" | "off" | "lost" | "none" } | { episode: number; state: "bar"; h: number };
+export type NightCell = { episode: number; state: "on" | "off" | "lost" | "back" | "saved" | "none"; lives?: number } | { episode: number; state: "bar"; h: number };
 export interface StoryRow extends StorySeat {
   cells: NightCell[];
   /** The row's end: a number, lives left, or how they left ("Out Ep 8"). */
@@ -37,6 +38,8 @@ export interface WonStory {
   picture: StoryPicture;
   /** The turning point, or null where nothing turned. */
   turn: Turn | null;
+  /** A game of secret roles, once they're out (GameView.roles): who had it and whether it paid, before the turning point. */
+  secret?: Turn;
 }
 /** The turning point in words, and the seats it's about (their ids on the picture, which draws them in their colour). */
 export interface Turn {
@@ -51,16 +54,20 @@ export interface StoryWords {
   last: string | null;
   /** What an episode is ("episode", "week"). */
   each: string;
+  /** From its first episode to its last: "all season", or "all the way" for a game that ends before the season does. */
+  whole?: string;
 }
-const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode" };
+const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", whole: "all season" };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.051;
 const first = (s: string) => String(s ?? "").split(" ")[0];
-const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+/** "You, Jordan and Sam". */
+export const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Who led and until when: "Riley led until Ep 9" (someone who had led most of the way), else "Jordan went in front in Ep 11"; "Alex led all
- *  season"; two level at the end, "Level from Ep 12". `totals`: a running total an episode (no start), by seat; `winners`: who won. Null
+/** Who led and until when: "Alex led all season"; "You led from Ep 3 on" (in front for most of it: a season's first weeks are never its
+ *  story); "Riley led until Ep 9" (someone who had led most of the way), else "Jordan went in front in Ep 11"; two level at the end,
+ *  "Level from Ep 12". `totals`: a running total an episode (no start), by seat; `winners`: who won. Null
  *  where the numbers don't say (a tie-break decided it, nobody ever scored). */
 export function leadTurn(seats: { id: string; name: string }[], totals: Record<string, number[]>, episodes: number[], winners: string[], w: StoryWords = WORDS): Turn | null {
   const n = episodes.length;
@@ -77,8 +84,9 @@ export function leadTurn(seats: { id: string; name: string }[], totals: Record<s
   while (since > 0 && winners.every((id) => near(at(id, since - 1), top(since - 1)))) since--;
   const names = (xs: { name: string }[]) => and(xs.map((x) => x.name));
   const won = names(seats.filter((s) => winners.includes(s.id)));
-  if (since <= started) return { words: winners.length > 1 ? "Level all season" : `${won} led all season`, who: winners };
+  if (since <= started) return { words: winners.length > 1 ? `Level ${w.whole ?? "all season"}` : `${won} led ${w.whole ?? "all season"}`, who: winners };
   if (winners.length > 1) return { words: since === n - 1 && w.last ? `Drew level in ${w.last}` : `Level from ${until(since)}`, who: winners };
+  if ((n - since) * 2 > n) return { words: `${won} led from ${until(since)} on`, who: winners };
   // Whoever was ahead the night before, if they'd led most of the way there: a lead that kept changing hands is the winner's to tell.
   const led = (id: string) => episodes.slice(started, since).filter((_, i) => near(at(id, started + i), top(started + i))).length;
   const ahead = seats.filter((s) => near(at(s.id, since - 1), top(since - 1)));
@@ -138,9 +146,27 @@ function stagedTotals(g: GameView, all: GameView[]): { totals: Record<string, nu
   return g.table.every((r) => near(totals[r.playerId].at(-1) ?? 0, r.total)) ? { totals, floor: 0, episodes } : null;
 }
 
+/** Who held the secret role and what it paid: "Riley was the Traitor · it paid 14 points". */
+function secretOf(g: GameView): Turn | null {
+  const held = (g.roles?.holders ?? []).flatMap((h) => {
+    const r = g.table.find((x) => x.playerId === h.playerId);
+    return r ? [{ id: r.userId ?? r.playerId, name: r.you ? "You" : first(r.name), you: r.you, points: Math.round(h.points * 10) / 10 }] : [];
+  });
+  if (!g.roles || !held.length) return null;
+  const many = held.length > 1;
+  const paid = held.every((h) => h.points === 0) ? "nothing" : `${and(held.map((h) => String(h.points)))} ${!many && held[0].points === 1 ? "point" : "points"}`;
+  return { words: `${and(held.map((h) => h.name))} ${many || held[0].you ? "were" : "was"} the ${g.roles.name}${many ? "s" : ""} · it paid ${paid}`, who: held.map((h) => h.id) };
+}
+
 /** The game's story, or null with nobody to tell it about. `all`: the couch's other games on the season (a game in stages is its stages'
  *  nights, one after the other). */
 export function wonStory(g: GameView, all: GameView[] = [], words: Partial<StoryWords> = {}): WonStory | null {
+  const story = storyOf(g, all, words);
+  const secret = story && secretOf(g);
+  return story && secret ? { ...story, secret } : story;
+}
+
+function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonStory | null {
   const w = { ...WORDS, ...words };
   if (g.table.length < 2) return null;
   const lead = leadOf(g.page);
@@ -241,7 +267,10 @@ export function wonStory(g: GameView, all: GameView[] = [], words: Partial<Story
               ...seat(r),
               cells: episodes.map((n): NightCell => {
                 const p = r.outAt != null && n > r.outAt ? null : picks.get(n);
-                return { episode: n, state: !p ? "none" : p.lifeLost ? "lost" : "on" };
+                // The lives that night took, counted, so the broken hearts add up to the lives gone.
+                const had = r.picks.filter((x) => x.episode < n && x.lives != null).at(-1)?.lives ?? of;
+                const went = !p?.lifeLost ? 0 : p.boughtBack != null ? had : had - (p.lives ?? had - 1);
+                return { episode: n, state: !p ? "none" : p.boughtBack != null ? "back" : p.lifeLost ? "lost" : p.forgiven ? "saved" : "on", ...(went > 1 ? { lives: went } : {}) };
               }),
               end: r.outAt != null ? { words: `Out ${w.ep(r.outAt)}` } : { lives: r.lives ?? 0, of },
             };

@@ -1,7 +1,7 @@
 import type { LeagueState } from "./types";
 import type { RevealPart } from "./episode-view";
 import StateLogic from "./state-logic.js";
-import { castCalled } from "./cast-called";
+import { calledOf } from "./cast-name.js";
 import { extrasHeld, leftWords, poolPicks } from "./slide-rows";
 import { placeWords } from "./modules";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -60,7 +60,7 @@ function scorers(part: RevealPart): { who: string[]; points: number } | null {
   const xs = part.lineup?.starters ?? [];
   const top = Math.max(0, ...xs.map((x) => x.points));
   const best = xs.filter((x) => x.points === top);
-  return top > 0 && best.length <= 2 ? { who: best.map((x) => castCalled(x.name)), points: top } : null;
+  return top > 0 && best.length <= 2 ? { who: best.map((x) => calledOf(x)), points: top } : null;
 }
 
 /** Whether someone who finished 2nd would have won with their best lineup each episode, from the people they had (the person sheet's
@@ -89,7 +89,7 @@ function poolNight(part: RevealPart, view: LeagueState, me: string, n: number): 
   if (!r || !r.castawayId || r.correct === null) return null;
   const picks = poolPicks(view, r);
   const gone = picks.filter((x) => !x.kept).map((x) => x.c);
-  const did = gone.length ? leftWords(view, gone) : `${names([...new Set(picks.map((x) => castCalled(x.c.name)))]) || "Your pick"} stayed`;
+  const did = gone.length ? leftWords(view, gone) : `${names([...new Set(picks.map((x) => calledOf(x.c)))]) || "Your pick"} stayed`;
   const place = placeChange(part);
   const say = (...xs: (string | null)[]) => cap(xs.filter(Boolean).join(" · "));
   // Won head to head: who you played, then where it left you and what the pick did (never the run: the game doesn't count it).

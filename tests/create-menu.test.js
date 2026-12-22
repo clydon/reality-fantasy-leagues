@@ -107,3 +107,54 @@ test("the gallery pass: a folded option's recipe is its own base's spec, unchang
     assert.ok(s && C.check(s, pg).ok, `${id} plays from its own recipe`);
   }
 });
+
+// Release 2's review: a series or a talk show has no Prediction sheet or Season predictions (nobody goes home), and lost every question
+// game folded into them. Each show's page from its own rulebook (contextOf), as Start a game reads it.
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { contextOf } = jiti("../src/lib/game/question-choices.ts");
+const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
+const Samples = require("./fixtures/rulebook-samples.js");
+const menuOf = (blocks, aliases = {}) => {
+  const page = C.pageFacts({ ctx: { ...contextOf({ blocks, aliases }), show: "the show", couch: 4 }, pack: { cast: [], episodes: { aired: 3, next: { number: 4 }, total: 12 } } });
+  const v = new Map(C.galleryFor(page, { from: page.from, to: null }).map((x) => [x.id, x.state]));
+  return { bases: C.BASES, state: (id) => v.get(id) };
+};
+const tilesOf = (o) => M.tileGroups(o).flatMap((g) => g.bases.map((b) => b.id));
+
+test("a tile that can't play here but folds an option that does shows that option in its place, and isn't one of its own ways", () => {
+  const stand = { belowDeck: ["halves", "calls", "most"], pluribus: ["calls", "most"], snl: ["majority"] };
+  for (const [show, want] of Object.entries(stand)) {
+    const o = menuOf(Samples[show]);
+    const tiles = tilesOf(o);
+    assert.equal(o.state("sheet"), "off", `${show}: nobody goes home, so no Prediction sheet`);
+    assert.deepEqual(tiles.filter((id) => !M.TILES.includes(id)), want, show);
+    for (const id of want) {
+      assert.equal(o.state(id), "plays", `${show}: ${id}`);
+      assert.equal(M.tileBase(M.tileOf(id), o), null, `${show}: ${id}'s tile isn't one of its ways`);
+      assert.ok(M.wayName(id), `${id} has a name of its own`);
+    }
+    // Every option that plays is on the first view or a way of one that is.
+    for (const id of Object.keys(M.FOLDS).filter((x) => o.state(x) === "plays")) assert.ok(tiles.some((t) => M.tileOf(t) === M.tileOf(id)), `${show}: ${id} is reachable`);
+  }
+});
+
+test("Survivor, The Traitors and The Challenge keep the tiles they had: the fourteen (no secret roles on The Challenge, so no Secret Traitors), no option standing in", () => {
+  assert.deepEqual(tilesOf(show), M.TILES, "Survivor 51");
+  for (const id of ["survivor", "traitors", "challenge"]) {
+    const r = rulebookFor(id);
+    assert.deepEqual(tilesOf(menuOf(r.blocks, r.aliases)), id === "challenge" ? M.TILES.filter((t) => t !== "traitors") : M.TILES, id);
+  }
+});
+
+test("Call the finale early taken off: a call locks as the game starts again, unless it opens late or is worth more early", () => {
+  const s = C.baseSpec(C.baseById("seasonpred"), { from: pg.from, to: null }, pg);
+  const back = C.dropChange(C.applyChange(s, "callearly", pg), "callearly", pg);
+  const says = (x) => C.check(x, pg).rules.find((r) => /^Change your answers/.test(r));
+  assert.equal(says(back), says(s));
+  assert.ok(back.ask.every((q) => q.early === undefined && q.closes !== "finale"));
+  const seal = C.baseSpec(C.baseById("seal"), { from: pg.from, to: null }, pg);
+  const sealed = C.dropChange(C.applyChange(seal, "callearly", pg), "callearly", pg);
+  assert.equal(sealed.ask[0].closes, "finale", "worth more early needs the finale's lock");
+  assert.ok(C.check(sealed, pg).ok);
+});

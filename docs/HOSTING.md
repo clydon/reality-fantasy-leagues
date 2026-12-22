@@ -60,6 +60,24 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
   does them; the Arm machine when Oracle has one.
 
+## Backups
+
+`node scripts/backup-leagues.js backups/prod-<date>` reads production in one read-only transaction and writes a JSON file per table
+(66 tables, listed in `scripts/backup-common.js`) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and
+checks every table's hash. About 32 MB on 2026-12-20. By hand, before a release that changes data; kept on this machine only
+(`backups/`, never in git).
+
+- **The bot's history is in, from 2026-12-21:** `bot_research_runs` (every research run) and `ai_usage` (every AI ask). A backup from
+  before then has neither, and still restores.
+- **Left out of it:** `bot_research_runs.result`, each run's parsed answer. On a local log of 1,008 runs (rfl_playtest; no restore has
+  any) it was 2.0 MB of the table's 2.4, up to 7 KB a run. Without it a run is about 400 bytes, so 1,000 runs add 0.4 MB. A restore
+  shows past runs without their answers; what they found is in the episode's research, which is kept. `ai_usage` holds no text to
+  leave out.
+- **Not in, on purpose:** sessions, passwords, push subscriptions, the bot's trivia and bingo banks. **Not in, still open:**
+  `user_days` (BACKLOG 37).
+
+Check: `node scripts/dev-test/check-backup-restore.js` (local, a made-up group, every table round-tripped).
+
 ## The stack
 
 | Service | What it does for us | Plan | Cost now |
@@ -1145,6 +1163,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 11:40 PM ET, released on the user's word (e98b190d, gys-e98b190d-x64, no migration): a sports season's reads fetch only the games that moved, and three things on Home and a week's picks.**
+  - During a live game, every write of it had each read of the season fetch all of its box scores again from Neon: about 1.7 MB for an NFL season, 1 to 2 seconds a read (`[timing] readyLeague ... stats=1887`). Each game's stamp is asked for now (a few KB), and only the games whose stamp moved are read (`src/lib/server/sports/score.ts` movedRows). Watch for: `stats=` staying over about 200 ms while a game's on; and Neon's egress, which should fall on game days.
+  - Home's scores strip keeps the live game first; a finished season's games are a row each; a week's picks opened from one of its games lead with that game.
+  - A round trip from the Oracle machine to Neon is about 28 ms, and some reads make 20 to 40 one after another: what's left to win is BACKLOG 644.
+- **2026-12-21 10:05 PM ET, released on the user's word (5bdcc09e, gys-5bdcc09e-x64, no migration): the game button suggests the best call to ask, and the calls come about 12 a game.** Still site admins only. Make a game opens on the best call for right now, with each answer's odds, one tap to ask it, and Another or a swipe for the next; never one already asked. The app's own calls come at breaks, two minutes of game clock and five real ones apart (about 8 a game before). Everything's worked out on the phone from the plays and projections it already has: nothing new is asked of the server.
+- **2026-12-21, scripts only (run by hand from a PC, nothing on the server):** backups keep the bot's run log and the AI asks (Backups,
+  above). `scripts/ai-usage-history.js` counts production's own runs, read-only: a few grouped queries, run by hand once.
 - **2026-12-21 9:19 PM ET, released on the user's word (1c9826cf, gys-1c9826cf-x64, no migration): the screen stays on in a game's watch along, and "Most passing yards?" names who's really playing.** A show's watch along already kept the phone's screen on; a game's never asked. Each "Most ... yards?" question before a football game is now between the two teams' highest projected players who aren't ruled out; two projected too far apart become "Who has more ... yards?" between closer ones, or aren't asked. Checked on the live site against all 16 games of week 16.
   - The upload to the server dropped partway on the first try (the network here; the server stayed on the release before). `scripts/server/deploy.sh` run on the kept build finished it in 44 s: no second build is needed when only the upload fails.
 - **2026-12-21 9:12 PM ET, released on the user's word (7d5186b7, gys-7d5186b7-x64, no migration): calls that come up by themselves during a game, site admins only for now.** A small popup in a football game's watch along asks something short, from the plays and projections the phone already has, and goes away if it's ignored. Choosing one asks the server nothing; answering one starts a call as before.

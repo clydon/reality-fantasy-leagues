@@ -50,6 +50,14 @@ test("a bounty's rows: who of yours did it, or who it was paid to, adding up to 
   assert.deepEqual(R.bountyRows(league({ preset: "outlast" }), ep(s, 1), "ann"), []);
 });
 
+test("the season's changes name a castaway as every other row does", () => {
+  const s = league({ preset: "outlast", score: { by: "place", bounty: { points: 2 } } });
+  Object.assign(s.castaways[3], { name: "Danny Kilby", goesBy: "Kilby" });
+  tribal(s, 1, 3, [[0, 3]]);
+  assert.deepEqual(R.bountyRows(s, ep(s, 1), "ann").map((r) => r.label), ["Bounty on Kilby"]);
+  assert.deepEqual(R.seasonChanges(s, "ann"), [{ episodes: [1], line: "Bounty on Kilby: you +2, bo −2" }]);
+});
+
 /** A pool on two lives with a mulligan and a buyback, a second pick that counts every night. */
 const LIVES = { preset: "survival-pool", get: { by: "pick", second: { fallback: "counts" } }, score: { by: "survive", lives: 2, mulligans: 1, buyback: { times: 1, before: { episode: 4 }, cost: 1 } }, rank: { by: "standing" } };
 const pick = (s, n, who, a, b) => (ep(s, n).picks = [...(ep(s, n).picks || []), { playerId: who, castawayId: cid(s, a), ...(b === undefined ? {} : { second: cid(s, b) }) }]);
@@ -83,6 +91,24 @@ test("two picks: the news names the one who went home, and is a cost only when n
   const two = revealIn(REF, s, "ann", 2, () => null).game;
   assert.deepEqual([two.title, two.line, two.cost], ["C7 went home", "You lost a life · 1 left", true]);
   assert.deepEqual(two.faces.map((f) => f.fate), ["in", "out"]);
+});
+
+test("someone the show calls by another name is called it on every row (cast-name.js), as on every other screen", () => {
+  const kilby = { name: "Danny Kilby", goesBy: "Kilby" };
+  const pool = league(LIVES, { held: false });
+  Object.assign(pool.castaways[8], kilby);
+  pick(pool, 1, "ann", 0, 8);
+  pick(pool, 2, "ann", 1, 8);
+  tribal(pool, 1, 7);
+  tribal(pool, 2, 8);
+  assert.equal(revealIn(REF, pool, "ann", 1, () => null).game.title, "C0 and Kilby stayed");
+  assert.equal(revealIn(REF, pool, "ann", 2, () => null).game.title, "Kilby went home");
+  assert.deepEqual([R.poolDid(pool, "ann", 1), R.leftWords(pool, [pool.castaways[8]])], ["C0 and Kilby", "Kilby went home"]);
+  const bounty = league({ preset: "outlast", score: { by: "place", bounty: { points: 2 } } });
+  Object.assign(bounty.castaways[3], kilby);
+  tribal(bounty, 1, 3, [[0, 3]]);
+  assert.equal(R.bountyRows(bounty, ep(bounty, 1), "ann")[0].label, "Bounty on Kilby");
+  assert.equal(revealIn(REF, bounty, "bo", 1, () => null).night.head, "Kilby went home");
 });
 
 test("someone who reached the end finished, never went home", () => {

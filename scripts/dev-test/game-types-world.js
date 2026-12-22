@@ -7,7 +7,7 @@
 //   before    results through Ep 5, but every game starts at Ep 6 (its span's start): joined, nothing counted yet
 //   draft     Couch Cup and Lineup League not drafted yet, Couch Cup's snake draft on with alex up (draft-fixture.js's zt_dr couch,
 //             --live=6: its own people, alex, riley, jordan, sam, dressed with the same made-up faces), Pool Party beside them
-//   mid       results through Ep 5, Ep 6 in three days (new-fixture's default)
+//   mid       results through Ep 5, Ep 6 in three days (new-fixture's default); `--through=N` stops it after Ep N instead (2 to 11)
 //   final     results through Ep 12 of 13: the finale next
 //   end       results through Ep 13: the winner crowned, everyone but sam revealed it
 //   archived  the end, every game archived (settings.archivedAt)
@@ -28,13 +28,13 @@
 // a pot that rolls over) and W13 Sure Thing (Confidence picks); every state but the draft (predictGames).
 // --goals (lane 7 part 13; off by default): the survival pool's two options no world had: W19 Weekly Goals (three picks a night, a point
 // for each of the card's five moments they hit, the most episodes won) and W21 Duel Picks (one pick who stays, head to head).
-// --short (lane 7 part 5; mid only): W4, W5, W6, W8, W10, W12, W13, W15, W16, W18 and W20 end with Ep 5's results (a short game), so
-// Ep 6's watch along reads them over: the end cells of a game that ends before the season does.
+// --short (lane 7 part 5; mid only): W4, W5, W6, W8, W10, W12, W13, W15, W16, W18, W20 and W19 end with Ep 5's results (a short game), and
+// W17r's last stage does (lane 8 part 3), so Ep 6's watch along reads them over: the end cells of a game that ends before the season does.
 // --real: Survivor 51 as it happened (its cast, exits, finalists and winner) from the Tonight round's local snapshot (realSeason).
 // --rules (lane 8 part 1, with --pairwise --pools): the reveal's rule witnesses, on the real season's own votes and tribes
 // (.ui-atlas/tonight-round/real-votes.json, local only: who voted for whom, each episode's tribes): W14 runs to 85 so the race lasts to
-// the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 12 and 13; W15 starts two of its three, so a
-// bench lasts to the end; W17 cuts every four (Ep 12's is the last); W20's seats each hold a tribe; W21 Weekly Goals (the objectives base: five goals an
+// the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 6, 12 and 13; W15 starts two of its three, so a
+// bench lasts to the end; W17 cuts every four (Ep 12's is the last); W20's seats each hold a tribe; W19 Weekly Goals (the objectives base: five goals an
 // episode, three picks, most episodes won) and W22 One From Each (an Outlast that takes at least one from each starting tribe).
 // --eve (lane 7 part 14, with --pools): what the finale's eve and the end had no witness for: W1 Lineup League starts two of its people
 // every episode, alex's best left on the bench in Ep 12 and alex 2nd by less than that (their bench's pass, and a 2nd place it cost them at the end), and W7 Nine Lives
@@ -98,7 +98,7 @@ const STATES = ["before", "draft", "mid", "final", "end", "archived"];
 const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 };
 /** The witnesses by their slug on the zt_nd couch. */
 // `--short`'s witnesses: the pools', the question games' and the team games' whose end the watch along reads (lane 7 part 5).
-const SHORT = ["W4", "W5", "W6", "W8", "W10", "W12", "W13", "W15", "W16", "W18", "W20"];
+const SHORT = ["W4", "W5", "W6", "W8", "W10", "W12", "W13", "W15", "W16", "W18", "W20", "W19"];
 const WITNESS = { W19: "zt-nd-goals", W23: "zt-nd-line", W21: "zt-nd-duels", W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
 
 async function setState(pool, id, edit) {
@@ -180,14 +180,15 @@ function settleAuction(s, spec, tag) {
  *  episode aired from who was still in, the first two picks started every episode: the first stage's picks by a pre-season
  *  favourite order (how many of Lineup League's blind drafts took them), the second's by points through Ep 4, in the first's order
  *  turned round. The server reads the game's table from its stages (answer-points.ts stageWalk). Results through Ep 5 or later
- *  (every state the pairwise witnesses are made in but the draft). */
-async function redraftStages(pool, through) {
+ *  (every state the pairwise witnesses are made in but the draft). `from` (lane 8 part 3): the game's first episode (6 before the start: the
+ *  second stage, from Ep 10, isn't drafted yet); `to`: its last (a short game). */
+async function redraftStages(pool, through, { from: start = 1, to: end = null } = {}) {
   const lineup = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE slug = 'zt-nd-lineup'")).rows[0].state);
   const g = S.gameOf(lineup);
   const draft = { get: { by: "draft", each: 3, order: "snake", own: "exclusive" }, count: { start: 2 }, extras: {} };
   const STAGES = [
-    { id: "cut", name: "Guillotine", from: 1, to: 4, game: { ...g, ...draft, rank: { by: "standing", cut: [{ at: { every: 2 } }] }, span: { from: 1, to: 4 } } },
-    { id: "redraft", name: "New draft", from: 5, to: null, game: { ...g, ...draft, span: { from: 5 } } },
+    { id: "cut", name: "Guillotine", from: start, to: start + 3, game: { ...g, ...draft, rank: { by: "standing", cut: [{ at: { every: 2 } }] }, span: { from: start, to: start + 3 } } },
+    { id: "redraft", name: "New draft", from: start + 4, to: end, game: { ...g, ...draft, span: { from: start + 4, ...(end ? { to: end } : {}) } } },
   ];
   const spec = { stages: STAGES.map(({ id, name, game }) => ({ id, name, game })), overall: { by: "points" } };
   const people = ["alex", "riley", "jordan", "sam"];
@@ -209,12 +210,19 @@ async function redraftStages(pool, through) {
       const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
       const outAt = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? null) : null);
       const inAt = (c, n) => outAt(c) == null || outAt(c) >= n;
-      const rank = st.from === 1 ? fav : S.PriceLogic.points(s, st.from - 1);
+      const rank = st.from === start ? fav : S.PriceLogic.points(s, st.from - 1);
       for (const c of s.castaways) {
         c.ownerIds = [];
         for (const k of ["formerOwnerId", "acquiredVia", "replenishClaimed"]) delete c[k];
       }
       s.midSeason = { ...(s.midSeason || {}), log: [] };
+      if (st.from > through + 1) {
+        // Not drafted yet: its stage hasn't come.
+        s.draftLog = [];
+        s.draftPicksMade = 0;
+        for (const ep of s.episodes) ep.lineups = {};
+        return;
+      }
       const free = s.castaways.filter((c) => inAt(c, st.from)).sort((a, b) => (rank.get(b.id) ?? 0) - (rank.get(a.id) ?? 0) || a.name.localeCompare(b.name));
       const order = s.players.map((p) => p.id);
       if (i % 2) order.reverse();
@@ -516,7 +524,7 @@ async function ruleWitnesses(pool, made, leagues, through) {
   // The top scorer's Double points on three nights, filed as the server files a choice (twists.ts).
   let who = null;
   await setState(pool, leagues.W14b, (s) => (who = s.players.find((p) => p.name.toLowerCase() === "jordan").id));
-  for (const n of [5, 12, 13]) await pool.query("INSERT INTO twist_choices (league_id, episode, player_id, twist, filed, how) VALUES ($1, $2, $3, 'double', true, 'chosen') ON CONFLICT (league_id, episode) DO NOTHING", [leagues.W14b, n, who]);
+  for (const n of [5, 6, 12, 13]) await pool.query("INSERT INTO twist_choices (league_id, episode, player_id, twist, filed, how) VALUES ($1, $2, $3, 'double', true, 'chosen') ON CONFLICT (league_id, episode) DO NOTHING", [leagues.W14b, n, who]);
   // The real tribes, an episode at a time (the swap in Ep 4).
   const tribed = (s) => {
     s.tribes = snap.tribes.map((t, i) => ({ id: `zt_t${i}`, name: t.name, color: t.color }));
@@ -548,15 +556,23 @@ async function ruleWitnesses(pool, made, leagues, through) {
   const records = await slotRecordsFor(pool, S.migrateLeagueState(w20));
   const on = records?.get(4)?.end.groups ?? [];
   const e5 = on.length ? w20.episodes.find((e) => e.number === 5) : null;
+  // And for the next episode, from the groups going into it, while the show is still in them (the watch along's slot, lane 8 part 3).
+  const next = records?.get(through)?.end;
+  if (next?.divided && next.groups.length)
+    await setState(pool, leagues.W20, (s) => {
+      const ep = s.episodes.find((e) => e.number === through + 1);
+      if (ep) ep.groupSlots = Object.fromEntries(people.map((w, i) => [s.players.find((p) => p.name.toLowerCase() === w).id, { 0: next.groups[i % next.groups.length] }]));
+    });
   if (e5) await setState(pool, leagues.W20, (s) => (s.episodes.find((e) => e.number === 5).groupSlots = Object.fromEntries(people.map((w, i) => [s.players.find((p) => p.name.toLowerCase() === w).id, { 0: on[i % on.length] }]))));
-  // W21, the objectives base as Start a game makes it, on Lineup League's own moments: each seat's three picks lean to who did the most.
+  // W19 (unless --goals makes it), the objectives base as Start a game makes it, on Lineup League's own moments: each seat's three picks lean to who did the most.
   const raw = require("../../src/lib/game/start-gallery/bases.json");
   const base = (Array.isArray(raw) ? raw : raw.bases || Object.values(raw)).find((b) => b.id === "objectives").spec;
   const lineup = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state);
-  [leagues.W21] = await nf.moreGames(pool, [{ slug: "zt-nd-goals", name: "Weekly Goals", type: "pickem", players: people, commissioner: "alex" }]);
-  await setState(pool, leagues.W21, (s) => {
+  const goalsHere = !leagues.W19;
+  if (goalsHere) [leagues.W19] = await nf.moreGames(pool, [{ slug: "zt-nd-goals", name: "Weekly Goals", type: "pickem", players: people, commissioner: "alex" }]);
+  if (goalsHere) await setState(pool, leagues.W19, (s) => {
     const problems = S.setGame(s, JSON.parse(JSON.stringify(base)), {});
-    if (problems.length) throw new Error(`W21: ${JSON.stringify(problems)}`);
+    if (problems.length) throw new Error(`W19: ${JSON.stringify(problems)}`);
     const idOf = new Map(s.castaways.map((c) => [c.name, c.id]));
     const nameOf = new Map(lineup.castaways.map((c) => [c.id, c.name]));
     for (const ep of s.episodes) {
@@ -585,13 +601,17 @@ async function ruleWitnesses(pool, made, leagues, through) {
   });
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, real = null, through: at = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, through: at = null, real = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
-  // `through` (the Tonight round's world, tonight-round-world.js): the state's shape with results through another episode; `real`:
-  // a real season's snapshot for new-fixture.js (its cast, boot order, moments and write-ups).
+  // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
+  // middle after an episode as Tonight's second stage reads it. Other states keep their own. A real season (`real`, either loader:
+  // new-fixture's realSeason) takes any episode of its own, 0 to its last (the Tonight round's premiere, double boot and finale).
+  real = nf.realSeason(real);
+  if (at != null && (real ? !(at >= 0 && at <= real.episodes) : state !== "mid" || !(at >= 2 && at <= 11))) throw new Error(real ? `--through is 0 to ${real.episodes}` : "--through is the mid state's, 2 to 11");
   const through = at ?? THROUGH[state];
   const seen = { alex: held ? through - 1 : through, riley: through, jordan: through, sam: Math.max(0, through - 2) };
+  // `real`: the couch plays that season as it happened (new-fixture.js's `real`, from either loader).
   const made = await nf.up(pool, { art, episodes: 13, through, seen, real });
   const leagues = { W1: made.leagues.lineup, W2: made.leagues.pool, W3: made.leagues.outlast };
   // W4 (lane 2): head to head, five of us (alex, riley, jordan, sam and a computer player, Ada): one sits out each week (a bye), the
@@ -666,11 +686,12 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     const L = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state);
     const bases = require("../../src/lib/game/start-gallery/bases.json");
     const base = (id) => (bases.bases ?? bases).find((b) => b.id === id).spec;
-    [leagues.W19, leagues.W21] = await nf.moreGames(pool, [
-      { slug: "zt-nd-goals", name: "Weekly Goals", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
-      { slug: "zt-nd-duels", name: "Duel Picks", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" },
-    ]);
-    await setState(pool, leagues.W19, (s) => {
+    // --rules makes Weekly Goals too: one of it.
+    const goalsHere = !leagues.W19;
+    const seats = { type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" };
+    if (goalsHere) [leagues.W19] = await nf.moreGames(pool, [{ slug: "zt-nd-goals", name: "Weekly Goals", ...seats }]);
+    [leagues.W21] = await nf.moreGames(pool, [{ slug: "zt-nd-duels", name: "Duel Picks", ...seats }]);
+    if (goalsHere) await setState(pool, leagues.W19, (s) => {
       const problems = S.setGame(s, { ...S.gameOf(s), ...structuredClone(base("objectives")) }, {});
       if (problems.length) throw new Error(`W19: ${JSON.stringify(problems)}`);
       seasonsMoments(s, L);
@@ -738,7 +759,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const first = [...s.episodes].sort((a, b) => a.number - b.number)[0];
       first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
     });
-    Object.assign(leagues, await redraftStages(pool, through));
+    Object.assign(leagues, await redraftStages(pool, through, { from: state === "before" ? through + 1 : 1, to: short && state === "mid" ? through : null }));
   }
   if (eve && state !== "draft") await setState(pool, leagues.W1, (s) => eveBench(s));
   if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through);
@@ -772,8 +793,9 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [made.couchId, made.users.casey]);
   await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [made.users.casey, made.seasonId, through]);
   if (state === "before")
-    for (const id of Object.values(leagues))
-      await setState(pool, id, (s) => {
+    for (const [w, id] of Object.entries(leagues))
+      // (A game in stages keeps its stages' own episodes: redraftStages.)
+      if (!w.startsWith("W17r")) await setState(pool, id, (s) => {
         // Its start (game-spec/settings.js spanOf), and the stored spec's span where the league carries one.
         s.settings.startEpisode = through + 1;
         if (s.settings.game?.span) s.settings.game.span = { ...s.settings.game.span, from: through + 1 };
@@ -784,6 +806,9 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   await rp.load(pool, made.couchId);
   // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
   await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);
+  // Its merge, confirmed on the desk once the results are past it, as the real season's is (rulebooks.phase_starts).
+  const { rows: [merged] } = await pool.query("SELECT min(episode_number) AS n FROM season_decisions WHERE season_id = $1 AND status = 'accepted' AND post_merge", [made.seasonId]);
+  if (merged?.n) await pool.query("UPDATE rulebooks SET phase_starts = phase_starts || jsonb_build_object('merged', $2::int), updated_at = now() WHERE owner_kind = 'season' AND season_id = $1", [made.seasonId, merged.n]);
   // W3 (lane 3): the real Couch Cup's shape. Its draft as the app logs it (state.draftLog: each pick in snake order, as
   // DraftLogic.pick writes it; the fixture sets owners only), so the board kept after the draft has its rounds; and its one
   // finale question, "Who wins?", open for the season's last episode (finale-winner-only.js's, 3 points).
@@ -824,6 +849,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       S.updateSettings(s, "leagueTypeId", "questions");
       const problems = S.setGame(s, { ...S.gameOf(s), get: { by: "none" }, count: null, score: { by: "answers", lives: 3, saves: "one" }, rank: { by: "coop" }, ask: [BOOT] }, { ctx });
       if (problems.length) throw new Error(`W16: ${JSON.stringify(problems)}`);
+      if (state === "before") s.settings.startEpisode = through + 1;
       s16 = s;
     });
     const epOf = new Map(s16.episodes.map((e) => [e.id, e.number]));
@@ -833,7 +859,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     const pid = (w) => s16.players.find((p) => p.name.toLowerCase() === w)?.id;
     const answer = async (w, n, cid) =>
       pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, 'boot', $3, $4::jsonb, $5, 0, 0) ON CONFLICT DO NOTHING", [leagues.W16, pid(w), n, JSON.stringify(cid), made.users[w]]);
-    for (let n = 1; n <= through; n++) {
+    for (let n = state === "before" ? through + 1 : 1; n <= through; n++) {
       const out = goes(n);
       // The finale: everyone leaves in it, so a wrong answer is anyone there but the one who went (lane 7 part 2: the end state).
       const others = still(n).filter((c) => c.id !== out?.id).concat(still(n).length > 1 ? [] : s16.castaways.filter((c) => epOf.get(c.exitEpisodeId) === n && c.id !== out?.id));
@@ -889,8 +915,9 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (state === "end" || state === "archived") {
     const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W3]);
     const s = rows[0].state;
-    // On the real season, someone still in for the finale (the fixture's own pick left early).
-    for (const [who, first] of [["alex", real ? "Mike" : "Linnea"], ["riley", "Sharonda"]]) {
+    // (On the real season, two of its last five: alex a finalist who lost, riley the winner.)
+    const calls = real ? [["alex", real.cast.find((c) => c.place === 2)?.name.split(" ")[0]], ["riley", real.cast.find((c) => c.place === 1)?.name.split(" ")[0]]] : [["alex", "Linnea"], ["riley", "Sharonda"]];
+    for (const [who, first] of calls) {
       const pid = s.players.find((p) => p.name.toLowerCase() === who)?.id;
       const cid = s.castaways.find((c) => c.name.startsWith(`${first} `))?.id;
       if (pid && cid)
@@ -907,6 +934,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       if (problems.length) notes.push(`${w} not made short: ${JSON.stringify(problems).slice(0, 160)}`);
     });
   }
+  // The games made after the couch's own are the season's people too.
+  await nf.linkCast(pool, made.seasonId);
   let draft = null;
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.
@@ -1236,7 +1265,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), through: Number(arg("through", "")) || null, real: realSeason(args.includes("--real")) });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

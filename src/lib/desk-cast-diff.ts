@@ -21,6 +21,8 @@ export interface OurCastaway {
   props?: CastProps;
   /** Their bio now (season_cast.bio). */
   bio?: CastBio | null;
+  /** What they go by now (season_cast.goes_by); null: their first name. */
+  goesBy?: string | null;
 }
 export interface TheirCastaway {
   name: string;
@@ -30,6 +32,8 @@ export interface TheirCastaway {
   props?: CastProps;
   /** Their bio as the answer bills it. */
   bio?: CastBio | null;
+  /** What the show calls them for short, where the answer says it isn't their first name. */
+  goesBy?: string | null;
 }
 
 export type CastChange =
@@ -38,7 +42,7 @@ export type CastChange =
   /** A starting group the answer has differently: Keep ours, or Use theirs. */
   | { k: "group"; key: string; id: string; name: string; from: string | null; to: string }
   /** Someone the cast doesn't have: joins every game as nobody's (with what the answer says about them). */
-  | { k: "add"; key: string; name: string; group: string | null; photo: string | null; props?: CastProps; bio?: CastBio | null }
+  | { k: "add"; key: string; name: string; group: string | null; photo: string | null; props?: CastProps; bio?: CastBio | null; goesBy?: string | null }
   /** Someone the answer no longer lists: said, never taken out. */
   | { k: "gone"; key: string; id: string; name: string }
   /** The answer's photo of someone we have whose photo is a TV listing's or none (the user, 2026-11-05: a lineup all from
@@ -47,7 +51,9 @@ export type CastChange =
   /** What the answer says they're sorted by (a department, a job), over ours: Use theirs (the default when we have none) or Keep ours. */
   | { k: "props"; key: string; id: string; name: string; from: CastProps; to: CastProps }
   /** Their bio as the answer bills it, over ours: Use theirs (the default when we have none) or Keep ours. */
-  | { k: "bio"; key: string; id: string; name: string; from: CastBio | null; to: CastBio };
+  | { k: "bio"; key: string; id: string; name: string; from: CastBio | null; to: CastBio }
+  /** What they go by ("Kilby"), over ours: Use theirs (the default when we have none) or Keep ours. */
+  | { k: "goesBy"; key: string; id: string; name: string; from: string | null; to: string };
 
 export type CastPicks = Record<string, "same" | "new" | "ours" | "theirs">;
 
@@ -181,6 +187,7 @@ export function castChanges(ours: OurCastaway[], theirs: TheirCastaway[], o: { g
         photo: t.photo,
         ...(o.props && t.props && Object.keys(t.props).length ? { props: t.props } : {}),
         ...(t.bio ? { bio: t.bio } : {}),
+        ...(t.goesBy ? { goesBy: t.goesBy } : {}),
       });
       continue;
     }
@@ -191,6 +198,7 @@ export function castChanges(ours: OurCastaway[], theirs: TheirCastaway[], o: { g
     if (o.photos && photo && /^https?:\/\//i.test(photo) && photo !== (c.photo ?? "") && listingPhoto(c.photo)) {
       out.push({ k: "photo", key: `photo:${c.id}`, id: c.id, name: c.name, from: c.photo ?? null, to: photo });
     }
+    if (t.goesBy && !same(c.goesBy ?? null, t.goesBy)) out.push({ k: "goesBy", key: `goesBy:${c.id}`, id: c.id, name: c.name, from: c.goesBy ?? null, to: t.goesBy });
     const props = o.props ? merged(c.props ?? {}, t.props) : null;
     if (props) out.push({ k: "props", key: `props:${c.id}`, id: c.id, name: c.name, from: c.props ?? {}, to: props });
     const bio = merged(c.bio ?? null, t.bio ?? null);
@@ -204,7 +212,7 @@ export function castChanges(ours: OurCastaway[], theirs: TheirCastaway[], o: { g
 // Properties and a bio fill in where we have none, and keep ours (the desk's, decided item 4) where we have some.
 export const pickOf = (c: CastChange, picks: CastPicks = {}) =>
   picks[c.key] ??
-  (c.k === "spell" ? "same" : c.k === "group" ? "ours" : c.k === "props" ? (onlyAdds(c.from, c.to) ? "theirs" : "ours") : c.k === "bio" ? (c.from ? "ours" : "theirs") : null);
+  (c.k === "spell" ? "same" : c.k === "group" ? "ours" : c.k === "props" ? (onlyAdds(c.from, c.to) ? "theirs" : "ours") : c.k === "bio" || c.k === "goesBy" ? (c.from ? "ours" : "theirs") : null);
 /** Whether `to` only adds to `from` (a gender for someone whose job we have), changing nothing we have: it fills in. A gender the
  *  desk set, or one the show billed, is never replaced by an inferred one by default. */
 function onlyAdds(from: CastProps, to: CastProps) {
@@ -214,15 +222,18 @@ function onlyAdds(from: CastProps, to: CastProps) {
 /** What sending does with these choices: renames, people joining, starting groups changed. Gone and kept groups do nothing. */
 export function castPlan(changes: CastChange[], picks: CastPicks = {}) {
   const rename: { id: string; from: string; to: string }[] = [];
-  const add: { name: string; group: string | null; photo: string | null; props: CastProps; bio: CastBio | null }[] = [];
+  const add: { name: string; group: string | null; photo: string | null; props: CastProps; bio: CastBio | null; goesBy?: string }[] = [];
+  const recall: { id: string; name: string; from: string | null; to: string }[] = [];
   const regroup: { id: string; name: string; from: string | null; to: string }[] = [];
   const rephoto: { id: string; name: string; from: string | null; to: string }[] = [];
   const reprops: { id: string; name: string; from: CastProps; to: CastProps }[] = [];
   const rebio: { id: string; name: string; from: CastBio | null; to: CastBio }[] = [];
+  const goes = (goesBy: string | null | undefined) => (goesBy ? { goesBy } : {});
   // Someone new under a new spelling joins with what the answer says about them (its props and bio rows, keyed on our match).
   const about = (id: string) => ({
     props: (changes.find((x) => x.k === "props" && x.id === id) as Extract<CastChange, { k: "props" }> | undefined)?.to ?? {},
     bio: (changes.find((x) => x.k === "bio" && x.id === id) as Extract<CastChange, { k: "bio" }> | undefined)?.to ?? null,
+    ...goes((changes.find((x) => x.k === "goesBy" && x.id === id) as Extract<CastChange, { k: "goesBy" }> | undefined)?.to),
   });
   const newSpelling = new Set(changes.filter((c) => c.k === "spell" && pickOf(c, picks) === "new").map((c) => (c as Extract<CastChange, { k: "spell" }>).id));
   for (const c of changes) {
@@ -231,7 +242,8 @@ export function castPlan(changes: CastChange[], picks: CastPicks = {}) {
       if (p === "new") add.push({ name: c.to, group: c.group, photo: c.photo, ...about(c.id) });
       else rename.push({ id: c.id, from: c.from, to: c.to });
     } else if (c.k === "group" && p === "theirs") regroup.push({ id: c.id, name: c.name, from: c.from, to: c.to });
-    else if (c.k === "add") add.push({ name: c.name, group: c.group, photo: c.photo, props: c.props ?? {}, bio: c.bio ?? null });
+    else if (c.k === "add") add.push({ name: c.name, group: c.group, photo: c.photo, props: c.props ?? {}, bio: c.bio ?? null, ...goes(c.goesBy) });
+    else if (c.k === "goesBy" && p === "theirs" && !newSpelling.has(c.id)) recall.push({ id: c.id, name: c.name, from: c.from, to: c.to });
     else if (c.k === "photo") rephoto.push({ id: c.id, name: c.name, from: c.from, to: c.to });
     else if (c.k === "props" && !newSpelling.has(c.id)) {
       // Keep ours keeps the values we have and still fills in what we don't (a gender beside a job spelled another way).
@@ -240,7 +252,7 @@ export function castPlan(changes: CastChange[], picks: CastPicks = {}) {
     }
     else if (c.k === "bio" && p === "theirs" && !newSpelling.has(c.id)) rebio.push({ id: c.id, name: c.name, from: c.from, to: c.to });
   }
-  return { rename, add, regroup, rephoto, reprops, rebio };
+  return { rename, add, regroup, rephoto, reprops, rebio, ...(recall.length ? { recall } : {}) };
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -253,6 +265,7 @@ export function changesLine(changes: CastChange[], words: { group: string; group
     n("group") && count(n("group"), `starting ${words.group}`, `starting ${words.groups}`),
     n("add") && `${n("add")} new`,
     n("photo") && count(n("photo"), "photo", "photos"),
+    n("goesBy") && count(n("goesBy"), "name they go by", "names they go by"),
     n("props") && count(n("props"), "person's details", "people's details"),
     n("bio") && count(n("bio"), "bio", "bios"),
     n("gone") && `${n("gone")} not listed`,

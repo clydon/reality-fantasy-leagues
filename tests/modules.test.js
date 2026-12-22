@@ -291,9 +291,31 @@ test("a game won together says so at its end (togetherWords: the watch along, Ho
     { name: "Riley", place: 2, side: "t2", you: false },
   ];
   assert.equal(M.togetherWords({ teams }), "Jordan and Sam won · your team was 2nd");
+  // A pair who won is one team before yours, not two people.
+  const pairs = [["Jordan", 1, "a"], ["Sam", 1, "a"], ["You", 3, "b"], ["Riley", 3, "b"]].map(([name, place, side]) => ({ name, place, side, you: name === "You" }));
+  assert.equal(M.togetherWords({ teams: pairs }), "Jordan and Sam won · your team was 2nd");
   assert.equal(M.togetherWords({ teams: teams.map((t) => ({ ...t, you: t.name === "Jordan" })) }), "Your team won");
   // Any other game: nothing (the life's own words stand).
   assert.equal(M.togetherWords({ teams: null }), null);
+});
+
+test("a finished game's how, from its glance: a race by its finish, a cut by who was left, else the margin; a couch game's lives", () => {
+  const page = (facts, rank = "total", main = "table") => ({ main, rank, facts });
+  const seat = (playerId, place, value, o = {}) => ({ playerId, name: playerId, place, value, lives: null, out: false, you: false, ...o });
+  const gl = (byPlace, value = "total") => ({ byPlace, design: { value } });
+  const two = [seat("r", 1, 51), seat("a", 2, 46)];
+  assert.equal(M.glanceHow(gl(two), { page: page({ raceTo: 50 }), matchups: null }), "reached 50 first");
+  assert.equal(M.glanceHow(gl(two), { page: page({}), matchups: null }), "won by 5 points");
+  assert.equal(M.glanceHow(gl([two[0], { ...two[1], out: true }]), { page: page({ cut: { every: 2 } }), matchups: null }), "won · last one standing");
+  // Two still in at the end of a game with a cut: the points between them.
+  assert.equal(M.glanceHow(gl(two), { page: page({ cut: { every: 2 } }), matchups: null }), "won by 5 points");
+  assert.equal(M.glanceHow(gl(two), { page: page({}, "coop"), matchups: null, coop: { lives: 2, result: "won" } }), "won with 2 lives left");
+  assert.equal(M.glanceHow(gl(two, "worth"), { page: page({}, "worth"), matchups: null }), "won by $5");
+  // Head to head by its record, as Home says it from the standing (lane 7 part 15): what won it, and nothing where two won as many.
+  const wins = (a, b) => [seat("r", 1, a, { record: { wins: a } }), seat("a", 2, b, { record: { wins: b } })];
+  const h2h = { page: page({}, "matchups"), matchups: { playoffs: null } };
+  assert.equal(M.glanceHow(gl(wins(6, 5), "record"), h2h), "won with 6 wins");
+  assert.equal(M.glanceHow(gl(wins(6, 6), "record"), h2h), null);
 });
 
 test("one fact a row, a tie with whom, a leader by what they have (lane 7 part 13)", () => {
@@ -319,4 +341,10 @@ test("one fact a row, a tie with whom, a leader by what they have (lane 7 part 1
   // The last game level says which episode it was: "1st · Tied with Riley" read as the place.
   const drawn = M.matchOf({ next: { episode: 6, round: null, opponent: "s", stand: null }, last: { episode: 5, round: null, opponent: "r", points: 1, against: 1, result: "tie" }, playoffs: null }, "a", (id) => ({ r: "Riley", s: "Sam", a: "Alex" })[id] ?? null);
   assert.equal(M.leadWords({ lead: "head-to-head", seats: seats([["Alex", 1, 3, true, { record: { wins: 3, losses: 0, ties: 1 } }], ["Riley", 2, 3, false, { record: { wins: 3, losses: 0, ties: 1 } }]]), match: drawn }).fact, "Tied Riley in Ep 5 · Sam next");
+});
+
+test("a game of season calls before a point: your winner by what the show calls them, and no total before it on the Games card", () => {
+  const said = M.seasonWinnerWords({ name: "Danny Kilby", goesBy: "Kilby", out: false });
+  assert.equal(said, "Your pick to win: Kilby · still in");
+  assert.deepEqual([said, "1 point behind Riley", "With Riley"].map(M.isSeasonWinner), [true, false, false]);
 });

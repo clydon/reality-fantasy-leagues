@@ -92,10 +92,16 @@ const FOLDS = {
  *  an option; games already made of them keep working, since a game's pages read its spec, never the gallery. */
 const MOVED = { bingo: 'watch', livecalls: 'watch', quote: 'watch', trivia: 'tonight', bingotrivia: 'dropped', twist: 'dropped', vsbot: 'dropped' };
 
-/** A show's groups with the tiles that play here (a group with none is left out). `ok(id)` is the tile's verdict: shown. */
-function tileGroups({ bases, state }) {
-  const byId = new Map(bases.map((b) => [b.id, b]));
-  return TILE_GROUPS.map((g) => ({ id: g.id, name: g.name, bases: g.tiles.map((id) => byId.get(id)).filter((b) => b && ['plays', 'small', 'needs'].includes(state(b.id))) })).filter((g) => g.bases.length);
+/** A tile's own game where this season can show it (it plays, or says what it needs), else null. */
+function tileBase(tileId, { bases, state }) {
+  return (['plays', 'small', 'needs'].includes(state(tileId)) && bases.find((b) => b.id === tileId)) || null;
+}
+
+/** A show's groups with the tiles that play here (a group with none is left out). A tile that's off but folds options that play shows
+ *  the first of them in its place: a series or a talk show has no Prediction sheet (nobody goes home), and its Over or under and the
+ *  show's calls would only be found by name. */
+function tileGroups(o) {
+  return TILE_GROUPS.map((g) => ({ id: g.id, name: g.name, bases: g.tiles.map((id) => tileBase(id, o) || (foldsOf(id, o)[0] || {}).base).filter(Boolean) })).filter((g) => g.bases.length);
 }
 
 /** A tile's options (G3), in FOLDS' order: the ones that play here, each with its name in the tile. */
@@ -219,4 +225,4 @@ function everyCount({ bases, state }) {
   return bases.filter((b) => ['plays', 'small', 'needs', 'coming'].includes(state(b.id))).length;
 }
 
-module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, TILE_LINES, FOLDS, MOVED, wayName, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };
+module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, TILE_LINES, FOLDS, MOVED, wayName, tileBase, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };
