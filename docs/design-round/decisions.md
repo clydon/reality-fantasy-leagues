@@ -4991,6 +4991,62 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 13: Home with a real person's games (the redesign lane, session 63; BACKLOG 622)
+
+Home's plate and the Games row, seen with three games at a time as a real person has them, in every state. Intent
+l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md (A1 to A12); the check
+l7-p13-critique.md (22/32, Nielsen; recovery and help n/a), l7-p13-pfd-eval.md (50 before, 72 after), l7-p13-cold-read.md, then one
+batch. Story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid version 22 (316 open to 221: 60 closed by a frame, 35 marked as not applying, below).
+
+- **Before the start, each game says what it asks.** "3 games start" on the head, a row each: "First to 50 wins", "Playing Ada", "Last place
+  is cut after Ep 7", "Your best 2 count each episode", "The most valuable team wins", "2 stages · Guillotine first". It said "3 games start
+  Ep 6" and nothing of any game.
+- **A move due keeps your standings.** Under the yellow plate, up to two rows of your other games, one in danger first. Someone with one pick
+  due saw nothing of the rest, a couch on its last life among them.
+- **A game that ends while the season goes on is told on Home until the next episode** ("Race to 50 / You reached 50 first"); it left Home
+  the night it ended. With every game of yours over, the plate no longer says "All set · 4 of 4 lineups set".
+- **The season's end is a row a game,** the title's first: the winner's face, the name, who won and how, your place at the right. The face
+  band is gone (it named the same games as the lines). The title counts your wins of every kind ("You won Guillotine and 2 more"); with none
+  alone, "Your team won Tribe Lineup", "The couch won Together" (it said "You and 3 more tied in Together"). Short games over mid-season
+  say "Your games are over", never that the season is.
+- **Bingo and a game at your own pace crown nobody while someone has episodes to watch:** "Alex leads · Sam still has to watch", as the bell
+  waits (couch-hub.ts stillWatching).
+- **The words, each one rule in the shared reading** (modules.ts, couch-hub.ts): a place is tied only when it's shared, never when the
+  values are level and the engine split them ("Tied 4th" in a game of four; "Tied 1st" and "Tied 2nd" for one pair of finalists); a tie
+  names who against the place ("Tied 1st with Riley · 4 episodes won"); a couch team is its people ("1st · You and Jordan · 1.75 points
+  ahead"); weeks won say what the one above has, or the one below when you lead ("Jordan has 7"); a last head-to-head game says its episode
+  ("Beat Riley in Ep 5 · Ada next"); the final is "In the final · you play Jordan"; a game in stages says "overall"; "Last life · Shared by the
+  couch"; Long Game, whose points wait for the finale, "Your pick to win: Mike · still in".
+- **The Games row** shows "At risk" and "1 life" in Live Red as Home does, puts a finished game under the running ones, and keeps "Tied" on a
+  finish. The couch's own loss no longer wears a win's green.
+- **Home's hero: a show you play on leads one you only follow** (the main session's rule), unless that one airs today; "play on" is a game
+  that can still move for you (action-items.js `playsOn`, read at your mark). new/hub/next-show.ts, tests/next-show.test.js.
+- **The picture keeps its place when the plate grows,** so the show's name no longer lies on the host's face.
+- **The engine: a seat out of the playoffs makes no more moves** (the main session, as Yahoo's "Lock eliminated teams"). No claim, no free
+  agency, no automatic fill; whoever they hold stays theirs (MatchupLogic.isOut, WaiverLogic.doneProblem and movers; seat-done.js reads the
+  same). Someone who hasn't watched the week is told "Reveal episode 11 first" as everyone is, and so is whoever runs the game claiming for
+  a seat that's out.
+- **Tried and dropped:** Weekly Goals saying last night's goals ("4 episodes won · 3 goals in Ep 5"): both reviews found it hid where you
+  stand. So the goals' own cells stay open.
+- **Not taken:** the record in a head to head's row ("4 wins, 1 loss": the page's); how a head to head decided by its record was won.
+
+**Marked as not applying** (the main session's rulings, 2026-12-21; none for being hard to build):
+- *The bell before the start, 20 modules* (points-race, streak, still-in, head-to-head, weeks-won, race, co-op, worth, objectives, stages, teams,
+  lineup, best-ball, team-roster, fresh-picks, pool-pick, draft-board, answers, season-calls, before-start): the invite, the made-game line
+  and the first reminder say a game is starting.
+- *Home's row*, one fact, where you stand, and none of these leads a kept tile: bench-left (mid, final, end: what a night left out, said by
+  the reveal, the bell and Scores); extras (mid, final: in hand, said on the page and at the pick); payoff (mid, final: how a question pays,
+  said beside the answer); group-slots (mid, final: which slot a player fills, the page's).
+- *The Games row*, the same: bench-left (mid, final, end, archived), extras (mid, final).
+- *Kept open because the module leads a tile or an option:* objectives, events (a bounty, secret roles), live-line (over or under), the
+  lineup's own words.
+
+Checks: tsc; eslint on the touched files (each at HEAD's count but the two world scripts' own `require` lines, 3 more); the unit files 3,493
+of 3,495 (2 skipped, 0 failing), new: tests/plate-rows.test.js, tests/next-show.test.js. Long checks, for the engine's lock: scoring-shapes
+--diff, every read the same; golden.js against a22075be, 118 games on 5 seasons and 14,140 reads, every one the same (Below Deck 11 and 12
+made no game here: that show isn't set up as a game in this database); blind.js on The Challenge 41, 125 games all played through, one of
+them a head to head with playoffs. The blind run was stopped after that season (half an hour each); the season rehearsal wasn't run.
+
 ## 2026-12-21 · Lane 7, part 12: out of it, and over (the redesign lane, session 62; BACKLOG 622)
 
 Two wrong things said at a game's end: someone out of the playoffs still asked to "Fill a spot" (first, at the main session's ask), and a

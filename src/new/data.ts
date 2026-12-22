@@ -172,6 +172,9 @@ export interface GameRef {
   /** Your own games: whether it asks you something an episode ("each"), only at the finale, or never (best ball, Outlast after its
    *  draft): Home's plate says "All set" only where a move exists and is made. Absent: not known (said as before). */
   asks?: "each" | "finale" | null;
+  /** Your own games: whether it can still move for you, as far as you've seen (action-items.js playsOn: not over, and you're not out of
+   *  it). Home's hero leads with a show you play on. Absent: not known (counted as playing). */
+  plays?: boolean;
 }
 
 export interface SeasonHeader {

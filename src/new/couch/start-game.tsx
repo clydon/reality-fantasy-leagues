@@ -25,6 +25,7 @@ import { joinable } from "./join-game";
 import { playName } from "@/lib/sports/play-name";
 import { moveWords } from "@/lib/sports/game-glance";
 import { verbLine } from "../games";
+import { isDanger } from "../hub/plate-rows";
 import { PlaceChip } from "../ui/place-chip";
 import { draftSoonWords, draftWhen } from "../show/draft-words";
 
@@ -600,7 +601,8 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     if (own?.draftSoon) return <span className="line-clamp-2">{draftSoonWords(own.draftSoon, own.yourRole === "commissioner", (iso) => draftWhen(iso, now)).title}</span>;
     const h = glance.get(leagueId);
     if (!h?.fact) return hub ? null : <span aria-hidden className="block h-3 w-[150px] rounded-[2px] bg-secondary" />;
-    const rest0 = strip ? h.fact.replace(strip, "") : h.fact;
+    // The chip beside it says how many: the couch's lives once (part 13).
+    const rest0 = (strip ? h.fact.replace(strip, "") : h.fact).replace(/^The couch has \d+ (?:life|lives) left$/, (all) => (h.chip ? "Shared by the couch" : all));
     // Before the start, a game with nothing of its own to say ("4 playing") says what it asks, in Join In's words ("Set your lineup
     // each episode"), where it asks anything (best ball's kind is a lineup's, with no lineup to set: the home read's `asks`).
     const verb = h.life === "before" && /^\d+ playing$/.test(rest0) && own?.asks === "each" ? verbLine(own.gameType) : null;
@@ -612,7 +614,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const chipOf = (leagueId: string) => {
     if (!hub) return <PlaceChip form={null} />;
     const h = glance.get(leagueId);
-    return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : h.out ? "muted" : "ink"} /> : null;
+    return h?.chip ? <PlaceChip form={h.chip} tone={h.won ? "good" : h.out || h.life === "end" ? "muted" : isDanger(h.chip) ? "danger" : "ink"} /> : null;
   };
   const row = (key: string, title: string, line: ReactNode, end: ReactNode, onClick: () => void, start?: ReactNode, held?: { league: string; ids: string[] }) => {
     const chevron = <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />;
@@ -662,7 +664,8 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
             <div>
               {/* A game that needs you first under its band (one move a screen: the move comes first; the check found Weekly Calls'
                   move 20th of 21), the rest in their order. */}
-              {[...x.games].sort((a, b) => Number(moves.some((v) => v.leagueId === b.leagueId)) - Number(moves.some((v) => v.leagueId === a.leagueId))).map((g) => {
+              {/* Then the ones still going, a game that's over last (part 13: Race to 50, won by Alex, led the finale's list). */}
+              {[...x.games].sort((a, b) => Number(moves.some((v) => v.leagueId === b.leagueId)) - Number(moves.some((v) => v.leagueId === a.leagueId)) || Number(glance.get(a.leagueId)?.life === "end") - Number(glance.get(b.leagueId)?.life === "end")).map((g) => {
                 const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
                 return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
               })}

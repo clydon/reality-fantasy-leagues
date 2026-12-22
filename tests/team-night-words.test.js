@@ -53,7 +53,7 @@ test("Knockouts: you cut, or another cut", () => {
 
 test("a game whose lead counts something else says its own", () => {
   const p = part(field(row("Alex", at(3, 1), at(2, 2), true)).map((r) => (r.you ? r : { ...r, after: { ...r.after, total: r.after.total > 35 ? 3 : 1 } })));
-  assert.deepEqual(teamNightWords(p, 6, { lead: { module: "weeks-won" }, values: new Map([["Jordan Ames", 3], ["Alex", 2], ["Riley Cho", 1]]) }), { head: "up to 2nd", body: "2 episodes won · 1 episode behind Jordan" });
+  assert.deepEqual(teamNightWords(p, 6, { lead: { module: "weeks-won" }, values: new Map([["Jordan Ames", 3], ["Alex", 2], ["Riley Cho", 1]]) }), { head: "up to 2nd", body: "2 episodes won · Jordan has 3" });
 });
 
 test("nothing before a point, and nothing for a watcher", () => {

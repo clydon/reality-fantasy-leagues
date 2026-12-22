@@ -228,10 +228,10 @@ export function draftSoonOf(h: HomeRead, g: Game): { draftSoon: DraftSoon | null
   return { draftSoon: g.yourRole === "commissioner" && list.draftSoon ? list.draftSoonStamped : list.draftSoon };
 }
 
-/** The home's gameOut's `asks` for one of your games (action-items.js asksOf), when its card says. */
-export function asksOfGame(h: HomeRead, g: Game): { asks: "each" | "finale" | null } | Record<string, never> {
+/** The home's gameOut's `asks` and `plays` for one of your games (action-items.js asksOf, playsOn), as its card says them. */
+export function asksOfGame(h: HomeRead, g: Game): { asks?: "each" | "finale" | null; plays?: boolean } {
   const list = onSeason(h, g);
-  return list && list.asks !== undefined ? { asks: list.asks } : {};
+  return { ...(list && list.asks !== undefined ? { asks: list.asks } : {}), ...(list && list.plays !== undefined ? { plays: list.plays } : {}) };
 }
 
 /** The home's live: a game you're not catching up in. */
