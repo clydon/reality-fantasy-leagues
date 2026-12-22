@@ -15,6 +15,7 @@ import type { ShowData } from "../../screens/show-space";
 import { openTrivia } from "../../show/trivia";
 import { statColour } from "../../show/cast-sheet";
 import { useEvery } from "../../show/every/page";
+import { upTo } from "../../show/every/home";
 import { useOpenStats } from "../../show/every/pieces";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -383,12 +384,15 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
       <Head aside={complete ? "The whole season" : `Up to ${show.words.ep} ${d.through}`}>Stats</Head>
       {ctx && week ? (
         <>
-          <WeekPlate {...week} onOpen={() => nav.open(paths.stat(seasonId, week.s.key))} />
+          <WeekPlate {...week} limit={upTo(week.s, ctx)} onOpen={() => nav.open(paths.stat(seasonId, week.s.key))} />
           <div className="mt-3 grid grid-cols-2 gap-3.5">
             {rest.slice(0, 2).map(({ s, rank }) => (
               <div key={s.key} data-board={s.key} className="min-w-0">
                 <button type="button" onClick={() => nav.open(paths.stat(seasonId, s.key))} className="nd-press flex min-h-11 w-full items-center gap-1 text-left text-muted-foreground">
-                  <span className="type-label min-w-0 flex-1">{s.label}</span>
+                  <span className="type-label min-w-0 flex-1">
+                    {s.label}
+                    {upTo(s, ctx)}
+                  </span>
                   <ChevronRight className="size-4 flex-none" aria-hidden />
                 </button>
                 <ol className="flex flex-col">
@@ -410,6 +414,12 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
                     </li>
                   ))}
                 </ol>
+                {/* Level with the last one shown: said, or a third place would pass for third alone. */}
+                {rank[3]?.v === rank[2]?.v && rank[3] && (
+                  <p data-board-level className="type-small pt-0.5 text-muted-foreground">
+                    and {rank.filter((r, i) => i > 2 && r.v === rank[2].v).length} more with {numberOf(s, rank[2])}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -417,7 +427,7 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
       ) : error ? null : (
         <div aria-busy data-held className="mt-3">
           <div className="h-[90px] rounded-[4px] bg-card" />
-          <div className="mt-3 h-[188px] rounded-[4px] bg-card" />
+          <div className="mt-3 h-[212px] rounded-[4px] bg-card" />
         </div>
       )}
       <button type="button" data-all-stats onClick={() => openStats(seasonId)} className="nd-press mt-2.5 flex h-11 w-full items-center justify-center gap-1 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-input">
@@ -428,7 +438,7 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
 }
 
 /** The stat of the week as a plate: whoever leads it, the stat, how many. */
-function WeekPlate({ s, rank, onOpen }: { s: Stat; rank: Standing[]; onOpen: () => void }) {
+function WeekPlate({ s, rank, limit, onOpen }: { s: Stat; rank: Standing[]; /** ", through Ep 9": its last nights aren't in. */ limit: string; onOpen: () => void }) {
   const [top] = rank;
   return (
     <button type="button" data-stat-week={s.key} onClick={onOpen} className="nd-press mt-3 flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground">
@@ -438,6 +448,7 @@ function WeekPlate({ s, rank, onOpen }: { s: Stat; rank: Standing[]; onOpen: () 
         <b className="type-caption mt-1 block text-num leading-tight">{s.label}</b>
         <small className="block text-detail text-plate-muted">
           {top.first} · {numberOf(s, top)} {unitOf(s, top.v)}
+          {limit}
         </small>
       </span>
       <ChevronRight className="size-4 flex-none text-plate-muted" aria-hidden />

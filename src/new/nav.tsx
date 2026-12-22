@@ -81,6 +81,14 @@ let backing = false;
 // Called once the next navigation has committed (NavMotion's layout effect), before the browser paints it.
 let onCommit: (() => void)[] = [];
 
+/** A page of Castaways' own is drawn by the tabs' frame from the address (show/every/page.tsx), so the router finds nothing of its route to
+ *  scroll to and leaves you as far down as you were: up to its top as it commits, never before (the page you're leaving would jump). */
+function toTop(href: string) {
+  if (!/^\/show\/[^/]+\/cast\/[^?#]/.test(href)) return;
+  if (href.split("?")[0] === window.location.pathname) window.scrollTo(0, 0);
+  else onCommit.push(() => window.scrollTo(0, 0));
+}
+
 /** A Link that moves the screen the right way. `channel`: a show card whose art grows into the show's header (the
  *  link's own art, or that of the card around it marked data-art-scope). */
 export function NavLink({ channel, onClick, ...props }: ComponentProps<typeof Link> & { channel?: boolean }) {
@@ -112,6 +120,7 @@ export function NavLink({ channel, onClick, ...props }: ComponentProps<typeof Li
         markNav(navKind(pathname, href, { channel }));
         navigating();
         replacing = !!props.replace;
+        toTop(href);
         // The art that grows: the link's own, or its card's (data-art-scope) when the art sits beside the link.
         const card = e.currentTarget.closest<HTMLElement>("[data-art-scope]") ?? e.currentTarget;
         if (channel) nameArt(card.querySelector<HTMLElement>("[data-art]"));
@@ -229,6 +238,7 @@ export function useNav() {
     push(href: string, opts?: { channel?: boolean }) {
       markNav(navKind(pathname, href, opts));
       navigating();
+      toTop(href);
       router.push(href);
     },
     /**
@@ -239,14 +249,15 @@ export function useNav() {
     open(href: string) {
       markNav(navKind(pathname, href));
       navigating();
+      toTop(href);
       window.history.pushState(null, "", href);
-      window.scrollTo(0, 0);
     },
     /** Another in this one's place (a stat for another on its own page): back never finds the one you left. */
     replace(href: string) {
       markNav(navKind(pathname, href));
       navigating();
       replacing = true;
+      toTop(href);
       router.replace(href);
     },
     /**

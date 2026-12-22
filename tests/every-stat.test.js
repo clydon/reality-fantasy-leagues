@@ -123,6 +123,14 @@ test("someone who's left is grey only while others are still in; the winner once
   assert.deepEqual(book().people.map((p) => p.grey), [false, false, false, true, true]);
 });
 
+test("a night whose count isn't in still knows who the results say got none; the night someone left isn't one they got none on", () => {
+  const b = book({ did: [...read().did, [4, 2, "none", 1]] });
+  assert.equal(cell(b, E.VOTES.stayed, "Cy Kim", 4), "none", "the record says nobody voted for Cy");
+  assert.equal(cell(b, E.VOTES.stayed, "Ann Moss", 4), "unknown");
+  assert.equal(cell(b, E.VOTES.stayed, "Ed Vale", 2), "away", "voted out with three against: never 'got none'");
+  assert.equal(cell(b, E.VOTES.against, "Ed Vale", 2), "num");
+});
+
 test("a headline: what your latest episode moved with one person alone in front, then anyone alone in front; never a share or how they left", () => {
   const all = E.newsOf(book());
   assert.ok(!all.some(({ s }) => [E.VOTES.right, E.VOTES.chart, E.VOTES.against, E.VOTES.most, "votedOut", "points:g1"].includes(s.key)));

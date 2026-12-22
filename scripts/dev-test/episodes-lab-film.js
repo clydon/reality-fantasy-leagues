@@ -11,6 +11,8 @@
 //   grid   Castaways by episode: Points to Immunity to Idols, sorted by Ep 8, a name opened, the next person's
 //   lines  one season against everyone's: another person lit, another kind
 //   votes, find, chart, table, statdoors   every stat: the user's question, a stat by its word, the voting table, the big table, Episodes and back
+//   realvotes, realtable, realdoors   the same on the app's own pages: Stats to who wrote his name with a sort on the way, the table sorted, and
+//          Tonight's stat of the week and back (--out=.ui-atlas/every-stat/film)
 //   doors  Kilby in Episode 8 to his season, and a square back to the episode
 //
 // --reduce: the same under reduced motion (<name>-reduced.webm). Prints what moved (inline style properties only) and page errors. zt people
@@ -59,6 +61,9 @@ const CLIPS = {
   chart: { at: "tab=cast&page=stat&id=votes:chart", do: [wait(1500), (p) => p.locator("[data-vote-chart] > div").first().evaluate((el) => el.scrollTo({ left: 400, behavior: "smooth" })), wait(1700), tap('[data-vote="Mike Pinsky:8"]', 2000)] },
   table: { at: "tab=cast&page=table", do: [wait(1300), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 430, behavior: "smooth" })), wait(1500), tap('[data-sort="votes:stayed"]', 1500), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 1500, behavior: "smooth" })), wait(1700)] },
   statdoors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Cristian Chavez"), 330), wait(1000), tap(P("Cristian Chavez"), 1200), tap('[data-night-sheet] [data-moment^="8:wentOnJourney"]', 1300), tap('[data-door="stat"]', 1900), tap("[data-back]", 1500)] },
+  realvotes: { real: "cast?view=stats", ready: "[data-leader]", do: [wait(1300), tap('[data-leader="votes:stayed"]', 1600), tap('[data-by="episode"]', 1200), tap('[data-grid-ep="5"]', 1300), tap('[data-grid-ep="8"]', 1500), tap('[data-cell="Devin Way:8"]', 2200)] },
+  realtable: { real: "cast/table", ready: "[data-sort]", do: [wait(1300), tap('[data-sort="individualImmunity"]', 1500), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 372, behavior: "smooth" })), wait(1200), tap('[data-sort="votes:stayed"]', 1700)] },
+  realdoors: { real: "tonight", ready: "[data-a2-stats]", do: [wait(600), glide("[data-a2-stats]", 330), wait(1900), tap('[data-stat-week]', 1900), tap("[data-back]", 1500), tap("[data-board] >> nth=1 >> [data-board-person] >> nth=1", 1900), tap("[data-back]", 1300)] },
   doors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Danny Kilby"), 330), wait(1100), tap(P("Danny Kilby"), 1200), tap('[data-door="season"]', 2300), tap('[data-one-season] [data-cell="Danny Kilby:7"]', 1600), tap('[data-door="episode"]', 1900)] },
 };
 
@@ -101,8 +106,8 @@ const FFMPEG = (() => {
         }
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
     }, Date.parse(clock.at) - clock.set);
-    await page.goto(`${BASE}/show/${WORLD.seasonId}/episodes-lab?${c.at}`, { waitUntil: "domcontentloaded" });
-    await page.locator("[data-ready]").waitFor({ timeout: 60000 });
+    await page.goto(`${BASE}/show/${WORLD.seasonId}/${c.real ?? `episodes-lab?${c.at}`}`, { waitUntil: "domcontentloaded" });
+    await page.locator(c.ready ?? "[data-ready]").first().waitFor({ timeout: 60000 });
     const from = (Date.now() - origin) / 1000;
     try {
       for (const step of c.do) await step(page);

@@ -146,6 +146,10 @@ export function sayStat(label: string, part = ""): string {
 }
 export const sayPart = (id: string, label: string) => (id === "anyTime" ? "Along the way" : id === "waysOut" && label === "Ways out" ? "How they left" : cap(partName(label)));
 
+/** What the vote's own counts mean, where their names could be taken two ways. */
+const sayVote = (four: NonNullable<PartRead["vote"]>, key: string): { def?: string } =>
+  key === four.none ? { def: "At the vote, and nobody voted for them" } : key === four.right ? { def: "Voted the way most people did" } : key === four.wrong ? { def: "Voted another way from most people" } : {};
+
 /** `complete`: you've seen the season's last episode. */
 export function bookOf(read: EveryStat, complete: boolean): Book {
   const { mark } = read;
@@ -189,7 +193,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       return {
         key: s.key,
         label: s.label,
-        ...(s.secret ? { def: "Told once someone has left", secret: true } : {}),
+        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : {}),
         short: s.short,
         part: p.label,
         unit: many ? "count" : "once",
@@ -211,9 +215,11 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     const against =
       (keep: (n: string, ep: number) => boolean) =>
       (n: string, ep: number): Cell => {
-        if (out(ep)) return UNKNOWN;
+        // The count isn't in, but the results can say someone got none.
+        if (out(ep)) return had(four.none, n, ep) ? NONE : UNKNOWN;
         const v = votes.get(ep)?.against.get(n) ?? 0;
-        return v && keep(n, ep) ? { k: "num", v } : there(n, ep) ? NONE : AWAY;
+        if (v) return keep(n, ep) ? { k: "num", v } : AWAY;
+        return there(n, ep) ? NONE : AWAY;
       };
     const vote: [string, string] = ["vote", "votes"];
     const worked: Stat[] = counted
@@ -412,9 +418,8 @@ export const tellingOf = (book: Pick<Book, "parts">): Stat[] =>
 /** The stats worth a headline (Tonight's stat of the week, the hub's deck), best first: one your latest episode moved with one person alone
  *  in front on two or more, then any with someone alone in front, then the rest by how many the leader has. A share's never one: right 3 of 3
  *  isn't more than right 8 of 9. */
-export function newsOf(book: Pick<Book, "parts" | "people" | "mark">): { s: Stat; rank: Standing[]; clear: boolean }[] {
+export function newsOf(book: Pick<Book, "parts" | "people" | "mark" | "favourites">): { s: Stat; rank: Standing[]; clear: boolean }[] {
   const over = allOf(book.mark);
-  const told = new Set<string>();
   return tellingOf(book)
     .filter((s) => s.unit !== "share")
     .map((s, i) => {
@@ -425,10 +430,11 @@ export function newsOf(book: Pick<Book, "parts" | "people" | "mark">): { s: Stat
     })
     .filter((x) => (x.rank[0]?.v ?? 0) > 0)
     .sort((a, b) => b.score - a.score || b.rank[0].v - a.rank[0].v || a.i - b.i)
-    // Two that come to the same people and numbers ("Won a shield", "Got a shield") are one headline.
-    .filter(({ rank }) => {
-      const says = rank.map((r) => `${r.name}:${r.v}`).join();
-      return !told.has(says) && !!told.add(says);
+    // Two that come to the same people and numbers ("Won a shield", "Got a shield") are one headline: the one that leads Stats, else the first.
+    .filter((x, i, all) => {
+      const says = (y: typeof x) => y.rank.map((r) => `${r.name}:${r.v}`).join();
+      const same = all.filter((y) => says(y) === says(x));
+      return x === (same.find((y) => book.favourites.includes(y.s)) ?? same[0]);
     })
     .map(({ s, rank, clear }) => ({ s, rank, clear }));
 }

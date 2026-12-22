@@ -46,7 +46,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
       <SubBar ctx={ctx} />
       <h1 className="sr-only">Every stat, everyone</h1>
       <button type="button" data-stat-picker aria-haspopup="dialog" onClick={() => setPicking(true)} className={`${press} flex min-h-12 flex-none items-center gap-2 border-b border-border px-4`}>
-        <span className="type-small flex-none text-muted-foreground">Most first</span>
+        <span className="type-small flex-none text-muted-foreground">Sorted by</span>
         <b className="type-row min-w-0 flex-1 truncate">{by.label}</b>
         <span className="grid size-7 flex-none place-items-center rounded-[3px] bg-secondary">
           <ChevronDown className="size-5" aria-hidden />

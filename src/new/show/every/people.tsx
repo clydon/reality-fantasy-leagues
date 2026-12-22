@@ -13,7 +13,7 @@ import { paths } from "../../routes";
 import { Sheet } from "../../ui/sheet";
 import { useGameDrill } from "../game-sheets";
 import { DisputeSheet } from "../something-wrong";
-import { useRanks } from "./home";
+import { upTo, useRanks } from "./home";
 import { Door, FaceRow, Pic, SubBar, press, type Ctx } from "./pieces";
 import { AFTER } from "./stat";
 
@@ -54,7 +54,7 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
             <button key={s.key} type="button" data-best-stat={s.key} onClick={() => open(s)} className={`${press} flex min-h-[68px] w-full items-center gap-3 bg-plate px-4 py-2.5 text-plate-foreground`}>
               <span className="min-w-0 flex-1">
                 <b className="type-caption block text-num leading-none">{s.label}</b>
-                <span className="type-small mt-1 block text-plate-muted">{[placeWords(s, ranks.get(s.key)!, p.name), nightsOf(s, p, allOf(book.mark), ctx.ep)].filter(Boolean).join(" · ")}</span>
+                <span className="type-small mt-1 block text-plate-muted">{[`${placeWords(s, ranks.get(s.key)!, p.name)}${upTo(s, ctx)}`, nightsOf(s, p, allOf(book.mark), ctx.ep)].filter(Boolean).join(" · ")}</span>
               </span>
               <b className="type-num flex-none text-headline-card [word-spacing:.12em]">{numberOf(s, mine(s)!)}</b>
             </button>
@@ -74,7 +74,7 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
               <button key={s.key} type="button" data-their-stat={s.key} onClick={() => open(s)} className={`${press} -mx-4 flex min-h-[56px] w-[calc(100%+32px)] items-center gap-3 border-b border-border px-4 py-1.5`}>
                 <span className="min-w-0 flex-1">
                   <span className="type-row block leading-tight">{s.label}</span>
-                  <span className="type-small block text-muted-foreground">{s.secret ? s.def : placeWords(s, ranks.get(s.key)!, p.name)}</span>
+                  <span className="type-small block text-muted-foreground">{s.secret ? s.def : `${placeWords(s, ranks.get(s.key)!, p.name)}${upTo(s, ctx)}`}</span>
                 </span>
                 <b className="type-num flex-none text-num [word-spacing:.12em]">{numberOf(s, mine(s)!)}</b>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -94,7 +94,7 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
 function TheirVotes({ ctx, p, nights, onOpen }: { ctx: Ctx; p: Person; nights: number[]; onOpen: () => void }) {
   const { book } = ctx;
   const [all, setAll] = useState(false);
-  const shown = all || nights.length <= 6 ? nights : nights.slice(-5);
+  const shown = all || nights.length <= 8 ? nights : nights.slice(-6);
   return (
     <section data-their-votes className="px-4 pt-7">
       <button type="button" onClick={onOpen} className={`${press} flex min-h-11 w-full items-center gap-2`}>
@@ -127,7 +127,7 @@ function TheirVotes({ ctx, p, nights, onOpen }: { ctx: Ctx; p: Person; nights: n
                   </span>
                   <span className="min-w-0">
                     <span className="type-row block truncate leading-tight">{to.first}</span>
-                    {right && <span className="block text-badge text-muted-foreground">Went home</span>}
+                    {right && <span className="block text-badge text-muted-foreground">Voted right</span>}
                   </span>
                 </>
               ) : (
@@ -137,6 +137,7 @@ function TheirVotes({ ctx, p, nights, onOpen }: { ctx: Ctx; p: Person; nights: n
             <span className="flex min-w-0 items-center gap-2">
               {by.length > 0 && <FaceRow people={by} size={28} max={4} grey={false} />}
               <b className="type-num text-num-row">{votes || ""}</b>
+              {votes > 0 && !by.length && <span className="type-small text-muted-foreground">Not said who</span>}
             </span>
           </div>
         );
@@ -199,7 +200,7 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
   const wayFor = (p: Person) => ways.find((s) => ranks.get(s.key)?.some((r) => r.name === p.name))?.label ?? (ctx.complete ? "" : "Still in");
   const head = (p: Person, side: "a" | "b") => (
     <button type="button" data-swap={side} onClick={() => setSwap(side)} aria-label={`${p.first}, ${wayFor(p)}. Pick someone else`} className="nd-press relative block h-[164px] min-w-0 flex-1 overflow-hidden bg-plate text-left text-white">
-      <Pic p={p} wide gone={p.grey} className="inset-0 [&>img]:object-[50%_14%]" />
+      <Pic p={p} wide gone={p.grey} className="inset-0 [&>img]:object-[50%_38%]" />
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.86))]" />
       <span className={`absolute inset-x-3 bottom-2.5 flex items-center gap-1.5 ${side === "b" ? "flex-row-reverse" : ""}`}>
         <span className={`min-w-0 ${side === "b" ? "text-right" : ""}`}>
@@ -242,7 +243,7 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
           <section key={part.id} className="px-4 pt-5">
             <h2 className="type-label pb-1 text-center text-muted-foreground">{part.label}</h2>
             {rows.map((s) => (
-              <Versus key={s.key} s={s} x={at(s, a)} y={at(s, b)} top={s.unit === "share" ? 1 : Math.max(1, ...ranks.get(s.key)!.map((r) => r.v))} onOpen={() => nav.open(paths.stat(seasonId, s.key))} />
+              <Versus key={s.key} s={s} say={`${s.label}${upTo(s, ctx)}`} x={at(s, a)} y={at(s, b)} top={s.unit === "share" ? 1 : Math.max(1, ...ranks.get(s.key)!.map((r) => r.v))} onOpen={() => nav.open(paths.stat(seasonId, s.key))} />
             ))}
           </section>
         );
@@ -253,19 +254,21 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
 }
 
 /** One stat, both numbers on one scale from a shared middle: whoever's ahead is lit. */
-function Versus({ s, x, y, top, onOpen }: { s: Stat; x: Standing; y: Standing; top: number; onOpen: () => void }) {
+function Versus({ s, say, x, y, top, onOpen }: { s: Stat; say: string; x: Standing; y: Standing; top: number; onOpen: () => void }) {
+  // More of a setback is nobody's win: neither side is lit.
+  const lit = (r: Standing, o: Standing) => !s.bad && n(r) >= n(o);
   const n = (r: Standing) => (s.unit === "share" ? (r.tries ? r.v / r.tries : 0) : Math.max(0, r.v));
   const side = (r: Standing, o: Standing, right: boolean) => (
     <span className={`flex min-w-0 flex-1 items-center gap-2 ${right ? "" : "flex-row-reverse"}`}>
       <span aria-hidden className={`flex h-2 flex-1 ${right ? "" : "justify-end"}`}>
-        <i className={`block h-full ${right ? "rounded-r-[1px]" : "rounded-l-[1px]"}`} style={{ width: `${(n(r) / top) * 100}%`, background: n(r) >= n(o) ? "var(--foreground)" : "var(--edge)" }} />
+        <i className={`block h-full ${right ? "rounded-r-[1px]" : "rounded-l-[1px]"}`} style={{ width: `${(n(r) / top) * 100}%`, background: lit(r, o) ? "var(--foreground)" : "var(--edge)" }} />
       </span>
-      <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num [word-spacing:.12em] ${right ? "text-right" : ""} ${n(r) >= n(o) ? "" : "font-normal text-muted-foreground"}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
+      <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num [word-spacing:.12em] ${right ? "text-right" : ""} ${lit(r, o) ? "" : `font-normal ${s.bad ? "" : "text-muted-foreground"}`}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
     </span>
   );
   return (
     <button type="button" data-two-stat={s.key} onClick={onOpen} aria-label={`${s.label}: ${x.first} ${numberOf(s, x)}, ${y.first} ${numberOf(s, y)}`} className="nd-press block min-h-[56px] w-full border-b border-border py-2">
-      <span className="type-small block text-center font-medium leading-tight">{s.label}</span>
+      <span className="type-small block text-center font-medium leading-tight">{say}</span>
       <span className="mt-1 flex items-center gap-1">
         {side(x, y, false)}
         {side(y, x, true)}

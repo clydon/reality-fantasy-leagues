@@ -17,12 +17,12 @@ import {
   type Plaque,
   type RankRow,
 } from "../data";
-import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
+import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, type Standing, type Stat } from "@/lib/stats/every";
 import { openStartGame } from "../couch/start-game";
 import { ordinal } from "../games";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { HubStatsPage, statBoard, statOf, unitFor, useStatsPage } from "../show/stats";
+import { HubStatsPage, statBoard, statOf, useStatsPage } from "../show/stats";
 import { useOpenStats } from "../show/every/pieces";
 import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
@@ -442,14 +442,14 @@ function AccoladeCard({ a, className }: { a: Accolade; className?: string }) {
   );
 }
 
-/** Two sharing a lead in one 38px square, a half each, so the row's words stay in line with a lone leader's. `face` draws one at
- *  38px; its half shows the middle of it. */
+/** Two sharing a lead in one 38px square, one over the other's corner, so the row's words stay in line with a lone leader's. `face` draws
+ *  one at 25px. */
 function Pair<T>({ two, face }: { two: T[]; face: (item: T) => ReactNode }) {
   return (
-    <span aria-hidden data-faces={two.length} className="grid size-[38px] flex-none grid-cols-2 gap-0.5 overflow-hidden rounded-[3px]">
+    <span aria-hidden data-faces={two.length} className="relative block size-[38px] flex-none">
       {two.map((item, i) => (
-        <span key={i} className="relative overflow-hidden">
-          <span className="absolute left-1/2 top-0 -translate-x-1/2">{face(item)}</span>
+        <span key={i} className={`absolute ${i ? "bottom-0 right-0 rounded-[3px] shadow-[0_0_0_2px_var(--background)]" : "left-0 top-0"}`}>
+          {face(item)}
         </span>
       ))}
     </span>
@@ -472,7 +472,6 @@ interface Lead {
   said: string;
   /** On a card, where a number has half the width. */
   big: string;
-  unit: string;
 }
 interface Numbers {
   s: HomeShow;
@@ -502,7 +501,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
         const stat = statOf(d, key);
         const board = statBoard(d, key);
         const top = board.filter((r) => r.n === board[0].n);
-        return top.length ? { l: { key, name: stat.name, who: top.map((r) => r.c), n: top[0].n, said: String(top[0].n), big: String(top[0].n), unit: unitFor(stat.unit, top[0].n) }, next: board[1]?.n ?? 0 } : null;
+        return top.length ? { l: { key, name: stat.name, who: top.map((r) => r.c), n: top[0].n, said: String(top[0].n), big: String(top[0].n) }, next: board[1]?.n ?? 0 } : null;
       };
       return [
         {
@@ -520,7 +519,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
     const book = bookOf(read, false);
     const lead = (x: Stat, rank: Standing[]): Lead => {
       const [top] = rank;
-      return { key: x.key, name: x.label, who: topOf(x, rank), n: top.v, said: numberOf(x, top), big: nightNumber(top.v), unit: unitOf(x, top.v) };
+      return { key: x.key, name: x.label, who: topOf(x, rank), n: top.v, said: numberOf(x, top), big: nightNumber(top.v) };
     };
     const all = tellingOf(book)
       .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
@@ -579,7 +578,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
       }
       stat={l.name}
       who={l.who[0].first}
-      line={`${l.unit || "so far"} · see everyone`}
+      line="See everyone"
       n={l.big}
     />
   ));
@@ -622,7 +621,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
                 {who.length === 1 ? (
                   <Face src={who[0].photo} name={who[0].first} className="size-[38px] flex-none rounded-[3px]" />
                 ) : (
-                  <Pair two={who} face={(c) => <Face src={c.photo} name={c.first} className="block size-[38px]" />} />
+                  <Pair two={who} face={(c) => <Face src={c.photo} name={c.first} className="block size-[25px] rounded-[3px]" />} />
                 )}
                 <span className="min-w-0 flex-1">
                   <b className="block text-row leading-snug">{name}</b>
@@ -657,7 +656,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
           {accolades.map((a) => (
             <div key={a.key} data-accolade-row={a.key} className="flex min-h-[58px] items-center gap-3 border-t border-border">
               {a.tied ? (
-                <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={38} />} />
+                <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={25} />} />
               ) : a.userId ? (
                 <Avatar id={a.userId} name={a.who} size={38} />
               ) : (

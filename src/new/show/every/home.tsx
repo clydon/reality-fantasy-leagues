@@ -94,7 +94,7 @@ function LeaderPlate({ s, ctx, rank, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
 }
 
 /** The nights at the end that aren't in, said beside a number that would otherwise pass for final: ", through Ep 11". */
-function upTo(s: Stat, { book, ep }: Ctx): string {
+export function upTo(s: Stat, { book, ep }: Pick<Ctx, "book" | "ep">): string {
   const over = allOf(book.mark);
   const out = missingOf(s, book.people, over);
   const last = Math.max(0, ...over.filter((e) => !out.includes(e)));
@@ -246,7 +246,7 @@ function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
       </span>
       <span className="min-w-0 flex-1">
         <span className={`type-row block leading-tight ${none ? "font-normal text-muted-foreground" : ""}`}>{s.label}</span>
-        <span className="type-small block text-muted-foreground">{none ? "None recorded" : chart ? "Every vote, by night" : flat ? `${rank.length} people` : leadWords(s, rank)}</span>
+        <span className="type-small block text-muted-foreground">{none ? "None recorded" : chart ? "Every vote, by night" : `${flat ? `${rank.length} people` : leadWords(s, rank)}${upTo(s, ctx)}`}</span>
       </span>
       {!none && !chart && <b className="type-num flex-none text-num [word-spacing:.12em]">{flat && rank[0].v === 1 ? "" : numberOf(s, rank[0])}</b>}
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />

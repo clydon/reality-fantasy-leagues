@@ -42,7 +42,8 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const faces = s.unit === "faces";
   // Whoever had left before anyone did it never had the chance.
   const first = eps.find((e) => rank.some((r) => valueOf(s.cell(r.name, e)))) ?? 1;
-  const none = people.filter((x) => x.last >= first && !rank.some((r) => r.name === x.name));
+  const without = people.filter((x) => !rank.some((r) => r.name === x.name));
+  const none = without.filter((x) => x.last >= first);
   const out = missingOf(s, people, eps);
   // Once all season: who and when is the whole answer.
   const hits = rank.length === 1 && s.unit === "once" ? eps.filter((e) => valueOf(s.cell(rank[0].name, e))) : [];
@@ -112,12 +113,12 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
       ) : (
         <SeasonGrid {...view} />
       )}
-      {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} />}
+      {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} gone={without.length - none.length} />}
       {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER)} onPerson={(name) => nav.push(paths.person(seasonId, name))} />}
       <Sheet open={filter} onOpenChange={setFilter} title="Who and when">
         <div className="flex flex-col gap-4 pb-5 pt-1">
           {book.people.some((p) => p.home) && <CalmChoices label="Who" data="stat-of" value={of} options={[{ id: "all", label: "Everyone" }, { id: "in", label: ctx.complete ? "Reached the end" : "Still in" }]} onPick={(v) => setSeat({ who: v })} />}
-          <SpanPanel span={span} seen={book.mark} latest={show.latestAired || null} turns={book.turns} pad={0} presets={presets} onPick={(next) => setSeat({ span: next })} />
+          <SpanPanel span={span} seen={book.mark} latest={show.latestAired || null} turns={book.turns} pad={0} presets={presets} lacks={out.length} onPick={(next) => setSeat({ span: next })} />
         </div>
       </Sheet>
       {seat.open && <SpotSheet ctx={ctx} s={s} eps={eps} order={order.map((p) => p.name)} rank={rank} open={seat.open} onMove={(next) => setSeat({ open: next })} />}
@@ -157,8 +158,11 @@ interface ViewProps {
 
 // ---------- totals ----------
 
-/** A total as a bar cut into its nights, on the scale everyone shares; the biggest night brightest. */
-function NightBar({ s, p, eps, top }: { s: Stat; p: Person; eps: number[]; top: number }) {
+/** A night's step of green: the more of it there was, against the biggest night anyone had, the brighter. The bars' and the squares'. */
+const stepOf = (v: number, top: number) => Math.min(4, Math.max(0, Math.ceil((v / top) * 5) - 1));
+
+/** A total as a bar cut into its nights, on the scale everyone shares; the biggest nights brightest. */
+function NightBar({ s, p, eps, top, night }: { s: Stat; p: Person; eps: number[]; top: number; /** The most anyone had in a night. */ night: number }) {
   const over = eps.filter((e) => e <= p.last);
   if (s.unit === "share")
     return (
@@ -172,12 +176,11 @@ function NightBar({ s, p, eps, top }: { s: Stat; p: Person; eps: number[]; top: 
       </span>
     );
   const nights = over.map((e) => Math.max(0, valueOf(s.cell(p.name, e)))).filter(Boolean);
-  const best = Math.max(...nights);
   return (
     // One length a vote for every row, the leader's plate too.
     <span aria-hidden className="mt-1.5 flex h-1.5 w-[212px] max-w-full gap-0.5">
-      {(s.most ? [best] : nights).map((v, i) => (
-        <i key={i} className="block h-full min-w-px rounded-[1px]" style={{ width: `calc(${(v / top) * 100}% - 2px)`, background: best > 1 && v === best ? RAMP[4] : RAMP[2] }} />
+      {(s.most ? [Math.max(...nights)] : nights).map((v, i) => (
+        <i key={i} className="block h-full min-w-px rounded-[1px]" style={{ width: `calc(${(v / top) * 100}% - 2px)`, background: s.unit === "count" ? RAMP[stepOf(v, night)] : RAMP[3] }} />
       ))}
     </span>
   );
@@ -188,16 +191,17 @@ function Totals(v: ViewProps) {
   // One or two on top lead as a plate; three or more tied are just the first rows.
   const plates = lead.length < 3 && v.rank.length > lead.length ? lead.length : 0;
   const top = Math.max(...v.rank.map((r) => r.v));
+  const night = Math.max(1, ...v.rank.flatMap((r) => v.eps.map((e) => valueOf(v.s.cell(r.name, e)))));
   return (
     <div data-totals>
       {v.rank.map((r, i) => (
-        <Total key={r.name} {...v} r={r} big={i < plates} gap={i > 0 && i < plates} top={top} />
+        <Total key={r.name} {...v} r={r} big={i < plates} gap={i > 0 && i < plates} top={top} night={night} />
       ))}
     </div>
   );
 }
 
-function Total({ ctx, s, eps, open, lit, r, big, gap, top }: ViewProps & { r: Standing; big: boolean; gap: boolean; top: number }) {
+function Total({ ctx, s, eps, open, lit, r, big, gap, top, night }: Omit<ViewProps, "night"> & { r: Standing; big: boolean; gap: boolean; top: number; night: number }) {
   const ref = useBring(r.name === lit);
   return (
     <button
@@ -205,7 +209,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top }: ViewProps & { r: St
       type="button"
       data-total={r.name}
       onClick={() => open(r.name)}
-      className={`${press} flex w-full items-center ${big ? "min-h-[92px] gap-3.5 bg-plate pr-4 text-plate-foreground" : "min-h-[64px] gap-3 border-b border-border px-4"} ${gap ? "mt-0.5" : ""} ${r.name === lit && !big ? "bg-card" : ""}`}
+      className={`${press} flex w-full items-center ${big ? "min-h-[92px] gap-3.5 bg-plate pr-4 text-plate-foreground" : "min-h-[64px] gap-3 border-b border-border px-4"} ${gap ? "mt-0.5" : ""} ${r.name === lit && !big ? "bg-secondary" : ""}`}
     >
       {big ? (
         <span className="relative block w-[92px] flex-none self-stretch overflow-hidden">
@@ -217,7 +221,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top }: ViewProps & { r: St
       <span className="min-w-0 flex-1 py-2">
         <b className={big ? "type-caption block truncate text-num-lead leading-none" : "type-row block"}>{r.first}</b>
         <span className={`type-small block ${big ? "mt-1 text-plate-muted" : "text-muted-foreground"}`}>{nightsOf(s, r, eps, ctx.ep)}</span>
-        {(s.unit === "share" || top > 1) && <NightBar s={s} p={r} eps={eps} top={top} />}
+        {(s.unit === "share" || top > 1) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
       </span>
       <b className={`type-num flex-none text-right [word-spacing:.12em] ${big ? "text-headline-card" : "text-num"}`}>{numberOf(s, r)}</b>
     </button>
@@ -225,7 +229,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top }: ViewProps & { r: St
 }
 
 /** Whoever has none, folded: their faces, and their names on a tap. */
-function NoneRow({ s, none, yet }: { s: Stat; none: Person[]; /** Some of its nights aren't in, so nobody's never. */ yet: boolean }) {
+function NoneRow({ s, none, gone, yet }: { s: Stat; none: Person[]; /** How many had left before the first time it happened. */ gone: number; /** Some of its nights aren't in, so nobody's never. */ yet: boolean }) {
   const [all, setAll] = useState(false);
   const words = yet && s.unit !== "share" ? "with none so far" : isPoints(s) ? "scored nothing" : s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
   return (
@@ -234,6 +238,11 @@ function NoneRow({ s, none, yet }: { s: Stat; none: Person[]; /** Some of its ni
         <span className="type-row block font-normal text-muted-foreground">
           {none.length} {words}
         </span>
+        {gone > 0 && (
+          <span className="type-small block text-muted-foreground">
+            {gone} more had already left
+          </span>
+        )}
         {all && <span className="type-small mt-1 block text-muted-foreground">{listed(none.map((p) => p.first), 99)}</span>}
       </span>
       {!all && <FaceRow people={none} size={28} max={5} grey={none.every((p) => p.grey)} />}
@@ -249,7 +258,7 @@ function Nobody({ ctx, narrowed, out }: { ctx: Ctx; narrowed: boolean; out: numb
   return (
     <div data-nobody className="px-4 pt-8">
       <b className="type-section block">{narrowed ? "Nobody here" : "None recorded"}</b>
-      <p className="type-row mt-2 font-normal text-muted-foreground">{narrowed ? "Nobody has any with this filter." : out.length === mark ? "It isn’t in yet." : `Nobody has this one through ${ctx.episode} ${mark}.`}</p>
+      <p className="type-row mt-2 font-normal text-muted-foreground">{narrowed ? "Nobody has any with this filter." : out.length === mark ? "It isn’t in yet." : `Nobody’s recorded for this one through ${ctx.episode} ${mark}.`}</p>
       {!narrowed && !ctx.show.readOnly && (
         <button type="button" data-add-missing onClick={() => nav.push(`${paths.show(ctx.seasonId, "episodes")}?page=ep${mark}&add=1`)} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
           <Plus className="size-[18px]" aria-hidden />
@@ -299,6 +308,7 @@ function Key({ items }: { items: { mark: ReactNode; words: string }[] }) {
 }
 const Square = ({ style }: { style: CSSProperties }) => <i aria-hidden className="block size-3.5 rounded-[2px]" style={style} />;
 const DOT = <i aria-hidden className="block size-1 rounded-full bg-muted-foreground" />;
+const BLANK = <i aria-hidden className="block size-3.5 rounded-[2px] border border-border" />;
 const NOT_IN = { mark: <Square style={{ background: UNKNOWN }} />, words: "Not in yet" };
 
 /** The night a tap on a row landed on: the whole row's the target, so a finger never has to hit a 20 px square. One beside a night with
@@ -367,7 +377,7 @@ function SeasonGrid(v: ViewProps) {
           ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: "Wrong" }] : []),
           ...(s.unit === "once" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.label.length > 22 ? "It happened" : s.label }] : []),
           ...(s.unit === "count" ? [{ mark: <Square style={{ background: `linear-gradient(90deg, ${RAMP[0]} 0 33%, ${RAMP[2]} 33% 66%, ${RAMP[4]} 66%)` }} />, words: "Brighter is more" }] : []),
-          ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }] : []),
+          ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }, { mark: BLANK, words: "No vote known" }] : s.unit === "share" ? [{ mark: DOT, words: "There, vote not known" }] : [{ mark: DOT, words: "Not that night" }]),
           ...(rank.some((r) => r.home) ? [{ mark: <i aria-hidden className="block h-[3px] w-4 bg-live" />, words: "Went home" }] : []),
           ...(out.length ? [NOT_IN] : []),
         ]}
@@ -378,11 +388,11 @@ function SeasonGrid(v: ViewProps) {
 
 function GridRow({ ctx, s, eps, open, lit, night, r, y, W, top }: ViewProps & { r: Standing; y: number; W: number; top: number }) {
   const ref = useBring(r.name === lit);
-  const step = (v: number) => Math.min(4, Math.max(0, Math.ceil((v / top) * 5) - 1));
+  const step = (v: number) => stepOf(v, top);
   const look = (c: Cell): CSSProperties | undefined =>
     c.k === "num" && c.v > 0 ? { background: RAMP[step(c.v)], color: INK[step(c.v)] } : c.k === "yes" ? { background: RAMP[3] } : c.k === "miss" ? { boxShadow: MISS } : c.k === "unknown" ? { background: UNKNOWN } : undefined;
   const size = (c: Cell) => (W > 28 ? "text-row" : c.k === "num" && nightNumber(c.v).length > 3 ? "text-badge tracking-[-0.06em]" : c.k === "num" && nightNumber(c.v).length < 3 ? "text-detail" : "text-badge");
-  const ground = r.name === lit ? "bg-card" : "bg-background";
+  const ground = r.name === lit ? "bg-secondary" : "bg-background";
   return (
     <button
       ref={ref}
@@ -391,7 +401,7 @@ function GridRow({ ctx, s, eps, open, lit, night, r, y, W, top }: ViewProps & { 
       onClick={(e) => open(r.name, nightAt(e, eps, r.last, (x) => !["none", "away"].includes(s.cell(r.name, x).k)))}
       aria-label={`${r.first}: ${numberOf(s, r)}. ${nightsOf(s, r, eps, ctx.ep)}`}
       // (Not nd-press: its own transition is the tap's, and would have the row jump.)
-      className={`absolute inset-x-0 top-0 flex items-stretch border-b border-border text-left transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] active:opacity-80 motion-reduce:transition-none ${r.name === lit ? "bg-card" : ""}`}
+      className={`absolute inset-x-0 top-0 flex items-stretch border-b border-border text-left transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] active:opacity-80 motion-reduce:transition-none ${r.name === lit ? "bg-secondary" : ""}`}
       style={{ height: ROW, transform: `translateY(${y}px)` }}
     >
       <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${ground}`} style={{ width: NAMES }}>
@@ -454,6 +464,9 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
                   </span>
                 ))}
               </span>
+              <span aria-hidden className="w-full truncate px-px text-center text-badge tracking-[-0.03em] text-muted-foreground">
+                {(book.votedOut.get(e) ?? []).map(ctx.call).join(", ")}
+              </span>
             </span>
           ))}
         </div>
@@ -461,7 +474,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
           <VoteRow key={p.name} {...v} p={p} voted={voted} W={W} />
         ))}
       </div>
-      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "They went home" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
+      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "Voted right" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
       {unnamed.length > 0 && (
         <p data-unnamed className="type-small px-4 pt-3 text-muted-foreground">
           Some votes in {ctx.episode} {listed(unnamed.map(String), 9)} were counted but not named, so they aren’t here.
@@ -476,8 +489,8 @@ function VoteRow({ ctx, s, open, lit, night, p, voted, W }: ViewProps & { p: Per
   const ref = useBring(p.name === lit);
   const votes = voted.filter((e) => e <= p.last).flatMap((e) => (book.wrote.get(e)?.find(([by]) => by === p.name) ? [`${ctx.ep} ${e}, ${call(book.wrote.get(e)!.find(([by]) => by === p.name)![1])}`] : []));
   return (
-    <button ref={ref} type="button" data-vote-row={p.name} aria-label={`${p.first} voted for: ${votes.join("; ") || "not known"}`} onClick={(e) => open(p.name, nightAt(e, voted, p.last, (x) => !["none", "away"].includes(s.cell(p.name, x).k)))} className={`${press} flex w-max min-w-full items-stretch border-b border-border ${p.name === lit ? "bg-card" : ""}`} style={{ height: 52 }}>
-      <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${p.name === lit ? "bg-card" : "bg-background"}`} style={{ width: NAMES }}>
+    <button ref={ref} type="button" data-vote-row={p.name} aria-label={`${p.first} voted for: ${votes.join("; ") || "not known"}`} onClick={(e) => open(p.name, nightAt(e, voted, p.last, (x) => !["none", "away"].includes(s.cell(p.name, x).k)))} className={`${press} flex w-max min-w-full items-stretch border-b border-border ${p.name === lit ? "bg-secondary" : ""}`} style={{ height: 52 }}>
+      <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${p.name === lit ? "bg-secondary" : "bg-background"}`} style={{ width: NAMES }}>
         <Pic p={p} size={28} gone={p.grey} />
         <b className="min-w-0 flex-1 truncate text-detail font-semibold leading-tight">{p.first}</b>
       </span>
@@ -610,9 +623,9 @@ function Night({ ctx, s, p, ep, prev, next, onPick }: { ctx: Ctx; s: Stat; p: Pe
   const also = alsoOn(book, s, p.name, ep);
   const cancelled = voting && n ? (book.cancelled.get(ep) ?? []) : [];
   const head = voting
-    ? c.k === "unknown" ? "Votes not known yet" : n ? `${n} ${n === 1 ? "vote" : "votes"} against` : c.k === "away" ? "Not at a vote" : left ? "The vote that sent them home" : "No votes against"
+    ? c.k === "unknown" ? "Votes not known yet" : n ? `${n} ${n === 1 ? "vote" : "votes"} against` : left ? "The vote that sent them home" : c.k === "away" ? "No vote known" : "No votes against"
     : voted
-      ? to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not known yet" : c.k === "away" ? "Not at a vote" : "Vote not known"
+      ? to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not known yet" : c.k === "away" ? "No vote known" : "Vote not known"
       : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${unitOf(s, c.v)}` : c.k === "yes" ? s.label : c.k === "unknown" ? "Not in yet" : "Not that night";
   const arrow = "nd-press grid size-11 flex-none place-items-center rounded-[3px] disabled:opacity-30";
   return (

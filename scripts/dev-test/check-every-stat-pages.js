@@ -135,7 +135,7 @@ const check = (ok, words, more = "") => {
     for (const [to, k, sees] of [
       ["/stats/votes%3Achart", "stat", "Who voted for whom"],
       ["/stats/survivedVotes?by=totals", "stat", "Votes survived"],
-      ["/table", "table", "Most first"],
+      ["/table", "table", "Sorted by"],
       ["/stats/nothingLikeIt", "none", "Not here yet"],
       ["/people/Nobody%20Here", "none", "Not here yet"],
     ]) {
@@ -200,6 +200,7 @@ const check = (ok, words, more = "") => {
     await p.locator("[data-whole-person]").click();
     await page("person");
     await settle(700);
+    check((await y()) === 0, "at the top of it", String(await y()));
     check((await back()) === "Tonight" && (await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "a castaway's sheet leads to their page, the sheet gone, and Back says Tonight", await back());
     await p.locator("[data-back]").click();
     await p.locator("[data-a2-best] button").first().click();
