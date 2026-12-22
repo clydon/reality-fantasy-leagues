@@ -73,3 +73,46 @@ test("the edge keeps a game on for 5 s, a settled one longer", async () => {
   const a = await P.liveAnswer("site", "/apis/site/v2/sports/football/nfl/summary?event=3", true, { fetch: answering(summary("post"), []), now: 0 });
   assert.equal(a.settled, true);
 });
+
+test("ESPN refusing one of its two addresses (403) is asked at the other, and that one first for an hour (2026-12-21)", async () => {
+  const F = jiti("../src/lib/server/sports/espn-fetch.ts");
+  const site = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=1";
+  const web = "https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=1";
+  const espn = (refuses, calls) => async (url) => { calls.push(url); const no = refuses.some((h) => url.startsWith(h)); return { ok: !no, status: no ? 403 : 200, url }; };
+  F.forgetRefused();
+  let calls = [];
+  // Refused at the main address: the other answers, and the next ask goes straight to it.
+  let r = await F.espnFetch(site, {}, { fetch: espn(["https://site.api."], calls), now: 0 });
+  assert.equal(r.status, 200);
+  assert.deepEqual(calls, [site, web]);
+  calls = [];
+  r = await F.espnFetch(site, {}, { fetch: espn(["https://site.api."], calls), now: F.REMEMBER_MS - 1 });
+  assert.deepEqual([r.status, calls], [200, [web]]);
+  // An hour on, the main one is tried again; answering, it stays first.
+  calls = [];
+  await F.espnFetch(site, {}, { fetch: espn([], calls), now: F.REMEMBER_MS });
+  assert.deepEqual(calls, [site]);
+  // Both refusing: the 403 comes back to its reader, as before.
+  F.forgetRefused();
+  calls = [];
+  r = await F.espnFetch(site, {}, { fetch: espn(["https://"], calls), now: 0 });
+  assert.deepEqual([r.status, calls.length], [403, 2]);
+  // Anything but a 403 is the reader's own: a 404 isn't asked twice, and an address of another kind (ESPN's core, a check's stand-in) goes as it is.
+  F.forgetRefused();
+  calls = [];
+  await F.espnFetch(site, {}, { fetch: async (u) => { calls.push(u); return { ok: false, status: 404 }; }, now: 0 });
+  await F.espnFetch("http://localhost:9/apis/site/v2/x", {}, { fetch: espn(["http://localhost"], calls), now: 0 });
+  assert.deepEqual(calls, [site, "http://localhost:9/apis/site/v2/x"]);
+  F.forgetRefused();
+});
+
+test("the live route reads a refused game from ESPN's other address", async () => {
+  P.forgetLive();
+  jiti("../src/lib/server/sports/espn-fetch.ts").forgetRefused();
+  const calls = [];
+  const fetch = async (url) => { calls.push(url); return url.startsWith("https://site.api.") ? { ok: false, status: 403 } : { ok: true, status: 200, json: async () => summary("pre") }; };
+  const a = await P.liveAnswer("site", "/apis/site/v2/sports/football/nfl/summary?event=7", true, { fetch, now: 1000 });
+  assert.equal(a.stale, false);
+  assert.equal(calls.length, 2);
+  jiti("../src/lib/server/sports/espn-fetch.ts").forgetRefused();
+});

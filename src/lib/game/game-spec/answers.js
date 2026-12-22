@@ -459,7 +459,8 @@ function outsideVerdict(q, episode, facts) {
 /**
  * L1 part 4b: where a sports question stands in a game (facts.games' one): { right?, value? }, or { off: why } (a tie, a bout with
  * no winner, nobody with the stat). A final: who wins (a team game's side, a field's first, a card's bout's winner), both sides'
- * points, the margin. A stat: of a player, theirs; of a team, among its players (its players' added, for a value); else the game's.
+ * points, the margin. A stat: of a player, theirs; of a team, among its players (its players' added, for a value); of a list of
+ * players, who has the most among them alone; else the game's.
  */
 function standingIn(st, g, q) {
   const lines = isObj(g.lines) ? g.lines : {};
@@ -510,6 +511,14 @@ function standingIn(st, g, q) {
   const aliases = isObj(g.aliases) ? g.aliases : {};
   let whose = Object.keys(lines).filter((id) => st.of === undefined || (ofTeam ? teams[id] === st.of : id === st.of || aliases[id] === st.of));
   const of = (id) => (isNum(lines[id] && lines[id][st.stat]) ? lines[id][st.stat] : 0);
+  // Between the players it names ("Who has more rushing yards?", the matchup's two), whoever leads the game: a count missing is none of
+  // it, level they're each right (as the most's ties are), and none of them with any, or only someone who never played ahead, is off.
+  if (Array.isArray(st.of)) {
+    const named = st.of.map((x) => Object.keys(lines).find((id) => id === x || aliases[id] === x) || x);
+    const top = Math.max(...named.map(of));
+    const right = named.filter((id) => lines[id] && of(id) === top);
+    return right.length && named.some((id) => of(id) !== 0) ? { right, value: top } : { off: NOBODY };
+  }
   if (st.take === 'value') return { value: whose.reduce((n, id) => n + of(id), 0) };
   // A place's missing is out of the places (golf's cut): never its least. A count's missing is none of it.
   if (Array.isArray(g.placed) && g.placed.includes(st.stat)) whose = whose.filter((id) => isNum(lines[id] && lines[id][st.stat]));

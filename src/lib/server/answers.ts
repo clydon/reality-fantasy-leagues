@@ -30,6 +30,7 @@ import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
 import { picked as hasPick } from "@/lib/sports/week-pick";
+import { askCast } from "@/lib/sports/game-asks";
 import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
@@ -441,7 +442,8 @@ function pairsOf(state: LeagueState, q: Question): { key: string; ids: [string, 
 
 /** Who a person answer can name, as the viewer sees it: who's still in (from your own team, yours); for a group answer (A6), the
  *  groups someone still in is on (after any swap you've seen, never one you haven't; `fg`, F3 part 2: on a season played in
- *  pairs, the format's state over time's groups going into the episode); for a question about each person, each of those still in. */
+ *  pairs, the format's state over time's groups going into the episode); for a question about each person, each of those still in; for
+ *  one between the players it names (a matchup's "Who has more rushing yards?"), those alone. */
 function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatGroups | null, episode?: number | null): QuestionFace[] {
   // F3 part 2: on a season played in groups the league doesn't hold (pairs), the groups going into the lock, from the format's
   // state over time ("Ann & Bea"); none when that isn't sure, unless the question follows the people (carry-on). A14 part 2: the
@@ -455,7 +457,8 @@ function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatG
     const p = view.players.find((x) => x.id === owners[0]);
     return p ? `${p.name.split(/\s+/)[0]}'s` : "Free";
   };
-  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).map((f) => {
+  const named = askCast(view.settings, q);
+  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).filter((f) => !named || named.has(f.id)).map((f) => {
     const team = teamOf(f.id);
     return { id: f.id, name: f.name, photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
   });

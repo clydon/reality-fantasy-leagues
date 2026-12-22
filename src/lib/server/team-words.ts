@@ -235,7 +235,7 @@ export async function teamGameWords(user: SessionUser, body: TeamBody, o: { bot?
   const { id, left } = await openAsk(user, { seasonId: null, league, team, couchId, from: before?.id ?? null, words, change: changeWords });
   const deadline = Date.now() + BUDGET_MS;
   try {
-    const asked = await askBot(prompt, { bot: o.bot, budgetMs: BUDGET_MS, search: false, priority: "now" });
+    const asked = await askBot(prompt, { bot: o.bot, budgetMs: BUDGET_MS, search: false, priority: "now", use: { feature: "team-words", couchId } });
     await pool.query("UPDATE game_word_asks SET answer = $2 WHERE id = $1", [id, asked.answer]);
     const carry = before ? { said: before.result?.said ?? [], assumed: before.result?.assumed ?? [] } : null;
     const s = await settle(user, page, asked.answer, { words: change ? `${words}\n${changeWords}` : words, carry, couchId, now, providers: o.providers, prefix: o.prefix, bot: o.bot, deadline });

@@ -16,6 +16,6 @@ export const GET = apiRoute(async (req: Request, ctx: { params: Promise<{ host: 
   if (standIn === null) throw new HttpError(503, "Sports are off for this request");
   const a = await liveAnswer(host as LiveHost, url, summary, standIn ? { base: standIn } : {});
   return new Response(a.body, {
-    headers: { "Content-Type": "application/json", "Cache-Control": cacheControl(a), ...(a.stale ? { "X-GYS-Stale": "1" } : {}) },
+    headers: { "Content-Type": "application/json", "Cache-Control": cacheControl(a), ...(a.stale ? { "X-GYS-Stale": "1" } : {}), ...(a.refused ? { "X-GYS-Refused": "1" } : {}) },
   });
 });

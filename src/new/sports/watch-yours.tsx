@@ -185,13 +185,14 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at);
+  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
 }
 
 /** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
- *  where it ranks among everyone's lines ("88 yds · 1st"); right or wrong once it's over at your moment, by the engine's verdict where
- *  there is one (`verdict`: who was right), else the lines. Nothing read at your moment: no second line, never "0 yds". */
-function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null; line?: string }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
+ *  where it ranks among everyone's lines ("88 yds · 1st"), or, on a question between two (`among`), among theirs alone; right or wrong
+ *  once it's over at your moment, by the engine's verdict where there is one (`verdict`: who was right), else the lines. Nothing read at
+ *  your moment: no second line, never "0 yds". */
+function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null; line?: string }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null, among?: string[]): Answer {
   const name = x.name;
   const label = x.jersey ? `${name} #${x.jersey}` : name;
   const value = x.value;
@@ -199,7 +200,7 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   // Its line at your moment by the provider's id (a game's castaway's: `line`, lane 6 part 34), else the value's own.
   const id = (x.line ?? value).replace(/^[a-z]+:/, "");
   const v = at.lines[id]?.[stat] ?? 0;
-  const all = Object.values(at.lines).map((l) => l[stat] ?? 0);
+  const all = among ? among.map((p) => at.lines[p.replace(/^[a-z]+:/, "")]?.[stat] ?? 0) : Object.values(at.lines).map((l) => l[stat] ?? 0);
   const best = Math.max(0, ...all);
   const rank = 1 + all.filter((n) => n > v).length;
   const tied = all.filter((n) => n === v).length > 1;

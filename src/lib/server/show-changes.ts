@@ -251,7 +251,7 @@ async function checkAndAdd(noticeId: string, runId: string, seasonId: string, ep
     const now = blocksAt(r.blocks, await inForceEdits(pool, r.id), Infinity);
     const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
     const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${s[0].season_number}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
-    const { answer } = await askBot(prompt, { bot });
+    const { answer } = await askBot(prompt, { bot, use: { feature: "show-change", trigger: "person", seasonId, episode, userId, ref: `run:${runId}` } });
     const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
     const review = reviewRulebook(parseRulebookAnswer(answer), { castNames: cast.map((c) => c.name), keep: (now.customMoments ?? []).map((m) => m.label) });
     const adds = diffBlocks(now, review.blocks).filter((op: RulebookOp) => op.op === "add" && ADDABLE.has(op.block));

@@ -9,6 +9,8 @@ pid=$(systemctl show -p MainPID --value gys-app)
 echo "app: $(systemctl is-active gys-app) since $(systemctl show -p ActiveEnterTimestamp --value gys-app | cut -d' ' -f2-3), release $(basename "$(readlink -f /opt/gys/current)"), $(ps -o rss= -p "$pid" 2>/dev/null | awk '{print int($1/1024)" MB"}')"
 echo "machine: $(free -m | awk '/Mem:/ {print $7" MB free"}'), swap $(free -m | awk '/Swap:/ {print $3" MB used"}'), disk $(df -h / | awk 'NR==2 {print $5" used"}'), load $(cut -d' ' -f1-3 /proc/loadavg)"
 echo "requests, last hour: $(sudo journalctl -u caddy --since -1h -o cat | jq -R -r 'fromjson? | select(.request and (.status | type == "number")) | .status' | sort | uniq -c | sort -rn | awk '{printf "%s x%s  ", $2, $1}')"
+espn=$(sudo journalctl -u gys-app --since "$(systemctl show -p ActiveEnterTimestamp --value gys-app | cut -d' ' -f2-3)" -o cat | grep -F '[espn] ' | tail -1 | sed 's/.*\[espn\] //')
+echo "ESPN: ${espn:-site.api.espn.com, not refused since the app started}"
 echo "app errors, last hour: $(sudo journalctl -u gys-app --since -1h -o cat | grep -ciE 'error|unhandled|exception')"
 REMOTE
 host="${GYS_SITE#https://}"

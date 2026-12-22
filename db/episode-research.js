@@ -205,8 +205,13 @@ function checklistKeys(format) {
  */
 function unaskedKeys(format, payload) {
   const have = new Set(((payload && payload.castaways) || []).flatMap((c) => (c && typeof c === "object" ? Object.keys(c) : [])));
+  return askedKeys(format).filter((k) => !have.has(k));
+}
+
+/** The checklist questions a format's rulebook asks: the ones its rules score (every one, with no rules). Pure. */
+function askedKeys(format) {
   const rules = format.data ? JSON.stringify(format.data.rules || {}) : null;
-  return checklistKeys(format).filter((k) => !have.has(k) && (rules === null || rules.includes(JSON.stringify(k))));
+  return checklistKeys(format).filter((k) => rules === null || rules.includes(JSON.stringify(k)));
 }
 
 /** The format asking only `keys` (and the core fields) of each person. Pure. */
@@ -2603,11 +2608,13 @@ async function buildPasteImportPrompt(pool, showSlug, season, episodeNumber, opt
     const stored = await storedResearchFor(pool, ctx);
     if (stored && askedAlike(stored.provenance, ctx)) {
       only = unaskedKeys(ctx.format, stored.payload);
-      if (!only.length) return { prompt: null, castCount: ctx.castNames.length, betCount: 0, only };
+      if (!only.length) return { prompt: null, castCount: ctx.castNames.length, betCount: 0, only, questions: askedKeys(ctx.format).length };
     }
   }
   const bets = only ? [] : await openBetsFor(pool, ctx.showSlug, ctx.season, episodeNumber);
   return {
+    // The checklist's questions this rulebook asks (unaskedKeys' whole), for the ladder's count (docs/AI-USAGE.md).
+    questions: askedKeys(ctx.format).length,
     // Always the JSON prompt: a paste is only ever read as JSON (pastedRun).
     prompt: buildPastePrompt(only ? { ...ctx, format: onlyFormat(ctx.format, only) } : ctx, bets, { structured: true }),
     castCount: ctx.castNames.length,

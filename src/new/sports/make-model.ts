@@ -89,7 +89,8 @@ export function gameAt(league: string, game: LiveGame | null, m: number): MG.Gam
   // The next drive counts from the last play the server keeps (final.ts keptPlays): never a stoppage it leaves out (an official
   // timeout, the two-minute warning, a quarter's end), or a call made during one never opened (round 19; window.ts falls back too).
   const anchor = keptPlays(plays).at(-1)?.id ?? last.id;
-  return { status: over ? "post" : "in", period: last.period, half: last.half, left, lastPlay: anchor, moment: Number.isFinite(m) ? m : Date.now(), between, words: over ? "Final" : words };
+  const next = fam === "football" ? MG.nextDrive(plays, (game.teams ?? []).map((t) => ({ id: t.id, short: t.name.split(" ").slice(-1)[0] ?? t.name }))) : null;
+  return { status: over ? "post" : "in", period: last.period, half: last.half, left, lastPlay: anchor, next, moment: Number.isFinite(m) ? m : Date.now(), between, words: over ? "Final" : words };
 }
 
 /**

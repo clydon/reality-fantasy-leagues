@@ -70,6 +70,9 @@ export interface MatchupGame {
   leaders: LeaderRow[];
   /** Whose numbers the leaders are: this game's, or the season's going in. */
   leadersOf: "game" | "season" | null;
+  /** Once it's begun, everyone's yards in it by the provider's id, a leaders' category each: a question's two players' numbers, leading
+   *  their side or not. */
+  yards: Partial<Record<LeaderRow["key"], Record<string, number>>>;
   /** ESPN's chance of winning before the game, each side's (0-100), away then home; null without one. */
   predictor: [number, number] | null;
   /** While it's on: the last play as ESPN words it, the down and distance ("2nd & 6"), and which team has the ball. */
@@ -178,16 +181,37 @@ function athleteOf(a: Raw): Omit<Leader, "stat" | "line" | "value"> {
   return { id: str(a.id) ?? full, name: surname(full), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
 }
 
+/** A box table's columns by ESPN's names (`keys`; a box with its labels only, "C/ATT", "YDS", is read by them), and its yards'. */
+function columnsOf(g: Raw, key: LeaderRow["key"]): { keys: string[]; yds: number } {
+  const byLabel: Record<string, string> = { "C/ATT": "completions/passingAttempts", YDS: `${key}Yards`, TD: `${key}Touchdowns`, INT: "interceptions", CAR: "rushingAttempts", REC: "receptions" };
+  const keys = arr(g.keys).length ? arr(g.keys).map((k) => String(k)) : arr(g.labels).map((l) => byLabel[String(l)] ?? String(l));
+  return { keys, yds: keys.findIndex((k) => /Yards$/.test(k) && !/sack/i.test(k)) };
+}
+
+/** Everyone's yards in the box, a leaders' category each (MatchupGame.yards). */
+function yardsOf(box: Raw): MatchupGame["yards"] {
+  const out: MatchupGame["yards"] = {};
+  for (const team of arr(box.players).map(obj))
+    for (const g of arr(team.statistics).map(obj)) {
+      const c = CATEGORIES.find((x) => x.key === g.name);
+      const at = c ? columnsOf(g, c.key).yds : -1;
+      if (!c || at < 0) continue;
+      for (const row of arr(g.athletes).map(obj)) {
+        const id = str(obj(row.athlete).id);
+        const n = num(arr(row.stats)[at]);
+        if (id && n !== null) (out[c.key] ??= {})[id] = n;
+      }
+    }
+  return out;
+}
+
 /** The game's leaders from its box score: the most yards a side, passing, rushing and receiving, each with their line. */
 function gameLeaders(box: Raw, sides: [MatchupTeam, MatchupTeam]): LeaderRow[] {
   const players = arr(box.players).map(obj);
   const groupOf = (team: string, key: string) => obj(arr(players.find((p) => str(obj(p.team).id) === team)?.statistics).map(obj).find((g) => g.name === key));
   const best = (team: string, key: LeaderRow["key"]): Leader | null => {
     const g = groupOf(team, key);
-    // ESPN names each column (`keys`); a box with its labels only ("C/ATT", "YDS") is read by them.
-    const byLabel: Record<string, string> = { "C/ATT": "completions/passingAttempts", YDS: `${key}Yards`, TD: `${key}Touchdowns`, INT: "interceptions", CAR: "rushingAttempts", REC: "receptions" };
-    const keys = arr(g.keys).length ? arr(g.keys).map((k) => String(k)) : arr(g.labels).map((l) => byLabel[String(l)] ?? String(l));
-    const yds = keys.findIndex((k) => /Yards$/.test(k) && !/sack/i.test(k));
+    const { keys, yds } = columnsOf(g, key);
     if (yds < 0) return null;
     let top: { a: Raw; stats: string[]; v: number } | null = null;
     for (const row of arr(g.athletes).map(obj)) {
@@ -270,6 +294,7 @@ export function matchupGameOf(summary: unknown, event: string): MatchupGame | nu
     stats: begun ? statsOf(box, sides) : [],
     leaders,
     leadersOf: leaders.length ? (begun ? "game" : "season") : null,
+    yards: begun ? yardsOf(box) : {},
     predictor: begun ? null : predictorOf(s.predictor),
     live:
       state === "in"
