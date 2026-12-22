@@ -10,11 +10,11 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
+import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, waitedLine, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { partOfAsk } from "@/lib/sports/game-asks";
 import { totalSaid } from "@/lib/sports/play-name";
-import { foldPushes } from "@/lib/sports/bell-fold";
+import { foldNotes, foldPushes, matchupOver } from "@/lib/sports/bell-fold";
 import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
 import { sportOf } from "@/lib/sports";
@@ -22,7 +22,7 @@ import { athleteWords, sportGlance } from "@/lib/sports/game-glance";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import { liveLines, keyOf, type LiveRow } from "./live-lines";
-import { behindOn, momentsOn } from "./places";
+import { behindOn, momentsOn, waitsFor } from "./places";
 import { periodEndAt } from "@/lib/sports/moment-table";
 import { gameOf, resultForGame, type ResultGame, type SportResult } from "./results";
 import type { SportsProvider } from "./types";
@@ -40,10 +40,12 @@ import type { SportsProvider } from "./types";
 const LOOK_MS = 12 * 3_600_000;
 
 /** A result's held words, kept with every notice so the bell can hold it (notify-prefs.ts readNotes, `safe.events`), and said by the
- *  push to someone hiding scores (`sees` false) or behind live on their own clock on one of its games (lane 6 part 33, the NFL live
- *  test's bug 3: a seer a quarter behind heard the final): the bell turns it into the result once their clock has passed the final. */
-async function heldOn(userId: string, ids: string[], sees: boolean, words: { title: string; body: string }, db: Queryable): Promise<{ safe: { title: string; body: string; events: string[] }; pushSafe: boolean }> {
-  return { safe: { ...words, events: ids }, pushSafe: !sees || (await behindOn(userId, ids, Date.now(), db)).size > 0 };
+ *  push to someone hiding scores (`sees` false). Someone behind live on their own clock on one of its games (lane 6 part 33, the NFL live
+ *  test's bug 3: a seer a quarter behind heard the final) hears nothing as it ends, not even that it's over (part 65): it waits in their
+ *  bell till they've caught up, or till the next morning (`safe.wait`; pushWaited). */
+async function heldOn(userId: string, ids: string[], sees: boolean, words: { title: string; body: string }, db: Queryable): Promise<Pick<PushMessage, "safe" | "pushSafe" | "bellOnly">> {
+  const wait = await waitsFor(userId, ids, Date.now(), db);
+  return { safe: { ...words, events: ids, ...(wait ? { wait } : {}) }, pushSafe: !sees || !!wait, ...(wait ? { bellOnly: true } : {}) };
 }
 
 type Queryable = { query: typeof pool.query };
@@ -330,7 +332,8 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     if (!said) continue;
     const base = { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsweek-${r.league_id}-${ep}`, key, seasonId: r.season_id as string };
     if (behind(m.player_id)) {
-      words.set(m.user_id, { ...base, spoils: ep, safe: said.held, pushSafe: true });
+      const wait = await waitsFor(m.user_id, ids, Date.now(), db);
+      words.set(m.user_id, { ...base, spoils: ep, safe: { ...said.held, ...(wait ? { wait } : {}) }, pushSafe: true, ...(wait ? { bellOnly: true } : {}) });
       continue;
     }
     const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
@@ -475,6 +478,42 @@ export async function pushSquaresPays(opts: { now?: Date; only?: string[]; provi
     told += w.told;
   }
   return { games, told };
+}
+
+/**
+ * The finals kept from someone behind on them (`safe.wait`), told once the next morning has come with them still behind (lane 6 part 65):
+ * "Bills at Chiefs is over" over "Your picks are in", one push a matchup, never how it went. The bell shows the same line from then
+ * (notify-prefs.ts readNotes). Someone who caught up before hears nothing more: their bell has had the result since they did.
+ */
+export async function pushWaited(opts: { now?: Date; users?: string[]; db?: Queryable; send?: typeof sendPush } = {}): Promise<{ told: number }> {
+  const db = opts.db ?? pool;
+  const now = (opts.now ?? new Date()).getTime();
+  const send = opts.send ?? sendPush;
+  const { rows } = await db.query(
+    `WITH due AS (
+       UPDATE notifications SET safe = jsonb_set(safe, '{wait,told}', 'true')
+        WHERE safe ? 'wait' AND NOT (safe->'wait') ? 'told' AND (safe->'wait'->>'morning')::numeric <= $1 AND created_at > now() - interval '3 days'
+          AND ($2::text[] IS NULL OR user_id = ANY($2::text[]))
+       RETURNING id, user_id, season_id, link, safe, created_at)
+     SELECT d.*, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league FROM due d
+       LEFT JOIN show_seasons ss ON ss.id = d.season_id LEFT JOIN shows s ON s.id = ss.show_id ORDER BY d.created_at DESC`,
+    [now, opts.users ?? null]
+  );
+  let told = 0;
+  for (const user of new Set(rows.map((r) => r.user_id as string))) {
+    const mine = rows.filter((r) => r.user_id === user && now - Number(r.safe.wait.morning) < LOOK_MS);
+    const events = [...new Set(mine.flatMap((r) => r.safe.wait.events as string[]))];
+    const shown = new Set((await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [user, events])).rows.map((x) => String(x.event_id)));
+    const behind = await behindOn(user, events, now, db);
+    const lines = mine
+      .filter((r) => (r.safe.wait.events as string[]).some((e) => behind.has(e) && !shown.has(e)))
+      .map((r) => ({ ...waitedLine(r.safe), link: r.link as string, unread: true, held: true, waited: true, on: matchupOver(r.safe, r.league) ?? undefined, seasonId: r.season_id as string, id: String(r.id) }));
+    for (const x of foldNotes(lines)) {
+      const out = await send(pool, [user], "finalScores", { title: x.title, body: x.body, next: x.link, tag: `sportswaited-${x.on?.event ?? x.id}`, seasonId: x.seasonId }, { seasonId: x.seasonId, bell: false });
+      told += out.sent;
+    }
+  }
+  return { told };
 }
 
 /**

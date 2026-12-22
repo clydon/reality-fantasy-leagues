@@ -13,6 +13,16 @@ export interface PushLine {
   body: string;
 }
 
+/** A held line as the bell and the phone say it the morning after, to someone who never came back to its game (lane 6 part 65): that it's
+ *  there to see, never that it's hidden ("Bills at Chiefs is over" over "Call it · your pick is in"). */
+export const waitedLine = (held: PushLine): PushLine => ({
+  title: held.title,
+  body: held.body
+    .replace(/(your pick)'s result is hidden/i, "$1 is in")
+    .replace(/(your result) is hidden/i, "$1 is in")
+    .replace("Your bank is hidden", "Your bets are in"),
+});
+
 export interface FinalPushIn {
   /** A Call it (one game) or a week's picks. */
   shape: "call" | "week";

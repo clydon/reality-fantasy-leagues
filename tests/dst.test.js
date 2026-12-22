@@ -185,3 +185,16 @@ test("a season's air times, worked out again, make no new formatter and say the 
   assert.equal(first[5], "2026-10-29T00:00:00.000Z", "Episode 6, before the clocks go back: 8 PM EDT");
   assert.equal(first[6], "2026-11-05T01:00:00.000Z", "Episode 7, after: 8 PM EST");
 });
+
+test("the morning after a game, on someone's own clock (lane 6 part 65): 9 AM, whatever the clocks did overnight", () => {
+  const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } });
+  const { morningAfter } = jiti("../src/lib/sports/morning-after.ts");
+  const at = (t, tz) => new Date(morningAfter(Date.parse(t), tz)).toISOString();
+  assert.equal(at("2026-12-23T03:30:00Z", NY), "2026-12-23T14:00:00.000Z", "over at 10:30 PM: the next day's");
+  assert.equal(at("2026-12-23T07:00:00Z", NY), "2026-12-23T14:00:00.000Z", "over at 2 AM: that same morning's");
+  assert.equal(at("2026-12-20T17:30:00Z", NY), "2026-12-21T14:00:00.000Z", "a London game over at half past noon: tomorrow's");
+  assert.equal(at("2026-11-01T03:30:00Z", NY), "2026-11-01T14:00:00.000Z", "Oct 31, 11:30 PM EDT: 9 AM EST");
+  assert.equal(at("2027-03-14T04:30:00Z", NY), "2027-03-14T13:00:00.000Z", "Mar 13, 11:30 PM EST: 9 AM EDT");
+  assert.equal(at("2026-12-23T03:30:00Z", "America/Los_Angeles"), "2026-12-23T17:00:00.000Z");
+  assert.equal(at("2026-12-23T03:30:00Z", null), "2026-12-23T14:00:00.000Z", "a phone that's never said: Eastern");
+});

@@ -446,9 +446,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Where you are, kept as you leave (place.ts): the page hidden or closed, and every 15 s while it's up. Coming back to it, the time
   // you were away is read before anything newer is drawn. Only a clock you hold (`kept`): the stand-in live clock of a game still read
   // as to come is nobody's place, and remembering it forgot your account's place, then saved you as live (the NBA live test's repro
-  // of the NFL lane's bug: a new phone, the watch along by its link).
+  // of the NFL lane's bug: a new phone, the watch along by its link). And not under Welcome back: you're where you left it till you say
+  // (lane 6 part 65: the clock had run on past the end meanwhile, so opening it told your pages and the bell you'd seen it all).
   useEffect(() => {
-    if (!game || !clock || !kept) return;
+    if (!game || !clock || !kept || away) return;
     const remember = (hiding = false) => {
       if (!hiding && document.visibilityState !== "visible") return;
       // A game still read as to come (its first read, before the live one) is no reason to forget where you are.
@@ -460,7 +461,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       if (document.visibilityState === "hidden") return remember(true);
       const was = readLeft(event);
       const runs = clock.mode === "live" || (clock.mode === "synced" && clock.running);
-      if (was && runs && was.running && was.moment != null && Date.now() - was.wall >= AWAY_MS) setAway({ ms: Date.now() - was.wall, left: was });
+      if (was && runs && was.running && was.moment != null && Date.now() - was.wall >= AWAY_MS) return setAway({ ms: Date.now() - was.wall, left: was });
       remember();
     };
     const onHide = () => remember(true);
@@ -476,7 +477,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       window.removeEventListener("pageshow", onVis);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [game, clock, kept, league, event]);
+  }, [game, clock, kept, away, league, event]);
   // Watching it live here is seeing it (its final shows when it ends, as the strip and the cards do).
   const known = useHideSportsKnown();
   const liveHere = !!game && game.status !== "pre" && clock?.mode === "live" && !away && !heldAsk;
@@ -485,7 +486,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   }, [known, liveHere, event]);
   // Watched to the end on your own clock: its score is yours now everywhere (it was "I've watched it"; reaching the end is having
   // watched it), and nothing's kept to come back to.
-  const endedOnClock = !!game && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
+  const endedOnClock = !!game && !away && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
   useEffect(() => {
     if (!endedOnClock) return;
     void showScore(event, league, { asked: true, lockIn: true });

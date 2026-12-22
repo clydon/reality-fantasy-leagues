@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { foldNotes, foldPushes, matchupOver } = jiti("../src/lib/sports/bell-fold.ts");
-const { callSaid, finalPush, gameEndPush } = jiti("../src/lib/sports/game-push.ts");
+const { bankPush, callSaid, finalPush, gameEndPush, waitedLine } = jiti("../src/lib/sports/game-push.ts");
 
 const game = { sides: [{ id: "2", short: "Bills", score: 27, winner: true }, { id: "12", short: "Chiefs", score: 24, winner: false }] };
 const ON = { event: "96281", name: "Bills at Chiefs", link: "/league/football/nfl/game/96281" };
@@ -72,4 +72,20 @@ test("one alone keeps its words; two matchups never mix; a notice about no match
   assert.deepEqual(foldNotes([one, there]), [one, there]);
   const week = { title: "Week 4's result is ready", body: "", link: "/w", unread: true, held: true };
   assert.deepEqual(foldNotes([week, week]).length, 2);
+});
+
+test("the morning after, to someone who never came back: one line, there to see, never how it went (lane 6 part 65)", () => {
+  const morning = PICKS.map(([w, p]) => ({ ...call(w, p, true), ...waitedLine(call(w, p, true)), waited: true }));
+  assert.deepEqual([morning[3].title, morning[3].body], ["Bills at Chiefs is over", "Call it · your pick is in"]);
+  assert.deepEqual(foldNotes(morning).map((r) => [r.title, r.body]), [["Bills at Chiefs is over", "Your picks are in"]]);
+  const draft = { ...waitedLine(gameEndPush({ game: "Bills at Chiefs", which: "A draft", standing: "You won" }).held), link: "/d", unread: true, on: ON, held: true, waited: true };
+  assert.equal(foldNotes([...morning, draft])[0].body, "5 results are in");
+});
+
+test("a Betting pool's held line is its matchup's too", () => {
+  const { held } = bankPush({ game: "the Betting pool on Bills at Chiefs", start: 500, seats: [] });
+  assert.deepEqual(matchupOver({ ...held, events: ["96281"] }, "football/nfl"), ON);
+  assert.deepEqual(matchupOver({ ...held, wait: { events: ["96281"], morning: 1 } }, "football/nfl"), ON);
+  assert.equal(matchupOver({ title: "Results ready: Week 12 picks", events: ["1"] }, "football/nfl"), null);
+  assert.equal(waitedLine(held).body, "Your bets are in");
 });

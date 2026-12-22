@@ -6,7 +6,8 @@ import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
 import { behindOn, momentsOn } from "./sports/places";
-import { shownAt } from "@/lib/sports/moment-table";
+import { shownAt, waitedAt, type Waits } from "@/lib/sports/moment-table";
+import { waitedLine } from "@/lib/sports/game-push";
 import { matchupOver } from "@/lib/sports/bell-fold";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
@@ -271,6 +272,8 @@ export interface Note {
   needs: boolean;
   /** Its words are the held ones (a result behind your spoiler shield): the bell folds a matchup's into one line (lane 6 part 12). */
   held?: boolean;
+  /** Held, the morning after a final its reader never caught up to (sports/moment-table.ts waitedAt). */
+  waited?: boolean;
   /** A sports game's end on one matchup: which, over, and its screen (the bell folds them into one row: sports/bell-fold.ts). */
   on?: { event: string; name: string; link: string };
 }
@@ -359,18 +362,19 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
-  // test's bug 3: behindOn).
-  const sportsHeld = rows.filter((r) => Array.isArray((r.safe as { events?: unknown } | null)?.events));
+  // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
+  const eventsOf = (r: { safe: unknown }) => [...((r.safe as { events?: unknown[] } | null)?.events ?? []), ...(waitOf(r)?.events ?? [])].map(String);
+  const sportsHeld = rows.filter((r) => eventsOf(r).length);
   const [shownEvents, sees, behind] = sportsHeld.length
     ? await Promise.all([
-        pool.query("SELECT event_id FROM sports_shown WHERE user_id = $1", [userId]).then((x) => new Set(x.rows.map((y) => String(y.event_id)))),
+        shownGames(userId),
         Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
-        behindOn(userId, [...new Set(sportsHeld.flatMap((r) => (r.safe as { events: unknown[] }).events.map(String)))]),
+        behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
       ])
-    : [new Set<string>(), new Map<string, boolean>(), new Set<string>()];
+    : [new Map<string, number>(), new Map<string, boolean>(), new Set<string>()];
   // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
   // then, and new from when your clock got there.
-  const shown = await heldShown(userId, rows);
+  const shown = await heldShown(userId, rows, { shown: shownEvents, behind });
   const heldNow = (r: (typeof rows)[number]) => {
     const events = (r.safe as { events?: string[] } | null)?.events;
     if (!Array.isArray(events)) return false;
@@ -384,19 +388,21 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
       .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && callHolds(r.key) && dueHolds(r.key) && shown(r) !== null)
-      .sort((a, b) => shown(b)! - shown(a)!)
+      .sort((a, b) => shown(b)!.at - shown(a)!.at)
       .map((r) => {
-        const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
+        const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || shown(r)!.waiting || heldNow(r);
         const on = matchupOver(r.safe as { title?: unknown; events?: unknown } | null, r.league ?? null);
-        const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
+        const safe = (r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." };
+        const waited = past && shown(r)!.waiting;
+        const words = waited ? waitedLine(safe) : past ? safe : { title: r.title, body: r.body };
         return {
           id: r.id,
           moment: momentOf(r.type),
           title: words.title,
           body: words.body,
           link: r.link,
-          at: new Date(shown(r)!).toISOString(),
-          unread: !readAt || shown(r)! > readAt.getTime(),
+          at: new Date(shown(r)!.at).toISOString(),
+          unread: !readAt || shown(r)!.at > readAt.getTime(),
           seasonId: r.season_id,
           art: r.art_url ?? null,
           // A sports game's end (game-pushes.ts) says right or wrong: its icon carries no verdict (part 4's check: a trophy on "You were
@@ -405,6 +411,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
           type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
           needs: NEEDS.has(r.type),
           ...(past ? { held: true } : {}),
+          ...(waited ? { waited: true } : {}),
           ...(on ? { on } : {}),
         };
       }),
@@ -420,9 +427,24 @@ export async function markNotesRead(userId: string): Promise<void> {
   );
 }
 
-/** When each notice shows in the bell (ms), or null while it's kept till your own clock reaches a moment (lane 6 part 34, Squares'
- *  pays: `safe.until`; moment-table.ts shownAt). */
-async function heldShown(userId: string, rows: { created_at: Date | string; safe: unknown }[]): Promise<(r: { created_at: Date | string; safe: unknown }) => number | null> {
+type Kept = { created_at: Date | string; safe: unknown };
+const waitOf = (r: { safe: unknown }) => (r.safe as { wait?: Waits } | null)?.wait ?? null;
+
+/** The sports games someone has shown, each with when (ms). */
+const shownGames = (userId: string): Promise<Map<string, number>> =>
+  pool.query("SELECT event_id, shown_at FROM sports_shown WHERE user_id = $1", [userId]).then((x) => new Map(x.rows.map((y) => [String(y.event_id), new Date(y.shown_at).getTime()])));
+
+/** When each notice shows in the bell (ms), or null while it's kept: till your own clock reaches a moment (lane 6 part 34, Squares'
+ *  pays: `safe.until`; moment-table.ts shownAt), or, a final you were behind on, till you've caught up or the next morning (part 65:
+ *  `safe.wait`; waitedAt), `waiting` where it's the morning's and you're still behind. `had`: what the caller has read already. */
+async function heldShown(userId: string, rows: Kept[], had?: { shown: Map<string, number>; behind: Set<string> }): Promise<(r: Kept) => { at: number; waiting: boolean } | null> {
+  const waiting = [...new Set(rows.flatMap((r) => waitOf(r)?.events ?? []))];
+  const now = Date.now();
+  const [seen, behind] = !waiting.length
+    ? [new Map<string, number>(), new Set<string>()]
+    : had
+      ? [had.shown, had.behind]
+      : await Promise.all([shownGames(userId), behindOn(userId, waiting, now)]);
   const untilOf = (r: { safe: unknown }) => {
     const u = (r.safe as { until?: { event?: unknown; at?: unknown } } | null)?.until;
     return u && typeof u.event === "string" && typeof u.at === "number" ? { event: u.event, at: u.at } : null;
@@ -430,24 +452,28 @@ async function heldShown(userId: string, rows: { created_at: Date | string; safe
   const events = [...new Set(rows.map(untilOf).filter((u) => !!u).map((u) => u!.event))];
   const moments = events.length ? await momentsOn(userId, events) : new Map<string, { moment: number; reached: (m: number) => number }>();
   return (r) => {
+    const kept = new Date(r.created_at).getTime();
+    const w = waitOf(r);
+    if (w) return waitedAt(kept, w, (e) => behind.has(e) && !seen.has(e), (e) => seen.get(e) ?? null, now);
     const u = untilOf(r);
-    return shownAt(new Date(r.created_at).getTime(), u, u ? moments.get(u.event) : undefined);
+    const at = shownAt(kept, u, u ? moments.get(u.event) : undefined);
+    return at === null ? null : { at, waiting: false };
   };
 }
 
-/** How many notices are newer than when you last looked (the home read's `notes`); a pay kept till your clock reaches it, once it's
- *  shown (lane 6 part 34). */
+/** How many notices are newer than when you last looked (the home read's `notes`); a pay kept till your clock reaches it, or a final till
+ *  you've caught up, once it's shown (lane 6 parts 34 and 65). */
 export async function unreadNotes(userId: string): Promise<number> {
   const since = `GREATEST(now() - interval '${NOTES_KEPT_DAYS} days', COALESCE((SELECT notes_read_at FROM user_settings WHERE user_id = $1), '-infinity'))`;
   const [{ rows }, { rows: kept }, { rows: read }] = await Promise.all([
-    pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT COALESCE(safe ? 'until', false) AND created_at > ${since}`, [userId]),
-    pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ? 'until' AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
+    pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT COALESCE(safe ?| ARRAY['until', 'wait'], false) AND created_at > ${since}`, [userId]),
+    pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ?| ARRAY['until', 'wait'] AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
     pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
   ]);
   if (!kept.length) return rows[0]?.n ?? 0;
   const shown = await heldShown(userId, kept);
   const readAt = read[0]?.notes_read_at ? new Date(read[0].notes_read_at).getTime() : -Infinity;
-  return (rows[0]?.n ?? 0) + kept.filter((r) => (shown(r) ?? -Infinity) > readAt).length;
+  return (rows[0]?.n ?? 0) + kept.filter((r) => (shown(r)?.at ?? -Infinity) > readAt).length;
 }
 
 // ---------- your time zone ----------

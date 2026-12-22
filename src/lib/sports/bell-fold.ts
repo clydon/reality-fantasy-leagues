@@ -12,17 +12,20 @@ export interface FoldNote {
   link: string;
   unread: boolean;
   held?: boolean;
+  /** Kept from someone behind on its game till the next morning (moment-table.ts waitedAt): held, and said as there to see. */
+  waited?: boolean;
   /** The one matchup it's about, over: its event, its name ("Bills at Chiefs") and where it opens. */
   on?: { event: string; name: string; link: string };
   /** How many it stands for. */
   folded?: number;
 }
 
-/** The one matchup a sports final's notice is about, off the held words every one of them keeps ("Bills at Chiefs is over"); null for a
- *  week's, or a line about anything else. */
-export function matchupOver(safe: { title?: unknown; events?: unknown } | null | undefined, league: string | null): NonNullable<FoldNote["on"]> | null {
-  const name = typeof safe?.title === "string" ? /^(.+ at .+) is over$/.exec(safe.title)?.[1] : null;
-  const events = Array.isArray(safe?.events) ? safe.events.map(String) : [];
+/** The one matchup a sports final's notice is about, off the held words every one of them keeps ("Bills at Chiefs is over", "Results ready:
+ *  the Betting pool on Bills at Chiefs"); null for a week's, or a line about anything else. */
+export function matchupOver(safe: { title?: unknown; events?: unknown; wait?: { events?: unknown } } | null | undefined, league: string | null): NonNullable<FoldNote["on"]> | null {
+  const name = typeof safe?.title === "string" ? (/^(.+ at .+) is over$/.exec(safe.title) ?? /^Results ready: .+ on (.+ at .+)$/.exec(safe.title))?.[1] : null;
+  const ids = safe?.events ?? safe?.wait?.events;
+  const events = Array.isArray(ids) ? ids.map(String) : [];
   return name && league && events.length === 1 ? { event: events[0], name, link: `/league/${league}/game/${events[0]}` } : null;
 }
 
@@ -52,7 +55,7 @@ export function foldNotes<N extends FoldNote>(notes: N[]): N[] {
     const counted = said.filter((x) => !x?.off).length;
     const how = !counted ? null : right.length ? `Right on ${list(right)}` : "None of your picks came in";
     const words = n.held
-      ? { title: `${on.name} is over`, body: `${g.length} results hidden` }
+      ? { title: `${on.name} is over`, body: !g.every((x) => x.waited) ? `${g.length} results hidden` : g.every((x) => /pick is in$/i.test(x.body)) ? "Your picks are in" : `${g.length} results are in` }
       : { title: counted ? `${on.name}: ${right.length} of ${counted} right` : `${on.name}: called off`, body: [how, off.length ? `${counted ? `${said.length - counted} called off: ` : ""}${list(off)}` : null].filter(Boolean).join(" · ") };
     out.push({ ...n, ...words, link: on.link, unread: g.some((x) => x.unread), folded: g.length });
   }

@@ -83,6 +83,9 @@ export interface BehindRow {
 
 /** Away from a game longer than this, you aren't watching it now (the watch along's Welcome back: watch-from.tsx AWAY_MS). */
 const WATCHING_MS = 15 * 60_000;
+/** The time to read someone's clock on a game at. Gone longer than that with it left running, you're where you left it, as the page's own
+ *  words say ("At Q2 6:10"): the clock ran on to the end by itself and the page told it, over a card still holding the score. */
+export const seenAt = (place: { wall: number } | null | undefined, now: number): number => (place && now - place.wall >= WATCHING_MS ? place.wall : now);
 /** A clock's moment in whole steps, so a page asked again within one is answered by what was worked out. */
 const STEP_MS = 10_000;
 
@@ -102,10 +105,8 @@ export function momentsFrom(rows: BehindRow[], now: number): Moments | null {
   };
   for (const r of rows) {
     if (r.startsAt !== null && r.startsAt > now) continue;
-    // Gone longer than that with the clock left running, you're where you left it, as the page's own words say ("At Q2 6:10"): the clock
-    // ran on to the end by itself and the page told it, over a card still holding the score.
-    const away = !!r.place && now - r.place.wall >= WATCHING_MS;
-    const seen = away ? r.place!.wall : now;
+    const seen = seenAt(r.place, now);
+    const away = seen !== now;
     if (!behindAt(r.clock, r.place, r.finalAt, seen)) {
       if (r.taped) wait(r, 0);
       continue;

@@ -92,6 +92,17 @@ test("Squares' pay held for your own clock: kept till the next period's first pl
   assert.equal(shownAt(kept, null, behind(0, 0, 0)), kept);
 });
 
+test("a final you were behind on waits in the bell till you catch up, or the next morning (lane 6 part 65)", () => {
+  const w = { events: ["1", "2"], morning: 900 };
+  const { waitedAt } = jiti("../src/lib/sports/moment-table.ts");
+  const all = (ids) => (e) => ids.includes(e);
+  assert.equal(waitedAt(100, w, all(["1"]), () => null, 500), null, "behind on one of its games");
+  assert.deepEqual(waitedAt(100, w, all([]), (e) => ({ 1: 300, 2: 450 })[e], 500), { at: 450, waiting: false }, "caught up: new from the last one");
+  assert.deepEqual(waitedAt(100, w, all(["1"]), () => null, 1000), { at: 900, waiting: true }, "still behind the next morning: that it's there to see");
+  assert.deepEqual(waitedAt(100, w, all([]), () => 1500, 1600), { at: 900, waiting: false }, "caught up after it: the same line, where it was");
+  assert.deepEqual(waitedAt(100, w, all([]), () => null, 500), { at: 100, waiting: false }, "live again");
+});
+
 test("a week's Pick'em at your moment: the slate's tally over the finals you've seen, this game at your moment (lane 6 part 34)", () => {
   const { weekShare, tableAtMoment } = jiti("../src/lib/sports/moment-table.ts");
   // Three games: g1 final (BUF won), g2 final (DAL won) but held for you, g3 this game, on now.

@@ -80,6 +80,24 @@ export function shownAt(kept: number, until: { event: string; at: number } | nul
   return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
 }
 
+/** A final kept from someone behind live on one of its games as it ended: `events` theirs to catch up on, `morning` when it's said anyway. */
+export interface Waits {
+  events: string[];
+  morning: number;
+}
+
+/**
+ * When a final's line shows in the bell of someone who was behind on it as it ended (lane 6 part 65; the main session, 2026-12-22: "a late
+ * notice costs nothing, an early one spoils it"), and whether it may only say that it's over. Not before they've caught up on every
+ * game of it (`behind` false: their clock at its end, live again, or the score shown), new from when they did (`caught`); still behind the
+ * next morning, from then, as a line that says it's there to see. Null while it waits.
+ */
+export function waitedAt(kept: number, w: Waits, behind: (event: string) => boolean, caught: (event: string) => number | null, now: number): { at: number; waiting: boolean } | null {
+  if (w.events.some(behind)) return now < w.morning ? null : { at: Math.max(kept, w.morning), waiting: true };
+  const at = Math.max(kept, ...w.events.map((e) => caught(e) ?? 0));
+  return { at: Math.min(at, Math.max(kept, w.morning)), waiting: false };
+}
+
 /**
  * A week's Pick'em counted as it goes, at your moment (lane 6 part 34, the NFL live test's bug 3: the engine counts the week only at
  * its last final, so its chip read "–" and its row "Nothing scored yet" all week, live and behind): the slate's tally (slate-standings.ts
