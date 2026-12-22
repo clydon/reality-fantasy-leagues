@@ -304,7 +304,8 @@ async function behind() {
       const v = viewOf(x.make, x.at, plays, sides, people, w.league);
       const has = await text(sam.page, ASK);
       ok(on && has.includes(v.lead), "asked at his moment, with the numbers of his moment", `${has} | want "${v.lead}"`);
-      ok(/alex (has answered|.s in)/i.test(has), "...that alex has answered, not what", (/(\w+ (?:has answered[^.]*|.s in))/.exec(has) ?? [""])[0]);
+      // (A phone's first two calls say what a miss costs there instead.)
+      ok(/alex( has answered|.s in)|gone if it/i.test(has), "...that alex has answered, not what", (/\w+( has answered[^.]*|.s in)/.exec(has) ?? [""])[0]);
       await sam.page.waitForTimeout(500);
       await shot(sam.page, `behind-${x.kind}`);
       const done = settles(x).at <= x.at + 20 * 60_000;
@@ -334,7 +335,7 @@ async function later() {
       await there(p, '[data-mid-phase="said"]', 9000);
       await p.waitForTimeout(400);
       await shot(p, `later-${x.kind}-said`);
-      ok(/Ada|Max/.test(await text(p, ASK)), "...alone, the computer players answer too", await text(p, ASK));
+      ok(/Ada|Max/.test(await p.locator(ASK).first().innerHTML().catch(() => "")), "...alone, the computer players answer too", await text(p, ASK));
       await p.waitForTimeout(3000);
     }
     await watch(b, w, { mode: "synced", at: settles(plan[3]).at - 4000, wall: Date.now(), running: true });
@@ -469,7 +470,10 @@ async function points() {
       const now = Date.now() + w.skew;
       const line = [];
       for (const b of here.filter((y) => y !== off)) {
-        const [has, want] = [await bankOn(b.page), sumOf(bets, plan, settles, fixture.username(b.who), now - 9000)];
+        const want = sumOf(bets, plan, settles, fixture.username(b.who), now - 9000);
+        // A result still to be told isn't in the bank yet: one's told at a time.
+        let has = await bankOn(b.page);
+        for (let k = 0; k < 14 && has !== want; k++) has = (await b.page.waitForTimeout(1000), await bankOn(b.page));
         line.push(`${b.who} ${has}`);
         if (has !== want) wrong.push(`${b.who} after ${n + 1}: ${has}, not ${want}`);
       }

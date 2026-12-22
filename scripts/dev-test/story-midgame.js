@@ -94,7 +94,7 @@ async function main() {
     if (wants("ask")) {
       await answer("riley", one, other(one, settles(one).answer));
       await answer("sam", one, settles(one).answer);
-      await a.at(one.at - 4000);
+      await a.at(one.at - 14_000);
       await a.wait(PLATE);
       await a.shot("a1-ask");
       if (await a.p.locator("[data-mid-plate] [data-mid-stake]").count()) {
@@ -235,6 +235,26 @@ async function main() {
         await b.at(settles(x).at - 6000, true);
         await b.wait("[data-mid-row] [data-mid-result]");
         await b.shot("short-settled");
+      }
+    }
+    if (wants("out")) {
+      // Down to nothing, to 7, and with all of it on calls still open; the last on a short phone too.
+      const ask = plan[6];
+      const lost = plan.slice(0, 5).find((x) => settles(x).at < ask.at - 60_000 && settles(x).answer !== "off");
+      const open = plan.slice(0, 6).find((x) => settles(x).at > ask.at + 60_000);
+      const me = (await pool.query('SELECT id FROM "user" WHERE username = $1', [fixture.username("alex")])).rows[0].id;
+      for (const [name, x, bet, height] of [["out", lost, 200], ["out-7", lost, 193], ["out-short", lost, 200, 667], ["out-riding", open, 200]]) {
+        if (!x) continue;
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+        await answer("alex", x, other(x, settles(x).answer), 20);
+        await pool.query("UPDATE midgame_call_answers SET bet = $2 WHERE who = $1", [me, bet]);
+        const b = height ? await phone({ height }) : a;
+        await b.at(ask.at - 4000);
+        await b.wait(height ? "[data-mid-row] [data-mid-answer]" : PLATE);
+        await b.shot(name);
+        await b.p.locator("[data-mid-answer]").first().click().catch(() => {});
+        await b.p.waitForTimeout(3600);
+        await b.shot(`${name}-said`);
       }
     }
     if (wants("button")) {

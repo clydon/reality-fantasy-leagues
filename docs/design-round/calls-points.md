@@ -92,8 +92,25 @@ ahead does well on a couch of three (39 to 43%). Both are true of any fair bet.
   its card the whole table: five, and "All 12" past six.
 - **A win's number goes up into the bank once,** and the chip has it as it lands. A miss is a grey number, never red.
 - **At the final** the graphic brings the table: "Casey had the most tonight", the first three with you always among them.
+- **A phone's first two calls** say what a miss costs, where who's in would be: "on it · gone if it's wrong".
 - **Out of points:** "Out of points. Your call still counts." With everything on calls still open: "All your points are on calls. This still
   counts."
+
+**What the critique changed** (Impeccable, once, on the real renders: someone who's never placed a bet, and someone who loves the numbers
+with a designer's eye):
+
+| Found | Now |
+|---|---|
+| Nothing said a wrong answer costs points | "gone if it's wrong" on a phone's first two |
+| Once tapped, what it would win was gone, though the size could still change | "wins 22 · or tap the other", moving with the size |
+| "They got to 33 together" over a bar that says 36 | "They got to 36 together, past 33" |
+| "Calls 1st" while everyone had 200 | No place while everyone's level |
+| The short phone's row never said what you'd put on it, and lost your bank | "20 · wins 22" under your answer; "On it, of 200" over the sizes |
+| A game's chip stayed lit over a row that was asking | Calls is the lit one while its row asks |
+| "had the most tonight" left you to subtract | "Casey had the most, by 25" |
+| A dash for someone playing without points looked like missing data | "no points" |
+
+Not taken: "+22" for "wins 22" (the words are approved), and a close button on the short phone's row (it goes by itself, as before).
 
 ## A call a person makes
 
@@ -112,4 +129,19 @@ About a session, and the couch's own calls are the ones where who's right matter
 | Held to what they have, under the answer's lock | `src/lib/server/sports/midgame.ts` `leftOf` |
 | The sizes, the table, the win | `src/new/sports/midgame/parts.tsx`, `midgame.tsx`; the switches, `switches.ts` |
 | The economy | `scripts/dev-test/call-points-economy.js` |
+| Each kind of screen, for a review | `scripts/dev-test/story-midgame.js` (`--only=ask,right,tally,out,short,...`) |
 | Walked as people | `scripts/dev-test/check-midgame-people.js --only=points,twelve,rules` |
+
+## Checked
+
+| Check | Result |
+|---|---|
+| tests/call-points.test.js: every rounding from 33% to 67%, the sizes, two open at once, none left, called off, a result put right and one taken back, at a moment behind, the half, level, computer players | 13 tests, pass |
+| `check-midgame-people.js --only=points`: a whole recorded game live, never touching the size (844), double every time (667), points off, and from the half at 10; then someone 20 minutes behind at all 12 breaks. Every bank, stake, win and table against the check's own sum | passes |
+| `--only=twelve`: the ask, everyone's answers, the end and the table of twelve at 844 and 667 | passes, no name cut |
+| `--only=rules`, through the route: 999 asked for, a half, a word, a changed answer, two phones at once on one call and on two, behind with the result already in, made-up odds, a result kept wrong | passes |
+| `--only=both,behind,later,tonight,others,whole` and `check-call-prompts.js`: what release 2.1 checked | pass |
+
+**Not sure of:** real people. The walk plays fixed ways, so whether anyone stops betting once they're ahead by the half is Thursday's to show.
+A result a review changes is played by hand on a recording, never seen live. Everyone's points can be up to 25 seconds behind on a call you
+let go by, as its answers are.

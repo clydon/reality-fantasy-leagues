@@ -5797,3 +5797,15 @@ first at 390.
 
 Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
 check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-22 · Points on the mid-game calls
+
+[calls-points.md](calls-points.md). The user: "everyone given 200 points to bet", then on how much: "I think being restrictive to point is okay
+because someone can't yolo. Tho the ability to up your bet is fine. Is 20 default bet, with the option to half or double too narrow?"
+- **10, 20 or 40, all night, 20 chosen every time.** All in, a cap of 100, a cap of 50 and a doubled 4th quarter were each played through 18
+  recorded games first; the table's in the paper. The leader changes in the 4th on about a third of nights with three, half with twelve.
+- **What it wins is the number in the ink,** how likely it is stays muted beside it.
+- **The Calls chip is your bank,** and no place shows while everyone's level.
+- **Names are never cut:** everyone's answers are faces, a number leading the faces that put it on.
+- **Ada and Max leave the table once a friend has bet,** unless they've answered half the calls.
+- **"They got to 36 together, past 33":** a reached number is said as it ended, never the one asked for beside a bar that says another.
