@@ -192,7 +192,7 @@ export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">
   };
 }
 
-/** The starters still to kick off in a week being played, each side's ("you have 2 to play, Bo 1"); null while anyone's playing, with
+/** The starters still to kick off in a week being played, each side's ("you have 2 to play, Bo 1", "1 each to play"); null while anyone's playing, with
  *  nobody left, or without the two lineups. */
 export function leftToPlay(live: NonNullable<GameView["weekLive"]>, mine: string[] | null, who: string | null): string | null {
   if (!mine || !who) return null;
@@ -200,7 +200,7 @@ export function leftToPlay(live: NonNullable<GameView["weekLive"]>, mine: string
   if (all.some(([, p]) => p.state === "live")) return null;
   const pre = (yours: boolean) => all.filter(([id, p]) => p.state === "pre" && mine.includes(id) === yours).length;
   const [you, them] = [pre(true), pre(false) + (live.theirsHidden ?? 0)];
-  if (you && them) return `you have ${you} to play, ${who} ${them}`;
+  if (you && them) return you === them ? `${you} each to play` : `you have ${you} to play, ${who} ${them}`;
   return you ? `you have ${you} to play` : them ? `${who} has ${them} to play` : null;
 }
 
@@ -213,7 +213,9 @@ export function matchHere(g: Pick<GameView, "matchups" | "weekLive" | "playerId"
   // nothing of the starters still to play).
   const next = g.matchups?.next;
   const left = g.weekLive && next && g.weekLive.episode === next.episode ? leftToPlay(g.weekLive, g.lineup?.episode === next.episode ? g.lineup.starters : null, table.find((r) => r.playerId === next.opponent)?.name.split(" ")[0] ?? null) : null;
-  const now = left ? { ...race, line: `${race.line} · ${left}`, fact: `${race.fact} · ${left}` } : race;
+  // A title game's chip is the race already ("Up 11.9"), so its one short line beside it says the round and who's left.
+  const round = next?.round != null && /^(Up|Down|Level)/.test(race.chip) ? race.line.split(" · ")[0] : null;
+  const now = left ? { ...race, line: `${race.line} · ${left}`, fact: `${round ?? race.fact} · ${left}` } : race;
   const l = g.matchups?.last;
   const who = l?.opponent ? table.find((r) => r.playerId === l.opponent)?.name.split(" ")[0] : null;
   if (!l || !who || episode === null || l.episode !== episode || l.points == null || l.against == null) return now;
@@ -898,9 +900,13 @@ export function oneGameFinal(g: { table: { place: number; name: string; total: n
  */
 export function recapStanding(
   g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number; over?: boolean },
-  heldCount: number
+  heldCount: number,
+  chip: string | null = null
 ): { sub: string; badge: string | null; won: boolean } {
   if (heldCount > 0) return { sub: resultsHidden(heldCount), badge: null, won: false };
+  // A matchup's own race or result (its chip, "Up 11.9", "Won"), never the season's place beside it: "You're 1st" in green at a title
+  // game still to be decided (lane 6 part 59).
+  if (chip && /^(Up|Down|Level|Won|Lost|Tied)( [\d.,]+)?$/.test(chip)) return { sub: "", badge: chip, won: /^(Up|Won)/.test(chip) };
   const top = g.table.find((r) => r.place === 1) ?? null;
   const won = !!g.you && g.you.place === 1;
   // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners), the tie said once, by the badge

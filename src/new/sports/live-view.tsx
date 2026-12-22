@@ -625,7 +625,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                     const m = model.games.find((x) => x.leagueId === g.leagueId);
                     // A team or a categories game (lane 6 part 58): its table and its words at your moment, the chip's own (your week
                     // against Bo), never live's table with the games played since.
-                    if (!m?.bank && g.reads && !g.held) return [[g.leagueId, { table: g.rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: g.lead.fact || g.lead.line }]];
+                    if (!m?.bank && g.reads && !g.held) return [[g.leagueId, { table: g.rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: g.lead.line || g.lead.fact, chip: g.lead.module === "head-to-head" ? g.lead.chip : null }]];
                     if (!m?.bank) return [];
                     const rows = atYourMoment(g, at, momentShare(m, g.rows, at, seenOf(m), event)).rows;
                     return [[g.leagueId, { table: rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: bankSaid(m.bank, at).fact }]];

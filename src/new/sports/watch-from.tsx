@@ -363,7 +363,7 @@ export function Recap(p: {
   yours?: ReactNode;
   /** A game read at your moment where the server's table can't say it yet (lane 6 part 49: a Betting pool's banks, settled on the
    *  phone at your final while the account's mark catches up): its table and its own words ("Bank 550 · up 50"), by league id. */
-  atMoment?: Record<string, { table: { place: number; name: string; you?: boolean }[]; sub: string }>;
+  atMoment?: Record<string, { table: { place: number; name: string; you?: boolean }[]; sub: string; chip?: string | null }>;
 }) {
   const plays = p.plays.filter((x) => !x.final);
   const [a, b] = p.sides;
@@ -421,7 +421,7 @@ export function Recap(p: {
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map(({ g, held }) => {
             const here = p.atMoment?.[g.leagueId];
-            const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held) : recapStanding(g, held);
+            const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held, here.chip ?? null) : recapStanding(g, held);
             const { badge, won } = standing;
             const sub = here && !held ? here.sub : standing.sub;
             const seasonId = p.mine.find((m) => m.leagueId === g.leagueId)?.seasonId ?? null;
@@ -438,7 +438,8 @@ export function Recap(p: {
                   {/* On its own game's watch along a game is its kind (lane 6 part 26; part 44: the final's card read "Pick a few · Bills
                       at Chiefs, W…" under Bills at Chiefs' own score). */}
                   <b className="block truncate text-row">{kindOf(g.name)}</b>
-                  <small className="mt-0.5 block truncate text-detail text-muted-foreground">{sub}</small>
+                  {/* Two lines rather than cut: a title game's says the race and who's still to play. */}
+                  <small className="mt-0.5 line-clamp-2 block text-detail text-muted-foreground">{sub}</small>
                 </span>
                 {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
               </>
