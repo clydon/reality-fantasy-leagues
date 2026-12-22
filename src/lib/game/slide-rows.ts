@@ -107,7 +107,7 @@ export function seasonChanges(view: LeagueState, me: string): { episodes: number
     const seats = moved ? [...moved].filter(([, v]) => v).sort((a, b) => b[1] - a[1]) : [];
     if (!moved) continue;
     const who = [...new Set(S.BountyLogic.votesAt(view, ep).map(([, t]) => t))].map((id) => calledOf(castOf(view, id))).filter(Boolean);
-    out.push({ episode: ep.number, line: !seats.length ? `Bounty on ${andList(who)}: nobody gained` : `Bounty on ${andList(who)}: ${seats.map(([pid, v]) => `${nameOf(view, pid, me)} ${v > 0 ? "+" : "\−"}${Math.abs(r1(v))}`).join(", ")}` });
+    out.push({ episode: ep.number, line: !seats.length ? `Bounty on ${andList(who)}: nobody gained` : `Bounty on ${andList(who)}: ${(seats.length > 4 ? [...seats.filter(([pid]) => pid === me), ...seats.filter(([pid]) => pid !== me)].slice(0, 3) : seats).map(([pid, v]) => `${nameOf(view, pid, me)} ${v > 0 ? "+" : "\−"}${Math.abs(r1(v))}`).join(", ")}${seats.length > 4 ? ` and ${seats.length - 3} more` : ""}` });
   }
   // The same thing on several nights is one line ("Ep 5, 6 and 12").
   const by = new Map<string, number[]>();

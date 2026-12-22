@@ -759,6 +759,12 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 68, 2026-12-22: lane 7, part 18, one truth for a game's end, and twelve people in a game** (BACKLOG 622; decisions.md "Lane 7, part 18"; shape l7-p18-twelve-shape.md; the check
+  28/40, PFD 72, cold read). Who can still move a finished game is one rule (src/lib/game/still-to-watch.ts) read by the page, its card, the reveal, Home, the Games row and the bell; people are
+  named, counted and listed by one rule (src/lib/game/people-named.ts). `game-types-world.js up … --people=12` seats twelve in every witness game (more-people.js). CARDS_FORMAT 30. **Next:** the main
+  session's order in BACKLOG 622's part 18 (three moves and ties, then alone, then light mode with 320 px and 200% text, then twelve on Tonight, the chat and the drafts, then the sports auction,
+  whose intent and PFD are written: l7-p18-sheet-*.md). The other lanes share Postgres's 100 connections: `.ui-atlas/scratch/srv.sh` has a world reset that tries again.
+
   **Session 67, 2026-12-22: lane 7, part 17, who's just above by their place, a captain, double points, bingo and a game's trivia** (BACKLOG 622; decisions.md "Lane 7, part 17";
   Intent l7-p17-marks-intent.md (intent:wireframe), PFD l7-p17-marks-pfd.md (solve), Impeccable shape l7-p17-marks-shape.md; the check l7-p17-critique.md 28/40, l7-p17-pfd-eval.md 71,
   l7-p17-cold-read.md, and one batch; story https://claude.ai/artifact/NqRLjNWezzeDNRqsjMgtC9; the grid version 26). 94 open cells to 50, all sport. New: src/lib/game/next-up.ts (who's just above, one rule for every

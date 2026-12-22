@@ -99,7 +99,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 28: a couch team's place is among the teams, a market's night in its money (lane 7 part 16).
 // 29: who's just above by their place ("3 points behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode
 // that counts more (`counts`), and the watch along's moments at what they paid (lane 7 part 17).
-export const CARDS_FORMAT = 29;
+// 30: a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
+export const CARDS_FORMAT = 30;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

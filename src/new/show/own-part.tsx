@@ -22,6 +22,7 @@ import type { Door } from "./game-sheets";
 import { Goals, GroupTag, StageTrack } from "./night-parts";
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
+import { teamNamed } from "@/lib/game/people-named";
 
 type Drill = { open: (d: Door) => void };
 interface Own {
@@ -189,7 +190,7 @@ export function TeamCards({ show, wg, gl, drill, before = false }: Own & { drill
           <div key={t.id} data-team-row={yours ? "you" : t.id} className={`rounded-[4px] bg-card ${yours ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""}`}>
             <p className="flex items-center gap-2.5 px-3.5 pb-2 pt-3">
               {!before && <b className={`type-num text-num ${yours ? "" : "text-muted-foreground"}`}>{t.place}</b>}
-              <b className="type-head min-w-0 flex-1">{andList([...people].sort((a, b) => Number(b.you) - Number(a.you)).map(first))}</b>
+              <b className="type-head min-w-0 flex-1">{teamNamed([...people].sort((a, b) => Number(b.you) - Number(a.you)).map(first))}</b>
               {!before && (
                 <span className="flex-none text-right">
                   <b className="type-num block text-num-lead">{num(t.points)}</b>

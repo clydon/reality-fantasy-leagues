@@ -20,11 +20,13 @@ import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
+import { accountsOn, stillToWatch } from "./still-to-watch";
 import { tableOf } from "@/lib/game/game-view";
 import { bellNight, benchHadIt, eveWords } from "@/lib/game/bell-night";
 import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
+import { someNamed } from "@/lib/game/people-named";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -454,16 +456,12 @@ function onEve(finale: Row, night: Row | null, game: string): Row {
   return { ...finale, weight: night?.weight ?? 2, ...(night?.same ? { same: night.same, alt: night.alt } : {}), rest: w.rest, message: { ...finale.message, title: w.title, body: w.body } };
 }
 
-/** Whether a game's end can still move after one person has seen it: a game at your own pace, a late joiner catching up, or Bingo (a card
- *  is ticked as you watch, and a square needs two of you to say it happened), while anyone with a seat hasn't reached its last episode.
- *  Told then, the first to finish would keep a winner that changed (lane 7 part 12: "By 9 lines", then 8 once Riley had watched). */
+/** Whether a game's end can still move after one person has seen it (still-to-watch.ts, the rule its page and Home wait by), while anyone
+ *  with a seat has episodes of it to watch. Told then, the first to finish would keep a winner that changed (lane 7 part 12: "By 9 lines",
+ *  then 8 once Riley had watched). */
 async function stillToPlay(state: LeagueState, leagueId: string, end: number): Promise<boolean> {
-  if (!playedAsYouWatch(state)) return false;
-  const { rows } = await pool.query<{ user_id: string; player_id: string }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND player_id IS NOT NULL", [leagueId]);
-  const playing = new Set((state.players ?? []).filter((p) => !p.automated && !p.disabled && !p.ghost && p.active !== false).map((p) => p.id));
   const { seasonId } = await leagueSeason(leagueId);
-  for (const r of rows) if (playing.has(r.player_id) && (await markOf(r.user_id, seasonId, leagueId)) < end) return true;
-  return false;
+  return (await stillToWatch({ full: state, view: StateLogic.spanView(state), through: end, seasonId, accounts: () => accountsOn(leagueId) })).length > 0;
 }
 const playedAsYouWatch = (state: LeagueState) => StateLogic.GhostLogic.ownPace(state) || StateLogic.GhostLogic.anyCatchingUp(state) || StateLogic.piecesOf(state).hasBingo;
 
@@ -549,7 +547,7 @@ async function gameEndRow(userId: string, leagueId: string, seen: number, was: n
     const winners = table.filter((x) => x.place === 1);
     const youWon = !!me && me.place === 1;
     const others = winners.filter((x) => !x.you).map((x) => x.name.split(" ")[0]);
-    const who = youWon ? (others.length ? `you and ${others.join(" and ")} tied` : "you won") : others.length > 1 ? `${others.join(" and ")} tied` : `${others[0] ?? "Someone"} won`;
+    const who = youWon ? (others.length ? `${someNamed(["you", ...others])} tied` : "you won") : others.length > 1 ? `${someNamed(others)} tied` : `${others[0] ?? "Someone"} won`;
     const stage = own(r.name);
     const head = who.endsWith("tied") ? `${who} in the ${stage}` : `${who} the ${stage}`;
     const tail = next ? `${next.name} starts Ep ${next.from}` : "The game goes on";
@@ -656,10 +654,9 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
     const night = c?.nights?.find((x) => x.episode === seen);
     if (!c || !night || !night.answers.length) return null;
     const first = (id: string) => (id === r.player_id ? "you" : ((view.players ?? []).find((p) => p.id === id)?.name ?? "someone").split(" ")[0]);
-    const right = night.answers.filter((a) => a.right).map((a) => first(a.seat));
-    const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
+    const right = night.answers.filter((a) => a.right).map((a) => first(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
     const left = `${c.lives} ${c.lives === 1 ? "life" : "lives"} left`;
-    const [head, body] = night.saved ? ["the couch kept its lives", `${left} · saved by ${and(right)}`] : ["the couch lost a life", left];
+    const [head, body] = night.saved ? ["the couch kept its lives", `${left} · saved by ${someNamed(right, night.answers.length)}`] : ["the couch lost a life", left];
     const ls = await leagueSeason(leagueId);
     return { type: "episodeResults", weight: night.saved ? 2 : 4, head, message: { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
   }

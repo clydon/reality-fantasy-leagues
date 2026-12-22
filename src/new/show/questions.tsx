@@ -16,6 +16,7 @@ import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE } from "./answer-controls";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
+import { someNamed } from "@/lib/game/people-named";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
 // finale predictions, opened from anywhere signed in with openSheet. One sheet, as Call it's (calls.tsx):
@@ -372,7 +373,7 @@ export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string,
   const right = q.people.filter((p) => p.right);
   const who = (p: { you: boolean; name: string }) => (p.you ? "You" : first(p.name));
   const tieAll = (q.settle as { tie?: string } | null)?.tie === "all" && v.right.length > 1;
-  if (tieAll) return right.length ? `A tie · all tied score · ${right.map(who).join(" and ")} +${right[0].earned}` : "A tie · all tied score";
+  if (tieAll) return right.length ? `A tie · all tied score · ${someNamed(right.map(who))} +${right[0].earned}` : "A tie · all tied score";
   if (q.share === "only") {
     const alone = right.filter((p) => p.earned > 0);
     if (alone.length === 1) return `${fact} · only one right scores · ${alone[0].you ? "you alone" : `${first(alone[0].name)} alone`} · +${alone[0].earned}`;
@@ -381,7 +382,7 @@ export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string,
   }
   if (!right.length) return `${fact} · nobody called it`;
   const callers = right.map(who);
-  const list = callers.length > 1 ? `${callers.slice(0, -1).join(", ")} and ${callers[callers.length - 1]}` : callers[0];
+  const list = someNamed(callers.sort((a, b) => Number(b === "You") - Number(a === "You")), q.people.length, "Everyone");
   const paid = right[0].earned;
   return `${list} called it: ${fact}${paid ? ` · +${paid}` : ""}`;
 }
@@ -1031,7 +1032,7 @@ export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: Ga
   const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
   const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
   return (
-    <div data-calls-board className="grid gap-5">
+    <div data-calls-board className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {qs.map((q) => {
         const k = callKindOf(q);
         if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} />;
@@ -1064,7 +1065,7 @@ export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: Ga
                     ) : (
                       <small className="type-small w-[60px] flex-none text-muted-foreground">No call</small>
                     )}
-                    <span className="type-row min-w-0 flex-1">{g.who.join(", ")}</span>
+                    <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${g.who.length > 3 ? "text-detail font-semibold" : "type-row"}`}>{g.who.join(", ")}</span>
                     {g.paid != null && <b className={`type-num flex-none text-num-row ${g.paid > 0 ? "" : "text-muted-foreground"}`}>{g.paid > 0 ? `+${g.paid}` : "0"}</b>}
                   </li>
                 ))}

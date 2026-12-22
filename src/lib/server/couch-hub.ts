@@ -17,6 +17,7 @@ import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
 import { andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
+import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
@@ -162,15 +163,6 @@ export function glanceOfStanding(g: GameStanding, userId: string, archived: bool
   return standingWords(g, userId, archived, seasonLast).glance;
 }
 
-/** Whom an end waits on (GameStanding.waiting; "" for someone who doesn't share where they are, counted and never named): "Sam still has
- *  to watch", "Riley and 2 more still have to watch", "still waiting on 1 more". */
-function waitingWords(waits: string[]): string {
-  const named = waits.filter(Boolean).map((n) => n.split(" ")[0]);
-  if (!named.length) return `still waiting on ${waits.length} more`;
-  const who = named.length === waits.length ? andList(named) : `${named[0]} and ${waits.length - 1} more`;
-  return `${who} still ${waits.length > 1 ? "have" : "has"} to watch`;
-}
-
 /** The same reading in full, for the bell too (push-events.ts; lane 7 part 12), so a game's end and its finale's eve are never said two
  *  ways: `glance` (the row's), `lead` (the lead's whole line, "2nd · 2 points behind Jordan"), whether your seat is out of it, and
  *  what the end notice says (modules.ts endNotice; null while it plays). */
@@ -245,7 +237,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // Someone still has episodes to watch that can move it: who leads, and whom it waits on; nobody has won.
   const waits = life === "end" && g.waiting?.length ? g.waiting : null;
   const leaders = top.map((r) => (r === me ? "You" : r.name.split(" ")[0])).sort((a, b) => Number(b === "You") - Number(a === "You"));
-  const waitLine = waits ? `${andList(leaders)} ${leaders.length > 1 || leaders[0] === "You" ? "lead" : "leads"} · ${waitingWords(waits)}` : null;
+  const waitLine = waits ? `${andList(leaders)} ${leaders.length > 1 || leaders[0] === "You" ? "lead" : "leads"} · ${waitsOnWords(waits)}` : null;
   const glance: GameGlance = {
     life,
     chip,
@@ -450,13 +442,13 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   };
 }
 
-/** The games over for you that aren't over for everyone: a game at your own pace or Bingo (a card is ticked as you watch), while anyone
- *  with a seat in it hasn't reached its last episode (GameStanding.waiting, their names in the table's order). The bell waits the same way
- *  (push-events.ts stillToPlay). One small query, and a person's own mark read only where their follow is short of the end, side by side.
- *  Someone who doesn't share where they are is counted unnamed (waitingWords), as the chat's reveal line leaves them out. An archived game
- *  waits on nobody. */
+/** The games over for you that aren't over for everyone: those of `open` (still-to-watch.ts: a game at your own pace, a late joiner, Bingo)
+ *  who haven't watched as far as they could still play (GameStanding.waiting, their names in the table's order). The game's page, the
+ *  reveal and the bell wait by the same rule. One small query, and a person's own mark read only where their follow is short of the end,
+ *  side by side. Someone who doesn't share where they are is counted unnamed (waitsOnWords), as the chat's reveal line leaves them out. An
+ *  archived game waits on nobody. */
 export async function stillWatching(standings: GameStanding[], archived: ReadonlySet<string>): Promise<GameStanding[]> {
-  const open = standings.filter((g) => g.ended && !archived.has(g.leagueId) && (g.ownPace || g.lead?.unit === "lines"));
+  const open = standings.filter((g) => g.ended && !archived.has(g.leagueId) && g.open);
   if (!open.length) return standings;
   const { rows } = await pool.query<{ league_id: string; user_id: string; player_id: string; seen: number | null; shares: boolean }>(
     `SELECT m.league_id, m.user_id, m.player_id, f.seen_through AS seen, ${switchOn("where", "m.user_id")} AS shares
@@ -468,8 +460,8 @@ export async function stillWatching(standings: GameStanding[], archived: Readonl
   const waiting = new Map<string, string[]>();
   await Promise.all(
     open.map(async (g) => {
-      const short = rows.filter((r) => r.league_id === g.leagueId && (r.seen ?? 0) < g.through && g.rows.some((x) => x.seat === r.player_id));
-      const behind = (await Promise.all(short.map(async (r) => ((await seenThrough(r.user_id, g.seasonId)) < g.through ? r : null)))).filter((r) => !!r);
+      const short = rows.filter((r) => ((s) => s && (s.at ?? r.seen ?? 0) < s.to)(r.league_id === g.leagueId ? g.open![r.player_id] : undefined) && g.rows.some((x) => x.seat === r.player_id));
+      const behind = (await Promise.all(short.map(async (r) => ((s) => (s.at !== undefined ? r : seenThrough(r.user_id, g.seasonId).then((m) => (m < s.to ? r : null))))(g.open![r.player_id])))).filter((r) => !!r);
       const on = (seat: string | undefined) => behind.filter((r) => r.player_id === seat);
       const names = [...new Map(g.rows.filter((x) => on(x.seat).length).map((x) => [x.seat, on(x.seat).every((r) => r.shares) ? x.name : ""])).values()];
       if (names.length) waiting.set(g.leagueId, names);

@@ -54,6 +54,8 @@ import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
 import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
+import { someNamed, teamNamed } from "@/lib/game/people-named";
+import { FitLine } from "../ui/fit-line";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -470,7 +472,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       // In one order in every game (PFD): the place and the number, then who shares it, so the plate keeps to one line; "with 2 others"
       // once the names would wrap it (piece 6's check: "with Riley and / Sam" at 390).
       const names = tiedWith[1].split(/, | and /);
-      rest = short && names.length > 1 ? `with ${plural(names.length, "other")}` : `with ${tiedWith[1].replace(/, ([^,]+)$/, " and $1")}`;
+      rest = short && names.length > 1 ? `with ${plural(names.length, "other")}` : `with ${someNamed(names)}`;
       tiedMany = names.length > 1;
     }
   } else {
@@ -480,7 +482,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const T = wg.teams?.set ? [...wg.teams.teams].sort((a, b) => a.place - b.place) : [];
     if (T.length > 1) {
       const by = Math.round((T[0].points - T[1].points) * 10) / 10;
-      bold = `${andWords(T[0].members.map((id) => gl.field.find((x) => x.playerId === id)?.first ?? "someone"))} lead`;
+      const lead = teamNamed(T[0].members.map((id) => gl.field.find((x) => x.playerId === id)?.first ?? "someone"));
+      bold = `${lead} ${/ team$/.test(lead) ? "leads" : "lead"}`;
       rest = by > 0 ? `by ${plural(by, "point")}` : "level with the next team";
     }
   }
@@ -800,7 +803,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       // Round e3b: your last episode played, the end waiting on others at their own pace: never "your first move opens".
       <Panel data="season-done">
         <b className="type-head block">Your season&apos;s done</b>
-        <small className="text-detail text-muted-foreground">{[bankV ? `Bank ${whole(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
+        <small className="text-detail text-muted-foreground">{[bankV ? `Bank ${whole(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase())}</small>
       </Panel>
     ) : !wg.over && firstOf(wg, show) ? (
       // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
@@ -1721,7 +1724,10 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               ) : (
                 <>
                   <span className="min-w-0">
-                    <b className="block truncate text-row">{you ? "You" : r.person.first}</b>
+                    {/* A long name a step smaller, never cut ("Christo…": l7-p18-twelve-shape.md T9). */}
+                    <b className="block">
+                      <FitLine sizes={[15, 13.5, 12, 11, 10]}>{you ? "You" : r.person.first}</FitLine>
+                    </b>
                   </span>
                   {plays}
                 </>
@@ -1812,6 +1818,34 @@ function benchWords(bench: { id: string; pts: number }[], name: (id: string) => 
   return scored.slice(0, 3).map((b) => `${name(b.id)} ${signed(b.pts)}`).join(", ") + (scored.length > 3 ? ` +${scored.length - 3} more` : "");
 }
 
+/** Everyone who chose the same, past three of them (l7-p18-twelve-shape.md T4): each face with its name beside it, you first, wrapping. */
+function ChoseIt({ people, className = "" }: { people: { key: string; id: string; name: string; first: string; you: boolean; bot?: boolean; /** A word after the name ("also": their second pick). */ tail?: string | null; onOpen?: () => void }[]; className?: string }) {
+  return (
+    <span data-chose={people.length} className={`mt-1 flex flex-wrap gap-x-3 ${className}`}>
+      {[...people]
+        .sort((a, b) => Number(b.you) - Number(a.you))
+        .map((p) => {
+          const body = (
+            <>
+              <PersonTile id={p.id} name={p.name} size={20} bot={p.bot} />
+              <span className={`text-detail ${p.you ? "font-bold" : "font-semibold text-muted-foreground"}`}>{p.you ? "You" : p.first}</span>
+              {p.tail && <small className="text-detail text-muted-foreground">{p.tail}</small>}
+            </>
+          );
+          return p.onOpen ? (
+            <button key={p.key} type="button" data-picker={p.first} aria-label={`You and ${p.first}`} onClick={p.onOpen} className="nd-press flex h-9 items-center gap-1.5">
+              {body}
+            </button>
+          ) : (
+            <span key={p.key} data-picker={p.you ? "you" : p.first} className="flex h-9 items-center gap-1.5">
+              {body}
+            </span>
+          );
+        })}
+    </span>
+  );
+}
+
 /** A pool's night: who picked whom, grouped by castaway, stayed or went home; who hasn't played it; the next episode's count. */
 function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const { groups, none } = pickedOf(gl, ep);
@@ -1819,8 +1853,10 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const out = groups.filter((x) => x.ok === false);
   // "Your, Jordan's and Alex's streaks ended: Carter, Maggie and Danny went home" (one list of whose, one of who).
   const and = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-  const whose = out.flatMap((x) => x.people.map((q) => (q.you ? "Your" : `${q.first}'s`)));
-  const streaks = out.length ? `${and(whose.map((w, i) => (i && w === "Your" ? "your" : w)))} streak${whose.length > 1 ? "s" : ""} ended: ${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home` : "Everyone who picked stayed in";
+  const whose = out.flatMap((x) => x.people.map((q) => (q.you ? "Your" : `${q.first}'s`))).sort((a, b) => Number(b === "Your") - Number(a === "Your"));
+  // Past three they're counted (l7-p18-twelve-shape.md T3): "Your streak and 6 more ended".
+  const many = whose.length > 3 ? (whose[0] === "Your" ? `Your streak and ${whose.length - 1} more` : `${whose.length} streaks`) : null;
+  const streaks = out.length ? `${many ?? `${and(whose.map((w, i) => (i && w === "Your" ? "your" : w)))} streak${whose.length > 1 ? "s" : ""}`} ended: ${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home` : "Everyone who picked stayed in";
   // A pool on lives says the night with what it cost (A12): "Carter went home · Riley lost a life · Jordan's lives ran out, bought back
   // in for 2 points"; a mulligan that saved someone says so.
   const costs = wg.table.flatMap((r) => {
@@ -1832,9 +1868,21 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
     if (k.forgiven) return [`${r.you ? "Your" : `${who}'s`} mulligan saved ${r.you ? "you" : "them"}`];
     return [];
   });
+  // Yours first, then how many it happened to (T3).
+  const told = (() => {
+    if (costs.length <= 3) return costs;
+    const k = (r: (typeof wg.table)[number]) => r.picks.find((x) => x.episode === ep);
+    const count = (hit: (x: NonNullable<ReturnType<typeof k>>) => boolean) => wg.table.filter((r) => !r.you && !!k(r) && hit(k(r)!)).length;
+    const n = (c: number, one: string, more: string) => (c ? `${c} ${c === 1 ? one : more}` : null);
+    const bought = count((x) => typeof x.boughtBack === "number");
+    const out0 = count((x) => typeof x.boughtBack !== "number" && !!x.lifeLost && x.lives === 0);
+    const lost = count((x) => typeof x.boughtBack !== "number" && !!x.lifeLost && x.lives !== 0);
+    const saved = count((x) => typeof x.boughtBack !== "number" && !x.lifeLost && !!x.forgiven);
+    return [...costs.filter((c) => /^You/.test(c)), n(lost, "other lost a life", "others lost a life"), n(bought, "bought back in", "bought back in"), n(out0, "ran out of lives", "ran out of lives"), n(saved, "saved by a mulligan", "saved by mulligans")].filter((x): x is string => !!x);
+  })();
   const lives = !!poolOf(wg, show)?.livesOf;
   // A night nobody picked says so (lane 7 part 8: "Everyone who picked stayed in" over "No pick for it: you, Sam, Riley, Jordan").
-  const story = !groups.length ? `Nobody picked for ${epName(show.words, ep, "short")}` : lives && out.length ? [`${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home`, ...costs].join(" · ") : lives && !out.length ? "Everyone who picked stayed in" : streaks;
+  const story = !groups.length ? `Nobody picked for ${epName(show.words, ep, "short")}` : lives && out.length ? [`${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home`, ...told].join(" · ") : lives && !out.length ? "Everyone who picked stayed in" : streaks;
   const next = wg.plays.next?.set ? Object.values(wg.plays.next.set).filter(Boolean).length : 0;
   return (
     <>
@@ -1850,7 +1898,11 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
               <b className="block text-row">{firstName(c?.name)}</b>
               <small className={`text-detail font-bold ${x.ok ? "text-good" : x.ok === false ? "text-live" : "text-muted-foreground"}`}>{x.ok ? "Stayed" : x.ok === false ? "Went home" : "Not decided yet"}</small>
             </span>
-            {/* Each picker's face with their first name under it, yours "You" (PFD 1, 9: whose faces?). */}
+            {/* Past three, their own line under the castaway, each face with its name beside it (T4: seven of them lay over "Eric"). */}
+            {x.people.length > 3 ? (
+              <ChoseIt className="col-span-3 pl-[54px]" people={x.people.map((q) => ({ key: q.playerId, id: q.userId ?? q.playerId, name: q.name, first: q.first, you: q.you, bot: isBotSeatId(wg, q.playerId), tail: x.also.includes(q.playerId) && x.also.length < x.people.length ? "also" : null, onOpen: q.you ? undefined : () => drill.open({ kind: "you-them", playerId: q.playerId }) }))} />
+            ) : (
+            /* Each picker's face with their first name under it, yours "You" (PFD 1, 9: whose faces?). */
             <span className="flex flex-wrap justify-end gap-x-1.5 gap-y-1">
               {/* A second pick (A12) under its castaway: the face with "also" after the name. */}
               {x.people.map((q) =>
@@ -1867,6 +1919,7 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 )
               )}
             </span>
+            )}
           </div>
         );
       })}
@@ -1985,7 +2038,9 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <PersonTile id={pp.userId ?? pp.playerId} name={pp.name} size={20} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />
-                        <small className="truncate text-detail font-semibold">{pp.you ? "You" : firstName(pp.name)}</small>
+                        <b className="min-w-0 flex-1 font-semibold">
+                          <FitLine sizes={[13, 12, 11, 10, 9]}>{pp.you ? "You" : firstName(pp.name)}</FitLine>
+                        </b>
                       </span>
                       <span aria-label={at >= 0 ? `ranked ${at + 1} of ${n}` : "not ranked"} className="relative h-4">
                         <i aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
@@ -2013,8 +2068,8 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
         const home = /goes home|voted out|leaves/i.test(x.ask);
         const said = new Set(x.people.map((pp) => pp.playerId));
         const none = gl.field.filter((f) => !said.has(f.playerId) && !silent.includes(f));
-        const callers = right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ");
-        const went = answerIds.map((id) => firstName(nameOf(id))).join(" and ");
+        const callers = someNamed([...right].sort((a, b) => Number(b.you) - Number(a.you)).map((pp) => (pp.you ? "You" : firstName(pp.name))), x.people.length, "Everyone");
+        const went = andWords(answerIds.map((id) => firstName(nameOf(id))));
         // Still to settle (as far as you've seen) or off: nobody has been right or wrong yet, so it says what it waits for.
         // Lane 5, C8: one line a verdict (an only-right question's one, a tie said once); a plain call keeps "called it".
         const story =
@@ -2099,12 +2154,16 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                     );
                   })}
                 </span>
-                <b className="type-label mt-2.5 block text-muted-foreground">You guessed</b>
+                <b className="type-label mt-2.5 block text-muted-foreground">Everyone&apos;s guesses</b>
               </div>
             )}
             {list.map((grp) => {
               const face = faces.get(grp.key);
-              const people = (
+              // Past three, their own line under the answer, named (T4).
+              const crowd = grp.people.length > 3;
+              const people = crowd ? (
+                <ChoseIt className={trio && Array.isArray(grp.said) ? "col-span-2" : face ? "col-span-3 pl-[54px]" : "col-span-2"} people={grp.people.map((pp) => ({ key: pp.playerId, id: pp.userId ?? pp.playerId, name: pp.name, first: firstName(pp.name), you: pp.you, bot: isBotSeatId(wg, pp.playerId) }))} />
+              ) : (
                 <span className="flex flex-wrap justify-end gap-1">
                   {grp.people.length ? (
                     grp.people.map((pp) => <PersonTile key={pp.playerId} id={pp.userId ?? pp.playerId} name={pp.name} size={28} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />)
@@ -2449,7 +2508,6 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const seat = (id: string) => wg.table.find((r) => r.playerId === id);
   const who = (id: string) => (seat(id)?.you ? "you" : firstName(seat(id)?.name ?? "someone"));
   const answerOf = (a: unknown) => (typeof a === "string" ? (wg.cast.find((x) => x.id === a)?.name ?? null) : null);
-  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
   const nights = [...(c.nights ?? [])].reverse();
   // One question every night is said once, above (own-part.tsx TogetherPart), never cut on every row.
   const one = new Set(nights.map((n) => n.question).filter(Boolean)).size === 1;
@@ -2460,8 +2518,8 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     {nights.length > 0 && <section data-results="couch" className="rounded-[4px] bg-card px-3.5 py-1">
       <ol className="[&>li:first-child]:border-t-0">
         {nights.map((n) => {
-          const right = n.answers.filter((a) => a.right).map((a) => who(a.seat));
-          const word = !n.answers.length ? "Nobody went home" : n.saved ? `Saved by ${and(right)}` : "Lost a life";
+          const right = n.answers.filter((a) => a.right).map((a) => who(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
+          const word = !n.answers.length ? "Nobody went home" : n.saved ? `Saved by ${someNamed(right, n.answers.length)}` : "Lost a life";
           return (
             <li key={n.episode} data-couch-night={n.episode} className="border-t border-border py-2.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -2510,10 +2568,11 @@ function teamWords(wg: GameView, gl: GlanceM, me: string): { bold: string; rest:
   const mine = T?.set ? T.teams.find((t) => t.members.includes(me)) : null;
   if (!T || !mine || T.teams.length < 2) return null;
   const first = (id: string) => (id === me ? "you" : (gl.field.find((x) => x.playerId === id)?.first ?? "someone"));
-  const names = (t: { members: string[] }) => andWords(t.members.map(first));
+  const names = (t: { members: string[] }) => teamNamed(t.members.map(first));
   const mates = mine.members.filter((id) => id !== me);
   const tied = T.teams.some((t) => t !== mine && t.place === mine.place);
-  const bold = `${tied ? "Tied " : ""}${ord(mine.place)}${mates.length ? ` with ${andWords(mates.map(first))}` : ""}`;
+  // Four of you or more is "Your team" (l7-p18-twelve-shape.md: six names took the plate to three lines).
+  const bold = mates.length > 2 ? `Your team is ${tied ? "tied " : ""}${ord(mine.place)}` : `${tied ? "Tied " : ""}${ord(mine.place)}${mates.length ? ` with ${andWords(mates.map(first))}` : ""}`;
   const ahead = T.teams.filter((t) => t.place < mine.place).sort((a, b) => b.place - a.place)[0];
   const behind = T.teams.filter((t) => t.place > mine.place).sort((a, b) => a.place - b.place)[0];
   const gap = (n: number) => plural(Math.round(Math.abs(n) * 10) / 10, "point");
@@ -2728,7 +2787,9 @@ function PoolRuns({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: G
               <div key={q.playerId} data-run-row={q.you ? "you" : q.first} className="contents">
                 <span className={`mr-1 flex min-w-0 max-w-[92px] items-center gap-1.5 ${q.you ? "font-bold" : ""}`}>
                   <PersonTile id={q.userId ?? q.playerId} name={q.name} size={20} you={q.you} bot={q.bot} />
-                  <span className="truncate text-detail">{q.you ? "You" : q.first}</span>
+                  <span className="min-w-0 flex-1">
+                    <FitLine sizes={[13, 12, 11, 10]}>{q.you ? "You" : q.first}</FitLine>
+                  </span>
                 </span>
                 {eps.map((n) => {
                   const k = picks.get(n);

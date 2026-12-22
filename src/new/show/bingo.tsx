@@ -13,6 +13,7 @@ import { toast } from "../ui/toast";
 import type { ShowData } from "../screens/show-space";
 import { IconBox } from "./parts";
 import { SwitchRow } from "../settings/controls";
+import { FitLine } from "../ui/fit-line";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; the mock's index.html bingoSheet, show.js's bingo job and during-the-episode row,
 // episode.js "sam got a line first"), opened from anywhere signed in with openBingo: your card for an episode, three by three, the
@@ -533,11 +534,13 @@ function PersonCard({ target, userId, name, you, onOpen }: { target: BingoTarget
   const b = q.data;
   const lines = b?.lines.standing ?? 0;
   return (
-    <button type="button" data-bingo-person={name} onClick={onOpen} className="nd-press grid justify-items-center gap-1 text-center">
+    <button type="button" data-bingo-person={name} onClick={onOpen} className="nd-press flex min-w-0 flex-col items-center gap-1 text-center">
       {b && b.squares.length ? <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={22} gap={4} /> : <span aria-hidden className="block size-[74px] rounded-[2px] bg-secondary/60" />}
-      <span className="flex max-w-full items-center gap-1">
+      <span className="flex w-full min-w-0 items-center justify-center gap-1">
         <Avatar id={userId} name={name} size={20} />
-        <small className="truncate text-detail font-semibold">{you ? "You" : name}</small>
+        <b className="min-w-0 font-semibold">
+          <FitLine sizes={[13, 12, 11, 10, 9]}>{you ? "You" : name}</FitLine>
+        </b>
       </span>
       <small className="type-small text-muted-foreground">{b && !b.squares.length ? "No card" : lines ? lineWord(lines) : "No line"}</small>
     </button>

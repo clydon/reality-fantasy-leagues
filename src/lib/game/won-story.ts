@@ -2,6 +2,7 @@ import type { Race } from "@/lib/sports/race";
 import type { GameView, TableRow } from "./game-view";
 import { leadOf } from "./modules";
 import { playoffRun, roundName, runTail } from "./playoff-runs";
+import { teamNamed } from "./people-named";
 
 // How a game was won, as one picture and one line, for the reveal's end slides (lane 8 part 2): the season's race for points, lives lost
 // for a pool, the bracket for a head to head's playoffs, the bank's curve for bets, right calls a night for a game of questions. The line
@@ -353,7 +354,7 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
     const line = new Map(teams.map((t) => [t.id, run.episodes.map((_, i) => t.members.reduce((s, m) => s + (run.totals[m]?.[i] ?? 0), 0) / (mean ? Math.max(1, t.members.length) : 1))]));
     if (!teams.every((t) => near(line.get(t.id)!.at(-1)!, t.points))) return plain();
     const totals = Object.fromEntries(rows.map((r) => [r.playerId, line.get(teams.find((t) => t.members.includes(r.playerId))?.id ?? "") ?? run.totals[r.playerId]]));
-    const sides = teams.map((t) => ({ id: t.id, name: t.members.includes(g.playerId) ? "Your team" : and(t.members.map((m) => first(g.table.find((r) => r.playerId === m)?.name ?? ""))) }));
+    const sides = teams.map((t) => ({ id: t.id, name: t.members.includes(g.playerId) ? "Your team" : teamNamed(t.members.map((m) => first(g.table.find((r) => r.playerId === m)?.name ?? ""))) }));
     return {
       picture: race(totals, run.episodes, `Each team's ${mean ? "average" : "points"} after each ${w.each}`, "Points"),
       turn: ((t) => t && { ...t, who: rows.filter((r) => teams.some((x) => t.who.includes(x.id) && x.members.includes(r.playerId))).map((r) => seat(r).id) })(leadTurn(sides, Object.fromEntries(line), run.episodes, teams.filter((t) => t.place === 1).map((t) => t.id), w)),

@@ -187,12 +187,33 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0; the cells outside the list, 94 to 50 after part 17). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 18 done (session 68): one truth for a game's end, and twelve people in a game** (decisions.md "Lane 7, part 18"; no cell of the grid moves). The order after it is the
+  main session's (2026-12-22, 10:16 AM), each its own part or half of one:
+  1. **Three that are how a game works:** the top scorer's twist as a due move (action-items.js has none: the strip, Home, the Games row, the bell, the reminder; who chooses is twists.ts's
+     chooserAt over the final results, the choice in twist_choices, so the item needs the server's read, as an auction's sheet did); a draft that opens by its set time tells its people
+     (push-events.ts notifyDraftOpen is called only by whoever presses Start: draft.ts; draftTimeCame has no moment of its own, so the hourly job or the first read has to say it once: its key
+     `dopen:<league>`); two level on points share the place, or say in three words what split them, on every view. [M each]
+  2. **Alone:** one person, no computer players, every way to win. Shaped once, as twelve was. [L]
+  3. **Light mode on the cards and the game page, then 320 px and 200% text on the same.** Fix what breaks, don't redraw. [M]
+  4. **Twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms.** The auction's and the blind draft's row of who's in is twelve faces with names in 358 px. [M]
+  5. **The sports auction,** a part of its own. Its engine: SlotLogic.draftKeeps already picks for a legal team; AuctionLogic.outcome's fill, bot-logic.js auctionBids and a winning
+     bid that would leave a position empty should use it, best first by `castValues` (stamped on every write: db.ts), a show's fill untouched. Its sheet: l7-p18-sheet-intent.md and
+     l7-p18-sheet-pfd.md (Players and Your team, the need in the position's filter, a first price from the season's points at the game's table, ten beats at the opening); Impeccable
+     shape is next. [L]
+  Left from this part:
+  - "Every pick" cuts "SHARONDA" on a night of two picks (game-page-parts.tsx tile labels), at any size. [XS]
+  - Bingo's Cards says "No line" over a full grey line (two of you have to say it happened), and doesn't say who's missing because they're behind. [S]
+  - The season grid of couch teams goes team by team with no heading between them. [XS]
+  - The other games on Matchup say each record in words over three lines ("2 wins, 2 losses, 2 ties"). [XS]
+  - A pool's end card shows lives (1, 1, 1, 1) where points split them; the line says so, the faces don't. [XS]
+  - "Compare tonight with" on the door offers the seats beside you only; with twelve there's no way to the leader. [S]
+  - Bingo's and Weekly Calls' ends wait by watching; Weekly Calls is settled by what the couch says too, and isn't waited for. Not decided. [XS]
 - **Part 17 done (session 67): who's just above by their place, a captain, double points, bingo and trivia** (decisions.md "Lane 7, part 17"; 94 open cells to 50, all
   sport: categories 22, a bracket 13, a slate 9, squares 6, lane 6's). Left from it:
   - **The sports auction (part 18).** Its engine first: AuctionLogic.outcome's fill draws the places nobody bid for at random, so a team of 15 can end with no quarterback; it should fill the
     lineup's slots first, best first. Then the sheet. The room already draws DraftList (search, positions, best first by the season's numbers); Sleeper projects a week, not a season, so a
     price to start from has no source yet: say nothing, or work it from last season's points at the game's table. [M engine + L screens]
-  - **A bingo game's end says two things:** Home and the Games row wait for the last of you ("You lead · Sam still has to watch"), the game page, the Games tab's card and the reveal say "You
+  - (Done, part 18.) **A bingo game's end says two things:** Home and the Games row wait for the last of you ("You lead · Sam still has to watch"), the game page, the Games tab's card and the reveal say "You
     won". GameView.waitingOn does this for a game at its own pace; bingo needs it from the couch's marks, as couch-hub.ts stillWatching reads them. [S to M · every end view]
   - A captain nobody picks stays nobody: a default (the best starter) would be a scoring change, the user's word first.
   - The top scorer's twist on the next episode isn't said on Home or the Games row (it's sealed till the lock; the page says who chooses). [XS]

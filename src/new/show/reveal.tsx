@@ -36,6 +36,7 @@ import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Pod
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
+import { rowsShown, someNamed } from "@/lib/game/people-named";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -1401,7 +1402,7 @@ function standingNote(r: SeasonReveal): string | null {
   if (i < 0) return null;
   const me = rows[i];
   const tied = rows.filter((x) => !x.you && x.after.place === me.after.place);
-  if (tied.length) return `You're tied ${ordinal(me.after.place)} with ${tied.map((x) => x.name).join(" and ")}.`;
+  if (tied.length) return `You're tied ${ordinal(me.after.place)} with ${someNamed(tied.map((x) => x.name))}.`;
   const gap = (a: number, b: number) => Math.round(Math.abs(a - b) * 10) / 10;
   if (i === 0) return rows[1] ? `You're 1st, ${gap(me.after.total, rows[1].after.total)} ahead of ${rows[1].name}.` : "You're 1st.";
   const above = rows.filter((x) => x.after.place === rows[i - 1].after.place);
@@ -1423,7 +1424,7 @@ function endingsOf(play: GameView[] | null | undefined, n: number): Ending[] {
     const won = champs.some((x) => x.you);
     const tied = g.table.filter((x) => x.place === g.you!.place).length > 1;
     const who = champs.map((x) => first(x.name));
-    const names = who.length < 3 ? who.join(" and ") : `${who.slice(0, -1).join(", ")} and ${who.at(-1)}`;
+    const names = someNamed(who);
     const words = won ? (champs.length > 1 ? "You won · a tie" : "You won") : `${names} won · you ${tied ? "tied " : ""}${ordinal(g.you.place)} of ${g.table.length}`;
     out.push({ leagueId: g.leagueId, name: g.name, words, won });
   }
@@ -1438,8 +1439,10 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
     const id = setTimeout(() => setMoved(true), 700);
     return () => clearTimeout(id);
   }, []);
-  const by = (key: "before" | "after") => [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.playerId);
-  const order = by(moved ? "after" : "before");
+  const sorted = (key: "before" | "after") => [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name));
+  // Six rows, you always one of them, the same six before and after (l7-p18-twelve-shape.md T2).
+  const keep = new Set(rowsShown(sorted("after"), (x) => x.you).map((x) => x.playerId));
+  const order = sorted(moved ? "after" : "before").filter((x) => keep.has(x.playerId)).map((x) => x.playerId);
   // Each seat in the colour it has on every page (usePeopleLook: two whose ids land on one colour get two; the e3-fast review found
   // the Fan and the Forgetter both orange here and apart everywhere else).
   const look = usePeopleLook(t.rows.map((x) => ({ id: x.userId ?? x.playerId, name: x.name })));
@@ -1451,7 +1454,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
       <div data-table-move={moved ? "after" : "before"} className="relative" style={{ height: Math.min(shown.length, 6) * ROW }}>
         {t.rows.map((x) => {
           const idx = order.indexOf(x.playerId);
-          if (idx >= 6) return null;
+          if (idx < 0) return null;
           const s = moved ? x.after : x.before;
           return (
             <div

@@ -24,6 +24,7 @@ import { Face } from "./parts";
 import { PersonTile } from "./people-look";
 import { bestLineup, slotsOf } from "./season-story";
 import { idList, shownAsks, stillIn, verdictLine, verdictWords } from "./questions";
+import { someNamed, teamNamed } from "@/lib/game/people-named";
 
 // The Games tab's card opened in place (lane 7 part 16; docs/design-round/l7-p16-card-shape.md): one list, everyone in the order that wins
 // this game with what the last episode did to each on their own row (card-rows.ts), then at most one part a list can't be (a sheet's
@@ -316,7 +317,7 @@ export function OverUnderFact({ show, g, watcher }: { show: ShowData; g: GameVie
   const side = g.calls?.[o.id];
   if (!watcher && (side === "over" || side === "under")) return <>{x.n == null ? `You said ${side} ${num(o.line)}` : lineWords({ side, line: o.line, n: x.n, what: o.what })}</>;
   if (!x.over.length && !x.under.length) return <>Points at the finale</>;
-  return <>{[x.over.length ? `${and(x.over)} said over ${num(o.line)}` : null, x.under.length ? `${and(x.under)} under` : null].filter(Boolean).join(", ")}</>;
+  return <>{[x.over.length ? `${someNamed(x.over)} said over ${num(o.line)}` : null, x.under.length ? `${someNamed(x.under)} under` : null].filter(Boolean).join(", ")}</>;
 }
 
 /** Where it stands: the count so far, and who said which. */
@@ -427,7 +428,7 @@ export function BeforeOpen({ show, g, gl, stages, watcher, openDoor }: { show: S
         g.teams!.teams
           .filter((t) => t.members.length)
           .sort((a, b) => Number(b.members.includes(gl.you?.playerId ?? "")) - Number(a.members.includes(gl.you?.playerId ?? "")))
-          .map((t) => <Holders key={t.id} g={from} watcher={watcher} title={and([...t.members].sort((a, b) => Number(b === gl.you?.playerId) - Number(a === gl.you?.playerId)).map((id) => (id === gl.you?.playerId && !watcher ? "You" : firstName(g.table.find((r) => r.playerId === id)?.name))))} order={t.members} teams={Object.fromEntries(from.table.map((r) => [r.playerId, r.team]))} />)}
+          .map((t) => <Holders key={t.id} g={from} watcher={watcher} title={teamNamed([...t.members].sort((a, b) => Number(b === gl.you?.playerId) - Number(a === gl.you?.playerId)).map((id) => (id === gl.you?.playerId && !watcher ? "You" : firstName(g.table.find((r) => r.playerId === id)?.name))))} order={t.members} teams={Object.fromEntries(from.table.map((r) => [r.playerId, r.team]))} />)}
       {holds && <Holders g={from} watcher={watcher} title="Who has whom" order={from.table.map((r) => r.playerId)} teams={Object.fromEntries(from.table.map((r) => [r.playerId, r.team]))} />}
     </>
   );

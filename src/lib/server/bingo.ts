@@ -14,6 +14,7 @@ import { refuseTestPlayer } from "./test-players";
 import { EVERYTHING, seenThrough } from "./guard";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
+import { stillToWatch } from "./still-to-watch";
 import { notifyBingoCall, notifyBingoLines } from "./push-events";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; migration 0130 bingo_cards, bingo_marks; the pure rules are bingo.ts):
@@ -815,12 +816,18 @@ export async function leagueBingo(o: {
   ]);
   // Points per line (step A9 of docs/PLAN-start-a-game-gpt.md), 1 when the game says none: the sequence's count at a line's points.
   const each = pointsPerLine(o.state);
+  // Over for you: whoever hasn't watched to its last episode can still tick a line (and a square needs two of you to say it happened), so
+  // it waits on them (lane 7 part 18: the page said "You won" where Home said "You lead · Sam still has to watch").
+  const ended = endedThrough(schedule, Math.min(mark, latestAired(schedule, now)), end);
+  const accounts = async () => new Map(o.state.players.map((p) => [p.id, [o.userOf(p.id)].filter((u): u is string => !!u)] as const));
+  const waiting = ended ? await stillToWatch({ full: o.state, view: o.state, through: end ?? schedule?.episodeCount ?? through, seasonId: o.seasonId, accounts }) : [];
   return {
     right: (p) => Seq.counted(lines.get(tallyOf(p) ?? "") ?? 0, each),
     episodes: episodesByPlayer(o.state.players, tallyOf, byEpisode, each),
     move: null,
     bingo: move && (end === null || move.episode <= end) ? move : null,
     through,
-    ended: endedThrough(schedule, Math.min(mark, latestAired(schedule, now)), end),
+    ended,
+    ...(ended ? { waiting: waiting.map(({ name, from, to }) => ({ name, from, to })) } : {}),
   };
 }

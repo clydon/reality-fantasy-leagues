@@ -10,6 +10,7 @@ import { finaleTimesOf, leadOf, matchOf } from "@/lib/game/modules";
 import { asksWords, isBank } from "@/lib/game/first-night";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
+import { openSeats } from "@/lib/game/still-to-watch";
 import type { LeagueState } from "@/lib/game/types";
 import { answerStanding, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
 import { bingoLines } from "./bingo";
@@ -35,7 +36,7 @@ function standingOf(
   calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
   usersOf: (p: string) => string[] = () => [],
   lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"] } {
+): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"]; open: GameStanding["open"] } {
   // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
   const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
   const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
@@ -82,7 +83,11 @@ function standingOf(
   const teams = StateLogic.TeamLogic.on(view);
   // Lane 2: head to head as the seat stands on its copy (who's next or a bye, the playoffs' round, the last game), for its words.
   const match = matchups && playerId ? matchOf(StateLogic.MatchupLogic.view(view, playerId), playerId, (id) => table.find((r) => r.playerId === id)?.name ?? null) : null;
-  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool, match };
+  const through = calls ? calls.through : end === null ? seen : Math.min(seen, end);
+  const ended = calls ? calls.ended : StateLogic.gameOver(view);
+  // Over for you: whose watching could still move it (one rule for every view: still-to-watch.ts).
+  const open = ended ? [...openSeats(state, view, through)].map(([id, s]) => [id, { to: s.episodes[s.episodes.length - 1], ...(s.at !== null ? { at: s.at } : {}) }] as const) : [];
+  return { rows, through, ended, coop, matchups, teams, pool, match, open: open.length ? Object.fromEntries(open) : undefined };
 }
 
 /** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
@@ -128,6 +133,8 @@ export interface HubStanding {
   winner?: GameStanding["winner"];
   /** The seat's side of an over or under and the count so far (GameStanding.line). */
   line?: GameStanding["line"];
+  /** Over for the seat: whose watching could still move it (GameStanding.open). */
+  open?: GameStanding["open"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -234,6 +241,7 @@ export async function standingAt(
     matchups: now.matchups,
     teams: now.teams,
     ...(now.match ? { match: now.match } : {}),
+    ...(now.open ? { open: now.open } : {}),
     lead: leadOfState(state),
     ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
@@ -273,6 +281,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.lead ? { lead: s.lead } : {}),
     ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),
+    ...(s.open ? { open: s.open } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
     ...(s.line ? { line: s.line } : {}),

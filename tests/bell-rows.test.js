@@ -155,7 +155,7 @@ test("a stage's end is told at the reveal that reaches it, never at a later one"
 
 test("whom an end waits on: someone who doesn't share where they are is counted, never named; an archived game waits on nobody", async () => {
   const row = (name) => ({ userId: name, name, seat: name, place: 1, rank: "1", total: 0, called: 0 });
-  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, rows: ["Ann", "Riley", "Sam"].map(row) });
+  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, open: { Ann: { to: 6 }, Riley: { to: 6 }, Sam: { to: 6 } }, rows: ["Ann", "Riley", "Sam"].map(row) });
   const asked = [];
   pool.query = async (sql, params) => {
     if (/unnest/.test(sql)) {

@@ -16,6 +16,7 @@ import { CastCard, CastRail, momentsOf, tonightOf, type Going } from "./live-cas
 import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
+import { teamNamed } from "@/lib/game/people-named";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -353,8 +354,7 @@ function TeamRows({ teams, rows, name }: { teams: NonNullable<NonNullable<Game["
     <ol className="mt-3 flex flex-col gap-1" aria-label={`${name}: the teams`}>
       {teams.map((t) => {
         const people = t.seats.map((id) => rows.find((r) => r.playerId === id)).filter((r): r is Row => !!r).sort((a, b) => Number(b.you) - Number(a.you));
-        const names = people.map((r) => (r.you ? "You" : r.name));
-        const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+        const words = teamNamed(people.map((r) => (r.you ? "You" : r.name)));
         return (
           <li key={t.id} data-team={t.id} data-you={t.you ? "1" : undefined} className={`grid min-h-11 grid-cols-[34px_auto_1fr_auto] items-center gap-2 rounded-[6px] px-2 py-1 ${t.you ? "chosen" : "border-b border-border"}`}>
             <span className={`type-num text-right text-num ${t.you ? "" : "text-muted-foreground"}`}>{teams.some((x) => x.points !== teams[0].points) ? `${t.place}${ord(t.place)}` : ""}</span>
@@ -488,7 +488,10 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false,
           Your lineup ·<span className={`type-num ${num}`}>{signed(mine.total)}</span>
         </span>
         <span className="flex min-w-0 items-baseline gap-1.5 text-detail font-semibold">
-          <span className="max-w-[120px] truncate">{vs.name}&apos;s lineup</span> ·<span className={`type-num ${num}`}>{signed(theirs.total)}</span>
+          <span className="max-w-[128px] text-right">
+            <FitLine sizes={[13, 12, 11, 10]}>{`${vs.name}'s lineup`}</FitLine>
+          </span>{" "}
+          ·<span className={`type-num ${num}`}>{signed(theirs.total)}</span>
         </span>
       </div>
       {shared && (
@@ -580,11 +583,16 @@ function BenchTonight({ pic, rows, sc }: { pic: Extract<Picture, { kind: "lineup
     return seat?.bench.length ? [{ r, seat }] : [];
   });
   if (!seats.length) return null;
+  // Past six (l7-p18-twelve-shape.md T2), yours and the two benches that scored most: twelve of them were half the door.
+  const net = (x: (typeof seats)[number]) => benchLeft(x.seat).net;
+  const best = seats.length > 6 ? [...seats].filter((x) => !x.r.you && net(x) > 0).sort((a, b) => net(b) - net(a)).slice(0, 2) : [];
+  const shown = seats.length > 6 ? seats.filter((x) => x.r.you || best.includes(x)) : seats;
+  if (!shown.length) return null;
   return (
     <div data-bench-tonight className="mt-4">
       <p className="type-label text-muted-foreground">Bench</p>
       <ul className="mt-1">
-        {seats.map(({ r, seat }) => {
+        {shown.map(({ r, seat }) => {
           const b = benchLeft(seat);
           const said = [...b.faces.map((f) => `${firstOf(sc, f.name)} ${signed(f.points)}`), ...b.rest.map((x) => firstOf(sc, x))].join(", ");
           return (
@@ -740,7 +748,11 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
  *  yet"), then their last five nights as cells (kept filled, broken outlined) or their hearts. No "?" tiles, no bare numbers, no prose. */
 function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; livesOf: number | null; /** Fresh picks (A21): each pick's points tonight, the night's sum on the right. */ scored?: boolean; /** Co-op (A27): tonight's answers under the couch's hearts, nobody's own column. */ coop?: { lives: number; of: number; question: string | null; result?: "won" | "lost" | null } | null; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   const by = new Map(picks.map((p) => [p.playerId, p]));
-  const order = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
+  const all = [...rows].sort((a, b) => a.place - b.place).filter((r) => by.has(r.playerId));
+  // Past six, whoever hasn't picked is one line at the foot (l7-p18-twelve-shape.md T7): eleven rows said "Not yet". You're always a row.
+  const idle = (r: Row) => !r.you && !by.get(r.playerId)!.castaway && !by.get(r.playerId)!.sealed;
+  const waits = all.length > 6 ? all.filter(idle).length : 0;
+  const order = waits > 1 ? all.filter((r) => !idle(r)) : all;
   return (
     <div className="mt-3">
       {coop ? (
@@ -773,7 +785,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                 r.you
                 ? coop
                   ? "Not answered"
-                  : "No pick"
+                  : "No pick tonight"
                 : "Not yet";
           // A run says how long each one's is: what puts one over another (the check: only bars said it).
           const run = !livesOf && !scored && !coop && r.total > 0 ? `${num(r.total)} in a row` : null;
@@ -819,6 +831,11 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
           );
         })}
       </ul>
+      {waits > 1 && (
+        <p data-picks-wait={waits} className="px-2 pt-2 text-detail text-muted-foreground">
+          {order.some((r) => !r.you) ? `${waits} others ${coop ? "haven't answered" : "haven't picked"} yet` : `Nobody else has ${coop ? "answered" : "picked"} yet`}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { GameView } from "../data";
 import { awardsOf, firstName, num, plural, playsOf, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { episodesWon } from "@/lib/game/page-parts";
+import { someNamed, teamNamed } from "@/lib/game/people-named";
 
 // The Games tab's card opened (lane 7 part 16; docs/design-round/l7-p16-card-shape.md): one list, a row a person in the order that wins the
 // game, each carrying their night. Pure: tests/card-rows.test.js; drawn by card-open.tsx.
@@ -129,7 +130,7 @@ export function happened(gl: GlanceM, g: GameView, n: number, o: { name: (c: Cas
   if (gl.design.value === "weeks") {
     const w = episodesWon(g).find((x) => x.episode === n);
     const who = youFirst(gl.field.filter((p) => w?.winners.includes(p.playerId))).map((p) => sayOf(p, o.watcher));
-    return who.length ? `${and(who)} won ${o.ep}` : `Nobody won ${o.ep}`;
+    return who.length ? `${someNamed(who)} won ${o.ep}` : `Nobody won ${o.ep}`;
   }
   if (gl.design.value === "record" || gl.design.value === "worth" || g.page.main === "card") return null;
   const lone = awardsOf(g, playsOf(gl, g, n)).find((a) => a.tag === "Only one")?.text.replace(/ \(([^)]+)\)$/, " · $1") ?? null;
@@ -291,7 +292,7 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
       const sum = people.reduce((m, p) => m + (nightOf(p) ?? 0), 0);
       const d = r2(mean ? sum / Math.max(1, people.length) : sum);
       return {
-        team: { id: t.id, names: and(youFirst(people).map((p) => sayOf(p, watcher))), place: t.place, night: noNight ? null : { text: said(d), up: d > 0 }, value: num(t.points), yours: !watcher && people.some((p) => p.you) },
+        team: { id: t.id, names: teamNamed(youFirst(people).map((p) => sayOf(p, watcher))), place: t.place, night: noNight ? null : { text: said(d), up: d > 0 }, value: num(t.points), yours: !watcher && people.some((p) => p.you) },
         rows: people.map((p) => ({ ...rowOf(p), place: null })),
       };
     });
@@ -315,7 +316,7 @@ export function shownRows(rows: CardRow[], max = 6): CardRow[] {
  *  you and Sam aren't yet". */
 export function nextWords(p: { label: string; people: { playerId: string; name: string; done: boolean }[] }, you: string | null, ep: string): string {
   const picked = p.label === "picked";
-  const list = (xs: typeof p.people) => and(youFirst(xs.map((x) => ({ you: x.playerId === you, name: x.name }))).map((x) => (x.you ? "you" : firstName(x.name))));
+  const list = (xs: typeof p.people) => someNamed(youFirst(xs.map((x) => ({ you: x.playerId === you, name: x.name }))).map((x) => (x.you ? "you" : firstName(x.name))));
   const done = p.people.filter((x) => x.done);
   const not = p.people.filter((x) => !x.done);
   if (!not.length) return `${ep}: ${picked ? "everyone has picked" : "everyone's set"}`;

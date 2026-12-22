@@ -57,6 +57,7 @@ import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
+import { someNamed } from "@/lib/game/people-named";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4; migration 0200 game_answers):
 //   GET  /api/seasons/[id]/answers?league=&episode=   the game's questions as you may see them: this week's (asked each
@@ -1430,6 +1431,11 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const n0 = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString("en-US");
   const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
   const pickOf = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) && "answer" in v ? (v as { answer: unknown }).answer : v);
+  // Past three others, how sure you were beside them ("3 were surer", "nobody was surer"): eleven places in a row said nothing (part 18).
+  const surer = (theirs: { name: string; at: number }[], mine: number) => {
+    const n = theirs.filter((x) => x.at < mine);
+    return !n.length ? "nobody was surer" : n.length <= 2 ? `${someNamed(n.map((x) => x.name))} ${n.length === 1 ? "was" : "were"} surer` : `${n.length} were surer`;
+  };
   const seatOf = (p: QuestionPerson) => ({ id: p.userId ?? p.playerId, name: p.name });
   // How someone left, in words: a finalist by their place, never "went home" (lib/game/exits.ts).
   const leftHow = (id: string) => {
@@ -1457,7 +1463,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
       for (const [i, id] of boots.entries()) {
         const theirs = others.map((p) => ({ name: p.name.split(" ")[0], at: ids(pickOf(p.answer)).indexOf(id) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
         const amount = adds ? paid(top - order.indexOf(id)) : i === 0 ? paid(me.earned) : null;
-        out.push({ ask: leftHow(id), said: firstOf(id), photo: photo(id), mark: "right", plain: true, payoff: amount ?? "No points", amount, rule: [`Your ${ord(order.indexOf(id) + 1)}`, ...theirs.map((x) => `${x.name}'s ${ord(x.at + 1)}`)].join(" · ") });
+        out.push({ ask: leftHow(id), said: firstOf(id), photo: photo(id), mark: "right", plain: true, payoff: amount ?? "No points", amount, rule: [`Your ${ord(order.indexOf(id) + 1)}`, ...(theirs.length > 3 ? [surer(theirs, order.indexOf(id))] : theirs.map((x) => `${x.name}'s ${ord(x.at + 1)}`))].join(" · ") });
       }
       if (boots.length) continue;
     }
@@ -1490,12 +1496,12 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
         : [
             mark === "right"
               ? q.share === "only"
-                ? alsoRight.length ? `${and(alsoRight)} said it too, so it pays nobody` : "Only you had it"
+                ? alsoRight.length ? `${rights.length > 1 ? `${alsoRight.length > 1 ? `${alsoRight.length} others were` : `${alsoRight[0]} was`} right too` : `${someNamed(alsoRight)} said it too`}, so it pays nobody` : "Only you had it"
                 : q.share === "split"
-                  ? alsoRight.length ? `Split with ${and(alsoRight)}` : "Only you had it"
+                  ? alsoRight.length ? `Split with ${someNamed(alsoRight)}` : "Only you had it"
                   : q.settle?.by === "players" ? "Most of you said it" : null
               : was,
-            mark === "wrong" && q.share && alsoRight.length ? `${and(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,
+            mark === "wrong" && q.share && alsoRight.length ? `${someNamed(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,
             stake && mark === "right" ? `${n0(stake)} on it` : null,
             q.rollover && v?.state === "known" && !alsoRight.length && mark !== "right" ? `${n0(pot)} rolls over` : null,
           ].filter(Boolean).join(" · ") || null;

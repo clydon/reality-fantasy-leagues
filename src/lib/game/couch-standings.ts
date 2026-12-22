@@ -112,8 +112,10 @@ export interface GameStanding {
   /** Lane 7 part 15: a game that is one over or under, asked once: the reader's side, the line, what it counts ("Idols played") and the
    *  count as far as they've seen. Absent for any other game, or with no answer. */
   line?: { side: "over" | "under"; line: number; n: number; what: string | null } | null;
-  /** Over for the reader while others in it still have episodes to watch that can move it (Bingo, a game at your own pace): their names
-   *  (couch-hub.ts stillWatching). Absent when nobody has. */
+  /** Over for the reader: the seats whose watching could still move it (still-to-watch.ts openSeats), each with the last episode it could
+   *  play and, for a late joiner, how far it has watched (else its people's marks say). Absent when it's decided for everyone. */
+  open?: Record<string, { to: number; at?: number }>;
+  /** Those of them who still have to watch: their names (couch-hub.ts stillWatching). Absent when nobody has. */
   waiting?: string[];
 }
 

@@ -46,6 +46,7 @@
 // before it), its questions written from the season's results. --captainless: alex's captain in W20 has gone home, none named since.
 // --lines (lane 7 part 15; every state but the draft): W23 Over or Under, Start a game's one season question ("Idols played this
 // season: over or under 6.5?"), alex and sam over, riley and jordan under, on the season's own moments.
+// --people=12 (lane 7 part 18): every game's four seats made that many (more-people.js), for each view's look with twelve.
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
@@ -1328,6 +1329,8 @@ if (require.main === module) {
   (async () => {
     if (cmd === "up") {
       const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), trivia: args.includes("--trivia"), captainless: args.includes("--captainless"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
+      if (arg("people", null)) Object.assign(w.users, await require("./more-people").add(pool, w, { people: Number(arg("people")) }));
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

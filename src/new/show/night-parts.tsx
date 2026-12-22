@@ -72,11 +72,13 @@ export function NightRow({ tile, ask = null, name, tag = null, also = null, verb
           </span>
           {also && also.people.length > 0 && (
             <span className="flex flex-none self-center" role="img" aria-label={`${verb} ${also.people.map((y) => first(y.name)).join(" and ")}`}>
-              {also.people.slice(0, 4).map((y, i) => (
+              {also.people.slice(0, also.people.length > 4 ? 3 : 4).map((y, i) => (
                 <span key={y.id} className={i ? "-ml-1.5" : ""}>
                   <Avatar id={y.id} name={y.name} size={18} colour={also.colour(y.id)} />
                 </span>
               ))}
+              {/* Past four, how many more (l7-p18-twelve-shape.md T5). */}
+              {also.people.length > 4 && <small className="type-num ml-1 text-detail text-muted-foreground">+{also.people.length - 3}</small>}
             </span>
           )}
           <b className={`type-num min-w-10 flex-none text-right text-num-row ${tone === "flat" || dim ? "text-muted-foreground" : "text-foreground"}`}>{amount}</b>

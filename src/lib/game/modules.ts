@@ -9,6 +9,7 @@ export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { nextUp, whoAt } from "./next-up";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
+import { someNamed, teamNamed } from "./people-named";
 
 // The game-type plan's composer (docs/PLAN-game-types.md, "The approach"; the catalog: docs/design-round/game-types-catalog.md, from
 // tools/game-types/catalog.cjs). A game is drawn from modules, each modifier that changes what a player wants to see turning one on,
@@ -574,8 +575,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
   }
 }
 
-/** A couch team by its people's first names, once each ("Jordan and Sam"). */
-const teamNames = (rows: { name: string; side: string | null }[], side: string) => [...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))].join(" and ");
+/** A couch team by its people's first names, once each ("Jordan and Sam"; "Jordan's team" from four: people-named.ts). */
+const teamNames = (rows: { name: string; side: string | null }[], side: string) => teamNamed([...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))]);
 
 /** A team's place among the teams, however many people are on the ones before it (two teams: 2nd, never "3rd" after a pair who won). */
 const teamPlace = (rows: { place: number; side: string | null }[], me: { place: number }) => 1 + new Set(rows.filter((r) => r.side && r.place < me.place).map((r) => r.side)).size;
@@ -593,6 +594,8 @@ export function togetherWords(x: { how?: string | null; coop?: { result?: "won" 
   const win = rows.find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = rows.find((r) => r.you) ?? null;
   if (!win || !me) return null;
+  // Two teams level at the top: nobody's team won ("Your team won" stood over "You, Riley, Sam and Jordan tied for 1st": lane 7 part 18).
+  if (new Set(rows.filter((r) => r.place === 1 && r.side).map((r) => r.side)).size > 1) return "The teams finished level";
   return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(teamPlace(rows, me))}`;
 }
 
@@ -638,7 +641,7 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
       let line: string;
       if (!w.length) line = "It's over";
       // The others beside you, wherever "You" falls in the winners (lane 7 part 6: riley's Bingo Night said "you and You tied").
-      else if (yours?.won) line = w.length > 1 ? `You and ${andList((w.includes("You") ? w.filter((n) => n !== "You") : w.slice(1)).filter(Boolean).map(first))} tied for 1st` : `You ${x.how ?? "won"}`;
+      else if (yours?.won) line = w.length > 1 ? `${someNamed(["You", ...(w.includes("You") ? w.filter((n) => n !== "You") : w.slice(1)).filter(Boolean).map(first)])} tied for 1st` : `You ${x.how ?? "won"}`;
       // Two level at the top tied, as the bell and your own line say it (lane 7 part 12), never both "won".
       else line = `${andList(w.map(first))} ${w.length === 1 ? (x.how ?? "won") : "tied for 1st"}${yours ? ` · you were ${placeWords(yours.place, yours.tied).toLowerCase().replace(/^tied/, "tied")}` : ""}`;
       if (x.life === "archived") line = `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${line.replace(/^You /, "you ")}`;

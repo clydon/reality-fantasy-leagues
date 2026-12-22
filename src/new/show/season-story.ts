@@ -1,5 +1,6 @@
 import { nextUp } from "@/lib/game/next-up";
 import type { GameView, TableRow } from "../data";
+import { someNamed } from "@/lib/game/people-named";
 
 // How a season went, in numbers every end-of-season surface says the same way (round e3r, docs/design-round/e3r-spec.md §2-§5:
 // Tonight's finished card, the Final tab, the standings, the reveal's end). E3's review: "nothing says how the champion won", and a
@@ -57,7 +58,7 @@ export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | nul
   // The end card above names the winner and the ladder below their total: this line is what neither says (that it was the computer, too).
   const won = (how: string) => (o.bot ? `${who}, the computer, ${how}` : how.replace(/^won · /, "").replace(/^./, (c) => c.toUpperCase()));
   const by = second ? champ.total - second.total : 0;
-  if (o.tie) parts.push(`${Array.isArray(o.tie) ? [who, ...o.tie.slice(0, -1)].join(", ") + ` and ${o.tie[o.tie.length - 1]}` : who} tied for 1st`);
+  if (o.tie) parts.push(`${Array.isArray(o.tie) ? someNamed([who, ...o.tie]) : who} tied for 1st`);
   else if (o.how) parts.push(won(o.how));
   else if (by > 0) parts.push(won(`won by ${o.unit === "worth" ? `$${num(by)}` : o.unit === "bank" ? Math.round(by).toLocaleString("en-US") : plural(by, "point")}`));
   else parts.push(`${who} won`);

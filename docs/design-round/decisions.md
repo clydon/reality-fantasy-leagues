@@ -4991,6 +4991,44 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 18: one truth for a game's end, and twelve people in a game (the redesign lane, session 68; BACKLOG 622)
+
+The main session's order (9:15 AM, then 10:16 AM): bingo's end said on two sentences, then twelve people as one rule. The sports auction, first in the hand-off, moves to a part of its
+own, after four more on the show side; its structure and its perception work are written already (l7-p18-sheet-intent.md, l7-p18-sheet-pfd.md). Impeccable shape and harden for twelve
+(l7-p18-twelve-shape.md), on every witness game shot with twelve seats before anything was changed.
+
+**A game's end, one rule for six places** (src/lib/game/still-to-watch.ts; src/lib/server/still-to-watch.ts reads who has watched; tests/still-to-watch.test.js)
+- **Whose watching could still move it** is worked out once, from the game: everyone still in it at your own pace, a late joiner catching up, everyone in Bingo; nobody in a game whose episodes lock
+  for everyone, nor in a sport's. The page and its card (GameView.waitingOn), the reveal's last night, Home and the Games row (GameStanding.open, kept on the card: CARDS_FORMAT 30) and the bell
+  all ask it. Each had its own before.
+- **Bingo's end** says "You lead · Sam still has to watch" everywhere; the page adds the episodes ("still to watch: Sam Ep 12 and 13, Dana Ep 13"). "Still to play" is "still to watch" in
+  every game: it's what they have to do. The reveal's last slide says where the night left you ("Still 1st"), and nobody is crowned after it, until the last of you has watched.
+- **Three more ended on two sentences.** A pool on lives where several lasted: the Games tab's card said "Won · You, Theo, Priya and Maximilian lasted the season" where the page had two of them
+  tied and two 3rd; the places win ("You and Theo lasted the season with the most points"). A late joiner still catching up: the bell waited, the page crowned someone. A sport's lineup game
+  at its own pace: Home waited on someone who could no longer change it.
+- **Someone who doesn't share where they are** is counted and never named on bingo's page too, as Home does.
+
+**Twelve people, one rule** (l7-p18-twelve-shape.md T1 to T9; src/lib/game/people-named.ts, tests/people-named.test.js)
+- **In a sentence, three are named, then the first two and how many more, and all of them is "everyone".** You're first. It was up to twelve names, on the reveal's slides, the page's awards, plates,
+  ties, the bell. A couch team of four or more is "Your team" or "Jordan's team".
+- **A glance's list is six rows and you're on it:** the first three, whoever is just above you, you, just below, and "and 6 more". "You finished 7th" stood over six other people.
+- **Who chose the same,** past three, gets a line of its own under the choice, each face with its name; they lay over the castaway's name. "Also started" past four is three faces and "+8".
+- **An end card with five winners or more** is four across with whole names; the winner's slide shows everyone who won, six across (it drew five of the couch's twelve and dropped the rest).
+- **In the watch along's door,** whoever hasn't picked is one line at the foot, and the bench is yours and the two that scored most.
+- **A long name is a step smaller, never cut** ("Christo…" on Scores, bingo's cards, the lives chart, the end card).
+- **Decided here:** a ranking game's row says how sure you were beside the rest ("Your 2nd · Dana and Jordan were surer"), not eleven places; a pool's night on lives counts what it cost past
+  three people; a team's nights on the slide are its faces alone past four.
+- **What held untouched:** Standings, Scores and the season grid, the Games tab's card (its six rows were the model), Home, the Games sheet, the race graph, the end slide's pictures.
+- **A tool:** `game-types-world.js up … --people=12` (scripts/dev-test/more-people.js) seats twelve in every witness game, each new one playing a different one of the four's night each episode.
+
+**From the check** (l7-p18-critique.md 28/40, l7-p18-cold-read.md; PFD 72 in the critique), in one batch
+- **"Ep 13: No lines" on a night with four:** the page's line for bingo and Weekly Calls read a number their state doesn't hold. It reads theirs.
+- **A head to head's night without a game of yours** says your record, never a gap in points ("1 point behind Riley in 5th" over a ladder of records).
+- **"Christopher, Dana and 6 more said it too"** where Dana had said the other right answer: with two right answers it's "8 others were right too, so it pays nobody".
+- A break is drawn where the six rows skip places; "Everyone's guesses" over everyone's guesses; "also" goes when it's on every face; the door says "No pick tonight · 5 in a row" and
+  "5 others haven't answered yet".
+- **Couch teams level at the top** are "The teams finished level", on every view; it said "Your team won" over "tied for 1st".
+
 ## 2026-12-22 · Lane 7, part 17: who's just above by their place, a captain, double points, bingo and trivia (the redesign lane, session 67; BACKLOG 622)
 
 The main session's order (5:35 AM): the leader line, then the grid's cells outside the fourteen tiles that any game can turn on (44 of the 94 open), then the sports auction, which
