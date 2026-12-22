@@ -2,19 +2,17 @@
 
 // Round 3, staging 3: The line-up. Prime Time's forward slant at the size of the page: every show is a blade of its own art, cut on the
 // lean, stacked like a night's line-up, with its name set as large as the blade can hold. State is place in the stack and how far a
-// blade is open: the first is wide open, the rest are faces and names, and a tap opens one where it stands. On opening the blades wipe in
-// and the one that changed steps forward. Dev only.
+// blade is open: the first is wide open, the rest are pictures and names, and a tap opens one where it stands. On opening the blades wipe
+// in and the one that changed steps forward. Dev only.
 import { useState } from "react";
 import { m, AnimatePresence } from "@/components/motion";
-import { teamField } from "../../../sports/team-field";
-import { Act, byWords, Door, EASE, Here, Img, Life, Roll, Track, useLive, useNews, whenWords, type R3, type ShowThing, type TeamThing, type Thing } from "./kit";
-import { League, NewMark } from "./premiere";
+import { Act, actOf, Art, byWords, Door, EASE, Here, Invite, Life, Said, Track, useLive, useNews, Waits, whenWords, type R3, type ShowThing, type Thing } from "./kit";
+import { NewMark, useQueue, wordOf } from "./premiere";
+import { Away, League, Mark, TeamFields, TeamSay } from "./teams";
+import { Tail } from "./tail";
 
 const CUT = 30;
 const clip = (first: boolean) => (first ? `polygon(0 0, 100% 0, 100% calc(100% - ${CUT}px), 0 100%)` : `polygon(0 ${CUT}px, 100% 0, 100% calc(100% - ${CUT}px), 0 100%)`);
-
-/** Where the face is in each season's poster, so a shut blade is a face and never a crop of nothing. */
-const FACE: Record<string, string> = { Survivor: "50% 17%", "The Challenge": "50% 7%", "The Traitors": "50% 21%", "Below Deck": "50% 52%", "The Amazing Race": "50% 19%", "The Traitors Australia": "50% 50%" };
 
 function Name({ children, size }: { children: string; size: number }) {
   return (
@@ -23,16 +21,121 @@ function Name({ children, size }: { children: string; size: number }) {
     </b>
   );
 }
-const nameOf = (t: Thing) => (t.kind === "show" ? t.title.replace(/^The /, "") : t.game.away.id === t.game.mine ? t.game.away.name : t.game.home.name);
+const nameOf = (t: ShowThing) => t.title.replace(/^The /, "");
+/** The name as large as a line of it holds: one of the page's four sizes. */
+const sizeOf = (name: string, first: boolean) => {
+  const long = Math.max(...name.split(" ").map((w) => w.length));
+  return first ? (long > 8 || name.includes(" ") ? 68 : 84) : name.length > 13 ? 38 : name.length > 10 ? 42 : 54;
+};
 
-function Blade({ t, now, i, open, first, onOpen, onDone, every, faded = false }: { t: Thing; now: number; i: number; open: boolean; first: boolean; onOpen: () => void; onDone: () => void; every: number | null; faded?: boolean }) {
-  const news = useNews();
+/** The first blade: wide open, the poster's face over the show's name set huge, the hour, the one act. */
+function First({ t, r, onDone, every, held }: { t: Thing; r: R3; onDone: () => void; every: number | null; held: boolean }) {
+  const now = r.now;
   const live = useLive(t.kind === "team" ? t.game : ({ live: null } as never), every);
-  const h = first ? 530 : open ? 344 : t.kind === "show" && t.moved ? 206 : 158;
-  const name = nameOf(t);
+  const act = actOf(t, now, r.fresh);
   const s = t.kind === "show" ? t.show : null;
-  const word = t.kind === "team" ? whenWords(t.at, now) : s!.ready && !t.due ? `Episode ${s!.ready.n}` : s!.over ? `All ${s!.total}` : s!.next?.at ? whenWords(s!.next.at, now) : "";
-  const long = name.length > 10;
+  return (
+    <>
+      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: clip(true) }}>
+        {t.kind === "show" ? (
+          <Art t={t} kind="poster" position="50% 0%" className="absolute inset-x-0 top-[24px] h-[585px] w-full" />
+        ) : (
+          <>
+            <TeamFields g={t.game} cloth={560} />
+            <Mark s={t.game.away} size={216} className="absolute -left-3 top-[66px]" />
+            <Mark s={t.game.home} size={216} className="absolute -right-3 top-[128px]" />
+          </>
+        )}
+        <span aria-hidden className={`absolute inset-0 ${t.kind === "team" ? "bg-[linear-gradient(180deg,rgba(11,14,21,.6)_0%,transparent_24%,transparent_50%,rgba(11,14,21,.86)_92%)]" : "bg-[linear-gradient(180deg,rgba(11,14,21,.86)_4%,rgba(11,14,21,.3)_16%,transparent_26%,transparent_42%,rgba(11,14,21,.92)_64%,rgba(11,14,21,.98)_100%)]"}`} />
+      </div>
+      <Door t={t} className="absolute inset-0 block">
+        <span className="sr-only">Open</span>
+      </Door>
+      <div className="pointer-events-none absolute inset-x-4 bottom-[50px] [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+        {t.kind === "team" ? (
+          <TeamSay t={t} now={now} live={live} size={live ? 96 : 84} held={held} />
+        ) : (
+          <>
+            <Name size={sizeOf(nameOf(t), true)}>{nameOf(t)}</Name>
+            <p className="mt-3 flex items-baseline gap-2.5">
+              <b className="type-tab" style={{ fontSize: 26 }}>
+                {r.fresh ? `${s!.latest} are out` : s!.ready && !t.due ? "Out now" : s!.next?.at ? whenWords(s!.next.at, now) : s!.over ? "Season over" : ""}
+              </b>
+              {!r.fresh && <span className="type-row text-white/85">Episode {s!.ready && !t.due ? s!.ready.n : (s!.next?.n ?? s!.total)}</span>}
+            </p>
+          </>
+        )}
+        {t.here.length > 0 && <Here here={t.here} word={live ? "is watching" : "is in"} className={`mt-2 ${t.kind === "team" ? "flex w-full justify-center" : ""}`} />}
+        {act && <Act due={act} now={now} onDone={onDone} className="mt-3.5" />}
+      </div>
+    </>
+  );
+}
+
+/** A blade in the stack: its picture and its name; a tap opens it to the line everyone stands on. */
+function Rest({ t, r, open, onOpen, every, held }: { t: Thing; r: R3; open: boolean; onOpen: () => void; every: number | null; held: boolean }) {
+  const now = r.now;
+  const live = useLive(t.kind === "team" ? t.game : ({ live: null } as never), every);
+  if (t.kind === "team")
+    return (
+      <>
+        <div className="absolute inset-0 overflow-hidden" style={{ clipPath: clip(false) }}>
+          <TeamFields g={t.game} cloth={360} />
+          <Mark s={t.game.away} size={164} className="absolute -left-4 top-[14px]" />
+          <Mark s={t.game.home} size={164} className="absolute -right-4 top-[4px]" />
+          <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_40%,rgba(11,14,21,.6))]" />
+        </div>
+        <Door t={t} className="absolute inset-0 block">
+          <span className="sr-only">Open</span>
+        </Door>
+        <div className="pointer-events-none absolute inset-x-5 bottom-[42px] [&_button]:pointer-events-auto">
+          <TeamSay t={t} now={now} live={live} size={live ? 72 : 60} held={held} />
+        </div>
+      </>
+    );
+  const s = t.show;
+  const name = nameOf(t);
+  return (
+    <>
+      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: clip(false) }}>
+        {/* The backdrop, which never carries the show's name: the blade says it. */}
+        <Art t={t} kind="back" position="60% 26%" className="absolute inset-0 size-full" />
+        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,14,21,.84)_0%,rgba(11,14,21,.46)_48%,transparent_82%)]" />
+        {open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[180px] bg-[linear-gradient(180deg,transparent,rgba(11,14,21,.86))]" />}
+      </div>
+      <button type="button" onClick={onOpen} aria-expanded={open} className="absolute inset-0 text-left">
+        <span className="sr-only">{name}</span>
+      </button>
+      <div className="pointer-events-none absolute left-4 right-4 [&_a]:pointer-events-auto [&_button]:pointer-events-auto" style={{ top: CUT + 16 }}>
+        {t.moved ? <Life t={t} now={now} className="mb-3" /> : t.here.length ? <Here here={t.here} className="mb-2" /> : !t.mine ? <Invite t={t} className="mb-3" /> : null}
+        <Name size={sizeOf(name, false)}>{name}</Name>
+        <p className="mt-2.5 flex items-center gap-2 type-row">
+          {t.mine && s.ready && <NewMark />}
+          {wordOf(t, now)}
+          <Waits t={t} />
+          {t.due?.by && <span className="font-normal text-white/85">{`${t.due.title} ${byWords(t.due.by, now)}`}</span>}
+        </p>
+        <AnimatePresence>
+          {open && (
+            <m.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.32, delay: 0.08, ease: EASE }} className="mt-5">
+              {t.said && !t.moved && <Said t={t} className="mb-4" />}
+              <Track t={t} />
+              <Door t={t} className="mt-3 inline-flex h-11 items-center rounded-[4px] bg-white/16 px-4 type-button backdrop-blur-sm">
+                {t.mine && s.ready ? `Watch Episode ${s.ready.n}` : "Open"}
+              </Door>
+            </m.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+}
+
+const tall = (t: Thing) => (t.kind === "team" ? (t.game.live ? 274 : 244) : t.moved || t.here.length || !t.mine ? 212 : 158);
+
+function Blade({ t, r, i, first = false, open = false, onOpen = () => {}, onDone = () => {}, every, held }: { t: Thing; r: R3; i: number; first?: boolean; open?: boolean; onOpen?: () => void; onDone?: () => void; every: number | null; held: boolean }) {
+  const news = useNews();
+  const more = t.kind === "show" && open ? 160 + (t.said && !t.moved ? 76 : 0) : 0;
   return (
     <m.section
       layout
@@ -43,110 +146,35 @@ function Blade({ t, now, i, open, first, onOpen, onDone, every, faded = false }:
       exit={{ x: -140, opacity: 0 }}
       transition={{ duration: 0.5, delay: news ? Math.min(i * 0.07, 0.35) : 0, ease: EASE, layout: { duration: 0.42, ease: EASE } }}
       className={`dark relative text-white ${first ? "-mt-[74px]" : ""}`}
-      style={{ height: h, marginTop: first ? undefined : -(CUT - 4), zIndex: 1 }}
+      style={{ height: first ? 560 : tall(t) + more, marginTop: first ? undefined : -(CUT - 4), zIndex: 1 }}
     >
-      <div className="absolute inset-0 overflow-hidden" style={{ clipPath: clip(first) }}>
-        {t.kind === "show" ? (
-          <Img src={t.art.poster} position={first ? "50% 0%" : (FACE[t.title] ?? "50% 25%")} className="absolute inset-0 size-full" style={{ filter: faded ? "saturate(.5) brightness(.7)" : undefined }} />
-        ) : (
-          <Fields t={t} first={first} />
-        )}
-        <span aria-hidden className={`absolute inset-0 ${first ? "bg-[linear-gradient(180deg,rgba(11,14,21,.78)_0%,transparent_24%,transparent_42%,rgba(11,14,21,.9)_66%,rgba(11,14,21,.97)_100%)]" : "bg-[linear-gradient(90deg,rgba(11,14,21,.82)_0%,rgba(11,14,21,.42)_46%,transparent_78%)]"}`} />
-        {!first && open && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[180px] bg-[linear-gradient(180deg,transparent,rgba(11,14,21,.86))]" />}
-      </div>
-      {first ? (
-        <>
-          <Door t={t} className="absolute inset-0 block">
-            <span className="sr-only">Open {name}</span>
-          </Door>
-          <div className="pointer-events-none absolute inset-x-4 bottom-[52px] [&_button]:pointer-events-auto">
-            {live ? (
-              <span className="mb-3 flex items-end gap-5">
-                <span className="type-score" style={{ fontSize: 88 }}>
-                  <Roll n={live.away} />
-                  <span className="mx-3 text-white/45">·</span>
-                  <Roll n={live.home} />
-                </span>
-              </span>
-            ) : (
-              <Name size={long ? 62 : 84}>{name}</Name>
-            )}
-            <p className="mb-3.5 mt-3 flex items-baseline gap-2.5">
-              <b className="type-tab" style={{ fontSize: 26 }}>
-                {live ? `${live.clock} · ${["", "1st", "2nd", "3rd", "4th"][live.q]}` : word}
-              </b>
-              <span className="type-row text-white/85">{t.kind === "team" ? (live ? (live.down ?? "") : t.game.line) : `Episode ${t.due ? (s!.next?.n ?? "") : (s!.ready?.n ?? s!.next?.n ?? "")}`}</span>
-            </p>
-            {t.due && <Act due={t.due} now={now} onDone={onDone} />}
-            {t.here.length > 0 && <Here here={t.here} word={live ? "is watching" : "is in"} className="mt-2" />}
-          </div>
-        </>
-      ) : (
-        <>
-          <button type="button" onClick={onOpen} aria-expanded={open} className="absolute inset-0 text-left">
-            <span className="sr-only">{name}</span>
-          </button>
-          <div className="pointer-events-none absolute left-4 right-4 [&_a]:pointer-events-auto [&_button]:pointer-events-auto" style={{ top: CUT + 16 }}>
-            {t.kind === "show" && t.moved && (
-              <div className="mb-2.5">
-                <Life t={t} now={now} />
-              </div>
-            )}
-            <Name size={long ? 40 : 52}>{name}</Name>
-            <p className="mt-2.5 flex items-center gap-2 type-row">
-              {t.kind === "show" && s!.ready && <NewMark />}
-              {live ? `${live.away} · ${live.home}` : word}
-              {t.due?.by && <span className="font-normal text-white/80">· {t.due.title} {byWords(t.due.by, now)}</span>}
-            </p>
-            <AnimatePresence>
-              {open && t.kind === "show" && (
-                <m.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.32, delay: 0.08, ease: EASE }} className="mt-9">
-                  <Track t={t} />
-                  <Door t={t} className="mt-3 inline-flex h-11 items-center rounded-[4px] bg-white/16 px-4 type-button backdrop-blur-sm">
-                    {s!.ready ? `Watch Episode ${s!.ready.n}` : "Open"}
-                  </Door>
-                </m.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </>
-      )}
+      {first ? <First t={t} r={r} onDone={onDone} every={every} held={held} /> : <Rest t={t} r={r} open={open} onOpen={onOpen} every={every} held={held} />}
     </m.section>
   );
 }
 
-function Fields({ t, first }: { t: TeamThing; first: boolean }) {
-  const g = t.game;
-  return (
-    <>
-      <span className="absolute inset-0" style={{ background: `linear-gradient(104deg, ${teamField(g.away.color, "lit")} 0%, ${teamField(g.away.color, "lit")} 46%, ${teamField(g.home.color, "lit", true)} 46.4%, ${teamField(g.home.color, "lit", true)} 100%)` }} />
-      {([g.away, g.home] as const).map((x, i) => (
-        // eslint-disable-next-line @next/next/no-img-element -- the couch's own picture of the team
-        <img key={x.id} src={x.logo} alt="" className="absolute object-contain" style={{ ...(first ? (i ? { right: -40, top: 150, width: 270 } : { left: -50, top: 70, width: 270 }) : i ? { right: -14, top: -4, width: 164 } : { right: 118, top: 12, width: 130 }), filter: "drop-shadow(0 12px 30px rgba(0,0,0,.45))" }} />
-      ))}
-    </>
-  );
-}
-
-export function Blades({ r, every }: { r: R3; every: number | null }) {
-  const [gone, setGone] = useState<string[]>([]);
-  const queue = [r.lead, ...r.also].filter((x): x is Thing => !!x && !gone.includes(x.id));
-  const lead = queue[0] ?? r.lead!;
-  const rest = [...(r.lead !== lead && r.lead ? [r.lead] : []), ...r.mine].filter((x) => x !== lead);
-  // The one that changed since I was last here stands open.
+export function Blades({ r, every, held }: { r: R3; every: number | null; held: boolean }) {
+  const q = useQueue(r);
   const [open, setOpen] = useState<string | null>(null);
-  const stood = open ?? null;
+  const flip = (id: string) => setOpen((o) => (o === id ? null : id));
   return (
     <div data-r3="blades">
       <AnimatePresence initial={true} mode="popLayout">
-        {[lead, ...rest].map((t, i) => (
-          <Blade key={t.id} t={t} now={r.now} i={i} first={!i} open={stood === t.id} onOpen={() => setOpen((o) => (o === t.id ? null : t.id))} onDone={() => setGone((g) => [...g, t.id])} every={every} />
+        {[...(q.lead ? [q.lead] : []), ...q.rest].map((t, i) => (
+          <Blade key={t.id} t={t} r={r} i={i} first={!i} open={open === t.id} onOpen={() => flip(t.id)} onDone={() => q.done(t.id)} every={every} held={held} />
         ))}
       </AnimatePresence>
+      <Away r={r} className="mt-2" />
       <League r={r} className="mt-1" />
-      {r.theirs.map((t: ShowThing, i) => (
-        <Blade key={t.id} t={t} now={r.now} i={i + 1} first={false} open={stood === t.id} onOpen={() => setOpen((o) => (o === t.id ? null : t.id))} onDone={() => {}} every={null} faded />
-      ))}
+      {r.theirs.length > 0 && (
+        <div data-r3-theirs={r.theirs.length} className="mt-4">
+          <h2 className="mb-6 px-4 type-section">On the couch too</h2>
+          {r.theirs.map((t, i) => (
+            <Blade key={t.id} t={t} r={r} i={i + 1} open={open === t.id} onOpen={() => flip(t.id)} every={null} held={held} />
+          ))}
+        </div>
+      )}
+      <Tail r={r} look="blade" />
     </div>
   );
 }

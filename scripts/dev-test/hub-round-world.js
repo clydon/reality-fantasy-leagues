@@ -42,6 +42,10 @@ const SCENES = {
   // Patriots leading the Jets 7-3 in the second quarter, six other games on, Survivor's Ep 4 still to watch.
   r3a: { at: "2026-10-22T17:30:00-04:00", through: 5 },
   r3g: { at: "2026-10-18T14:00:00-04:00", through: 4 },
+  // The Patriots as the one next thing: that Sunday at 11, the pick due by 1. And the quiet week: Thursday 17 December, the day after
+  // Survivor's finale, the Patriots not on until Monday.
+  r3s: { at: "2026-10-18T11:00:00-04:00", through: 4 },
+  r3d: { at: "2026-12-17T16:10:00-05:00", through: 13 },
 };
 const DIR = path.join(".ui-atlas", "ti");
 const CLOCK = path.join(DIR, "clock.json");
@@ -88,8 +92,10 @@ const MARKS = {
   },
 };
 MARKS.hidden = MARKS.sports = MARKS.a;
-MARKS.r3a = { traitors: { alex: 6, jordan: 6, casey: 5 }, challenge: { alex: 13, jordan: 13, casey: 11 }, survivor: { alex: 4, jordan: 5, casey: 5 }, belowdeck: { alex: 2, casey: 2 }, race: { jordan: 5, casey: 4 } };
+MARKS.r3a = { traitors: { alex: 6, jordan: 6, casey: 5 }, challenge: { alex: 13, jordan: 13, casey: 11 }, survivor: { alex: 4, jordan: 5, casey: 5 }, belowdeck: { alex: 2 }, race: { jordan: 5, casey: 4 } };
 MARKS.r3g = { traitors: { alex: 6, jordan: 6, casey: 5 }, challenge: { alex: 12, jordan: 11, casey: 11 }, survivor: { alex: 3, jordan: 4, casey: 4 }, belowdeck: { alex: 1, casey: 1 }, race: { jordan: 4, casey: 3 } };
+MARKS.r3s = MARKS.r3g;
+MARKS.r3d = MARKS.d;
 /** Round 3's words, each about its episode. */
 const SAID_3 = [
   ["challenge", 12, "jordan", "Leti sent Justin home, I did NOT see that coming", 3],
@@ -225,7 +231,7 @@ async function up(pool) {
   // What the couch said and sent, at its time after each airing.
   await pool.query("DELETE FROM chat_messages WHERE couch_id = $1", [made.couchId]);
   const airAt = async (key, n) => (key === "survivor" ? Date.parse(season.premiere + "T20:00:00-04:00") + (n - 1) * 7 * 864e5 + (n > 6 ? 3600_000 : 0) : new Date((await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [seasons[key], n])).rows[0].air_at).getTime());
-  const lines = scene.startsWith("r3") ? SAID_3 : scene === "d" ? SAID_D : scene === "twelve" ? [...SAID, ...SAID_12] : SAID;
+  const lines = /^r3[ags]/.test(scene) ? SAID_3 : /d$/.test(scene) ? SAID_D : scene === "twelve" ? [...SAID, ...SAID_12] : SAID;
   for (const [key, n, who, text, hours] of lines) {
     if (!seasons[key] || !on.includes(who) || (marks[key][who] ?? -1) < n) continue;
     const at = Math.min((await airAt(key, n)) + hours * 3600_000, now - 30 * 60_000);
@@ -247,7 +253,12 @@ async function up(pool) {
     await pool.query("INSERT INTO team_follows (user_id, league, team_id, name, short, abbreviation, color, my_team) VALUES ($1, 'football/nfl', '12', 'Kansas City Chiefs', 'Chiefs', 'KC', 'e31837', true) ON CONFLICT DO NOTHING", [users.alex]);
     await pool.query("INSERT INTO sports_watching (couch_id, game_id, user_id, league) VALUES ($1, '401873062', $2, 'football/nfl') ON CONFLICT DO NOTHING", [made.couchId, users.alex]);
   }
-  if (scene.startsWith("r3")) drawn(scene, { seasons, users, now });
+  // Two of the couch wear a photo, as two of the real three do: stock portraits made for mockups (randomuser.me), kept in .ui-atlas.
+  for (const who of ["jordan", "casey"]) {
+    const file = path.join(".ui-atlas", "hub-r3", "photos", `${who}.jpg`);
+    if (users[who] && fs.existsSync(file)) await pool.query("INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/jpeg', now()) ON CONFLICT (user_id) DO UPDATE SET picture = $2, type = 'image/jpeg', updated_at = now()", [users[who], fs.readFileSync(file)]);
+  }
+  drawn(scene, { seasons, users, now });
   const out = { scene, at: s.at, couchId: made.couchId, seasons, games, users };
   fs.writeFileSync(path.join(DIR, "world.json"), JSON.stringify(out, null, 2));
   return out;
@@ -261,22 +272,45 @@ async function up(pool) {
  */
 function drawn(scene, { seasons, users, now }) {
   const R3 = path.join(".ui-atlas", "hub-r3");
-  const file = (key, kind) => (fs.existsSync(path.join("public", "test-art", "hub-r3", `${key}-${kind}`)) ? `/test-art/hub-r3/${key}-${kind}` : null);
-  const art = Object.fromEntries(Object.entries(seasons).map(([key, id]) => [id, { key, poster: key === "survivor" ? file(key, "poster.jpg") : (file(key, "season.jpg") ?? file(key, "poster.jpg")), back: file(key, "back.jpg"), logo: file(key, "logo.png") }]));
-  const NE = { id: "17", abbr: "NE", name: "Patriots", city: "New England", color: "002a5c", alt: "c60c30", logo: "/test-art/hub-r3/logo-ne.png" };
-  const CHI = { id: "3", abbr: "CHI", name: "Bears", city: "Chicago", color: "0b1c3a", alt: "e64100", logo: "/test-art/hub-r3/logo-chi.png" };
-  const NYJ = { id: "20", abbr: "NYJ", name: "Jets", city: "New York", color: "115740", alt: "ffffff", logo: "/test-art/hub-r3/logo-nyj.png" };
-  const a = scene === "r3a";
-  const out = {
-    art,
-    moved: a ? [{ who: users.jordan, season: seasons.challenge, from: 12, to: 13, at: now - 20 * 60_000 }] : [{ who: users.casey, season: seasons.survivor, from: 3, to: 4, at: now - 14 * 3600_000 }],
-    hadSeen: a ? { [seasons.survivor]: { latest: 4 } } : {},
-    moves: a ? [{ season: seasons.traitors, title: "Pick who stays", by: "2026-10-22T20:00:00-04:00", game: "Pool Party" }, { team: true, title: "Pick a winner", by: "2026-10-22T20:15:00-04:00", game: "Pick'em" }] : [],
-    team: a
-      ? { league: "football/nfl", event: "401873010", away: { ...NE, record: "4-2" }, home: { ...CHI, record: "4-2" }, mine: "17", at: "2026-10-22T20:15:00-04:00", network: "Prime Video", line: "Bears by 3", with: [users.jordan], live: null }
-      : { league: "football/nfl", event: "401873001", away: { ...NYJ, record: "1-4" }, home: { ...NE, record: "3-2" }, mine: "17", at: "2026-10-18T13:00:00-04:00", network: "CBS", line: "Patriots by 7", with: [users.jordan], live: plays(path.join(R3, "nyj.json"), "2026-10-18T14:00:00-04:00") },
-    league: a ? { name: "NFL", week: "Week 7", on: 0, next: "13 more this week" } : { name: "NFL", week: "Week 6", on: 6, scores: board(path.join(R3, "oct18.json")) },
+  fs.mkdirSync(R3, { recursive: true });
+  const has = (key, kind) => (fs.existsSync(path.join("public", "test-art", "hub-r3", `${key}-${kind}`)) ? `/test-art/hub-r3/${key}-${kind}` : null);
+  const art = Object.fromEntries(
+    Object.entries(seasons).map(([key, id]) => {
+      // The next season has no poster yet: the show's own.
+      const k = key === "traitors6" ? "traitors" : key;
+      return [id, { key, poster: key === "survivor" || key === "traitors6" ? has(k, "poster.jpg") : (has(k, "season.jpg") ?? has(k, "poster.jpg")), back: has(k, "back.jpg"), logo: has(k, "logo.png") }];
+    })
+  );
+  const team = (abbr, id, name, city, color, alt) => ({ id, abbr, name, city, color, alt, logo: `/test-art/hub-r3/logo-${abbr.toLowerCase()}.png` });
+  const NE = team("NE", "17", "Patriots", "New England", "002a5c", "c60c30");
+  const nfl = (event, at, network, line, away, home, more = {}) => ({ league: "football/nfl", event, away, home, mine: NE.id, at, network, line, with: [users.jordan], live: null, ...more });
+  const jets = (live) => nfl("401873001", "2026-10-18T13:00:00-04:00", "CBS", "Patriots by 7.5", { ...team("NYJ", "20", "Jets", "New York", "115740", "ffffff"), record: "2-3" }, { ...NE, record: "3-2" }, { live });
+  const chargers = nfl("401873093", "2026-11-29T16:05:00-05:00", "CBS", "CBS", { ...NE, record: "5-5" }, { ...team("LAC", "24", "Chargers", "Los Angeles", "0080c6", "ffc20e"), record: "1-9" });
+  const moved = (who, key, from, to, ms) => (users[who] && seasons[key] ? [{ who: users[who], season: seasons[key], from, to, at: now - ms }] : []);
+  const MIN = 60_000, HOUR = 60 * MIN;
+  const pick = (title, by) => [{ who: users.alex, team: true, title, by, game: "Pick'em" }];
+  // Each scene's own; a scene not here has the week after the bye, and nothing moved.
+  const SCENE = {
+    r3a: {
+      moved: moved("jordan", "challenge", 12, 13, 20 * MIN),
+      hadSeen: { [seasons.survivor]: { latest: 4 } },
+      moves: [{ who: users.alex, season: seasons.traitors, title: "Pick who stays", by: "2026-10-22T20:00:00-04:00", game: "Pool Party" }, ...pick("Pick a winner", "2026-10-22T20:15:00-04:00")],
+      team: nfl("401873010", "2026-10-22T20:15:00-04:00", "Prime Video", "Bears by 3", { ...NE, record: "4-2" }, { ...team("CHI", "3", "Bears", "Chicago", "0b1c3a", "e64100"), record: "4-2" }),
+      league: { name: "NFL", week: "Week 7", on: 0, next: "13 more this week" },
+    },
+    r3g: { moved: moved("casey", "survivor", 3, 4, 14 * HOUR), team: jets(plays(path.join(R3, "nyj.json"), "2026-10-18T14:00:00-04:00")), league: { name: "NFL", week: "Week 6", on: 6, scores: board(path.join(R3, "oct18.json")) }, watching: [users.jordan] },
+    r3s: { moved: moved("casey", "survivor", 3, 4, 11 * HOUR), moves: pick("Pick a winner", "2026-10-18T13:00:00-04:00"), team: { ...jets(null), with: [] }, league: { name: "NFL", week: "Week 6", on: 0, next: "First at 1 PM" } },
+    r3d: {
+      moved: moved("jordan", "australia", 3, 4, 35 * MIN),
+      team: nfl("401873139", "2026-12-21T20:15:00-05:00", "ESPN", "ESPN", { ...NE, record: "7-6" }, { ...team("KC", "12", "Chiefs", "Kansas City", "e31837", "ffb612"), record: "9-4" }),
+      league: { name: "NFL", week: "Week 15", on: 0, next: "Tonight 8:15 PM" },
+    },
+    twelve: { moved: [...moved("nadia", "challenge", 13, 14, 25 * MIN), ...moved("bea", "survivor", 7, 8, 16 * HOUR)], league: { name: "NFL", week: "Week 10", on: 2, scores: board(path.join(R3, "nov15.json"), "T21:05") } },
+    b: { league: { name: "NFL", week: "Week 11", on: 0, next: "Tomorrow 8:15 PM" } },
   };
+  // A game nobody's in yet has nobody at it: "with" is who's there now.
+  const out = { art, moved: [], hadSeen: {}, moves: [], fans: [users.alex, users.jordan].filter(Boolean), watching: [], team: { ...chargers, with: [] }, league: null, ...SCENE[scene] };
+  if (!out.team.live) out.team.with = scene === "r3a" ? [users.jordan] : [];
   fs.writeFileSync(path.join(R3, "overlay.json"), JSON.stringify(out, null, 1));
 }
 /** A recorded game's plays from a moment on: the score, the clock and the words at each, as they happened. */
@@ -289,9 +323,9 @@ function plays(file, from) {
   return all.slice(i, i + 24);
 }
 /** The league's other games on at that hour, by their two teams (no score kept: it's the held rule's to show). */
-function board(file) {
+function board(file, hour = "T17:00") {
   if (!fs.existsSync(file)) return [];
-  return JSON.parse(fs.readFileSync(file, "utf8")).events.filter((e) => e.date.includes("T17:00") && !/NE/.test(e.shortName)).map((e) => ({ name: e.shortName, teams: e.competitions[0].competitors.map((c) => ({ abbr: c.team.abbreviation, color: c.team.color })) }));
+  return JSON.parse(fs.readFileSync(file, "utf8")).events.filter((e) => e.date.includes(hour) && !/\bNE\b/.test(e.shortName)).map((e) => ({ name: e.shortName, teams: e.competitions[0].competitors.map((c) => ({ abbr: c.team.abbreviation, color: c.team.color })) }));
 }
 
 (async () => {

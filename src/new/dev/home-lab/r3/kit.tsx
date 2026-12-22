@@ -4,7 +4,7 @@
 // next game, with what's up on it for me and who else is there; the order is the user's (what's up, the shows, alive, a number). The
 // pieces: a show's own title, the track a friend's face moves along, the ask with its first words written, the one yellow act. Dev only.
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp, Check, Lock, Play as PlayIcon, Plus } from "lucide-react";
 import { m } from "@/components/motion";
 import { Avatar } from "../../../ui/bars";
 import { NavLink } from "../../../nav";
@@ -54,7 +54,11 @@ export interface Overlay {
   art: Record<string, { key: string; poster: string | null; back: string | null; logo: string | null }>;
   moved: { who: string; season: string; from: number; to: number; at: number }[];
   hadSeen: Record<string, { latest: number }>;
-  moves: { season?: string; team?: true; title: string; by: string; game: string }[];
+  moves: { who?: string; season?: string; team?: true; title: string; by: string; game: string }[];
+  /** Whose team it is (nobody else sees the game, the league or a score). */
+  fans?: string[];
+  /** Of them, who is watching it now. */
+  watching?: string[];
   team: TeamGame | null;
   league: { name: string; week: string; on: number; next?: string; scores?: { name: string; teams: { abbr: string; color: string }[] }[] } | null;
 }
@@ -63,6 +67,8 @@ export interface Due {
   title: string;
   by: number | null;
   to: string;
+  /** Something to go and do (watch it), not a move that can be done here. */
+  go?: true;
 }
 export interface ShowThing {
   kind: "show";
@@ -75,6 +81,8 @@ export interface ShowThing {
   due: Due | null;
   moved: { who: Mark; from: number; to: number; at: number } | null;
   here: { id: string; name: string }[];
+  /** The last thing a friend said on an episode I've seen. */
+  said: { who: { id: string; name: string }; text: string } | null;
   /** A new episode since this phone last showed the page. */
   fresh: boolean;
   /** When it next matters to me. */
@@ -99,17 +107,21 @@ export interface R3 {
   mine: Thing[];
   theirs: ShowThing[];
   league: Overlay["league"];
+  /** Someone at a game I don't follow: a person, and nothing of the game. */
+  away: { id: string; name: string; what: string }[];
+  /** Nothing said yet: the first question. */
+  fresh: boolean;
   model: HubModel;
 }
 
 /** The page's things in the user's order. */
-export function useR3(model: HubModel | null, o: Overlay, now: number): R3 | null {
+export function useR3(model: HubModel | null, o: Overlay, now: number, bare = false): R3 | null {
   return useMemo(() => {
     if (!model) return null;
     const people = new Map(model.people.map((p) => [p.id, p.name]));
     const thing = (s: HubShow, mine: boolean): ShowThing => {
       const real = s.moves[0];
-      const drawn = o.moves.find((x) => x.season === s.seasonId);
+      const drawn = o.moves.find((x) => x.season === s.seasonId && (!x.who || x.who === model.me.id));
       const due: Due | null = !mine
         ? null
         : drawn
@@ -126,38 +138,48 @@ export function useR3(model: HubModel | null, o: Overlay, now: number): R3 | nul
         show: s,
         mine,
         title: s.name,
-        art: { poster: a?.poster ?? s.art, back: a?.back ?? s.backdrop ?? s.art, logo: a?.logo ?? null },
+        art: a && bare ? { poster: a.poster, back: a.back, logo: a.logo } : { poster: a?.poster ?? s.art, back: a?.back ?? s.backdrop ?? s.art, logo: a?.logo ?? null },
         due,
         moved: mv && who ? { who, from: mv.from, to: mv.to, at: mv.at } : null,
         here: model.watching.filter((w) => w.seasonId === s.seasonId).map((w) => ({ id: w.userId, name: w.name })),
+        said: ((l) => (l ? { who: { id: l.who.id, name: l.who.name }, text: l.text } : null))([...(s.story?.talk ?? [])].reverse().find((l) => !l.who.you)),
         fresh: !!o.hadSeen[s.seasonId] && o.hadSeen[s.seasonId].latest < s.latest,
         at: due?.by ?? s.next?.at ?? null,
       };
     };
     const shows = model.shows.map((s) => thing(s, true));
-    const t = o.team;
-    const pick = o.moves.find((x) => x.team);
-    const team: TeamThing | null = t ? { kind: "team", id: t.event, game: t, due: pick ? { title: pick.title, by: Date.parse(pick.by), to: paths.matchup(t.league, t.event) } : null, here: t.with.map((id) => ({ id, name: people.get(id) ?? "" })), at: Date.parse(t.at) } : null;
+    const fan = !o.fans || o.fans.includes(model.me.id);
+    const t = fan ? o.team : null;
+    const pick = o.moves.find((x) => x.team && (!x.who || x.who === model.me.id));
+    const team: TeamThing | null = t ? { kind: "team", id: t.event, game: t, due: pick ? { title: pick.title, by: Date.parse(pick.by), to: paths.matchup(t.league, t.event) } : null, here: t.with.filter((id) => id !== model.me.id).map((id) => ({ id, name: people.get(id) ?? "" })), at: Date.parse(t.at) } : null;
     const all: Thing[] = [...shows, ...(team ? [team] : [])];
     const soon = (x: Thing) => x.at != null && x.at > now && x.at - now < 14 * 3600_000;
     // What's up, most pressing first: my team on now; a move due (the soonest); tonight; an episode that's out; then what's next.
     const press = (x: Thing): number => {
       if (x.kind === "team") return x.game.live ? 0 : x.due ? 1 : soon(x) ? 3 : 9;
       if (x.due && x.due.by && x.due.by - now < 14 * 3600_000) return 1;
+      // A move is the thing people forget: it comes before anything there is to watch.
+      if (x.due) return 2;
       if (soon(x)) return 3;
       if (x.show.ready) return 4;
-      if (x.due) return 5;
       return x.show.over ? 9 : 7;
     };
     const order = [...all].sort((a, b) => press(a) - press(b) || (a.at ?? 9e15) - (b.at ?? 9e15));
-    const lead = order[0] ?? null;
-    const also = order.slice(1).filter((x) => press(x) <= 1 || (x.due && press(x) <= 5));
+    const theirs = model.theirs.map((s) => thing(s, false)).sort((a, b) => +!!b.moved - +!!a.moved);
+    // Nothing of mine on: a new season of a show I've watched, else what a friend has just moved on, else the season just over.
+    const mineNames = new Set(shows.map((x) => x.title));
+    const back = order.length && press(order[0]) >= 9 ? (theirs.find((x) => mineNames.has(x.title) && x.show.latest === 0) ?? theirs.find((x) => x.moved)) : undefined;
+    const lead = back ?? order[0] ?? null;
+    const also = order.filter((x) => x !== lead).filter((x) => press(x) <= 1 || (x.due && press(x) <= 5));
     // The shows: the freshest first (someone moved, a new episode, someone there), then by when they're next on.
-    const life = (x: Thing) => (x.kind === "team" ? (x.game.live ? 0 : 2) : x.moved ? 0 : x.here.length ? 0 : x.show.ready ? 1 : x.show.over ? 8 : 4);
-    const mine = order.filter((x) => x !== lead).sort((a, b) => life(a) - life(b) || (a.at ?? 9e15) - (b.at ?? 9e15));
-    const theirs = model.theirs.map((s) => thing(s, false));
-    return { now, lead, also, mine, theirs, league: o.league, model };
-  }, [model, o, now]);
+    const life = (x: Thing) => (x.kind === "team" ? (x.game.live ? 0 : x.at - now < 36 * 3600_000 ? 2 : 5) : x.moved ? 0 : x.here.length ? 0 : x.show.ready ? 1 : x.show.over ? 8 : 4);
+    // With nothing of mine on, what a friend has just moved on stands among mine: it's the page's life.
+    const quiet = !shows.some((x) => !x.show.over);
+    const alive = quiet ? theirs.filter((x) => x.moved && x !== lead) : [];
+    const mine = [...order, ...alive].filter((x) => x !== lead).sort((a, b) => life(a) - life(b) || (a.at ?? 9e15) - (b.at ?? 9e15));
+    const away = fan || !o.team ? [] : (o.watching ?? []).map((id) => ({ id, name: people.get(id) ?? "", what: `the ${(o.team!.away.id === o.team!.mine ? o.team!.away : o.team!.home).name}` }));
+    return { now, lead, also, mine, theirs: theirs.filter((x) => x !== lead && !alive.includes(x)), league: fan ? o.league : null, away, fresh: model.fresh, model };
+  }, [model, o, now, bare]);
 }
 
 // ---------- motion ----------
@@ -171,6 +193,8 @@ export const EASE = [0.16, 1, 0.3, 1] as const;
 
 /** "Tonight 8 PM", "Tomorrow 8 PM", "Wed 8 PM", "Jan 14": never an hour for a night weeks off. */
 export function whenWords(t: number, now: number): string {
+  const min = Math.round((t - now) / 60_000);
+  if (min > 0 && min < 60) return `In ${min} minutes`;
   const d = dayDiff(t, now);
   if (d === 0) return `${new Date(t).getHours() >= 17 ? "Tonight" : "Today"} ${hourOf(t)}`;
   if (d === 1) return `Tomorrow ${hourOf(t)}`;
@@ -179,10 +203,22 @@ export function whenWords(t: number, now: number): string {
   return new Date(t).getHours() < 12 ? dayOf(t, true) : airTime(t);
 }
 export const byWords = (t: number, now: number) => (dayDiff(t, now) === 0 ? `by ${hourOf(t)}` : `by ${dayOf(t)}`);
+/** What the lead asks of me: the move that's due; else the episode that's out, tonight's, or a season to come. */
+export function actOf(t: Thing, now: number, fresh = false): Due | null {
+  if (t.due && !fresh) return t.due;
+  if (t.kind === "team") return null;
+  const s = t.show;
+  if (fresh) return { title: "Start Episode 1", by: null, to: paths.watch(s.seasonId, 1), go: true };
+  if (!t.mine) return { title: s.latest ? "Watch it too" : "Count me in", by: null, to: paths.show(s.seasonId), go: true };
+  if (s.next?.at && s.next.at - now < 14 * 3600_000 && !s.ready) return { title: "Watch along", by: null, to: paths.watch(s.seasonId), go: true };
+  if (s.ready) return { title: `Watch Episode ${s.ready.n}`, by: null, to: paths.watch(s.seasonId, s.ready.n), go: true };
+  return null;
+}
 /** "just watched 13", "watched 4 last night". */
 export function movedWords(at: number, ep: number, now: number): string {
   const min = (now - at) / 60_000;
-  return min < 90 ? `just watched ${ep}` : dayDiff(at, now) === 0 ? `watched ${ep} today` : dayDiff(at, now) === -1 ? `watched ${ep} last night` : `watched ${ep}`;
+  const what = `Episode ${ep}`;
+  return min < 90 ? `just watched ${what}` : dayDiff(at, now) === 0 ? `watched ${what}` : dayDiff(at, now) === -1 ? `watched ${what} last night` : `watched ${what}`;
 }
 
 // ---------- a show's own title ----------
@@ -204,12 +240,40 @@ export function Img({ src, position = "50% 30%", className = "", style }: { src:
   return src ? <img src={src} alt="" draggable={false} className={`object-cover ${className}`} style={{ objectPosition: position, ...style }} /> : <span className={`block bg-card ${className}`} style={style} />;
 }
 
+/** A season with no poster: its name is the picture. Its own colour (its name's, kept), the name as large as the frame takes, lit from above. */
+const HUES = ["#d9632f", "#7a4fc4", "#2f7fd0", "#0f9a86", "#c93f73", "#b98a1e"];
+const hueOf = (name: string) => HUES[[...name].reduce((t, c) => (t * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
+/** The season's art, or where there's none its name as the art. `name`: the size its name is set at (0: the frame says the name itself). */
+export function Art({ t, kind, position, className = "", style, name = 0 }: { t: ShowThing; kind: "poster" | "back"; position?: string; className?: string; style?: CSSProperties; name?: number }) {
+  const src = t.art[kind] ?? t.art[kind === "poster" ? "back" : "poster"];
+  if (src) return <Img src={src} position={position} className={className} style={style} />;
+  const hue = hueOf(t.title);
+  return (
+    <span className={`block overflow-hidden ${className}`} style={{ background: `radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, ${hue} 92%, white) 0%, ${hue} 34%, color-mix(in oklab, ${hue} 38%, #06080c) 100%)`, ...style }}>
+      {name > 0 && (
+        <b className="type-title grid size-full place-items-center px-4 text-center text-white [text-shadow:0_8px_40px_rgba(0,0,0,.35)]" style={{ fontSize: name, lineHeight: 0.84 }}>
+          {t.title}
+        </b>
+      )}
+    </span>
+  );
+}
+
 // ---------- the one act ----------
 
 /** The yellow act: its name, and by when on its trailing edge. Done, it says so and leaves. */
 export function Act({ due, now, className = "", onDone }: { due: Due; now: number; className?: string; onDone?: () => void }) {
   const [done, setDone] = useState(false);
   const last = due.by != null && due.by - now < 3600_000 && due.by > now;
+  if (due.go)
+    return (
+      <NavLink href={due.to} data-r3-go className={`nd-press relative flex h-[54px] w-full items-center justify-between rounded-[4px] bg-chyron pl-5 pr-4 text-chyron-foreground ${className}`}>
+        <span className="type-tab" style={{ fontSize: 21 }}>
+          {due.title}
+        </span>
+        {due.title.startsWith("Count") ? <Plus className="size-6" strokeWidth={3} aria-hidden /> : <PlayIcon className="size-5 fill-current" aria-hidden />}
+      </NavLink>
+    );
   return (
     <button
       type="button"
@@ -251,6 +315,8 @@ export function Track({ t, className = "", size = 26, delay = 0.45, line = "rgba
   const total = Math.max(s.total, 1);
   const pct = (n: number) => Math.min(1, Math.max(0, n / total));
   const at = [...new Set(s.marks.map((x) => x.seen))].sort((a, b) => a - b);
+  /** Two numbers too near to read lean away from each other. */
+  const lean = (i: number) => (w ? 6 * (+(i > 0 && (pct(at[i]) - pct(at[i - 1])) * w < 22) - +(i < at.length - 1 && (pct(at[i + 1]) - pct(at[i])) * w < 22)) : 0);
   return (
     <span
       ref={(el) => {
@@ -263,10 +329,13 @@ export function Track({ t, className = "", size = 26, delay = 0.45, line = "rgba
     >
       <i aria-hidden className="absolute inset-x-0 h-[2px] rounded-full bg-white/25" style={{ top: size / 2 - 1 }} />
       <i aria-hidden className="absolute left-0 h-[2px] rounded-full" style={{ top: size / 2 - 1, width: `${pct(s.latest) * 100}%`, background: line, boxShadow: `0 0 10px ${line}` }} />
-      {at.map((n) => {
-        const here = s.marks.filter((x) => x.seen === n).sort((a, b) => +a.you - +b.you);
+      {at.map((n, k) => {
+        const all = s.marks.filter((x) => x.seen === n);
+        // Three at a stop, me and whoever moved always among them; the rest are a count.
+        const first = [...all].sort((a, b) => +(b.you || t.moved?.who.id === b.id) - +(a.you || t.moved?.who.id === a.id)).slice(0, 3);
+        const here = first.sort((a, b) => +a.you - +b.you);
         return (
-          <span key={n} className="absolute top-0 flex flex-col items-center" style={{ left: `calc(${pct(n) * 100}% - ${pct(n) * size}px)` }}>
+          <span key={n} className="absolute top-0 flex flex-col items-center" style={{ left: `${pct(n) * 100}%`, transform: `translateX(${-pct(n) * 100}%)` }}>
             <span className="flex">
               {here.map((x, i) => {
                 const moved = t.moved && t.moved.who.id === x.id ? t.moved : null;
@@ -277,8 +346,11 @@ export function Track({ t, className = "", size = 26, delay = 0.45, line = "rgba
                   </m.span>
                 );
               })}
+              {all.length > 3 && <b className="ml-1 self-center type-num text-badge text-white/85">+{all.length - 3}</b>}
             </span>
-            <b className="type-num mt-[3px] text-body-small text-white [text-shadow:0_1px_4px_rgba(0,0,0,.8)]">{n}</b>
+            <b className="type-num mt-[3px] text-body-small text-white [text-shadow:0_1px_4px_rgba(0,0,0,.8)]" style={{ transform: `translateX(${lean(k)}px)` }}>
+              {n}
+            </b>
           </span>
         );
       })}
@@ -309,7 +381,7 @@ export function Life({ t, now, className = "", glass = true }: { t: ShowThing; n
       </span>
       {step === "said" ? (
         <>
-          <span className="truncate type-row">
+          <span className={`truncate type-row ${can ? "" : "pr-2.5"}`}>
             {mv.who.name} <span className="font-normal text-white/85">{movedWords(mv.at, mv.to, now)}</span>
           </span>
           {can && (
@@ -357,6 +429,43 @@ export function Here({ here, className = "", word = "is in" }: { here: { id: str
   );
 }
 
+/** What a friend said on it, small on the art; and how much more waits past where I am, never what. */
+export function Said({ t, className = "" }: { t: ShowThing; className?: string }) {
+  if (!t.said) return null;
+  return (
+    <NavLink href={paths.show(t.show.seasonId, "chat")} data-r3-said={t.said.who.name} className={`nd-press inline-flex min-h-11 max-w-[300px] items-center gap-2.5 rounded-[22px] bg-[rgba(11,14,21,.58)] py-1.5 pl-1.5 pr-4 text-white backdrop-blur-md ${className}`}>
+      <FaceDot id={t.said.who.id} name={t.said.who.name} size={32} />
+      <span className="type-small leading-snug">{t.said.text}</span>
+    </NavLink>
+  );
+}
+/** A show the others watch and I don't: who's on it, and one touch to join them. */
+export function Invite({ t, className = "" }: { t: ShowThing; className?: string }) {
+  const on = t.show.marks.filter((x) => !x.you);
+  if (t.mine || !on.length) return null;
+  return (
+    <span data-r3-invite={on.length} className={`inline-flex h-11 max-w-full items-center gap-2 rounded-full bg-[rgba(11,14,21,.62)] pl-1.5 pr-1.5 text-white backdrop-blur-md ${className}`}>
+      <span className="flex">
+        {on.slice(0, 3).map((x, i) => (
+          <FaceDot key={x.id} id={x.id} name={x.name} size={28} className={i ? "-ml-2" : ""} />
+        ))}
+      </span>
+      <span className="truncate type-row">{on.length === 1 ? on[0].name : on.length === 2 ? `${on[0].name} and ${on[1].name}` : `${on[0].name} and ${on.length - 1} more`}</span>
+      <NavLink href={paths.show(t.show.seasonId)} className="nd-press -my-1 grid h-11 flex-none place-items-center pl-1">
+        <span className="grid h-8 place-items-center rounded-full bg-white/18 px-3.5 text-body-small font-bold">Join</span>
+      </NavLink>
+    </span>
+  );
+}
+export function Waits({ t }: { t: ShowThing }) {
+  return t.show.waits > 0 && t.show.ready ? (
+    <span className="flex items-center gap-1 type-row text-white/85" aria-label={`${t.show.waits} messages wait past where you are`}>
+      <Lock className="size-3.5" aria-hidden />
+      {t.show.waits}
+    </span>
+  ) : null;
+}
+
 /** The recorded game, a play at a time, for the lab's film: every `every` ms the next play. */
 export function useLive(game: TeamGame, every: number | null): Play | null {
   const [i, setI] = useState(0);
@@ -386,7 +495,9 @@ export const STYLES = `
 .r3-ping { animation: r3-ping 2.2s cubic-bezier(.16,1,.3,1) infinite; }
 @keyframes r3-breathe { 0%, 55% { transform: translateX(-110%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
 .r3-breathe::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 42%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); animation: r3-breathe 4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .r3-ping, .r3-breathe::before { animation: none; } }
+@keyframes r3-glow { 0%, 100% { opacity: .35; } 50% { opacity: .7; } }
+.r3-glow { opacity: .5; animation: r3-glow 3.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .r3-ping, .r3-breathe::before, .r3-glow { animation: none; } }
 `;
 
 export const showHref = (t: Thing) => (t.kind === "show" ? paths.show(t.show.seasonId) : paths.matchup(t.game.league, t.game.event));
