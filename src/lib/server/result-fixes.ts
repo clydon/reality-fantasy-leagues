@@ -21,7 +21,7 @@ import { seasonGroups } from "./desk-facts";
 import { undoDesk } from "./desk-undo";
 import { botAvailable, mayFill } from "./episode-recaps";
 import { changeHere, ruleHere, storedOf, type HereFix } from "./fix-here";
-import { writeFix } from "./fix-write";
+import { CHANGED_SINCE, heldOn, writeFix } from "./fix-write";
 import { seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { scoreBook } from "./live-results";
@@ -115,6 +115,8 @@ export interface FixView {
   settledAt: string | null;
   /** Settled in the last days: still said on the page. */
   fresh: boolean;
+  /** Fixed, and one of its results was changed again since, by a change that stands: it isn't put back before that one is. */
+  later: boolean;
 }
 export interface OpinionView {
   id: string;
@@ -321,6 +323,13 @@ async function mustHaveSeen(user: SessionUser, seasonId: string, episode: number
   await refuseTestPlayer(user.id, "fix results");
   if ((await seenThrough(user.id, seasonId)) < episode) throw new HttpError(403, `Reveal Episode ${episode} first`);
 }
+/** The same of a fix as it's sent, before it's read against the results (resolve): to someone behind, "That's how it is already" would say their
+ *  guess was right. */
+async function mustHaveSeenIts(user: SessionUser, seasonId: string, body: FixBody): Promise<void> {
+  const episode = Number(body.episode);
+  if (!Number.isInteger(episode) || episode < 1) throw new HttpError(400, "Which episode?");
+  await mustHaveSeen(user, seasonId, episode);
+}
 
 // ---------- what it would do ----------
 
@@ -355,8 +364,8 @@ export async function tryFix(user: SessionUser, seasonId: string, couchId: strin
   const who = await askerOf(user, seasonId, couchId);
   const only = Array.isArray(body.only) ? who.runs.filter((g) => (body.only as unknown[]).includes(g.id)) : null;
   if (only && !only.length) throw new HttpError(403, "Only whoever runs a game can change it there");
+  await mustHaveSeenIts(user, seasonId, body);
   const fix = await resolve(seasonId, body, { here: !!only });
-  await mustHaveSeen(user, seasonId, fix.episode);
   const mine = who.here.filter((g) => g.yours);
   const list = only ?? (mine.length ? mine : who.here);
   const { rows: seats } = await pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [list.map((g) => g.id), user.id]);
@@ -414,8 +423,8 @@ const hereOf = (seasonId: string, f: Resolved): HereFix => ({ seasonId, episode:
  *  and whether our bot is to be asked (the route does, once it has answered). */
 export async function sendFix(user: SessionUser, seasonId: string, couchId: string | null, body: FixBody & { hand?: unknown }): Promise<{ id: string; ask: boolean; joined: boolean; batch: string | null }> {
   const who = await askerOf(user, seasonId, couchId);
+  await mustHaveSeenIts(user, seasonId, body);
   const fix = await resolve(seasonId, body);
-  await mustHaveSeen(user, seasonId, fix.episode);
   const hand = body.hand === true;
   if (hand && !who.hand) throw new HttpError(403, "Whoever runs the season settles it by hand");
   if (hand && fix.verb === "check") throw new HttpError(400, "There's nothing to settle: say what it was");
@@ -464,8 +473,8 @@ export async function fixHere(user: SessionUser, seasonId: string, couchId: stri
   const who = await askerOf(user, seasonId, couchId);
   const list = who.runs.filter((g) => !Array.isArray(body.only) || body.only.includes(g.id));
   if (!list.length) throw new HttpError(403, "Only whoever runs a game can change it there");
+  await mustHaveSeenIts(user, seasonId, body);
   const fix = await resolve(seasonId, body, { here: true });
-  await mustHaveSeen(user, seasonId, fix.episode);
   if (fix.verb === "check") throw new HttpError(400, "Say what it was");
   return changeHere(user, list.map((g) => ({ leagueId: g.id, name: g.name })), hereOf(seasonId, fix));
 }
@@ -776,6 +785,7 @@ export async function overrule(user: SessionUser, seasonId: string, couchId: str
     } else if (f.change_id) await undoDesk(user, f.change_id);
     return { everyone: true, batch: null };
   }
+  if (to === "back" && f.change_id && (await heldOn(pool, seasonId)).has(f.change_id)) throw new HttpError(409, CHANGED_SINCE);
   const exileType = await exileTypeOf(seasonId);
   const live = await liveOf(pool, seasonId, f.episode_number, exileType);
   const done = f.done ?? { takes: [], puts: [] };
@@ -863,6 +873,7 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
       : { rows: [] },
     botAvailable(bot),
   ]);
+  const later = rows.some((f) => f.state === "fixed" && f.change_id) ? await heldOn(pool, seasonId) : null;
   const ids = who.here.map((g) => g.id);
   const named = new Map(who.here.map((g) => [g.id, g.name]));
   const mine = who.here.filter((g) => g.yours).map((g) => g.id);
@@ -912,6 +923,7 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
         at: f.created_at.toISOString(),
         settledAt: f.settled_at?.toISOString() ?? null,
         fresh: f.fresh,
+        later: f.state === "fixed" && !!f.change_id && !!later?.has(f.change_id),
       };
     }),
     opinions: asked.map((o): OpinionView => ({ id: o.id, ep: o.ep, type: o.type, name: o.name, from: person(o.asked_by, o.from_name, true), who: person(o.asked_of, o.of_name, true), answer: o.answer, words: o.words })),

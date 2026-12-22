@@ -133,6 +133,21 @@ export function writesOf(takes: FixChange[], puts: FixChange[], live: { id: stri
   return { remove: [...new Set(takes.map((t) => t.id).filter((id): id is string => !!id && ids.has(id) && !kept.has(id)))], change, add };
 }
 
+/** A change to a season's results as its Undo keeps it: each one it touched, and when that had last been decided as it found it. */
+export interface Touched {
+  id: string;
+  found: { id: string; at: string | null }[];
+}
+/** The changes a later one holds, of those standing: it decided one of the same results again. Undone out of turn, the first puts back what it
+ *  found over the later one's, then the later one puts back what the first had left: both say undone, and the result is gone. Each change
+ *  decides a result anew, so whichever found it decided later is the later one, whichever was written down first. */
+export function heldChanges(standing: Touched[]): Set<string> {
+  const at = (x: string | null) => (x ? Date.parse(x) : -Infinity);
+  const last = new Map<string, number>();
+  for (const c of standing) for (const r of c.found) last.set(r.id, Math.max(last.get(r.id) ?? -Infinity, at(r.at)));
+  return new Set(standing.filter((c) => c.found.some((r) => at(r.at) < last.get(r.id)!)).map((c) => c.id));
+}
+
 // ---------- the question ----------
 
 export interface FixQuestion {

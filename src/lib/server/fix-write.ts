@@ -1,4 +1,5 @@
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
+import { heldChanges, type Touched } from "@/lib/game/result-fix";
 import { lockEpisode, submitIn, type SubmittedFact } from "./community-results";
 import type { Before } from "./desk-facts";
 import { HttpError } from "./http-error";
@@ -60,17 +61,20 @@ export async function writeFix(client: PoolClient, w: FixWrite): Promise<FixWrit
   let researchId: string | null = null;
   let addIds: string[] = [];
   if (w.add.length) {
-    // A result once corrected to someone else keeps its own row, so putting it back on the first person takes the correction off; while it's
-    // still the other person's it can't be both.
-    const { rows: moved } = await client.query<{ id: string; status: string; now: string }>(
-      `SELECT d.id, d.status, d.applied->>'castawayName' AS now FROM season_decisions d
+    // The rows these results have already, kept as they are before the answer below settles them: one the answers disagree on is held out of the
+    // games, that answer lets it in, and put back as the answer left it, it would stay in.
+    const { rows: there } = await client.query<{ id: string; status: string; now: string | null }>(
+      `SELECT d.id, d.status, CASE WHEN lower(d.applied->>'castawayName') <> lower(d.castaway_name) THEN d.applied->>'castawayName' END AS now FROM season_decisions d
          JOIN jsonb_to_recordset($3::jsonb) AS a(kind text, name text, event text) ON a.kind = d.kind AND lower(a.name) = lower(d.castaway_name) AND a.event = d.event_type
-        WHERE d.season_id = $1 AND d.episode_number = $2 AND d.applied ? 'castawayName' AND lower(d.applied->>'castawayName') <> lower(d.castaway_name)`,
+        WHERE d.season_id = $1 AND d.episode_number = $2`,
       [w.seasonId, w.episode, JSON.stringify(w.add.map((a) => ({ kind: a.kind, name: a.castawayName, event: a.eventType ?? "" })))]
     );
+    // A result once corrected to someone else keeps its own row, so putting it back on the first person takes the correction off; while it's
+    // still the other person's it can't be both.
+    const moved = there.filter((o) => o.now);
     const held = moved.find((o) => o.status === "accepted" && !w.remove.includes(o.id));
     if (held) throw new HttpError(409, `That one was put down as ${held.now}'s. Take it off ${held.now} first.`);
-    befores.push(...(await snap(moved.map((o) => o.id))));
+    befores.push(...(await snap(there.map((o) => o.id))).filter((b) => !befores.some((x) => x.id === b.id)));
     // An answer by hand of the sender's own, for only what it says (a vouch: it's against nothing).
     const sent = await submitIn(client, { seasonId: w.seasonId, episode: w.episode, source: "hand", userId: w.sender.userId, couchId: w.sender.couchId, covers: { only: true }, facts: w.add, provenance: w.provenance });
     researchId = sent.researchId;
@@ -89,4 +93,22 @@ export async function writeFix(client: PoolClient, w: FixWrite): Promise<FixWrit
     await settleFlags(remove, "upheld");
   }
   return { researchId, addIds, list: befores.map(({ id, ...before }) => ({ id, before })), counts };
+}
+
+/** What an Undo out of turn is answered with. */
+export const CHANGED_SINCE = "That result was changed again since: undo the later change first";
+
+/** The season's changes that can't be undone yet, since a later one standing decided some of the same results again (result-fix.ts heldChanges):
+ *  fixes, the desk's or the Episodes tab's, and what the desk decided one result or several at a time. */
+export async function heldOn(db: Pool | PoolClient, seasonId: string): Promise<Set<string>> {
+  const { rows } = await db.query<Touched>(
+    `SELECT c.id, CASE WHEN c.entity = 'fact' THEN jsonb_build_array(jsonb_build_object('id', c.entity_id, 'at', c.undo->'before'->'decided_at'))
+                       ELSE (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', x->'id', 'at', x->'before'->'decided_at')), '[]'::jsonb) FROM jsonb_array_elements(c.undo->'list') AS x) END AS found
+       FROM admin_changes c
+      WHERE c.undone_at IS NULL
+        AND ((c.entity = 'season' AND c.entity_id = $1 AND c.undo->>'type' IN ('fix', 'facts'))
+          OR (c.entity = 'fact' AND c.undo->>'type' = 'fact' AND c.entity_id IN (SELECT d.id::text FROM season_decisions d WHERE d.season_id = $2::uuid)))`,
+    [seasonId, seasonId]
+  );
+  return heldChanges(rows);
 }

@@ -390,6 +390,9 @@ async function settle(client: PoolClient, seasonId: string, key: { showId: strin
   return out;
 }
 
+/** The same in a caller's transaction that has the episode's lock (an Undo that puts results back, then settles: results-check.ts restoreFix). */
+export const settleIn = async (client: PoolClient, seasonId: string, episode: number): Promise<Settled> => settle(client, seasonId, await seasonKey(client, seasonId), episode);
+
 /** Settles one episode again on its own (a flag, a withdrawal), in a transaction under the episode's lock. */
 export async function settleNow(seasonId: string, episode: number, before?: (client: PoolClient) => Promise<void>): Promise<Settled> {
   const client = await pool.connect();
@@ -397,7 +400,7 @@ export async function settleNow(seasonId: string, episode: number, before?: (cli
     await client.query("BEGIN");
     await lockEpisode(client, seasonId, episode);
     if (before) await before(client);
-    const settled = await settle(client, seasonId, await seasonKey(client, seasonId), episode);
+    const settled = await settleIn(client, seasonId, episode);
     await client.query("COMMIT");
     return settled;
   } catch (e) {

@@ -1,7 +1,8 @@
 // A fix to an episode's results, end to end on the real routes (src/lib/server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2), with a
 // stand-in bot (fake-bot.js): what it would do before it's sent (and nothing written), sent and agreed with, in part, kept, couldn't tell,
-// the bot away, carried to ChatGPT, taken back, joined, by hand, overruled both ways, in one game only and back, a second opinion; who's
-// told of each (part 3: the bell's rows, once, never someone behind); and who may do which. Every total and every result is as it was at the end.
+// the bot away, carried to ChatGPT, taken back, joined, by hand, overruled both ways, in one game only and back, a second opinion; two fixes to one
+// result, undone in either order and at once; one the answers disagree on, put in and back out; a guess from someone behind; who's told of each
+// (part 3: the bell's rows, once, never someone behind); and who may do which. Every total and every result is as it was at the end.
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
 //   BASE=http://localhost:3031 node scripts/dev-test/check-result-fixes.js [--only=sent,link]
@@ -252,6 +253,90 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
       check(undo.status === 200, "here: undone from Recent changes", undo.body);
     });
 
+    // Two fixes to one result come off newest first: each keeps what it found, so the older one's would go back over the later one's.
+    const since = /changed again since/;
+    const back = (id) => post("alex", { action: "overrule", id, to: "back" });
+    const byHand = async (body) => {
+      const r = await post("alex", { action: "send", hand: true, episode: EP, takes: [], puts: [], ...body });
+      if (r.status !== 200) throw new Error(`a fix by hand was refused: ${JSON.stringify(r)}`);
+      return r.body.id;
+    };
+    const outAndIn = async () => [await byHand({ verb: "remove", about, takes: await takes(KRISTIN) }), await byHand({ verb: "add", about, puts: [{ name: KRISTIN, type: "idolPlayed" }] })];
+    const stands = async (id) => (await read("alex")).fixes.find((f) => f.id === id);
+    await run("twice", async (at) => {
+      const [a, b] = await outAndIn();
+      check(same({ ...at, results: "" }, { ...(await picture()), results: "" }), "twice: out by one fix and in by the next, every total is as it was");
+      check((await stands(a)).later && !(await stands(b)).later, "twice: the older one says it was changed again since", [await stands(a), await stands(b)]);
+      const no = await back(a);
+      check(no.status === 409 && since.test(no.body.error), "twice: and can't be put back first", no);
+      check(!!(await fact(KRISTIN, "idolPlayed")) && (await stands(a)).state === "fixed", "twice: refused, nothing moved", await stands(a));
+      check((await back(b)).status === 200 && !(await fact(KRISTIN, "idolPlayed")) && !(await stands(a)).later, "twice: the later one back, the older one can be", await stands(a));
+      check((await back(a)).status === 200 && same(at, await picture()), "twice: and both back, everything is as it was", diff(at, await picture()));
+      const out = (await record()).facts.find((f) => f.ep === EP && f.kind === "elimination");
+      const left = (from, to) => byHand({ verb: "moment", about: { type: from, names: [out.name] }, takes: [{ id: out.id, name: out.name, type: from }], puts: [{ name: out.name, type: to }] });
+      const [c, d] = [await left(`out:${out.method}`, "out:Quit"), await left("out:Quit", "out:Medically Evacuated")];
+      check((await back(c)).status === 409, "twice: how they left, changed twice: the first waits too");
+      check((await back(d)).status === 200 && (await back(c)).status === 200 && same(at, await picture()), "twice: newest first, they left as they did", diff(at, await picture()));
+      // At once, over and over: whichever gets there first, neither is lost.
+      for (let i = 0; i < 4; i++) {
+        const two = await outAndIn();
+        const said = await Promise.all((i % 2 ? [0, 1, 0, 1] : [1, 0, 1, 0]).map((k) => back(two[k])));
+        const all = said.map((r) => r.status);
+        if ((await stands(two[0])).state === "fixed") await back(two[0]);
+        check(all.every((s) => s === 200 || s === 409) && all.filter((s) => s === 200).length <= 2 && same(at, await picture()), `twice: both undone at once (${all.join(", ")}), as it was`, [said.map((r) => r.body), diff(at, await picture())]);
+      }
+    });
+
+    // One the answers disagree on is held out of the games. A fix's own answer tips it in, and its Undo leaves it as it was found: out.
+    await run("disputed", async (at) => {
+      const [name, type] = ["Devin Way", "tribeImmunity"];
+      const says = (who) =>
+        pool.query(
+          `INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source, submitted_by, couch_id, covers)
+           SELECT show_id, season_number, $2, '{}', '{"zt": true}', 'paste', $3, $4, $5::jsonb FROM show_seasons WHERE id = $1 RETURNING id`,
+          [W.seasonId, EP, W.users[who], W.couchId, JSON.stringify({ people: [name], kinds: ["event"] })]
+        );
+      const [yes, no] = [(await says("riley")).rows[0].id, (await says("jordan")).rows[0].id];
+      const row = (await pool.query("INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, event_type, from_research, status, fact_status) VALUES ($1, $2, true, 'event', $3, $4, true, 'pending', 'disputed') RETURNING id", [W.seasonId, EP, name, type])).rows[0].id;
+      await pool.query("INSERT INTO fact_sources (decision_id, research_id) VALUES ($1, $2)", [row, yes]);
+      const now = async () => (await pool.query("SELECT status, fact_status, locked_at FROM season_decisions WHERE id = $1", [row])).rows[0];
+      try {
+        check(!(await fact(name, type)), "disputed: one says so and one doesn't, so it's out of the games");
+        const id = await byHand({ verb: "add", about: { type, names: [name] }, puts: [{ name, type }] });
+        check(!!(await fact(name, type)) && diff(at, await picture()).length > 0, "disputed: put in by hand, it scores", diff(at, await picture()));
+        await back(id);
+        const n = await now();
+        check(!(await fact(name, type)) && n.status === "pending" && n.fact_status === "disputed" && !n.locked_at, "disputed: put back, it's out again, and still a question", n);
+        check(same(at, await picture()), "disputed: every total as it was", diff(at, await picture()));
+        if (await fact(name, type)) await byHand({ verb: "remove", about: { type, names: [name] }, takes: [{ id: row, name, type }] });
+      } finally {
+        await pool.query("DELETE FROM season_decisions WHERE id = $1", [row]);
+        await pool.query("DELETE FROM episode_research WHERE id = ANY($1::uuid[])", [[yes, no]]);
+      }
+    });
+
+    // Someone behind the episode, guessing: a true one and a false one are answered alike.
+    await run("behind", async () => {
+      const [jelly] = await takes(JELLY);
+      const guesses = { true: { verb: "add", takes: [], puts: [{ name: JELLY, type: "idolPlayed" }] }, false: { verb: "add", takes: [], puts: [{ name: "Devin Way", type: "idolPlayed" }] }, "of who it was": { verb: "remove", takes: [jelly], puts: [] }, "of nobody here": { verb: "add", takes: [], puts: [{ name: "Nobody Here", type: "idolPlayed" }] } };
+      for (const [who, actions] of [["sam", ["try", "send"]], ["alex", ["here", "try", "send"]]]) {
+        const was = (await pool.query("SELECT seen_through, keep_up FROM show_follows WHERE user_id = $1 AND season_id = $2", [W.users[who], W.seasonId])).rows[0];
+        await pool.query("UPDATE show_follows SET seen_through = $3, keep_up = 'off' WHERE user_id = $1 AND season_id = $2", [W.users[who], W.seasonId, EP - 1]);
+        try {
+          for (const action of actions) {
+            const said = {};
+            for (const [what, body] of Object.entries(guesses)) {
+              const r = await post(who, { action, episode: EP, ...body, ...(who === "alex" ? { only: [first.runs[0].id], hand: action === "send" } : {}) });
+              said[what] = `${r.status} ${JSON.stringify(r.body)}`;
+            }
+            check(new Set(Object.values(said)).size === 1 && said.true.startsWith("403"), `behind: ${who} guesses (${action}), and every guess is answered alike`, said);
+          }
+        } finally {
+          await pool.query("UPDATE show_follows SET seen_through = $3, keep_up = $4 WHERE user_id = $1 AND season_id = $2", [W.users[who], W.seasonId, was.seen_through, was.keep_up]);
+        }
+      }
+    });
+
     // The desk's own Check the results writes through the same core (fix-write.ts), with its own Undo.
     await run("desk", async (at) => {
       const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
@@ -261,8 +346,14 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
         const r = await desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${EP}/check`, { remove: [k.id], add: [{ kind: "event", name: "Devin Way", eventType: "idolPlayed" }], tell: false });
         check(r.status === 200 && r.body.added === 1 && r.body.removed === 1, "desk: one in and one out, in one go", r);
         check(!(await fact(KRISTIN, "idolPlayed")) && !!(await fact("Devin Way", "idolPlayed")) && diff(at, await picture()).length > 0, "desk: every game follows");
-        const u = await desk.call("POST", `/api/desk/changes/${r.body.changeId}/undo`, {});
+        const undo = () => desk.call("POST", `/api/desk/changes/${r.body.changeId}/undo`, {});
+        const f = await byHand({ verb: "add", about, puts: [{ name: KRISTIN, type: "idolPlayed" }] });
+        const no = await undo();
+        check(no.status === 409 && since.test(no.body.error), "desk: its Undo waits for a later fix to the same result, and says so", no);
+        await back(f);
+        const u = await undo();
         check(u.status === 200, "desk: and its Undo puts it back", u);
+        check((await undo()).status === 409, "desk: once");
       } finally {
         await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
       }

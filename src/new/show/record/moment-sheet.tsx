@@ -688,7 +688,8 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
           : "Our bot can’t look right now. ChatGPT can: it opens with the question written, and its answer comes back here"
       : [f.state === "kept" ? keptOf(f, ctx.sc, ctx.call) : settledWords(f), f.why].filter(Boolean).join(". ");
   const overrule = (to: "fixed" | "back", words: string) => async () => {
-    const r = await resultFixes.overrule(ctx.seasonId, ctx.couchId, f.id, to);
+    // Refused, it was settled again since this was read: how it stands now, under the words that say so.
+    const r = await resultFixes.overrule(ctx.seasonId, ctx.couchId, f.id, to).catch(async (e) => (await stands(), Promise.reject(e)));
     await stands();
     onDone();
     void refresh();
@@ -714,7 +715,11 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
         {f.state === "checking" && mine && <TakeBack ctx={ctx} f={f} className="min-h-11 text-row decoration-input" onDone={onDone} />}
         {hand && f.verb !== "check" && f.state === "checking" && <Quiet flush attr="settle" run={overrule("fixed", `Episode ${f.ep} fixed`)}>{hand === "everyone" ? "Fix it now" : "Fix it in your games"}</Quiet>}
         {hand && f.verb !== "check" && f.state === "kept" && <Quiet flush attr="overrule" run={overrule("fixed", `Episode ${f.ep} fixed`)}>{hand === "everyone" ? "Fix it anyway" : "Fix it in your games anyway"}</Quiet>}
-        {hand && f.state === "fixed" && <Quiet flush attr="overrule" run={overrule("back", "Put back as it was")}>{hand === "everyone" ? "Put it back" : "Put it back in your games"}</Quiet>}
+        {f.later ? (
+          <span data-later className="type-row flex min-h-11 items-center font-normal text-muted-foreground">Changed again since</span>
+        ) : (
+          hand && f.state === "fixed" && <Quiet flush attr="overrule" run={overrule("back", "Put back as it was")}>{hand === "everyone" ? "Put it back" : "Put it back in your games"}</Quiet>
+        )}
       </div>
     </div>
   );

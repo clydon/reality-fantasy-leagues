@@ -2,6 +2,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { seasonCastProperties } from "./cast-props";
 import { coversFact, type FactStatus } from "@/lib/game/fact-status";
 import { seasonFormat } from "@db/season-rule-changes.js";
+import type { Pool, PoolClient } from "pg";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { settleNow } from "./community-results";
 import { pool, HttpError } from "./db";
@@ -251,14 +252,15 @@ export async function restoreFacts(list: { id: string; before: Before }[], userI
   if (season) await syncSeasonLeagues(season, userId, { quiet: opts.quiet });
 }
 
-async function putBack(id: string, before: Before): Promise<{ season_id: string; episode_number: number }> {
-  const { rows } = await pool.query(
+/** One result as it was before a change to it. `db`: a caller's transaction (a fix's Undo, results-check.ts). */
+export async function putBack(id: string, before: Before, db: Pool | PoolClient = pool): Promise<{ season_id: string; episode_number: number }> {
+  const { rows } = await db.query(
     `UPDATE season_decisions SET status = $2, fact_status = $3, locked_at = $4, locked_by = $5, applied = $6::jsonb, decided_at = COALESCE($7, decided_at), decided_by = $8
       WHERE id = $1 RETURNING season_id, episode_number`,
     [id, before.status, before.fact_status, before.locked_at, before.locked_by, before.applied == null ? null : JSON.stringify(before.applied), before.decided_at, before.decided_by]
   );
   if (!rows.length) throw new HttpError(404, "Fact not found");
   // Its decided_at moved with the desk's change; the leagues compare it, so a fresh one makes them take it again.
-  await pool.query("UPDATE season_decisions SET decided_at = clock_timestamp() WHERE id = $1", [id]);
+  await db.query("UPDATE season_decisions SET decided_at = clock_timestamp() WHERE id = $1", [id]);
   return rows[0];
 }

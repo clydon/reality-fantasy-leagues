@@ -106,3 +106,20 @@ test("carried to ChatGPT: two addresses, a yes, no or can't tell for each, read 
   assert.equal(readAnswer(book, `https://x.com/r/?r=${book.run}-${none.code}`).found, false);
   assert.equal(readAnswer(book, `https://x.com/r/?r=${book.run}-${found.code}`).refused, "part");
 });
+
+test("an older change waits for the later one on the same result, whichever was written down first; undone, that one holds nothing", () => {
+  const at = (n) => `2026-12-22T10:00:0${n}.000Z`;
+  const change = (id, ...found) => ({ id, found: found.map(([result, n]) => ({ id: result, at: n === null ? null : at(n) })) });
+  // Out by one and in by the next: each keeps when the result had last been decided as it found it.
+  const out = change("out", ["idol", 1]);
+  const back = change("in", ["idol", 2]);
+  assert.deepEqual([...F.heldChanges([out, back])], ["out"]);
+  assert.deepEqual([...F.heldChanges([back, out])], ["out"]);
+  assert.deepEqual([...F.heldChanges([out])], []);
+  // Three in a row come off one at a time, the newest first.
+  assert.deepEqual([...F.heldChanges([out, back, change("again", ["idol", 3])])], ["out", "in"]);
+  // One result in common is enough; none, and they're apart. A result nobody had decided was found first.
+  assert.deepEqual([...F.heldChanges([change("two", ["idol", 1], ["vote", 1]), change("vote", ["vote", 4])])], ["two"]);
+  assert.deepEqual([...F.heldChanges([out, change("vote", ["vote", 4])])], []);
+  assert.deepEqual([...F.heldChanges([change("first", ["idol", null]), out])], ["first"]);
+});
