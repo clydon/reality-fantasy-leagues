@@ -48,6 +48,16 @@ export function behindSaid(p: { wall: number; moment: number | null; words?: str
   return [p.words ? `At ${p.words}` : null, far].filter(Boolean).join(", ") || null;
 }
 
+/** How a game ended, at its end on the watch along: "Bills won by 3", "Bills won by 3 in overtime", "Yankees won by 1 in 11 innings",
+ *  "Tied 20–20". `periods`: how many were played, of the sport's `regulation`, in its word ("quarter", "inning"). */
+export function endedSaid(sides: { short: string; score: number }[], g: { periods: number; regulation: number; word: string }): string {
+  const [w, l] = [...sides].sort((a, b) => b.score - a.score);
+  if (!w || !l) return "Final";
+  if (w.score === l.score) return `Tied ${w.score}–${l.score}`;
+  const more = g.periods > g.regulation ? (g.word === "inning" ? ` in ${g.periods} innings` : " in overtime") : "";
+  return `${w.short} won by ${w.score - l.score}${more}`;
+}
+
 /** The header's two words: `where` (big) and `state` (small, beside its dot). */
 export function headerWords(h: HeaderIn): { where: string; state: string } {
   // Before the start, both words are about the start: when it is, in the sport's word, and that it hasn't begun. Never "Live".

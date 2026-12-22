@@ -46,6 +46,7 @@ import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
+import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
 import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
@@ -958,7 +959,12 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
                   first play, the matchup and when it starts or how it stands. */}
               <div className="[&>section]:mt-0">
-                <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
+                {/* Over at your moment: how it ended, never the last down still drawn (end-strip.tsx). */}
+                <Stage
+                  over={atEnd && sides.length === 2}
+                  field={<SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />}
+                  end={sides.length === 2 ? <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} onRecap={() => lookInto("plays")} /> : null}
+                />
               </div>
             </div>
             <div data-wa-part="game" className="pb-4">
@@ -993,7 +999,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           scored={scores.length}
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
-          where={started ? here : null}
+          where={started && !atEnd ? here : null}
+          over={atEnd}
           prompt={prompts && !atEnd && started && !sync ? <CallPromptPop league={league} event={event} game={game} plays={seenPlays} sides={sides} moment={m} couchId={couch?.id ?? null} model={model} /> : null}
           prompts={asksHere ? { on: prompts, toggle: togglePrompts } : null}
           above={
@@ -2045,7 +2052,9 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 function CallsHere({ answers, folds, league }: { answers: Answer[]; folds: ReturnType<typeof useFolds>; league: string }) {
   const decided = answers.filter((a) => a.state);
   const right = decided.filter((a) => a.state === "right").length;
-  const fact = decided.length ? `${right} of ${decided.length} right${decided.length < answers.length ? ` · ${answers.length - decided.length} to settle` : ""}` : `${answers.length} on this game`;
+  // A half tied counts neither way and has nothing left to settle.
+  const open = answers.filter((a) => !a.state && !a.off).length;
+  const fact = decided.length ? `${right} of ${decided.length} right${open ? ` · ${open} to settle` : ""}` : `${answers.length} on this game`;
   const { letters, color } = gameMark(YOUR_CALLS, "Your calls");
   return (
     <FoldCard id={YOUR_CALLS} folds={folds} line={{ mark: <FoldMark color={color}>{letters}</FoldMark>, name: "Your calls", fact }} attrs={{ "data-sport-yours-calls": "" }}>
@@ -2159,6 +2168,8 @@ function LiveChat(p: {
   stamp: (at: number) => string | null;
   /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
   where: string | null;
+  /** The game's over at your moment (the empty chat says so). */
+  over: boolean;
   above?: React.ReactNode;
   /** A call that's come up by itself, over the top of the chat (call-prompt.tsx), and its switch in the filter; null where they don't. */
   prompt?: React.ReactNode;
@@ -2270,7 +2281,13 @@ function LiveChat(p: {
       <ChatPane chat={chat} split={null} paused={p.paused} over={p.prompt} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
-            {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
+            {p.over
+              ? p.couchId
+                ? "Nobody chatted during this one. You still can."
+                : "No Reddit thread was kept for this game."
+              : p.couchId
+                ? "Your couch's messages and Reddit's game threads show here as the game reaches you."
+                : "Reddit's game threads show here as the game reaches you."}
             {p.live && !subs.length && p.reddit?.subs[0] && !off && (
               <a
                 data-reddit-open={p.reddit.subs[0]}

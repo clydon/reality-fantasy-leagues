@@ -177,6 +177,8 @@ export type Answer = {
   chip?: string;
   /** A bet's stake and, once it's settled at your moment, what it did to the bank (+100, −100: lane 6 part 49's Betting pool). */
   stake?: { on: number; net: number };
+  /** Settled with nobody right (a half tied): it doesn't count, right or wrong. */
+  off?: true;
   /** The box's words where it has no team or face (a total's "O/U", a margin's "±"). */
   glyph?: string;
 };
@@ -227,7 +229,11 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
     : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && endsPeriod(p.kind)).map((p) => p.period));
   const ends = Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
   const { margin: d, state } = partState({ periods: [from, to], toEnd: a.toEnd }, side.id, { sides: at.sides.map((s) => s.id), score: at.score, ends, over: at.over });
-  return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
+  // Ended, how it came out, never "Down 7" as if it's still on; tied, nobody's right, as the rows say ("No winner · it doesn't count":
+  // lane 6 part 61, it was marked wrong here).
+  const off = state !== null && d === 0;
+  const how = off ? "Tied, no winner" : state ? (d > 0 ? `Won by ${d}` : `Lost by ${-d}`) : lead(d);
+  return { key, label, second: how, state: off ? null : state, ...(off ? { off: true as const } : {}), mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${how.toLowerCase()}${off ? "" : said(state)}` };
 }
 
 /** One player at his own number (lane 6 part 61): his face, what you said ("246 or more") and his number so far at your moment. Right or

@@ -27,6 +27,7 @@
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
+//   watch-<event>  a matchup's watch along as it opens, no chip tapped (watch-BK: a final's; --clock=keep leaves its clock alone)
 //   fold-<event>  a matchup's More ways to play, opened (fold-CG); --tap=line.PYDS:over answers a question there first (an answer
 //               is the account's: use it on a throwaway world alone; lane 6 part 61)
 //   page-ask.<event>.<id>  the page of a question's own game (page-ask.EJ.part.h1; lane 6 part 60)
@@ -379,6 +380,8 @@ async function sheetWhole(p, file) {
             ? { whole: true, go: (q) => goto(q, `/show/${game(v.slice(6)).seasonId}/draft?game=${game(v.slice(6)).leagueId}`) }
             : v.startsWith("show-") && game(v.slice(5))
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), Number(arg("slides", 0)) && (await q.getByText(/^Skip$/).first().waitFor({ timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
+              : v.startsWith("watch-") && WORLD.events[v.slice(6)]
+              ? { go: (q) => watch(q, WORLD.events[v.slice(6)]) }
               : v.startsWith("fold-") && WORLD.events[v.slice(5)]
               ? { whole: true, go: (q) => foldOf(q, v.slice(5)) }
               : v.startsWith("bar-") && game(v.slice(4))

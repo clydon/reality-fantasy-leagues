@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { behindSaid, headerWords, timeOf } = jiti("../src/lib/sports/watch-header.ts");
+const { behindSaid, endedSaid, headerWords, timeOf } = jiti("../src/lib/sports/watch-header.ts");
 
 const startsAt = "2026-12-21T13:07:00.000Z";
 test("where you are in a game you're behind in, off your clock alone (lane 6 part 61)", () => {
@@ -22,6 +22,16 @@ test("where you are in a game you're behind in, off your clock alone (lane 6 par
   assert.equal(at({ moment: now - 30_000, words: null }), null);
   assert.equal(at({ moment: null, words: null }), null);
   assert.equal(behindSaid(null, now), null);
+});
+
+test("how it ended, at its end on the watch along (lane 6 part 61)", () => {
+  const s = (a, b) => [{ short: "Bills", score: a }, { short: "Chiefs", score: b }];
+  const nfl = { periods: 4, regulation: 4, word: "quarter" };
+  assert.equal(endedSaid(s(27, 24), nfl), "Bills won by 3");
+  assert.equal(endedSaid(s(24, 27), nfl), "Chiefs won by 3");
+  assert.equal(endedSaid(s(27, 24), { ...nfl, periods: 5 }), "Bills won by 3 in overtime");
+  assert.equal(endedSaid(s(5, 4), { periods: 11, regulation: 9, word: "inning" }), "Bills won by 1 in 11 innings");
+  assert.equal(endedSaid(s(20, 20), { ...nfl, periods: 5 }), "Tied 20–20");
 });
 
 const base = { league: "basketball/wnba", clock: { mode: "live" }, awayMs: null, asked: true, started: false, over: false, atEnd: false, startsAt, half: false, here: null, behindMs: 0 };
