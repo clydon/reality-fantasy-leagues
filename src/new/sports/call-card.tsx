@@ -276,13 +276,13 @@ export function CallCard(p: {
                 style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
                 onAnimationEnd={() => setNudge(null)}
                 className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
-                  on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
+                  on ? "chosen" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
                 } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
               >
                 {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
                 {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
                 <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
-                {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
+                {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] text-good`} aria-label="What happened" />}
                 {lost && <Cross className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3]`} aria-label="Not this time" />}
                 {faces.length > 0 && !won && !lost && (
                   <span className="flex flex-none -space-x-1" aria-label={faces.map((f) => (f.you ? "You" : f.name)).join(", ")}>
@@ -350,7 +350,7 @@ export function CallFace(p: {
           const side = p.sides.find((x) => x.id === o.value) ?? null;
           const across = !!side && p.options.length === 3;
           const on = p.mine === o.value;
-          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`;
+          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`;
           const inner = (
             <>
               {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} size="sm" team={`team:${p.league}:${side.id}`} />}
@@ -376,9 +376,12 @@ export function CallFace(p: {
 /** The night's calls on this game, added up (step 5: "Calls tonight: Andrew 4, You 3"): each person's points across the calls. */
 export function CallTally({ rows, label = "Calls tonight:" }: { rows: { name: string; you: boolean; points: number }[]; label?: string }) {
   if (!rows.length) return null;
+  // One line: past four, you, then whoever has the most, then how many more (lane 6 part 65: twelve ran off it without you).
+  const shown = rows.length > 4 ? [...rows.filter((r) => r.you), ...rows.filter((r) => !r.you)].slice(0, 3) : rows;
   return (
     <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
-      <b className="font-bold text-foreground">{label}</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      <b className="font-bold text-foreground">{label}</b> {shown.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      {rows.length > shown.length ? ` · ${rows.length - shown.length} more` : ""}
     </p>
   );
 }

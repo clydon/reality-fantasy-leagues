@@ -52,27 +52,17 @@ export function behindAt(
   return finalAt === null || moment < finalAt;
 }
 
-/** One of a season's games someone has a clock of their own on, or watches as if live (`taped`), and hasn't shown. */
-export interface BehindRow {
-  episode: number;
-  clock: Parameters<typeof behindAt>[0];
-  place: Parameters<typeof behindAt>[1];
-  taped: boolean;
-  startsAt: number | null;
-  finalAt: number | null;
-}
+/** A play that ends its period: ESPN's "end-period" and "end-of-half" (football, basketball), hockey's "period-end". */
+export const endsPeriod = (kind: string | null | undefined) => !!kind && kind !== "end-delay" && (/^end(-|$)/.test(kind) || kind === "period-end");
 
-/** The mark a season's picks wait at for someone behind live on its games: the week before the first of them, as someone holding that
- *  week's scores reads it; null when they're behind on none. */
-export function waitsBefore(rows: BehindRow[], now: number): number | null {
-  const held = rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, now)));
-  return held.length ? Math.max(0, Math.min(...held.map((r) => r.episode)) - 1) : null;
-}
-
-/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
- *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a
- *  play's time as ESPN stamps it (ISO) or ms. */
-export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean }[], period: number): number | null {
+/** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): its own end play, else the next
+ *  period's first play (the watch along counts a period over at either: watch-yours.tsx endsAt; the NHL live test: an intermission's
+ *  eighteen minutes held the 1st's pay till the 2nd's faceoff); null while neither has come. `at`: a play's time as ESPN stamps it
+ *  (ISO) or ms. */
+export function periodEndAt(plays: { at?: string | number | null; period: number; final?: boolean; kind?: string | null }[], period: number): number | null {
+  const ms = (at: string | number) => (typeof at === "number" ? at : Date.parse(at));
+  const end = plays.find((p) => p.period === period && !p.final && p.at != null && endsPeriod(p.kind) && Number.isFinite(ms(p.at)));
+  if (end) return ms(end.at!);
   let out: number | null = null;
   for (const p of plays) {
     if (p.final || p.period <= period || p.at == null) continue;
@@ -88,6 +78,24 @@ export function periodEndAt(plays: { at?: string | number | null; period: number
 export function shownAt(kept: number, until: { event: string; at: number } | null, yours: { moment: number; reached: (m: number) => number } | undefined): number | null {
   if (!until || !yours) return kept;
   return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
+}
+
+/** A final kept from someone behind live on one of its games as it ended: `events` theirs to catch up on, `morning` when it's said anyway. */
+export interface Waits {
+  events: string[];
+  morning: number;
+}
+
+/**
+ * When a final's line shows in the bell of someone who was behind on it as it ended (lane 6 part 65; the main session, 2026-12-22: "a late
+ * notice costs nothing, an early one spoils it"), and whether it may only say that it's over. Not before they've caught up on every
+ * game of it (`behind` false: their clock at its end, live again, or the score shown), new from when they did (`caught`); still behind the
+ * next morning, from then, as a line that says it's there to see. Null while it waits.
+ */
+export function waitedAt(kept: number, w: Waits, behind: (event: string) => boolean, caught: (event: string) => number | null, now: number): { at: number; waiting: boolean } | null {
+  if (w.events.some(behind)) return now < w.morning ? null : { at: Math.max(kept, w.morning), waiting: true };
+  const at = Math.max(kept, ...w.events.map((e) => caught(e) ?? 0));
+  return { at: Math.min(at, Math.max(kept, w.morning)), waiting: false };
 }
 
 /**
@@ -114,6 +122,12 @@ export function weekShare(
   );
 }
 
+/** The side ahead at your moment; null before the start, or level. */
+export function sideAhead(at: { started: boolean; score: Record<string, number> }): string | null {
+  const s = Object.entries(at.score).sort((a, b) => b[1] - a[1]);
+  return at.started && s.length > 1 && s[0][1] !== s[1][1] ? s[0][0] : null;
+}
+
 /** A week's Pick'em's share at your moment (the watch along's momentShare): before the engine has counted the week (`counted` null),
  *  weekShare over the finals you've seen with this game at your moment; once it has, this game's pick alone (the table takes its
  *  counted points out till your final). This game at your moment: the side ahead, "void" level at your final, else nothing. Null
@@ -132,6 +146,17 @@ export function weekAtMoment(
   if (counted) return at.started ? weekShare({ games: [], picks: week.picks }, points, event, here, () => false) : null;
   return at.started || week.games.some((g) => g.id !== event && g.winner && seen(g.id)) ? weekShare(week, points, event, here, seen) : null;
 }
+
+/** A head-to-head pick'em's week alone at your moment, by player id (lane 6 part 57): the finals of it you've seen and this game as it
+ *  stands, whether or not the engine has counted the week. The race against this week's opponent reads this, never the table, whose
+ *  totals are the whole season's (and this week's too once it's counted). Empty before anything of the week counts for you. */
+export const weekRaceAt = (
+  week: Parameters<typeof weekAtMoment>[0],
+  points: number,
+  event: string,
+  at: Parameters<typeof weekAtMoment>[4],
+  seen: (id: string) => boolean
+): Record<string, number> => weekAtMoment(week, points, null, event, at, seen) ?? {};
 
 /** Pick a few's share if it ended at your moment (lane 6 part 33): each seat's picks among the stat's leaders in the lines at your
  *  moment, `points` each; null before anyone has any of it, or for a question not taken by the most. A pick's line is by its provider

@@ -16,6 +16,7 @@ import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
 import { aloneEnd, andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { sportMatch } from "@/lib/game/match-words";
 import { nextCut } from "@/lib/game/game-twists";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
@@ -23,6 +24,7 @@ import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
+import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
 import { watchingNow, type WatchingNow } from "./watching-now";
 
@@ -188,8 +190,9 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
     seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
-    match: g.match ?? null,
+    match: g.part ? sportMatch(g.match) : (g.match ?? null),
     unit: lead.unit,
+    parts: g.part,
   });
   // A game in stages has a stage's places and its own: these are the overall's ("2nd overall · 4 points behind Jordan"; part 13).
   const words = lead.stages && me && words0.fact ? { ...words0, fact: `Overall · ${words0.fact.charAt(0).toLowerCase()}${words0.fact.slice(1)}` } : words0;
@@ -200,9 +203,9 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // Before the start, what the game asks in its own terms (the watch along's first night): "first to 50 wins", "pick 2 a night".
   const mates = lead.module === "teams" && me?.side ? rows.filter((r) => r !== me && r.side === me.side).map((r) => r.name) : [];
   const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
-  const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, cutOut: lead.cut?.out ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
+  const first = life === "before" ? firstNightWords({ lead: lead.module, parts: g.part, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, cutOut: lead.cut?.out ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
-  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, parts: g.part, final: g.match?.final ? (g.part ? "the championship" : true) : false }) : null;
   // Nobody else in the game (lane 7 part 19): its number and what it's measured against, never a place or a win.
   const alone = rows.length === 1 && me?.alone !== undefined ? aloneEnd({ lives: me.lives ?? null, out: !!me.out, alone: me.alone }, words) : null;
   const lw0 = lifeWords({
@@ -302,7 +305,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // Through cards (cards.ts), each game's standing and moves are its card's, served while nothing it was made from has moved: the
   // games aren't read in full, nor their seats, answers or calls. Your marks are kept marks (marks.ts) in place of seenThrough's, and
   // your seat in each game is the card's. Games in stages, Weekly Calls and Weekly Bingo are read today's way (a card's `hub.today`).
-  const [headers, cold, seated, schedules, points] = await Promise.all([
+  const [headers, cold, seated, schedules, points, behind] = await Promise.all([
     seasonHeaders(seasonIds),
     via ? null : today(ids, user.id, seasonIds),
     via && ids.length
@@ -310,10 +313,13 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       : null,
     seasonSchedules(seasonIds),
     couchPointCounts(couchId, people.map((p) => p.userId)),
+    momentsIn(user.id),
   ]);
   const mine = new Map<string, string>();
   for (const r of cold ? cold.seats : (seated?.rows ?? [])) if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
-  const marks = cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly });
+  // Behind live on one of a sport's games on your own clock (lane 6 part 64), its week waits for you here too: who won a game on it moves
+  // the couch's standings.
+  const marks = new Map([...(cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly }))].map(([id, m]) => [id, Math.min(m, behind.get(id)?.before ?? EVERYTHING)] as const));
   const cards = via
     ? await hubCards(
         list.filter((g) => !g.stageOf).map((g) => ({ leagueId: g.leagueId, seat: mine.get(g.leagueId) ?? "", markOf: () => cardMark(marks.get(g.seasonId) ?? 0) })),

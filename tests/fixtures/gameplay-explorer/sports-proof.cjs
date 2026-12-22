@@ -9,6 +9,7 @@
 //   change the game's spec ('game': at each game's start, a slate's).
 //   pool: 'real' (the league's real-size pool, its positions in the league's shares: runtime-sports.cjs REAL) or a number (that
 //   many, dealt the default lineup's slots in turn as before; with athletes: 'real', in the league's shares); left out, the teams' and four.
+//   people: how many play (3; up to 12: lane 6 part 65), the pool as many more athletes.
 //   A slate (a week of several games): slate (games a week, 2 to 6: twice as many teams, each athlete on one), its weeks seven days
 //   apart unless a schedule is given (each week's first game at its event's time; the rest a day and three hours apart).
 // Which league takes which game: node scripts/dev-test/profile-blockers.js, or the list in docs/GAMEPLAY-EXPLORER.md (sports).
@@ -16,7 +17,9 @@ const D = require('../../../tools/gameplay-bench/explorer/document.cjs');
 const Sports = require('../../../tools/gameplay-bench/explorer/runtime-sports.cjs');
 const Bench = require('../../../tools/gameplay-bench/sports.cjs');
 const G = require('../../../src/lib/game/game-spec');
+const MORE = ['Christopher', 'Priya', 'Jo', 'Maximilian', 'Dana', 'Theo', 'Nina', 'Omar', 'Beatriz'];
 module.exports = function sportsProof(options = {}) {
+  const people = [['ann', 'Ann'], ['bo', 'Bo'], ['cy', 'Cy'], ...MORE.map(n => [n.toLowerCase(), n])].slice(0, options.people ?? 3).map(([id, name]) => ({ id, name }));
   const league = options.league || 'football/nfl', completed = options.completed ?? 2;
   const base = typeof options.game === 'object' ? options.game : Bench.resolve(league, options.game || 'short').row.spec;
   const spec = { ...base, ...(options.closes ? { closes: options.closes } : {}), ...(options.from ? { span: { ...(base.span || {}), from: options.from, to: base.span?.to ?? null } } : {}) };
@@ -27,11 +30,11 @@ module.exports = function sportsProof(options = {}) {
   const events = schedule.map((airAt, i) => ({ id: 'sport-event-' + (i + 1), contextId: 'sport', number: i + 1, title: 'Synthetic game ' + (i + 1), airAt, resultStatus: i < completed ? 'final' : 'unavailable' }));
   return D.create({
     seed: options.seed ?? 42,
-    world: { contexts: [{ ...Sports.contextFor(league, { couch: 3, pool: options.pool ?? 3 * each + 4, ...(options.athletes ? { athletes: options.athletes } : {}) }), ...(options.slate ? { slate: { games: options.slate } } : {}) }], people: [{ id: 'ann', name: 'Ann' }, { id: 'bo', name: 'Bo' }, { id: 'cy', name: 'Cy' }].map(p => ((options.hides || []).includes(p.id) ? { ...p, hidesScores: true } : p)), ...(events.length ? { events } : {}) },
+    world: { contexts: [{ ...Sports.contextFor(league, { couch: people.length, pool: options.pool ?? people.length * each + 4, ...(options.athletes ? { athletes: options.athletes } : {}) }), ...(options.slate ? { slate: { games: options.slate } } : {}) }], people: people.map(p => ((options.hides || []).includes(p.id) ? { ...p, hidesScores: true } : p)), ...(events.length ? { events } : {}) },
     games: [{ id: 'g', contextId: 'sport', timing: options.timing || 'own-pace', spec }],
     situation: {
       clock,
-      marks: [['ann', options.ann ?? Math.max(0, completed - 1)], ['bo', options.bo ?? completed], ['cy', options.cy ?? completed]].map(([personId, through]) => ({ personId, contextId: 'sport', through })),
+      marks: [['ann', options.ann ?? Math.max(0, completed - 1)], ['bo', options.bo ?? completed], ...people.slice(2).map(p => [p.id, options[p.id] ?? completed])].map(([personId, through]) => ({ personId, contextId: 'sport', through })),
     },
     content: { completedEvents: completed, eventCount: count },
   });

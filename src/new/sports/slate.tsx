@@ -11,12 +11,13 @@
 // opens it. Lit means yours (the field with the white rule, green once it came true); a final's loser fades; a final you haven't seen
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
+import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, TrendingUp } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
-import { Btn } from "../ui/parts";
+import { Btn, SkipDots } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
 import { pickemRace, type Race } from "@/lib/sports/race";
 import { RaceChart } from "./race-chart";
@@ -26,7 +27,7 @@ import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { clockOf, dayOf, useGameScores } from "./scores";
-import { showGames } from "./held";
+import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
@@ -290,6 +291,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const shownDays: [string, QGame[]][] = lead ? [["This game", [lead]], ...without((g) => g === lead)] : folding ? without((g) => seenFinals.includes(g)) : days;
   // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
   const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
+  // Every one of them waiting only for your own clock on it (or watched as if live), never the shield: said as that, and which (lane 6
+  // part 64: "1 result hidden" didn't say why the week had no places).
+  const catching = heldGames.length > 0 && heldGames.every((w) => ((s) => !!s.place || s.recording)(scoreOf(w)));
   const [askShow, setAskShow] = useState(false);
   // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
   // hidden (a graph of the seen games alone would rewrite itself on Show).
@@ -314,7 +318,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // every row said nothing: part 11's cold read).
   const toPick = games.some((g) => !started(g));
   const allIn = toPick && people.every((p) => pickedOf(p.id) === games.length);
-  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} allIn={allIn} counts={toPick && !allIn} /> : null;
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={catching ? "clock" : heldGames.length > 0 ? "shield" : null} pickedOf={pickedOf} allIn={allIn} counts={toPick && !allIn} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -377,7 +381,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
+                <span className="text-muted-foreground">{catching ? `You’re behind on ${heldGames.length === 1 ? gameName(heldGames[0]) : `${heldGames.length} games`}` : heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -443,9 +447,12 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 /** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
  *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
  *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
-function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: "clock" | "shield" | null; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
-  const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
+  // Past eight, the six a glance shows (people-named.ts): who leads, and you with whoever is either side of you; everyone, a tap.
+  const [all, setAll] = useState(false);
+  const shown = table.length > 8 && !all ? rowsShown(table, (r) => r.you) : table;
+  const skips = new Set(shown.flatMap((r, i) => (i > 0 && table[table.indexOf(r) - 1] !== shown[i - 1] ? [r.id] : [])));
   const [lit, setLit] = useState<string | null>(null);
   const lookOf = useLookOrNull();
   if (held) {
@@ -457,8 +464,10 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       <section data-slate-standings="held" className="mt-5">
         <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
         {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
-        <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
-        <ol className="mt-3 flex flex-col gap-2">
+        <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once {held === "clock" ? "you’ve caught up" : "you show the scores"}</p>
+        {/* A row each only while it says how many they've picked; else their faces and names, side by side (the critique: four names filled a
+            quarter of the view). */}
+        <ol className={counts ? "mt-3 flex flex-col gap-2" : "mt-2 flex flex-wrap gap-x-4 gap-y-1"}>
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">
               <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
@@ -479,7 +488,8 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       {graph && <RaceChart race={graph.race} caption="Right picks, game by game" unit="Right picks" top={graph.top} xLabels={graph.labels} lit={lit} onLit={setLit} />}
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
-          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${r.you ? "chosen" : ""}`}>
+          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${skips.has(r.id) ? "mt-3" : ""} ${r.you ? "chosen" : ""}`}>
+            {skips.has(r.id) && <SkipDots className="-top-[17px] left-[53px]" />}
             {lit === r.id && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[3px]" style={{ background: lookOf?.colour(r.id) }} />}
             <button
               type="button"
@@ -487,7 +497,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               aria-pressed={graph && !r.you ? lit === r.id : undefined}
               aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
               onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
-              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
+              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,96px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
             >
             <span className="type-num text-right text-num-row text-muted-foreground">{ordinalPlace(r.place)}</span>
             {/* The face carries the row's link to its line, as each line ends in its face (lane 6 part 10, both lanes: a swatch beside a
@@ -505,6 +515,12 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
           </li>
         ))}
       </ol>
+      {table.length > 8 && (
+        <button type="button" data-slate-all aria-expanded={all} onClick={() => setAll((x) => !x)} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
+          {all ? "Show fewer" : `All ${table.length}`}
+          <ChevronDown className={`size-4 ${all ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      )}
       {!finals && <p className="mt-1.5 text-detail text-muted-foreground">A point for each right pick, as the games finish</p>}
     </section>
   );
@@ -522,7 +538,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
   let line: React.ReactNode;
   switch (look.kind) {
     case "over":
-      line = look.place === 1 ? (look.tiedWith.length ? `It's over: you tied ${look.tiedWith.join(" and ")} for 1st.` : "It's over: you won the week.") : `It's over: you finished ${place(look.place)}.`;
+      line = look.place === 1 ? (look.tiedWith.length ? `It's over: you tied ${someNamed(look.tiedWith)} for 1st.` : "It's over: you won the week.") : `It's over: you finished ${place(look.place)}.`;
       break;
     case "clinched":
       line = "Whatever happens, 1st is yours.";
@@ -555,7 +571,8 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
       line = `You can still finish 1st · ${gamesWord(look.left)} to come.`;
       break;
     case "out":
-      line = `You can't finish 1st. Best you can do is ${place(look.best)}.`;
+      // With games enough left it read as a mistake (lane 6 part 65's cold read: two behind, five to come): why.
+      line = look.same ? `You can't catch 1st: too many of your picks are theirs too. Best you can do is ${place(look.best)}.` : `You can't finish 1st. Best you can do is ${place(look.best)}.`;
       break;
     case "leader":
       // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).
@@ -663,7 +680,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   const face = (list: Picker[], side: "away" | "home") => (
     <span className={`flex min-w-0 items-center gap-1.5 ${side === "home" ? "justify-end" : ""}`}>
       <span className="flex flex-none gap-0.5">
-        {list.slice(0, 3).map((p) => (
+        {list.slice(0, 2).map((p) => (
           <span key={p.id} className={`rounded-[3px] ${p.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
             <Avatar id={p.id} name={p.name} size={18} />
           </span>
@@ -729,6 +746,6 @@ const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${
 /** Who's playing, said short: "Riley and Sam are playing", "Riley, Sam and 3 more are playing", "Nobody's playing yet". */
 function playingWords(names: string[], done = false): string {
   if (!names.length) return done ? "Nobody played" : "Nobody's playing yet";
-  const said = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const said = someNamed(names);
   return done ? `${said} played` : `${said} ${names.length === 1 ? "is" : "are"} playing`;
 }

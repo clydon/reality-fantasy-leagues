@@ -4,7 +4,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Air from "@/lib/game/air-schedule.js";
 import * as Spec from "@/lib/game/game-spec";
 import { byesOf, gameLocksOf, locksOf, type Closes } from "@/lib/sports/locks";
-import { paceBy, paceFloor, paceHours, playoffsEndBefore, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
+import { paceBegun, paceBy, paceFloor, paceHours, playoffsEndBefore, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
 import { liveLines, type LiveRow } from "./sports/live-lines";
 import { playoffsOver, teamInPlayoffs, type PlayoffGame } from "@/lib/sports/playoffs";
 import { stampCardChoices } from "./card-choices";
@@ -75,6 +75,7 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
     delete (ep as { shownGames?: unknown }).shownGames;
   });
   delete state.paceFloor;
+  delete state.paceBegun;
   delete state.paceHours;
   const { showId, wikiSeason } = state.settings;
   if (!showId || wikiSeason == null) return clear();
@@ -235,6 +236,7 @@ export async function partOpens(db: Pool | PoolClient, seasonId: string, part: P
  */
 async function stampPaceFloor(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
   delete state.paceFloor;
+  delete state.paceBegun;
   delete state.paceHours;
   if (!StateLogic.GhostLogic.ownPace(state)) return;
   const { rows } = await ask(
@@ -246,12 +248,16 @@ async function stampPaceFloor(db: Pool | PoolClient, state: LeagueState, seasonI
     [seasonId]
   );
   const league = typeof rows[0]?.sports_league === "string" ? (rows[0].sports_league as string).replace(/^[a-z]+:/, "") : null;
-  const by = league ? paceBy(league) : null;
+  if (!league) return;
+  const starts = (rows[0].starts ?? []) as { episode: number; at: string | null }[];
+  const begun = paceBegun(starts, Date.now());
+  if (begun !== null) state.paceBegun = begun;
+  const by = paceBy(league);
   if (!by) return;
   // BACKLOG 469 (d): the honour window's limit, for the floor and for each player's own game in a seat behind's week (rewindTo).
-  const hours = paceHours(league!);
+  const hours = paceHours(league);
   if (hours !== null) state.paceHours = hours;
-  const floor = paceFloor((rows[0].starts ?? []) as { episode: number; at: string | null }[], Date.now(), by, undefined, hours);
+  const floor = paceFloor(starts, Date.now(), by, undefined, hours);
   if (floor !== null) state.paceFloor = floor;
 }
 

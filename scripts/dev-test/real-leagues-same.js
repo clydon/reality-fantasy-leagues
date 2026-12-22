@@ -17,6 +17,7 @@ const arg = (k, d = null) => (args.find((a) => a.startsWith(`--${k}=`)) || "").s
 process.argv = process.argv.slice(0, 2); // compare-totals.js and golden.js read argv as they load
 const { engineAt } = require("./compare-totals");
 const { read } = require("./golden");
+const { nothing } = require("./proved");
 
 const file = path.join(path.resolve(arg("backup") || ""), "leagues.json");
 if (!arg("backup") || !fs.existsSync(file)) throw new Error("--backup=<dir> with a leagues.json (scripts/backup-leagues.js)");
@@ -57,5 +58,7 @@ try {
   before.done();
 }
 for (const [k, t] of [...by].sort()) console.log(`${t.differ ? "DIFFER" : "same  "}  ${k}: ${t.leagues} leagues, ${t.reads} reads${t.differ ? `, ${t.differ} differ${args.includes("--detail") ? ` · ${[...t.at].join(", ")}` : ""}` : ""}${t.threw ? ` (${t.threw} throw in both)` : ""}`);
-console.log(bad ? `\n${bad} reads differ` : "\nevery read the same");
-process.exit(bad ? 1 : 0);
+// A league neither engine could read says nothing of whether they agree.
+const none = nothing([...by.values()].reduce((n, t) => n + t.reads - (t.threw || 0), 0), "reads", by.size ? "every one threw in both engines" : "no league in the backup");
+console.log(none ? `\nFAILED: ${none}` : bad ? `\n${bad} reads differ` : "\nevery read the same");
+process.exit(bad || none ? 1 : 0);

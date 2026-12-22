@@ -524,6 +524,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string, poin
         label: item.make ? chipOf(item.make, v, sides) : said,
         second: s.answer === "off" ? "Counts for nobody" : `${item.make ? said : v.title}${now}`,
         state,
+        ...(s.answer === "off" ? { off: true as const } : {}),
         mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,
         opens: "plays" as const,
         about: item.by ? `${item.by.name}'s call` : undefined,

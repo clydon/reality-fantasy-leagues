@@ -73,6 +73,8 @@ export interface MatchupGame {
   /** Once it's begun, everyone's yards in it by the provider's id, a leaders' category each: a question's two players' numbers, leading
    *  their side or not. */
   yards: Partial<Record<LeaderRow["key"], Record<string, number>>>;
+  /** The same people by full name in lower case (two of one name in a game: neither), for a list that knows yours by name alone. */
+  yardsByName?: Partial<Record<LeaderRow["key"], Record<string, number>>>;
   /** ESPN's chance of winning before the game, each side's (0-100), away then home; null without one. */
   predictor: [number, number] | null;
   /** While it's on: the last play as ESPN words it, the down and distance ("2nd & 6"), and which team has the ball. */
@@ -123,11 +125,19 @@ function valueOf(shown: string, as?: "rate" | "clock" | "first"): number | null 
   return num(shown);
 }
 
-/** Their surname: everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown", "James Cook III" keeps "Cook III", as
- *  the page's castName does: one name for a player everywhere). */
-export function surname(full: string): string {
-  const parts = full.trim().split(/\s+/);
-  return parts.length < 2 ? full.trim() : parts.slice(1).join(" ");
+/** Their surname: the provider's last name where it gives one, with what follows it in the full name ("John Michael Schmitz Jr."
+ *  with "Schmitz" reads "Schmitz Jr."; "J. Michael Sturdivant" with "Sturdivant" reads "Sturdivant": lane 6 part 53, a two-word
+ *  first name read as the surname's start); without one, everything after the first name ("Amon-Ra St. Brown" keeps "St. Brown",
+ *  "James Cook III" keeps "Cook III", as the page's castName does: one name for a player everywhere). */
+export function surname(full: string, last?: string | null): string {
+  const name = full.trim();
+  const l = last?.trim();
+  if (l) {
+    const at = name === l ? 0 : name.lastIndexOf(` ${l}`) + 1;
+    if (at > 0 || name === l) return name.slice(at);
+  }
+  const parts = name.split(/\s+/);
+  return parts.length < 2 ? name : parts.slice(1).join(" ");
 }
 
 function teamOf(c: Raw): MatchupTeam {
@@ -178,7 +188,7 @@ const CATEGORIES: { key: LeaderRow["key"]; label: string; season: string }[] = [
 
 function athleteOf(a: Raw): Omit<Leader, "stat" | "line" | "value"> {
   const full = str(a.displayName) ?? str(a.shortName) ?? "";
-  return { id: str(a.id) ?? full, name: surname(full), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
+  return { id: str(a.id) ?? full, name: surname(full, str(a.lastName)), jersey: str(a.jersey), position: str(obj(a.position).abbreviation), photo: str(obj(a.headshot).href) };
 }
 
 /** A box table's columns by ESPN's names (`keys`; a box with its labels only, "C/ATT", "YDS", is read by them), and its yards'. */
@@ -188,20 +198,24 @@ function columnsOf(g: Raw, key: LeaderRow["key"]): { keys: string[]; yds: number
   return { keys, yds: keys.findIndex((k) => /Yards$/.test(k) && !/sack/i.test(k)) };
 }
 
-/** Everyone's yards in the box, a leaders' category each (MatchupGame.yards). */
-function yardsOf(box: Raw): MatchupGame["yards"] {
+/** Everyone's yards in the box, a leaders' category each (MatchupGame.yards), by the provider's id or by name. */
+function yardsOf(box: Raw, by: "id" | "name" = "id"): MatchupGame["yards"] {
   const out: MatchupGame["yards"] = {};
+  const twice = new Set<string>();
   for (const team of arr(box.players).map(obj))
     for (const g of arr(team.statistics).map(obj)) {
       const c = CATEGORIES.find((x) => x.key === g.name);
       const at = c ? columnsOf(g, c.key).yds : -1;
       if (!c || at < 0) continue;
       for (const row of arr(g.athletes).map(obj)) {
-        const id = str(obj(row.athlete).id);
+        const id = by === "id" ? str(obj(row.athlete).id) : (str(obj(row.athlete).displayName)?.toLowerCase() ?? null);
         const n = num(arr(row.stats)[at]);
-        if (id && n !== null) (out[c.key] ??= {})[id] = n;
+        if (!id || n === null) continue;
+        if (by === "name" && out[c.key]?.[id] !== undefined) twice.add(`${c.key}:${id}`);
+        (out[c.key] ??= {})[id] = n;
       }
     }
+  for (const x of twice) delete out[x.split(":")[0] as LeaderRow["key"]]![x.slice(x.indexOf(":") + 1)];
   return out;
 }
 
@@ -295,6 +309,7 @@ export function matchupGameOf(summary: unknown, event: string): MatchupGame | nu
     leaders,
     leadersOf: leaders.length ? (begun ? "game" : "season") : null,
     yards: begun ? yardsOf(box) : {},
+    ...(begun ? { yardsByName: yardsOf(box, "name") } : {}),
     predictor: begun ? null : predictorOf(s.predictor),
     live:
       state === "in"

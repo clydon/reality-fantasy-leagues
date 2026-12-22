@@ -112,7 +112,8 @@ function worthIn(view: LeagueState, me: string): PageSeason["worth"] | null {
 /** Who plays whom in a head to head's first game, while none has been played. */
 function firstPairs(view: LeagueState): PageSeason["first"] | null {
   const M = S.MatchupLogic;
-  if (!M.on(view)) return null;
+  // The walk once: each seat's view is a walk of its own, and once a week's been played there's nothing here to say.
+  if (!M.on(view) || (M.run(view)?.weeks.length ?? 0) > 0) return null;
   const seats = (view.players ?? []).filter((p) => !p.ghost && p.active !== false).flatMap((p) => {
     const m = M.view(view, p.id);
     return m ? [{ id: m.side ?? p.id, next: m.next, played: !!m.last }] : [];

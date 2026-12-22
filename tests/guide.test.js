@@ -198,3 +198,22 @@ test("a sport's card in sports words: its matchup over its week, never the seaso
   assert.equal(t.name, "Survivor");
   assert.equal(G.episodeLine(t), "S1 · Ep 3");
 });
+
+test("On TV leaves a sport out and never says 'Nothing of yours' while a sport of yours is on this week (lane 6 part 48)", () => {
+  const now = Date.parse("2026-12-21T15:00:00Z");
+  const card = (seasonId, at) => ({ key: seasonId + at, seasonId, at, endsAt: at + 3 * 3600e3 });
+  const sportNow = { offset: 0, slots: [card("nfl", now - 3600e3)] };
+  // Bo's Home: only his championship, live: the row is empty, and says no shows (the game's on the strip under it).
+  let r = G.onTvRow([sportNow], new Set(["nfl"]), now);
+  assert.equal(r.cards.length, 0);
+  assert.equal(r.empty, "No shows of yours on this week. See what’s on TV");
+  // A show of yours tonight beside it: the show's card alone.
+  r = G.onTvRow([{ offset: 0, slots: [card("nfl", now - 3600e3), [card("survivor", now + 3600e3)]] }], new Set(["nfl"]), now);
+  assert.deepEqual(r.cards.map((x) => x.c.seasonId), ["survivor"]);
+  // Nothing at all this week: nothing of yours.
+  r = G.onTvRow([{ offset: 0, slots: [] }, { offset: 1, slots: [] }], new Set(), now);
+  assert.equal(r.empty, "Nothing of yours on this week. See what’s on TV");
+  // A sport's game already over today is gone from the week, so it says nothing of yours.
+  r = G.onTvRow([{ offset: 0, slots: [card("nfl", now - 5 * 3600e3)] }], new Set(["nfl"]), now);
+  assert.equal(r.empty, "Nothing of yours on this week. See what’s on TV");
+});

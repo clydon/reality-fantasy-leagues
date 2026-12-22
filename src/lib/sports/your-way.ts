@@ -49,17 +49,24 @@ export function statGameOf(sport: Pick<Sport, "stat"> | null, points: Points | n
 /**
  * The position groups (a sport's PositionGroup keys: "offense", "kicking", "team") whose people can score `points`: each stat that
  * gives points (a positive one: a fumble lost scores nobody) by the stat group it's in, owned by one position group only (returns and
- * fumbles are offense's and defense's both, so they say nothing). Null when every group can (nothing to leave out) or none is known.
+ * fumbles are offense's and defense's both, so they say nothing while offense is in by a stat of its own). A stat several groups own
+ * lets them all in when none of them is in by a stat of its own (the NHL live test, 2026-12-21: hockey's skating is forwards' and
+ * defense's both, so a draft scoring goals and saves drew from the 4 goalies alone). Null when every group can (nothing to leave out)
+ * or none is known.
  */
 export function scoringGroups(sport: Pick<Sport, "stat" | "groups"> | null, points: Points | null | undefined): string[] | null {
   if (!sport || !sport.groups?.length) return null;
   const out = new Set<string>();
+  const shared: string[][] = [];
   for (const [k, v] of scoring(points)) {
     if (Number(v) <= 0) continue;
     const g = sport.stat(k)?.group;
     const owners = g ? sport.groups.filter((pg) => pg.stats.includes(g)) : [];
     if (owners.length === 1) out.add(owners[0].key);
+    else if (owners.length > 1) shared.push(owners.map((o) => o.key));
   }
+  const own = new Set(out);
+  for (const keys of shared) if (!keys.some((k) => own.has(k))) keys.forEach((k) => out.add(k));
   if (!out.size || out.size === sport.groups.length) return null;
   return sport.groups.map((g) => g.key).filter((k) => out.has(k));
 }

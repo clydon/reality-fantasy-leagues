@@ -8,6 +8,7 @@ import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
 import type { DraftSoon } from "@/lib/game/draft-soon";
+import type { LineupNeed } from "@/lib/sports/lineup-due";
 import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
@@ -249,6 +250,8 @@ export interface Move {
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;
+  /** A sport's lineup: what it needs (lib/sports/lineup-due.js), said by lib/sports/lineup-words.ts. */
+  needs?: LineupNeed[];
   /** "draftStart" (whoever runs the game's: action-items.js runnerItems) and an auction's "blindDraft": the draft's kind, for which room
    *  it opens. */
   draft?: string | null;
@@ -525,6 +528,22 @@ function useGamesAlone(gone: { seasonId: string; leagueId: string }[]): GameView
     })),
   });
   return pages.flatMap((q) => q.data?.games ?? []);
+}
+
+/** Lane 6 part 43: these games read at your moment behind live on `event` (`?only=&at=&event=`: their games being played cut at `at`,
+ *  season-games.ts momentMark; a viewer who may not read that week gets the game at their mark), by game. Asked again only when `at`
+ *  moves (a play reached), the last answer kept meanwhile; nothing while `at` is null. */
+export function useGamesAt(games: { seasonId: string; leagueId: string }[], at: number | null, event: string): Map<string, GameView> {
+  const reads = useQueries({
+    queries: games.map((g) => ({
+      queryKey: ["new-design", "game-at", g.seasonId, g.leagueId, event, at],
+      queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${g.seasonId}/games?only=${encodeURIComponent(g.leagueId)}&at=${at}&event=${encodeURIComponent(event)}`),
+      enabled: at != null && !!event,
+      placeholderData: keepPreviousData,
+      staleTime: Infinity,
+    })),
+  });
+  return new Map(reads.flatMap((r) => r.data?.games ?? []).filter((v) => games.some((g) => g.leagueId === v.leagueId)).map((v) => [v.leagueId, v]));
 }
 
 export type { ArchivedGame, SeasonRecord };
@@ -880,12 +899,12 @@ export function useEveryStat(seasonId: string, couchId: string | null, enabled =
 /** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
  *  game's start, so nothing from it counts; `span`: a stretch of it ("w4", "d15": the answer's `spans`), asked again every few
  *  seconds while its games are still being read (`filling`), for three minutes at most (a span of most of a season: two or three
- *  of the server's runs). Cached on the phone for the visit's ten
+ *  of the server's runs); `last`: before anyone has played, last season's, said so. Cached on the phone for the visit's ten
  *  minutes (the server's leaders keep hours). */
-export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true, span: string | null = null) {
+export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true, span: string | null = null, last = false) {
   return useQuery({
-    queryKey: ["new-design", "league-players", league, hide, span],
-    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}${span ? `&span=${encodeURIComponent(span)}` : ""}`),
+    queryKey: ["new-design", "league-players", league, hide, span, last],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}${span ? `&span=${encodeURIComponent(span)}` : ""}${last ? "&last=1" : ""}`),
     staleTime: 10 * 60_000,
     enabled: enabled && !!league,
     placeholderData: keepPreviousData,
@@ -2815,7 +2834,14 @@ import type { PickMatchup } from "@/lib/sports/pick-matchup";
 /** One game for its matchup screen (GET /api/sports/matchup/game: src/lib/sports/matchup-game.ts): teams, records, the score and line
  *  score, team stats, leaders, the predictor. Read again every 15 s while it's on (the live view's poller keeps the play by play). */
 export function useMatchupGame(league: string | null, event: string | null) {
-  return useQuery({
+  return useQuery(matchupGameRead(league, event));
+}
+/** Several at once (the games on now a list's players are in: sports/results.tsx useLiveYards), each one's read shared with its screen. */
+export function useMatchupGames(league: string, events: string[]) {
+  return useQueries({ queries: events.map((e) => matchupGameRead(league, e)) });
+}
+function matchupGameRead(league: string | null, event: string | null) {
+  return queryOptions({
     queryKey: ["new-design", "matchup-game", league, event],
     // ESPN refusing the server, the phone asks ESPN itself (direct.ts).
     queryFn: () => espn.matchup(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`, league!, event!),
@@ -2971,7 +2997,7 @@ export function useSportRail(league: string | null, count: number, slate = false
 export function useSportsHeld(enabled = true) {
   return useQuery({
     queryKey: ["new-design", "sports-held"],
-    queryFn: () => get<{ windows: Record<string, string>; shown: string[] }>("/api/sports/held"),
+    queryFn: () => get<{ windows: Record<string, string>; shown: string[]; moved?: number }>("/api/sports/held"),
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
     retry: 1,

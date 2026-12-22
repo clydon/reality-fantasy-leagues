@@ -27,7 +27,9 @@ export function statWords(stats: { key: string; value: number }[], league: strin
     const by = BOX_GROUP[def.group];
     if (def.short === "YDS" || def.short === "TD") return by ? `${by} ${def.short === "YDS" ? "yds" : "TD"}` : short(def.noun, n);
     // A short that only reads in its own group ("REC" is a fumble recovered too, "NO" a punt): the noun then.
-    if ((def.short === "REC" && def.group !== "receiving") || def.short === "NO" || def.short === "2PT") return short(def.noun, n);
+    if ((def.short === "REC" && def.group !== "receiving") || def.short === "NO" || def.short === "2PT" || def.short === "TGTS") return short(def.noun, n);
+    // A made three is a three (lane 6 part 64: "1 FG 3PM").
+    if (def.short === "3PM") return n === 1 ? "three" : "threes";
     // A kick by its distance ("1 FG 40-49", "1 FG 50+"), never a bare range.
     if (/^\d/.test(def.short)) return `FG ${def.short}`;
     return BOX_LOWER.has(def.short) ? def.short.toLowerCase() : def.short;
@@ -49,6 +51,23 @@ export function statWords(stats: { key: string; value: number }[], league: strin
       return bracket ? bracket[1] : `${n} ${def ? box(def, n) : x.key}`;
     })
     .join(" · ");
+}
+
+/** A player's line where there's room for a stat or three (lane 6 part 47: a team game's faces at your moment, where a QB's chip said
+ *  "9 CMP"): what's not 0, a place first, then yards and touchdowns, then the rest, each group in the sport's order; the first `most`,
+ *  each in statWords' words ("151 pass yds · 10 CMP · 19 ATT", "80 rec yds · 1 rec TD · 4 rec"); null before there's any. */
+export function leadLine(stats: { key: string; value: number }[], league: string | null, most = 3): string | null {
+  const sport = league ? sportOf(league) : null;
+  const rank = (key: string) => {
+    const def = sport?.stat(key);
+    return def?.place ? 0 : def && (def.short === "YDS" || def.short === "TD") ? 1 : 2;
+  };
+  const order = (key: string) => {
+    const i = sport ? sport.stats.findIndex((s) => s.key === key) : -1;
+    return i < 0 ? 999 : i;
+  };
+  const kept = stats.filter((x) => x.value !== 0).sort((a, b) => rank(a.key) - rank(b.key) || order(a.key) - order(b.key)).slice(0, most);
+  return kept.length ? kept.map((x) => statWords([x], league)).join(" · ") : null;
 }
 
 /** A box score's prefix for a group's yards and touchdowns ("pass yds", "rush TD", "rec yds"). */

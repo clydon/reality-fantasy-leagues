@@ -175,7 +175,9 @@ function firstDifference(a, b, at = "") {
   const gone = await world.down(pool);
   if (gone.leagues !== Object.keys(w.games).length) console.log(`[cards-clock] removed ${gone.leagues} of its own games, not ${Object.keys(w.games).length}`);
   await pool.end();
-  process.exitCode = bad ? 1 : 0;
+  const none = require("./proved").nothing(checks, "later moments", "no card has a next moment");
+  if (none) console.log(`[cards-clock] FAILED: ${none}`);
+  process.exitCode = bad || none ? 1 : 0;
 })().catch((e) => {
   console.error(e);
   process.exit(1);

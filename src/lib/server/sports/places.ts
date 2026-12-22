@@ -3,7 +3,9 @@
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
 import { once } from "@/lib/server/request-once";
-import { behindAt, ownMoment, waitsBefore, type BehindRow } from "@/lib/sports/moment-table";
+import { momentsFrom, seenAt, type BehindRow, type Moments } from "@/lib/sports/moment-read";
+import { behindAt, ownMoment, type Waits } from "@/lib/sports/moment-table";
+import { morningAfter } from "@/lib/sports/morning-after";
 
 export interface PlaceRow {
   game: string;
@@ -66,7 +68,8 @@ export async function setPlace(userId: string, body: { game?: unknown; league?: 
  * to someone a quarter behind): a place kept with a synced clock whose moment now hasn't reached the game's final. The final's moment
  * isn't kept, so its final_at stands for it (the end came before the job marked it final: an upper bound); the app forgets the place
  * and shows the score as your clock reaches the end (live-view.tsx endedOnClock), sooner. A game not final yet: behind while the
- * clock's yours.
+ * clock's yours. Walked off with the clock running, you're where you left it (moment-read.ts seenAt), as your pages have it. One you're watching as if live (recordings.ts) waits until you've watched it, a clock kept or not (lane 6 part 59: the
+ * phone holds its score, so the bell and your game's page do).
  */
 export async function behindOn(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Set<string>> {
   if (!events.length) return new Set();
@@ -75,9 +78,23 @@ export async function behindOn(userId: string, events: string[], now = Date.now(
        FROM sports_places p WHERE p.user_id = $1 AND p.game_id = ANY($2::text[]) AND p.updated_at > now() - interval '${KEEP}'`,
     [userId, events]
   );
-  const out = new Set<string>();
-  for (const r of rows) if (behindAt(clockOf(r.clock) as never, placeOf(r.place), r.final_at ? new Date(r.final_at).getTime() : null, now)) out.add(String(r.game_id));
+  const { rows: taped } = await db.query("SELECT game_id FROM sports_recordings WHERE user_id = $1 AND game_id = ANY($2::text[])", [userId, events]);
+  const out = new Set<string>(taped.map((r) => String(r.game_id)));
+  for (const r of rows) {
+    const place = placeOf(r.place);
+    if (behindAt(clockOf(r.clock) as never, place, r.final_at ? new Date(r.final_at).getTime() : null, seenAt(place, now))) out.add(String(r.game_id));
+  }
   return out;
+}
+
+/** What a final's line waits for in the bell of someone behind live on some of its games as it ends (moment-table.ts waitedAt), or null. A
+ *  game whose score they've shown isn't one, wherever their clock on it is. */
+export async function waitsFor(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Waits | null> {
+  const behind = await behindOn(userId, events, now, db);
+  if (behind.size) for (const r of (await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [userId, [...behind]])).rows) behind.delete(String(r.event_id));
+  if (!behind.size) return null;
+  const { rows } = await db.query("SELECT tz FROM user_settings WHERE user_id = $1", [userId]);
+  return { events: [...behind], morning: morningAfter(now, rows[0]?.tz) };
 }
 
 /**
@@ -95,37 +112,41 @@ export async function momentsOn(userId: string, events: string[], now = Date.now
   for (const r of rows) {
     const clock = clockOf(r.clock) as { mode: string; at?: number; wall?: number; running?: boolean } | null;
     const place = placeOf(r.place);
-    const moment = ownMoment(clock, place, now);
+    const seen = seenAt(place, now);
+    const moment = ownMoment(clock, place, seen);
     if (moment === null) continue;
     const [at, wall, running] = clock?.mode === "synced" ? [clock.at!, clock.wall!, !!clock.running] : [place!.moment!, place!.wall, place!.running];
-    out.set(String(r.game_id), { moment, reached: (m) => Math.min(now, running ? wall + Math.max(0, m - at) : wall) });
+    out.set(String(r.game_id), { moment, reached: (m) => Math.min(seen, running ? wall + Math.max(0, m - at) : wall) });
   }
   return out;
 }
 
 /**
- * Each season of someone's with a game they're behind live on, on their own clock or watching it as if live, and the mark its picks wait
- * at (moment-table.ts waitsBefore): a game over live told its page, its sheets and its row how it ended to someone at its 2nd quarter.
- * A game shown isn't one of them. One read a request, both tables by their person's key: nothing for anyone with no clock kept.
+ * Each season of someone's with a game they're behind live on, and where its games are told them (moment-read.ts momentsFrom: lane 6
+ * part 64, BACKLOG 673): every read of your games on a season asks it (season-games.ts), so a season's page, its row on Home and on the
+ * Games sheet say what the watch along says, and a picks game nothing of how it ended. A game shown isn't one of them. One read a request, both tables by their
+ * person's key: nothing for anyone with no clock kept.
  */
-export function behindSeasons(userId: string, now = Date.now()): Promise<Map<string, number>> {
-  return once(`behind-seasons:${userId}`, async () => {
+export function momentsIn(userId: string, now = Date.now()): Promise<Map<string, Moments>> {
+  return once(`moments-in:${userId}`, async () => {
     const { rows } = await pool.query(
-      `SELECT e.season_id, e.episode, k.place, k.clock, k.taped, COALESCE(f.starts_at, e.starts_at) AS starts_at, CASE WHEN f.final THEN f.final_at END AS final_at
+      `SELECT DISTINCT ON (e.season_id, e.event_id) e.season_id, e.event_id, e.episode, k.place, k.clock, k.taped, COALESCE(f.starts_at, e.starts_at) AS starts_at,
+              CASE WHEN f.final THEN f.final_at END AS final_at
          FROM (SELECT COALESCE(p.game_id, r.game_id) AS game_id, COALESCE(p.league, r.league) AS league, p.place, p.clock, r.game_id IS NOT NULL AS taped
                  FROM (SELECT * FROM sports_places WHERE user_id = $1 AND updated_at > now() - interval '${KEEP}') p
                  FULL JOIN (SELECT * FROM sports_recordings WHERE user_id = $1) r ON r.game_id = p.game_id) k
          JOIN season_events e ON e.provider = 'espn' AND e.league = k.league AND e.event_id = k.game_id
          LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-        WHERE NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id)`,
+        WHERE NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id)
+        ORDER BY e.season_id, e.event_id, e.episode`,
       [userId]
     );
     const time = (x: unknown) => (x ? new Date(x as string).getTime() : null);
     const seasons = new Map<string, BehindRow[]>();
     for (const r of rows) {
-      const row: BehindRow = { episode: Number(r.episode), clock: clockOf(r.clock) as BehindRow["clock"], place: placeOf(r.place), taped: !!r.taped, startsAt: time(r.starts_at), finalAt: time(r.final_at) };
+      const row: BehindRow = { event: String(r.event_id), episode: Number(r.episode), clock: clockOf(r.clock) as BehindRow["clock"], place: placeOf(r.place), taped: !!r.taped, startsAt: time(r.starts_at), finalAt: time(r.final_at) };
       seasons.set(r.season_id, [...(seasons.get(r.season_id) ?? []), row]);
     }
-    return new Map([...seasons].flatMap(([id, list]) => ((m) => (m === null ? [] : [[id, m] as const]))(waitsBefore(list, now))));
+    return new Map([...seasons].flatMap(([id, list]) => ((m) => (m ? [[id, m] as const] : []))(momentsFrom(list, now))));
   });
 }

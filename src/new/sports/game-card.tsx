@@ -3,7 +3,7 @@
 import { recordWords, teamWash } from "./team-field";
 import { HalfLogo } from "./team-half";
 import { useEffect } from "react";
-import { Check, ChevronRight, Eye, Pause, Play } from "lucide-react";
+import { Check, ChevronRight, EyeOff, Pause, Play } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
@@ -107,9 +107,9 @@ export function GameCard({
             {g.at ? ` · ${dayOf(g.at, now)}` : ""}
           </span>
         )}
-        {/* The eye says the score's held; it's part of the top line, so a tap on it opens the same sheet. */}
+        {/* The crossed eye says the score's held (the open one is Show's: scores.tsx ShowButton); it's part of the top line, so a tap on it opens the same sheet. */}
         <span data-card-eye className="grid size-8 flex-none place-items-center rounded-[4px] text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-label="Score hidden">
-          <Eye className="size-4" aria-hidden />
+          <EyeOff className="size-4" aria-hidden />
         </span>
       </>
     );

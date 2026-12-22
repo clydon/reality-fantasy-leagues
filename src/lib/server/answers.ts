@@ -7,6 +7,8 @@ import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { moveMoment } from "./air-times";
+import { surname } from "@/lib/sports/matchup-game";
+import { satNames, satWords } from "@/lib/sports/play-name";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
 import type { BracketField, BracketStanding } from "@/lib/game/sequence/bracket";
 import Bracket from "@/lib/game/sequence/bracket.js";
@@ -30,7 +32,7 @@ import { tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
-import { picked as hasPick } from "@/lib/sports/week-pick";
+import { picked as hasPick, picksRight } from "@/lib/sports/week-pick";
 import { askCast } from "@/lib/sports/game-asks";
 import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
@@ -59,6 +61,7 @@ import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
 import { someNamed } from "@/lib/game/people-named";
+import { startWord } from "@/lib/sports/make-game";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4; migration 0200 game_answers):
 //   GET  /api/seasons/[id]/answers?league=&episode=   the game's questions as you may see them: this week's (asked each
@@ -88,6 +91,8 @@ export interface QuestionFace {
   /** An athlete's jersey number, where a reader has it from the game's own cast (lane 6 part 32: a closed question carries no pick
    *  stats, so "Travis" stood for Kelce #87): the words then name them by surname and number. Absent from the route. */
   number?: string | null;
+  /** An athlete's last name as their roster gives it (stamped per read: cast-props.ts castLast; lane 6 part 53), for their surname. */
+  last?: string | null;
 }
 
 /** The castaways a trivia question's options name, by option; null unless every one is (a number, a place). */
@@ -473,9 +478,11 @@ function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatG
     return p ? `${p.name.split(/\s+/)[0]}'s` : "Free";
   };
   const named = askCast(view.settings, q);
+  // (One pass over the cast: a sport's is its league's 2,700 players.)
+  const goes = new Map(view.castaways.flatMap((c) => (c.goesBy ? [[c.id, c.goesBy] as const] : [])));
   return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).filter((f) => !named || named.has(f.id)).map((f) => {
     const team = teamOf(f.id);
-    const goesBy = view.castaways.find((c) => c.id === f.id)?.goesBy;
+    const goesBy = goes.get(f.id);
     return { id: f.id, name: f.name, ...(goesBy ? { goesBy } : {}), photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
   });
 }
@@ -941,7 +948,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     }
     if (closed) {
       // Locked: everyone's answers, and how each stands as far as you've seen (the view is cut at your mark).
-      view1.verdict = v;
+      // Called off over a player who never got in (lane 6 part 63): who, by name.
+      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : v;
       const list = theirs.map((a) => ({ playerId: a.playerId, answer: a.answer }));
       // What each earned there, A9's ways of combining in (a split pot, a rollover's jackpot, a parlay, a shrinking call).
       const earned = graded.earned.get(`${q.id}|${ep}`) ?? new Map<string, number>();
@@ -965,7 +973,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   // A game that names nobody (a Pick'em, an over/under: Spec.needsPeople) sends no one and no groups: its answers are sides, numbers
   // and choices, named from its games. An NFL Pick'em's were the league's 2,673 players and 32 teams (docs/PLAN-settle-once.md step 1).
   const people = Spec.needsPeople(StateLogic.gameOf(view)) || qs.some(Spec.isTrivia);
-  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: publicMediaSrc(c.photoUrl) })) : [];
+  const lasts = (view as { castLast?: Record<string, string> }).castLast;
+  const cast = people ? view.castaways.map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: publicMediaSrc(c.photoUrl), ...(lasts?.[c.id] ? { last: lasts[c.id] } : {}) })) : [];
   // Only the groups your copy has anyone on (where they started, or a swap you've seen): a tribe a later swap or the merge made is
   // in the league's list from the moment it's recorded, and its name would say it happened.
   const onAny = new Set(
@@ -1150,7 +1159,10 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       const { at } = closing(r, q, ep);
       // A part of a game (a call on the next drive, the 2nd half's pool) closes as its part begins, not at an episode's start.
       const part = !!(r.h.state.settings as { gamePart?: unknown } | undefined)?.gamePart;
-      throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : `"${q.ask}" closed when Episode ${at} started`);
+      // A sport's game closes at its start in the sport's word ("closed at puck drop"), never an episode's (the NHL live test: Pick a
+      // few said "closed when Episode 1 started", the over/under "Episode 38").
+      const sport = at === null || part ? null : await sportLeagueOf(seasonId);
+      throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : sport ? `"${q.ask}" closed at ${startWord(sport)}` : `"${q.ask}" closed when Episode ${at} started`);
     }
     // L3 part 3b: an over/under on the game's own line, its line kept as it opens; none out yet, nothing to answer.
     await openLines(r, q, ep);
@@ -1428,8 +1440,13 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const d = await readQuestions(r, n);
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
-  // A person by what they go by (cast-name.js), a group by its whole name.
-  const firstOf = (id: string) => calledOf(d.cast.find((c) => c.id === id)) || nameOf(id);
+  // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 672), a group by
+  // its whole name.
+  const athletes = d.cast.some((c) => c.last);
+  const firstOf = (id: string) => {
+    const c = d.cast.find((x) => x.id === id);
+    return (c && athletes ? surname(c.name, c.last) : calledOf(c)) || nameOf(id);
+  };
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
   const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
   const n0 = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString("en-US");
@@ -1480,6 +1497,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
           : q.answer === "person" || q.answer === "group"
             ? ids(pick).map(firstOf).join(" or ")
             : typeof pick === "number" || typeof pick === "string" ? String(pick) : "Answered";
+    // A week's picks (lane 6 part 54): how many came true, never "Answered" (week-pick.ts picksRight).
+    const week = q.each === "game" ? picksRight(me.answer, r.facts.slate?.get(n)) : null;
     const off = v?.state === "off";
     const mark: RevealAnswer["mark"] = off ? "off" : me.right === true ? "right" : me.right === false ? "wrong" : "open";
     const offWhy = off ? (v as { why?: string }).why ?? "" : "";
@@ -1510,10 +1529,12 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
             q.rollover && v?.state === "known" && !alsoRight.length && mark !== "right" ? `${n0(pot)} rolls over` : null,
           ].filter(Boolean).join(" · ") || null;
     const same = JSON.stringify([...ids(pick)].sort()) + (typeof pick === "number" ? pick : "");
-    const also = others.filter((p) => JSON.stringify([...ids(pickOf(p.answer))].sort()) + (typeof pickOf(p.answer) === "number" ? pickOf(p.answer) : "") === same).map(seatOf);
+    // (A week's picks are a pick a game: nobody "also said" them for having picked the same week.)
+    const also = week ? [] : others.filter((p) => JSON.stringify([...ids(pickOf(p.answer))].sort()) + (typeof pickOf(p.answer) === "number" ? pickOf(p.answer) : "") === same).map(seatOf);
     out.push({
       ask: q.ask,
-      said,
+      said: week ? `${week.right} of ${week.of} right` : said,
+      ...(week ? { short: `${week.right}/${week.of}` } : {}),
       photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null,
       mark,
       payoff,
@@ -1536,7 +1557,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const outAt = new Map(r.view.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
   // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
   const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
-  const words = champion && !out.length ? null : sheetNightWords(d, n, outAt);
+  const words = champion && !out.length ? null : sheetNightWords(d, n, outAt, r.facts.slate?.get(n));
   // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
   const news = words ? { head: best && /^your \S+ went home$/.test(words.head) ? `your ${/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? "pick"} went home` : words.head, cost: /, is out$/.test(words.head) } : null;
@@ -1598,9 +1619,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
  * A game of questions' night in the bell's words (lane 5, C38), from its sheet as one person has now seen it (their reveal of `seen`):
  * a sheet "3 of 4 right" / "+6 points"; a ranking "your 1st went home" / "+18 points"; a bank "+170" / "Bank 1,217"; season calls only
  * when a call of yours went home that episode ("Jenna, your winner, is out"). Null when there's nothing of yours to say. `outAt`: the
- * episode each person went home in (the league's state), for the season calls.
+ * episode each person went home in (the league's state), for the season calls. `week`: a sport's games that week, for its picks.
  */
-export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>): { head: string; body: string } | null {
+export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>, week?: Parameters<typeof picksRight>[1]): { head: string; body: string } | null {
   const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
   const points = (x: number) => `${x > 0 ? "+" : ""}${n0(x)} ${Math.abs(Math.round(x)) === 1 ? "point" : "points"}`;
   const shortOf = (id: string) => calledOf(d.cast.find((c) => c.id === id));
@@ -1624,12 +1645,14 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     return { head: `your ${ord(order.indexOf(boot) + 1)} went home`, body: me.earned ? points(me.earned) : "No points" };
   }
   if (known.length) {
-    const right = known.filter((q) => mine(q)!.right).length;
+    // (A week's picks are one question of a game each, counted as its row on the reveal counts them: "6 of 7 right", never "1 of 1".)
+    const each = known.map((q) => (q.each === "game" ? picksRight(mine(q)!.answer, week) : { right: mine(q)!.right ? 1 : 0, of: 1 }));
+    const [right, of] = [each.reduce((s, x) => s + x.right, 0), each.reduce((s, x) => s + x.of, 0)];
     const got = known.reduce((s, q) => s + (mine(q)!.earned || 0), 0);
     // "2 of 3 right" only where all it asked is settled; else the page's own "2 right" ("2 of 2 right" read as two questions where the
     // sheet asked four: lane 5's end).
     const asked = d.questions.filter((q) => q.episode === seen && !q.ticket).length;
-    return { head: known.length === asked ? `${right} of ${known.length} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
+    return { head: known.length === asked ? `${right} of ${of} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
   }
   // Season calls: only a call that went home this episode is news.
   for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person" && mine(x))) {

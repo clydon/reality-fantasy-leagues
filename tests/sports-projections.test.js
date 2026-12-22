@@ -36,6 +36,16 @@ test("matched by name, by team where two share one; a team defense by its team; 
   assert.equal(m.has("d"), false);
 });
 
+test("a ruled-out player's projection doesn't stand, on his row nor in a side's total (lane 6 part 58)", () => {
+  const { sitsOut } = jiti("../src/lib/server/sports/projections.ts");
+  const at = (code, statLines) => sitsOut({ castInjuries: code ? { hunt: { code } } : {}, episodes: [{ number: 12, ...(statLines ? { statLines } : {}) }] }, 12, "hunt");
+  for (const code of ["O", "IR", "PUP", "SUSP", "IL10"]) assert.equal(at(code), true, code);
+  for (const code of ["Q", "D", "DTD", null]) assert.equal(at(code), false, `${code} still counts`);
+  // Ruled out and the week played without him: still out of it. Hurt in the game (he has a line): what he was projected stays.
+  assert.equal(at("O", { allen: { PYDS: 250 } }), true);
+  assert.equal(at("O", { hunt: { RYDS: 12 } }), false);
+});
+
 test("a projection scores at any game's table: most touchdowns counts only its touchdowns", () => {
   const nfl = sportOf("football/nfl");
   const tds = { by: "stats", points: { RTD: 1, RECTD: 1, RETTD: 1, FRTD: 1 } };

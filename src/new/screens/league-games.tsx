@@ -116,7 +116,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
   if (!toJoin.length) return null;
   const shown = all || shared.length <= JOIN_SHOWN + 1 ? shared : shared.slice(0, JOIN_SHOWN);
   // By matchup (round 22c): under each game's head, its games by their kind; a game over several matchups by its whole name.
-  const row = (g: JoinGame, name = sportsGameName({ name: g.name, on: g.on, kickoff: g.kickoff ?? null, event: g.event ?? null }), kind = false) => (
+  const row = (g: JoinGame, name = sportsGameName({ name: g.name, on: g.on, event: g.event ?? null }), kind = false) => (
     <LaunchRow
       key={g.leagueId}
       data={{ "data-join-row": g.leagueId }}
@@ -199,7 +199,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
   const nextTiles = next && !pre
     ? [
         <GameTile key="pickem" data="next-pickem" icon="picks" colors={[next.g.sides[0].color, next.g.sides[1].color]} name="Pick'em" line="Call who wins" length="1 game" onClick={() => onGame("sp-pickem-team")} />,
-        ...(sport === "football" || sport === "basketball" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
+        ...(sport === "football" || sport === "basketball" || sport === "hockey" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
         <GameTile key="draft" data="next-draft" icon="fantasy" name="Game-night draft" line="3 players each" length="1 game" onClick={() => onGame("sp-game-draft")} />,
         // B5 (decision 16): Start a game on this matchup, its This game (a player's line, a pool, the total, your own).
         <GameTile key="make" data="next-make" icon="calls" name="More on it" line="A player's line, a pool, your own" length="1 game" onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, event: next.g.id } })} />,

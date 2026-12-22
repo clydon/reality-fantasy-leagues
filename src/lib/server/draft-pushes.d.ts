@@ -7,7 +7,11 @@ export interface DraftLeague {
   id: string;
   name: string;
   seasonId: string | null;
+  /** A sport's: one made for a single game says what it is and its matchup (draftOn). */
+  sport?: boolean;
 }
+/** A sport's draft for one game, by its name's two parts; null for a season's, which has a name of its own. */
+export function draftOn(name: string): { what: string; game: string } | null;
 /** Who hears that a draft is open, and what each is told. */
 export function openedMessages(state: LeagueState, league: DraftLeague): { playerId: string; message: PushMessage }[];
 /** Tells them, once each; how many heard. */

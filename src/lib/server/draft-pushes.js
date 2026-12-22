@@ -11,10 +11,18 @@ const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "n
 /** "Couch Cup · pick 2 of 5": the draft's turn in its game, your pick of your team's size (a round where the size isn't known). */
 const draftPickLine = (game, pick, of) => (pick ? `${game} · ${of && of >= pick ? `pick ${pick} of ${of}` : `round ${pick}`}` : game);
 
+/** A sport's draft for one game, by its name's two parts ("A draft · Pacers at Lakers, Mon, Dec 21"): what it is and its matchup, as its
+ *  room says them (new/show/draft.tsx draftSaid). Null for a season's draft, which has a name of its own ("Season league"). */
+const draftOn = (name) => {
+  const at = name.lastIndexOf(" · ");
+  return at > 0 ? { what: name.slice(0, at).replace(/^A draft$/, "The draft"), game: name.slice(at + 3).split(", ")[0] } : null;
+};
+
 /**
  * Who hears that a draft is open, and what: [{ playerId, message }], empty for a draft that isn't open to anyone. One made in secret
  * (blind picks, sealed bids): everyone with a sheet to fill in. A turn-based one: whoever is up has their turn, and everyone else who
- * is picking and when they come. `league`: { id, name, seasonId }.
+ * is picking and when they come. `league`: { id, name, seasonId, sport }: a sport's for one game says itself in its room's words ("The
+ * draft is open" / "Pacers at Lakers · pick your 3 in secret"), never by its whole name.
  */
 function openedMessages(state, league) {
   if (!StateLogic.isDraftStarted(state)) return [];
@@ -25,6 +33,8 @@ function openedMessages(state, league) {
   // The bell drops it once the draft's done (notify-prefs.ts readNotes: `ddone:`).
   const key = `dopen:${league.id}`;
   const each = StateLogic.rosterSize(state);
+  const on = league.sport ? draftOn(league.name) : null;
+  const words = (what, body) => (on ? { title: `${on.what} ${what}`, body: `${on.game} · ${body.replace(/^Pick /, "pick ")}` } : { title: `${league.name}: the draft ${what}`, body });
   const secret = B.on(state) ? (B.isRevealed(state) ? null : B) : A.on(state) ? (A.ready(state) ? A : null) : undefined;
   if (secret === null) return [];
   if (secret) {
@@ -32,7 +42,7 @@ function openedMessages(state, league) {
     const cfg = bids ? StateLogic.PriceLogic.config(state) : null;
     return secret.waitingOn(state).map((p) => ({
       playerId: p.id,
-      message: { title: `${league.name}: ${bids ? "the bidding is open" : "the draft is open"}`, body: bids ? `$${(cfg && cfg.total) || 100} for a team of ${each}` : `Pick your ${each} in secret`, ...base(bids ? "draft" : "blind"), key },
+      message: { ...(bids ? { title: `${league.name}: the bidding is open`, body: `$${(cfg && cfg.total) || 100} for a team of ${each}` } : words("is open", `Pick your ${each} in secret`)), ...base(bids ? "draft" : "blind"), key },
     }));
   }
   const turn = StateLogic.currentDraftTurn(state);
@@ -43,7 +53,7 @@ function openedMessages(state, league) {
     id === turn.playerId
       ? // Its own pick (notify-prefs.ts readNotes: gone once it's made), the turn's words in every view.
         { playerId: id, message: { title: "Your turn in the draft", body: draftPickLine(league.name, turn.personalPickNumber ?? null, StateLogic.GhostLogic.teamSize(state)), ...base("draft"), key: `dturn:${league.id}:${turn.overallPickNumber}` } }
-      : { playerId: id, message: { title: `${league.name}: the draft has started`, body: `${up ? called(up.name) : "Someone"} picks ${turn.overallPickNumber === 1 ? "first" : "now"} · you're ${nth(i + 1)}`, ...base("draft"), key } }
+      : { playerId: id, message: { ...words("has started", `${up ? called(up.name) : "Someone"} picks ${turn.overallPickNumber === 1 ? "first" : "now"} · you're ${nth(i + 1)}`), ...base("draft"), key } }
   );
 }
 
@@ -63,4 +73,4 @@ async function sendOpened(pool, state, league, { skip = () => false, dry = false
   return sent;
 }
 
-module.exports = { openedMessages, sendOpened, draftPickLine };
+module.exports = { openedMessages, sendOpened, draftPickLine, draftOn };

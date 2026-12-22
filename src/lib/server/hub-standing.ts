@@ -284,11 +284,15 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),
     ...(s.open ? { open: s.open } : {}),
+    ...(header.sportsLeague ? { part: partOf(header.show.terms.episode) } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
     ...(s.line ? { line: s.line } : {}),
   };
 }
+
+/** A show's word for one of its episodes, one and many, inside a sentence ("week", "weeks"). */
+const partOf = (episodeTerm: string | null | undefined): [string, string] => ((w) => [w.episode.toLowerCase(), w.episodes.toLowerCase()])(showWords({ episode: episodeTerm }));
 
 /** A game over a span (docs/PLAN-sports-data.md step 6), named in the show's own word ("Games 4–6"); null for a season game. */
 function spanOf(from: number | null, to: number | null, episodeTerm: string | null | undefined): GameStanding["span"] {

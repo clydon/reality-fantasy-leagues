@@ -141,6 +141,30 @@ test("a head to head's playoffs are its bracket", () => {
   assert.deepEqual(s.turn, { words: "Cy had the best record, then went out in the semifinal", who: ["cy"] });
 });
 
+test("a sport's: categories plot the categories won, a tie a half, never their points' zeros; its playoffs end in its championship", () => {
+  const SP = { ep: (n) => `Wk ${n}`, last: null, each: "week", final: "the championship" };
+  const week = (episode, a, b, won) => ({ episode, a, b, median: false, round: null, cats: won.map((w, i) => ({ stat: `S${i}`, a: 1, b: 1, won: w })) });
+  const rec = (wins, losses, ties) => ({ record: { wins, losses, ties } });
+  const cats = game({
+    nights: { ann: [0, 0], bo: [0, 0] },
+    page: { main: "categories", rank: "categories" },
+    plays: { kind: "result" },
+    rows: { ann: { place: 2, ...rec(2, 3, 1) }, bo: { place: 1, ...rec(3, 2, 1) } },
+    categories: { by: "categories", stats: ["S0", "S1", "S2"], better: {}, rates: [], weeks: [week(1, "ann", "bo", ["a", "a", "b"]), week(2, "bo", "ann", ["a", "a", null])] },
+  });
+  const s = wonStory(cats, [], SP);
+  assert.deepEqual([s.picture.kind, s.picture.caption, s.picture.unit], ["race", "Categories won after each week", "Categories won"]);
+  assert.deepEqual(s.picture.race.lines.map((l) => [l.name, l.totals]), [["Bo", [0, 1, 3.5]], ["You", [0, 2, 2.5]]]);
+  assert.equal(s.turn.words, "You led until Wk 2");
+  // Roto's weeks keep no running total: its totals, in roto points.
+  const roto = wonStory(game({ nights: { ann: [0, 0], bo: [0, 0] }, total: { ann: 21, bo: 17 }, page: { main: "categories", rank: "roto" }, plays: { kind: "points" }, categories: { by: "roto", stats: ["S0"], better: {}, rates: [] } }), [], SP);
+  assert.deepEqual([roto.picture.kind, roto.picture.caption, roto.picture.rows.map((r) => r.total)], ["bars", "Roto points", [21, 17]]);
+  const po = { nights: { ann: [1, 1], bo: [2, 2] }, page: { rank: "matchups" }, plays: { kind: "result" }, rows: { ann: { place: 1 }, bo: { place: 2 } }, matchups: { playoffs: { from: 2, rounds: 1, teams: 2, seeds: ["bo", "ann"], champion: "ann", bracket: [{ episode: 2, played: true, games: [{ a: "bo", b: "ann", aPoints: 1, bPoints: 3, winner: "ann" }] }] } } };
+  const title = wonStory(game(po), [], SP);
+  assert.deepEqual([title.picture.rounds[0].name, title.turn.words], ["Championship", "Bo had the best record, then lost the championship"]);
+  assert.deepEqual([wonStory(game(po), [], W).picture.rounds[0].name, wonStory(game(po), [], W).turn.words], ["Final", "Bo had the best record, then lost the final"]);
+});
+
 test("Together: everyone's right answers, and the nights the couch lost a life", () => {
   const answers = (a, b) => [{ seat: "ann", answer: "x", right: a }, { seat: "bo", answer: "y", right: b }];
   const s = wonStory(game({ nights: { ann: [1, 0], bo: [1, 0] }, coop: { lives: 1, of: 2, result: "won", lost: [{ episode: 2, question: "q" }], nights: [{ episode: 1, question: "q", answers: answers(true, null), saved: true }, { episode: 2, question: "q", answers: answers(false, false), saved: false }] } }), [], W);

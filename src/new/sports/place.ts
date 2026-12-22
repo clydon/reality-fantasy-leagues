@@ -54,8 +54,9 @@ export const readLeft = (event: string): Left | null => all()[event] ?? null;
 /** Your clock on a game, as the live view keeps it (live-view.tsx clockKey: the same key). */
 const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
 
-// The server holds a picks game for you while you're behind live on it, from the place it was sent (places.ts behindSeasons), so what
-// this phone had read is no good once you go behind, or stop being: told once the place is in (show-ask.tsx reads them again).
+// A season's page, Home's row and the Games sheet count a game to your moment on it, and the server works that out from the place it
+// was sent (lane 6 part 64: places.ts momentsIn). So what this phone had read is no good once you go behind live, or stop being:
+// told once the place is in (show-ask.tsx reads them again).
 let moved: ((behind: boolean) => void) | null = null;
 export const setPlaceMoved = (f: ((behind: boolean) => void) | null) => void (moved = f);
 

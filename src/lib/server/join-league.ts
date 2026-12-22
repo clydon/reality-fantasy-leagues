@@ -102,6 +102,10 @@ export async function joinLeague(
       playerId = StateLogic.addPlayer(state, personName(user), { someoneOut }).id;
     }
 
+    // Head to head: when the seat joins the schedule, kept on this write as on every other (db.ts withLeagueLock: MatchupLogic.settle).
+    // A game whose answers live outside its state may never be written again, so a seat left out here never played anyone: every
+    // week read "A bye" (lane 6 part 51, a head-to-head pick'em everyone joined before kickoff).
+    StateLogic.MatchupLogic.settleSeats(state);
     await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), league.id]);
     // "How this league works" opens once for someone new to it; reclaiming your own old seat isn't.
     await client.query(

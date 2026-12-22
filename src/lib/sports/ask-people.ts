@@ -11,10 +11,13 @@ import type { ProjectedPlayer, YardStat } from "./projections";
 //      suspended or Doubtful; Questionable plays), someone the roster doesn't have passed over for the next who's on it;
 //   2. with nobody projected for the game (another league, a week with none out), the season's leader who isn't ruled out, else the next
 //      one the provider names;
-//   3. a team with nobody left: the question isn't asked, never a plate alone or one's game beside the other's season;
+//   3. a team with nobody left: no pair is asked, never a plate alone or one's game beside the other's season;
 //   4. the two projected too far apart to be a question (the user, the same night: "sometimes if the difference is so great you can compare
 //      players with closer projections"): of each team's top three, the two close enough who are projected the most between them, and who
-//      has more of those two alone (`between`: someone else may lead the game, so it's never "most"); with no such two, it isn't asked.
+//      has more of those two alone (`between`: someone else may lead the game, so it's never "most");
+//   5. with no such two (a team with nobody for it too), the game's one projected the most, at his own number (`line`; the main session,
+//      2026-12-21: "a star's line when there's no fair matchup"): "Mahomes gets 246 or more passing yards?". Nobody with a real
+//      projection of it: not asked. One question a stat, whichever it is.
 // Decided here and read in one place (server/sports/pick-matchup.ts `most`), by the screen and by the first answer that starts the
 // couch's game on it (asks.ts), so the two a person taps are the two it's settled on. Pure; tests/sports-ask-people.test.js.
 
@@ -80,7 +83,8 @@ export function needsNext(o: AskPeopleFacts): boolean {
   return !projectedIn(o) && o.leaders.some((r) => r.sides.some((l) => !!l && out(l.id)));
 }
 
-/** The most questions a game asks, each with its two people (away's then home's), by the provider's ids (`espn:4240391`). */
+/** The most questions a game asks, each with its two people (away's then home's) or its one at a line, by the provider's ids
+ *  (`espn:4240391`). */
 export function askPeople(o: AskPeopleFacts, provider = "espn"): MostFacts[] {
   const out = outOf(o);
   const roster = rosterOf(o);
@@ -89,7 +93,7 @@ export function askPeople(o: AskPeopleFacts, provider = "espn"): MostFacts[] {
   // Each one's plate from their roster (surname, number, headshot).
   const plate = (p: ProjectedPlayer, stat: YardStat): AskPerson => {
     const r = roster.get(p.id!)!;
-    return { id: `${provider}:${r.id}`, name: surname(r.name), jersey: r.jersey ?? null, photo: r.photo ?? null, stat: null, projected: Math.round(p[stat]) };
+    return { id: `${provider}:${r.id}`, name: surname(r.name, r.last), jersey: r.jersey ?? null, photo: r.photo ?? null, stat: null, projected: Math.round(p[stat]) };
   };
   // The season's leader first, then whoever the league's list has next on the team.
   const bySeason = (i: number, key: LeaderRow["key"], stat: YardStat): AskPerson[] => {
@@ -97,7 +101,7 @@ export function askPeople(o: AskPeopleFacts, provider = "espn"): MostFacts[] {
     const next = (o.season ?? []).filter((p) => p.team === o.sides[i] && p.stats[stat] > 0).sort((a, b) => b.stats[stat] - a.stats[stat]);
     return [
       ...(top ? [{ id: top.id, name: top.name, jersey: top.jersey, photo: top.photo, stat: top.stat || null }] : []),
-      ...next.map((p) => ({ id: p.id, name: surname(p.name), jersey: roster.get(p.id)?.jersey ?? null, photo: p.headshot ?? roster.get(p.id)?.photo ?? null, stat: `${p.stats[stat].toLocaleString("en-US")} yds` })),
+      ...next.map((p) => ({ id: p.id, name: surname(p.name, roster.get(p.id)?.last), jersey: roster.get(p.id)?.jersey ?? null, photo: p.headshot ?? roster.get(p.id)?.photo ?? null, stat: `${p.stats[stat].toLocaleString("en-US")} yds` })),
     ].flatMap((p) => (out(p.id) ? [] : [{ ...p, id: `${provider}:${p.id}` }]));
   };
   return LEADER_STATS.flatMap((c) => {
@@ -106,9 +110,12 @@ export function askPeople(o: AskPeopleFacts, provider = "espn"): MostFacts[] {
       return a && b && a.id !== b.id ? [{ stat: c.stat, words: c.words, people: [a, b] }] : [];
     }
     const [away, home] = o.sides.map((side) => most(projected, side, c.stat));
-    if (!away.length || !home.length) return [];
-    const near = close(away[0][c.stat], home[0][c.stat]);
+    const near = !!away.length && !!home.length && close(away[0][c.stat], home[0][c.stat]);
     const two = near ? [away[0], home[0]] : closerPair(away, home, c.stat);
-    return two ? [{ stat: c.stat, words: c.words, people: two.map((p) => plate(p, c.stat)), ...(near ? {} : { between: true as const }) }] : [];
+    if (two) return [{ stat: c.stat, words: c.words, people: two.map((p) => plate(p, c.stat)), ...(near ? {} : { between: true as const }) }];
+    const star = [away[0], home[0]].filter((p) => !!p).sort((a, b) => b[c.stat] - a[c.stat])[0];
+    if (!star || star[c.stat] < REAL[c.stat]) return [];
+    const one = plate(star, c.stat);
+    return [{ stat: c.stat, words: c.words, people: [{ ...one, team: star.side }], line: one.projected! - 0.5 }];
   });
 }

@@ -59,3 +59,16 @@ test("every page's words, at every phase, are whole: no undefined, NaN or [objec
   }
   assert.deepEqual(bad.slice(0, 10), []);
 });
+
+test("a call says what its points are for; under the held week's Show its tag goes quiet and says its own week (lane 6 part 55)", () => {
+  assert.equal(M.worthWords(3, false), "+3 if right", "one call (Outlast's Who wins?)");
+  assert.equal(M.worthWords(1, true), "+1 for each one right", "a question asked of each game of a week");
+  const due = { kind: "answers", tag: "Your call", tone: "chy", title: "Who wins?", line: "+1 for each one right · next game locks Mon", due: true, inPlace: false, go: { sheet: true } };
+  const words = { episode: "Week", episodes: "Weeks" };
+  const q = M.quietStrip(due, 13, 12, words);
+  assert.equal(q.tone, "quiet", "one yellow: the Show keeps it");
+  assert.equal(q.title, "Wk 13 · Who wins?", "another week than the plate above says its own");
+  assert.equal(q.due, true, "still a move: only its colour changes");
+  assert.equal(M.quietStrip(due, 12, 12, words).title, "Who wins?", "the plate's own week needs no name");
+  assert.equal(M.quietStrip(due, null, 12, words).title, "Who wins?");
+});

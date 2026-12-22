@@ -1,4 +1,5 @@
 import type { Race } from "@/lib/sports/race";
+import { weekFor } from "../sports/categories-view";
 import type { GameView, TableRow } from "./game-view";
 import { leadOf } from "./modules";
 import { playoffRun, roundName, runTail } from "./playoff-runs";
@@ -55,10 +56,12 @@ export interface StoryWords {
   last: string | null;
   /** What an episode is ("episode", "week"). */
   each: string;
+  /** The playoffs' last round, in a sentence ("the final"; a sport's is "the championship", never "the final", which reads as a game's). */
+  final: string;
   /** From its first episode to its last: "all season", or "all the way" for a game that ends before the season does. */
   whole?: string;
 }
-const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", whole: "all season" };
+export const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", final: "the final", whole: "all season" };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.051;
 const first = (s: string) => String(s ?? "").split(" ")[0];
@@ -243,9 +246,9 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
         caption: "The playoffs",
         rounds: po.bracket
           .filter((r) => r.played)
-          .map((r, i) => ({ name: roundName(i + 1, po.rounds), games: r.games.map((x) => ({ a: sideOf(x.a, x.aPoints), b: sideOf(x.b, x.bPoints), winner: sideOf(x.winner, null)?.id ?? null })) })),
+          .map((r, i) => ({ name: roundName(i + 1, po.rounds).replace(/^Final$/, cap(w.final.replace(/^the /, ""))), games: r.games.map((x) => ({ a: sideOf(x.a, x.aPoints), b: sideOf(x.b, x.bPoints), winner: sideOf(x.winner, null)?.id ?? null })) })),
       },
-      turn: !top || !run ? null : { words: best === po.champion ? `${top.name} had the best record too` : `${top.name} had the best record, then ${run.how === "lost" ? "lost the final" : `went ${runTail(run)}`}`, who: [top.id] },
+      turn: !top || !run ? null : { words: best === po.champion ? `${top.name} had the best record too` : `${top.name} had the best record, then ${run.how === "lost" ? `lost ${w.final}` : `went ${runTail(run)}`}`, who: [top.id] },
     };
   }
 
@@ -337,8 +340,34 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
     return { picture: race(wins, episodes, `Wins after each ${w.each}`, "Wins"), turn: drawn(leadTurn(named, wins, episodes, winnerIds, w)) };
   }
 
+  // A sport's categories, head to head: the categories won decide it, a tie a half (sports/race.ts raceMeasure, the season graph's own
+  // rule), never its points, which are zeros; roto's points are roto points.
+  const cats = g.categories?.by === "categories" ? g.categories : null;
+  if (cats && episodes.length >= 2) {
+    const won = Object.fromEntries(
+      rows.map((r) => {
+        let run = 0;
+        return [r.playerId, episodes.map((n) => ((x) => (run += x ? x.won + x.tied / 2 : 0))(weekFor(cats, r.playerId, n)))];
+      })
+    );
+    return { picture: race(won, episodes, `Categories won after each ${w.each}`, "Categories won"), turn: drawn(leadTurn(named, won, episodes, winnerIds, w)) };
+  }
+
+  // Roto: everyone's points as they stood after each week (they rise and fall: a category taken is another's lost).
+  const rotoBy = g.categories?.by === "roto" ? (g.categories.rotoBy ?? []).filter((x) => episodes.includes(x.episode)) : [];
+  if (rotoBy.length >= 2) {
+    const at = rotoBy.map((x) => x.episode);
+    const stood = Object.fromEntries(rows.map((r) => [r.playerId, rotoBy.map((x) => x.totals[r.playerId] ?? 0)]));
+    return { picture: race(stood, at, `Roto points after each ${w.each}`, "Roto points"), turn: drawn(leadTurn(named, stood, at, winnerIds, w)) };
+  }
+
   const plain = (): WonStory => ({
-    picture: { kind: "bars", caption: lead === "worth" ? "What each team was worth" : "Points", unit: lead === "worth" ? "worth" : "points", rows: rows.map((r) => ({ ...seat(r), total: r.total })) },
+    picture: {
+      kind: "bars",
+      caption: lead === "worth" ? "What each team was worth" : cats ? "Categories won" : g.categories?.by === "roto" ? "Roto points" : "Points",
+      unit: lead === "worth" ? "worth" : "points",
+      rows: rows.map((r) => ({ ...seat(r), total: cats && r.record ? r.record.wins + r.record.ties / 2 : r.total })),
+    },
     turn: null,
   });
   if (lead === "worth") return plain();
@@ -380,5 +409,6 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
         turn,
       };
   }
-  return { picture: race(run.totals, run.episodes, `${bank ? "Each bank" : "Points"} after each ${w.each}`, bank ? "Bank" : "Points", run.floor), turn };
+  const what = bank ? "Bank" : g.categories?.by === "roto" ? "Roto points" : "Points";
+  return { picture: race(run.totals, run.episodes, `${bank ? "Each bank" : what} after each ${w.each}`, what, run.floor), turn };
 }

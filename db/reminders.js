@@ -180,8 +180,8 @@ async function openDrafts(pool, now, opts) {
       client.release();
     }
     if (!state) continue;
-    const { rows: ss } = await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number::text = $2", [state.settings.showId, String(state.settings.wikiSeason)]);
-    sent += await sendOpened(pool, state, { id, name, seasonId: ss[0]?.id ?? null }, { dry: opts.dry, log: (l) => console.log(`[reminders] ${opts.dry ? "(dry) " : ""}draft open: ${l}`) });
+    const { rows: ss } = await pool.query("SELECT ss.id, sh.kind FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number::text = $2", [state.settings.showId, String(state.settings.wikiSeason)]);
+    sent += await sendOpened(pool, state, { id, name, seasonId: ss[0]?.id ?? null, sport: ss[0]?.kind === "sport" }, { dry: opts.dry, log: (l) => console.log(`[reminders] ${opts.dry ? "(dry) " : ""}draft open: ${l}`) });
   }
   return sent;
 }

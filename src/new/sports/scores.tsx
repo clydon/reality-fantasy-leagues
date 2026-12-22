@@ -33,7 +33,8 @@ export function setShowAsker(f: typeof asker) {
   asker = f;
 }
 
-/** What a shown score changes is read again once the server has it, whoever showed it. Mounted with the asker (show-ask.tsx). */
+/** Lane 6 part 59: what a shown score changes is read again once the server has it, whoever showed it (the NHL live test: sam skipped to
+ *  live and the header said 3-0 while his Squares card still hid the two periods' pays he'd passed). Mounted with the asker. */
 let reread: (() => void) | null = null;
 export function setShownReread(f: typeof reread) {
   reread = f;
@@ -41,12 +42,12 @@ export function setShownReread(f: typeof reread) {
 
 /** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
  *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
- *  your own pace (the asker): "no" shows nothing; "lock" shows it and counts it watched there. `quiet`: one of several, the last
- *  of which reads again. */
-export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean; quiet?: boolean } = {}): Promise<void> {
+ *  your own pace (the asker): "no" shows nothing (false); "lock" shows it and counts it watched there. `quiet`: one of several, the
+ *  last of which reads again. */
+export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean; quiet?: boolean } = {}): Promise<boolean> {
   if (!o.asked && asker && league) {
     const said = await asker(id, league).catch(() => "show" as const);
-    if (said === "no") return;
+    if (said === "no") return false;
     return showScore(id, league, { asked: true, lockIn: said === "lock" });
   }
   dropped.delete(id);
@@ -60,11 +61,10 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
     /* private mode: kept in memory for the visit */
   }
   listeners.forEach((l) => l());
-  if (!league) return Promise.resolve();
-  return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }) }).then(
-    () => (o.quiet ? undefined : reread?.()),
-    () => undefined
-  );
+  if (!league) return true;
+  await fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }) }).catch(() => undefined);
+  if (!o.quiet) reread?.();
+  return true;
 }
 
 /** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
@@ -300,7 +300,7 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recording
  * words, "Show score" for one game and "Show all" for several (how many is the row's or the head's to say: the check read a
  * number on the button as rows), a 36 px outline in a 44 px target. Asked first where it would lock
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
- * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
+ * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (the Scores strip's tile, a card); the open eye is this button's alone.
  */
 export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);

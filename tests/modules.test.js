@@ -198,10 +198,18 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
   const at = (rows) => rows.map(([place, value, lives]) => ({ place, value, lives }));
   assert.equal(M.endHowOf({ lead: "points-race", seats: at([[1, 30], [2, 24], [3, 20]]) }), "won by 6 points");
   assert.equal(M.endHowOf({ lead: "weeks-won", seats: at([[1, 7], [2, 5]]) }), "won by 2 episodes");
+  // A sport counts weeks, and its playoffs end in its championship (`parts` and `final` by name).
+  assert.equal(M.endHowOf({ lead: "weeks-won", parts: ["week", "weeks"], seats: at([[1, 7], [2, 5]]) }), "won by 2 weeks");
+  assert.equal(M.endHowOf({ lead: "head-to-head", final: true, seats: [] }), "won the final");
+  assert.equal(M.endHowOf({ lead: "head-to-head", final: "the championship", seats: [] }), "won the championship");
   assert.equal(M.endHowOf({ lead: "worth", seats: at([[1, 180], [2, 140]]) }), "won by $40");
   assert.equal(M.endHowOf({ lead: "race", seats: at([[1, 51], [2, 44]]), raceTo: 50 }), "reached 50 first");
   assert.equal(M.endHowOf({ lead: "still-in", seats: at([[1, 9, 2], [2, 9, 0]]) }), "won with 2 lives left");
   assert.equal(M.endHowOf({ lead: "head-to-head", seats: at([[1, 3], [2, 2]]) }), null);
+  // By its record, what won it (part 15); by its last round, that, whatever the records: a sport's by its own name.
+  const wins = [{ place: 1, value: 0, wins: 6 }, { place: 2, value: 0, wins: 5 }];
+  assert.equal(M.endHowOf({ lead: "head-to-head", seats: wins, parts: ["week", "weeks"] }), "won with 6 wins");
+  assert.equal(M.endHowOf({ lead: "head-to-head", seats: wins, final: "the championship" }), "won the championship");
   // Lane 7 part 12: a pool's run, the gap between couch teams, the couch's lives.
   assert.equal(M.endHowOf({ lead: "streak", seats: at([[1, 13], [2, 9]]) }), "won with 13 right in a row");
   assert.equal(M.endHowOf({ lead: "points-race", unit: "bank", seats: at([[1, 1839], [2, 1004]]) }), "won by 835 in the bank");
@@ -218,6 +226,13 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
   assert.equal(M.firstNightWords({ lead: "teams", mates: ["Jordan Lee"], playing: 4 }), "with Jordan");
   assert.equal(M.firstNightWords({ lead: "points-race", asks: "pick 2 a night", playing: 4 }), "pick 2 a night");
   assert.equal(M.firstNightWords({ lead: "points-race", playing: 4 }), "4 playing");
+  // An episode by the show's word for one: a sport's "Wk 6", never "Ep 6".
+  for (const [parts, ep] of [[undefined, "Ep 6"], [["week", "weeks"], "Wk 6"]]) {
+    assert.equal(M.firstNightWords({ lead: "head-to-head", match: { next: null, bye: 6 }, playing: 4, parts }), `you sit out ${ep}`);
+    assert.equal(M.firstNightWords({ lead: "still-in", cutAfter: 6, cutOut: 1, playing: 4, parts }), `last place is cut after ${ep}`);
+    const risk = M.leadWords({ lead: "still-in", parts, cut: { going: true, margin: 1, after: 6 }, seats: [{ name: "Alex", place: 2, value: 9, you: true }, { name: "Jo", place: 1, value: 10, you: false }] });
+    assert.equal(risk.fact, `1 point from safe · cut after ${ep}`);
+  }
   // A watcher: no chip, who won.
   assert.deepEqual(M.cardWords({ chip: "", fact: "Riley leads" }, { life: "archived", line: "Ended Ep 13 · Riley won" }, null), { chip: null, fact: "Riley won", won: false });
 });
@@ -271,6 +286,38 @@ test("the finale card keeps head to head's own next ('Final · Jordan next'), ne
   assert.equal(M.cardWords({ chip: "2nd", fact: "Final · Jordan next" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Final · Jordan next");
   assert.equal(M.cardWords({ chip: "Out", fact: "Out of the playoffs" }, { life: "final", line: "Finale next" }, { place: 5 }).fact, "Out of the playoffs");
   assert.equal(M.cardWords({ chip: "2nd", fact: "2 points behind Jordan" }, { life: "final", line: "Finale next" }, { place: 2 }).fact, "Finale next · 2 points behind Jordan");
+});
+
+test("a roto game's lead says roto points wherever it's read (glanceLead: the watch along, Tonight, the Games tab; lane 6 part 41)", () => {
+  // The watch along said "1 point ahead of Cy" for a roto game, where game-glance says "1 roto point ahead of Cy".
+  const field = [
+    { playerId: "a", name: "Ann", place: 1, value: 22, you: true, out: false },
+    { playerId: "c", name: "Cy", place: 2, value: 21, you: false, out: false },
+    { playerId: "b", name: "Bo", place: 3, value: 17, you: false, out: false },
+  ];
+  const g = (rank) => ({ page: { rank, main: "categories", facts: {} }, matchups: null, coop: null, table: field.map((p) => ({ playerId: p.playerId, name: p.name, you: p.you })) });
+  const gl = { field, design: { value: "points" }, now: { opponent: null } };
+  const roto = M.glanceLead(gl, g("roto"));
+  assert.match(roto.line, /1 roto point ahead of Cy/);
+  assert.doesNotMatch(`${roto.line} ${roto.fact ?? ""} ${roto.watcher}`, /\b1 point\b/);
+  assert.match(M.glanceLead(gl, g("points")).line, /1 point ahead of Cy/, "a points race keeps points");
+});
+
+// Lane 6 part 50: a game won by weeks won on the reveal's game slide says who won the episode, then the season in its weeks, never
+// "Still 1st" over a points gap ("92.8 points ahead of Bo").
+test("the reveal of a weeks-won game: who won the week, the season in weeks", () => {
+  const { weeksRevealWords } = jiti("../src/lib/game/modules.ts");
+  const row = (playerId, name, place, weeks, you = false) => ({ playerId, name, you, after: { place }, weeks: { before: 0, after: weeks } });
+  const rows = (you) => [row("a", "Ann Lee", 1, 3, you === "a"), row("b", "Bo", 2, 1, you === "b"), row("c", "Cy", 3, 0, you === "c")];
+  const week = ["week", "weeks"];
+  // What the one beside you has, counted as yours is (lane 7 part 13: "2 behind Ann" read as points).
+  assert.deepEqual(weeksRevealWords({ rows: rows("a"), won: ["a"] }, week), { big: "You won the week", fact: "1st · 3 weeks won · Bo has 1" });
+  assert.deepEqual(weeksRevealWords({ rows: rows("b"), won: ["a"] }, week), { big: "Ann won the week", fact: "2nd · 1 week won · Ann has 3" });
+  assert.equal(weeksRevealWords({ rows: rows("b"), won: ["a", "b"] }, week).big, "You and Ann tied for the week");
+  assert.equal(weeksRevealWords({ rows: rows("c"), won: ["a", "b"] }, week).big, "Ann and Bo tied for the week");
+  // A show's word by default; a watcher's fact is who leads.
+  assert.deepEqual(weeksRevealWords({ rows: rows(null), won: ["a"] }), { big: "Ann won the episode", fact: "Ann leads · 3 episodes won" });
+  assert.equal(weeksRevealWords({ rows: rows("a"), won: [] }, week), null);
 });
 
 test("someone joining a game, as the bell says it: first names, no full stop (release 1's review of the NFL live test)", () => {
@@ -347,4 +394,10 @@ test("a game of season calls before a point: your winner by what the show calls 
   const said = M.seasonWinnerWords({ name: "Danny Kilby", goesBy: "Kilby", out: false });
   assert.equal(said, "Your pick to win: Kilby · still in");
   assert.deepEqual([said, "1 point behind Riley", "With Riley"].map(M.isSeasonWinner), [true, false, false]);
+});
+
+test("a week with nobody to play: a show's episode sat out, a sport's bye (lane 6 part 64)", () => {
+  const { byeWords } = jiti("../src/lib/game/match-words.ts");
+  assert.equal(byeWords(5, false), "You sat out Episode 5");
+  assert.equal(byeWords(5, true), "You had a bye");
 });

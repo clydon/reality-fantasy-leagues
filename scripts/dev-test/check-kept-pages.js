@@ -13,7 +13,14 @@
 //   hidden again       a mark moved back on "another phone" (the database): nothing kept is shown, and the store is emptied
 //   an episode aired   a kept moment that's come: nothing kept of that show
 //   another person     signed in on the same phone: nothing of the first's
+//   behind live        (--world --event) a sports game shown and its pages kept, then your own clock on it, behind live, from another phone:
+//                      nothing kept shows, and nothing on screen says how the game's going till you're live again
 //   an old shape       a kept answer the page can't draw: no error screen, the page from the server
+//
+// A sport's week (lane 6 part 65), on redesign-map-world.js's football one, the person showing its scores (--shown=alex --off=alex):
+//   ... --world=.ui-atlas/redesign-map/world.json --who=alex --keys=callBK,squaresBK,propsBK,nightBK --event=BK
+//       --tabs=home:/home,league:/league/football~zt-scf/games
+//   takes the user, the season and the games' pages from the world; a tab as name:/path is any page (a sport's week has no Tonight).
 //
 // Needs a server (a production build shows real times) on a local copy: a restore_ database, or zt- rows of your own. It moves the user's
 // mark back and forward again in that database, and its sessions go when it ends. Exit 1 on a failure.
@@ -29,14 +36,17 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("local dat
 url.pathname = `/${arg("db", "")}`;
 process.env.BASE = `http://localhost:${arg("port", "3034")}`;
 const { open, BASE } = require("./browser");
-const USER = arg("user", "");
-const SEASON = arg("season", "");
+const WORLD = arg("world", "") ? JSON.parse(fs.readFileSync(arg("world", ""), "utf8")) : null;
+const KEYS = arg("keys", "").split(",").filter(Boolean);
+const EVENT = WORLD && arg("event", "") ? String(WORLD.events[arg("event", "")]) : "";
+let USER = arg("user", "");
+const SEASON = arg("season", "") || (WORLD ? WORLD.games[KEYS[0]].seasonId : "");
 const GAME = arg("game", "");
 const SLOW = Number(arg("slow", "3000"));
 const SHOTS = arg("shots", "");
 const ONLY = arg("only", "");
 const TABS = arg("tabs", "tonight,games,episodes,cast").split(",");
-const pages = [...TABS.map((t) => [t, `/show/${SEASON}/${t}`]), ...(GAME ? [["a game", `/show/${SEASON}/games?page=league&league=${GAME}`]] : [])];
+const pages = [...TABS.map((t) => (t.includes(":") ? t.split(/:(.*)/) : [t, `/show/${SEASON}/${t}`])), ...(GAME ? [["a game", `/show/${SEASON}/games?page=league&league=${GAME}`]] : []), ...KEYS.map((k) => [k, `/show/${WORLD.games[k].seasonId}/game/${WORLD.games[k].leagueId}`])];
 
 let failed = 0;
 const say = (ok, words) => {
@@ -48,6 +58,7 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const c = new Client({ connectionString: url.toString() });
   await c.connect();
+  if (WORLD) USER = (await c.query('SELECT id FROM "user" WHERE username = $1', [WORLD.people[arg("who", "alex")]])).rows[0].id;
   const tokens = [];
   const cookieFor = async (user) => {
     const token = crypto.randomBytes(24).toString("base64url");
@@ -59,6 +70,7 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
   const { page, close } = await open({ width: 390, height: 844 });
   const ctx = page.context();
   await ctx.addCookies([mine]);
+  if (WORLD?.headers) await ctx.setExtraHTTPHeaders(WORLD.headers);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Every read held back `slow` ms, or none answered at all.
@@ -79,7 +91,15 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     return route.continue().catch(() => {});
   });
-  const words = () => page.evaluate(() => (document.querySelector("[data-tab]")?.closest("[data-loaded]") ? document.querySelector("main")?.innerText : "") || "").catch(() => "");
+  // A tab's once its look is up (ui/loaded.tsx), a game's own page once nothing in it is a skeleton but its score (ESPN's own read, never kept).
+  const words = () =>
+    page
+      .evaluate(() => {
+        const game = document.querySelector("[data-game-page]");
+        const up = game ? !game.querySelector("[aria-busy]:not([aria-busy=false]):not([data-sport-game-card])") : !!(document.querySelector("[data-tab]")?.closest("[data-loaded]") ?? (/^\/show/.test(location.pathname) ? null : document.querySelector("[data-loaded], main:not(:has([aria-busy]))")));
+        return (up && (game ?? document.querySelector("main") ?? document.querySelector("[data-loaded]"))?.innerText) || "";
+      })
+      .catch(() => "");
   /** The kept reads the page shows and hasn't asked for again since it opened. */
   await page.addInitScript(() => {
     window.__opened = Date.now();
@@ -154,11 +174,8 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const bare = (w) => w.replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
   try {
-    await page.goto(`${BASE}/`);
+    await page.goto(`${BASE}/home`);
     await rest(1500);
-    await page.evaluate(() => {
-      window.__long = 0;
-    });
     await warm();
 
     await part("size", async () => {
@@ -180,7 +197,11 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
         const after = await words();
         const same = bare(got.words) === bare(after);
         say(got.ms < SLOW, `${name}: there at ${got.ms} ms with every read ${SLOW} ms away${same ? ", the same words after" : ""}`);
-        if (!same) console.log(`        its words changed when the answers landed: ${got.words.length} then ${after.length} characters`);
+        if (!same) {
+          const [a, b] = [got.words, after].map((w) => w.split("\n").map((l) => l.trim()).filter(Boolean));
+          const only = (x, y) => x.filter((l) => !y.includes(l)).slice(0, 8).join(" / ") || "nothing";
+          console.log(`        its words changed when the answers landed: gone: ${only(a, b)}; new: ${only(b, a)}`);
+        }
         say(line, `${name}: the line of light while it updates`);
         say(!(await page.evaluate(() => !!document.querySelector("[data-updating]"))), `${name}: gone after`);
         const old = await notAsked();
@@ -273,6 +294,40 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       say((await n()) === before + 1, "moved on again, it doesn't");
     });
+
+    if (EVENT)
+      await part("behind live", async () => {
+        const league = "football/zt-scf";
+        const cookie = `${mine.name}=${mine.value}`;
+        const send = (method, at, body) => fetch(`${BASE}${at}`, { method, headers: { cookie, origin: BASE, "content-type": "application/json", ...(WORLD.headers ?? {}) }, body: JSON.stringify(body) }).then((r) => r.ok || Promise.reject(new Error(`${at} ${r.status}`)));
+        // Live, scores showing (nothing shown by hand: a game shown is never behind), and every page kept.
+        await send("POST", "/api/sports/places", { game: EVENT, league, place: null });
+        await send("DELETE", "/api/sports/shown", { league, event: EVENT });
+        await warm();
+        const told = new Map();
+        for (const [name, at] of pages) (await go(at), await settle(), told.set(name, await words()));
+        const wall = Date.now();
+        const at = wall - 330 * 60_000;
+        await send("POST", "/api/sports/places", { game: EVENT, league, place: { wall, moment: at, words: "Q2 6:10", mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } });
+        try {
+          for (const [name, at] of pages) {
+            slow = SLOW;
+            const got = await go(at);
+            await shot(`behind ${name}`);
+            await settle();
+            const now = await words();
+            // (Pages of one season share reads: the second may open from what was kept since you went behind.)
+            const lines = (w) => w.split("\n").map((l) => l.trim()).filter(Boolean);
+            const says = got.ms < SLOW ? lines(got.words).filter((l) => lines(told.get(name)).includes(l) && !lines(now).includes(l)) : [];
+            say(!says.length, `${name}: nothing kept from when you were live is shown once you're behind on it (${got.ms < SLOW ? `${got.ms} ms` : "it waits for the server"})${says.length ? `: ${says.slice(0, 5).join(" / ")}` : ""}`);
+            say(now !== told.get(name), `${name}: and it says something else than it did live`);
+            slow = 0;
+          }
+        } finally {
+          await send("POST", "/api/sports/places", { game: EVENT, league, place: null });
+          await send("POST", "/api/sports/shown", { league, event: EVENT });
+        }
+      });
 
     await part("another person", async () => {
       await warm();

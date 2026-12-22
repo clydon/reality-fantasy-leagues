@@ -7,10 +7,11 @@
 //   Roto: "2nd · 21 roto points · 1 behind Ann" over the strip with your roto points in each category (white where you're first),
 //   then Every category: a table, a category a row, everyone's value in it and the points it earned, the totals last.
 // The values are the engine's (lib/sports/categories-view.ts), off the viewer's copy: nothing past their mark.
+import { someNamed } from "@/lib/game/people-named";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { sportOf } from "@/lib/sports";
-import { catValue, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
+import { catValue, nowFor, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
 import type { GameView } from "../data";
 import { first } from "../show/moves";
 import { ordinal } from "@/lib/sports/team-season";
@@ -63,6 +64,34 @@ export function CategoryStrip({ league, cells }: { league: string; cells: { stat
   );
 }
 
+/** Your place in each of a roto game's categories, as the reveal's slide draws them (lane 6 part 61): led in white, a place gained or
+ *  lost since the week before beside it. */
+export function RotoPlaces({ league, cells }: { league: string; cells: { stat: string; place: number; was: number | null; of: number }[] }) {
+  const sport = sportOf(league) as unknown as { stat?: (k: string) => { short?: string; label?: string } | undefined } | null;
+  return (
+    <ol className="grid grid-cols-5 gap-[3px]" data-roto-strip>
+      {cells.map((c) => {
+        const s = sport?.stat?.(c.stat);
+        const moved = c.was === null || c.was === c.place ? null : c.place < c.was ? "up" : "down";
+        return (
+          <li
+            key={c.stat}
+            data-cat={c.stat}
+            aria-label={`${s?.label ?? c.stat}: ${ordinal(c.place)} of ${c.of}${moved ? `, ${moved} from ${ordinal(c.was!)}` : ""}`}
+            className={`flex h-14 flex-col items-center justify-center rounded-[3px] border-t-[3px] bg-secondary ${c.place === 1 ? "border-foreground text-foreground" : "border-transparent text-muted-foreground"}`}
+          >
+            <b className="type-num inline-flex items-center gap-0.5 text-num-row leading-none">
+              {ordinal(c.place)}
+              {moved && <ChevronRight aria-hidden className={`size-3.5 stroke-[3] ${moved === "up" ? "-rotate-90 text-good" : "rotate-90 text-live"}`} />}
+            </b>
+            <span className="mt-1 whitespace-nowrap text-badge font-semibold leading-none">{s?.short ?? c.stat}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** The card's one tap down ("Every category"), in place. */
 function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
   return (
@@ -77,8 +106,10 @@ function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; 
 function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; league: string; words: Words }) {
   const [open, setOpen] = useState(false);
   const me = g.you?.playerId ?? g.playerId;
-  const latest = Math.max(0, ...(v.weeks ?? []).filter((w) => w.a === me || w.b === me).map((w) => w.episode));
-  const week = latest ? weekFor(v, me, latest) : null;
+  // This week as it's played, once it is (lane 6 part 64: last week's categories stood under a week under way), else the last one played.
+  const now = g.over ? null : nowFor(v, me);
+  const latest = now?.episode ?? Math.max(0, ...(v.weeks ?? []).filter((w) => w.a === me || w.b === me).map((w) => w.episode));
+  const week = now ?? (latest ? weekFor(v, me, latest) : null);
   if (!week) return null;
   const opp = week.against ? g.table.find((r) => r.playerId === week.against) : null;
   const them = opp ? first(opp.name) : week.median ? "the others' middle" : "nobody";
@@ -89,21 +120,24 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
-      <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
-        {lead}
-      </b>
-      <Strip
+      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}${now ? " so far" : ""}, category by category`}</p>
+      {/* While it's played the count and the strip are under the score at the top of the page: this is each category's numbers. */}
+      {!now && (
+        <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
+          {lead}
+        </b>
+      )}
+      {!now && <Strip
         cells={week.cats.map((c) => ({
           key: c.stat,
           short: stats[c.stat].short,
           tone: c.won === "us" ? "yours" : c.won === "them" ? "theirs" : "tie",
           aria: `${stats[c.stat].label}: ${c.won === "us" ? "yours" : c.won === "them" ? `${them}'s` : "tied"}, ${catValue(c.us, stats[c.stat])} to ${catValue(c.them, stats[c.stat])}`,
         }))}
-      />
-      <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
-      {open && (
-        <div data-cat-bars className="pb-2">
+      />}
+      {!now && <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />}
+      {(open || now) && (
+        <div data-cat-bars className={`pb-2 ${now ? "mt-2" : ""}`}>
           <div className="flex justify-between pb-1 text-detail font-semibold text-muted-foreground">
             <span>You</span>
             <span>{them.replace(/^the /, "The ")}</span>
@@ -146,6 +180,43 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   );
 }
 
+/** Roto's strip: your place in each category (white where you're first), its cell's words your place, roto points and value. Null
+ *  without your row. The page's card and the watch along's door (lane 6 part 41) draw the same one. */
+function rotoCells(g: Pick<GameView, "you" | "playerId">, v: CategoriesView, league: string) {
+  const rows = v.roto ?? [];
+  const me = g.you?.playerId ?? g.playerId;
+  const mine = rows.find((r) => r.playerId === me);
+  if (!mine) return null;
+  const n = rows.length;
+  /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
+  const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
+  const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));
+  return v.stats.map((k) => {
+    const st = statOf(league, k, v);
+    return {
+      key: k,
+      short: st.short,
+      top: ordinal(placeIn(k)),
+      tone: placeIn(k) === 1 ? ("yours" as const) : ("theirs" as const),
+      aria: `${st.label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], st)}`,
+    };
+  });
+}
+
+/** A roto game's strip alone (the watch along's door, lane 6 part 41): your place in each category, as the page's card draws it. */
+export function RotoStrip({ g, league }: { g: Pick<GameView, "you" | "playerId" | "categories">; league: string }) {
+  const cells = g.categories?.by === "roto" ? rotoCells(g, g.categories, league) : null;
+  return cells ? <Strip cells={cells} /> : null;
+}
+
+/** Your roto points and place, for a line ("1st of 3 · 22 roto points"); null without your row. */
+export function rotoMine(g: Pick<GameView, "you" | "playerId" | "categories">): { total: number; words: string } | null {
+  const v = g.categories;
+  const me = g.you?.playerId ?? g.playerId;
+  const mine = v?.by === "roto" ? v.roto?.find((r) => r.playerId === me) : undefined;
+  return mine ? { total: mine.total, words: `${pts(mine.total)} roto ${mine.total === 1 ? "point" : "points"}` } : null;
+}
+
 /** Roto: your roto points by category, then everyone's values a category a row. */
 function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string }) {
   const [open, setOpen] = useState(false);
@@ -153,16 +224,12 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   const me = g.you?.playerId ?? g.playerId;
   const mine = rows.find((r) => r.playerId === me);
   if (!mine || !rows.length) return null;
-  const n = rows.length;
   const nameOf = (id: string) => (id === me ? "You" : first(g.table.find((r) => r.playerId === id)?.name ?? "?"));
   // The head over it says your place and points; the card says where they come from: your place in each category (the check: a
   // cell's roto points, "1", read as 1st when it meant last), the leader named.
   const top = Math.max(...rows.map((r) => r.total));
   const leaders = rows.filter((r) => r.total === top);
-  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
-  /** Your place in a category: one more than everyone with more of its roto points (a shared place says so). */
-  const placeIn = (k: string) => 1 + rows.filter((r) => (r.points[k] ?? 0) > (mine.points[k] ?? 0)).length;
-  const sharedIn = (k: string) => rows.some((r) => r.playerId !== me && (r.points[k] ?? 0) === (mine.points[k] ?? 0));
+  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${someNamed(leaders.map((r) => nameOf(r.playerId)))} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   // You first, then everyone by their total.
   const order = [mine, ...rows.filter((r) => r.playerId !== me)];
@@ -172,15 +239,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>
-      <Strip
-        cells={v.stats.map((k) => ({
-          key: k,
-          short: stats[k].short,
-          top: ordinal(placeIn(k)),
-          tone: placeIn(k) === 1 ? "yours" : "theirs",
-          aria: `${stats[k].label}: ${sharedIn(k) ? "tied " : ""}${ordinal(placeIn(k))} of ${n}, ${pts(mine.points[k] ?? 0)} roto points, ${catValue(mine.values[k], stats[k])}`,
-        }))}
-      />
+      <Strip cells={rotoCells(g, v, league) ?? []} />
       <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
       {open && (
         <div data-cat-table className="-mx-3.5 overflow-x-auto px-3.5 pb-2">

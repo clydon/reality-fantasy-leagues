@@ -8,7 +8,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
 const { thisWeek, scoreWords } = jiti("../src/new/show/this-week.ts");
-const { castName } = jiti("../src/new/show/moves.ts");
+const { castName, faceLines } = jiti("../src/new/show/moves.ts");
 const Sit = require(path.join(root, "tools/gameplay-bench/explorer/situations.cjs"));
 const R = require(path.join(root, "tools/gameplay-bench/explorer/runtime.cjs"));
 
@@ -87,6 +87,25 @@ test("the season over without a champion: your place, never a match against a by
   assert.match(w.state, /^You finished/);
 });
 
+test("a sport's season over leads with who won it, and you beside them (lane 6 part 65)", () => {
+  const { g } = card("show-champion");
+  const at = (g) => thisWeek(g, { words: WORDS, sport: true, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through });
+  const champ = g.table.find((r) => r.record?.champion);
+  const mine = { ...g, table: g.table.map((r) => ({ ...r, record: { ...r.record, champion: r.playerId === (g.table.find((x) => !x.you)).playerId } })) };
+  const them = at(mine);
+  assert.deepEqual([them.ended.winners.length, them.ended.title, them.state], [1, true, ""]);
+  assert.notEqual(them.ended.winners[0].name, "You");
+  assert.match(them.ended.you.place, /^(Tied )?\d+(st|nd|rd|th)$/);
+  // Won: you alone, large, nobody beside.
+  const won = at({ ...g, you: g.you, table: g.table.map((r) => ({ ...r, record: { ...r.record, champion: !!r.you } })) });
+  assert.deepEqual([won.ended.winners.map((x) => x.name), won.ended.you], [["You"], null]);
+  // Everyone level, or a show's: the card as it was.
+  const level = at({ ...g, matchups: null, table: g.table.map((r) => ({ ...r, place: 1, record: null })) });
+  assert.equal(level.ended ?? null, null);
+  assert.equal(card("show-champion").w.ended, undefined);
+  assert.ok(champ);
+});
+
 test("a one-game game: the result leads, never a season's words (real people showed it, Designs needed 42)", () => {
   const { w } = card("show-results", {
     edit: (g) => {
@@ -120,6 +139,11 @@ test("names where room is short: a show's cast by first name, an athlete by surn
   assert.equal(castName({ name: "Amon-Ra St. Brown", role: "WR" }), "St. Brown");
   assert.equal(castName({ name: "Marvin Harrison Jr.", role: "WR" }), "Harrison Jr.");
   assert.equal(castName({ name: "J. Michael Sturdivant", role: "WR" }), "Sturdivant");
+  // The roster's last name where it gives one (lane 6 part 53): a two-word first name never leads the surname.
+  assert.equal(castName({ name: "John Michael Gyllenborg", role: "TE", last: "Gyllenborg" }), "Gyllenborg");
+  assert.equal(castName({ name: "Yanic Konan Niederhauser", role: "C", last: "Niederhauser" }), "Niederhauser");
+  assert.equal(castName({ name: "John Michael Schmitz Jr.", role: "C", last: "Schmitz" }), "Schmitz Jr.");
+  assert.equal(castName({ name: "John Michael Gyllenborg", role: "TE" }), "Michael Gyllenborg", "no last name: as before");
   assert.equal(castName({ name: "New England Patriots D/ST", role: "DEF" }), "Patriots D/ST");
   assert.equal(castName({ name: "Green Bay Packers D/ST" }), "Packers D/ST", "known by its name alone");
   // Two who'd read the same in one game get an initial; the rest stay short.
@@ -151,9 +175,39 @@ test("a week's questions on a slate (BACKLOG 382): the week the game plays in th
   const { g } = card("show-solo");
   const asks = { ...g, matchups: null, lineup: null, pick: null, sheet: { episode: 9, of: 1, answered: 0, closesAt: null, behind: null, finale: false } };
   const at = (underWay) => thisWeek(asks, { words: { episode: "Week", ep: "Wk" }, next: { number: 10, when: "Thu 8:15 PM" }, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay }).label;
-  assert.equal(at("Under way · last game Mon 8:15 PM"), "Wk 9 · Under way · last game Mon 8:15 PM");
+  assert.equal(at("Under way · last game starts Mon 8:15 PM"), "Wk 9 · Under way · last game starts Mon 8:15 PM");
   assert.equal(at("First game Thu 8:15 PM"), "Wk 9 · First game Thu 8:15 PM");
   assert.equal(at(null), "Wk 9", "never the next week's air time");
+});
+
+test("held a week behind while the next is still being played: only the week with results waits, the other is on now (lane 6 part 59)", () => {
+  const { g } = card("show-due");
+  const w = 11;
+  const at = (latest, on) => thisWeek({ ...g, catchUp: { week: w, latest }, revealFirst: null }, { words: { episode: "Week", ep: "Wk" }, sport: true, next: null, move: null, seen: w - 1, locked: null, reveal: null, aired: latest, on }).state;
+  assert.equal(at(12, 12), "You're up to Wk 10. Wk 11's results are waiting for you. Wk 12 is on now.");
+  assert.equal(at(12, null), "You're up to Wk 10. Wk 11 and 12 are waiting for you.");
+  assert.equal(at(13, 13), "You're up to Wk 10. Wk 11 and 12 are waiting for you. Wk 13 is on now.");
+  assert.equal(at(11, 11), "You're up to Wk 10. Wk 11's results are waiting for you.");
+});
+
+test("a matchup's plate says its own week's time, never the next week's open picks' (lane 6 part 55)", () => {
+  // Held at Week 11 after Week 12's finals, a head-to-head pick'em's plate (Week 12's matchup) said "First game Mon, Dec 28": Week 13's.
+  const { g } = card("show-due");
+  const n = g.matchups.next.episode;
+  const at = (sheetEp) => thisWeek({ ...g, lineup: null, pick: null, sheet: { episode: sheetEp, of: 1, answered: 0, closesAt: null, behind: null, finale: false } }, { words: { episode: "Week", ep: "Wk" }, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay: "First game Mon 4:25 PM" }).label;
+  assert.equal(at(n + 1), `Wk ${n}`, "another week's first game never sits beside this one");
+  assert.equal(at(n), `Wk ${n} · First game Mon 4:25 PM`, "its own week's, as before");
+});
+
+test("a face's name in a small cell (the reveal's starters, lane 6 part 55): an athlete's surname over his number, never a first name", () => {
+  assert.deepEqual(faceLines({ name: "Devon Diallo", role: "RB", number: "26" }), { name: "Diallo", long: false, second: "#26" });
+  assert.deepEqual(faceLines({ name: "Yanic Konan Niederhauser", role: "C", number: "3", last: "Niederhauser" }), { name: "Niederhauser", long: true, second: "#3" }, "the roster's last name, a size down, never cut");
+  assert.deepEqual(faceLines({ name: "Avery Alvarez", role: "QB" }), { name: "Alvarez", long: false, second: null }, "no number on the roster: the surname alone");
+  assert.equal(faceLines({ name: "Buffalo Bills D/ST", role: "DEF" }).name, "Bills D/ST");
+  assert.deepEqual(faceLines({ name: "Kristin Flickinger" }), { name: "Kristin", long: false, second: null }, "a show's castaway by first name, as before");
+  assert.equal(faceLines({ name: "Danny Kilby", goesBy: "Kilby" }).name, "Kilby", "or by what the season says they go by (cast-name.js)");
+  const cast = [{ name: "Wes Brooks", role: "RB" }, { name: "Blake Brooks", role: "WR" }];
+  assert.equal(faceLines(cast[0], { cast }).name, "W. Brooks", "two who'd read the same in one cell row get an initial");
 });
 
 test("a score with a negative reads with 'to'", () => {
@@ -244,4 +298,17 @@ test("a week's games still to start, counted whole (release 1.1: the setup said 
   assert.equal(weekCount(by, { from: 10, to: 10 }), 53);
   assert.equal(weekCount(by, { from: 10, to: null }), 54);
   assert.equal(weekCount(by, {}), 55);
+});
+
+test("a held week's one Show (lane 6 part 48): the page's reveal while it waits behind your mark, the card's own only where there's none", () => {
+  const { weekShowOf } = jiti("../src/new/show/this-week.ts");
+  // Ann's championship page: Wk 4 begun and held, behind her mark: the yellow reveal alone, never "Show Wk 4" beside it.
+  assert.equal(weekShowOf("behind", { revealEp: 4, begunHeld: true }), "reveal");
+  assert.equal(weekShowOf("early", { revealEp: 4, begunHeld: true }), "reveal");
+  // A week under way, held, with nothing behind your mark: the card's own Show.
+  assert.equal(weekShowOf("live", { revealEp: null, begunHeld: true }), "week");
+  assert.equal(weekShowOf("locked", { revealEp: null, begunHeld: true }), "week");
+  // A sport's one game held live shows on its own card: no reveal beside it.
+  assert.equal(weekShowOf("behind", { revealEp: 1, begunHeld: false, oneGameHeld: true }), null);
+  assert.equal(weekShowOf("set", { revealEp: null, begunHeld: false }), null);
 });

@@ -216,7 +216,9 @@ function differences(a, b, path = "", game = "") {
     await db.end();
   }
   console.log(`[cards-proof] ${compared} answers compared (${users.length} people), ${identical} byte for byte, ${different} different; today's read moved under it ${moved} times`);
-  process.exitCode = different ? 1 : 0;
+  const none = require("./proved").nothing(compared, "answers");
+  if (none) console.log(`[cards-proof] FAILED: ${none}`);
+  process.exitCode = different || none ? 1 : 0;
 })().catch((e) => {
   console.error(e);
   process.exit(1);

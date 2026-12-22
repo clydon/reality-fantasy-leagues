@@ -7,9 +7,10 @@
 //               taken (it starts with the game to come); one from the week just played is
 //   the start   at her own pace, made and drafted together as a live game is, from the game to come
 //   behind      --week played, its results in: Ann told nothing past her mark (the season's games read: no points); her week's
-//               lineup still open, on her honour, after it's been played
+//               lineup locked at each player's kickoff all the same (rule 2, 2026-12-20)
 //   the reveal  she reveals it: her mark moves, the computer players keep pace, her table and record take the week in
-//   one behind  the next week played and she hasn't revealed it: still hers to set until the week after starts
+//   one behind  the next week played and she hasn't revealed it: at her own mark still
+//   holding off she shows sports scores: the week being played counts as it goes, nothing to reveal (lane 6 part 59)
 //   moved       the week after's first kickoff: with no read at all, the hourly job (keepAllSportPace) moves her mark on (the game's,
 //               her membership's and her show's), the computer players' too; the week she passed is closed to her, the new one
 //               open; her table takes the week she passed in, never the one being played
@@ -126,7 +127,7 @@ const iso = (t) => new Date(t).toISOString();
     const weekOf = (cur, n) => S.WaiverLogic.periods(cur).find((p) => p.episode === n) ?? null;
     check(!weekOf(m.cur, WEEK), `no waiver week for ${w2.label} while she's behind: it waits for everyone to reach ${w1.label}`, S.WaiverLogic.periods(m.cur));
     let r = await lineup(WEEK);
-    check(r.status === 200, `${w1.label}'s lineup is still hers to set after it was played (on her honour, until she watches it or ${w2.label} starts)`, r.body.error);
+    check(r.status === 400, `${w1.label}'s lineup locked at its kickoffs, though she hasn't watched it (rule 2): "${r.body.error}"`);
 
     // ---- The reveal ----
     await revealSeason(ann, w.seasonId, w.couchId, WEEK);
@@ -144,7 +145,7 @@ const iso = (t) => new Date(t).toISOString();
     m = await marks();
     check(m.game === WEEK && played(m.cur, WEEK + 1), `${w2.label} played and in, Ann hasn't revealed it: still at ${m.game}, one behind`);
     r = await lineup(WEEK + 1);
-    check(r.status === 200, `${w2.label}'s lineup still hers to set`, r.body.error);
+    check(r.status === 400, `${w2.label}'s lineup locked at its kickoffs too: "${r.body.error}"`);
     const totalBefore = v.total;
 
     // ---- Moved: Week 3's first kickoff, no read at all; the hourly job moves her ----
@@ -157,7 +158,7 @@ const iso = (t) => new Date(t).toISOString();
     r = await lineup(WEEK + 1);
     check(r.status === 400, `${w2.label}, passed, is closed to her: "${r.body.error}"`);
     r = await lineup(WEEK + 2);
-    check(r.status === 200, `${w3.label}'s lineup is hers now, being played, on her honour`, r.body.error);
+    check(r.status === 200 || /game has started/.test(r.body.error ?? ""), `${w3.label}'s lineup is hers now, being played: whoever has kicked off stays`, r.body.error);
     v = await view();
     check(v.seen === WEEK + 1 && v.total > totalBefore && rec(v.record) === 2, `her table takes ${w2.label} in (${totalBefore} to ${v.total}, a record of ${rec(v.record)} games), never ${w3.label}'s game under way`, { seen: v.seen, total: v.total, record: v.record });
 
@@ -169,6 +170,14 @@ const iso = (t) => new Date(t).toISOString();
     v = await view();
     m = await marks();
     check(m.game === WEEK + 2 && v.seen === WEEK + 2 && m.follow === WEEK + 2, `${w4.label}'s first kickoff: a read of her games moves her to ${w3.label} (${m.game}; she's told through ${v.seen})`);
+
+    // ---- Holding off (lane 6 part 59): she shows sports scores, and the week being played is hers as it goes, nothing to reveal ----
+    await w.pool.query("INSERT INTO user_settings (user_id, hide_sports_scores) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = false", [ann.id]);
+    v = await view();
+    m = await marks();
+    check(m.game === WEEK + 3 && m.membership === WEEK + 3 && !S.GhostLogic.isCatchingUp(m.cur, annId), `holding off: ${w4.label}, just begun, is counted as it's played (her mark ${m.game}, nothing to show)`);
+    check(m.bots.every((b) => b >= WEEK + 2), `the computer players keep pace (${m.bots.join(", ")})`);
+    await w.pool.query("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = $1", [ann.id]);
 
     // ---- Waivers at their sync point: everyone's week ----
     const W = S.WaiverLogic;

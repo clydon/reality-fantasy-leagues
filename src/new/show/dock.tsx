@@ -30,7 +30,8 @@ import { useRevealAsk } from "./reveal";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
-import { shortName, slotWord } from "./slot-words";
+import { hurtWord } from "@/lib/sports/lineup-words";
+import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/components/waivers/waivers-words";
 import { RunBar, runSaved, runStop } from "./moves-run-store";
@@ -49,6 +50,9 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const one = only ? ((show.play ?? []).find((g) => g.leagueId === leagueId) ?? null) : null;
   // A sport's week as the sheet's only move: titled by it ("Week 2 lineup": round e3n).
   const sportOne = sheetTabs(show.play ?? []).length === 1 ? ((show.play ?? []).find((g) => g.lineup?.games) ?? null) : null;
+  // A sport's own week locked while a later one is open (behind; rule 2, lane 6 part 57): the sheet is that week's lineup, straight.
+  const asked1 = one ?? sportOne ?? (show.play ?? []).find((g) => g.leagueId === leagueId) ?? null;
+  const next = show.header?.show.kind === "sport" && tab === "lineup" && asked1?.lineup?.locked && asked1.ahead && !asked1.over ? asked1 : null;
   const closeRef = useRef<(() => void) | null>(null);
   // Opened from the address (`?moves=<tab>&game=<leagueId>`): the hub's next thing goes straight to its move, one tap (the design
   // round's step 7). Once the games are read, then the address drops it, so back and a reload don't open it again.
@@ -96,6 +100,9 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   // Behind in a game played together, your own week locked at airtime and a later one open (BACKLOG 460: the sheet said "Episode 6 ·
   // change it until you start watching" for a locked week): the sheet leads with the open one, as the strip does.
   const moving = (show.play ?? []).filter((g) => g.lineup || g.pick);
+  // A sport's sheet says its week ("Week 12"), never "Episode 12" (lane 6 part 58).
+  const sport = show.header?.show.kind === "sport";
+  const epWords = (n: number) => (sport ? epName(show.words, n) : `Episode ${n}`);
   const shut = (g: GameView) => (g.lineup ? g.lineup.locked : !g.pick?.open);
   const ahead = moving.length > 0 && moving.every(shut) ? (moving.find((g) => g.ahead && !g.over)?.ahead ?? null) : null;
   const subtitle = !settable
@@ -104,17 +111,20 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     ? `Episode ${night} · ${up?.live && up.number === night ? "on now" : "aired"}`
     : lockedIn
       ? `Episode ${watching} · locked in`
-    : lockedNow
-      ? `Episode ${up!.number} · locked at airtime`
+    : lockedNow && !byGame
+      ? `${epWords(up!.number)} · ${sport ? "locked at the start" : "locked at airtime"}`
+    : sportOne && byGame && yours.length === 1 && !ahead
+      ? "Each player locks when their game starts" // (its title has the week)
     : ahead
-      ? `Episode ${ahead.episode}` // (when it locks is the row's: said once, e3f's check)
+      ? epWords(ahead.episode) // (when it locks is the row's: said once, e3f's check)
       : yours.length > 1
-      ? `Episodes ${yours.join(" and ")}`
+      ? sport ? yours.map(epWords).join(" and ") : `Episodes ${yours.join(" and ")}`
       : yours.length === 1
-        ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when his game starts" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
+        ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when their game starts" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
         : up
-          ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
+          ? `${epWords(up.number)}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
+  if (next) return <AheadSheet show={show} seasonId={seasonId} game={next} open={open} onClose={closeMoves} />;
   return (
     // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
     // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
@@ -175,18 +185,12 @@ export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonI
 export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const a = game.ahead!;
   const [open, setOpen] = useState(false);
-  const closeRef = useRef<(() => void) | null>(null);
-  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, open);
-  const g = data.data?.games[0] ?? null;
   const ep = epName(show.words, a.episode, "short");
   const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
   // A pool's pick the same way (E3's pool, the user 2026-12-09): no pick is a miss, which costs a life where there are lives.
   const isPick = !game.lineup && !!game.pick;
   const lives = !!game.twists?.pool?.livesOf;
   const state = isPick ? (a.has ? "your pick is in" : lives ? "no pick yet: a miss costs a life" : "no pick yet: it counts as a miss") : a.has ? "your lineup carries over" : "nothing set: it scores nothing";
-  const note = isPick
-    ? <>Who&rsquo;s still in as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If your pick has gone home since, your first backup still in stands instead.</>
-    : <>Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.</>;
   return (
     <>
       <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
@@ -200,17 +204,38 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
           {isPick ? "Pick" : "Set"} {ep}
         </button>
       </div>
-      <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+      <AheadSheet show={show} seasonId={seasonId} game={game} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** That lineup (or pick) in its sheet: AheadRow's button, and for a sport the moves sheet itself. A sport's says no word about spoilers:
+ *  nobody goes home there, so it's the week's lineup as it stands (game-view.ts `aheadBlind`). */
+function AheadSheet({ show, seasonId, game, open, onClose }: { show: ShowData; seasonId: string; game: GameView; open: boolean; onClose: () => void }) {
+  const a = game.ahead!;
+  const closeRef = useRef<(() => void) | null>(null);
+  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, open);
+  const g = data.data?.games[0] ?? null;
+  const ep = epName(show.words, a.episode, "short");
+  const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
+  const isPick = !game.lineup && !!game.pick;
+  const sport = show.header?.show.kind === "sport";
+  const note = isPick
+    ? <>Who&rsquo;s still in as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If your pick has gone home since, your first backup still in stands instead.</>
+    : <>Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.</>;
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : onClose())} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+      {!sport && (
         <p data-ahead-blind-note className="mt-1 text-detail leading-snug text-muted-foreground">
           {note}
         </p>
-        {g && (g.lineup || g.pick?.blind) ? (
-          <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
-        ) : (
-          <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
-        )}
-      </Sheet>
-    </>
+      )}
+      {g && (g.lineup || g.pick?.blind) ? (
+        <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={onClose} />
+      ) : (
+        <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
+      )}
+    </Sheet>
   );
 }
 
@@ -402,7 +427,7 @@ function MovesBody({
       const kicks = (g: GameView) => !!g.lineup?.eachGame || g.lineup?.sportLock === "kickoff";
       const byKickoff = play.some(kicks) && play.filter((g) => g.lineup || g.pick).every(kicks);
       const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.sportLock === "results");
-      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game starts") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
+      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when their game starts") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
       askAfterSave([...kinds]);
     } catch (e) {
@@ -631,7 +656,7 @@ function MovesBody({
           // Catching up, an episode locks when you reveal it, not at its airtime (it's aired already).
           const up = show.upNext?.number ?? Infinity;
           // A lineup that locks game by game: each player's own game does (not airtime, not a reveal).
-          if (play.some((g) => g.lineup?.eachGame || g.lineup?.sportLock === "kickoff")) return "Each player locks when his game starts.";
+          if (play.some((g) => g.lineup?.eachGame || g.lineup?.sportLock === "kickoff")) return "Each player locks when their game starts.";
           const eps = play.map((g) => g.lineup?.episode ?? g.pick?.episode).filter((n): n is number => Number.isInteger(n));
           const behind = eps.filter((n) => n < up).length;
           // A live game's episode that aired and you haven't started watching: starting to is what locks it.
@@ -986,6 +1011,12 @@ const kickoff = (at: string) => new Date(at).toLocaleString("en-US", { weekday: 
 type SportGames = NonNullable<NonNullable<GameView["lineup"]>["games"]>;
 type Slots = NonNullable<NonNullable<GameView["lineup"]>["lineupSlots"]>;
 
+/** Beside a player's name while a lineup is set: "Out" in red, "Questionable" quiet (lineup-words.ts hurtWord). */
+function Hurt({ code }: { code: string | undefined }) {
+  const h = hurtWord(code);
+  return h && <span data-hurt={code} className={`ml-1.5 text-detail font-bold ${h.out ? "text-live" : "text-muted-foreground"}`}>{h.word}</span>;
+}
+
 /**
  * A sport's weekly lineup as its slots, as ESPN, Yahoo and Sleeper set one (docs/design-round/e3n-spec.md, "The weekly lineup"):
  * the starters in slot order, then the bench, a row each: the slot, the face, the short name, his team and position, this week's game
@@ -1032,15 +1063,16 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
         data-slot={slot}
         aria-expanded={on}
-        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has started: he stays where he is`) : setOpen(on ? null : k))}
+        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has started: they stay where they are`) : setOpen(on ? null : k))}
         className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
       >
         <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
         {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-detail ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
         <span className="min-w-0">
           <b className={`block truncate text-row leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
-            {c ? shortName(c.name) : "Empty"}
+            {c ? castName(c, g) : "Empty"}
             {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+            <Hurt code={c?.hurt} />
           </b>
           <small className="block truncate text-detail leading-tight text-muted-foreground">
             {c ? (
@@ -1061,6 +1093,9 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             {/* Tagged only beside a season's points (the head "Points"): under "Projected" every row is one (lane 6 part 27). */}
             {numbersHead !== "Projected" && <small className="mt-0.5 text-badge text-muted-foreground">proj</small>}
           </span>
+        ) : anyProj && hurtWord(c?.hurt)?.out ? (
+          // Ruled out: no number, never "0 season" beside everyone's projections (lane 6 part 58).
+          <span className="type-num text-num-row text-muted-foreground">–</span>
         ) : anyProj && c && pts !== null ? (
           // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
           <span className="flex flex-col items-end leading-none">
@@ -1087,8 +1122,9 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             {c ? <Face src={c.photo} name={c.name} className="size-8 rounded-[3px] text-[12px]" /> : <span aria-hidden className="size-8 rounded-[3px] bg-background/40" />}
             <span className="min-w-0">
               <b className="block truncate text-[14.5px] font-semibold">
-                {c ? shortName(c.name) : (x.label ?? "Empty")}
+                {c ? castName(c, g) : (x.label ?? "Empty")}
                 {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+                <Hurt code={c?.hurt} />
               </b>
               {l && <small className="block truncate text-detail text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
             </span>
@@ -1133,7 +1169,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
               <Options
                 title={`Who can play ${word}`}
                 items={forSlot(i).map((b) => ({ id: b, key: b, slot: "BN", verb: id ? "Swap" : "Start", of: word }))}
-                back={id ? { label: `Bench ${shortName(face(id)?.name ?? "")} · leaves ${word} empty`, onPick: () => swap(id, null) } : undefined}
+                back={id ? { label: `Bench ${castName(face(id), g)} · leaves ${word} empty`, onPick: () => swap(id, null) } : undefined}
                 onPick={(b) => swap(id, b)}
               />
             )}
@@ -1151,7 +1187,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
             <Row id={id} slot="BN" k={k} />
             {open === k && (
               <Options
-                title={`Start ${shortName(face(id)?.name ?? "")} for`}
+                title={`Start ${castName(face(id), g)} for`}
                 items={forBench(id).map((i) => ({ id: owner[i] ?? null, key: `${i}`, slot: slotWord(ls.labels[i]), verb: owner[i] ? "Swap" : "Start", label: `Open ${slotWord(ls.labels[i])}` }))}
                 onPick={(out) => swap(out, id)}
               />

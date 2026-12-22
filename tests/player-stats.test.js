@@ -67,6 +67,41 @@ test("ESPN's by-athlete pages read into a sport's keys: several asks, each playe
   assert.deepEqual(got.people.find((p) => p.id === "2").stats, { TCK: 80, SACK: 3.5, FF: 2 });
 });
 
+test("the NHL's leaders (lane 6 part 59): skaters and goalies from one ask, times in seconds; a star over a fourth-liner at a draft's table", () => {
+  const nhl = sportOf("hockey/nhl");
+  const cats = [
+    { name: "general", names: ["games", "plusMinus", "timeOnIcePerGame", "shifts", "production", "wins", "losses", "timeOnIce"] },
+    { name: "offensive", names: ["goals", "assists", "points", "powerPlayGoals", "powerPlayAssists", "shotsTotal", "shootingPct", "gameWinningGoals", "faceoffsWon", "faceoffsLost"] },
+    { name: "defensive", names: ["overtimeLosses", "avgGoalsAgainst", "shotsAgainst", "goalsAgainst", "saves", "savePct", "shootoutShotsAgainst", "shootoutSaves", "shootoutSavePct", "shutouts"] },
+    { name: "penalties", names: ["penaltyMinutes"] },
+  ];
+  const zero = Array(10).fill(0);
+  const man = (id, name, pos, g, o, d, p) => ({ athlete: { id, displayName: name, position: { abbreviation: pos } }, categories: [{ name: "general", values: g }, { name: "offensive", values: o }, { name: "defensive", values: d }, { name: "penalties", values: [p] }] });
+  const page = { requestedSeason: { year: 2027, displayName: "2026-27" }, categories: cats, athletes: [
+    man("1", "Auston Matthews", "C", [38, 6, 1242.8, 840, 1241.7, 0, 0, 47185], [16, 22, 38, 6, 8, 118, 13.6, 2, 335, 263], zero, 8),
+    man("2", "Kurtis MacEwen", "RW", [20, -2, 480, 300, 400, 0, 0, 9600], [1, 1, 2, 0, 0, 12, 8.3, 0, 1, 2], zero, 40),
+    man("3", "Anthony Stolarz", "G", [19, 0, 3609.6, 0, 17145.8, 9, 7, 68583], Array(10).fill(null), [3, 2.73, 558, 52, 506, 0.907, 2, 1, 0.5, 0], 2),
+  ] };
+  const got = E.readLeaders(nhl.leaders.espn, [{ games: "general.games", pages: [page] }]);
+  const of = (id) => got.people.find((p) => p.id === id);
+  assert.deepEqual([of("1").games, of("1").stats.G, of("1").stats.PPP, of("1").stats.TOI], [38, 16, 14, 47185]);
+  assert.deepEqual([of("3").stats.W, of("3").stats.SV, of("3").stats.GA], [9, 506, 52]);
+  const { statLine } = require("../src/lib/game/sequence/stats.js");
+  const { defaultsFor } = jiti("../src/lib/sports/index.ts");
+  const table = defaultsFor("hockey").specs.short.spec.score;
+  const each = (id) => Math.round((statLine(table, nhl.full(of(id).stats)).points / of(id).games) * 10) / 10;
+  assert.deepEqual([each("1"), each("2")], [8.7, 0.8], "what the draft room ranks by and shows");
+});
+
+test("a backup goalie or quarterback: under a third of his team's games, so a list by points a game never leads with him", () => {
+  const { backupsOf } = jiti("../src/lib/sports/leaders.ts");
+  const p = (id, team, position, games) => ({ id, team, position, games });
+  const nhl = [p("matthews", "TOR", "C", 38), p("stolarz", "TOR", "G", 19), p("call-up", "TOR", "C", 4), p("larkin", "DET", "C", 36), p("postava", "DET", "G", 6)];
+  assert.deepEqual([...backupsOf(sportOf("hockey/nhl").oneStarts, nhl)], ["postava"], "a tandem's goalie counts; a skater's few games aren't a backup's");
+  assert.deepEqual([...backupsOf(sportOf("football/nfl").oneStarts, [p("a", "BUF", "QB", 14), p("b", "BUF", "QB", 2), p("c", "BUF", "WR", 1)])], ["b"]);
+  assert.equal(backupsOf(sportOf("basketball/nba").oneStarts, nhl).size, 0);
+});
+
 test("a game log: its categories split its names; a pair is two numbers; a log without categories counts only its own side's names", () => {
   const nfl = sportOf("football/nfl").leaders.espn;
   const kicker = {
@@ -85,7 +120,7 @@ test("a game log: its categories split its names; a pair is two numbers; a log w
 });
 
 test("every sport's leaders: chips with columns, each lead column's keys the sport's own", () => {
-  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb"]) {
+  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb", "hockey/nhl"]) {
     const sport = sportOf(league);
     assert.ok(sport.leaders?.chips.length, league);
     const keys = new Set([...sport.stats.map((s) => s.key), "GP"]);
@@ -301,4 +336,21 @@ test("a season from the log where the row's held empty (the NBA live test: 0 gam
   assert.deepEqual(T.seasonFromLog({ games: 24, stats: { PTS: 301 } }, log), { games: 24, stats: { PTS: 301 } });
   assert.deepEqual(T.seasonFromLog({ games: 0, stats: { GP: 0 } }, log), { games: 3, stats: { PTS: 59, REB: 8, GP: 3 } });
   assert.equal(T.seasonFromLog({ games: 0, stats: {} }, []), null);
+});
+
+test("a season's first weeks (lane 6 part 62): ranked on what's been played, its games said; nobody yet, last season's", () => {
+  const X = jiti("../src/lib/server/sports/leaders.ts");
+  const nfl = sportOf("football/nfl").leaders.chips;
+  const td = nfl.find((c) => c.qualify?.n === 1);
+  const two = X.seasonShown(nfl, [{ games: 2 }, { games: 1 }], "2026");
+  assert.equal(two.through, "2026, 2 games in");
+  assert.equal(two.chips.find((c) => c.key === td.key).qualify.words, "a touchdown", "never a rule nobody can meet yet");
+  const back = { id: "1", name: "A", short: "A", games: 2, stats: { RTD: 3, GP: 2 } };
+  assert.ok(!T.ranked(td, td.cols[0], back), "the whole season's rule leaves everyone out");
+  const early = two.chips.find((c) => c.key === td.key);
+  assert.ok(T.ranked(early, early.cols[0], back));
+  assert.equal(X.seasonShown(nfl, [{ games: 1 }], "2026").through, "2026, 1 game in");
+  const later = X.seasonShown(nfl, [{ games: 3 }], "2026");
+  assert.deepEqual([later.chips, later.through], [nfl, "2026"], "the third week on, the season's own rule");
+  assert.equal(X.seasonShown(nfl, [{ games: 17 }], "2026", "2025").through, "2025");
 });

@@ -89,3 +89,14 @@ export function chipsFor(chips: TableChip[], lead: TableCol | null): { chips: Ta
   const put = { ...best, cols: [lead, ...best.cols.filter((x) => x.id !== lead.id)] };
   return { chips: chips.map((c) => (c.key === best.key ? put : c)), chip: put.key, col: lead.id };
 }
+
+/**
+ * The backups at a position one man plays (Sport.oneStarts: a goalie, a quarterback): in under a third of the games his team's most
+ * used player has been in. His points a game are a starter's for the few he started, so a list ranked by them led with a goalie of 6
+ * games, who most likely sits (lane 6 part 59): ranked after everyone else, his number still said.
+ */
+export function backupsOf(oneStarts: string[], people: { id: string; team: string | null; position: string | null; games: number }[]): Set<string> {
+  const most = new Map<string, number>();
+  for (const p of people) if (p.team) most.set(p.team, Math.max(most.get(p.team) ?? 0, p.games));
+  return new Set(people.filter((p) => p.position && oneStarts.includes(p.position) && p.team && p.games * 3 < most.get(p.team)!).map((p) => p.id));
+}

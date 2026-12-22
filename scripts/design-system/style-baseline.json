@@ -1105,7 +1105,7 @@
   },
   "src/new/sports/live-strip.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 6
     }
   },
   "src/new/sports/live-view.tsx": {
@@ -1139,7 +1139,7 @@
   },
   "src/new/sports/matchup/asks.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     },
     "design-system/waited-write": {
       "count": 4
@@ -1277,7 +1277,7 @@
   },
   "src/new/sports/watch-from.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 10
     }
   },
   "src/new/sports/watch-stats.tsx": {

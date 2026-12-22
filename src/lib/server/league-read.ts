@@ -1,3 +1,4 @@
+import { momentsKey, type At } from "@/lib/sports/moment-read";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import Bots from "@/lib/game/bot-logic.js";
@@ -9,6 +10,7 @@ import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
+import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
 import { note, once } from "./request-once";
 
@@ -46,7 +48,7 @@ function draftTurn(state: LeagueState) {
  * `live` (docs/PLAN-sports-ready.md step 1.1, part 3): the games being played counted too, their lines so far, for a viewer the
  * season shows everything to (the caller knows: season-games.ts). Off unless asked, so every other read stays at the finals.
  */
-export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   const sw = stopwatch(`readyLeague ${leagueId}`, 200);
   try {
     return await readyLeagueTimed(leagueId, state, o, sw);
@@ -57,12 +59,13 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
 
 /** readyLeague, once a request (request-once.ts): a screen's parts that read a game in full (your games' views, the episodes, waivers,
  *  Backstage) ready it once between them. The state is theirs together: read, never written to. `state` as it was read (league-states.ts
- *  readStates): copied here, once. */
-export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> => once(`ready:${leagueId}:${o.live ? 1 : 0}`, () => readyLeague(leagueId, copyState(state), o));
+ *  readStates): copied here, once. Read at your moment behind live (`at`: moment-read.ts), it's another state, never the one as it stands. */
+export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> =>
+  once(`ready:${leagueId}:${o.live ? 1 : 0}${o.at !== undefined ? `@${momentsKey(o.at)}` : ""}`, () => readyLeague(leagueId, copyState(state), o));
 
 /** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
  *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */
-export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   const sw = stopwatch(`stampedLeague ${leagueId}`, 200);
   try {
     await stampAirTimes(pool, state, leagueId);
@@ -74,7 +77,7 @@ export async function stampedLeague(leagueId: string, state: LeagueState, o: { l
 }
 
 /** The stamps a read ends with, each timed. */
-async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function stamped(state: LeagueState, o: { live?: boolean; at?: At }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   const a = await stampStats(state, o);
   sw.mark("stats");
   const b = await stampCastProps(a);
@@ -84,7 +87,7 @@ async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType
   return c;
 }
 
-async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   await stampAirTimes(pool, state, leagueId);
   sw.mark("air");
   const next = await settleStamped(leagueId, state, sw);
@@ -166,8 +169,10 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   // A game at its own pace whose results arrive with no write (a sport's finals, stamped: stampStats), with a seat they leave behind:
   // withLeagueLock's settlePace makes it catch up (step 2.6 found a sport's own-pace seat shown a week it hadn't watched, as live).
   // Worked out on the finals alone, and only for a game at its own pace that's scored by stats.
+  // And one whose week has begun with a seat that shows scores short of it (lane 6 part 59: sport-pace.ts seatsShowing).
   const paceDue =
     StateLogic.GhostLogic.paceDue(state) ||
+    (await seatsShowing(pool, leagueId, state)).length > 0 ||
     (StateLogic.GhostLogic.ownPace(state) && StateLogic.StatsLogic.on(state) && StateLogic.GhostLogic.settlePace(await stampStats(copyState(state))));
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>

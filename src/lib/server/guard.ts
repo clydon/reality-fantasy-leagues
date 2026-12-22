@@ -138,11 +138,12 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
     [userId, seasonId]
   );
   const states = await statesAt(seats as { id: string; hash: string }[]);
-  // A seat at its own pace that you've caught up by showing every game begun (BACKLOG 471: locked in, GhostLogic.watchedLive) holds
-  // nothing back; one still catching up does.
+  // A sport's seat that's caught up holds nothing back: one you've caught up by showing every game begun (BACKLOG 471: locked in,
+  // GhostLogic.watchedLive), or that keeps up as it's played since you show scores (lane 6 part 59: sport-pace.ts). One still
+  // catching up does.
   const held = seats.filter((s) => states.has(s.id)).map((s) => {
     const lj = StateLogic.GhostLogic.lateJoinOf(states.get(s.id) as LeagueState, s.player_id) as { catchingUp?: boolean } | null;
-    return { lateJoiner: !!lj && (!shownAll || !!lj.catchingUp) };
+    return { lateJoiner: !!lj && (!sport || !!lj.catchingUp) };
   });
   if (sport && !held.some((s) => s.lateJoiner)) return EVERYTHING;
   return progressFrom(mark, true, held);

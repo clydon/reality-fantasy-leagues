@@ -3,7 +3,8 @@
 // the early-settle push (src/lib/server/sports/game-pushes.ts pushCallsSettled) both read it, so the tick and the push never disagree.
 // An Over comes true the moment the total passes its line; an Under only at the end. A part is settled once its last period has ended
 // (a part that runs to the end, the 2nd half, only at the final). The rest of a call (who wins, the most of a stat) is settled at the
-// final, by the engine. Pure: tests/sports-call-settle.test.js.
+// final, by the engine. The rows that say a call (game-glance.ts callWords, the game's page, the matchup's questions) read it too, through
+// callAt (lane 6 part 60: the 1st half's call said "under way" in the 3rd quarter). Pure: tests/sports-call-settle.test.js.
 
 /** Each side's score by its id. */
 export type Score = Record<string, number>;
@@ -64,6 +65,22 @@ export function settledEarly(call: { line: number } | { part: CallPart }, at: Ca
   const [a, b] = at.sides;
   const d = (p.score[a] ?? 0) - (p.score[b] ?? 0);
   return d === 0 ? null : { answer: d > 0 ? a : b, score: p.score };
+}
+
+/** Points by period (a scoreboard's line score) as each period's end passed: how many are over, the score then. */
+export function endsOf(by: Record<string, number[]>, ended: number): Score[] {
+  const sides = Object.keys(by);
+  const read = sides.length ? Math.min(ended, ...sides.map((s) => by[s].length)) : 0;
+  return Array.from({ length: Math.max(0, read) }, (_, i) => Object.fromEntries(sides.map((s) => [s, by[s].slice(0, i + 1).reduce((n, v) => n + v, 0)])));
+}
+
+/** Your call while its game is on, settled or not: right or wrong once it is (an Over or an Under the moment the total passes the line,
+ *  a part at its end), "off" for a part tied (nobody's right), else null; with the part's score. A game over is the engine's to say. */
+export function callAt(call: { line: number; mine: string } | { part: CallPart; mine: string }, at: CallMoment): { state: CallState | "off"; score: Score; begun: boolean } {
+  if ("line" in call) return { state: at.over ? null : totalState(call.mine, call.line, at), score: at.score, begun: true };
+  const p = partAt(call.part, at);
+  const { margin, state } = partState(call.part, call.mine, at);
+  return { state: at.over || call.part.toEnd ? null : p.ended && margin === 0 ? "off" : state, score: p.score, begun: call.part.periods[0] === 1 || at.ends.length >= call.part.periods[0] - 1 };
 }
 
 /** When a total passed its line on the game's clock (ms): the first play whose score is over it; null before it has. */

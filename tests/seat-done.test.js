@@ -141,6 +141,27 @@ test("out of the playoffs: no claim, no free agency, no automatic fill; whoever 
   assert.equal((s.castaways.find((c) => c.id === lost(out)).ownerIds ?? []).includes(out), true, "whoever they hold stays theirs");
 });
 
+// Lane 6 part 61: a sport's injured reserve, the same lock (Yahoo's "Lock eliminated teams" stops these with the claims).
+test("out of the playoffs: no one onto injured reserve, back from it or dropped; a seed still can", () => {
+  const s = league({ ...RIVALS, get: { by: "draft", each: 3, ir: { n: 1, takes: ["IR"], healthy: "stays" } } });
+  s.castInjuries = Object.fromEntries(PLAYERS.map((p, i) => [s.castaways[i * 3 + 2].id, { code: "IR", status: "Injured Reserve", date: null }]));
+  const hurt = (p) => s.castaways[PLAYERS.indexOf(p) * 3 + 2].id;
+  const IR = S.IrLogic;
+  for (const n of [1, 2]) night(s, n, ["ann", "bo"]);
+  for (const p of PLAYERS) assert.equal(IR.placeProblem(s, p, hurt(p)), null, "before the seeds anyone may");
+  assert.equal(IR.place(s, "cy", hurt("cy")), null);
+  night(s, 3, ["ann", "bo"]);
+  const seeds = S.MatchupLogic.run(s).seeds;
+  assert.equal(seeds.includes("cy"), false);
+  const LOCK = "Out of the playoffs: no more roster moves";
+  assert.equal(IR.doneProblem(s, seeds[0]), null);
+  assert.equal(IR.placeProblem(s, seeds[0], hurt(seeds[0])), null);
+  assert.equal(IR.placeProblem(s, "di", hurt("di")), LOCK);
+  assert.equal(IR.backProblem(s, "cy", hurt("cy"), null), LOCK);
+  assert.equal(IR.dropProblem(s, "cy", hurt("cy")), LOCK);
+  assert.deepEqual([...IR.onNow(s, "cy")], [hurt("cy")], "whoever's there stays there");
+});
+
 test("a cut seat and a pool's lives gone: done, with nothing asked", () => {
   const cut = league({ preset: "weekly-lineup", rank: { by: "standing", cut: [{ at: { episode: 2 }, out: 1 }] } });
   night(cut, 1, ["ann", "bo", "cy"]);

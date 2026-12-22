@@ -64,7 +64,7 @@ const isLive = (g: WeekGame, now: number) => begun(g, now) && g.state !== "post"
 const isOver = (g: WeekGame, now: number) => begun(g, now) && (g.state === "post" || g.final);
 const called = (g: WeekGame) => !!g.called && g.called !== "suspended";
 const matchupWords = (name: string) => (name.includes(" · ") ? name.slice(name.indexOf(" · ") + 3) : name);
-const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, kickoff: j.kickoff ?? null, event: j.event ?? null });
+const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, event: j.event ?? null });
 const matchupKind = (j: JoinGame) => joinName(j).split(" · ")[0];
 
 /** A team's game this week: on now, else its next, else its last (league-page.tsx's weekGameOf, for a matchup). */
@@ -102,7 +102,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   const rows: Row[] = yours.map(({ g, seasonId }) => {
     const m = moveOf(g.leagueId);
     const t = (mine?.times ?? []).find((x) => x.leagueId === g.leagueId);
-    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, kickoff: t?.next ?? null, event: t?.event ?? null }, now);
+    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: t?.event ?? null });
     const pick = t?.event ? ((mine?.games ?? []).find((x) => x.event === t.event && x.leagueId === g.leagueId)?.pick ?? null) : null;
     return {
       leagueId: g.leagueId,
@@ -405,10 +405,12 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
         </div>
       ));
   const liveB = block(live);
-  // Your moves first (the part 11 check: alex's due Call it and "3 to go" sat under ten rows already settled): a matchup with a move of
-  // yours due leads Coming up, and a longer game with one leads the tab as Your move.
+  // Your moves first (the part 11 check: alex's due Call it and "3 to go" sat under ten rows already settled): a longer game or a matchup
+  // with a move of yours due leads the tab as Your move, over what's on (lane 6 part 62's critique: "It's your turn to draft" was below
+  // the first view, under seven live rows that needed nothing).
   const dueOn = (m: Matchup) => m.mine.some((r) => !!r.move);
-  const comingB = block([...coming].sort((a, b) => Number(dueOn(b)) - Number(dueOn(a))));
+  const dueB = block(coming.filter(dueOn));
+  const comingB = block(coming.filter((m) => !dueOn(m)));
   const dueLonger = longer.filter((r) => !!r.move);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).
@@ -445,6 +447,8 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       <PicksLine league={league} lnow={lnow} onOpen={() => picks.show()} />
       <YourPicksPage league={league} lnow={lnow} open={picks.open} onClose={picks.close} />
       <LongerGames rows={dueLonger} label="Your move" league={league} lnow={lnow} />
+      {dueB.length > 0 && !dueLonger.length && <SportsLabel>Your move</SportsLabel>}
+      {dueB}
       {(liveB.length > 0 || comingB.length > 0 || doneB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
       {liveB.length > 0 && (
         <>

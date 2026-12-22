@@ -10,7 +10,7 @@ import { draftRoomPage, draftSoonWords, draftWhen } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { openCall } from "./calls";
-import { doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
+import { castName, doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
 import { knownMark } from "../couch/where";
 import type { GameView } from "../data";
 import { Face } from "./parts";
@@ -146,7 +146,8 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const tag = epName(show.words, L.episode, "tag");
   const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
-  const names = L.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+  // An athlete by surname, a castaway by first name (BACKLOG 672: "Avery, Blake, Cameron start" on a sport's).
+  const names = L.starters.map((id) => (isSport(show) ? castName(faceIn(g, id), g) : first(faceIn(g, id)?.name ?? ""))).filter(Boolean);
   if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? (isSport(show) ? "Claim replacements in Waivers" : "Choose who comes in") : null, href: owed.length ? waivers : undefined };
   if (L.starters.length < can) {
     const empty = can - L.starters.length;
@@ -183,6 +184,13 @@ export function stripState(show: ShowData): StripState | null {
   // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
   // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
   const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  // A sport's lineup that needs you, whatever week your mark is on (rule 2; lane 6 part 57): Home's own words and rule.
+  const needs = show.moves.find((m) => m.kind === "lineup" && !!m.needs?.length);
+  if (needs) {
+    const c = moveCard(needs, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names);
+    const more = open.filter((m) => m !== needs).length;
+    return { tone: "due", tag: "Lineup", title: `${c.title}${more ? ` · ${more} more` : ""}`, line: c.line, open: { tab: "lineup", leagueId: needs.leagueId } };
+  }
   // A draft together, a team to pick, waivers everyone's here for: nothing of that game plays until it's done, so it leads.
   const page = (g: GameView) => `${paths.show(show.header?.seasonId ?? "", "games")}?game=${g.leagueId}`;
   const paceDue = isSport(show)

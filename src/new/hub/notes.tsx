@@ -27,6 +27,7 @@ import { notesApi, useAfterNotesRead, useHome, useNotes, type Note } from "../da
 import { useNav } from "../nav";
 import { turnOn, useReach } from "../show/remind";
 import { useNow } from "../ui/bars";
+import { foldNotes, type FoldNote } from "@/lib/sports/bell-fold";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 
@@ -36,7 +37,7 @@ import { Sheet } from "../ui/sheet";
 // first among the new. Each row: its kind's icon, the news, where it's from and what to do, when; it opens where it's about. A
 // reminder whose moment has gone isn't listed (notify-prefs.ts reminderHolds). What's due now is the hub's plate, right behind
 // the sheet, so it isn't said again here. While no phone of yours rings, the foot says so, with Turn on. The dot comes with the
-// home read (never polled); opening the sheet reads them (the new ones stay in New while it's open). Chat has its own count.
+// home read (never polled); one matchup's ends are one row (lib/sports/bell-fold.ts); opening the sheet reads them (the new ones stay in New while it's open). Chat has its own count.
 
 /** Each push type's icon (push-core.js NOTIFICATION_TYPES and the new design's own). */
 const ICONS: Record<string, typeof Bell> = {
@@ -79,28 +80,6 @@ function ago(iso: string, now: number) {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-/**
- * The band's rows, a sports game's held ends on one matchup folded into one (lane 6 part 12: sam's bell said "Eagles at Jets is over ·
- * Your pick's result is waiting" four times, one a question): "Eagles at Jets is over · 4 results hidden", opening the newest.
- */
-function folded(notes: Note[]): Note[] {
-  const out: Note[] = [];
-  const at = new Map<string, number>();
-  for (const n of notes) {
-    const key = n.held && n.type === "sportsFinal" ? `${n.title}|${n.body}` : null;
-    const i = key ? at.get(key) : undefined;
-    if (i === undefined) {
-      if (key) at.set(key, out.length);
-      out.push(n);
-      continue;
-    }
-    const was = out[i] as Note & { folded?: number };
-    const count = (was.folded ?? 1) + 1;
-    out[i] = { ...was, folded: count, body: `${count} results hidden`, unread: was.unread || n.unread } as Note;
-  }
-  return out;
-}
-
 function NoteRow({ note, now, fresh, onOpen }: { note: Note; now: number; fresh: boolean; onOpen: () => void }) {
   // A held result says nothing of how it went: the eye shut, never the finish flag (part 11's check: one flag for right, wrong and held).
   const Icon = note.held ? EyeOff : (ICONS[note.type] ?? (note.link.includes("plan") ? CalendarClock : Bell));
@@ -110,6 +89,7 @@ function NoteRow({ note, now, fresh, onOpen }: { note: Note; now: number; fresh:
       data-note={note.id}
       data-unread={note.unread ? "1" : "0"}
       data-needs={note.needs ? "1" : undefined}
+      data-folded={(note as FoldNote).folded}
       onClick={onOpen}
       className="nd-press flex min-h-[60px] w-full items-start gap-3 border-t border-border py-2.5 text-left first:border-t-0"
     >
@@ -130,7 +110,7 @@ function Band({ label, notes, now, fresh, onGo }: { label: string; notes: Note[]
   return (
     <section data-notes-band={fresh ? "new" : "earlier"} className="[&+&]:mt-5">
       <h3 className="type-caption mb-0.5 text-detail tracking-[0.06em] text-muted-foreground">{label}</h3>
-      {folded(notes).map((n) => (
+      {foldNotes(notes).map((n) => (
         <NoteRow key={n.id} note={n} now={now} fresh={fresh} onOpen={() => onGo(n.link)} />
       ))}
     </section>

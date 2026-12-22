@@ -251,12 +251,13 @@ async function sendPush(pool, userIds, type, message, opts) {
       rows.map(async (sub) => {
         const { reader, words } = byUser.get(sub.user_id);
         // `pushSafe` (a sports game's held result, sports/game-pushes.ts): the phone gets the safe words; the bell keeps both.
-        const said = words.pushSafe && words.safe ? words.safe : words;
+        // `push`: one line for several (sports/bell-fold.ts foldPushes), said and opened instead of its own.
+        const said = words.push || (words.pushSafe && words.safe ? words.safe : words);
         const payload = JSON.stringify({
           title: said.title,
           body: said.body,
           // The design they're on (step 15 part 2): the new design's page, or classic's.
-          url: reader.ui === "new" ? words.next || "/home" : words.url || "/",
+          url: reader.ui === "new" ? (words.push && words.push.next) || words.next || "/home" : words.url || "/",
           tag: words.tag || type,
           settings: reader.ui === "new" ? settingsFor(words.seasonId || o.seasonId) : null,
         });

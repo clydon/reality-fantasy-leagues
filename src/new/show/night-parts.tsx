@@ -4,7 +4,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { Check, VenetianMask, X } from "lucide-react";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GoalRow, StageStep } from "@/lib/game/slide-rows";
-import { signed } from "@/lib/game/lineup-view";
+import { signed } from "@/lib/game/glance";
 import { Avatar } from "../ui/bars";
 import { Face } from "./parts";
 import { usePeopleLook } from "./people-look";

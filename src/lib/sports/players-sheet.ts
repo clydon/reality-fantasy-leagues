@@ -26,6 +26,8 @@ import type { Sport, TeamUnit } from "./sport";
 export interface ListedPlayer {
   id: string;
   name: string;
+  /** Their last name as the list gives it, for their surname (matchup-game.ts surname); absent when it gives none. */
+  last?: string;
   /** The sport's key for it ("OT"), when the list says. */
   position: string | null;
   jersey: string | null;
@@ -104,6 +106,13 @@ const saidOf = (u: TeamUnit, places: string[]) =>
     .map((x, i) => (i && /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x))
     .join(", ");
 
+/** A sport of one unit's places: its positions in order, a chart's own (hockey's LD) after the one it charts before it. */
+function placesOf(positions: string[], charts: string[]): string[] {
+  const out = [...positions];
+  charts.forEach((at, i) => !out.includes(at) && out.splice(i ? out.indexOf(charts[i - 1]) + 1 : 0, 0, at));
+  return out;
+}
+
 /** What's last said of each person's health. */
 function notesOf(f: SheetFacts): Map<string, Note> {
   const out = new Map<string, Note>();
@@ -141,14 +150,15 @@ function holdersOf(spots: DepthSpot[], can: Set<string>, twice: boolean): Map<st
 
 /** One team's sheet for one game, and everyone on it with the status this game's page shows of them. */
 export function playersSheet(sport: Pick<Sport, "positions" | "groups" | "sheet">, f: SheetFacts): { people: MatchupPlayer[]; sheet: PlayersSheet } {
-  const { starts, startWord = "Starters", apart = [] } = sport.sheet;
-  const units: TeamUnit[] = sport.sheet.units ?? [{ key: "team", label: "", places: sport.positions.map((p) => p.key) }];
+  const { starts, charts, startWord = "Starters", apart = [] } = sport.sheet;
+  const units: TeamUnit[] = sport.sheet.units ?? [{ key: "team", label: "", places: placesOf(sport.positions.map((p) => p.key), charts ?? []) }];
   const list = f.list?.some((x) => x.started) ? f.list : null;
-  const depth = f.over && !list ? [] : (f.depth ?? []);
+  // Before the game and while nobody has said who started; of a sport of one unit, its own places alone.
+  const depth = f.over && !list ? [] : (f.depth ?? []).filter((s) => !charts || charts.includes(s.at));
   const listed = new Map((list ?? []).map((x) => [x.id, x]));
   // The roster's, and whoever the game's list has besides: called up for it, or gone since.
   const onRoster = new Set(f.roster.map((p) => p.id));
-  const everyone: Person[] = [...f.roster, ...(list ?? []).filter((x) => !onRoster.has(x.id)).map((x) => ({ id: x.id, name: x.name, position: x.position, photo: x.photo, jersey: x.jersey, injury: null }))];
+  const everyone: Person[] = [...f.roster, ...(list ?? []).filter((x) => !onRoster.has(x.id)).map((x) => ({ id: x.id, name: x.name, ...(x.last ? { last: x.last } : {}), position: x.position, photo: x.photo, jersey: x.jersey, injury: null }))];
 
   const notes = notesOf(f);
   /** How long after the game began someone's status was said (0 or under: going in), or null when there's no telling. */
@@ -187,7 +197,7 @@ export function playersSheet(sport: Pick<Sport, "positions" | "groups" | "sheet"
       const [at, deep, spot] = charted.get(p.id) ?? [place(p.position), UNCHARTED, 0];
       return [holds(u, p.position) ? place(p.position) : at, deep, spot];
     };
-    const mine = everyone.filter((p) => charted.has(p.id) || home(p) === u).sort((a, b) => before(stand(a), stand(b)) || surname(a.name).localeCompare(surname(b.name)));
+    const mine = everyone.filter((p) => charted.has(p.id) || home(p) === u).sort((a, b) => before(stand(a), stand(b)) || surname(a.name, a.last).localeCompare(surname(b.name, b.last)));
 
     // Who started, by the game's list (baseball's nine by their batting order), else who's expected to.
     const started = u.charted ? [] : mine.filter((p) => listed.get(p.id)?.started && !out(p));
@@ -239,7 +249,7 @@ export function playersSheet(sport: Pick<Sport, "positions" | "groups" | "sheet"
     return i < 0 ? sport.positions.length : i;
   };
   return {
-    people: everyone.map((p) => ({ id: p.id, name: p.name, position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, ...status(p) })).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
+    people: everyone.map((p) => ({ id: p.id, name: p.name, ...(p.last ? { last: p.last } : {}), position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, ...status(p) })).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
     sheet: {
       units: units.map(unitOf).filter((u) => u.groups.length),
       starters: list ? everyone.filter((p) => listed.get(p.id)?.started && !out(p)).length : null,

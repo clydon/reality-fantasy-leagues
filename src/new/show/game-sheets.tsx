@@ -462,6 +462,8 @@ export const opensSheet = (g: GameView, r: TableRow) => !(g.solo === "public" &&
 /** "Pool Party · 2nd of 4 · streak 4", in the game's own terms. */
 function personLine(g: GameView, r: TableRow): string {
   const place = r.rank.startsWith("T") ? r.rank : ordinal(r.place);
+  // Nothing counted as far as you've seen (lane 6 part 64: "T1 of 3 · 0 points" over "Nothing counted yet"): who's in it, no place.
+  if (!g.plays.episodes.length && g.early == null) return `${ownName(g)} · ${g.players} playing`;
   return `${ownName(g)} · ${place} of ${g.players} · ${totalWords(g, r)}`;
 }
 
@@ -554,7 +556,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
     k === "pick"
       ? `streak now ${r.week ?? 0}`
       : k === "result" && r.record
-        ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""} · ${fmt(r.record.for)} for`
+        ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""} · ${fmt(r.record.for)} ${g.matchups?.right ? "right" : "for"}`
         : k === "won"
           ? `${sq.filter((s) => s.won).length} won`
           : vals.length
@@ -728,7 +730,8 @@ function blockLine(g: GameView, r: TableRow, n: number, s: Square | null): strin
     const wait = g.waiting?.find((w) => w.episode === n && (w.playerId === s.result!.against || w.playerId === r.playerId));
     if (wait) return `Waiting on ${wait.playerId === r.playerId && r.you ? "your" : `${wait.name}'s`} ${g.plays.blocks.some((b) => b === "pick" || b === "picks") ? "pick" : "lineup"}`;
     const who = s.result.against ? (g.table.find((x) => x.playerId === s.result!.against)?.name ?? s.result.against) : s.result.median ? "the couch's middle score" : "a bye";
-    const by = s.result.them === null ? "" : ` by ${fmt(Math.abs(s.result.us - s.result.them))}`;
+    // Picks right (lane 6 part 52): the count, never a margin read as points ("Beat Sam · 6 right to 4").
+    const by = s.result.them === null ? "" : g.matchups?.right ? ` · ${fmt(s.result.us)} right to ${fmt(s.result.them)}` : ` by ${fmt(Math.abs(s.result.us - s.result.them))}`;
     return `${s.result.round ? `Playoffs, round ${s.result.round} · ` : ""}${s.result.r === "W" ? `Beat ${who}${by}` : s.result.r === "L" ? `Lost to ${who}${by}` : `Tied with ${who}`}`;
   }
   if (k === "pick" && s?.pick?.skipped) return "Nobody was left you hadn't picked: nothing counted";

@@ -1,4 +1,4 @@
-// Dev-only: migration 0493's count (docs/PLAN-speed.md step 2): each way something shown is hidden from a person again counts one, and a
+// Dev-only: migration 0493's count, and 0496's (docs/PLAN-speed.md step 2): each way something shown is hidden from a person again counts one, and a
 // mark moving on, a first reveal's own row or an unrelated save counts none. In one transaction on the local database, rolled back at the end.
 //
 //   node scripts/dev-test/check-hidden-again.js
@@ -48,6 +48,18 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("local dat
     await c.query("UPDATE sports_shown SET shown_at = now() - interval '61 days' WHERE user_id = $1", [U]);
     await step("an old one cleared out", 0, "DELETE FROM sports_shown WHERE user_id = $1", [U]);
     await step("a game being recorded", 1, "INSERT INTO sports_recordings (user_id, game_id, league) VALUES ($1, 'zt1', 'football/nfl')", [U]);
+    // On your own clock behind live (0496).
+    const place = (mode, clock) => [U, JSON.stringify({ wall: 1, moment: 1, words: "Q2 6:10", mode, running: true }), clock && JSON.stringify(clock)];
+    const PLACE = `INSERT INTO sports_places (user_id, game_id, league, place, clock) VALUES ($1, 'zt3', 'football/nfl', $2, $3)
+      ON CONFLICT (user_id, game_id) DO UPDATE SET place = EXCLUDED.place, clock = EXCLUDED.clock, updated_at = now()`;
+    const own = { mode: "synced", at: 1, wall: 1, running: true };
+    await step("watching a game live", 0, PLACE, place("live", { mode: "live" }));
+    await step("behind live on it, on your own clock", 1, PLACE, place("synced", own));
+    await step("your clock running on", 0, PLACE, place("synced", { ...own, wall: 2 }));
+    await step("live again", 0, PLACE, place("live", { mode: "live" }));
+    await step("behind again", 1, PLACE, place("synced", own));
+    await step("the end reached", 0, "DELETE FROM sports_places WHERE user_id = $1", [U]);
+    await step("a game opened on your own clock", 1, PLACE, place("synced", own));
     await step("the show unfollowed", 1, "DELETE FROM show_follows WHERE user_id = $1", [U]);
     await c.query("UPDATE user_settings SET show_results_immediately = true WHERE user_id = $1", [U]);
     await step("the account deleted, whatever it takes with it", 1, `DELETE FROM "user" WHERE id = $1`, [U]);

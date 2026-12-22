@@ -4,6 +4,8 @@ import { actionItems } from "@/lib/game/action-items.js";
 import { pool, withLeagueLock } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { markResultsSeen } from "../results-seen";
+import { stampAirTimes } from "../air-times";
+import { stampLineupDue } from "./lineup-stamp";
 
 // The user, 2026-12-13 (BACKLOG 471): "since the score is now spoiled they should be locked into any games they were in. ... We
 // should warn them however: have you started yet, do you need to edit your lineups or picks". Showing a game's score while it's
@@ -39,13 +41,16 @@ export async function locksFor(userId: string, event: string): Promise<{ title: 
   const games: LockGame[] = [];
   let title: string | null = null;
   for (const r of rows) {
-    const st = r.state as LeagueState;
+    let st = r.state as LeagueState;
     const pid = r.player_id as string;
     const n = Number(r.episode);
     title ??= r.title ?? null;
     if (StateLogic.gameOver(st) || !StateLogic.inPlay(st, n)) continue;
     const lj = StateLogic.GhostLogic.lateJoinOf(st, pid) as { catchingUp?: boolean; seenThrough?: number } | null;
     if (lj && !lj.catchingUp && Number(lj.seenThrough) >= n) continue;
+    // A lineup is open by its week's real locks (rule 2: lineup-due.js), so the week's games come first.
+    await stampAirTimes(pool, st, r.league_id);
+    st = await stampLineupDue(st);
     const items = actionItems(st, pid, n - 1) as { kind: string; episode?: number }[];
     const open = items.find((it) => ["lineup", "pick", "questions", "prediction"].includes(it.kind) && (it.episode == null || it.episode === n));
     games.push({ leagueId: r.league_id, seasonId: r.season_id, name: r.name, episode: n, open: open ? (ANSWERS.has(open.kind) ? "answers" : open.kind) : null });

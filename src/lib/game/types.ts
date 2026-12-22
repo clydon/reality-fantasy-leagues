@@ -1302,6 +1302,9 @@ export interface LeagueState {
   /** Step 2.6 (docs/PLAN-sports-ready.md): a team sport's game at its own pace, the last episode its seats have watched by now at the
    *  latest (sports/pace.ts paceFloor), stamped with the air times, never saved: GhostLogic.keepPace moves them to it. */
   paceFloor?: number;
+  /** Lane 6 part 59: the latest episode one of its games has begun (sports/pace.ts paceBegun), stamped with the floor, never saved:
+   *  GhostLogic.showLive moves a seat whose people show scores to it. */
+  paceBegun?: number;
   /** BACKLOG 469 (d): the same game's honour window, in hours after a game's start (its sport's `pace.hours`), never saved. */
   paceHours?: number;
   playoffsFrom?: number;

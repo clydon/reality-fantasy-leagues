@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
-import { useGameViews, type LiveGames } from "../data";
+import { useGameViews, useGamesAt, type LiveGames } from "../data";
+import { reachedAt, readsAtMoment, viewAtMoment } from "@/lib/sports/moment-read";
+export { reachedAt };
 import type { Play, Stats } from "@/lib/sports/sport";
 import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
@@ -12,13 +14,16 @@ import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
-import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
-import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
-import { statWords } from "@/lib/sports/box-words";
+import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead, squaresLeader } from "@/lib/sports/squares-view";
+import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
+import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
+import { leaderOfAsk } from "@/lib/sports/game-asks";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
+import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { catsLead } from "@/lib/sports/game-glance";
+import { playName, totalSaid } from "@/lib/sports/play-name";
+import { catsLead, chipLines, endedLead, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 import type { NightCall } from "@/lib/sports/call-view";
 
@@ -31,25 +36,32 @@ import type { NightCall } from "@/lib/sports/call-view";
 
 /** One of your players in a team game (a game-night draft, best ball): who, their team, and what they've scored here as the game
  *  counts it (null before it's read); `counts`, best ball's: among your best that count this week (null in a game where all count). */
-export type Holding = { id: string; name: string; role: string | null; number: string | null; photo: string | null; team: string | null; points: number | null; counts: boolean | null;
+export type Holding = { id: string; name: string; last?: string | null; role: string | null; number: string | null; photo: string | null; team: string | null; points: number | null; counts: boolean | null; /** On your bench that week (a lineup's): their points don't count. */ bench?: true;
   /** Their stats on this game that scored most (the read's newest line, a game being played's so far), when it's this game's. */
   stats: { key: string; value: number; points: number }[] | null };
 
 /** A game of yours on this matchup: the show's shape (the chips read it), your team for a team game, and whether it's held (behind live
  *  on your own clock: its table is the server's live one, so nothing of it is said). */
-type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null;
+type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean;
+  /** Read at your moment by the server (moment-read.ts readsAtMoment: a team or a categories game). */
+  reads: boolean; named: Named | null; squares: GameView["squares"] | null; me: string | null;
   /** What this game put in each seat's total once it's settled (matchup-couch.ts), taken back out behind live (atYourMoment). */
-  counted: Record<string, number> | null };
+  counted: Record<string, number> | null;
+  /** Head to head (lane 6 part 51): this week's opponent, so at your moment the lead is the race against them (atYourMoment). */
+  against?: { id: string; name: string } | null;
+  /** A head-to-head pick'em's week alone at your moment, picks right by player id (momentRace): the race and its result read it, never
+   *  the season's totals (lane 6 part 57). */
+  race?: Record<string, number> | null };
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
-export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
+export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; last?: string | null; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
 
 /** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
 export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
   if (!n || !n.mine.length) return null;
   const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
-  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
+  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, last: c?.last ?? null, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
 }
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
@@ -60,10 +72,17 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
   const cast = new Map(v.cast.map((c) => [c.id, c]));
   const one = v.last != null && v.from === v.last;
   const week = me.weeks.find((w) => w.episode === episode) ?? null;
-  const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : null);
+  // A week still being played (lane 6 part 47: best ball's final week read "–" beside a touchdown): its line's points so far.
+  const sofar = (id: string) => {
+    const c = cast.get(id);
+    return c?.statsOf === episode ? (c.statsPoints ?? null) : null;
+  };
+  const points = (id: string) => (one ? (cast.get(id)?.points ?? null) : week ? ([...week.started, ...week.bench].find((x) => x.id === id)?.points ?? null) : sofar(id));
+  // A lineup's bench that week: their points are nobody's, so the list says so (lane 6 part 63: the rows added to more than the score).
+  const benched = new Set(!v.lineup || v.best ? [] : week ? week.bench.map((x) => x.id) : v.lineup.episode === episode ? me.team.filter((id) => !v.lineup!.starters.includes(id)) : []);
   return me.team.map((id) => {
     const c = cast.get(id);
-    return { id, name: c?.name ?? "", role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null };
+    return { id, name: c?.name ?? "", last: c?.last ?? null, role: c?.role ?? null, number: c?.number ?? null, photo: c?.photo ?? null, team: c?.tribe?.name ?? null, points: points(id), stats: c?.stats && c.statsOf === episode ? c.stats : null, counts: v.best && week ? week.started.some((x) => x.id === id) : null, ...(benched.has(id) ? { bench: true as const } : {}) };
   });
 }
 
@@ -72,26 +91,57 @@ export function holdingsOf(v: GameView | undefined, episode: number): Holding[] 
  * counts in that you play, the calls aside (they're the Calls chip). The places are the server's live tables, so behind live on your
  * own clock (`held`) nobody is you and the lead says nothing (lane 6 part 21: "Alex leads · 4 points ahead of Riley" was the live
  * table's, read at a moment the game hadn't reached); atYourMoment then reads each at your moment (lane 6 part 33). `poll`: asked
- * again every 30 s while it's on.
+ * again every 30 s while it's on. A categories game behind live (lane 6 part 43), and a team game (part 58: a lineup's matchup, best
+ * ball's table), is read again at your moment (`moment`: the last play you've reached, reachedAt), so it says this week so far there;
+ * it holds until that read is in, at the final too: live's week has the games played since.
  */
-export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean): Game[] {
+export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: boolean, moment: { at: number | null; event: string } = { at: null, event: "" }): Game[] {
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
   const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), poll ? 30_000 : false);
+  const atViews = useGamesAt(held ? momentGames(mine, views) : [], moment.at, moment.event);
+  // A week's picks by the name every list has for them (play-name.ts), never "Pick'em · Week 12" beside "Week 12 picks".
+  const isWeek = (g: MatchupCouchGame) => !g.join.event && /^Week \d+$/.test(g.join.on?.what ?? "");
   return mine.map((g) => {
-    const v = views.find((x) => x.leagueId === g.leagueId);
-    const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !held, rank: r.rank, place: r.place, total: r.total }));
+    // Behind live, a categories or a team game's view at your moment (its rows yours again: nothing in it is past where you are).
+    const atV = viewAtMoment(atViews.get(g.leagueId), g.episode);
+    const hold = held && !atV;
+    const v = atV ?? views.find((x) => x.leagueId === g.leagueId);
+    const rows = (v?.table ?? []).map((r) => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: "", you: r.you && !hold, rank: r.rank, place: r.place, total: r.total }));
     // The lead's words (the game-type plan's composer) over the same table; behind live nobody is you, so it says who leads.
     const leadId = v ? leadOf(v.page) : "points-race";
-    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !held, lives: r.lives ?? null, record: r.record ?? null })) });
+    const words = leadWords({ lead: leadId, seats: (v?.table ?? []).map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you && !hold, lives: r.lives ?? null, record: r.record ?? null })), unit: v?.page.rank === "roto" ? "roto" : undefined });
     // Nothing counted yet (lane 6 part 26: every chip "1st" at 0 yds): no place, as the page says none (part 22).
     const none = !(v?.table ?? []).some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
     // A categories game (lane 6 part 40, S4) says its place and your latest week in categories ("1st" · "Beat Cy · took 8 of 9"), the
     // glances' words (game-glance.ts catsLead), never a points gap it doesn't have.
-    const cats = v && !held ? glanceCats(v) : undefined;
+    const cats = v && !hold ? glanceCats(v) : undefined;
     const said = cats ? catsLead(cats) : null;
-    const lead = held || (none && !said) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held, named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null };
+    // Head to head by points (lane 6 part 47): the matchup ("Ann · up 1.9" under "Up 1.9", "The championship · Ann next"), as Home's row
+    // says it (game-glance.ts matchLead), never "Tied 2nd · 2 wins, 1 loss" with nothing of whom you play.
+    // On the watch along the week is being played (lane 6 part 51: "Playing Sam", never "Sam next" or "4th" before a week is decided),
+    // and once it's decided it's this week's result (matchHere).
+    const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchHere(v, v.table, g.episode) : null;
+    // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
+    // weeks ("2nd" · "1 week won · Ann has 3"), never the season's points read as weeks ("536.9 episodes won").
+    const wk = v && !hold && !cats ? weeksLead(v) : null;
+    // Over at your moment: who won, as its page says it (game-glance.ts endedLead), never still a race.
+    const end = v && !hold && !v.squares ? endedLead(v) : null;
+    const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : end ? { module: said ? ("categories" as const) : leadId, ...end } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    return { leagueId: g.leagueId, name: isWeek(g) ? playName(g.join) : (v?.name ?? g.join.name), measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
   });
+}
+
+/** Head to head: the opponent in this game's week (game-glance.ts weekOpponent: its week on your schedule, else your next matchup), by
+ *  name (null: none, a bye, or not head to head). */
+function againstOf(v: Pick<GameView, "matchups" | "table"> | undefined, episode: number): Game["against"] {
+  const id = weekOpponent(v?.matchups, episode);
+  const r = id ? v?.table.find((x) => x.playerId === id) : null;
+  return r ? { id: r.playerId, name: r.name } : null;
+}
+
+/** The games of these read again at your moment behind live (moment-read.ts readsAtMoment: categories and team games). */
+export function momentGames(mine: { seasonId: string; leagueId: string }[], views: GameView[]): { seasonId: string; leagueId: string }[] {
+  return mine.filter((g) => views.some((v) => v.leagueId === g.leagueId && readsAtMoment(v))).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }));
 }
 
 /** The game at your moment, as the answers read it: the sides, the score, the plays you've reached, each person's stat line. */
@@ -134,6 +184,12 @@ export type Answer = {
   /** The chip's words where the row's kicker already says the rest (lane 6 part 30: a side to win is its team, "BUF", never cut to
    *  "BUF to …" at five calls); the door's card keeps the label whole. */
   chip?: string;
+  /** A bet's stake and, once it's settled at your moment, what it did to the bank (+100, −100: lane 6 part 49's Betting pool). */
+  stake?: { on: number; net: number };
+  /** Settled with nobody right (a half tied): it doesn't count, right or wrong. */
+  off?: true;
+  /** The box's words where it has no team or face (a total's "O/U", a margin's "±"). */
+  glyph?: string;
 };
 
 const ord = (x: number) => `${x}${x % 100 >= 11 && x % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][x % 10] ?? "th")}`;
@@ -154,18 +210,19 @@ export function teamAnswer(key: string, side: Side, at: AtMoment): Answer {
   const other = at.sides.find((s) => s.id !== side.id);
   const d = (at.score[side.id] ?? 0) - (other ? (at.score[other.id] ?? 0) : 0);
   const state = at.over && d !== 0 ? (d > 0 ? "right" : "wrong") : null;
-  const second = at.started ? lead(d) : null;
+  // At the final, how it ended ("Won by 7"), never "Up 7" under a tick as if it's still on (lane 6 part 44).
+  const second = at.over ? (d > 0 ? `Won by ${d}` : d < 0 ? `Lost by ${-d}` : "Tied") : at.started ? lead(d) : null;
   return { key, label: `${side.abbr ?? side.short} to win`, chip: side.abbr ?? side.short, second, state, mark: { team: side }, opens: "plays", aria: `${side.name} to win${second ? `, ${second.toLowerCase()}` : ""}${said(state)}` };
 }
 
 /** The total: "Over 41.5", "10 so far"; over is right the moment the total passes the line, under only at the end. */
-function totalAnswer(key: string, answer: string, line: number, at: AtMoment): Answer {
+function totalAnswer(key: string, answer: string, line: number, at: AtMoment, asked = false): Answer {
   const sides = at.sides.map((s) => s.id);
   const total = totalOf({ sides, score: at.score });
   const over = answer === "over";
   const state = totalState(answer, line, { sides, score: at.score, over: at.over });
   const second = at.started ? (at.over ? `${total} in all` : `${total} so far`) : null;
-  return { key, label: `${over ? "Over" : "Under"} ${line}`, second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${over ? "Over" : "Under"} ${line} points${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: totalSaid(answer, line, asked), second, state, mark: null, opens: "plays", about: "Total points", toward: at.started ? { now: total, line, under: !over } : undefined, aria: `${totalSaid(answer, line, asked)} points${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A part (the 1st half): "PHI 1st half", how that side stands in it ("Up 4"); settled once the part is over at your moment (a part
@@ -178,17 +235,41 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
   // Each period's end passed at your moment: the half's break ends its period, as does a period's own end play.
   const n = at.over
     ? Math.max(0, ...at.plays.map((p) => p.period))
-    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && /^end/.test(p.kind)).map((p) => p.period));
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && endsPeriod(p.kind)).map((p) => p.period));
   const ends = Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
   const { margin: d, state } = partState({ periods: [from, to], toEnd: a.toEnd }, side.id, { sides: at.sides.map((s) => s.id), score: at.score, ends, over: at.over });
-  return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
+  // Ended, how it came out, never "Down 7" as if it's still on; tied, nobody's right, as the rows say ("No winner · it doesn't count":
+  // lane 6 part 61, it was marked wrong here).
+  const off = state !== null && d === 0;
+  const how = off ? "Tied, no winner" : state ? (d > 0 ? `Won by ${d}` : `Lost by ${-d}`) : lead(d);
+  return { key, label, second: how, state: off ? null : state, ...(off ? { off: true as const } : {}), mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${how.toLowerCase()}${off ? "" : said(state)}` };
+}
+
+/** One player at his own number (lane 6 part 61): his face, what you said ("246 or more") and his number so far at your moment. Right or
+ *  wrong only at the final (yards can go back, so no Over is safe before it): the engine's verdict where the read has it, else his line. */
+function starAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
+  const p = a.player!;
+  const said_ = totalSaid(value, a.line, "reach");
+  const sat = at.over && !!a.game?.result?.sat;
+  const line = at.lines[p.id.replace(/^[a-z]+:/, "")];
+  const now = Object.keys(at.lines).length > 0 ? (line?.[a.make.stat] ?? 0) : null;
+  const got = at.over && a.game?.result ? a.game.result.value : now;
+  // With no line of theirs at the final, only the engine knows whether they played (lane 6 part 63: called off if not), so it waits.
+  const right = a.game?.result?.right ?? (got === null || a.line === null || !line ? [] : [got > a.line ? "over" : "under"]);
+  const state = at.over && right.length ? (right.includes(value) ? "right" : "wrong") : null;
+  const second = sat ? "Didn't play" : at.started && got !== null ? `${got.toLocaleString("en-US")} yds${at.over ? "" : " so far"}` : null;
+  const about = `${p.name} ${leaderOfAsk(a.id)?.words ?? ""}`.trim();
+  return { key, label: said_, second, state, mark: { photo: p.photo ?? null, name: p.name }, opens: "stats", about, ...(sat ? { off: true as const } : {}), toward: !sat && at.started && got !== null && a.line !== null ? { now: got, line: a.line, under: value !== "over" } : undefined, aria: `${about}, ${said_}${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A leader: "Hurts #1", their number so far and where it ranks ("88 yds · 1st"); at the end, the engine's verdict where the couch's
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
+  const said_ = personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
+  // Called off, one of the two never got in (lane 6 part 63): whoever it was says so, the other keeps their number.
+  const sat = at.over ? a.game?.result?.sat : null;
+  return !sat ? said_ : { ...said_, state: null, off: true, ...(sat.includes(value) ? { second: "Didn't play", rank: undefined, aria: `${a.ask.replace(/\?$/, "")}: ${said_.label}, didn't play` } : {}) };
 }
 
 /** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
@@ -211,7 +292,9 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   const read = Object.keys(at.lines).length > 0;
   // Before it begins, or nothing read at your moment: who they are ("WR · PHI") where that's known, so a face still says who it is.
   const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : who;
-  const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
+  // Between two, one with no line of theirs: only the engine knows whether they played, so it waits for its verdict (lane 6 part 63).
+  const unsaid = !!among && !verdict && among.some((p) => !at.lines[p.replace(/^[a-z]+:/, "")]);
+  const state = !at.over || unsaid ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
   // Right by the engine's verdict with no line of theirs read here (lane 6 part 32's "Kelce #87 ✓ 0 yds": the stand-in's live box
   // missed him): the tick alone, never a 0 that says otherwise.
   const shown = state === "right" && v === 0 && second && /^0/.test(second) ? null : second;
@@ -233,6 +316,51 @@ export function sheetAnswers(g: Pick<MatchupCouchGame, "leagueId" | "you" | "tot
   return [...(side ? [teamAnswer(`g:${g.leagueId}`, side, at)] : []), ...namedAnswers({ leagueId: g.leagueId, named }, at), ...totals];
 }
 
+/** Your bets in a Betting pool on this game (lane 6 part 49), a chip each in the questions' order: the total toward its line, the
+ *  margin ("By 1-6", the margin so far), the top player (their face, surname and number, their stat so far: personAnswer), a ticket;
+ *  each settled at your moment (bank-view.ts betAt: an Over the moment it passes its line, the rest at your clock's final) with its
+ *  stake and, once settled, what it did ("+100", "−50"). The chip row's and the door's, so the two never disagree. */
+export function betAnswers(g: { leagueId: string; bank: MatchupBank; named: Named | null }, at: AtMoment): Answer[] {
+  const seat = g.bank.seats.find((x) => x.you);
+  if (!seat) return [];
+  const moment = { sides: at.sides.map((x) => x.id), score: at.score, over: at.over, lines: at.lines };
+  return seatBetsAt(g.bank, seat.bets, moment).flatMap(({ q, bet, state, net }): Answer[] => {
+    const key = `b:${g.leagueId}:${q.id}`;
+    const stake = { on: bet.stake, net };
+    const won = (a: string) => `${a}${state === "right" ? `, won ${net}` : state === "wrong" ? `, lost ${bet.stake}` : `, ${bet.stake} on it`}`;
+    if (q.kind === "total" && q.line != null && typeof bet.answer === "string") {
+      const t = totalAnswer(key, bet.answer, q.line, at);
+      return [{ ...t, state, stake, glyph: "O/U", aria: won(t.aria.replace(/, (right|wrong)$/, "")) }];
+    }
+    if (q.kind === "margin" && typeof bet.answer === "string") {
+      const d = marginOf(moment);
+      const second = at.started ? (at.over ? `Margin ${d}` : `Margin ${d} so far`) : null;
+      return [{ key, label: `By ${bet.answer}`, second, state, mark: null, glyph: "±", opens: "plays", about: "Winning margin", stake, aria: won(`Winning margin ${bet.answer}${second ? `, ${second.toLowerCase()}` : ""}`) }];
+    }
+    if (q.kind === "top" && typeof bet.answer === "string") {
+      const p = g.named?.mine.find((x) => x.id === bet.answer);
+      if (!p) return [];
+      const short = castName({ name: p.name, role: p.role ?? "P", last: p.last }, { cast: g.named!.mine.map((x) => ({ name: x.name, role: x.role ?? "P", last: x.last })) });
+      const side = at.sides.find((x) => x.name === p.team);
+      const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+      const a = personAnswer(key, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, q.stat ?? "", q.ask, null, at, who);
+      return [{ ...a, state, stake, aria: won(a.aria.replace(/, (right|wrong)$/, "")) }];
+    }
+    if (q.kind === "ticket") {
+      const legs = Array.isArray(bet.answer) ? bet.answer.length : 0;
+      return [{ key, label: `Ticket · ${legs} ${legs === 1 ? "leg" : "legs"}`, second: null, state, mark: null, glyph: "TKT", opens: "plays", about: "Every leg has to come in", stake, aria: won(`A ticket of ${legs} legs`) }];
+    }
+    return [];
+  });
+}
+
+/** Your bank on this game at your moment, in bank-view.ts bankWords' words: the chip's one number and the row's fact. */
+export function bankSaid(bank: MatchupBank, at: Pick<AtMoment, "sides" | "score" | "over" | "lines">) {
+  const seat = bank.seats.find((x) => x.you);
+  const moment = { sides: at.sides.map((x) => x.id), score: at.score, over: at.over, lines: at.lines };
+  return bankWords((seat ? seatBetsAt(bank, seat.bets, moment) : []).map((b) => ({ stake: b.bet.stake, state: b.state, net: b.net })), bank.start);
+}
+
 /** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
  *  scored so far ("12.4 points"; best ball's that count ticked "counts"). Held behind live, the faces alone: the points are the
  *  server's live ones, past your moment. Your team's players on either side here, in the game's order. */
@@ -242,7 +370,7 @@ export function teamAnswers(g: Game, at: AtMoment, league: string | null = null)
     .filter((h) => h.team && here.has(h.team))
     .map((h) => {
       // An athlete by surname, a defense by its nickname (castName); the number beside it (athlete-last-name-number).
-      const short = castName({ name: h.name, role: h.role ?? "P" }, { cast: g.team });
+      const short = castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: g.team });
       const label = h.number ? `${short} #${h.number}` : short;
       const pts = g.held || h.points == null ? null : `${fmtPts(h.points)} ${Math.abs(h.points) === 1 ? "point" : "points"}`;
       // Before they've a line: their position and side ("RB · NYJ"), so a face still says who it is.
@@ -251,18 +379,18 @@ export function teamAnswers(g: Game, at: AtMoment, league: string | null = null)
       // Behind live (lane 6 part 33): their best stat at your moment ("88 rec yds"), never live's points.
       const line = g.held ? lineAt(h.id, at.lines, league, 1) : null;
       const second = pts ? (h.counts ? `${pts} · counts` : pts) : (line ?? who);
-      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : line ? `, ${line}` : ""}${h.counts ? ", counts" : ""}` };
+      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", person: { name: short, number: h.number ?? null }, aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : line ? `, ${line}` : ""}${h.counts ? ", counts" : ""}` };
     });
 }
 const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** A player's stat line at your moment in box words, in the sport's order, the first `most` of what's not 0 ("88 rec yds · 1 rec TD"),
- *  or null before they've any (lane 6 part 33: a team game's faces behind live). `id`: the cast's ("espn:4040"), the lines' key bare. */
+/** A player's stat line at your moment in box words, yards and touchdowns first (box-words.ts leadLine), the first `most` of what's
+ *  not 0 ("88 rec yds · 1 rec TD"), or null before they've any (lane 6 part 33: a team game's faces behind live). `id`: the cast's
+ *  ("espn:4040"), the lines' key bare. */
 export function lineAt(id: string, lines: Record<string, Stats>, league: string | null, most = 3): string | null {
   const l = lines[id.replace(/^[a-z]+:/, "")];
   if (!l) return null;
-  const said = statWords(Object.entries(l).filter(([, v]) => typeof v === "number" && v !== 0).map(([key, value]) => ({ key, value })), league);
-  return said ? said.split(" · ").slice(0, most).join(" · ") : null;
+  return leadLine(Object.entries(l).filter(([, v]) => typeof v === "number").map(([key, value]) => ({ key, value: value as number })), league, most);
 }
 
 /** Your picks in a game asking you to name players a stat settles (Pick a few), a chip each: face, surname and number, their stat so
@@ -273,7 +401,7 @@ export function namedAnswers(g: { leagueId: string; named: Named | null }, at: A
   const n = g.named;
   if (!n) return [];
   return n.mine.map((p) => {
-    const short = castName({ name: p.name, role: p.role ?? "P" }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P" })) });
+    const short = castName({ name: p.name, role: p.role ?? "P", last: p.last }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P", last: x.last })) });
     const side = at.sides.find((x) => x.name === p.team);
     const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
     return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
@@ -315,7 +443,8 @@ export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
 /** An answer to one of the couch's questions on this game, as it stands. */
 function askAnswer(a: MatchupAsk, value: string, at: AtMoment): Answer | null {
   const key = `a:${a.id}`;
-  if (a.id === "total" && a.line != null) return totalAnswer(key, value, a.line, at);
+  if (a.id === "total" && a.line != null) return totalAnswer(key, value, a.line, at, true);
+  if (a.player) return starAnswer(key, value, a, at);
   if (a.shape === "side" && a.periods) {
     const side = at.sides.find((s) => s.id === value);
     return side ? partAnswer(key, side, a, at) : null;
@@ -355,7 +484,11 @@ export function pickedSides(model: MatchupModel): Set<string> {
 /** Each period's end you've passed at your moment, with its score (lane 6 part 32): the half's break ends the 2nd, the final every
  *  period played. */
 export function endsAt(at: Pick<AtMoment, "plays" | "sides" | "period" | "halftime" | "over">): Record<string, number>[] {
-  const n = at.over ? Math.max(0, ...at.plays.map((p) => p.period)) : at.period == null ? 0 : at.halftime ? at.period : at.period - 1;
+  // A period's own end play ends it too (the NHL live test: behind live in the 1st intermission, P1 0:00, its pay waited for the 2nd's
+  // faceoff, eighteen minutes on), as a part's answer reads it.
+  const n = at.over
+    ? Math.max(0, ...at.plays.map((p) => p.period))
+    : Math.max(at.period == null ? 0 : at.halftime ? at.period : at.period - 1, ...at.plays.filter((p) => !p.final && endsPeriod(p.kind)).map((p) => p.period));
   return Array.from({ length: Math.max(0, n) }, (_, i) => scoreThrough(at.plays, at.sides, i + 1));
 }
 
@@ -391,8 +524,7 @@ export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, 
   const finalLine = over && down && across ? `Final · ${across.short} ${at.score[across.id] ?? 0}, ${down.short} ${at.score[down.id] ?? 0}` : null;
   const first = (name: string) => name.split(/\s+/)[0] ?? name;
   const total = (id: string) => (moment ? (moment.totals[id] ?? 0) : (g.rows.find((r) => r.playerId === id)?.total ?? 0));
-  const top = [...g.rows].sort((a, b) => total(b.playerId) - total(a.playerId))[0];
-  const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: total(top.playerId) } : null;
+  const leader = squaresLeader(g.rows.map((r) => ({ name: r.playerId === g.me ? "You" : first(r.name), points: total(r.playerId) })));
   const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
   const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine, start: startWord(league) });
   // Your moment's place once anything's paid (the server's would be live's): ranked by points, ties sharing a place.
@@ -414,17 +546,26 @@ const teamHere = (g: Pick<Game, "team">, sides: Side[]) => {
  * A game of yours as it stands at your moment, behind live on your own clock (lane 6 part 33, the NFL live test's bug 3: its chip said
  * "–" and its row "Table hidden" while the game went on for you). A game of picks (a one-game pick, a week's, Pick a few): its table
  * with this game's points taken back out until your clock reaches the final (tableAtMoment), you in it, the lead's words over it, as
- * live said them at that moment. A team game (a draft, best ball) before your final: no place, since its points at your moment aren't
- * on the phone (the server's are live's lines scored by the game's table; a gap): how many of yours are on it, each one's stat line at
- * your moment in the row. At the final on your clock, the server's table is your moment's. Squares reads its own (squaresWords).
+ * live said them at that moment. A team game (a lineup, a draft, best ball) is read at your moment by the server (moment-read.ts
+ * readsAtMoment, lane 6 part 58), so it isn't held here; until that read is in, or for a viewer who may not read the week, no place
+ * but how many of yours are on it, each one's stat line at your moment in the row, at the final too (live's week has the games played
+ * since). Squares reads its own (squaresWords).
  */
-export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, share: Record<string, number> | null = null): Game {
+export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, share: Record<string, number> | null = null, race: Record<string, number> | null = null): Game {
   if (g.squares || (!g.held && !share)) return g;
-  if (g.held && g.team.length && !at.over) {
+  if (g.held && g.team.length) {
     const n = teamHere(g, at.sides).length;
     return { ...g, lead: { ...g.lead, line: "", chip: n ? `${n} on it` : "None on it", fact: n ? `${n} of yours on it` : "None of yours on it" } };
   }
   const rows = tableAtMoment(g.rows, g.counted, at.over, share).map((r) => ({ ...r, you: !!g.me && r.playerId === g.me }));
+  // Head to head (lane 6 part 51): your week so far against this week's opponent at your moment ("Down 2 to Sam", the chip "Down 2"),
+  // never a place by this week's points ("4th"); before anything of it counts at your moment, whom you're playing.
+  // The week alone (`race`), never the season's totals: right only in a season's first week (lane 6 part 57: three right last week
+  // to Jordan's two read "Down 1" while this week was 0 to 2).
+  if (g.lead.module === "head-to-head" && g.against && race) {
+    const [you, them] = [race[g.me ?? ""] ?? 0, race[g.against.id] ?? 0];
+    return { ...g, rows, race, lead: { module: g.lead.module, ...raceAt(you, them, g.against.name.split(" ")[0], Object.values(race).some((n) => n > 0)) }, held: false };
+  }
   const words = leadWords({ lead: g.lead.module, seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.total, you: r.you, lives: null, record: null })) });
   const lead = rows.some((r) => r.total) ? { module: g.lead.module, line: words.line, chip: words.chip, fact: words.fact } : { module: g.lead.module, line: "", chip: "–", fact: "" };
   return { ...g, rows, lead, held: false };
@@ -440,7 +581,7 @@ export function atYourMoment(g: Game, at: Pick<AtMoment, "over" | "sides">, shar
  * pick is by account).
  */
 export function momentShare(
-  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals">>,
+  m: Pick<MatchupCouchGame, "kind" | "games" | "picks" | "points" | "named"> & Partial<Pick<MatchupCouchGame, "week" | "counted" | "tally" | "totals" | "bank">>,
   rows: { playerId: string; userId: string | null }[],
   at: Pick<AtMoment, "started" | "score" | "lines"> & Partial<Pick<AtMoment, "over">>,
   seen: (id: string) => boolean = () => false,
@@ -448,6 +589,11 @@ export function momentShare(
 ): Record<string, number> | null {
   if (m.kind === "week" && m.week && event) return weekAtMoment(m.week, m.points ?? 1, m.counted ?? null, event, { started: at.started, score: at.score, over: !!at.over }, seen);
   if (!at.started || m.games !== 1) return null;
+  // A Betting pool (lane 6 part 49): what each seat's bets settled at your moment did to its bank, never its top player's pick alone.
+  if (m.bank) {
+    const banks = banksAt(m.bank, { sides: Object.keys(at.score), score: at.score, over: !!at.over, lines: at.lines });
+    return Object.fromEntries(rows.map((r) => [r.playerId, (banks[r.playerId] ?? m.bank!.start) - m.bank!.start]));
+  }
   // A sheet of several questions (a Prop sheet: lane 6 part 38): all of them, never its winner's alone (its chip said "Tied 2nd" by
   // the side while the sheet had you 3rd).
   if (m.kind === "pick" && m.tally) {
@@ -463,6 +609,16 @@ export function momentShare(
   return null;
 }
 
+/** A head-to-head pick'em's week alone at your moment (moment-table.ts weekRaceAt); null for any other game. */
+export function momentRace(
+  m: Pick<MatchupCouchGame, "kind" | "points"> & Partial<Pick<MatchupCouchGame, "week">>,
+  at: Pick<AtMoment, "started" | "score"> & Partial<Pick<AtMoment, "over">>,
+  seen: (id: string) => boolean,
+  event: string
+): Record<string, number> | null {
+  return m.kind === "week" && m.week ? weekRaceAt(m.week, m.points ?? 1, event, { started: at.started, score: at.score, over: !!at.over }, seen) : null;
+}
+
 /** Whether a week's final is one you've seen (lane 6 part 34: momentShare's `seen`): its score not held for you, by the shield's test
  *  (useGameScores: hiding scores, a recording, behind on its own clock; holding off holds nothing). */
 export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: string) => boolean {
@@ -475,41 +631,71 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
 
 /** A game's kicker: its one fact (where you stand against the nearest seat), never its name or the place (the chip has both). With
  *  no gap (everyone level), the lead's own fact ("Tied with Jordan and 2 more"), never "N playing" (lane 6: l6-glance-spec.md). */
-export function gameKicker(g: Game): string {
-  // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33).
+export function gameKicker(g: Game, week = false): string {
+  // Behind live, a team game says how many of yours are on it (atYourMoment), never "Table hidden" (lane 6 part 33); a week with a
+  // game of it hidden, how many (weekHeld).
   if (g.held) return g.lead.fact || "Nothing scored yet";
   // A categories game: your latest week ("Beat Cy · took 8 of 9"), or none played yet.
   if (g.lead.module === "categories") return g.lead.fact || "No week played yet";
-  if (!g.rows.some((r) => r.total)) return "Nothing scored yet";
-  const gap = gapWords(g) || g.lead?.fact || "";
+  // Head to head: whom you play and how the week stands ("Playing Sam", "Up 1 on Sam"; lane 6 part 51), never "Nobody's right yet".
+  if (g.lead.module === "head-to-head" && g.lead.fact) return g.lead.fact;
+  // A week of picks counts picks right, not a score (lane 6 part 44: "Nothing scored yet" read as the game's).
+  if (!g.rows.some((r) => r.total)) return week ? "Nobody's right yet" : "Nothing scored yet";
+  // The lead's own fact first: beside a chip saying the shared place ("Tied 3rd") it names who, never "tied" again (lane 6 part 44:
+  // "Tied 3rd" over "Tied with Jordan"; modules.ts tieAfter).
+  const gap = g.lead?.fact || gapWords(g) || "";
   return gap ? gap.charAt(0).toUpperCase() + gap.slice(1) : "Nothing scored yet";
 }
 
+/** A week's Pick'em with another of its begun games hidden from you (lane 6 part 44): neither a place nor a gap (either would move
+ *  when it's shown: game-glance.ts's week rule): the chip "–", the row how many wait ("2 results hidden"), said once. */
+export function weekHeld(g: Game, held: number): Game {
+  if (held <= 0) return g;
+  return { ...g, rows: g.rows.map((r) => ({ ...r, you: false })), lead: { module: g.lead.module, line: "", chip: "–", fact: resultsHidden(held) }, held: true };
+}
+
+/** A week whose every game is over at your moment and seen (lane 6 part 44): the row says who won (game-glance.ts weekEndFact). */
+export function weekEnded(g: Game, over: boolean): Game {
+  if (!over || g.held || !g.rows.some((r) => r.total)) return g;
+  // Head to head (lane 6 part 51): the week against your opponent ("You beat Sam · 3 right to 2"), never who topped everyone.
+  if (g.lead.module === "head-to-head" && g.against) {
+    if (!g.race) return g;
+    const [you, them] = [g.race[g.me ?? ""] ?? 0, g.race[g.against.id] ?? 0];
+    return { ...g, lead: { module: g.lead.module, ...raceEnd(you, them, g.against.name.split(" ")[0]) } };
+  }
+  const fact = weekEndFact(g.rows);
+  return fact ? { ...g, lead: { ...g.lead, fact } } : g;
+}
+
+/** How many of a week's finals other than the one being watched are hidden from you (the shield's test, useGameScores), as the door's
+ *  week counts them (week-here.tsx: the game on your screen says "Watching"; a game still on has no result to hide). */
+export function useHeldInWeek(): (m: Pick<MatchupCouchGame, "week">, event: string) => number {
+  const score = useGameScores();
+  return (m, event) =>
+    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
+}
+
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
-  // A player's surname and number stay together (athlete-last-name-number; the main session on part 28: "Taylor #" lost its number
-  // at the row's fade): the chips share the row before it scrolls, and a long surname gives way before its number. A chip of a team or a
-  // line keeps its whole words (lane 6 part 30: "BUF to …" and "BUF 1s…" at five calls): only a person's gives way; the rest scroll.
-  const label = a.chip ?? a.label;
-  const num = / (#\S+)$/.exec(label);
-  const name = num ? label.slice(0, num.index) : label;
-  const gives = !!a.person;
+  // A player's surname is never cut (the main session, 2026-12-21, from the user: "Huts… #44" on every NHL pick): line 1 the surname
+  // alone, a named size down for a long one, the number leading line 2 (game-glance.ts chipLines). A chip of a team or a line keeps
+  // its whole words (lane 6 part 30: "BUF to …" at five calls); the chips scroll past the row's room, never cut a name.
+  const p = a.person ? chipLines(a.person.name, a.person.number, a.second) : null;
+  const label = p ? p.name : (a.chip ?? a.label);
+  const second = p ? p.second : a.second;
   return (
-    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 max-w-[150px] items-center gap-1 text-left ${gives ? "min-w-[84px] shrink" : "flex-none"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
+    <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 flex-none items-center gap-1 text-left ${p ? "" : "max-w-[150px]"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
         <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
         <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="flex min-w-0 text-[12.5px] font-semibold">
-          <span className="truncate">{name}</span>
-          {num && <span className="flex-none whitespace-pre">{` ${num[1]}`}</span>}
-        </b>
-        {(a.second || a.state === "right") && (
+        <b data-wa-answer-name className={`font-semibold ${p ? `whitespace-nowrap ${p.long ? "text-badge" : "text-detail"}` : "truncate text-[12.5px]"}`}>{label}</b>
+        {(second || a.state === "right") && (
           <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
             {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
             {a.points && a.state && <span className={`flex-none ${a.points.won ? "font-bold text-good" : ""}`}>{a.points.text}</span>}
-            <span className="truncate">{a.second}</span>
+            <span className="truncate">{second}</span>
           </span>
         )}
       </span>

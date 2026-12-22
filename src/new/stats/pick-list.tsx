@@ -54,7 +54,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-row font-bold">
-            {r.name}
+            {r.short || r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
             {(r.sub || r.out) && <small className="text-detail text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}
@@ -101,6 +101,7 @@ export function PlayerRow({
   end,
   data,
   unit = false,
+  projected = false,
   className = "",
 }: {
   row: TableRow;
@@ -115,18 +116,22 @@ export function PlayerRow({
   data?: Record<string, string | undefined>;
   /** Rows that don't share one column (each its own position's number): the number says its unit ("YDS/G") under it. */
   unit?: boolean;
+  /** The number is this game's projection, so the season's under it says it's the season's: "21.1 a game so far" ("126.3 in 6 games" under a
+   *  projection read as part of it: lane 6 part 63). */
+  projected?: boolean;
   className?: string;
 }) {
   let total = 0;
   if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
-  const how = col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games}` : null;
+  const how = projected && col && r.games ? `${Math.round((total / r.games) * 10) / 10} a game so far` : col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
   return (
     <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
         <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
         <span className="min-w-0 py-2">
           <b className="block truncate text-row font-bold">
-            {r.name}
+            {/* An athlete by surname and number, as the Players tab has them (lane 6 part 61: the draft said "Jaxson Dart"). */}
+            {sport ? r.short || r.name : r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
           <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-detail text-muted-foreground">

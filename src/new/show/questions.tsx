@@ -304,7 +304,7 @@ function personWords(q: QuestionView, id: string, cast: Map<string, QuestionFace
   const f = cast.get(id);
   const n = q.stats?.rows[id]?.number ?? f?.number ?? null;
   if (!q.stats && !n) return first(f?.name ?? nobody);
-  return `${surname(f?.name ?? nobody)}${n ? ` #${n}` : ""}`;
+  return `${surname(f?.name ?? nobody, f?.last)}${n ? ` #${n}` : ""}`;
 }
 
 /** The settle as "by:take" ("results:out"). */
@@ -329,6 +329,8 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "order") return v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" › ");
   if (q.each) return "Settled for each one";
   if (q.answer === "group") return (v.groups ?? []).map((id) => cast.get(id)?.name ?? "A group").join(", ");
+  // A game's side is a team, never one of the cast ("Someone" stood under a Prop sheet's "Kansas City Chiefs": lane 6 part 65).
+  if (q.answer === "side") return v.right.length ? `The ${answerWords(q, v.right[0], cast)}` : "";
   const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : cast.has(id) ? first(cast.get(id)!.name) : q.answer === "choice" || q.answer === "number" ? id : "Someone"));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
   if (q.answer === "person") {

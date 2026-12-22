@@ -45,6 +45,8 @@ export interface RotoRow {
 
 export function weigh(counts: Record<string, number>, weights: Record<string, number>): number;
 export function rateOf(parts: RateParts, counts: Record<string, number>): number | null;
+/** Lines added into as few as say the same to categoryTotals (one a set of groups). */
+export function addedLines(lines: Record<string, number>[], defs: CategoryDefs): Record<string, number>[];
 export function categoryTotals(lines: Record<string, number>[], cats: string[], defs: CategoryDefs): CategoryTotals;
 export function windowLines(byEpisode: Record<number, Record<string, Record<string, number>>> | null | undefined, from: number, to: number, heldAt: (episode: number) => string[] | null | undefined): Record<string, number>[];
 export function compareCategory(a: number | null | undefined, b: number | null | undefined, better: "higher" | "lower"): -1 | 0 | 1;

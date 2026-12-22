@@ -137,12 +137,12 @@ async function finish(pool, w, id, hoursAgo, score) {
         await route.continue();
       });
       let crowned = 0;
+      const names = ["Avoid Elimination Streak", "Weekly Start/Bench", "Last Survivor Standing"];
       const crown = (hub) => {
         if (!hub || !Array.isArray(hub.games)) return;
         const me = hub.games.flatMap((g) => g.winners ?? []).find(() => true) ?? null;
         const from = hub.games.find((g) => g.showId) ?? hub.games[0];
         if (!from) return;
-        const names = ["Avoid Elimination Streak", "Weekly Start/Bench", "Last Survivor Standing"];
         const mine = { userId: ALEX, name: "zt_nd_alex" };
         hub.games = [
           ...names.map((name, i) => ({ ...from, leagueId: `${from.leagueId.slice(0, -1)}${i}`, seasonId: CROWN, name, life: "end", archived: false, ended: true, won: true, chip: "1st", line: "You won", winners: [mine], showId: "zt-crown" })),
@@ -197,8 +197,8 @@ async function finish(pool, w, id, hoursAgo, score) {
         const said = await plate.evaluate((p) => ({ title: p.querySelector("[data-champion-title]")?.textContent, rows: [...p.querySelectorAll("[data-champion-line]")].map((x) => x.innerText.replace(/\s+/g, " ")), box: p.getBoundingClientRect().toJSON() }));
         console.log("      ", JSON.stringify(said));
         check(/and 2 more/i.test(said.title ?? ""), "its title counts every win", said.title);
-        // (Release 2: a row says how it was won, "2 points ahead of jordan"; the title says you won.)
-        check(said.rows.length === 3 && said.rows.every((r) => /ahead of|You won|the most/.test(r)), "a row a game", said.rows);
+        // A row says its game's name and how it was won ("2 points ahead of jordan"); the title says you won (lane 7 part 13).
+        check(said.rows.length === 3 && names.every((n, i) => said.rows[i].startsWith(`${n} `) && said.rows[i].length > n.length + 1), "a row a game, each with how it was won", said.rows);
         await plate.screenshot({ path: path.join(OUT, "champion.png") });
       }
       for (const [a, b] of await overlapsIn(page, H)) check(false, `nothing over anything on Home: "${a}" on "${b}"`);

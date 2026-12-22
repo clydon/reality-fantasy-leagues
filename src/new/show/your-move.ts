@@ -6,6 +6,7 @@ import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
+import { lineupDueLine, lineupDueTitle } from "@/lib/sports/lineup-words";
 import type { MovesTab } from "./moves";
 
 // Your move in a game, as the Games tab's card under the game's name says it (the user, 2026-10-31: option D of the "Your moves
@@ -191,7 +192,19 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const why = L.captainless && L.captainWas ? `${castName(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"} · ` : "";
     const setVerb = L.captainless ? "Pick" : "Set";
     const toSet = L.captainless ? "Pick a captain" : `Set your ${epAt(L.episode)} lineup`;
-    if (late && late.episode === L.episode && !L.locked) {
+    const need = g.lineupDue;
+    if (need) {
+      // A sport's open week needs you (lane 6 part 57), whatever week your mark is on: Home's words, by the reminder's rule.
+      found.push({
+        ...lineup,
+        faces: L.episode === need.episode ? faces : [],
+        empty: need.needs.filter((n) => n.kind === "empty").length,
+        title: lineupDueTitle(need.needs, epAt(need.episode)),
+        line: lineupDueLine(need.needs, (ms) => o.when(new Date(ms).toISOString())),
+        action: "Set",
+        due: true,
+      });
+    } else if (late && late.episode === L.episode && !L.locked) {
       found.push(
         !L.set
           ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: lateWhy, action: setVerb, due: true }

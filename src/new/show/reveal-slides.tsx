@@ -7,7 +7,7 @@ import { Hearts } from "../ui/hearts";
 import { FitName } from "../ui/fit-line";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
-import { amountOf, leadOf, leadWords, ordinal, placeWords, togetherWords } from "@/lib/game/modules";
+import { amountOf, leadOf, lastWeekWords, leadWords, ordinal, placeWords, togetherWords, weeksRevealWords } from "@/lib/game/modules";
 import type { SeasonReveal } from "../data";
 import { CardReveal } from "./bingo";
 import { gameMark } from "../ui/fold";
@@ -16,15 +16,20 @@ import { Avatar } from "../ui/bars";
 import { FitLine } from "../ui/fit-line";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
+import { faceLines } from "./moves";
+import { useCastNames } from "../sports/faces";
+import { useParams } from "next/navigation";
+import { recordWords, signed } from "@/lib/game/glance";
 import { AlsoHead, GroupTag, Goals, MovedLine, NightRow, SlotLine, StageTrack, Tile, toneOf } from "./night-parts";
-import { signed } from "@/lib/game/lineup-view";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { splitOf } from "@/lib/game/lineup-night";
-import { recordWords } from "@/lib/game/glance";
+import { epName } from "@/lib/game/show-words";
 import { LEVEL_WORDS, playoffRun, runTail, wonFinal } from "@/lib/game/playoff-runs";
-import { wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
+import { WORDS, wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
+import { glanceCats } from "@/lib/sports/categories-view";
+import { catsTally } from "@/lib/sports/game-glance";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
-import { CategoryStrip } from "../sports/categories";
+import { CategoryStrip, RotoPlaces } from "../sports/categories";
 import { aheadWords } from "@/lib/game/level-split";
 import { NightBars } from "./night-bars";
 
@@ -60,8 +65,9 @@ function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) 
 /** The table's place as the reveal says it: "1st", "2nd", a tie the same place twice (never "T2"). */
 const placeOf = (rank: string, place: number) => ordinal(place || Number(rank.replace(/^T/, "")) || 0);
 
-/** How the night moved you, in words: "Up to 2nd", "Still 1st", "Down to 3rd" (a tie said: "Still tied 2nd"). */
-function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: string } | null {
+/** How the night moved you, in words: "Up to 2nd", "Still 1st", "Down to 3rd" (a tie said: "Still tied 2nd"). Head to head's first week
+ *  decided (`fresh`: nobody had a place before it, lane 6 part 52) says the place alone ("2nd"; it said "Down to 2nd" from everyone's 0-0). */
+function changeOf(t: NonNullable<RevealSlide["table"]>, fresh = false): { words: string; fact: string } | null {
   const me = t.rows.find((x) => x.you);
   const seats = t.rows.map((x) => ({ name: x.name, place: x.after.place, value: x.after.total, you: x.you }));
   if (!me) {
@@ -70,7 +76,7 @@ function changeOf(t: NonNullable<RevealSlide["table"]>): { words: string; fact: 
   }
   const tied = t.rows.some((x) => x !== me && x.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
-  const words = me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
+  const words = fresh ? placeWords(me.after.place, tied) : me.after.place < me.before.place ? `Up to ${at}` : me.after.place > me.before.place ? `Down to ${at}` : `Still ${at}`;
   return { words, fact: leadWords({ lead: "points-race", seats, unit: unitOf(t.unit) }).fact };
 }
 
@@ -86,6 +92,7 @@ export function GameSlide({
   league = null,
   episode = null,
   card = null,
+  ends = false,
 }: {
   s: RevealSlide;
   /** A game of bingo: whose card, on which episode (its slide is the card). */
@@ -95,11 +102,25 @@ export function GameSlide({
   same?: string | null;
   league?: string | null;
   episode?: string | null;
+  /** Its end slide comes after (reveal.tsx podiums): a sport's says its week here, never who won the season twice. */
+  ends?: boolean;
 }) {
   const tail = episode ?? `Episode ${n}`;
+  // A sport's starters by surname and number (lane 6 part 55): the read's own stamp where the game's people are linked to the
+  // season's roster, else the roster's by name, as the page's faces are (sports/faces.ts).
+  const seasonId = useParams<{ seasonId?: string }>()?.seasonId ?? "";
+  const names = useCastNames(seasonId, !!league && !!s.lineup?.starters.length, s.lineup?.starters ?? []);
+  // (A show's starters go by their own names: a crew's job isn't a sport's position.)
+  const athletes = (s.lineup?.starters ?? []).map((x) => (league ? { ...x, role: x.role ?? names.role(x.name) ?? undefined, last: x.last ?? names.last(x.name) ?? undefined } : { ...x, role: undefined }));
+  // What the night's words say of an episode or the last round, in a sport's own ("Cut after Wk 6", "Lost the championship"; set big over
+  // two lines, "The championship: you lost to Bo by 3": a dot began line 2).
+  const unit = episode && /\s\d+$/.test(episode) ? episode.replace(/\s*\d+$/, "") : "Week";
+  const say = (x: string) => (episode ? x.replace(/\bEp (\d+)\b/g, (_, k: string) => epName({ episode: unit }, Number(k), "tag")).replace(/\bthe final\b/g, "the championship").replace(/^Final · /, "The championship: ") : x);
   const name = s.table?.gameName === "Overall" && s.name ? `${s.name} · Overall` : (s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName ?? "Your game");
   const g = s.game;
-  const change = s.table ? changeOf(s.table) : null;
+  // Head to head before any week was decided: no place to move from (part 51's rule: no place before then).
+  const fresh = !!s.match && !!s.table && s.table.rows.every((r) => r.before.place === s.table!.rows[0].before.place);
+  const change = s.table ? changeOf(s.table, fresh) : null;
   // A pool's pick or a team's night says it in the game's own words; a lineup's, by the table.
   const own = g && (g.streak || g.faces?.length) ? g : null;
   const lost = g?.cost ?? (!!own?.faces?.some((f) => f.fate === "out" && !g?.streak) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0 && !g.saved));
@@ -113,18 +134,28 @@ export function GameSlide({
   // No place before a point (lane 5, C13): while nobody has scored, a season's calls say where yours stand (the news), anything else that
   // nobody has yet; no ladder of zeros.
   const none = !!s.table && s.table.rows.length > 1 && s.table.rows.every((x) => x.after.total === 0) && !m && !own && !s.lineup;
+  // The episode that ended a game by its table says who won it ("You won the season"; "Bo won the season" over "you finished 3rd · …"),
+  // never "Still 1st" (lane 6 part 46); head to head says it under its week's result (m.season).
+  const end = !m && !own && change && s.seasonEnd && !(league && ends) ? s.seasonEnd.split(" · ") : null;
+  // Won by weeks won (lane 6 part 50): who won the episode, then the season in its weeks ("You won the week" over "1st · 3 weeks won"),
+  // never "Still 1st" over a points gap. A sport's word is its own ("Week 4": "week").
+  const word = episode ? episode.replace(/\s*\d+$/, "").toLowerCase() : "episode";
+  const wk = !m && !own && !end && s.table?.won ? weeksRevealWords(s.table, [word, `${word}s`]) : null;
+  const lw = league && ends && s.seasonEnd && !m && !own && !wk && !s.roto && s.table ? lastWeekWords(s.table.rows, word) : null;
   // A game's night (lane 7 part 2; every kind of game since lane 8 part 1): the bell's own words, from one read (episode-view.ts nightOf,
   // plainNight), the cost in Live Red. A week by categories keeps its own slide (lane 6 part 39: "Took 2 of 9" over the week's strip,
-  // never a margin or the starters' points).
-  const nt = s.night && !m?.cats ? s.night : null;
-  const big = nt ? cap(nt.head) : none ? "Nobody's scored yet" : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
+  // never a margin or the starters' points), and a sport's says its season's end and who won its week as above, as its page and bell do.
+  const nt = s.night && !m?.cats && !(league && (end || wk || m?.season || (ends && s.seasonEnd))) ? s.night : null;
+  const big = nt ? cap(say(nt.head)) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
   // With only who left in, what the night came to is never said as final (BACKLOG 663): "No points so far · full scores to come".
   const soFar = nt && l?.soFar ? cap(`${nt.standing ? `${nt.standing.split(" · ")[0]} so far · ` : ""}full scores to come`) : null;
-  const fact = soFar ?? (nt ? nt.standing : none ? "" : m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "");
+  // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
+  const fact = soFar ?? (nt ? say(nt.standing) : none ? "" : m ? [m.cats?.took, m.season && league && ends ? null : (m.season ?? change?.words), m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : wk ? wk.fact : lw ? lw.fact : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "");
   const red = nt ? nt.cost : lost;
-  // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces. An episode's goals are the rows of a game
-  // played on them (each goal, and who of yours hit it), never its picks as well.
-  const rows = !!nt && !same && !s.goals && !!s.lineup && s.lineup.starters.length > 0 && s.lineup.starters.length <= 5;
+  // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces, and so does a sport's (its starters' stats
+  // aren't moments: a row would have no why). An episode's goals are the rows of a game played on them (each goal, and who of yours hit
+  // it), never its picks as well.
+  const rows = !!nt && !league && !same && !s.goals && !!s.lineup && s.lineup.starters.length > 0 && s.lineup.starters.length <= 5;
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -148,8 +179,8 @@ export function GameSlide({
   return (
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={tail} />
-      <Big lost={red} won={/^(You|Your team) won$/.test(big)}>{big}</Big>
-      {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{fact}</p>}
+      <Big lost={red} won={/^(You|Your team) won( the season)?$/.test(big)}>{big}</Big>
+      {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{cap(fact)}</p>}
       {nt?.claim && <Claim c={nt.claim} />}
       {s.note && <Note>{s.note}</Note>}
       {s.stages && <StageTrack steps={s.stages} />}
@@ -160,26 +191,43 @@ export function GameSlide({
           <CategoryStrip league={league} cells={m.cats.cells} />
         </div>
       )}
+      {/* Roto: where you stand in each category, never the starters' points (each one's were "0"). */}
+      {s.roto && league && (
+        <div data-reveal-roto className="mt-4">
+          <RotoPlaces league={league} cells={s.roto} />
+        </div>
+      )}
       {rows && <Yours l={s.lineup!} passes={nt!.bench?.passes ?? null} moved={s.moved} />}
       {same && !m?.cats && <p className="type-small mt-4 text-muted-foreground">Same lineup as {same}</p>}
-      {!rows && !s.goals && !m?.cats && s.lineup && s.lineup.starters.length > 0 && (
-        <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
-          {/* Someone who went home from your bench stands beside them, greyed: the news, or a replacement owed, is about them. */}
-          {[...s.lineup.starters.map((x) => ({ x, benched: false })), ...(s.lineup.bench ?? []).filter((x) => x.out).map((x) => ({ x, benched: true }))].map(({ x, benched }) => (
-            <span key={x.name} className={`flex w-[64px] flex-col items-center gap-1 ${same ? "mt-2" : ""}`}>
-              <Face src={x.photo} name={x.name} className={`size-11 rounded-[3px] ${x.out ? "grayscale" : ""} ${benched ? "opacity-55" : ""}`} />
-              <span className={`w-full text-center text-detail font-semibold ${benched ? "text-muted-foreground" : ""}`}>
-                <FitName px={13}>{first(x.name)}</FitName>
+      {!rows && !s.goals && !m?.cats && !s.roto && s.lineup && s.lineup.starters.length > 0 && (
+        <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-2 gap-y-2">
+          {/* An athlete by surname, never cut, his number under it (lane 6 part 55: "Devon", a first name); a castaway by what they go by. Someone
+              who went home from your bench stands beside them, greyed: the news, or a replacement owed, is about them. */}
+          {[...athletes.map((x) => ({ x, benched: false })), ...(s.lineup.bench ?? []).filter((x) => x.out).map((x) => ({ x, benched: true }))].map(({ x, benched }) => {
+            const f = faceLines(x, { cast: athletes });
+            return (
+              <span key={x.name} className={`flex w-[64px] flex-col items-center gap-1 ${same ? "mt-2" : ""}`}>
+                <Face src={x.photo} name={league ? f.name : x.name} className={`size-11 rounded-[3px] ${x.out ? "grayscale" : ""} ${benched ? "opacity-55" : ""}`} />
+                <span className="flex w-full flex-col items-center leading-tight">
+                  {x.role ? (
+                    <span className={`whitespace-nowrap text-center font-semibold ${f.long ? "text-badge" : "text-detail"} ${benched ? "text-muted-foreground" : ""}`}>{f.name}</span>
+                  ) : (
+                    <span className={`w-full text-center text-detail font-semibold ${benched ? "text-muted-foreground" : ""}`}>
+                      <FitName px={13}>{f.name}</FitName>
+                    </span>
+                  )}
+                  {f.second && <span className="text-badge tabular-nums text-muted-foreground">{f.second}</span>}
+                </span>
+                {benched ? <small className="text-badge font-bold uppercase text-muted-foreground">Bench</small> : <b className={`type-num text-num-row leading-none ${x.points ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>}
               </span>
-              {benched ? <small className="text-badge font-bold uppercase text-muted-foreground">Bench</small> : <b className={`type-num text-num-row leading-none ${x.points ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>}
-            </span>
-          ))}
+            );
+          })}
         </div>
       )}
       {card && <CardReveal target={{ ...card, episode: n }} />}
       {!s.lineup && (g?.answers ?? s.answers ?? []).length > 0 && <Answers list={(g?.answers ?? s.answers)!} />}
       {!s.lineup && own?.faces && own.faces.length > 0 && (
-        <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
+        <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-2 gap-y-2">
           {own.faces.slice(0, 6).map((f) => (
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
@@ -190,7 +238,7 @@ export function GameSlide({
               {f.slot && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
               <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>
                 {/* A finalist reached the end (lib/game/exits.ts): their place, never Out. */}
-                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}
+                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : league ? null : "In"}
               </small>
             </span>
           ))}
@@ -212,7 +260,7 @@ export function GameSlide({
       )}
       {/* Everyone else's losses, quiet under yours (the night's others: "Riley's Danny went home"). */}
       {nt && !s.lineup && own?.others && own.others.length > 0 && <p className="type-small mt-2 text-muted-foreground">{own.line}</p>}
-      {s.table && s.table.rows.length > 1 && !none && <Ladder t={s.table} />}
+      {s.table && s.table.rows.length > 1 && !none && <Ladder t={s.table} say={say} figures={!!m?.cats} />}
       {/* Nobody else in it: your nights, tonight's the last one in (l7-p19-alone-shape.md S8). */}
       {s.table?.nights && s.table.nights.length > 1 && s.table.nights.some((x) => x.points !== 0) && (
         <div data-reveal-nights className="mt-6">
@@ -349,8 +397,8 @@ function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>[
       {anyAlso && <AlsoHead>Also said</AlsoHead>}
       {list.slice(0, 6).map((a, i) => {
         const mark = !a.plain && (a.mark === "right" || a.mark === "wrong") ? a.mark : null;
-        // No face to show: the answer itself where it's short ("Yes", "42"), else a list (an order called once).
-        const word = a.photo ? null : a.icon === "ticket" ? <Ticket aria-hidden className="size-5 text-muted-foreground" /> : a.said.length <= 4 ? a.said : <ListOrdered aria-hidden className="size-5 text-muted-foreground" />;
+        // No face to show: the answer itself where it's short ("Yes", "42"; a week's picks "6/8"), else a list (an order called once).
+        const word = a.photo ? null : a.icon === "ticket" ? <Ticket aria-hidden className="size-5 text-muted-foreground" /> : (a.short ?? (a.said.length <= 4 ? a.said : null)) ?? <ListOrdered aria-hidden className="size-5 text-muted-foreground" />;
         const amount = a.amount !== undefined ? a.amount : /^[+−]/.test(a.payoff) ? a.payoff : null;
         const sr = a.mark === "right" ? "Right" : a.mark === "wrong" ? "Wrong" : a.mark === "off" ? "Doesn't count" : "Still to settle";
         const rule = a.rule ?? (a.amount === undefined && a.payoff && !amount ? a.payoff : null);
@@ -505,7 +553,7 @@ function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boo
 }
 
 /** Everyone, up to six rows of 36 px (place, face, name, the episode's change, total), yours lifted; it reorders once after 600 ms. */
-function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
+function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealSlide["table"]>; /** Its words in a sport's own (GameSlide's). */ say?: (x: string) => string; /** By categories: the record in figures ("28–25–1" counts categories, not wins). */ figures?: boolean }) {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMoved(true), 600);
@@ -546,8 +594,8 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
         </span>
       )}
       {GAP > 0 && (
-        <div data-reveal-cut aria-label={`Cut after Ep ${t.cut!.after}`} className="absolute inset-x-0 flex items-end justify-end border-b border-live pb-0.5" style={{ top: y(line) - GAP, height: GAP - 4 }}>
-          <span className="text-badge font-bold uppercase leading-none text-live">Cut after Ep {t.cut!.after}</span>
+        <div data-reveal-cut aria-label={say(`Cut after Ep ${t.cut!.after}`)} className="absolute inset-x-0 flex items-end justify-end border-b border-live pb-0.5" style={{ top: y(line) - GAP, height: GAP - 4 }}>
+          <span className="text-badge font-bold uppercase leading-none text-live">{say(`Cut after Ep ${t.cut!.after}`)}</span>
         </div>
       )}
       {t.rows.map((x) => {
@@ -569,20 +617,21 @@ function Ladder({ t }: { t: NonNullable<RevealSlide["table"]> }) {
               {x.split && !x.ran && !x.lives && <small data-split className={`whitespace-nowrap text-badge leading-none text-muted-foreground transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{aheadWords(x.split)}</small>}
             </span>
             {/* The playoffs decide the order once they're on (lane 7 part 11): how far each went, in with the new order. */}
-            {x.ran && <small data-ran className={`flex-none text-detail font-semibold transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{x.ran.replace(/ · .*/, "")}</small>}
+            {x.ran && <small data-ran className={`flex-none text-detail font-semibold transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{say(x.ran.replace(/ · .*/, ""))}</small>}
             {/* Their night in words, where a number can't say it (lane 8 part 1): a pool's pick, a mulligan spent, a place in the stage. */}
-            {x.did && !x.ran && <small data-did className="min-w-0 flex-1 text-right text-detail leading-[1.15] text-muted-foreground [text-wrap:balance]">{x.did}</small>}
-            {/* Head to head ranks by record, so the record is its number (points would contradict the order). */}
+            {x.did && !x.ran && <small data-did className="min-w-0 flex-1 text-right text-detail leading-[1.15] text-muted-foreground [text-wrap:balance]">{say(x.did)}</small>}
+            {/* Head to head ranks by record, so the record is its number (points would contradict the order); episodes won, theirs beside
+                the night's points (its words, above). */}
             {/* A pool on lives: its hearts, tonight's change in them, never a streak's number (A15). */}
             {x.lives ? (
               <Hearts left={moved ? x.lives.after : x.lives.before} of={x.lives.of} size={14} />
             ) : (
               <>
                 {d !== 0 && !x.record && !x.did && <small className="type-num text-detail text-muted-foreground">{delta(d)}</small>}
-                {x.record && !x.ran ? (
+                {x.record && !x.ran && !figures ? (
                   <span className="flex-none text-detail font-semibold">{recordSaid(x.record)}</span>
                 ) : (
-                  <span className={`type-num text-right ${x.ran ? "text-detail text-muted-foreground" : t.unit === "episodes" ? "text-num" : "min-w-10 text-num"}`}>{x.record ?? val(at.total)}</span>
+                  <span className={`type-num text-right ${x.ran ? "text-detail text-muted-foreground" : x.record ? "text-num-row" : t.unit === "episodes" ? "text-num" : "min-w-10 text-num"}`}>{x.record ?? val(at.total)}</span>
                 )}
                 {t.unit === "episodes" && <small className="-ml-1 flex-none text-detail text-muted-foreground">won</small>}
               </>
@@ -659,12 +708,15 @@ export interface Podium {
   /** The gap to 2nd when you won it alone. */
   ahead: { by: number; of: string } | null;
   /** How its totals count: a pool's are runs ("5 in a row"), a pool on lives its lives left (A17), every other game its own (dollars,
-   *  episodes won, right calls, lines: lane 8 part 1), else points. */
-  unit: "points" | "run" | "lives" | "bank" | "worth" | "episodes" | "calls" | "lines";
+   *  episodes won, right calls, lines: lane 8 part 1; a sport's roto points), else points. */
+  unit: "points" | "run" | "lives" | "bank" | "worth" | "episodes" | "calls" | "lines" | "roto";
+  /** What an episode is, for a game won by them ("3 episodes won"; a sport's "3 weeks won"). */
+  each: string;
   /** Won together (lane 8 part 1): the couch or your team by its own words ("The couch won", "Jordan and Sam won"), and the line under. */
   together?: { title: string; line: string; won: boolean } | null;
-  /** Head to head (lane 2): won by its record and playoffs, never its points: your record in words, and whether a playoffs decided it. */
-  h2h: { you: string | null; playoffs: boolean; /** How your playoffs went ("lost the final to Alex", "Beat Jordan in the final"), and whether a final decided it. */ ran: string | null; final: boolean } | null;
+  /** Head to head (lane 2; a sport's by categories too): won by its record and playoffs, never its points: your record in words, and
+   *  whether a playoffs decided it. */
+  h2h: { you: string | null; playoffs: boolean; /** How your playoffs went ("lost the final to Alex", "Beat Jordan in the final"), and the final that decided it, by its name ("the championship"), if one did. */ ran: string | null; final: string | null } | null;
   /** Everyone, by place (lane 8 part 2: the end slide names them all). */
   seats: StorySeat[];
   /** How it was won: its picture and its turning point (lib/game/won-story.ts). */
@@ -673,24 +725,26 @@ export interface Podium {
   ep: (n: number) => string;
 }
 
-/** Your playoffs on your own card (lane 7 part 11): whom you beat or lost to in the final, by name (a team's own name), else the round
- *  you went out in. */
-function finalLineOf(g: GameView, me: GameView["table"][number] | null): string | null {
+/** Your playoffs on your own card (lane 7 part 11): whom you beat or lost to in the final (`final`: by its name), by name (a team's own
+ *  name), else the round you went out in. */
+function finalLineOf(g: GameView, me: GameView["table"][number] | null, final: string): string | null {
   const run = playoffRun(g.matchups?.playoffs, me ? (me.side?.id ?? me.playerId) : null);
   if (!run) return null;
+  const tail = runTail(run).replace(/\bthe final\b/, final);
   const them = run.vs ? g.table.find((r) => (r.side?.id ?? r.playerId) === run.vs) : null;
   const vs = them ? (them.side ? them.side.name : first(them.name)) : null;
-  if (!vs || !run.round) return run.how === "won" ? null : runTail(run);
+  if (!vs || !run.round) return run.how === "won" ? null : tail;
   // The final's score (the cold read: "8 to 8" was a tap away), and what split a level one.
   const score = run.score ? `${total(run.score.mine)} to ${total(run.score.theirs)}` : null;
-  if (run.level) return run.how === "won" ? `Level with ${vs} in the final, ${score} · you had the ${LEVEL_WORDS}` : run.how === "lost" ? `level in the final, ${score} · ${vs} had the ${LEVEL_WORDS}` : runTail(run);
-  if (run.how === "won") return [`Beat ${vs}`, score, "in the final"].filter(Boolean).join(" ");
-  return run.how === "lost" ? ["lost the final to", vs, score].filter(Boolean).join(" ") : runTail(run);
+  if (run.level) return run.how === "won" ? `Level with ${vs} in ${final}, ${score} · you had the ${LEVEL_WORDS}` : run.how === "lost" ? `level in ${final}, ${score} · ${vs} had the ${LEVEL_WORDS}` : tail;
+  if (run.how === "won") return [`Beat ${vs}`, score, `in ${final}`].filter(Boolean).join(" ");
+  return run.how === "lost" ? [`lost ${final} to`, vs, score].filter(Boolean).join(" ") : tail;
 }
 
 /** `words`: the show's names for its episodes (`last` is said only of a game that ran to the season's end). */
 export function podiumsOf(play: GameView[] | null | undefined, n: number, words: Partial<StoryWords> = {}, one = false): Podium[] {
   const out: Podium[] = [];
+  const said = { ...WORDS, ...words };
   // (Alone, nobody won it: its end is its number, on its own night's slide and page. The couch's own game is won or lost by one, too: `one`,
   // its page's end card; the reveal said it on the game's own slide.)
   const ended = (g: GameView) => g.over && g.through === n && (g.table.length >= 2 || (one && !!g.coop?.result));
@@ -717,6 +771,9 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
     const level = sides.length > 1 && sides[1].place === 1;
     const teamWon = !!me && placeOf(me) === 1 && !level;
     const gap = sides.length > 1 ? Math.round((sides[0].points - sides[1].points) * 10) / 10 : 0;
+    // Head to head by categories is won by its record in them ("25 categories won, 9 lost"): its points are zeros (lane 6 part 46).
+    const byCats = g.categories?.by === "categories";
+    const h2h = lead === "head-to-head" || byCats;
     const together = coop ?? (team && level ? { title: team, line: `${amountOf(sides[0].points)} ${teams!.length === 2 ? "each" : "at the top"}`, won: false } : team ? { title: team.split(" · ")[0], line: [teamWon ? null : `Your team was ${ordinal(placeOf(me!))}`, gap > 0 ? (teamWon ? `By ${amountOf(gap)}` : `${amountOf(gap)} behind`) : null].filter(Boolean).join(" · "), won: teamWon } : null);
     out.push({
       leagueId: g.leagueId,
@@ -725,12 +782,13 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
       top: rows.filter((x) => placeOf(x) <= 3).slice(0, Math.max(5, rows.filter((x) => placeOf(x) === 1).length)).map((x) => ({ id: x.userId ?? x.playerId, name: x.name, place: placeOf(x), total: tot(x), you: x.you })),
       you: me ? { place: placeOf(me), tied: rows.some((x) => x !== me && x.place === me.place), total: tot(me) } : null,
       winners: winners.map((x) => (x.you ? "You" : first(x.name))),
-      h2h: leadOf(g.page) === "head-to-head" ? { you: me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs, ran: finalLineOf(g, me), final: wonFinal(g.matchups?.playoffs) } : null,
-      ahead: leadOf(g.page) !== "head-to-head" && !lives && me && me.place === 1 && winners.length === 1 && second && tot(me) > tot(second) ? { by: Math.round((tot(me) - tot(second)) * 10) / 10, of: first(second.name) } : null,
-      unit: lives ? "lives" : lead === "streak" ? "run" : g.page.facts.bank != null ? "bank" : lead === "worth" ? "worth" : lead === "weeks-won" ? "episodes" : g.linePoints === 1 ? "lines" : g.page.get === "none" && g.page.questions.some((q) => q.control === "calls") ? "calls" : "points",
+      h2h: h2h ? { you: byCats ? catsTally(glanceCats(g), me) : me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs, ran: finalLineOf(g, me, said.final), final: wonFinal(g.matchups?.playoffs) ? said.final : null } : null,
+      ahead: !h2h && !lives && me && me.place === 1 && winners.length === 1 && second && tot(me) > tot(second) ? { by: Math.round((tot(me) - tot(second)) * 10) / 10, of: first(second.name) } : null,
+      unit: lives ? "lives" : lead === "streak" ? "run" : g.page.facts.bank != null ? "bank" : lead === "worth" ? "worth" : lead === "weeks-won" ? "episodes" : g.page.rank === "roto" ? "roto" : g.linePoints === 1 ? "lines" : g.page.get === "none" && g.page.questions.some((q) => q.control === "calls") ? "calls" : "points",
       seats: [...rows].sort((a, b) => placeOf(a) - placeOf(b)).map((x) => ({ id: x.userId ?? x.playerId, name: x.you ? "You" : first(x.name), you: x.you, won: coop ? coop.won : placeOf(x) === 1, place: placeOf(x) })),
       story: wonStory(g, play ?? [], { ...words, last: g.to == null ? (words.last ?? null) : null, whole: g.to == null ? "all season" : "all the way" }),
-      ep: words.ep ?? ((x) => `Ep ${x}`),
+      ep: said.ep,
+      each: said.each,
     });
   }
   // A game you won first: the night's news for you, never under a loss (BACKLOG 464).
@@ -740,7 +798,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
 const titleOf = (p: Podium) => p.together?.title ?? (p.you?.place === 1 ? (p.winners.length > 1 ? `${someNamed(["You", ...p.winners.filter((w) => w !== "You")], p.seats.length, "Everyone")} tied` : "You won") : `${someNamed(p.winners)} ${p.winners.length > 1 ? "tied" : "won"}`);
 // A bank is whole with a comma, never points (lane 5's end: "You won · 1951.66 points"); its gap a bare number ("900 ahead of Riley").
 const bankN = (n: number) => `${n < 0 ? "−" : ""}${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
-const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "worth" || unit === "calls" || unit === "lines" ? amountOf(n, unit) : unit === "episodes" ? `${n} ${n === 1 ? "episode" : "episodes"} won` : unit === "bank" ? `Bank ${bankN(n)}` : unit === "run" ? `${n} in a row` : unit === "lives" ? `${n} ${n === 1 ? "life" : "lives"} left` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
+const pts = (n: number, unit: Podium["unit"] = "points", each = "episode") => (unit === "worth" || unit === "calls" || unit === "lines" || unit === "roto" ? amountOf(n, unit) : unit === "episodes" ? `${n} ${n === 1 ? each : `${each}s`} won` : unit === "bank" ? `Bank ${bankN(n)}` : unit === "run" ? `${n} in a row` : unit === "lives" ? `${n} ${n === 1 ? "life" : "lives"} left` : amountOf(n));
 /** A pool on lives, its end in words (A17): "Last one standing · 1 life left", "Last one standing: Sam · you were 2nd". */
 const standingLine = (p: Podium) =>
   p.you?.place === 1
@@ -755,11 +813,11 @@ const standingLine = (p: Podium) =>
 /** A game's decisive numbers in one line (the data lover's: the final total and the margin): "40 points, by 7 over Jordan", "Jordan
  *  won with 41 points · you 38". */
 function decisive(p: Podium): string {
-  const u = (n: number) => pts(n, p.unit);
+  const u = (n: number) => pts(n, p.unit, p.each);
   if (p.together) return [p.together.title, p.together.line].filter(Boolean).join(" · ");
   // Head to head is won by its record and playoffs: "Jordan won the final · you were 5th".
   if (p.h2h) {
-    const how = p.h2h.final ? "won the final" : p.h2h.playoffs ? "won the playoffs" : "won";
+    const how = p.h2h.final ? `won ${p.h2h.final}` : p.h2h.playoffs ? "won the playoffs" : "won";
     if (p.you?.place === 1) return `You ${how}${p.h2h.you ? ` · ${p.h2h.you}` : ""}`;
     return `${someNamed(p.winners)} ${how}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
   }
@@ -767,14 +825,14 @@ function decisive(p: Podium): string {
   const win = p.top.find((x) => x.place === 1);
   if (!p.you) return win ? `${someNamed(p.winners)} won with ${u(win.total)}` : "";
   if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.unit === "bank" ? bankN(p.ahead.by) : p.unit === "worth" ? u(p.ahead.by) : p.ahead.by} over ${p.ahead.of}` : `A tie for 1st · ${u(p.you.total)}`;
-  return `${someNamed(p.winners)} won with ${win ? u(win.total) : "the most"} · you ${p.unit === "run" ? `${p.you.total} in a row` : p.unit === "worth" ? u(p.you.total) : p.you.total}`;
+  return `${someNamed(p.winners)} won with ${win ? u(win.total) : "the most"} · you ${p.unit === "run" ? `${p.you.total} in a row` : p.unit === "worth" ? u(p.you.total) : total(p.you.total)}`;
 }
 
 const wonIt = (p: Podium) => (p.together ? p.together.won : p.you?.place === 1);
 
 /** Your finish in one line, under who won. */
 function finishOf(p: Podium): string | null {
-  const u = (n: number) => pts(n, p.unit);
+  const u = (n: number) => pts(n, p.unit, p.each);
   if (p.together) return p.together.line;
   if (p.unit === "lives") return standingLine(p);
   if (!p.you) return null;
@@ -848,7 +906,7 @@ export function WinnerSlide({ p }: { p: Podium }) {
 
 /** The game page's end card (lane 1 part 5): who won and your finish over the podium, still (nothing plays on a page's first paint). */
 export function EndPodium({ p, before = null }: { p: Podium; /** Said first on the line ("Ended Episode 13"). */ before?: string | null }) {
-  const u = (n: number) => pts(n, p.unit);
+  const u = (n: number) => pts(n, p.unit, p.each);
   // A watcher's (nobody's "you"): the winner's number.
   const theirs = !p.you && !p.h2h ? (((w) => (w ? u(w.total) : null))(p.top.find((x) => x.place === 1))) : null;
   const said = finishOf(p) ?? theirs;

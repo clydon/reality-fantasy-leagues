@@ -18,6 +18,7 @@ import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
 import { DraftLead, MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
+import { scoreWord } from "@/lib/sports/make-game";
 import type { Draft } from "../../sports/make-model";
 
 // Start a game's first screen, the sheet (docs/PLAN-create-a-game.md step B1; mock frames a-menu, a-menu-typed, b-menu, a-every,
@@ -94,10 +95,11 @@ export function examplesOf(gm: GM, input: Input, o: WizardOptions, sport: SportV
     const g = (chosen as ReturnType<typeof nextGame>) ?? nextGame(sport.pack);
     const short = (name: string, id?: string) => (id && marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
     const team = (o.wizard as { scope?: { team?: { name?: string } | null } } | undefined)?.scope?.team?.name;
-    if (g && typeof g.line === "number") out.push(`Over/under ${g.line} points in ${sidesOf(g, short)}`);
+    // In the sport's own words (the NHL live test: "Over/under 6.5 points" and "A fan runs on the field" on a hockey game).
+    if (g && typeof g.line === "number") out.push(`Over/under ${g.line} ${scoreWord(sport.league)} in ${sidesOf(g, short)}`);
     if (team) out.push(`Pick'em on every ${short(team)} game`);
     else if (g) out.push(`Pick'em on ${sidesOf(g, short)}`);
-    if (g && g.sides.length === 2) out.push("A fan runs on the field");
+    if (g && g.sides.length === 2) out.push((OWN_EXAMPLE[sport.family ?? ""] ?? "A fan runs on the field?").replace(/\?$/, ""));
     return out;
   }
   const pg = input.pg;

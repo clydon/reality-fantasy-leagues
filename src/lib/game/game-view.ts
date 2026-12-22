@@ -17,6 +17,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
+import { lineupNeeds, sportLineup, type LineupNeed } from "../sports/lineup-due";
 import { called, calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
@@ -49,6 +50,12 @@ export interface CastFace {
   role?: string | null;
   /** A sport's player's jersey number ("1", "00"), from his roster (stamped per read: server/cast-props.ts castNumbers). */
   number?: string;
+  /** A sport's player's last name as the roster gives it ("Gyllenborg"; stamped per read: server/cast-props.ts castLast), for the
+   *  surname a face shows (castName); absent where there's none. */
+  last?: string;
+  /** A sport's player's injury code as his roster has it now ("Q", "O", "IR": server/cast-props.ts castInjuries), so a lineup being set
+   *  says who won't play (lane 6 part 58); absent when nothing's listed. */
+  hurt?: string;
   /** Left the game, as far as you've seen (a finalist too: `knocked` says who was knocked out). */
   left: boolean;
   /** The show's winner (the Sole Survivor: out on the finale with a winner's exit), as far as you've seen: never "went home". */
@@ -65,6 +72,8 @@ export interface CastFace {
   stats?: { key: string; value: number; points: number }[];
   /** Lane 6 part 7: the episode `stats` is from. */
   statsOf?: number;
+  /** Lane 6 part 47: that line's points, all of it (`stats` keeps three parts): a week still being played has no week of points yet. */
+  statsPoints?: number;
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
@@ -446,6 +455,9 @@ export interface GameView extends GameRefIn {
   /** Lane 6 part 6: the week a sport's projections (each CastFace's `projected`) are for, so a matchup shows them only on it. */
   projFor?: number | null;
   lineup: LineupMove | null;
+  /** A sport's season lineup only: what the week still open needs of you, by the one rule Home and the reminder read
+   *  (sports/lineup-due.js), wherever your mark is (rule 2); null when it's fine, or for any other game. Never a result. */
+  lineupDue: { episode: number; needs: LineupNeed[] } | null;
   /** A seat behind in a game played together whose own week has locked while a later episode's lineup is still open (E3, BACKLOG 448:
    *  "Ep 6 · Locked" hid the Ep 8 move): that episode, when it locks, and whether any lineup stands for it. Spoiler-safe: never who's in
    *  it or who's still in (opening it is the seat's choice: GET .../games?only=&ahead=1). */
@@ -619,13 +631,15 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const pick0 = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
   // A pool's pick open ahead of the week the seat is on, the same way (E3's pool, the user 2026-12-09).
   const ahead0 =
-    lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full)
+    lineup && lineup.locked && (sportLineup(full) || !StateLogic.GhostLogic.ownPace(full))
       ? aheadOf(full, me, lineup.episode, now)
       : !lineup && pick0 && !pick0.open && !StateLogic.GhostLogic.ownPace(full)
         ? aheadPickOf(full, me, pick0.episode, now)
         : null;
   // Set without spoilers: that lineup, on the team as this seat has seen it, in place of the locked week's (asked for by the seat).
-  const blind = ahead0 && own?.aheadBlind && lineup ? blindLineupOf(view, full, me, now) : null;
+  // A sport's is the open week's lineup as it stands (rule 2): nobody goes home there, so who's on your team gives nothing away.
+  const blind = ahead0 && own?.aheadBlind && lineup ? (sportLineup(full) ? lineupOf(full, me, now) : blindLineupOf(view, full, me, now)) : null;
+  const due0 = seat && !drafting ? lineupNeeds(full, me, now ?? Date.now(), seen) : null;
   const ahead = ahead0;
   // Or that pick, from who the seat has seen still in.
   const pick = ahead0 && own?.aheadBlind && !lineup ? (blindPickOf(view, full, me, now) ?? pick0) : pick0;
@@ -736,6 +750,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
       return l && last != null && l.episode <= last && seen !== null && seen >= last ? { ...l, locked: true } : l;
     })(),
     ahead,
+    lineupDue: due0?.needs.length && !over0 ? { episode: due0.episode, needs: due0.needs } : null,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,
     call: calls?.move ?? null,
@@ -904,8 +919,12 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const cap = A.captainTimes(view) ? A.captainFor(view, projEp.id, pid) : null;
     let sum = 0;
     let any = false;
+    // A draft where everyone counts, with one of the three projected, isn't the team's projection (lane 6 part 59's critique: "4.4" for
+    // one defense beside 10.5 scored): said only when all of them are.
+    const whole = StateLogic.StatsLogic.wholeTeam(view) && !pieces.hasBestBall;
     for (const id of ids) {
       const p = StateLogic.StatsLogic.projectedPoints(view, id);
+      if (p === null && whole) return null;
       if (p === null) continue;
       any = true;
       sum += p * (id === cap ? A.captainTimes(view) : 1);
@@ -1211,22 +1230,39 @@ function earlyOf(view: LeagueState): number | null {
   return ep ? ep.number : null;
 }
 
-/** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
-function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } {
-  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number> } = new Map();
-  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week).
+/** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three; in a categories
+ *  game, his counts in its categories. */
+function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } {
+  const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } = new Map();
+  // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week); part 47: its points.
   out.ep = new Map();
+  out.pts = new Map();
   const eps = view.episodes.filter((e) => !!e.statLines && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number);
   // A place that scored leads (lane 6 part 25: a golf season by place, "Won · 21 BIR"), whatever the counts beside it scored.
   const byPlace = ((StateLogic.gameOf(view) as { score?: { byPlace?: Record<string, unknown> } } | null)?.score?.byPlace ?? {}) as Record<string, unknown>;
   const placeFirst = (x: { stat: string }) => (Object.prototype.hasOwnProperty.call(byPlace, x.stat) ? 0 : 1);
+  // A categories game scores no points (lane 6 part 64: its players had no line on any screen): his counts in the game's categories, in
+  // their order, a share of them (FG%) aside.
+  const cats = StateLogic.StatsLogic.categories(view) as { categories?: string[] } | null;
+  const defs = ((view as { statDefs?: Record<string, { parts?: unknown }> }).statDefs ?? {}) as Record<string, { parts?: unknown }>;
+  const counts = cats?.categories?.filter((k) => !defs[k]?.parts) ?? null;
   for (const c of view.castaways) {
+    if (counts) {
+      const ep = eps.find((e) => e.statLines?.[c.id]);
+      const said = ep ? counts.flatMap((k) => ((v) => (v ? [{ key: k, value: v, points: 0 }] : []))(Number(ep.statLines![c.id][k]) || 0)) : [];
+      if (ep && said.length) {
+        out.set(c.id, said);
+        out.ep!.set(c.id, ep.number);
+      }
+      continue;
+    }
     for (const ep of eps) {
-      const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[] } | null;
+      const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[]; points?: number } | null;
       if (!line) continue;
       const parts = line.parts.filter((x) => x.points && x.value).sort((a, b) => placeFirst(a) - placeFirst(b) || Math.abs(b.points) - Math.abs(a.points)).slice(0, 3);
       if (parts.length) out.set(c.id, parts.map((x) => ({ key: x.stat, value: x.value, points: StateLogic.roundPoints(x.points) })));
       if (parts.length) out.ep!.set(c.id, ep.number);
+      if (parts.length && typeof line.points === "number") out.pts!.set(c.id, StateLogic.roundPoints(line.points));
       break;
     }
   }
@@ -1261,6 +1297,8 @@ export function castOf(view: LeagueState): CastFace[] {
   // Never gender, unless a rulebook marks it main: every season has it (cast properties), and a sport's face says its position.
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
+  const lasts = (view as { castLast?: Record<string, string> }).castLast;
+  const injuries = (view as { castInjuries?: Record<string, { code: string }> }).castInjuries;
   return view.castaways.map((c: Castaway) => {
     const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
@@ -1275,6 +1313,8 @@ export function castOf(view: LeagueState): CastFace[] {
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),
       ...(numbers?.[c.id] ? { number: numbers[c.id] } : {}),
+      ...(lasts?.[c.id] ? { last: lasts[c.id] } : {}),
+      ...(injuries?.[c.id]?.code ? { hurt: injuries[c.id].code } : {}),
       left,
       ...(left && StateLogic.isWinnerExit(view, c.exitMethod) ? { won: true } : {}),
       knocked: isKnockedOut(view, c),
@@ -1282,7 +1322,7 @@ export function castOf(view: LeagueState): CastFace[] {
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
-      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id) } : {}),
+      ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id), ...(lines.pts?.has(c.id) ? { statsPoints: lines.pts.get(c.id) } : {}) } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });

@@ -23,6 +23,7 @@ import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
 import { sportCard, type SportCard } from "./sports/results";
+import { stampLineupDue } from "./sports/lineup-stamp";
 import { partOf } from "./sports/score";
 import { stampedLeague } from "./league-read";
 import { gamesCard, lateOf, liveAt, markOver, standingHere, type GameHere, type GamesPart } from "./season-games";
@@ -89,21 +90,27 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // athlete's line led by the place that scored ("Won · 21 BIR").
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
-// 21: redesign-sports' (a sport's lineup due, part 57). 22: a seat that can't score any more is asked for nothing (seat-done.js), and
-// a pool's and couch teams' how at the end (lane 7 part 12). 23, on two branches at once: a game that ended before its season asks for
-// nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts (redesign, lane 7 part 13).
-// 24, on two branches too: another merge's; an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line`
-// (redesign, lane 7 part 15). 25, on two branches: the merge of the two 23s raised it, so a card made by either is made again; a game's own
-// part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
+// 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
+// 22: a seat that can't score any more is asked for nothing (seat-done.js), and a pool's and couch teams' how at the end (lane 7 part 12).
+// From 23 to 27 two branches counted apart, so each of those numbers was used by both. The sports lane's:
+// 23: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an athlete's last name kept.
+// 24: the redesign's 23 merged in (2026-12-21). 25: roto's points week by week (lane 6 part 61: `categories.rotoBy`), its season's graph.
+// 26: production's fixes, a team's players and the mid-game calls merged in (2026-12-22).
+// 27: a pick on a player's number says the stat and whose (lane 6 part 62: a list says it as it stands).
+// The redesign's:
+// 23: a game that ended before its season asks for nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts
+// (lane 7 part 13). 24: an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line` (lane 7 part 15).
+// 25: a game's own part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
 // 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
 // 27 to 29, on two branches at once. The redesign's: 27, the merge of release-2 (26) and grid-8 (25) into the redesign (24) raised it; 28, a
 // couch team's place is among the teams, a market's night in its money (lane 7 part 16); 29, who's just above by their place ("3 points
 // behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode that counts more (`counts`), and the watch
-// along's moments at what they paid (lane 7 part 17). redesign-sports' own 27 to 29 are its lane 6's.
+// along's moments at what they paid (lane 7 part 17). redesign-sports': 28, the redesign (27) merged into it (27); 29, a pick called off over
+// a player who never got into the game says who (`sat`, lane 6 part 63).
 // 30, on two branches too: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
 // words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
 // 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
-// 32: release 4 (30), the redesign (31) and the sports redesign (29) as one (release 5), so a card made by any of the three is made again.
+// 32: release 4 (30), the redesign (31) and redesign-sports (29) as one (release 5), so a card made by any of the three is made again.
 export const CARDS_FORMAT = 32;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
@@ -1053,7 +1060,7 @@ export async function homeList(
   o: CardOf
 ): Promise<{ list: HomeList; view: string | null; mark: number; nextAt: number | null; final: boolean; kept: boolean; readsLive: boolean }> {
   const s0 = copyState(state);
-  const s1 = copyState(state);
+  let s1 = copyState(state);
   // Air times that can't be stamped: dueMoves leaves the moves out (its catch, below), the runner's moves go on without them (the home's
   // own `.catch(() => {})`).
   const unstamped = await stampAirTimes(pool, s1, leagueId).then(
@@ -1089,6 +1096,7 @@ export async function homeList(
     const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
+      s1 = await stampLineupDue(s1); // as dueMoves (sports/lineup-due.js)
       const tw = await twistRows(pool, s1, leagueId);
       moves = actionItems(s1, player, seen, { commissioner: false, ...tw });
       if (runs) {

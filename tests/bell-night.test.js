@@ -11,7 +11,7 @@ const { bellNight, benchHadIt, eveWords } = jiti("../src/lib/game/bell-night.ts"
 const { extrasHeld } = jiti("../src/lib/game/slide-rows.ts");
 const { revealIn } = jiti("../src/lib/game/episode-view.ts");
 const { endNotice } = jiti("../src/lib/game/modules.ts");
-const { draftOver, draftedLine } = jiti("../src/lib/server/push-events.ts");
+const { draftOver, draftedLine, draftedWords } = jiti("../src/lib/server/push-events.ts");
 
 const CTX = { moments: [{ id: "individualImmunity", label: "Won immunity", defaultPoints: 3, answeredBy: "research" }], results: true, winner: true, roles: [], grouped: true, jury: true, votes: true, phases: [{ id: "premerge" }, { id: "merged" }] };
 const PLAYERS = ["ann", "bo", "cy"];
@@ -172,4 +172,18 @@ test("the draft's over: who you came out of it with, in the order picked", () =>
   for (const i of [3, 4]) s.castaways[i].ownerIds = ["ann"];
   assert.equal(draftedLine(s, "ann"), "You have C2, C0, C1 and 2 more");
   assert.equal(draftOver(league({ preset: "outlast" }, { held: false })), false);
+});
+
+test("a sport's draft is over: each athlete by the roster's last name, a defense by its team's", () => {
+  const s = league({ preset: "outlast" });
+  s.draftLog = [2, 0, 1].map((i, k) => ({ castawayId: cid(s, i), playerId: "ann", n: k + 1 }));
+  [s.castaways[2].name, s.castaways[0].name, s.castaways[1].name] = ["John Michael Gyllenborg", "New England Patriots D/ST", "Amon-Ra St. Brown"];
+  s.castLast = { [cid(s, 2)]: "Gyllenborg" };
+  assert.equal(draftedLine(s, "ann", true), "You have Gyllenborg, Patriots D/ST and St. Brown");
+  // For one game it's named by its matchup, so the notice says what its room does; a season's has a name of its own, as a show's games do.
+  const say = (name, sport = true) => Object.values(draftedWords(name, "You have Brown, Huff and Jackson", sport)).join(" / ");
+  assert.equal(say("A draft · Pacers at Lakers, Mon, Dec 21"), "The draft is set / Pacers at Lakers · you have Brown, Huff and Jackson");
+  assert.equal(say("Jordan's draft · Cowboys at Giants, Week 12"), "Jordan's draft is set / Cowboys at Giants · you have Brown, Huff and Jackson");
+  assert.equal(say("Season league"), "Season league is drafted / You have Brown, Huff and Jackson");
+  assert.equal(say("Cut & Redraft · New draft", false), "Cut & Redraft · New draft is drafted / You have Brown, Huff and Jackson");
 });

@@ -2,11 +2,14 @@
 
 import { called, calledOf, plainName } from "@/lib/game/cast-name.js";
 import { useSyncExternalStore } from "react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
+import { surname } from "@/lib/sports/matchup-game";
+import { chipLines } from "@/lib/sports/game-glance";
+import { lineupDueLine, lineupDueTitle, lineupDueWhy } from "@/lib/sports/lineup-words";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -61,6 +64,9 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   }
   switch (m.kind) {
     case "lineup":
+      // A sport's says its week and what it needs, as its game's page does (your-move.ts), whichever screen it's on.
+      if (m.needs?.length && m.episode != null)
+        return { key, title: lineupDueTitle(m.needs, epAt(m.episode)), line: `${lineupDueLine(m.needs, lockTime)}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
       return { key, title: "Set your lineup", line: `${plural(slotsOf(m), "open slot")}${when ? ` · locks ${when}` : paced ? " · until you start watching" : ""}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
     case "pick":
       // What the game asks (l4-shape.md A1: action-items.js's pickAsk), then when it locks: "Pick who stays · locks Wed 8:00 PM".
@@ -101,7 +107,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
  *  castName. */
 export const first = called;
 
-type Named = { name: string; role?: string | null; goesBy?: string | null };
+type Named = { name: string; role?: string | null; last?: string | null; goesBy?: string | null };
 const DEFENSE = /^(DEF|DST|D\/ST)$/i;
 /** A cast member's or athlete's name where room is short, both forms: as it's read, and with an initial for when two in the game
  *  would read the same. A show's cast by what they're called ("Kilby", "D. Kilby"; "CT", "CT T."; "Kristin", "Kristin F.": cast-name.js);
@@ -120,8 +126,9 @@ function nameForms(c: Named): [string, string] {
   if (parts.length < 2) return [short, short];
   // Someone the season gives a name of its own is called by it (a crew's too: their role is a job, not a position).
   if (c.role && !c.goesBy) {
-    // A leading initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
-    const sur = (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
+    // The roster's last name where it gives one (lane 6 part 53: "John Michael Gyllenborg" reads "Gyllenborg"); else a leading
+    // initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
+    const sur = c.last ? surname(name, c.last) : (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
     return [sur, `${parts[0].includes(".") ? parts[0] : `${parts[0][0]}.`} ${sur}`];
   }
   return [short, short === parts.at(-1) ? `${parts[0][0]}. ${short}` : `${short} ${parts.at(-1)![0]}.`];
@@ -143,6 +150,14 @@ export function castName(c: Named | null | undefined, g?: { cast: Named[] } | nu
     clashes.set(g.cast, n);
   }
   return (n.get(short) ?? 0) > 1 ? initialed : short;
+}
+
+/** A face's name in a small cell (the reveal's starters): an athlete by surname, never cut, a named size down when long, his number
+ *  under it (lane 6 part 55: the reveal said "Devon" and "Harper", first names; game-glance.ts chipLines, as a pick chip's); a show's
+ *  castaway by what they go by (cast-name.js), else first name. */
+export function faceLines(c: Named & { number?: string | null }, g?: { cast: Named[] } | null): { name: string; long: boolean; second: string | null } {
+  if (!c.role && !/ D\/ST$/.test(c.name.trim())) return { name: calledOf(c), long: false, second: null };
+  return chipLines(castName(c, g), c.number ?? null, null);
 }
 
 /** A castaway of this game's, by id. */
@@ -227,7 +242,7 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
 /** The dock's one line: "1 open slot · no pick · 2 calls". */
 export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
-    if (m.kind === "lineup") return m.captain ? "no captain" : plural(slotsOf(m), "open slot");
+    if (m.kind === "lineup") return m.captain ? "no captain" : m.needs?.length ? lineupDueWhy(m.needs) : plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";

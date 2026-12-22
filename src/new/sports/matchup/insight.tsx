@@ -8,6 +8,7 @@ import { Leaders } from "./leaders";
 import type { Moment } from "./model";
 import { onPace, playedFromDetail, type GameProjection } from "@/lib/sports/game-line";
 import { seasonRows } from "@/lib/sports/season-averages";
+import { scoreWord } from "@/lib/sports/make-game";
 
 // The matchup screen's numbers (docs/design-round/stats-panel-intent.md): the shared stats panel (../stats-panel.tsx) fed from the game's
 // read (its box, line score, the predictor) and the matchup read (each side's season a game and roster), with the line's projection;
@@ -35,10 +36,11 @@ export const panelTeams = (g: MatchupGame): [PanelTeam, PanelTeam] =>
 export function MatchupStats({ g, m, p, league, moment, held, recordsHeld, onShowRecords, showing, yours }: { g: MatchupGame; m: PickMatchup | null; p: GameProjection | null; league: string; moment: Moment; held: boolean; recordsHeld: boolean; onShowRecords: () => void; showing: boolean; yours: string | null }) {
   const when = moment === "live" ? "live" : moment === "final" ? "final" : "pre";
   const season = m ? seasonRows(league, m.sides[0].season, m.sides[1].season) : [];
-  // A sport whose season the provider doesn't keep: points scored and allowed a game from the schedules (every sport has them).
+  // A sport whose season the provider doesn't keep: points scored and allowed a game from the schedules (every sport has them), in
+  // the sport's own word (hockey's "Goals a game": the NHL live test).
   const fallback =
     when === "pre" && !season.length && m?.sides[0].points && m.sides[1].points
-      ? [{ key: "points", label: "Points a game", group: "lead" as const, shown: [m.sides[0].points.scored.toFixed(1), m.sides[1].points.scored.toFixed(1)] as [string, string], value: [m.sides[0].points.scored, m.sides[1].points.scored] as [number, number], lower: false }]
+      ? [{ key: "points", label: `${scoreWord(league).replace(/^./, (c) => c.toUpperCase())} a game`, group: "lead" as const, shown: [m.sides[0].points.scored.toFixed(1), m.sides[1].points.scored.toFixed(1)] as [string, string], value: [m.sides[0].points.scored, m.sides[1].points.scored] as [number, number], lower: false }]
       : [];
   const played = when === "live" ? playedFromDetail(league, g.detail) : null;
   const pace: [number, number] | null = p?.score && played !== null && g.sides.every((s) => s.score != null) ? [onPace(p.score[0], g.sides[0].score ?? 0, played), onPace(p.score[1], g.sides[1].score ?? 0, played)] : null;

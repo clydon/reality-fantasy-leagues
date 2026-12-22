@@ -1322,7 +1322,10 @@ function matchupRules(s, w) {
   const teams = !!teamParts(s);
   const out = [teams
     ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`
-    : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
+    : asks && s.ask.every((q) => q && q.points === 1) && !bankOf(s)
+      // Lane 6 part 52: picks each worth a point (the Head-to-head pick'em, state-logic.js MatchupLogic.byRight) are counted, never "points".
+      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number is a tie (half a win).`
+      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
   if (asks) {
     // Only what this game asks: a question over more than one episode (a run, a phase), or about the whole game.
     const longer = s.ask.some((q) => q.asked !== 'once' && !livesQuestion(q));

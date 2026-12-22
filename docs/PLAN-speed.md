@@ -54,7 +54,7 @@ What was decided:
   before the first paint, and the store answers a few hundredths of a second later).
 - **Writing never holds the phone:** one read at a time, when the phone is idle, and only one that changed. As text: storing the games
   object itself cost 53 ms on a phone six times slower than this PC, its text about 8.
-- **Spoilers: what's kept shows only while it still may.** Migration 0493 counts each time something shown is hidden from a person again, on
+- **Spoilers: what's kept shows only while it still may.** Migrations 0493 and 0496 (a game taken to your own clock behind live) count each time something shown is hidden from a person again, on
   any device: a mark moved back, results set to wait, sports scores held, a sports game hidden again or being recorded, a game taken to
   your own pace behind where you'd got to, a show unfollowed. The signed-in layout says the count with the page, before anything kept can
   show, in a read it already made. Another count, or another person: everything kept is forgotten, and the page loads as it always did. The

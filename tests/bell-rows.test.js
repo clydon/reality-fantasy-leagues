@@ -8,7 +8,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const { pool } = jiti("../src/lib/server/db.ts");
-const { notifyReveal, tellHeld, waitsForFinal } = jiti("../src/lib/server/push-events.ts");
+const { notifyReveal, tellHeld, waitsForFinal, jobTells } = jiti("../src/lib/server/push-events.ts");
 const { stillWatching } = jiti("../src/lib/server/couch-hub.ts");
 
 const CTX = { moments: [{ id: "individualImmunity", label: "Won immunity", defaultPoints: { exclusive: 3, shared: 4 }, answeredBy: "research" }], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [] };
@@ -35,7 +35,7 @@ const night = (s, n, winners) => (start(s, n), immune(s, n, winners));
 let reads = 0;
 /** The database as the bell asks it: one league `s` with a season, `user` on seat `seat` and past episode `mark` (any league id is this
  *  one). Gives back the rows kept, by key; `kept` are in the bell already. */
-function bell(s, { seat, mark, kept = [] }) {
+function bell(s, { seat, mark, kept = [], kind = "competition" }) {
   const rows = new Map(kept.map((k) => [k, null]));
   pool.query = async (sql, params = []) => {
     const one = (r) => ({ rows: [r], rowCount: 1 });
@@ -48,7 +48,7 @@ function bell(s, { seat, mark, kept = [] }) {
     if (/SELECT key FROM notifications/.test(sql)) return { rows: params[1].filter((k) => rows.has(k)).map((key) => ({ key })) };
     if (/FROM "user" u LEFT JOIN user_settings/.test(sql)) return { rows: params[0].map((user_id) => ({ user_id, ui: "new" })) };
     if (/FROM leagues l LEFT JOIN shows s/.test(sql)) return one({ name: "Lineup League", season_id: "s1", season_number: 51, show_name: "Survivor" });
-    if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13 });
+    if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13, kind });
     if (/SELECT state FROM leagues WHERE id/.test(sql)) return one({ state: s });
     if (/SELECT user_id, player_id FROM league_memberships/.test(sql)) return one({ user_id: "u1", player_id: seat });
     // The night is read as the reveal's slide reads it (season-episodes.ts nightPart): the game in the season's list, its seats, its state.
@@ -78,6 +78,29 @@ test("cut: told the night it happened, and nothing on the nights after", async (
   const still = bell(s, { seat: "ann", mark: 3 });
   await notifyReveal("u1", ["l1"], 3, new Map([["l1", 2]]));
   assert.ok(still.has("night:l1:3"), "someone still in it hears of theirs");
+});
+
+test("a sport's week is the sports job's to tell (sports/game-pushes.ts), so your reveal of it writes no row of its own", async () => {
+  const s = league({ preset: "weekly-lineup" });
+  night(s, 1, ["ann"]);
+  night(s, 2, ["bo"]);
+  for (const kind of ["sport", "competition"]) {
+    const rows = bell(s, { seat: "ann", mark: 2, kind });
+    await notifyReveal("u1", ["l1"], 2, new Map([["l1", 1]]));
+    assert.equal(rows.has("night:l1:2"), kind !== "sport", kind);
+  }
+  // Picks are the job's too, one week's ("Jordan won Week 12 picks") and head to head's, but a season of them: its weeks are your reveal's.
+  const { sportSpec } = require("../src/lib/game/start-gallery/sports.js");
+  const { bases } = require("../src/lib/game/start-gallery/sports.json");
+  const { specContextOf, sportOf } = jiti("../src/lib/sports/index.ts");
+  const picks = (id, from, to) => {
+    const g = S.defaultState();
+    g.players = SEATS.map((p) => ({ id: p, name: p, color: "#000" }));
+    S.updateSettings(g, "setupComplete", true);
+    assert.deepEqual(S.setGame(g, sportSpec(bases.find((b) => b.id === id), "football/nfl", { from, to }), { ctx: specContextOf(sportOf("football/nfl")) }), []);
+    return g;
+  };
+  assert.deepEqual([picks("sp-pickem", 12, 12), picks("sp-h2h-pickem", 12, null), picks("sp-pickem", 12, null), picks("sp-pickem", 12, 18)].map(jobTells), [true, true, false, false]);
 });
 
 test("early results: a lineup's night waits for its points, and is told once with the final ones", async () => {

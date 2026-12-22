@@ -1,3 +1,4 @@
+import { rateCol, total, type SportLeaders } from "./leaders";
 import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
 
 // Hockey (the NHL): its vocabulary and ESPN's readers.
@@ -71,6 +72,28 @@ const STATS: StatDef[] = [
   count("PIM", "Penalty minutes", "PIM", "penalty minute", ICE, "lower"),
 ];
 
+/** The NHL's leaders (leaders.ts; lane 6 part 59: the hockey draft room ranked nobody, a fourth-liner over Matthews, and hockey had no
+ *  Players tab): one ask has skaters and goalies both, times in seconds. ESPN's table has no blocked shots, hits or shorthanded points,
+ *  so a season's number in a game that counts them is short those. */
+export const HOCKEY_LEADERS: SportLeaders = {
+  espn: {
+    asks: [{ category: null, games: "general.games" }],
+    fields: {
+      G: "offensive.goals", A: "offensive.assists", PTS: "offensive.points", PM: "general.plusMinus", PPG: "offensive.powerPlayGoals",
+      PPA: "offensive.powerPlayAssists", PPP: ["offensive.powerPlayGoals", "offensive.powerPlayAssists"], SOG: "offensive.shotsTotal",
+      FW: "offensive.faceoffsWon", FL: "offensive.faceoffsLost", SHFT: "general.shifts", W: "general.wins", L: "general.losses",
+      OTL: "defensive.overtimeLosses", GA: "defensive.goalsAgainst", SA: "defensive.shotsAgainst", SV: "defensive.saves",
+      SO: "defensive.shutouts", TOI: "general.timeOnIce", PIM: "penalties.penaltyMinutes",
+    },
+  },
+  chips: [
+    { key: "scoring", label: "Scoring", cols: [total(STATS, "PTS"), total(STATS, "G"), total(STATS, "A")] },
+    { key: "shots", label: "Shots", cols: [total(STATS, "SOG"), total(STATS, "PPP"), total(STATS, "PM")] },
+    { key: "faceoffs", label: "Faceoffs", cols: [rateCol(STATS, "FO%"), total(STATS, "FW")], qualify: { of: { FW: 1, FL: 1 }, n: 100, words: "at least 100 faceoffs" } },
+    { key: "goalies", label: "Goalies", cols: [total(STATS, "W"), rateCol(STATS, "SV%", { digits: 3 }), rateCol(STATS, "GAA", { digits: 2 })], qualify: { of: { SA: 1 }, n: 150, words: "at least 150 shots faced" } },
+  ],
+};
+
 const GROUPS: PositionGroup[] = [
   { key: "forwards", label: "Forwards", stats: [SKATING, ICE] },
   { key: "defense", label: "Defense", stats: [SKATING, ICE] },
@@ -118,11 +141,14 @@ export const HOCKEY_KINDS: PlayKind[] = [
 
 export class Hockey extends TeamSport {
   readonly id = "hockey";
+  readonly leaders: SportLeaders | null = HOCKEY_LEADERS;
+  readonly oneStarts = ["G"];
   readonly name = "Hockey";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  /** ESPN never says who starts a hockey game: its three groups instead. */
-  readonly sheet: SheetShape = { apart: [{ group: "forwards" }, { group: "defense" }, { group: "goalies" }] };
+  /** ESPN never says who started a hockey game: its depth chart's first line and goalie are who's expected to, then its three groups. */
+  readonly whoPlayed = "box" as const;
+  readonly sheet: SheetShape = { charts: ["C", "LW", "RW", "LD", "RD", "G"], apart: [{ group: "forwards" }, { group: "defense" }, { group: "goalies" }] };
   readonly statGroups = [
     { key: SKATING, label: "Skating" },
     { key: GOALTENDING, label: "Goaltending" },
@@ -159,7 +185,7 @@ export class Hockey extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
           const v = row.stats ?? [];
           if (!v.length) continue;
           // Only the columns this table has, zeros kept (the final's correction needs both).

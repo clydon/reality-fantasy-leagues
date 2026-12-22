@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
 import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
 import { epName } from "@/lib/game/show-words";
-import { backupsOf, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
+import { backupsOf as bidBackups, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
 import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
 import { gameColour } from "../games";
 import { POSITION_ORDER, slotWord } from "./game-week";
@@ -32,6 +32,8 @@ import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/s
 import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
 import { startWord } from "@/lib/sports/make-game";
+import { sportOf } from "@/lib/sports";
+import { backupsOf } from "@/lib/sports/leaders";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -56,6 +58,12 @@ const SLOW_MS = 3 * 60 * 1000;
 const NO_CAST: DraftFace[] = [];
 const CastNames = createContext<{ name: (n: string | null | undefined) => string; role: (n: string | null | undefined) => string | null }>({ name: (n) => (n ? first(n) : ""), role: () => null });
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
+
+/** A sport's draft by its name's two parts: what it is ("A draft", "Jordan's draft") and what it's on ("Cowboys at Giants, Week 12"). */
+const draftSaid = (name: string): { head: string; on: string | null } => {
+  const at = name.lastIndexOf(" · ");
+  return at > 0 ? { head: name.slice(0, at), on: name.slice(at + 3) } : { head: name, on: null };
+};
 
 /** What the draft page shows: `?game=`, else the first draft of this kind that needs you, else the first. */
 function pickGame(games: DraftGame[], asked: string | null): DraftGame | null {
@@ -140,7 +148,11 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const leave = () => nav.back(paths.show(seasonId), isTabOf(seasonId));
   const sport = show.header?.show.kind === "sport";
   const names = useCastNames(seasonId, sport, game?.cast ?? NO_CAST);
-  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  // A sport's says its kind over its matchup, each once (lane 6 part 61: "A draft · Cowboys at Giants, Week 12" over the same again, both
+  // cut), and its chips only what tells them apart.
+  const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
+  const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   return (
     <CastNames.Provider value={names}>
@@ -151,7 +163,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 text-center leading-tight">
-          <b className="type-caption block truncate text-[19px]">{game ? (game.kind === "auction" ? "The auction" : kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(game.name) ? game.name : `${game.name} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
+          <b className="type-caption block truncate text-[19px]">{game ? (game.kind === "auction" ? "The auction" : kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(head) ? head : `${head} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
@@ -172,10 +184,10 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
               data-draft-game={g.leagueId}
               aria-pressed={g.leagueId === game?.leagueId}
               onClick={() => setChosen(g.leagueId)}
-              className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === game?.leagueId ? "chosen" : "bg-secondary"}`}
+              className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === game?.leagueId ? "chosen" : "bg-secondary text-muted-foreground"}`}
             >
               <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-              {g.name}
+              {onOne ? draftSaid(g.name).head : g.name}
             </button>
           ))}
         </div>
@@ -431,7 +443,13 @@ function DraftList({
   // spoiler, and the season's numbers wait while the spoiler shield holds last week); else the season's.
   const projected = useMemo(() => (list.some((c) => c.projected != null) ? new Map(list.map((c) => [c.id, c.projected ?? null])) : null), [list]);
   const values = useMemo(() => projected ?? (lead ? new Map(sortRows(rows, null, lead).map((x) => [x.row.id, x.value])) : new Map<string, number | null>()), [rows, lead, projected]);
-  const best = projected || lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
+  // A backup goalie or quarterback, who most likely sits, after everyone else (leaders.ts backupsOf); a projection knows it already.
+  const backups = useMemo(() => {
+    if (projected) return new Set<string>();
+    const by = new Map(rows.map((r) => [r.id, r]));
+    return backupsOf((league ? sportOf(league)?.oneStarts : null) ?? [], cast.map((c) => ({ id: c.id, team: c.team, position: c.position ?? null, games: by.get(c.id)?.games ?? 0 })));
+  }, [cast, rows, league, projected]);
+  const best = projected || lead ? Math.max(0, ...[...values].map(([id, v]) => (backups.has(id) ? 0 : (v ?? 0)))) : 0;
   const at = (r: string) => (POSITION_ORDER.indexOf(r) < 0 ? 99 : POSITION_ORDER.indexOf(r));
   const positions = [...new Set(list.map(posOf).filter(Boolean))].sort((a, b) => at(a) - at(b));
   const term = q.trim();
@@ -441,7 +459,7 @@ function DraftList({
     // A name, a team or a jersey number ("bills 17"; the user, 2026-12-12).
     .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || playerMatches(term, { name: c.name, number: c.number ?? byId.get(c.id)?.number, teams: [c.tribe?.name] })))
     // A search's own words first: a player named for it before his team's ("Pitts" is Kyle Pitts before the Steelers: round e3n).
-    .sort((a, b) => (term ? Number(!nameAnswers(term, a.name)) - Number(!nameAnswers(term, b.name)) : 0) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
+    .sort((a, b) => (term ? Number(!nameAnswers(term, a.name)) - Number(!nameAnswers(term, b.name)) : 0) || Number(backups.has(a.id)) - Number(backups.has(b.id)) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
   return (
     <div data-draft-list className="px-4 pb-5 pt-3">
       <label className="relative block">
@@ -472,7 +490,7 @@ function DraftList({
                 setPos(p);
                 setShown(PAGE);
               }}
-              className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+              className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
             >
               {p === "all" ? "All" : p}
             </button>
@@ -481,7 +499,7 @@ function DraftList({
       )}
       {/* What the number is and why the order's what it is, said once (the round's R4). */}
       <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-detail text-muted-foreground">
-        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
+        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{scoring ? "Average points" : lead.label}</b>{scoring ? " · this draft's scoring" : ""} · best first</> : "By the draft's order"}</span>
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (
@@ -496,8 +514,9 @@ function DraftList({
       )}
       <ul className="-mx-4">
         {found.slice(0, shown).map((c) => {
-          const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
-          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null };
+          const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: nm.name(c.name), photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
+          // Their team in words where the league's numbers haven't brought its tag ("QB · Giants"): never a position alone.
+          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null, ...(!got.tag && c.tribe?.name ? { sub: [got.sub, c.tribe.name].filter(Boolean).join(" · ") } : {}) };
           const v = values.get(c.id) ?? null;
           const on = selected(c);
           const star = starred?.(c) ?? false;
@@ -507,8 +526,9 @@ function DraftList({
               row={row as TableRow}
               col={lead}
               value={v}
-              bar={best > 0 && v ? v / best : 0}
+              bar={best > 0 && v ? Math.min(1, v / best) : 0}
               lead={!!v && v === best}
+              projected={!!projected}
               onOpen={() => onTap(c)}
               data={{ "data-tile": c.id, "data-draft-row": c.id, "aria-current": on ? "true" : undefined }}
               className={on ? "bg-secondary shadow-[inset_0_0_0_2px_var(--chyron-line)]" : ""}
@@ -588,6 +608,7 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
                 <small className="mt-0.5 max-w-full text-center text-badge">
                   <FitName px={11}>{name(face.name)}</FitName>
                 </small>
+                {face.number && <small className="type-num text-badge leading-tight text-muted-foreground">#{face.number}</small>}
               </button>
             ) : (
               <span className={`type-num grid size-9 place-items-center text-detail ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
@@ -626,7 +647,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
           aria-selected={value === k}
           data-seg={k}
           onClick={() => onChange(k)}
-          className={`h-9 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "bg-foreground text-background" : "text-muted-foreground"}`}
+          className={`h-9 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
         >
           {label}
         </button>
@@ -938,7 +959,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {view === "queue" && (
         <div className="pt-3">
           <p className="px-4 text-detail leading-snug text-muted-foreground">
-            Star castaways on the board. When you&rsquo;re up, your queue is ready.{" "}
+            Star {sport ? "players" : "castaways"} on the board. When you&rsquo;re up, your queue is ready.{" "}
             {game.timer && game.away === "queue" ? "If your time runs out, the first of them still free is drafted for you." : "Nobody auto-picks from it."}
           </p>
           <div className="mt-2">
@@ -953,7 +974,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     <span className="type-num w-5 text-num text-muted-foreground">{i + 1}</span>
                     <Face src={c.photo} name={c.name} className="size-[42px] rounded-[3px]" />
                     <span className="min-w-0 flex-1">
-                      <b className="block text-row leading-snug">{c.name}</b>
+                      <b className="block text-row leading-snug">{sport ? nm.name(c.name) : c.name}</b>
                       <small className="block text-xs text-muted-foreground">{owner ? `Taken by ${seatName(game, owner)}` : [nm.role(c.name), c.tribe?.name, c.points != null ? pts(c.points) : null].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
@@ -1110,15 +1131,19 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
   return (
     <div data-draft-done={shut ? "shut" : ""} className="pb-6">
       <div className="px-4 pb-4 pt-10">
-        <span className="type-caption inline-block bg-chyron py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
-          {shut ? `Closed at ${startWord(show.header?.sportsLeague)}` : "Draft complete"}
-        </span>
+        {/* The heading says it's done; the tag only when the game's start shut it, and never in the yellow of a move. */}
+        {shut && (
+          <span className="type-caption inline-block bg-quiet-tag py-[5px] pl-[9px] pr-[18px] text-detail tracking-[0.06em] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%-9px)_100%,0_100%)]">
+            {`Closed at ${startWord(show.header?.sportsLeague)}`}
+          </span>
+        )}
         <h1 className="type-caption mt-3 text-[52px] leading-[.9]">
-          {game.name}
+          {sport ? draftSaid(game.name).head.replace(/^A draft$/, "The draft") : game.name}
           <br />
           is set
         </h1>
         <p className="mt-2 text-muted-foreground">
+          {sport && draftSaid(game.name).on ? `${draftSaid(game.name).on} · ` : ""}
           {shut ? (picks ? `${picks} of ${all} picks made · the game began before the rest` : "Nobody picked before the game began") : `${picks} ${picks === 1 ? "pick" : "picks"}`}
           {game.madeFor ? ` · ${game.madeFor} made for someone else` : ""}
         </p>
@@ -1129,8 +1154,9 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
       </div>
       <DraftFaceSheet seasonId={seasonId} show={show} sport={sport} face={looking} onClose={() => setLooking(null)} foot={owner ? <SheetFoot line={owner === game.you ? "On your team" : `On ${seatName(game, owner)}'s team`}>{null}</SheetFoot> : null} />
       <div className="px-4 pt-6">
-        <BtnLink tone="ink" wide href={paths.show(seasonId)} replace>
-          Go to {name}
+        {/* The page's one action, so its yellow (the main session, 2026-12-22). A sport's goes on to the game drafted for, never its team's season (the user, 2026-12-21: "the tap in should be contextual"). */}
+        <BtnLink tone="must" wide href={sport ? paths.gamePage(seasonId, game.leagueId) : paths.show(seasonId)} replace>
+          {sport ? "Go to the game" : `Go to ${name}`}
         </BtnLink>
       </div>
     </div>
@@ -1427,7 +1453,7 @@ function BidSteps({ rows, r, who, m, step, set, onOut }: { rows: BidRow[]; r: Bi
 function BidRows({ game, rows, m, step, set, onFace }: { game: DraftGame; rows: BidRow[]; m: BidMoney; step: number; set?: SetRows; onFace: (c: DraftFace) => void }) {
   const nm = useContext(CastNames);
   const faces = new Map(game.cast.map((c) => [c.id, c]));
-  const backups = backupsOf(rows, m.need);
+  const backups = bidBackups(rows, m.need);
   const out = (r: BidRow, i: number) => {
     set!((was) => was.filter((x) => x.castawayId !== r.castawayId));
     // Back where they were, the others as they are now.
@@ -1613,7 +1639,7 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
           !looking ? null : !live || done ? (
             <SheetFoot line={done ? "Your bids are in. Change them to bid again." : "The bidding hasn't started"}>{null}</SheetFoot>
           ) : (
-            <SheetFoot line={mineOn ? (backupsOf(rows, m.need).has(looking.id) ? "Your backup, if you're outbid" : `Your bid · ${cash(moneyLeft(rows, m))} left`) : open > 0 ? `${cash(moneyLeft(rows, m))} left for ${open === 1 ? "1 more" : `${open} more`} · you can change it after` : "A backup, if you're outbid: it spends what a lost bid gives back"}>
+            <SheetFoot line={mineOn ? (bidBackups(rows, m.need).has(looking.id) ? "Your backup, if you're outbid" : `Your bid · ${cash(moneyLeft(rows, m))} left`) : open > 0 ? `${cash(moneyLeft(rows, m))} left for ${open === 1 ? "1 more" : `${open} more`} · you can change it after` : "A backup, if you're outbid: it spends what a lost bid gives back"}>
               {mineOn && <BidSteps rows={rows} r={mineOn} who={nm.name(looking.name)} m={m} step={Number(step)} set={setRows} />}
               {mineOn ? (
                 <Btn
@@ -1964,7 +1990,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                   aria-checked={game.timer === t}
                   data-timer={t}
                   onClick={() => void write(game.leagueId, { action: "settings", timer: t }, t ? `A clock on each pick: ${l}` : "No clock on picks")}
-                  className={`h-10 flex-1 rounded-[2px] text-sm font-bold ${game.timer === t ? "bg-foreground text-background" : "text-muted-foreground"}`}
+                  className={`h-10 flex-1 rounded-[2px] text-sm font-bold ${game.timer === t ? "chosen" : "text-muted-foreground"}`}
                 >
                   {l}
                 </button>
@@ -1977,7 +2003,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                 {(
                   [
                     ["wait", "Wait for them", "Nobody gets picked for automatically"],
-                    ["queue", "Use their list", "The first castaway they starred who's still free"],
+                    ["queue", "Use their list", `The first ${show.header?.sportsLeague ? "player" : "castaway"} they starred who's still free`],
                   ] as const
                 ).map(([k, t, d]) => (
                   <button
@@ -1986,14 +2012,14 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                     data-away={k}
                     aria-pressed={game.away === k}
                     onClick={() => void write(game.leagueId, { action: "settings", away: k }, t)}
-                    className={`mb-2 flex w-full items-center gap-3 rounded-[3px] p-3 text-left ${game.away === k ? "bg-foreground text-background" : "bg-secondary"}`}
+                    className={`mb-2 flex w-full items-center gap-3 rounded-[3px] p-3 text-left ${game.away === k ? "chosen" : "bg-secondary"}`}
                   >
                     <span className="min-w-0 flex-1">
                       <b className="block text-row">
                         {t}
-                        {k === "wait" && <Recommended className="ml-2" onFill={game.away === k} />}
+                        {k === "wait" && <Recommended className="ml-2" />}
                       </b>
-                      <small className={`block text-detail ${game.away === k ? "opacity-75" : "text-muted-foreground"}`}>{d}</small>
+                      <small className="block text-detail text-muted-foreground">{d}</small>
                     </span>
                     {game.away === k && <Check className="size-5 flex-none" aria-hidden />}
                   </button>

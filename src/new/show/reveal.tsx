@@ -38,6 +38,7 @@ import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
+import { nightsHead } from "@/lib/game/night-words";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -171,6 +172,7 @@ const endWords = (show: ShowData) => ({
   ep: (n: number) => epName(show.words, n, "short"),
   last: show.header?.sportsLeague ? null : "the finale",
   each: show.words.episode.toLowerCase(),
+  ...(show.header?.sportsLeague ? { final: "the championship" } : {}),
 });
 
 const noop = () => () => {};
@@ -282,8 +284,12 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // A sport's one game goes back to that game, where its Show was tapped, never to its season's page ("Week 6 airs Mon": lane 6 part 61).
   const nav = useNav();
   const sportGame = show.header?.sportsLeague && r?.slides?.length === 1 ? r.slides[0].leagueId : null;
-  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : onClose());
-  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId));
+  // Several of a sport's games go back to its league's games; and Skip goes where Back does (lane 6 part 62: it left you on "Where
+  // everyone is").
+  const sportsLeague = show.header?.sportsLeague ?? null;
+  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : sportsLeague && r ? nav.back(paths.league(sportsLeague, "games")) : onClose());
+  // (A sport's games of one week have one beat between them, who won each, and no slide of their own; a show's of one episode have theirs.)
+  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !sportsLeague || !r?.nights?.some((g) => g.leagueId === id)));
   const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
@@ -350,7 +356,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
         toPlay={toPlay}
-        onClose={onClose}
+        onClose={leave}
         onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
         end={
@@ -361,7 +367,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               {/* The move due next first (round e3f: under the GIF tile and Share it came fourth). */}
               {dueMove && (
                 <Btn
-                  tone="ink"
+                  tone="must"
                   wide
                   data-reveal-move={dueMove.tag}
                   onClick={() => {
@@ -376,25 +382,25 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               {games && (
                 <Btn wide onClick={() => setSharing(true)}>
                   <Send className="size-[18px]" aria-hidden />
-                  Share your night
+                  {sportsLeague ? "Share your week" : "Share your night"}
                 </Btn>
               )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
               {r.next && !replay ? (
                 <>
                   {/* The next one in the same place: back still closes the reveal. */}
-                  <Btn tone={dueMove ? undefined : "ink"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
-                    Reveal Episode {r.next}
+                  <Btn tone={dueMove ? undefined : "must"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
+                    Reveal {sportsLeague ? epName(show.words, r.next, "long") : `Episode ${r.next}`}
                   </Btn>
                   <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
-                  <button type="button" onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
-                    Back to {name}
+                  <button type="button" onClick={sportsLeague ? () => (stepEnd.later(show.latestAired), leave()) : backPassing} className="h-11 text-row font-semibold text-muted-foreground">
+                    Back to {sportGame ? "the game" : name}
                   </button>
                 </>
               ) : watcherNext && !replay && !games ? (
                 watcherNext.seen ? (
                   <>
-                    <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
+                    <Btn tone="must" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
                       {show.words.ep} {watcherNext.n}&rsquo;s recap
                     </Btn>
                     <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
@@ -422,7 +428,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     >
                       I&rsquo;ve seen {show.words.ep} {watcherNext.n} too
                     </Btn>
-                    <Btn tone="ink" wide onClick={backPassing}>
+                    <Btn tone="must" wide onClick={backPassing}>
                       Back to {name}
                     </Btn>
                   </>
@@ -432,7 +438,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   Back to {sportGame ? "the game" : name}
                 </button>
               ) : (
-                <Btn tone="ink" wide data-reveal-back onClick={leave}>
+                <Btn tone="must" wide data-reveal-back onClick={leave}>
                   Back to {sportGame ? "the game" : name}
                 </Btn>
               )}
@@ -524,14 +530,14 @@ function Beats({
         ...(hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
               ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s, i, all) => {
                 // A lineup shared across games shows its rows once; a later slide names the first (the check's cold read).
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
-                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
@@ -541,7 +547,7 @@ function Beats({
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // Each other game a beat of its own, in its own measure (never one list of everything else).
               ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
@@ -645,7 +651,7 @@ function Beats({
           <p className="text-sm text-muted-foreground">{error}</p>
         ) : !r ? (
           <span aria-busy className="type-caption animate-pulse text-[22px] text-muted-foreground">
-            Episode {n}
+            {episodeName ?? `Episode ${n}`}
           </span>
         ) : (
           <div key={beats[at].key} data-beat={beats[at].key} className="nd-beat w-full">
@@ -819,7 +825,8 @@ function Opener({ r, name, season, replay, episode = null }: { r: SeasonReveal; 
         </h2>
       ) : (
         <h2 className="type-caption italic leading-[.92]">
-          <span className="mb-1.5 block text-[30px] leading-none text-white/85">Last time on</span>
+          {/* "Last time on" is a show's (TV's) idiom; a sport's week says its results (lane 6 part 46: sports aren't shows). */}
+          <span className="mb-1.5 block text-[30px] leading-none text-white/85">{episode ? "Results from" : "Last time on"}</span>
           <span className="block text-[60px] [overflow-wrap:anywhere]">{name}</span>
         </h2>
       )}
@@ -1186,21 +1193,14 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
 
 /** Round 3: the night's games in one beat (docs/design-round/round3-short-games-spec.md): what the night came to first, then a row each,
  *  its winners' faces and the result in words, your place at the right (teal when you came first), rising in one after another. */
-function NightBeat({ r }: { r: SeasonReveal }) {
+function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const nights = r.nights ?? [];
-  const firsts = nights.filter((a) => !!a.you && a.you.place === 1 && !a.level && !a.nobody);
-  const outright = firsts.filter((a) => a.winners.length === 1).length;
-  const shared = firsts.length - outright;
-  const sum = outright
-    ? `You won ${outright} of ${nights.length}${shared ? `, and shared ${shared}` : ""}`
-    : shared
-      ? `You shared ${shared} of ${nights.length}`
-      : nights.some((a) => !a.nobody && !a.level)
-        ? `No wins for you in ${nights.length}`
-        : "Nobody won outright";
+  // One game alone says its own outcome by name (lane 6 part 54: night-words.ts).
+  const sum = nightsHead(nights);
   return (
     <div data-reveal-nights>
-      <Kicker>{`Episode ${r.episode}'s games`}</Kicker>
+      {/* A sport's own word for its week (lane 6 part 52: "Episode 12's games" on a football week). */}
+      <Kicker>{`${episode ?? `Episode ${r.episode}`}'s games`}</Kicker>
       <b className="type-caption block text-[30px] leading-[.95]">{sum}</b>
       <div className="mt-4 flex flex-col">
         {nights.slice(0, 5).map((a, i) => {

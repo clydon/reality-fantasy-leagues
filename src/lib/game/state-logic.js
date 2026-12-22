@@ -1685,6 +1685,31 @@ class MatchupLogic {
       seatsAt: k => MatchupLogic.seatsAt(state, k),
     });
   }
+  // Lane 6 part 42 (S4's live line, "Winning 5 of 9 against Bo"): head to head by categories' week in progress, as it stands. The
+  // walk never counts one (a week is decided once its last game is final); this reads it apart, for the views alone: nothing
+  // scores, records or seeds from it. Its episode's lines so far (score.ts counts a game being played early, for a viewer it shows
+  // everything to), the walk's own round robin over them, a level start every category tied. { number, games: [{ a, b, cats,
+  // aWins, bWins }] } (a bye's cats null), or null: no categories by head to head, no week in progress, or one of the playoffs.
+  static weekSoFar(state){
+    const parts = StatsLogic.categories(state);
+    if(!parts || parts.by === 'roto') return null;
+    const ep = StatsLogic.played(state).filter(e => EpisodeLogic.inProgress(e)).pop();
+    if(!ep) return null;
+    const from = MatchupLogic.playoffsFrom(state, parts);
+    if((from !== null && ep.number >= from) || ep.number < startEpisode(state)) return null;
+    const sides = (state.players || []).map(p => p.id);
+    const totals = StatsLogic.totals(state, [ep], sides, parts.categories);
+    const week = Cats.categoryWeek(totals, MatchupLogic.seatsAt(state, ep.number), ep.number - startEpisode(state), parts.categories, state.statDefs || {}, { odd: parts.odd, quiet: 'tie' });
+    return { number: ep.number, games: week.games.map(g => ({ a: g.a, b: g.b, cats: g.matchup ? g.matchup.cats : null, aWins: g.matchup ? g.matchup.a.wins : null, bWins: g.matchup ? g.matchup.b.wins : null })) };
+  }
+  // Lane 6 part 63: who plays whom in a week to come of the regular season, by categories ({ a, b }, b null against the others' middle
+  // or on a bye), off the same round robin, for the views alone (the last week's stake before it begins).
+  static pairsAt(state, number){
+    const parts = StatsLogic.categories(state);
+    if(!parts || parts.by === 'roto' || number < startEpisode(state)) return [];
+    const totals = StatsLogic.totals(state, [], (state.players || []).map(p => p.id), parts.categories);
+    return Cats.categoryWeek(totals, MatchupLogic.seatsAt(state, number), number - startEpisode(state), parts.categories, state.statDefs || {}, { odd: parts.odd, quiet: 'tie' }).games.map(g => ({ a: g.a, b: g.b }));
+  }
   // The score rows with each one's `matchups` (their record, seed, how far they went), ranked as the game ranks (rankKey), then by
   // their points.
   static apply(state, rows){
@@ -1786,7 +1811,16 @@ class MatchupLogic {
         }
       }
     }
-    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null, schedule };
+    // Lane 6 part 52: head to head on picks each worth a point (the Head-to-head pick'em), whose week's points are its picks right, so
+    // its words say "6 right to 4" and "1–0 · 6 right", never points. A view only: the scoring is the walk's.
+    return { record, next, last, playoffs, side: TeamLogic.on(state) ? playerId : null, schedule, ...(MatchupLogic.byRight(state) ? { right: true } : {}) };
+  }
+  // Lane 6 part 52: whether head to head's points are picks right: a game of questions alone (no bank, no lineup), every question one point.
+  static byRight(state){
+    const g = gameOf(state);
+    if(!Spec.questionsGame(g) || Spec.bankOf(g)) return false;
+    const qs = AnswerLogic.questions(state);
+    return qs.length > 0 && qs.every(q => !!q && q.points === 1);
   }
   // On every write (db.ts withLeagueLock): keeps when each seat joined the schedule (state.matchupSeats: the first time, everyone
   // there from their own start; after that, a seat new to it, or caught up, from the first episode still to play, never one
@@ -1847,6 +1881,19 @@ class RotoLogic {
     const seats = (state.players || []).filter(p => !isGhost(p) && p.active !== false).map(p => p.id);
     const totals = StatsLogic.totals(state, StatsLogic.played(state), seats, c.categories);
     return { totals, rows: Cats.roto(totals, c.categories, state.statDefs || {}) };
+  }
+  // Each seat's roto points as they stood after each episode played (lane 6 part 61: a season's graph; it drew three flat lines, each
+  // week's points being nobody's): [{ episode, totals: { [seat]: roto points } }], the last one the table's own.
+  static byEpisode(state){
+    const c = StatsLogic.categories(state);
+    const seats = (state.players || []).filter(p => !isGhost(p) && p.active !== false).map(p => p.id);
+    const defs = state.statDefs || {};
+    const sofar = new Map(seats.map(id => [id, []]));
+    return StatsLogic.played(state).map(ep => {
+      seats.forEach(id => sofar.set(id, Cats.addedLines([...sofar.get(id), ...StatsLogic.countedLines(state, ep, id)], defs)));
+      const rows = Cats.roto(new Map(seats.map(id => [id, Cats.categoryTotals(sofar.get(id), c.categories, defs)])), c.categories, defs);
+      return { episode: ep.number, totals: Object.fromEntries(rows.map(r => [r.id, r.total])) };
+    });
   }
   // The score rows with their roto points as their total and `roto` ({ points: { [stat]: points }, totals: { [stat]: value } }),
   // ranked by them (a tie keeps the seats' order); a row that's no seat keeps its own.
@@ -3340,12 +3387,19 @@ class IrLogic {
     const whole = !!ActiveRosterLogic.bestOf(state) || StatsLogic.wholeTeam(state);
     return whole || ActiveRosterLogic.lineupFor(state, ep.id, playerId).includes(castawayId) ? `${name} is in a lineup that's locked: move them once its results are in` : null;
   }
+  // Why a seat makes no more IR moves, or null: knocked out, or out of the playoffs (lane 6 part 61: Yahoo's "Lock eliminated teams"
+  // stops these with the claims: WaiverLogic.doneProblem, the same rule). A result: the route asks a seat behind to see it first.
+  static doneProblem(state, playerId){
+    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    return MatchupLogic.isOut(state, playerId) ? 'Out of the playoffs: no more roster moves' : null;
+  }
   // Why a seat can't put someone on IR now, or null.
   static placeProblem(state, playerId, castawayId, now){
     const c = IrLogic.config(state);
     if(!c) return 'This game has no IR';
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return 'No such player';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     if(!x || !ownerListOf(x).includes(playerId)) return 'They’re not on your roster';
     const ir = IrLogic.onNow(state, playerId);
@@ -3363,7 +3417,8 @@ class IrLogic {
   // Why a seat can't bring someone back from IR now (`dropId`: whom it drops to make room, or none), or null.
   static backProblem(state, playerId, castawayId, dropId, now){
     if(!IrLogic.on(state)) return 'This game has no IR';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     const ir = IrLogic.onNow(state, playerId);
     if(!x || !ir.has(castawayId)) return 'They’re not on your IR';
@@ -3387,7 +3442,8 @@ class IrLogic {
   static dropProblem(state, playerId, castawayId, now){
     if(!IrLogic.on(state)) return 'This game has no IR';
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return 'No such player';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = IrLogic.doneProblem(state, playerId);
+    if(done) return done;
     const x = Core.getCastaway(state, castawayId);
     if(!x || !ownerListOf(x).includes(playerId)) return 'They’re not on your roster';
     return IrLogic.onNow(state, playerId).has(castawayId) ? null : IrLogic.lockedProblem(state, playerId, castawayId, now);
@@ -4350,7 +4406,7 @@ class StatsLogic {
   // its groups: one-group.ts) is stamped with them.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'castLast', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceBegun', 'paceHours', 'seasonLast', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){
@@ -11014,6 +11070,46 @@ class GhostLogic {
       GhostLogic.markCaughtUp(state, p.id, t);
       return { playerId: p.id, from, to: t };
     });
+  }
+  // ---- Holding off waits for nothing (the user, 2026-12-20: holding off shows everything, finals too; lane 6 part 59) ----
+  // A sport's game at its own pace, for a seat whose people all show sports scores and are watching none of the week behind live: the
+  // week its games have begun (state.paceBegun, stamped with the floor, never past the game's end) counts as watched as it's played,
+  // as showing its score does (watchedLive), so its table moves live and its final opens by itself. Its moves lock at the real
+  // starts anyway (kicksOff). Who shows and who's on a delay is the server's to say (sport-pace.ts seatsShowing).
+  static shownTarget(state){
+    if(!GhostLogic.ownPace(state) || !GhostLogic.kicksOff(state) || !Number.isInteger(state.paceBegun)) return null;
+    const start = startEpisode(state), end = lastEpisode(state);
+    const n = end === null ? state.paceBegun : Math.min(state.paceBegun, end);
+    return start !== null && n >= start ? n : null;
+  }
+  // The people's seats not there yet, whoever shows: a seat with no mark of its own (before the first results) or one short of it.
+  // Never one still choosing where to start or its team, nor one that starts later.
+  static shownShort(state){
+    const n = GhostLogic.shownTarget(state);
+    if(n === null) return [];
+    return (state.players || []).filter(p => {
+      if(p.disabled || p.automated || isGhost(p) || p.active === false) return false;
+      if(GhostLogic.needsStart(state, p.id) || GhostLogic.needsTeam(state, p.id) || GhostLogic.startFor(state, p.id) > n) return false;
+      const lj = p.lateJoin;
+      return !lj || lj.catchingUp || (Number.isInteger(lj.seenThrough) ? lj.seenThrough : lj.startEpisode - 1) < n;
+    }).map(p => p.id);
+  }
+  // Moves these seats (seatsShowing's) there. The ids moved.
+  static showLive(state, ids){
+    const n = GhostLogic.shownTarget(state);
+    const short = new Set(GhostLogic.shownShort(state));
+    return ids.filter(id => short.has(id) && GhostLogic.watchedLive(state, id, n));
+  }
+  // The game for someone who shows scores but is watching the week's game behind live (their own clock, or as if live): the week waits,
+  // whatever their seat had counted before they fell behind. A copy with the seat at `mark`, the state itself when it has no mark.
+  static heldAt(state, playerId, mark){
+    const p = Core.getPlayer(state, playerId);
+    if(!p || !p.lateJoin) return state;
+    const s = copyJson(state);
+    const me = Core.getPlayer(s, playerId);
+    const seen = Number.isInteger(me.lateJoin.seenThrough) ? Math.min(me.lateJoin.seenThrough, mark) : mark;
+    me.lateJoin = { ...me.lateJoin, seenThrough: seen, catchingUp: SpoilerLogic.latestWithResults(s) > seen };
+    return s;
   }
   // A seat at your own pace in a game with teams that has none yet (the starter and its computer players: paceAll set their
   // start; a joiner picks theirs as they join, begin). Never while a private draft is still to be revealed (a game made before it

@@ -107,6 +107,9 @@ export interface GameStanding {
   /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
    *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
   match?: MatchIn | null;
+  /** A sport's word for one of its episodes, one and many ("week", "weeks"), for its words at a glance ("Beat Sam in Wk 12", "3 weeks
+   *  won"); absent for a show, whose word is "episode". */
+  part?: [string, string];
   /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
    *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
   draft?: { turn: string; yours: boolean; /** Lane 7 part 15: one made in secret (a blind draft's picks, an auction's bids): `yours` is

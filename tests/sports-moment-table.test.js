@@ -92,6 +92,17 @@ test("Squares' pay held for your own clock: kept till the next period's first pl
   assert.equal(shownAt(kept, null, behind(0, 0, 0)), kept);
 });
 
+test("a final you were behind on waits in the bell till you catch up, or the next morning (lane 6 part 65)", () => {
+  const w = { events: ["1", "2"], morning: 900 };
+  const { waitedAt } = jiti("../src/lib/sports/moment-table.ts");
+  const all = (ids) => (e) => ids.includes(e);
+  assert.equal(waitedAt(100, w, all(["1"]), () => null, 500), null, "behind on one of its games");
+  assert.deepEqual(waitedAt(100, w, all([]), (e) => ({ 1: 300, 2: 450 })[e], 500), { at: 450, waiting: false }, "caught up: new from the last one");
+  assert.deepEqual(waitedAt(100, w, all(["1"]), () => null, 1000), { at: 900, waiting: true }, "still behind the next morning: that it's there to see");
+  assert.deepEqual(waitedAt(100, w, all([]), () => 1500, 1600), { at: 900, waiting: false }, "caught up after it: the same line, where it was");
+  assert.deepEqual(waitedAt(100, w, all([]), () => null, 500), { at: 100, waiting: false }, "live again");
+});
+
 test("a week's Pick'em at your moment: the slate's tally over the finals you've seen, this game at your moment (lane 6 part 34)", () => {
   const { weekShare, tableAtMoment } = jiti("../src/lib/sports/moment-table.ts");
   // Three games: g1 final (BUF won), g2 final (DAL won) but held for you, g3 this game, on now.
@@ -165,18 +176,47 @@ test("a Prop sheet's share at your moment counts all three calls, never its winn
   assert.equal(sheetShareAt(s, { ...at, started: false }), null);
 });
 
-test("a season's picks wait at the week before the first game you're behind on; shown, live or past its final, none do", () => {
-  const { waitsBefore } = jiti("../src/lib/sports/moment-table.ts");
-  const MIN = 60_000;
-  const now = Date.parse("2026-12-20T20:00:00Z");
-  const clock = (behind, running = true) => ({ mode: "synced", at: now - behind * MIN, wall: now, running });
-  const row = (o) => ({ episode: 5, clock: null, place: null, taped: false, startsAt: now - 200 * MIN, finalAt: now - 10 * MIN, ...o });
-  assert.equal(waitsBefore([row({ clock: clock(90) })], now), 4, "over live, you're at its 2nd quarter");
-  assert.equal(waitsBefore([row({ clock: clock(90), finalAt: null })], now), 4, "still being played");
-  assert.equal(waitsBefore([row({ clock: clock(5) })], now), null, "your clock is past its final");
-  assert.equal(waitsBefore([row({ clock: { mode: "live" } }), row({})], now), null);
-  assert.equal(waitsBefore([row({ clock: clock(90), startsAt: now + 5 * MIN })], now), null, "not begun: nothing to hold");
-  assert.equal(waitsBefore([row({ taped: true })], now), 4, "watched as if live, no clock kept yet");
-  assert.equal(waitsBefore([row({ clock: clock(90) }), row({ episode: 1, clock: clock(300, false) })], now), 0, "two at once: before the earlier");
-  assert.equal(waitsBefore([], now), null);
+test("a head-to-head pick'em's race is this week's alone, in a season's second week as in its first (lane 6 part 57)", () => {
+  const { weekRaceAt, weekAtMoment, sideAhead } = jiti("../src/lib/sports/moment-table.ts");
+  const { raceAt } = jiti("../src/lib/sports/game-glance.ts");
+  // Week 12: one final (Jordan right), one on the screen with Jordan's side ahead. Last week Alex had 3 right to Jordan's 2.
+  const week = {
+    games: [{ id: "done", winner: "BAL" }, { id: "on", winner: null }, { id: "later", winner: null }],
+    picks: [
+      { playerId: "alex", picks: { done: "CIN", on: "NYJ", later: "NYG" }, times: {} },
+      { playerId: "jordan", picks: { done: "BAL", on: "PHI", later: "DAL" }, times: {} },
+    ],
+  };
+  const at = { started: true, score: { PHI: 7, NYJ: 3 }, over: false };
+  const seen = () => true;
+  const said = (r) => raceAt(r.alex ?? 0, r.jordan ?? 0, "Jordan", Object.values(r).some((n) => n > 0)).line;
+  assert.equal(said(weekRaceAt(week, 1, "on", at, seen)), "Down 2 to Jordan");
+  // The season's totals with this week's share, what the race read before: right only with nothing before this week.
+  const season = (last) => {
+    const t = tableAtMoment(Object.entries(last).map(([playerId, total]) => ({ playerId, total })), null, false, weekAtMoment(week, 1, null, "on", at, seen));
+    return said(Object.fromEntries(t.map((r) => [r.playerId, r.total])));
+  };
+  assert.equal(season({ alex: 0, jordan: 0 }), "Down 2 to Jordan");
+  assert.equal(season({ alex: 3, jordan: 2 }), "Down 1 to Jordan", "last week's in it");
+  // Once the engine has counted the week (its last final in), the race is still the week's games, not this game's pick alone.
+  const done = { ...week, games: [{ id: "done", winner: "BAL" }, { id: "on", winner: "PHI" }, { id: "later", winner: "NYG" }] };
+  assert.equal(said(weekRaceAt(done, 1, "on", { started: true, score: { PHI: 20, NYJ: 10 }, over: true }, seen)), "Down 1 to Jordan");
+  // A final you haven't seen counts for nobody; before anything of it counts, whom you play.
+  assert.equal(said(weekRaceAt(week, 1, "on", at, () => false)), "Down 1 to Jordan");
+  assert.equal(said(weekRaceAt(week, 1, "on", { started: false, score: {}, over: false }, () => false)), "Playing Jordan");
+  assert.equal(sideAhead(at), "PHI");
+  assert.equal(sideAhead({ started: true, score: { PHI: 7, NYJ: 7 } }), null);
+  assert.equal(sideAhead({ started: false, score: { PHI: 0, NYJ: 0 } }), null);
+});
+
+test("a period's own end play ends it, on your own clock and at your moment (the NHL live test: the 1st intermission held the pay)", () => {
+  const { periodEndAt, endsPeriod } = jiti("../src/lib/sports/moment-table.ts");
+  const t0 = Date.parse("2026-12-21T19:08:00Z");
+  const iso = (min) => new Date(t0 + min * 60_000).toISOString();
+  // Hockey: the 1st's "period-end" at 36 minutes, the 2nd's faceoff eighteen minutes later.
+  const plays = [{ at: iso(0), period: 1, kind: "period-start" }, { at: iso(30), period: 1, kind: "shot" }, { at: iso(36), period: 1, kind: "period-end" }, { at: iso(54), period: 2, kind: "faceoff" }];
+  assert.equal(periodEndAt(plays, 1), t0 + 36 * 60_000);
+  assert.equal(periodEndAt(plays.filter((p) => p.kind !== "period-end"), 1), t0 + 54 * 60_000, "no end play: the next period's first");
+  assert.ok(endsPeriod("end-period") && endsPeriod("end-of-half") && endsPeriod("period-end"));
+  assert.ok(!endsPeriod("end-delay") && !endsPeriod("period-start") && !endsPeriod(null));
 });

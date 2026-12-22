@@ -144,8 +144,10 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     // is kept as `leaders-before` (a week), so someone hiding a game that's started since still has the numbers from before it.
     ...(p.leaders
       ? {
-          leaders: (league: string) => {
+          leaders: (league: string, season?: number) => {
             const o = at();
+            // A season that's over doesn't move: a week.
+            if (season) return cached(key("leaders", league, season), async () => (await p.leaders!(league, season)) ?? null, (l) => (l ? 7 * DAY : HOUR), o);
             return cached(key("leaders", league), async () => {
               await keepBefore(key("leaders", league), key("leaders-before", league), o.db);
               return (await p.leaders!(league)) ?? null;

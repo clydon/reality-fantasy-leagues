@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { statLine } from "@/lib/game/sequence/stats.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sportOf } from "@/lib/sports";
+import { backupsOf } from "@/lib/sports/leaders";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
 
@@ -13,7 +14,7 @@ import { sportsProviders } from "./index";
 // A team defense isn't one of the leaders (no line), so it has none. The leaders are read at most once an hour a league.
 
 type Db = { query: typeof pool.query };
-type Person = { games: number; stats: Record<string, number> };
+type Person = { games: number; stats: Record<string, number>; backup: boolean };
 const MEMO_MS = 3_600_000;
 const memo = new Map<string, { at: number; people: Map<string, Person> | null }>();
 
@@ -24,7 +25,8 @@ async function peopleOf(league: string): Promise<Map<string, Person> | null> {
   try {
     const p = sportsProviders()[0];
     const got = p?.leaders ? await p.leaders(league) : null;
-    people = got ? new Map(got.people.map((x) => [String(x.id), { games: x.games, stats: x.stats }])) : null;
+    const backups = got ? backupsOf(sportOf(league)?.oneStarts ?? [], got.people) : new Set<string>();
+    people = got ? new Map(got.people.map((x) => [String(x.id), { games: x.games, stats: x.stats, backup: backups.has(x.id) }])) : null;
   } catch {
     people = null;
   }
@@ -51,7 +53,8 @@ export async function stampCastValues<S extends LeagueState>(state: S, db: Db = 
   for (const c of links) {
     const id = espn.get(c.seasonCastId!);
     const p = id ? people.get(id) : undefined;
-    if (!p || !(p.games > 0)) continue;
+    // A backup goalie or quarterback most likely sits: no number, so a computer player never leads with him (leaders.ts backupsOf).
+    if (!p || !(p.games > 0) || p.backup) continue;
     const total = statLine(score, sport.full(p.stats)).points;
     out[c.id] = Math.round((total / p.games) * 10) / 10;
   }

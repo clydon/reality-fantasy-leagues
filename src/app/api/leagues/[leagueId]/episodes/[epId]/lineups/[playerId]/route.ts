@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { apiRoute, stateResponse } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
+import { sportLineup } from "@/lib/sports/lineup-due";
 import { catchingUpMark } from "@/lib/server/late-join";
 import { lateMark } from "@/lib/server/own-pace-seats";
 import { forPlayerChange } from "@/lib/server/change-log";
@@ -59,7 +60,11 @@ export const PUT = apiRoute(
     const state = await withLeagueLock(leagueId, async (s) => {
       if (blind) castawayIds = castawayIds.filter((id) => (StateLogic.Core.getCastaway(s, id)?.ownerIds ?? []).includes(playerId));
       // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
-      const caught = await catchingUpMark(leagueId, s, playerId);
+      // Not a sport's week past theirs: rule 2 locks it at the real starts for everyone, so it's set on the game as it stands (lane 6
+      // part 57; only their own week was open, so a week starting before they'd shown the last couldn't be set at all).
+      const seat = await catchingUpMark(leagueId, s, playerId);
+      const n = s.episodes.find((e) => e.id === epId)?.number ?? 0;
+      const caught = seat !== null && sportLineup(s) && n > seat + 1 ? null : seat;
       // Someone playing at their own pace (docs/PLAN-own-pace-games.md): the aired episode, until they've watched it.
       const late = caught === null ? await lateMark(leagueId, s, playerId, epId) : null;
       const mark = caught ?? late;

@@ -5,6 +5,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sportOf } from "@/lib/sports";
 import { weekAt } from "@/lib/sports/league-now";
+import { ruledOut } from "@/lib/sports/ruled-out";
 import { matchSleeper, slimSleeper, type CastFor, type SleeperRow } from "@/lib/sports/projections";
 import { pool } from "../db";
 import { cached } from "./cache";
@@ -92,6 +93,17 @@ export async function gameWeekRows(league: string, at: Date | null, providers: S
 /** The East's day of a time ("2026-12-14"). */
 const eastDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
+/** Whether a player's projection for a week doesn't stand: his roster rules him out (O, IR, PUP, a suspension, the IL: ruled-out.js) and
+ *  he hasn't played in it (one hurt in the game keeps what he was projected). So a ruled-out starter shows no projection and counts for
+ *  none of a matchup's, as Sleeper and Yahoo have it (the main session, lane 6 part 58: "Out" beside 9.4 points in the side's 88.5).
+ *  Reads the state as stamped: its week's lines, its people's injuries. */
+export function sitsOut(state: LeagueState, episode: number, castawayId: string): boolean {
+  const code = (state as { castInjuries?: Record<string, { code: string }> }).castInjuries?.[castawayId]?.code;
+  if (!ruledOut(code)) return false;
+  const ep = state.episodes.find((e) => e.number === episode) as { statLines?: Record<string, unknown> } | undefined;
+  return !ep?.statLines?.[castawayId];
+}
+
 export async function stampProjections<S extends LeagueState>(state: S, db: Db = pool): Promise<S> {
   try {
     if (!StateLogic.StatsLogic.on(state)) return state;
@@ -130,7 +142,7 @@ export async function stampProjections<S extends LeagueState>(state: S, db: Db =
     const out: Record<string, { episode: number; stats: Record<string, number> }> = {};
     for (const c of links) {
       const line = lines.get(c.seasonCastId!);
-      if (line) out[c.id] = { episode: n, stats: sport.full(line) as Record<string, number> };
+      if (line && !sitsOut(state, n, c.id)) out[c.id] = { episode: n, stats: sport.full(line) as Record<string, number> };
     }
     if (Object.keys(out).length) (state as S & { castProjections?: typeof out }).castProjections = out;
   } catch (e) {

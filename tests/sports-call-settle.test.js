@@ -5,7 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { totalState, partState, settledEarly, passedAt } = jiti("../src/lib/sports/call-settle.ts");
+const { totalState, partState, settledEarly, passedAt, endsOf, callAt } = jiti("../src/lib/sports/call-settle.ts");
+const { partOfAsk } = jiti("../src/lib/sports/game-asks.ts");
 const { callTruePush } = jiti("../src/lib/sports/game-push.ts");
 
 const sides = ["phi", "nyj"];
@@ -64,5 +65,38 @@ test("passedAt: the first play whose total is over the line", () => {
 test("the push: your call came true, the game and how it stands", () => {
   assert.deepEqual(callTruePush({ game: "Eagles at Jets", call: { line: 41.5, total: 45 } }), { title: "Your call came true: Over 41.5", body: "Eagles at Jets · 45 points so far" });
   assert.deepEqual(callTruePush({ game: "Yankees at Red Sox", call: { line: 8.5, total: 9, word: "runs" } }).body, "Yankees at Red Sox · 9 runs so far");
+  assert.equal(callTruePush({ game: "Eagles at Jets", which: "Over/under", call: { line: 41.5, total: 45 } }).body, "Over/under · Eagles at Jets · 45 points so far");
   assert.deepEqual(callTruePush({ game: "Eagles at Jets", call: { side: "Eagles", the: "the 1st half", score: [14, 10] } }), { title: "Your call came true: Eagles won the 1st half", body: "Eagles at Jets · 14 to 10" });
+});
+
+test("a scoreboard's points by period as each period's end, only for the periods over (lane 6 part 60)", () => {
+  assert.deepEqual(endsOf({ phi: [7, 0, 7], nyj: [3, 7, 7] }, 2), [{ phi: 7, nyj: 3 }, { phi: 7, nyj: 10 }]);
+  assert.deepEqual(endsOf({ phi: [7], nyj: [3] }, 0), [], "the 1st quarter still on");
+  assert.deepEqual(endsOf({ phi: [], nyj: [] }, 2), [], "no line score read: nothing said to be over");
+  assert.deepEqual(endsOf({}, 2), []);
+});
+
+test("your call while its game is on: right or wrong once settled, off for a tied part, the final left to the engine", () => {
+  const h1 = { periods: [1, 2], toEnd: false };
+  const h2 = { periods: [3, 4], toEnd: true };
+  const third = at({ phi: 14, nyj: 17 }, [{ phi: 7, nyj: 3 }, { phi: 7, nyj: 10 }]);
+  assert.deepEqual(callAt({ part: h1, mine: "phi" }, third), { state: "wrong", score: { phi: 7, nyj: 10 }, begun: true });
+  assert.equal(callAt({ part: h1, mine: "nyj" }, third).state, "right");
+  assert.equal(callAt({ part: h1, mine: "nyj" }, at({ phi: 7, nyj: 10 }, [{ phi: 7, nyj: 3 }])).state, null, "in the 2nd quarter");
+  assert.equal(callAt({ part: h1, mine: "phi" }, at({ phi: 10, nyj: 10 }, [{ phi: 3, nyj: 3 }, { phi: 10, nyj: 10 }])).state, "off");
+  assert.deepEqual(callAt({ part: h2, mine: "phi" }, third), { state: null, score: { phi: 7, nyj: 7 }, begun: true });
+  assert.equal(callAt({ part: h2, mine: "phi" }, at({ phi: 7, nyj: 3 }, [{ phi: 7, nyj: 3 }])).begun, false, "the 2nd half not begun");
+  assert.equal(callAt({ line: 41.5, mine: "over" }, at({ phi: 24, nyj: 21 })).state, "right");
+  assert.equal(callAt({ line: 41.5, mine: "under" }, at({ phi: 24, nyj: 21 })).state, "wrong", "an Under is wrong the moment the total passes");
+  assert.equal(callAt({ line: 41.5, mine: "under" }, at({ phi: 21, nyj: 17 })).state, null);
+  assert.equal(callAt({ line: 41.5, mine: "over" }, at({ phi: 24, nyj: 21 }, [], true)).state, null);
+});
+
+test("a part by its question's id: its periods and words in each sport", () => {
+  assert.deepEqual(partOfAsk("football/nfl", "part.h1"), { periods: [1, 2], toEnd: false, the: "the 1st half" });
+  assert.equal(partOfAsk("football/nfl", "part.h2").toEnd, true);
+  assert.deepEqual(partOfAsk("baseball/mlb", "part.f5").periods, [1, 5]);
+  assert.deepEqual(partOfAsk("hockey/nhl", "part.p1").periods, [1, 1]);
+  assert.equal(partOfAsk("football/nfl", "total"), null);
+  assert.equal(partOfAsk("football/nfl", undefined), null);
 });

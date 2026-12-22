@@ -306,14 +306,15 @@
       "by": { "football": { "name": "First touchdown scorer", "plain": "Who scores the first touchdown?" }, "soccer": { "name": "First goalscorer", "plain": "Who scores the first goal?" }, "hockey": { "name": "First goal", "plain": "Who scores the first goal?" } }
     },
     {
-      "id": "sp-squares", "sports": ["football", "basketball"], "cat": "bets", "on": ["game"],
+      "id": "sp-squares", "sports": ["football", "basketball", "hockey"], "cat": "bets", "on": ["game"],
       "name": "Squares", "aka": ["super bowl squares", "boxes", "football pool grid"], "plain": "A grid of the scores' last digits",
       "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. When a quarter ends, the square matching the two scores' last digits wins.",
       "effort": "Take squares once", "len": "1 game",
       "spec": { "standard": "squares" },
       "by": {
         "football": { "name": "Football squares", "plain": "The Super Bowl party grid" },
-        "basketball/mens-college-basketball": { "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. At halftime and at the final, the square matching the two scores' last digits wins." }
+        "basketball/mens-college-basketball": { "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. At halftime and at the final, the square matching the two scores' last digits wins." },
+        "hockey": { "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. When the 1st and 2nd periods end, and at the final, the square matching the two scores' last digits wins." }
       }
     },
     {

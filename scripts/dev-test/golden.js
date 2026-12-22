@@ -24,6 +24,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { nothing } = require("./proved");
 const { Pool } = require("pg");
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -145,6 +146,8 @@ if (MAIN) (async () => {
         [meta.seasonId || "", Number(number), tvmaze === null ? null : String(tvmaze)]
       );
       if (!rows[0]) {
+        // Asked for by name and not here: that season wasn't checked, so it isn't a pass.
+        if (opt("seasons", "")) failures++;
         console.log(`SKIP  ${key}: not loaded here (LLM_BROWSER_API_URL=http://127.0.0.1:8765 node scripts/dev-test/tapes.js load ${key})`);
         continue;
       }
@@ -215,7 +218,9 @@ if (MAIN) (async () => {
       for (const d of diffs.slice(0, 30)) console.log(`      ${d}`);
       spawnSync("node", ["scripts/dev-test/playtest.js", "down"], { cwd: afterTree, env, encoding: "utf8" });
     }
-    console.log(`\n${seasons.length} seasons, ${games} games, ${reads} reads: ${failures ? `${failures} FAILED` : "every one the same"}`);
+    const none = nothing(reads, "reads", "no season on tape is loaded in this database");
+    if (none && !failures) failures++;
+    console.log(`\n${seasons.length} seasons, ${games} games, ${reads} reads${wanted.length > seasons.length ? ` (${wanted.length - seasons.length} not loaded here)` : ""}: ${none ? `FAILED: ${none}` : failures ? `${failures} FAILED` : "every one the same"}`);
   } catch (e) {
     failures++;
     console.log(`FAIL  ${e.stack || e}`);

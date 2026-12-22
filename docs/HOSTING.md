@@ -60,7 +60,7 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
   after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
 - **Pages kept on the phone** (PLAN-speed step 2, not released yet): a show's pages are kept in the browser (IndexedDB `gys-kept`, about 0.4 MB
-  a show, six shows), nothing on the server but migration 0493's `user_hidden_again`: a row each time something is hidden from a person
+  a show, six shows), nothing on the server but migration 0493's `user_hidden_again` (and 0496's, a sports game watched behind live): a row each time something is hidden from a person
   again, a few a season. No new read: its count rides on the signed-in layout's and the home read's.
 - **What a page asks of the server and Neon** (PLAN-speed steps 3 to 6, branch `speed`, not released yet): a show's page is one call of about
   a third of the work and half the queries it was (Tonight 251 to 123, for someone with ten games), and Home is read once a page, not twice. The
@@ -588,6 +588,8 @@ the same unofficial host):
   `leaders-before` (so someone hiding a game that began since still gets the numbers from before it): two rows a league, ~1 MB the
   NFL. The phone's answer is ~52 KB brotli; the edge keeps it ten minutes, React Query ten minutes. So ESPN is asked at most eight
   times a day a league, and only while someone looks. Nothing polled.
+  **Hockey too since 2026-12-21** (lane 6 part 59: `HOCKEY_LEADERS`): one ask, ~6 MB raw, 916 players, read at most every 3 hours and only
+  when someone opens a hockey draft, a picker or its Players tab.
 - **A player's games** (`GET /api/sports/league/player?league=&athlete=`): one game log (~70-100 KB raw, a few KB read), **cached in
   `sports_cache`** 3 hours, one row a player opened; asked when their page opens. Our own kept finals (`sports_events.lines`) replace
   the log's line for a game we keep.

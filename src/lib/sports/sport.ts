@@ -110,6 +110,9 @@ export interface SheetShape {
   /** Where who starts comes from: the game's own list, each team's depth chart before it ("list"), or the game's box score ("box":
    *  TeamSport.listed). Left out where nobody says (hockey's). */
   starts?: "list" | "box";
+  /** For a sport of one unit, its depth chart's places that say who's expected to start, in order (basketball's PG to C); none of the
+   *  rest is read (baseball's pitchers: the chart's first is the rotation's best, not today's). */
+  charts?: string[];
   /** Its starters' own word ("Batting order"), else "Starters". */
   startWord?: string;
   /** Position groups listed on their own (hockey's three; baseball's pitchers), `opener` what the one who starts there is called. */
@@ -222,6 +225,9 @@ export interface BoxTeam {
 export interface BoxPerson {
   id: string;
   name: string;
+  /** Their last name as ESPN gives it ("Gyllenborg"; lane 6 part 53), for their surname (matchup-game.ts surname); absent when
+   *  it gives none. */
+  last?: string;
   /** ESPN's team id. */
   team: string;
   /** The sport's position key, when it's one the sport knows ("SS"); else ESPN's own abbreviation. */
@@ -305,7 +311,7 @@ export interface EspnTable {
   keys?: string[];
   totals?: (string | number)[];
   athletes?: {
-    athlete?: { id?: string | number; displayName?: string; jersey?: string; headshot?: { href?: string }; position?: { abbreviation?: string } };
+    athlete?: { id?: string | number; displayName?: string; lastName?: string; jersey?: string; headshot?: { href?: string }; position?: { abbreviation?: string } };
     position?: { abbreviation?: string; name?: string };
     starter?: boolean;
     didNotPlay?: boolean;
@@ -501,6 +507,8 @@ export abstract class Sport {
   /** Its leaders (leaders.ts: the Players tab's chips and the provider's league-wide numbers in the sport's keys); null for a
    *  sport whose places come from its results (a field's, a card's), or one not mapped yet. */
   readonly leaders: SportLeaders | null = null;
+  /** The positions one man of a team plays a whole game at, his backup sitting (a goalie, a quarterback: leaders.ts backupsOf). */
+  readonly oneStarts: string[] = [];
 
   private byKey: Map<string, StatDef> | null = null;
 
@@ -660,6 +668,21 @@ export abstract class TeamSport extends Sport {
    *  none before it has any. */
   listed(summary: EspnSummary, team: string): ListedPlayer[] {
     return boxTables(summary, team).flatMap((t) => (t.athletes ?? []).flatMap((row) => listedRow(row) ?? []));
+  }
+
+  /**
+   * Who says who got into a game (lane 6 part 63): "box", its box score has everyone who did (basketball's, with those who sat marked;
+   * hockey's; baseball's); "list", only the provider's own list of the game (football: a lineman, or a receiver nobody threw to, is in
+   * no table); null, nobody.
+   */
+  readonly whoPlayed: "box" | "list" | null = null;
+
+  /** Everyone a final's box score says got into it, or null where it can't say (`whoPlayed`). */
+  playedIn(summary: EspnSummary): string[] | null {
+    if (this.whoPlayed !== "box") return null;
+    const rows = (summary.boxscore?.players ?? []).flatMap((s) => s.statistics ?? []).flatMap((t) => t.athletes ?? []);
+    const got = [...new Set(rows.flatMap((r) => (r.didNotPlay === true || !idOf(r.athlete?.id) ? [] : [idOf(r.athlete!.id)])))];
+    return got.length ? got : null;
   }
 
   /** ESPN's own box score, in the sport's keys; null when the summary has none. */
@@ -862,8 +885,9 @@ export function listedRow(row: NonNullable<EspnTable["athletes"]>[number]): List
   const id = idOf(row.athlete?.id);
   const name = str(row.athlete?.displayName);
   if (!id || !name) return null;
+  const last = str(row.athlete?.lastName);
   const position = str(row.athlete?.position?.abbreviation) ?? str(row.position?.abbreviation);
-  return { id, name, position: position?.toUpperCase() ?? null, jersey: str(row.athlete?.jersey), photo: str(row.athlete?.headshot?.href), started: row.starter === true, sat: row.didNotPlay === true };
+  return { id, name, ...(last ? { last } : {}), position: position?.toUpperCase() ?? null, jersey: str(row.athlete?.jersey), photo: str(row.athlete?.headshot?.href), started: row.starter === true, sat: row.didNotPlay === true };
 }
 
 /** The box score's two sides from its header: each team's id, name, home or away, score and winner. */

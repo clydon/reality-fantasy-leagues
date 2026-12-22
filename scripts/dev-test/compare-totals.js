@@ -82,6 +82,8 @@ function moves(a, b) {
   return { seats, order, am, bm };
 }
 
+const { nothing } = require("./proved");
+
 module.exports = { engineAt, totalsOf, moves };
 
 if (require.main === module) (async () => {
@@ -119,8 +121,9 @@ if (require.main === module) (async () => {
       }
     }
     console.log(`[totals] ${list.length} leagues scored by ${ref}'s engine and this tree's${errors ? `, ${errors} could not be scored` : ""}`);
-    console.log(moved ? `\n${moved} league${moved === 1 ? "" : "s"} would change` : "\nno league's totals move");
-    if (errors) moved = moved || 1;
+    const none = nothing(list.length - errors, "leagues", list.length ? "none could be scored" : "none to read");
+    console.log(none ? `\nFAILED: ${none}` : moved ? `\n${moved} league${moved === 1 ? "" : "s"} would change` : "\nno league's totals move");
+    if (errors || none) moved = moved || 1;
   } finally {
     was.done();
   }

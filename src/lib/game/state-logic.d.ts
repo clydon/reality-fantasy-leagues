@@ -548,6 +548,12 @@ declare const StateLogic: {
     paceBehind(state: LeagueState): LeagueState["players"];
     paceDue(state: LeagueState): boolean;
     keepPace(state: LeagueState): { playerId: string; from: number; to: number }[];
+    /** Holding off waits for nothing (lane 6 part 59): the week a sport's own-pace game is on (state.paceBegun, within its span), the
+     *  people's seats short of it, moving those whose people show scores there, and the copy of someone watching it behind live. */
+    shownTarget(state: LeagueState): number | null;
+    shownShort(state: LeagueState): string[];
+    showLive(state: LeagueState, ids: string[]): string[];
+    heldAt(state: LeagueState, playerId: string, mark: number): LeagueState;
     /** Sets a game at its own pace before its first episode airs: made and drafted as a live one (settings.startedTogether). */
     paceTogether(state: LeagueState): void;
     /** Shared teams at your own pace where each seat picks its own (a game made on an aired episode): no draft room. */
@@ -704,6 +710,8 @@ declare const StateLogic: {
   RotoLogic: {
     on(state: LeagueState): boolean;
     table(state: LeagueState): { totals: Map<string, import("./sequence/categories").CategoryTotals>; rows: import("./sequence/categories").RotoRow[] };
+    /** Each seat's roto points as they stood after each episode played, in order. */
+    byEpisode(state: LeagueState): { episode: number; totals: Record<string, number> }[];
     apply<R extends { playerId: string; total: number }>(state: LeagueState, rows: R[]): R[];
   };
   ActiveRosterLogic: {
@@ -1119,6 +1127,8 @@ declare const StateLogic: {
     onAt(state: LeagueState, playerId: string, t: number): Set<string>;
     eligible(state: LeagueState, castawayId: string): boolean;
     healthy(state: LeagueState, playerId: string): string[];
+    /** Why a seat makes no more IR moves (knocked out, out of the playoffs), read as the league stands; null while it can. */
+    doneProblem(state: LeagueState, playerId: string): string | null;
     addProblem(state: LeagueState, playerId: string): string | null;
     openSpots(state: LeagueState, playerId: string): number;
     placeProblem(state: LeagueState, playerId: string, castawayId: string, now?: number): string | null;
@@ -1278,6 +1288,7 @@ declare const StateLogic: {
     run(state: LeagueState): MatchupWalk | null;
     apply(state: LeagueState, rows: ScoreRow[]): ScoreRow[];
     view(state: LeagueState, playerId: string): MatchupView | null;
+    byRight(state: LeagueState): boolean;
     settle(state: LeagueState): boolean;
     settleSeats(state: LeagueState): boolean;
     settlePlayoffs(state: LeagueState): boolean;
@@ -1714,6 +1725,8 @@ export interface MatchupView {
   /** Lane 2: the seat's regular season week by week (its opponent, a bye or the median; once played, both sides' points and the
    *  result), as far as this copy has it. */
   schedule: { episode: number; opponent: string | null; stand: "median" | "bye" | null; played: boolean; points: number | null; against: number | null; result: "win" | "loss" | "tie" | null }[];
+  /** Lane 6 part 52: its points are picks right (a game of questions alone, a point each: the Head-to-head pick'em), said "6 right to 4". */
+  right?: boolean;
 }
 
 /** A11 part 5: a team of players as it stands (TeamLogic.standings): its points (summed or the mean, episode by episode, of its

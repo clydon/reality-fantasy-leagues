@@ -40,7 +40,7 @@ import { scoringWeeks, splitWords } from "@/lib/game/player-scoring";
 import { othersWords, predictionsOf, teamSeasonOf } from "@/lib/game/team-season";
 import { poolSeasonOf, pointsSeasonOf, type PickSeason } from "@/lib/game/pick-season";
 import { RaceChart, raceTone } from "../sports/race-chart";
-import { seasonRaceOf } from "@/lib/sports/race";
+import { raceWords, seasonRaceOf } from "@/lib/sports/race";
 import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
@@ -3183,6 +3183,7 @@ function Ladder({ show, wg, gl, drill, chartOnly = false }: LeagueProps & { gl: 
           episodes: Array.from({ length: Math.max(0, (decided ? Math.min(wg.through, wg.matchups!.playoffs!.from - 1) : wg.through) - firstEp + 1) }, (_, i) => firstEp + i),
           rows: wg.plays.rows as Parameters<typeof seasonRaceOf>[0]["rows"],
           table: wg.table.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.name })),
+          cats: wg.categories ?? null,
           you: gl.you?.playerId ?? null,
         })
       : null;
@@ -3453,8 +3454,8 @@ function Ladder({ show, wg, gl, drill, chartOnly = false }: LeagueProps & { gl: 
         <div className="px-3.5 pb-2" data-standings-race>
           <RaceChart
             race={race.race}
-            caption={race.h2h ? "Wins after each episode · a tie counts half" : banked ? "Bank after each episode" : gl.design.value === "calls" ? "Right calls after each episode" : gl.design.value === "lines" ? "Lines after each episode" : chartOnly ? `Team ${wg.teams?.score === "mean" ? "average" : "total"} after each episode` : "Points after each episode"}
-            unit={race.h2h ? "Wins" : banked ? "Bank" : gl.design.value === "calls" ? "Right calls" : gl.design.value === "lines" ? "Lines" : "Points"}
+            caption={race.measure === "wins" ? "Wins after each episode · a tie counts half" : race.measure === "categories" || race.measure === "roto" || race.measure === "weeks" ? `${raceWords(race.measure, "episode", false).unit} after each episode` : banked ? "Bank after each episode" : gl.design.value === "calls" ? "Right calls after each episode" : gl.design.value === "lines" ? "Lines after each episode" : chartOnly ? `Team ${wg.teams?.score === "mean" ? "average" : "total"} after each episode` : "Points after each episode"}
+            unit={race.measure !== "points" ? raceWords(race.measure, "episode", false).unit : banked ? "Bank" : gl.design.value === "calls" ? "Right calls" : gl.design.value === "lines" ? "Lines" : "Points"}
             top={fin?.at ?? race.top}
             finish={fin ? "to win" : null}
             floor={raceFloor}

@@ -360,8 +360,10 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   // Lane 6 (BACKLOG 590 (a)): a game of picks told at its last final, once graded (game-pushes.ts: loaded here, as it reads whole
   // games, so a check that loads this module for its matchups never loads the game engine's reads).
   try {
-    const { pushCallsSettled, pushSportsFinals, pushSquaresPays } = await import("./game-pushes");
+    const { pushCallsSettled, pushSportsFinals, pushSquaresPays, pushWaited } = await import("./game-pushes");
     await pushSportsFinals({ now, providers });
+    // Finals kept from someone behind on them, the next morning (lane 6 part 65).
+    await pushWaited({ now });
     // And Squares' pays while a game is on, to a winner who sees the score (lane 6 part 15).
     await pushSquaresPays({ now, providers });
     // And a call on one game that came true before its final, to who made it and sees the score (lane 6 part 40).
@@ -375,6 +377,13 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
     await pushSportsPicks({ now, providers });
   } catch (e) {
     errors.push(`pick pushes: ${(e as Error).message.slice(0, 160)}`);
+  }
+  // And a lineup that needs you before its next lock (lineup-pushes.ts, lane 6 part 56: an empty slot, a bye, a starter ruled out).
+  try {
+    const { pushSportsLineups } = await import("./lineup-pushes");
+    await pushSportsLineups({ now });
+  } catch (e) {
+    errors.push(`lineup pushes: ${(e as Error).message.slice(0, 160)}`);
   }
   return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors };
 }

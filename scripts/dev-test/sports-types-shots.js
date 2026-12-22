@@ -3,6 +3,7 @@
 // redesign-map-world.js's football week (its world.json: alex's week Pick'em, the couch's Call its last week, final tonight, live and
 // to come, and with --season a Season league), real teams, players and logos through real-pictures.js:
 //   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
+//   home-due    Home's hero plate tapped while a sport's lineup is due: the sheet it opens
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)            players    the league's Players tab (its rows)
 //   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
@@ -17,14 +18,21 @@
 //               (--clock=live: jumped to live instead of watched from kickoff; with a clock kept from an earlier visit, through the
 //               clock's Skip to live, which shows the score on the account: shoot it last, as show-<key>; --at=<period>:<clock>:
 //               your own clock set there, behind live, through Where are you?, a read only: lane 6 part 32)
-//   show-<key>  a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
+//   show-<key>  (--slides=N: and its reveal's next N slides) a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
-//   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
+//   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em);
+//               page-<key>@<event> opened from one of its games (page-h2h@EJ, or an event's own id: `?on=`, lane 6 part 63)
+//   draft-<key> a world game's draft room (its season's: lane 6 part 59)
 //   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
+//   watch-<event>  a matchup's watch along as it opens, no chip tapped (watch-BK: a final's; --clock=keep leaves its clock alone)
+//   recap-<event>  a finished game's watch along with its recap opened from the end's strip (--scroll=300: scrolled that far)
+//   fold-<event>  a matchup's More ways to play, opened (fold-CG); --tap=line.PYDS:over answers a question there first (an answer
+//               is the account's: use it on a throwaway world alone; lane 6 part 61)
+//   page-ask.<event>.<id>  the page of a question's own game (page-ask.EJ.part.h1; lane 6 part 60)
 // Each frame: <out>/<label>/<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json (each
 // frame's words in the first view).
 //
@@ -103,7 +111,7 @@ const firstView = (p) =>
     return out.join(" · ");
   });
 
-const game = (k) => WORLD.games[k];
+const game = (key) => ((k) => WORLD.games[k] ?? WORLD.asks?.[k])(key.split("@")[0]);
 /** The season's card (its heading, the race graph, the grid) scrolled to the top of the phone's view. */
 const toRace = (p) =>
   p.evaluate(() => {
@@ -113,7 +121,9 @@ const toRace = (p) =>
     window.scrollBy({ top: -76, behavior: "instant" });
     return true;
   });
-const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
+/** An event by its key in the world ("EJ"), or its own id. */
+const EVENT = (k) => (WORLD.events ?? {})[k] ?? k;
+const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}${k.includes("@") ? `?on=${EVENT(k.split("@")[1])}` : ""}` : null);
 const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
 
 // lineup-<key> (lane 6 part 27): any world game's lineup sheet (its number head says what its numbers are), as `lineup` the Season's.
@@ -126,6 +136,8 @@ async function lineupOf(p, key) {
 
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
+  // Home's hero plate tapped while a sport's lineup is due (lane 6 part 57): where one tap lands.
+  "home-due": { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("a").filter({ hasText: /(Set|Fix) your .* lineup/ }).first())) ? settle(p, 5000) : "none") },
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.
@@ -167,7 +179,8 @@ const STEPS = {
     sheet: true,
     go: async (p) => {
       await goto(p, page("season"));
-      if (!(await tap(p.locator("[data-week-change]:visible, [data-matchup-change]:visible").first()))) return "none";
+      // A due lineup's strip is its way in (lane 6 part 58).
+      if (!(await tap(p.locator('[data-week-change]:visible, [data-matchup-change]:visible, [data-game-strip][data-game-due="yes"] button:visible, button[data-game-strip][data-game-due="yes"]:visible').first()))) return "none";
       await p.locator("[role=dialog] [data-starter]").first().waitFor({ timeout: 8000 }).catch(() => {});
       return settle(p, 1200);
     },
@@ -205,9 +218,10 @@ const STEPS = {
 async function watch(p, event) {
   await goto(p, `/league/${LEAGUE}/game/${event}`);
   // The matchup's own read can land after the page's (a cold server): its Watch waited for, not tapped at once.
-  await p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first().waitFor({ timeout: 20000 }).catch(() => {});
-  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final).
-  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final]").first()))) return "none";
+  await p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final], [data-matchup-quiet=watch-pre]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  // A final shown (or never held) opens its plays from the quiet Every play row (lane 6 part 30: Call it after the final); a game not
+  // begun from its Watch along row (lane 6 part 41: the court before tip-off).
+  if (!(await tap(p.locator("[data-matchup-watch], [data-matchup-quiet=watch-final], [data-matchup-quiet=watch-pre]").first()))) return "none";
   await settle(p, 3000);
   // Held at your own pace, it asks where you are first: start from the kickoff (a read only: no score is shown to anyone else), or
   // with --clock=live jump to live (Show it: the score shown on this phone only for the visit).
@@ -237,6 +251,15 @@ async function watch(p, event) {
   await settle(p, 2500);
   // --at=<period>:<clock> (lane 6 part 32): your own clock set there through "Where are you?" (a read only: nothing is shown on the
   // account), so a holder on a delay is shot before and after a pay (--at=1:1:00, --at=3:14:00).
+  // Baseball (lane 6 part 45): --at=<top|bottom>-<inning>, the half-inning on your screen picked, your clock held at its first pitch.
+  const half = /^(top|bottom)-(\d+)$/.exec(arg("at", ""));
+  if (half && (await tap(p.locator("[data-sport-sync]").first()))) {
+    await settle(p, 800);
+    await tap(p.locator(`[data-sport-half="${half[1]}-${half[2]}"]`).first());
+    await settle(p, 1500);
+    if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
+    await settle(p, 2500);
+  }
   const at = /^(\d+):(\d{1,2}:\d{2})$/.exec(arg("at", ""));
   if (at && (await tap(p.locator("[data-sport-sync]").first()))) {
     await settle(p, 800);
@@ -247,6 +270,25 @@ async function watch(p, event) {
     // The sheet shut if it's still up (its own Done, else Escape), so the chips under it take the tap.
     if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
     await settle(p, 2500);
+  }
+}
+/** recap-<event> (lane 6 part 62): a finished game's watch along at its end, its recap opened from the end's strip; --scroll=N px down. */
+async function recapOf(p, event) {
+  if ((await watch(p, event)) === "none") return "none";
+  // On your own clock still (a viewer starting it from kickoff): the clock's Skip to the result.
+  if (!(await p.locator("[data-end-recap]").count())) await skipOn(p);
+  await p.locator("[data-end-recap]").first().waitFor({ timeout: 15000 }).catch(() => {});
+  if (!(await tap(p.locator("[data-end-recap]").first()))) return "none";
+  await p.locator("[data-recap]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await settle(p, 2500);
+  const by = Number(arg("scroll", 0));
+  if (by) {
+    await p.locator("[data-recap]").first().evaluate((el, y) => {
+      let at = el;
+      while (at && !(at.scrollHeight > at.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement;
+      (at ?? document.scrollingElement).scrollBy({ top: y, behavior: "instant" });
+    }, by);
+    await settle(p, 800);
   }
 }
 /** scrub-<period>-<mmss> (the NBA live test's own-pace viewer): in the watch along, the clock's "Where are you?" sheet set to that
@@ -272,6 +314,16 @@ async function goLive(p) {
   await settle(p, 4000);
 }
 
+/** skip-<key> (lane 6 part 59): door-<key> on your own clock (--at), then Skip to live in the same visit, nothing reloaded. */
+async function skipOn(p) {
+  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
+  await settle(p, 800);
+  if (!(await tap(p.locator("[data-sport-live]").first()))) return "none";
+  await settle(p, 600);
+  await tap(p.locator("[data-sport-live-go]").first());
+  await settle(p, 5000);
+}
+
 /** live-<key> (lane 6 part 21): a world game's matchup watched, its chip chosen (its row under the chips); door-<key>: its row's door
  *  opened too (the game's card in the top). The game's event is world.json's (redesign-map-world.js keeps it for a game on one match). */
 async function liveOf(p, k, door) {
@@ -291,6 +343,18 @@ async function liveOf(p, k, door) {
     if (!(await tap(p.locator(`[data-wa-door="${id}"]`).first()))) return "none";
     await settle(p, 2500);
   }
+}
+
+/** fold-<event> (lane 6 part 61): the matchup's More ways to play opened, a question of it answered first with --tap=<id>:<answer>. */
+async function foldOf(p, e) {
+  await goto(p, matchup(e));
+  await p.locator("[data-more-ways]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  if (!(await tap(p.locator("[data-more-ways]").first()))) return "none";
+  await settle(p, 1500);
+  const [id, answer] = arg("tap", "").split(":");
+  if (id && (await tap(p.locator(`[data-ask-row="${id}"] [data-ask-answer="${answer}"]`).first()))) await settle(p, 6000);
+  await p.locator("[data-more-ways]").first().evaluate((el) => (el.scrollIntoView({ block: "start", behavior: "instant" }), window.scrollBy({ top: -70, behavior: "instant" })));
+  return settle(p, 800);
 }
 
 /** A sheet's whole frame (lane 6 part 7: the page's full-page shot showed the page behind it): the open sheet's own scroller let out
@@ -335,8 +399,16 @@ async function sheetWhole(p, file) {
           STEPS[v] ??
           (v.startsWith("page-") && game(v.slice(5))
             ? { whole: true, go: (q) => goto(q, page(v.slice(5))) }
+            : v.startsWith("draft-") && game(v.slice(6))
+            ? { whole: true, go: (q) => goto(q, `/show/${game(v.slice(6)).seasonId}/draft?game=${game(v.slice(6)).leagueId}`) }
             : v.startsWith("show-") && game(v.slice(5))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), (await tap(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask]").first())) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), settle(q, 3000)) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), Number(arg("slides", 0)) && (await q.getByText(/^Skip$/).first().waitFor({ timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
+              : v.startsWith("watch-") && WORLD.events[v.slice(6)]
+              ? { go: (q) => watch(q, WORLD.events[v.slice(6)]) }
+              : v.startsWith("recap-") && WORLD.events[v.slice(6)]
+              ? { go: (q) => recapOf(q, WORLD.events[v.slice(6)]) }
+              : v.startsWith("fold-") && WORLD.events[v.slice(5)]
+              ? { whole: true, go: (q) => foldOf(q, v.slice(5)) }
               : v.startsWith("bar-") && game(v.slice(4))
               ? { go: async (q) => (await goto(q, page(v.slice(4))), await q.mouse.wheel(0, 700), settle(q, 1200)) }
               : v.startsWith("lineup-") && game(v.slice(7))
@@ -349,6 +421,8 @@ async function sheetWhole(p, file) {
               ? { go: (q) => scrub(q, v.split("-")[1], v.split("-")[2]) }
               : v === "golive"
               ? { go: (q) => goLive(q) }
+              : v.startsWith("skip-") && game(v.slice(5).split("@")[0])
+              ? { go: async (q) => ((await liveOf(q, v.slice(5), true)) === "none" ? "none" : skipOn(q)) }
               : /^(live|door)-/.test(v) && game(v.replace(/^(live|door)-/, "").split("@")[0])
               ? { go: (q) => liveOf(q, v.replace(/^(live|door)-/, ""), v.startsWith("door-")) }
               : undefined);
@@ -365,6 +439,31 @@ async function sheetWhole(p, file) {
         else if (step.whole) await p.screenshot({ path: path.join(dir, `${v}-whole.png`), fullPage: true });
         record[`${who}/${v}`] = await firstView(p);
         console.log(`${who}/${v}: ${record[`${who}/${v}`].slice(0, 160)}`);
+        // A watch along's answer chips measured (lane 6 part 53, chip-surnames.js): each chip's name and line 2 as drawn, its box,
+        // and whether its name runs past its own box (a cut the eye may miss under the row's fade).
+        if (/^(live|door)-/.test(v))
+          record[`${who}/${v}:chips`] = await p.evaluate(() =>
+            [...document.querySelectorAll("[data-wa-answer]")].map((c) => {
+              const n = c.querySelector("[data-wa-answer-name]");
+              const b = c.getBoundingClientRect();
+              // How much of the chip the row shows before it scrolls (1: all; the rest under the row's 16 px fade or past its edge).
+              const row = c.parentElement.getBoundingClientRect();
+              const seen = Math.max(0, Math.min(b.right, row.right - 16) - Math.max(b.left, row.left)) / b.width;
+              return { name: n?.textContent ?? "", second: n?.nextElementSibling?.textContent ?? null, width: b.width, height: b.height, seen: Math.round(seen * 100) / 100, overflow: n ? n.scrollWidth > n.clientWidth + 0.5 : false };
+            }),
+          );
+        // --slides=N (lane 6 part 46): a show-<key>'s reveal, a tap on to each of its next N slides (<view>-s2.png, ...), while one is up.
+        // Its first slide waited for (lane 6 part 54: on a first compile the reveal came up after the shot, and no slide was taken).
+        if (v.startsWith("show-")) {
+          for (let n = 2; n <= Number(arg("slides", 0)) + 1; n++) {
+            if (!(await p.getByText(/^Skip$/).count())) break;
+            await p.mouse.click(Math.round(WIDTH / 2), 420);
+            await settle(p, 1800);
+            await p.screenshot({ path: path.join(dir, `${v}-s${n}.png`) });
+            record[`${who}/${v}-s${n}`] = await firstView(p);
+            console.log(`${who}/${v}-s${n}: ${record[`${who}/${v}-s${n}`].slice(0, 160)}`);
+          }
+        }
       }
     } finally {
       await close();

@@ -7,7 +7,8 @@
 //
 //   node scripts/dev-test/place-direct-url.js [--world=.ui-atlas/real-game/world.json] [--who=sam] [--secs=40] [--running]
 //
-// --running: first the account's place is set to an own clock running from an hour and ten minutes after the event's start (the
+// --running: first the account's place is set to an own clock running from an hour and ten minutes after the event's start, or with
+// --behind=<minutes> that far behind live (the
 // app's own route, POST /api/sports/places, as the watch along keeps it), whatever the world left (check-holder-moment.js leaves a
 // paused one).
 //
@@ -27,7 +28,8 @@ const SECS = Number(arg("secs", 40));
   const placeOf = async () => ((await me.call("GET", "/api/sports/places")).body?.places ?? []).find((p) => p.game === String(W.event))?.place ?? null;
   if (process.argv.includes("--running")) {
     const wall = Date.now();
-    const moment = Date.parse(W.ev.kickoff) + 70 * 60_000;
+    // --behind=<minutes>: running that far behind live instead (the NHL test: sam's own clock put back after a run that lost it).
+    const moment = arg("behind", "") ? wall - Number(arg("behind", "")) * 60_000 : Date.parse(W.ev.kickoff) + 70 * 60_000;
     const r = await me.call("POST", "/api/sports/places", {
       game: String(W.event),
       league: W.league,

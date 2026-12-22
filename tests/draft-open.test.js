@@ -56,6 +56,14 @@ test("a draft made in secret: everyone with picks to make", () => {
   assert.equal(said(league({ shared: true })).length, 3);
 });
 
+test("a sport's draft for one game says what it is and its matchup, never its whole name", () => {
+  const one = { ...L, name: "A draft · Pacers at Lakers, Mon, Dec 21", sport: true };
+  const told = (s, l) => openedMessages(s, l).map((m) => [m.message.title, m.message.body]);
+  assert.deepEqual(told(league({ shared: true }), one)[0], ["The draft is open", "Pacers at Lakers · pick your 2 in secret"]);
+  assert.deepEqual(told(league(), one)[1], ["The draft has started", "Pacers at Lakers · Bo picks first · you're 2nd"]);
+  assert.deepEqual(told(league(), { ...L, name: "Season league", sport: true })[1], ["Season league: the draft has started", "Bo picks first · you're 2nd"]);
+});
+
 test("the hourly job opens it under the game's lock and tells its people, once", async () => {
   const stored = { state: league() };
   const told = [];

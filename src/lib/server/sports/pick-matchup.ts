@@ -82,11 +82,12 @@ const UNREAD: Pick<TeamSport, "positions" | "groups" | "sheet"> = { positions: [
 /** Each side's depth chart and own list for the game, asked beside the rest of the matchup, for a sport whose starters are on them. */
 function whoPlays(p: SportsProvider, sport: TeamSport | null, league: string, event: string, teams: [string, string], when: Promise<When | null>): { charts: Promise<Two<DepthSpot[]>>; lists: Promise<Two<ListedPlayer[]>> } {
   const none = Promise.resolve<Two<never>>([null, null]);
-  if (sport?.sheet.starts !== "list") return { charts: none, lists: none };
+  const listed = sport?.sheet.starts === "list";
+  if (!listed && !sport?.sheet.charts) return { charts: none, lists: none };
   const both = <T>(ask: (team: string) => Promise<T | null> | undefined): Promise<Two<T>> => Promise.all([ask(teams[0]) ?? null, ask(teams[1]) ?? null]).catch(() => [null, null]);
   return {
     charts: both((t) => p.depthChart?.(league, t)),
-    lists: when.then((g) => (listDue(g) ? both((t) => p.gameList?.(league, event, t, { over: !!g?.final })) : none)),
+    lists: !listed ? none : when.then((g) => (listDue(g) ? both((t) => p.gameList?.(league, event, t, { over: !!g?.final })) : none)),
   };
 }
 
@@ -127,6 +128,7 @@ export async function readPickMatchup(league: string, event: string, away: strin
           ? r.map((x) => ({
               id: x.id,
               name: x.name,
+              ...(x.last ? { last: x.last } : {}),
               position: x.position ?? null,
               photo: x.headshot ?? null,
               jersey: x.jersey ?? null,

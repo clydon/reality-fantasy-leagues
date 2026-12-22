@@ -16,6 +16,8 @@
 // Nothing is written to a game's answers or results by hand; the stored start is the one thing written directly.
 //
 //   node scripts/dev-test/real-game-world.js up --event=401873138 [--league=football/nfl] [--out=.ui-atlas/real-game/world.json]
+//        [--add]   a second real game on the couch a first `up` made (the NBA and the NHL one night), with its own --out:
+//        real-game-world.js up --event=401892991 --league=hockey/nhl --add --out=.ui-atlas/real-game/nhl.json
 //   node scripts/dev-test/redesign-map-world.js up --real=401873138      (the same)
 //   node scripts/dev-test/real-game-world.js status --event=401873138   the game's state as the app's live route reads it
 //   node scripts/dev-test/real-game-world.js pick-few --alex="A,B,C" --sam="D,E,F"   Pick a few's picks by name, as if before kickoff
@@ -83,8 +85,8 @@ async function setKeptAside(pool, league, event) {
 const short = (r) => `${r.status} ${typeof r.body === "string" ? r.body.slice(0, 160) : JSON.stringify(r.body).slice(0, 200)}`;
 
 /** The zt_nd couch cut to alex, sam and casey, first names on the plates, each one's hub this couch (alex shows sports scores). */
-async function couchUp(pool, notes) {
-  await fixture.up(pool);
+async function couchUp(pool, notes, add = false) {
+  if (!add) await fixture.up(pool);
   const couch = (await pool.query("SELECT id FROM couches WHERE name = 'ZT Survivor 51' ORDER BY created_at DESC LIMIT 1")).rows[0]?.id;
   if (!couch) throw new Error("the zt_nd couch didn't come up");
   // Three on the couch: alex, sam and casey (riley and jordan off it; their Survivor seats stay as new-fixture made them).
@@ -116,7 +118,7 @@ async function up(pool, o = {}) {
   const ev = await eventOf(league, event);
   const notes = [];
   const refusals = [];
-  const { couch, call } = await couchUp(pool, notes);
+  const { couch, call } = await couchUp(pool, notes, !!o.add);
   if (o.couchOnly) return { couch, league, event, ev, games: {}, notes, refusals, password: fixture.PASSWORD, headers: {}, events: { EJ: event, live: event }, people: Object.fromEntries(PEOPLE.map((p) => [p, fixture.username(p)])) };
   const { home, away } = ev;
   const alex = await call("alex");
@@ -369,7 +371,7 @@ async function job(w) {
   if (process.env.VAPID_PRIVATE_KEY) throw new Error("job: run with VAPID_PRIVATE_KEY= (blank), so nothing is pushed");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
   const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
-  const { pushSportsFinals, pushSquaresPays } = jiti("../../src/lib/server/sports/game-pushes.ts");
+  const { pushSportsFinals, pushSquaresPays, pushCallsSettled } = jiti("../../src/lib/server/sports/game-pushes.ts");
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { storeEvents } = jiti("../../src/lib/server/sports/matchup.ts");
   const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
@@ -386,7 +388,9 @@ async function job(w) {
     const finals = await saveFinals({ seasons });
     const told = await pushSportsFinals({ only });
     const pays = await pushSquaresPays({ only });
-    return { stored, finals, told, pays };
+    // A call that came true before the final (an Over past its line, a period's winner): the settled-early push (the NHL test).
+    const settled = await pushCallsSettled({ only });
+    return { stored, finals, told, pays, settled };
   } finally {
     await appPool.end().catch(() => {});
   }
@@ -398,8 +402,10 @@ async function collect(pool, w) {
   const me = await signIn({ user: w.people.alex, pass: w.password });
   const list = (await me.call("GET", `/api/couches/${w.couch}/games`)).body;
   const rows = (list?.games ?? list?.leagues ?? []).filter((g) => g.seasonId).map((g) => ({ id: g.leagueId ?? g.id, name: g.name ?? "", season_id: g.seasonId }));
-  const kinds = [["callIt", /call it|who wins/i], ["total", /total|over/i], ["squares", /squares/i], ["few", /pick a few|few/i], ["draft", /draft/i], ["pickem", /pick.?em|^week \d+ picks/i]];
+  // `ask`: the matchup's own question made a game (alex's Yes on "More than 6 goals?", the couch's total on the matchup: the NHL test).
+  const kinds = [["callIt", /call it|who wins/i], ["ask", /^(more|fewer) than .*\?/i], ["total", /total|over/i], ["squares", /squares/i], ["few", /pick a few|few/i], ["draft", /draft/i], ["pickem", /pick.?em|^week \d+ picks/i]];
   const games = {};
+  w.notes = (w.notes ?? []).filter((x) => !x.startsWith("collect: "));
   for (const r of rows) {
     const k = kinds.find(([key, re]) => !games[key] && re.test(r.name));
     if (k) games[k[0]] = { leagueId: r.id, seasonId: r.season_id, name: r.name, event: w.event };
@@ -459,7 +465,7 @@ if (require.main === module) {
         fs.writeFileSync(file, JSON.stringify(w, null, 2));
         return console.log(JSON.stringify(w.games, null, 2));
       }
-      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl"), couchOnly: args[0] === "couch" });
+      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl"), couchOnly: args[0] === "couch", add: args.includes("--add") });
       const out = arg("out", ".ui-atlas/real-game/world.json");
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify(w, null, 2));

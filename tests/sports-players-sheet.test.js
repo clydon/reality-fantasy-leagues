@@ -239,12 +239,50 @@ test("hockey: forwards, defense, goalies, then who's out, by the surname a line 
   assert.deepEqual([r.sheet.starters, r.sheet.out], [null, 1]);
 });
 
+test("before a basketball, hockey or baseball game: each place's first on the depth chart, the next one up for whoever's out (lane 6 part 62)", () => {
+  const out = { code: "O", status: "Out", date: "2026-12-01T00:00Z" };
+  const man = (id, position, injury = null) => ({ id, name: `Zt ${id}`, position, injury });
+  const spot = (at, ...people) => ({ at, people: people.map((id) => ({ id, injury: null })) });
+  const say = (league, roster, depth, more = {}) => playersSheet(sportOf(league), { roster, depth, list: null, report: [], start: null, ...more }).sheet.units[0].groups.map((g) => [g.label, g.rows.map((r) => (r.as ? `${r.id} ${r.as}` : r.id))]);
+  // One man at two places plays his first; the next one up is at the other.
+  assert.deepEqual(say("basketball/nba", [man("lu", "G"), man("re", "G"), man("se", "G"), man("th", "F"), man("la", "F", out), man("va", "F"), man("ke", "C")], [spot("PG", "lu", "se", "re"), spot("SG", "re", "se"), spot("SF", "th", "la"), spot("PF", "la", "va"), spot("C", "ke", "va")]), [
+    ["Expected to start", ["lu PG", "re SG", "th SF", "va PF", "ke"]],
+    ["Bench", ["se"]],
+    ["Out", ["la"]],
+  ]);
+  assert.deepEqual(say("hockey/nhl", [man("ma", "C"), man("ta", "C"), man("ki", "LW"), man("ro", "RW"), man("mc", "D"), man("ri", "D"), man("ra", "D"), man("st", "G"), man("bo", "G")], [spot("C", "ma", "ta"), spot("LW", "ki"), spot("RW", "ro"), spot("G", "st", "bo"), spot("LD", "mc", "ri"), spot("RD", "ra")]), [
+    ["Expected to start", ["ma", "ki", "ro", "mc LD", "ra RD", "st"]],
+    ["Forwards", ["ta"]],
+    ["Defense", ["ri"]],
+    ["Goalies", ["bo"]],
+  ]);
+  // Baseball's pitchers are never said from it: the chart's first is the rotation's best, not today's.
+  const mlb = say("baseball/mlb", [man("we", "C"), man("ju", "RF"), man("ri", "1B"), man("ga", "1B"), man("sc", "SP"), man("be", "RP")], [spot("P", "sc"), spot("CL", "be"), spot("C", "we"), spot("1B", "ga", "ri"), spot("RF", "ju"), spot("DH", "ri", "ju")]);
+  assert.deepEqual(mlb[0], ["Expected to start", ["we", "ga", "ju", "ri DH"]]);
+  assert.deepEqual(mlb[1], ["Pitchers", ["sc", "be"]]);
+  // Over, and nobody said who started: by position, as before.
+  assert.equal(say("hockey/nhl", [man("ma", "C")], [spot("C", "ma")], { over: true })[0][0], "Forwards");
+});
+
+test("the surname a line shows is the roster's last name (a two-word first name isn't half of it), a box score's own man's too", () => {
+  const p = (id, name, last) => ({ id, name, ...(last ? { last } : {}), position: "D", injury: null });
+  const roster = [p("n", "John Michael Abel", "Abel"), p("z", "Al Zed"), p("b", "Bo Baker Jr.", "Baker")];
+  const r = playersSheet(sportOf("hockey/nhl"), { roster, depth: null, list: null, report: [], start: null });
+  assert.deepEqual(ids(group(r, "team", "defense")), ["n", "b", "z"], "Abel, Baker Jr., Zed; never Michael Abel last but one");
+  assert.deepEqual(r.people.map((x) => [x.id, x.last ?? null]).sort(), [["b", "Baker"], ["n", "Abel"], ["z", null]]);
+  const nba = sportOf("basketball/nba");
+  const listed = nba.listed({ boxscore: { players: [{ team: { id: "1" }, statistics: [{ athletes: [{ athlete: { id: "x", displayName: "Yanic Konan Zt", lastName: "Zt" }, position: { abbreviation: "C" }, starter: true }] }] }] } }, "1");
+  assert.equal(playersSheet(nba, { roster: [], depth: null, list: listed, report: [], start: null }).people[0].last, "Zt");
+});
+
 test("ESPN's depth chart and a game's own list, read", () => {
   assert.equal(DEPTH.filter((s) => s.at === "WR").length, 3, "three receivers' spots");
   assert.ok(DEPTH.every((s) => s.people.length && s.people.every((p) => p.id)));
   assert.deepEqual(DEPTH.find((s) => s.at === "QB").people.map((p) => p.injury?.code ?? null), [null, null, "O"]);
   assert.equal(E.readDepthChart({ season: {} }), null, "college's answer: no depth chart");
   assert.equal(E.readDepthChart(null), null);
+  const at = (x) => ({ position: { abbreviation: x }, athletes: [{ id: "1" }] });
+  assert.deepEqual(E.readDepthChart({ depthchart: [{ name: "Default", positions: { c: at("C") } }, { name: "Power Play", positions: { lw: at("LW") } }, { name: "Penalty Kill", positions: { d: at("D") } }] }).map((s) => s.at), ["C"], "hockey's special teams are the same people again");
   assert.equal(LIST.length, 55);
   assert.deepEqual([LIST.filter((x) => x.started).length, LIST.filter((x) => x.sat).length], [23, 5]);
   assert.ok(LIST.every((x) => x.position && x.jersey && x.photo.includes(`/nfl/players/full/${x.id}.png`)), "each with a position (from its address), a number and a headshot");
