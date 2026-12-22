@@ -5612,3 +5612,24 @@ docs/PLAN-tonight-a2.md, "Part 4, as built". Impeccable clarify, phone first at 
 Checks: tsc, eslint (style baseline) on touched src files, the unit set. No long checks: no scoring, rulebook or engine-scored results read
 changed.
 
+## 2026-12-21 · Tonight A 2.0, part 5: motion, states, and the check
+
+docs/PLAN-tonight-a2.md, "Part 5, as built"; docs/design-round/tonight-a2/build-check.md. Impeccable harden, critique and one batch, phone
+first at 390.
+- **The news plays only where it can be seen.** Under the Tune in bumper or the reveal it waits, and it plays as they go. A first look on a
+  phone counts as news.
+- **On the night the way in leads.** From an hour before airtime, and for someone behind, Start watching (Watch live, Catch up) sits
+  straight under the couch, and Before you watch follows it with the yellow. It was the other way round, and "On now" had no way to start
+  in the first view. Nothing's lost by going early: the start screen shows any move not set, with Set it.
+- **Grey is gone, everywhere on a show's page.** A locked starter keeps their colour, with the padlock and "Locked". Someone two behind had
+  read three locked starters as voted out. A sport's locked faces stay grey.
+- **A short name is never guessed.** The season's Goes by, else the first name. Tonight alone used to take a surname from the write-ups.
+- **Today is said as today** on every lock on a show: "by 8 PM tonight", never "by Wed 8 PM" under "Ep 4 tonight".
+- **A headline is sentence case, and isn't shown when it only says who left** (the caps line above it just did).
+- **A mark most of a group wears is said once** in the group's heading. Immunity leads over Reward on a face.
+- **The finale's box says who won.** The portrait stays the final order's.
+- **"Plan it with the couch"** in place of "Watch it together" on a show's Tonight, which read as a second Watch along.
+- **How a game was won is one rule** (glanceHow, endHowOf) on the card, the opened card and the finals line. By a margin, the card says whom by.
+
+Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
+check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.

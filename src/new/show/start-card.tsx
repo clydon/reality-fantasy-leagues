@@ -183,7 +183,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`}</small>}
         </button>
         {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
-            the phone's end; what's still to set keeps the yellow, right under it, and starting asks about it first). */}
+            the phone's end; what's still to set keeps the yellow, right under it, and the start screen shows it too). */}
         {bare && <div className="-mx-4">{before}</div>}
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (

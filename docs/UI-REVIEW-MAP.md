@@ -91,6 +91,12 @@ archived, at your own pace (draft together, pick your team, waivers together: ch
 (check-whats-on.js); the after, pre, complete, Below Deck and premiere evenings. Not seen on a real game: a public pool's card, a
 watcher's staged game once its stage changes.
 
+Reviewed at 390 for Tonight A 2.0's part 5 (2026-12-21; frames in .ui-atlas/ti/a2-route/p5f, not committed): Tonight and Games on every
+stage as alex, casey, sam and jordan, plus early, on now, aired with no results, a drop, no episode count, 30 episodes, long names, solo,
+not following, loading, failed, read-only; every kind of game's finished card and a knocked-out seat's (game-types-world.js end and
+final). A change to how a game is won reaches: `endHowOf` (Home, the bell), `glanceHow` (the card, its opened season, Tonight's finals
+line). A change to who's asked for a move: `seat-done.js`, `action-items.js` (over early), `your-move.ts` movesOf.
+
 Reviewed at 390 for Tonight A 2.0's part 4 (2026-12-21; frames in .ui-atlas/ti/a2-route/p4, not committed): the strip, the cards' moves,
 every tab's bar, the tab bar's counts, Home's plate, Seen it? and a runner's line on the after, pre, complete, Below Deck, Traitors and
 premiere evenings, as alex, casey and sam; Episodes, the cast, Chat, Waivers and five games' pages for the names. A sport's Tonight and

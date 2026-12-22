@@ -74,7 +74,9 @@ trivia and a top bar for several leaving at once. An A 2.0 is being mocked in mo
 plain answer line and named couch row. **The user approved A 2.0 (2:20 PM); its build is docs/PLAN-tonight-a2.md, on
 tonight-motion.** The headline's case: a short caps headline with the sentence under it (the main session's call; the user can
 overturn it). The five Games items noticed here are done with part 3's one card a game (names whole; no yellow on a card; who's gone
-greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). [M · redesign]
+greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). **Built, all five
+parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
+Thien An Nguyen on the desk. [M · redesign]
 
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
