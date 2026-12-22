@@ -478,6 +478,13 @@ phone it depends on the screens (part 4, not built):** the whole games read is ~
 all of it the season's ~2,500 people, so polled every 15 s for a game it would be ~100 MB a phone; a game's table and matchups alone
 are ~0.5 KB gzipped (~0.3 MB a phone a game). Part 4 polls a small live read, never the whole read (measured by
 `scripts/dev-test/check-sports-live-points.js`).
+**ESPN refusing the server (2026-12-21, lane 6 part 58).** ESPN began answering our server 403 at site.api.espn.com (its edge, every page)
+while home connections still got answers. `src/lib/server/sports/espn-fetch.ts` asks the same page at site.web.api, and an address
+that refused isn't asked again for an hour (one try, then quiet). Refused at both, the live answers say `refused` and nothing is asked
+of ESPN; a phone on a game's page or its watch along then asks ESPN itself (`src/lib/sports/direct.ts`): the game's summary, once
+every 15 s a phone while it's on, backing off when refused, the app tried first again every 10 minutes. Nothing it reads comes to us.
+Any other day phones ask only the app. The app logs one `[espn]` line when what answers changes; `scripts/server/status.sh` shows it.
+
 **The hub's scores strip (docs/PLAN-sports-couch.md A1, 2026-11-22, live 2026-11-22, 56127b49)** asks ESPN nothing new:
 - **The week, as before**: the hub's Scoreboard read `/api/sports/week` from yesterday; the strip reads the same, and **the week
   after** too (`?from=` six days on) only when one of your teams has no game left in the first (a bye week's next game), once a hub
@@ -653,7 +660,11 @@ per query, as before); and the first three teams' and a matchup's next game from
 query for the seasons already made for its games. **A game's matchup** (`/api/sports/matchup`, since 2026-12-06, the week's picks'
 Matchup and a game's sheet; open signed out, edge-cached 10 minutes per game) is the two teams' schedules (as above, cached 12
 hours), their two rosters with injuries (cached a day: the roster calls a season's cast already makes) and one query for the game's
-line (`sports_events.odds`); read only when someone opens a game's matchup, so ESPN sees no new kind of call. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
+line (`sports_events.odds`); read only when someone opens a game's matchup, so ESPN sees no new kind of call. Before an NFL or college
+football game it reads the game's summary too (2026-12-21: who each "Most passing yards?" is between, `src/lib/sports/ask-people.ts`), the
+live proxy's kept copy where it's under five minutes old, so an ask of ESPN a game per five minutes at most, whoever looks (an answer that
+starts a question asks for the newest, as before); with nobody projected and a season's leader ruled out, the league's leaders (cached
+three hours). An edge would keep that answer a minute. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
 one already made free) makes a matchup as before (a game, a series, their meetings: up to 30 games), or a team's whole regular season
 (up to 200: an MLB team's 162, ~162 rows each in `season_episodes`, `season_events` and `sports_events`, ~120 KB, and its cast from
 every opponent's roster, ~30 roster calls cached a day, ~780 people ~200 KB on `season_cast`); a game already played is never asked
@@ -1134,6 +1145,20 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 9:19 PM ET, released on the user's word (1c9826cf, gys-1c9826cf-x64, no migration): the screen stays on in a game's watch along, and "Most passing yards?" names who's really playing.** A show's watch along already kept the phone's screen on; a game's never asked. Each "Most ... yards?" question before a football game is now between the two teams' highest projected players who aren't ruled out; two projected too far apart become "Who has more ... yards?" between closer ones, or aren't asked. Checked on the live site against all 16 games of week 16.
+  - The upload to the server dropped partway on the first try (the network here; the server stayed on the release before). `scripts/server/deploy.sh` run on the kept build finished it in 44 s: no second build is needed when only the upload fails.
+- **2026-12-21 9:12 PM ET, released on the user's word (7d5186b7, gys-7d5186b7-x64, no migration): calls that come up by themselves during a game, site admins only for now.** A small popup in a football game's watch along asks something short, from the plays and projections the phone already has, and goes away if it's ignored. Choosing one asks the server nothing; answering one starts a call as before.
+- **2026-12-21 8:52 PM ET, released on the user's word (d77d6d54, gys-d77d6d54-x64, no migration): Reddit is live when you're live.** A game watched live shows each comment as it's posted (it waited a minute). While someone watches a game live, its thread is read about every 10 s instead of every 20 (`reddit.ts` FLOOR_MS 9 s, the edge's copy 10 s), however many are watching.
+- **2026-12-21 5:40 PM ET, released on the user's word (21df5d5f, gys-21df5d5f-x64, no migration): the phone's own ESPN read.** If both of ESPN's addresses refuse the server (403), the server says so and asks nothing for an hour; only then does a phone on a game's page or watch along read that game from ESPN itself, about every 15 s, asking the app again every 10 minutes. Proved from an Android browser on the live site: both addresses answer it. scripts/server/status.sh now says which ESPN address answers the server.
+- **2026-12-21 4:58 PM ET, released on the user's word (f8d6ca00, gys-f8d6ca00-x64, no migration): every sports game's page works again.** From about 4 PM, ESPN's edge (Akamai) refused the server at site.api.espn.com: 403 "Access Denied" on every page and any User-Agent, while home connections and GitHub's machines still got answers. Every game said "That game isn't on the schedule".
+  - A refused page is now asked at ESPN's other public address, site.web.api.espn.com (the same pages, already used for search and athletes' stats), which is asked first for an hour after a refusal (src/lib/server/sports/espn-fetch.ts).
+  - A game that can't be read says "This game isn't loading right now", with Try again, and asks again every 20 s.
+  - Watch for: the second address refusing too. Then live games fail for everyone; the fallback being built is each phone asking ESPN itself. The hourly job on GitHub (finals, pushes) wasn't affected.
+- **2026-12-21 4:36 PM ET, released on the user's word (41086fc6, gys-41086fc6-x64, migration 0490): release 1.4** ("yes, release 1.4"). docs/RELEASE-1.4.md has what changed:
+  - every AI ask leaves one row in `ai_usage` (sizes, counts, seconds and an estimated cost, never the text), one insert an ask;
+  - the desk's Find › AI use reads it (site admin only);
+  - nothing else changes for anyone.
+  - Hosting: one more table, small (a few rows an episode). The bot still runs on subscriptions, so no new spend. After the start: /welcome 200 in 1.46 s, 190 MB, 614 MB free, 18 cards warmed in 11.2 s, 0 failed. The last hour's 3 app errors were a scanner's malformed server-action ids, before the release.
 - **2026-12-21 12:25 PM ET, released on the user's word (e81752ad, gys-e81752ad-x64, no migration): release 1.3** ("yes, release 1.3"). docs/RELEASE-1.3.md has what changed:
   - no face ever guesses on first paint (a quiet placeholder in the person's colour until their choice is known);
   - default faces are Microsoft's Fluent Emoji Flat animals (MIT, bundled with the licence), each once in the picker and unique on a couch; computer players wear the robot;

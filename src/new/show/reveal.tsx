@@ -163,6 +163,13 @@ export function useOpenMorning() {
   return (n: number) => askMorning(n);
 }
 
+/** An episode's names for the end slides' pictures: "Ep 9", "the finale"; a sport's week by its own. */
+const endWords = (show: ShowData) => ({
+  ep: (n: number) => epName(show.words, n, "short"),
+  last: show.header?.sportsLeague ? null : "the finale",
+  each: show.words.episode.toLowerCase(),
+});
+
 const noop = () => () => {};
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
@@ -319,7 +326,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         error={error}
         replay={replay}
         endings={endingsOf(show.play, n)}
-        podiums={podiumsOf(show.play, n)}
+        podiums={podiumsOf(show.play, n, endWords(show))}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -685,7 +692,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           n={reveals[0].episode}
           r={paceBeats(reveals)}
           endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
-          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
+          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}
@@ -879,8 +886,11 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
         <Face src={f.photo} name={f.name} out={gone} className={`aspect-[4/5] w-full text-[28px] ${gone ? "opacity-55" : ""}`} />
         {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
-      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
-        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
+      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground [container-type:inline-size] ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
+        {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px. */}
+        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
+          {first(f.name)}
+        </b>
         <Wedge colour={f.tribe?.colour} />
       </div>
     </div>

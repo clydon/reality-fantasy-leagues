@@ -31,15 +31,19 @@ export interface FinishSeat {
 /**
  * A finished game ranked by a number, under its chip ("Won", "Finished 2nd"): yours first, then who won it and with what, so the gap is
  * there to read: "50 points · Riley won with 54"; won, whom by: "54 points · 4 ahead of Alex"; a shared win: "54 points · shared
- * with Alex"; alone, the total. `say`: an amount in the game's own measure ("6 episodes survived").
+ * with Alex"; alone, the total. `say`: an amount in the game's own measure ("6 episodes survived"). `how`: how the game was won
+ * (modules.ts glanceHow), said where it wasn't by a margin: "51 points · reached 50 first", "44 points · Riley reached 50 first",
+ * "49.5 points · last one standing".
  */
-export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n)): string {
+export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n), how: string | null = null): string {
   const me = seats.find((s) => s.you);
   const top = seats.filter((s) => s.place === 1);
   const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, the computer,` : firstName(s.name));
   if (!me) return top.length ? `${andList(top.map(who))} won with ${say(top[0].total)}` : "It's over";
   const mine = say(me.total);
   if (seats.length === 1) return mine;
+  const own = how && !/^won (by|with) /.test(how) ? how : null;
+  if (own && top.length === 1) return `${mine} · ${me.place === 1 ? own.replace(/^won · /, "") : `${who(top[0])} ${own.replace(/^won · last one standing$/, "was the last one standing")}`}`;
   if (me.place === 1) {
     if (top.length > 1) return `${mine} · shared with ${andList(top.filter((s) => !s.you).map((s) => firstName(s.name)))}`;
     const next = [...seats].filter((s) => !s.you).sort((a, b) => b.total - a.total)[0];
@@ -274,6 +278,27 @@ export function waitingWords(eps: number[], aired: number, ep: string): { title:
 export function swapWindowWords(games: { name: string; left: number }[]): { title: string; line: string } {
   if (games.length === 1) return { title: `Add/drop window open · ${games[0].name}`, line: `${plural(games[0].left, "add/drop")} you haven't used · optional` };
   return { title: `Add/drop windows open · ${games.length} games`, line: `Optional · ${games.map((g) => g.name).join(", ")}` };
+}
+
+/**
+ * What waits on a reveal, on the card that asks "Seen it?" (seen-it.tsx): the replacements due before long, in one line however many
+ * games have them (a line a game pushed the question's own buttons and everything due below the first view). One game by its name:
+ * "Couch Cup · choose replacements by" Tue 8 PM "· 1 spot to fill so far"; several: "Choose replacements by" Tue 8 PM "· 4 games" (the
+ * spots across them said nothing: the cold read's "4 games · 1 spot"); not all by one time, the first. `at`: the time, said in bold
+ * between the two.
+ */
+export function seenStakes(games: { name: string; closes: string; soFar: number; swaps: number }[]): { lead: string; at: string; rest: string } | null {
+  if (!games.length) return null;
+  const spots = games.reduce((n, g) => n + g.soFar, 0);
+  const swaps = games.filter((g) => g.swaps > 0).length;
+  const by = [...games].sort((a, b) => Date.parse(a.closes) - Date.parse(b.closes));
+  const one = games.length === 1;
+  const verb = spots ? "choose replacements" : "choose any replacements";
+  return {
+    lead: `${one ? `${games[0].name} · ${verb}` : `C${verb.slice(1)}`} by `,
+    at: by[0].closes,
+    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, one && spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `add/drops open, up to ${games[0].swaps}` : "add/drops open too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
+  };
 }
 
 /** Someone behind: the games whose replacements are due before they've caught up, one row: "Choose replacements by Tue 8 PM · 3 games" /

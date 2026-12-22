@@ -566,6 +566,32 @@ html[data-nav="right"] .nd-dock {
   animation: nd-beat-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(var(--i, 0) * 150ms);
 }
+/* The reveal's end slides (won-picture.tsx): the picture draws (out-wipe, an episode a step), then the winner lands (nd-vote) and
+   their crown drops on. Reduced motion: all of it there, still. */
+@keyframes won-crown {
+  from {
+    transform: translateY(-26px) rotate(-14deg);
+    opacity: 0;
+  }
+}
+.won-crown {
+  animation: won-crown 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes won-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.won-grow {
+  animation: won-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .won-crown,
+  .won-grow,
+  .won-still {
+    animation: none !important;
+  }
+}
 .nd-flip {
   perspective: 600px;
 }

@@ -274,8 +274,9 @@ export type SpecSettle =
   | { by: "legs"; of: string[] }
   /** L1 part 4b: a sport's game's final (a card's bout: `of` 'main' or its id). */
   | { by: "final"; take: "winner" | "total" | "margin" | "bracket"; of?: string }
-  /** L1 part 4b: a stat in a sport's game, `of` a player or a team (else the game's). */
-  | { by: "stat"; stat: string; take: "most" | "least" | "value"; of?: string };
+  /** L1 part 4b: a stat in a sport's game, `of` a player or a team (else the game's); the most's, a list of players by their
+   *  provider's ids: between them alone. */
+  | { by: "stat"; stat: string; take: "most" | "least" | "value"; of?: string | string[] };
 
 /** A question answered before its lock (A4), each settled by data. */
 export interface SpecQuestion {

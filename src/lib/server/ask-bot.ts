@@ -1,5 +1,6 @@
 import { pool, HttpError } from "./db";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
+import { aiContext, recordAiUse, type AiUse } from "./ai-usage";
 import { BOT_PROVIDER_NAMES, deskProvider, providerFor, runProviders, type BotProvider, type BotRunKind, type RunProvider } from "../bot-runs";
 
 // The ask-AI bot: a separate service (C:\Users\conor\llm-browser-api, deployed per its deploy/README.md)
@@ -85,6 +86,8 @@ export interface BotChoice {
   /** Which bot to try first, of the configured list (an ask's index among ones going at once): asks side by side spread over
    *  every bot, each still falling back to the others. Left out: in order, the VM first. */
   spread?: number;
+  /** What the ask is for and about, for its row in ai_usage (ai-usage.ts): anything left out comes from the request it's in. */
+  use?: AiUse;
 }
 
 type BotAnswer = { response?: string; seconds?: number; detail?: string };
@@ -251,10 +254,29 @@ export async function askBotStatus(o: BotChoice = {}): Promise<{ available: bool
   return { available: up.length > 0, busy: up.length > 0 && up.every((h) => h.busy) };
 }
 
+/**
+ * One question to the bot, recorded in ai_usage (ai-usage.ts) whether it's answered or not: what for and about (`o.use`, else its run
+ * kind and the request it's in), which AI answered, the prompt's and answer's sizes, and how long. Recording never fails the ask.
+ */
 export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answer: string; seconds: number }> {
   if (!configured(o)) throw new HttpError(404, "The ask-AI bot isn't set up here.");
-  const deadline = Date.now() + Math.min(BUDGET_MS, o.budgetMs ?? BUDGET_MS);
   const provider = o.provider ?? (await askedProvider(o.kind));
+  const use = aiContext(o.use, { kind: o.kind, standIn: !!o.bot && !URLS.includes(o.bot) });
+  const row = { ...use, way: "bot" as const, promptChars: prompt.length, searched: o.search ?? true };
+  const started = Date.now();
+  let asked: RunProvider = provider;
+  try {
+    const out = await askBotNow(prompt, o, provider, (p) => (asked = p));
+    await recordAiUse({ ...row, provider: asked, ok: true, answerChars: out.answer.length, seconds: (Date.now() - started) / 1000 });
+    return out;
+  } catch (e) {
+    await recordAiUse({ ...row, provider: asked, ok: false, seconds: (Date.now() - started) / 1000, error: e instanceof Error ? e.message : String(e) });
+    throw e;
+  }
+}
+
+async function askBotNow(prompt: string, o: BotChoice, provider: RunProvider, onAsking: (p: RunProvider) => void): Promise<{ answer: string; seconds: number }> {
+  const deadline = Date.now() + Math.min(BUDGET_MS, o.budgetMs ?? BUDGET_MS);
   const failures: string[] = [];
   for (const url of urlsFor(o)) {
     const left = deadline - Date.now();
@@ -270,6 +292,7 @@ export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answe
     // 01:08 UTC, and each Describe your game took 3.5 minutes). Its canary keeps asking ChatGPT, so the first good answer there
     // sends these back.
     const asking = provider === "chatgpt" && o.priority === "now" && h.chatgptDown && h.codex ? "codex" : provider;
+    onAsking(asking);
     try {
       const res = await fetch(`${url}/ask`, {
         method: "POST",

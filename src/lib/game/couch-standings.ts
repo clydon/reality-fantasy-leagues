@@ -92,7 +92,7 @@ export interface GameStanding {
    *  and the unit its values count in. Absent on a card made before it was kept: the read falls back to its flags. */
   lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" | "bank" | "calls"; /** Lane 7 part 6: what its night asks
     (first-night.ts asksWords: "pick 2 a night", "4 questions"), for the Games row before the start; absent where it asks nothing of its
-    own or on a card kept before it. */ asks?: string | null; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
+    own or on a card kept before it. */ asks?: string | null; /** Lane 7 part 13: a game in stages, whose places are the overall's. */ stages?: boolean; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
@@ -102,6 +102,12 @@ export interface GameStanding {
   /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
    *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
   draft?: { turn: string; yours: boolean } | null;
+  /** Lane 7 part 13: the reader's own call for who wins the season, in a game with one asked once, as far as they've seen: who (and what
+   *  they go by: cast-name.js), and whether they've gone home. Absent with no such question or no call. */
+  winner?: { name: string; goesBy?: string; out: boolean } | null;
+  /** Over for the reader while others in it still have episodes to watch that can move it (Bingo, a game at your own pace): their names
+   *  (couch-hub.ts stillWatching). Absent when nobody has. */
+  waiting?: string[];
 }
 
 export interface Person {

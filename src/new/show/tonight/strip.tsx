@@ -7,11 +7,13 @@
 // or more as a count over their faces), or with nobody leaving, the episode's standout and their moment; past your mark it's an
 // empty outline (a swipe forward finds no result). The couch's faces stand on the episode each has reached; anyone off screen is a
 // hint at that edge ("Sam · Ep 6"), a tap away. A tap on an episode you've seen opens its card in the recap pager, and the two move
-// together (EpisodeFocus). Dev only (the lab).
+// together (EpisodeFocus).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { m } from "@/components/motion";
+import { useWatchCard } from "../../data";
+import { useStartSituation } from "../start-card";
 import { Avatar } from "../../ui/bars";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
@@ -38,8 +40,10 @@ const FocusContext = createContext<Focus>({ at: null, by: null, set: () => {} })
 export const useEpisodeFocus = () => useContext(FocusContext);
 
 export function EpisodeFocus({ start, children }: { start: number | null; children: ReactNode }) {
-  const [state, setState] = useState<{ at: number | null; by: Focus["by"] }>({ at: null, by: null });
-  const set = useCallback((n: number, by: "strip" | "pager") => setState((s) => (s.at === n && s.by === by ? s : { at: n, by })), []);
+  const [state, setState] = useState<{ at: number | null; by: Focus["by"]; start: number | null }>({ at: null, by: null, start });
+  // A new last episode (your mark moved): both open on it, wherever they'd been.
+  if (state.start !== start) setState({ at: null, by: null, start });
+  const set = useCallback((n: number, by: "strip" | "pager") => setState((s) => (s.at === n && s.by === by ? s : { ...s, at: n, by })), []);
   // Until the strip or the pager moves it, your last episode (the real Tonight's frame mounts before it's known).
   const value = useMemo(() => ({ at: state.at ?? start, by: state.by, set }), [state, start, set]);
   return <FocusContext.Provider value={value}>{children}</FocusContext.Provider>;
@@ -47,7 +51,16 @@ export function EpisodeFocus({ start, children }: { start: number | null; childr
 
 // ---------- the strip ----------
 
-type Person = { id: string; name: string; at: number | null; you: boolean };
+type Person = { id: string; name: string; at: number | null; you: boolean; /** Watching it along this minute. */ live?: boolean };
+
+/** Who on the couch is watching an episode along right now (user id to episode): read once there's an episode out to watch, as the old
+ *  timeline did (progress.tsx); the strip stands them on it, ringed live, and the couch's words say so. */
+export function useWatchingNow(show: ShowData): Map<string, number> {
+  const sit = useStartSituation(show);
+  const on = !!sit && sit.kind !== "early" && !show.solo && !show.readOnly;
+  const card = useWatchCard(show.header?.seasonId ?? null, show.couch?.id ?? null, on);
+  return useMemo(() => new Map(on ? (card.data?.now ?? []).map((w) => [w.userId, w.episode] as const) : []), [on, card.data]);
+}
 
 const shortDate = (at: string | null | undefined) => (at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "") : null);
 const nextWhen = (at: number | null, now: number) => {
@@ -63,10 +76,16 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const mine = lab.mark;
   const eps = useMemo(() => new Map((show.episodes?.episodes ?? []).map((e) => [e.number, e])), [show.episodes]);
   const seen = useMemo(() => new Map(lab.seen.map((e) => [e.number, e])), [lab.seen]);
-  const people: Person[] = (show.people ?? []).map((p) => ({ id: p.userId, name: p.userId === me.id ? "You" : (lab.short[p.name] ?? first(p.name)), at: p.userId === me.id ? mine : (p.seen ?? null), you: p.userId === me.id }));
+  const watching = useWatchingNow(show);
+  const people: Person[] = (show.people ?? []).map((p) => {
+    const you = p.userId === me.id;
+    // Someone watching the one after their mark stands on it; an episode of theirs they've put on again leaves them where they are.
+    const now = !you && watching.get(p.userId) === (p.seen ?? 0) + 1;
+    return { id: p.userId, name: you ? "You" : first(p.name), at: you ? mine : now ? (p.seen ?? 0) + 1 : (p.seen ?? null), you, live: now };
+  });
   const on = new Map<number, Person[]>();
   for (const p of people) if (p.at != null && p.at > 0) on.set(p.at, [...(on.get(p.at) ?? []), p].sort((a, b) => Number(b.you) - Number(a.you)));
-  const { look, ride, priorMark, priorPeople } = useLook();
+  const { look, ride, hold, reduced, priorMark, priorPeople } = useLook();
   const focus = useEpisodeFocus();
   const rail = useRef<HTMLDivElement>(null);
   // Which episodes are on screen whole (the edge hints are for anyone outside them).
@@ -85,13 +104,16 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   }, [home]);
   const scrollTo = useCallback((n: number, behavior: ScrollBehavior = "smooth") => {
     const el = rail.current;
-    if (el) el.scrollTo({ left: Math.max(0, (n - 2) * STEP_PX), behavior });
-  }, []);
+    if (el) el.scrollTo({ left: Math.max(0, (n - 2) * STEP_PX), behavior: reduced ? "auto" : behavior });
+  }, [reduced]);
   // The pager moved: bring its episode into view when it isn't (the strip follows; it never fights a finger on itself).
   useEffect(() => {
     if (focus.by !== "pager" || focus.at == null) return;
     if (focus.at < view[0] || focus.at > view[1]) scrollTo(focus.at);
   }, [focus.at, focus.by]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What a tap on a seen episode's box does: its card in the pager below. The Episodes round has a box open that episode's page
+  // instead (not built until the user picks it): this is the one place to change.
+  const openEpisode = (n: number) => focus.set(n, "strip");
   // The wave across the boxes on a news look: only the ones on screen (the 1/3 rule: a few in motion, never thirteen).
   const waveFrom = home + 1;
   const boxDelay = (n: number) => 0.18 + Math.max(0, n - waveFrom) * STEP.standard;
@@ -100,6 +122,9 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const off = people.filter((p) => p.at != null && p.at > 0);
   const left = off.filter((p) => p.at! < view[0]);
   const right = off.filter((p) => p.at! > view[1]);
+  // The episodes a pill stands for: where one peeks in, the pill lies over its own faces, so those wait until it's on screen whole
+  // (the same four faces drawn twice, one row over the other).
+  const pilled = new Set([...pillEpisodes(left, "left"), ...pillEpisodes(right, "right")]);
   return (
     <div className="relative mt-5" data-season-strip>
       <div
@@ -121,7 +146,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
           return (
             <div key={n} role="listitem" className="w-[96px] flex-none snap-start" data-ep={n}>
               {/* The couch on this episode: faces standing on top of its box, yours first and ringed white. */}
-              <div className="flex h-7 items-end gap-0 pb-1">
+              <div className={`flex h-7 items-end gap-0 pb-1 transition-opacity duration-150 motion-reduce:transition-none ${pilled.has(n) ? "opacity-0" : ""}`} aria-hidden>
                 {here.map((p, k) => {
                   const from = p.you ? priorMark : (priorPeople[p.id] ?? null);
                   // One box at most (104 px, under a third of the screen: the 1/3 rule); a face that hasn't moved just arrives.
@@ -130,10 +155,11 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
                   return (
                     <m.span
                       key={p.id}
-                      className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.you ? "shadow-[0_0_0_2px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"}`}
+                      className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.live ? "shadow-[0_0_0_2px_var(--live)]" : p.you ? "shadow-[0_0_0_2px_#fff]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"}`}
+                      data-watching={p.live ? p.id : undefined}
                       style={{ zIndex: 10 - k }}
                       initial={moves ? { x: back * STEP_PX, opacity: back ? 1 : 0, y: back ? 0 : 6 } : look === "reduced" ? { opacity: 0 } : false}
-                      animate={{ x: 0, y: 0, opacity: 1 }}
+                      animate={hold && (moves || look === "reduced") ? undefined : { x: 0, y: 0, opacity: 1 }}
                       transition={moves ? { duration: back ? T.slow : T.standard, delay: newsAt - 0.1 + (p.you ? 0.12 : 0) + k * STEP.micro, ease: EASE } : { duration: T.quick }}
                     >
                       <Avatar id={p.id} name={p.name} size={22} />
@@ -143,13 +169,13 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
               </div>
               <m.div
                 initial={plays ? { y: 10, opacity: 0.35 } : false}
-                animate={{ y: 0, opacity: 1 }}
+                animate={hold && plays ? undefined : { y: 0, opacity: 1 }}
                 transition={{ duration: T.standard, delay: boxDelay(n), ease: EASE }}
               >
-                <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? nextWhen(lab.next!.at, now) : null} onOpen={e ? () => focus.set(n, "strip") : undefined} />
+                <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? (lab.next!.live ? { big: "On now", small: null } : nextWhen(lab.next!.at, now)) : null} onOpen={e ? () => openEpisode(n) : undefined} />
               </m.div>
-              <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/45" : "text-white"}`}>EP {n}</b>
-              {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/40" : "text-white/70"}`}>{date}</small>}
+              <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/70" : "text-white"}`}>EP {n}</b>
+              {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/70" : "text-white/85"}`}>{date}</small>}
             </div>
           );
         })}
@@ -164,17 +190,19 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
 }
 
 /** One episode's box. */
-function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string } | null; onOpen?: () => void }) {
+function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string | null } | null; onOpen?: () => void }) {
   const ring = focused ? "shadow-[0_0_0_2px_#fff]" : "";
   // A short phone (390x667: fix 1) keeps the strip, the couch, Due and the one action in its first view: the boxes shorten.
   const base = `relative block h-[120px] w-full overflow-hidden rounded-[2px] [@media(max-height:700px)]:h-[96px] ${ring}`;
   if (kind === "ahead") return <span aria-label={`Episode ${n}, not seen yet`} role="img" className={`${base} bg-white/[.04] outline-1 -outline-offset-1 outline-white/15`} />;
   if (kind === "next")
     return (
-      <span role="img" aria-label={`Episode ${n}, next: ${next?.big} ${next?.small}`} className={`${base} grid place-content-center bg-white/[.14] text-center`}>
-        <Draw className="absolute inset-x-0 top-0 h-[2px] bg-white" delay={newsAt} />
+      <span role="img" aria-label={`Episode ${n}, ${next?.small ? `next: ${next.big} ${next.small}` : "on now"}`} className={`${base} grid place-content-center bg-[linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)),linear-gradient(rgba(11,14,21,.55),rgba(11,14,21,.55))] text-center`}>
+        {/* On now: the live red on its edge and its dot, never yesterday's "Tonight 8 PM". */}
+        <Draw className={`absolute inset-x-0 top-0 h-[2px] ${next?.small ? "bg-white" : "bg-live"}`} delay={newsAt} />
+        {!next?.small && <i aria-hidden className="mx-auto mb-1.5 size-2 rounded-full bg-live motion-safe:animate-pulse" />}
         <b className="type-caption text-num leading-none">{next?.big}</b>
-        <small className="mt-1 type-num text-num-row text-white/85">{next?.small}</small>
+        {next?.small && <small className="mt-1 type-num text-num-row text-white/85">{next.small}</small>}
       </span>
     );
   const name = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
@@ -183,12 +211,13 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
   const label = box.label;
   let body: ReactNode;
   if (box.kind === "winner") {
-    // The finale: the crowning is the final order's, just below (one winner's portrait a view: the blind review); the box says so.
+    // The finale: who won, by name. The crowning (the portrait) is the final order's, just below (one winner's portrait a view: the blind
+    // review); "Winner crowned below" was a pointer where the season's one answer belongs (the check).
     body = (
       <span className="absolute inset-0 grid place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
         <Crown className="mx-auto size-6 text-good" aria-hidden />
-        <b className="mt-1 type-caption text-row leading-tight">Finale</b>
-        <small className="text-badge text-white/80">Winner crowned below</small>
+        <b className={`mt-1 type-caption block truncate leading-tight ${name(box.winner).length > 10 ? "text-detail" : name(box.winner).length > 6 ? "text-row" : "text-num"}`}>{name(box.winner)}</b>
+        <small className="text-detail text-white/85">won</small>
         <Foot tone="win" />
       </span>
     );
@@ -203,7 +232,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
           ))}
         </span>
         <Draw className="absolute inset-x-0 bottom-0 h-[3px] bg-live" delay={newsAt + 0.3} play={news} />
-        <Plate>{box.plate}</Plate>
+        <Plate lines={box.plate ?? []} />
       </>
     ) : (
       // Three or more on one night (a Traitors finale's banishments): the count leads, over their faces, which stay faces.
@@ -230,14 +259,14 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
           <img src={s.photo} alt="" className="absolute inset-0 size-full object-cover object-top" />
         )}
         <Foot tone="quiet" />
-        <Plate sub={box.moment}>{box.name}</Plate>
+        <Plate lines={[box.name]} sub={box.moment} />
       </>
     ) : (
       <span className="absolute inset-0 grid place-items-center bg-white/[.10] px-2 text-center text-badge text-white/80">Nobody left</span>
     );
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={`${label}. Open its recap`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`}>
+    <button type="button" onClick={onOpen} aria-label={`${label}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`}>
       {body}
     </button>
   );
@@ -255,23 +284,31 @@ const epWords = (e: EpisodeRow | null) => `${e?.headline ?? ""} ${e?.summary ?? 
 const Foot = ({ tone }: { tone: "win" | "quiet" }) => <i aria-hidden className={`absolute inset-x-0 bottom-0 h-[3px] ${tone === "win" ? "bg-good" : "bg-white/50"}`} />;
 
 /** The words at a box's foot, on a scrim so they hold over any photo: a name, and a standout's moment under it. */
-function Plate({ children, sub }: { children: ReactNode; sub?: string | null }) {
+function Plate({ lines, sub }: { lines: string[]; sub?: string | null }) {
   return (
     <span className="absolute inset-x-0 bottom-[3px] flex flex-col bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.92)_38%)] px-1.5 pb-1.5 pt-5">
-      <b className="block truncate text-detail font-semibold leading-tight text-white">{children}</b>
+      {lines.map((l) => (
+        // A long name sits a step smaller; alone on the plate it takes two lines before it's ever cut (a full name, where two share one).
+        <b key={l} className={`font-semibold leading-tight text-white ${lines.length > 1 ? "block truncate" : "line-clamp-2 [overflow-wrap:anywhere]"} ${l.length > 12 ? "text-badge" : "text-detail"}`}>
+          {l}
+        </b>
+      ))}
       {/* The moment's short form, one line (fix 3: the rulebook's short name, two or three words, so it's whole, never clamped). */}
       {sub && <small className="mt-0.5 truncate text-badge leading-[1.15] text-white/85">{sub}</small>}
     </span>
   );
 }
 
+/** The episodes the pills at one edge stand for: the two nearest it. */
+const pillEpisodes = (people: Person[], side: "left" | "right") => [...new Set(people.map((p) => p.at!))].sort((a, b) => (side === "left" ? b - a : a - b)).slice(0, 2);
+
 /** Who's off screen at one edge, grouped by the episode they're on (one pill an episode, faces overlapped: "Sam · 6"; you too, once
  *  you've swiped away from your own), each a tap to that episode; or a quiet cue that the season goes on that way. */
 function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: Person[]; go: (n: number) => void; cue: string | null }) {
-  const { look } = useLook();
+  const { look, hold } = useLook();
   if (!people.length && !cue) return null;
   const Chev = side === "left" ? ChevronLeft : ChevronRight;
-  const eps = [...new Set(people.map((p) => p.at!))].sort((a, b) => (side === "left" ? b - a : a - b)).slice(0, 2);
+  const eps = pillEpisodes(people, side);
   return (
     <div className={`pointer-events-none absolute top-0 flex gap-1 ${side === "left" ? "left-0" : "right-0 flex-row-reverse"}`}>
       {eps.map((n) => {
@@ -282,7 +319,7 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
             type="button"
             onClick={() => go(n)}
             initial={look === "news" ? { x: side === "left" ? -12 : 12, opacity: 0 } : false}
-            animate={{ x: 0, opacity: 1 }}
+            animate={hold && look === "news" ? undefined : { x: 0, opacity: 1 }}
             transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
             className={`nd-press pointer-events-auto relative flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
             aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on Episode ${n}: go there`}
@@ -290,12 +327,12 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
             <Chev className="size-3.5 flex-none text-white/70" aria-hidden />
             <span className="flex">
               {here.map((p, k) => (
-                <span key={p.id} className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.you ? "shadow-[0_0_0_1.5px_#fff]" : ""}`} style={{ zIndex: 10 - k }}>
+                <span key={p.id} className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.live ? "shadow-[0_0_0_1.5px_var(--live)]" : p.you ? "shadow-[0_0_0_1.5px_#fff]" : ""}`} style={{ zIndex: 10 - k }}>
                   <Avatar id={p.id} name={p.name} size={20} />
                 </span>
               ))}
             </span>
-            <span className="whitespace-nowrap type-num text-num-row">{n}</span>
+            <span className="whitespace-nowrap type-num text-num-row">Ep {n}</span>
           </m.button>
         );
       })}

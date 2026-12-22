@@ -7,7 +7,9 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { shortMoment } from "./words";
+import { boxMoment, finalWords, shortMoment } from "./words";
+import { glanceOf } from "@/lib/game/glance";
+import { glanceHow } from "@/lib/game/modules";
 
 /** Where the season is for you: an episode to come tonight or soon (pre), just after one (after), or the whole thing seen (complete). */
 export type Stage = "pre" | "after" | "complete";
@@ -31,7 +33,7 @@ export interface Lab {
   /** Your games here (Tonight's game cards' data, which move to Games). */
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
-  finals: { leagueId: string; name: string; place: number | null; of: number; won: boolean }[];
+  finals: { leagueId: string; name: string; won: boolean; words: string }[];
   /** You only watch here: no game of yours on the season (every direction must read whole without one). */
   watcher: boolean;
   /** The episode you've seen through (0 before the premiere). */
@@ -41,8 +43,7 @@ export interface Lab {
   /** Each seen episode's moments, from the season's stats (what the results recorded, by the rulebook's names): the rarest first,
    *  so a show with nobody leaving (Below Deck) still has its night's story. Never past your mark (the stats read stops there). */
   moments: Record<number, { label: string; who: string[] }[]>;
-  /** A 2.0: each person's short name: what the season says they go by (cast-name.js), else, until it says, what its own words call them
-   *  (calledBy); anyone neither holds falls back to the first word. */
+  /** A 2.0: each person's short name, as every screen says it (calledBy). */
   short: Record<string, string>;
   /** A 2.0: each seen episode's standout, for a show (or a week) with nobody leaving: who scored most by the show's own rulebook that
    *  episode, and their rarest moment in it. Never past your mark. */
@@ -102,7 +103,12 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const stage = forced ?? stageOf(show, now);
   const winner = stage === "complete" ? (cast.find((c) => c.won || c.place === 1) ?? null) : null;
   const games = (show.play ?? []).filter((g) => g.yourRole !== null || g.you);
-  const finals = games.map((g) => ({ leagueId: g.leagueId, name: g.name, place: g.you?.place ?? null, of: g.table.length, won: g.you?.place === 1 }));
+  // (A stage of a game is its game's; one stopped before the end has no finish.)
+  const finals = games.filter((g) => !g.stageOf && (g.over || !g.archived)).map((g) => {
+    const won = g.coop ? g.coop.result === "won" : g.table.length > 1 && g.you?.place === 1;
+    const tied = !g.coop && !g.teams?.set && g.table.filter((r) => r.place === g.you?.place).length > 1;
+    return { leagueId: g.leagueId, name: g.name, won, words: finalWords({ name: g.name, won, tied, lost: g.coop?.result === "lost", place: g.table.length > 1 ? (g.you?.place ?? null) : null, how: won ? glanceHow(glanceOf(g), g) : null }) };
+  });
   const up = show.upNext;
   return {
     stage,
@@ -120,7 +126,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
     titles: Object.fromEntries([...seen.flatMap((e) => (e.title ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
     moments: momentsOf(extra.book ?? null, n ?? 0),
-    short: calledBy(extra.book?.cast ?? extra.stats ?? [], seen),
+    short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
   };
 }
@@ -145,31 +151,10 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
   );
 }
 
-/**
- * What the show calls each person (the defect "names that differ across screens": the strip said "Danny" where the episode's own
- * sentence and the couch said "Kilby"): what the season says they go by (season_cast.goes_by), from Episode 1. Where it says nothing,
- * a guess for Tonight alone: the stats read's short name (a first name, unless two share it), unless the season's own
- * words up to your mark (its headlines and write-ups) call them by their surname alone more often than by their first name alone
- * (a full name, "Danny Kilby", counts for neither: the check found "Danny" kept because the write-up named him in full once).
- */
-function calledBy(cast: CastStat[], seen: EpisodeRow[]): Record<string, string> {
-  const words = seen.map((e) => `${e.headline ?? ""} ${e.summary ?? ""}`).join(" ");
-  const count = (w: string) => (w.length > 1 ? (words.match(new RegExp(`\\b${w.replace(/[^\w'-]/g, "")}\\b`, "g")) ?? []).length : 0);
-  const both = (a: string, b: string) => (words.match(new RegExp(`\\b${a.replace(/[^\w'-]/g, "")} ${b.replace(/[^\w'-]/g, "")}\\b`, "g")) ?? []).length;
-  const taken = new Set(cast.map((c) => c.first));
-  return Object.fromEntries(
-    cast.map((c) => {
-      if (c.goesBy) return [c.name, c.first];
-      const parts = c.name.split(" ");
-      const last = parts.length > 1 ? parts[parts.length - 1] : null;
-      const full = last ? both(parts[0], last) : 0;
-      const surname = last && count(last) - full > count(parts[0]) - full && !taken.has(last) ? last : null;
-      // A two-word first name ("Thien An Nguyen"), when the season's words use both.
-      const two = parts.length > 2 && words.includes(`${parts[0]} ${parts[1]}`) ? `${parts[0]} ${parts[1]}` : null;
-      return [c.name, surname ?? two ?? c.first];
-    })
-  );
-}
+/** What the season calls each person where room is short: what they go by (season_cast.goes_by), else their first name, whole where two
+ *  share one (the stats read's `first`). It used to guess a surname from the write-ups where the season said nothing, on Tonight alone:
+ *  "Carter" on every card and sheet was "Krull" in the final order (the check). The desk's Goes by, or the cast research, says it. */
+const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntries(cast.map((c) => [c.name, c.first]));
 
 /** Each seen episode's standout: the most points that episode by the show's rulebook (the stats read's events), their rarest moment
  *  (`moment` in short, the strip's box's second line: fix 3; `momentLong` whole, for its label). */
@@ -187,7 +172,9 @@ function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
       const mine = (c.events ?? []).filter((e) => e[0] === ep);
       if (!mine.length) continue;
       const points = mine.reduce((t, e) => t + (e[2] ?? 0), 0);
-      const rare = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0))[0];
+      // Their rarest moment that a box can say whole; none does: the rarest, for the label.
+      const all = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0));
+      const rare = all.find((e) => boxMoment(short.get(e[1])!)) ?? all[0];
       if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? short.get(rare[1])! : null, momentLong: rare ? name.get(rare[1])! : null, points };
     }
     if (best) out[ep] = best;
@@ -220,12 +207,7 @@ export function whereWords(lab: Lab, now: number): { watched: string; next: stri
 /** "Carter" from "Carter Krull"; "Kilby" where the season says so (cast-name.js). */
 export const first = called;
 
-/** "14th". */
-export function nth(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
-}
+export { nth } from "./words";
 
 /** Each tribe still in, with its people, biggest first. */
 export function tribesOf(cast: LabCast[]): { name: string; colour: string | null; people: LabCast[] }[] {

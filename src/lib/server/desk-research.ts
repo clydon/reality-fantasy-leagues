@@ -10,6 +10,7 @@ import { KINDS, cap, dur, researchLine, sameRun, when, type Run, type RunKind } 
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { askBot, askBotStatus } from "./ask-bot";
+import { recordAiUse } from "./ai-usage";
 import { botSend } from "./bot-results";
 import { pool, HttpError } from "./db";
 import { SEASON_NAME, logDesk, type DeskLine } from "./desk";
@@ -765,7 +766,12 @@ export async function drainDeskRuns(origin: string): Promise<void> {
     const out = await runJob(
       pool,
       { season, episode: head.episode_number, kind: head.kind, slot: "now", ...(head.for_season ? { forSeason: true } : {}) } as Parameters<typeof runJob>[1],
-      { ask: (prompt, opts) => askBot(prompt, { ...opts, bot }), send: botSend }
+      {
+        // Whose ask it is (ai-usage.ts): a site admin's Run now, or a player's season bingo bank (start-game.ts queueSeasonBingo).
+        ask: (prompt, opts) => askBot(prompt, { ...opts, bot, use: { ...opts?.use, userId: head.asked_by ?? null, trigger: head.for_season ? "person" : "admin" } }),
+        send: botSend,
+        record: recordAiUse,
+      }
     );
     if (out.runId) await pool.query("UPDATE bot_research_runs SET asked_by = $2 WHERE id = $1", [out.runId, head.asked_by]);
     await done(out.ok, out.message, out.runId);

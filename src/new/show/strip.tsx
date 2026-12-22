@@ -455,7 +455,7 @@ function NightGroupTiles({ g, plate, max = Infinity, locks = true }: { g: NightG
         <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
       </span>
       {faces.map((f) => (
-        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked ? "opacity-70 grayscale" : ""}`} />
+        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
       ))}
       {Array.from({ length: gaps }, (_, i) => (
         <span
@@ -576,7 +576,8 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
   const shown = folds ? groups.slice(0, PLATE_ROWS - 1) : groups;
   const rest = folds ? groups.slice(PLATE_ROWS - 1) : [];
   const restUnset = rest.filter(unsetIn).length;
-  const restGames = new Set(rest.map((g) => g.leagueId)).size;
+  // (A game with a row above and one here is counted above.)
+  const restGames = new Set(rest.filter((g) => !shown.some((x) => x.leagueId === g.leagueId)).map((g) => g.leagueId)).size || 1;
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
   const go = (g: NightGroup) => (g.go ? g.go() : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));

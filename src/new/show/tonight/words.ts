@@ -1,7 +1,7 @@
 // Tonight A 2.0's words (docs/design-round/tonight-a2/: spec.md, first-view.md), pure so the unit cases read them without a screen
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
-import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
+import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -11,9 +11,25 @@ export function until(at: number, now: number): string {
   const ms = Math.max(0, at - now);
   const h = Math.floor(ms / 3600_000);
   const m = Math.floor((ms % 3600_000) / 60_000);
-  if (h >= 30) return `in ${Math.round(ms / 86_400_000)} days`;
+  if (h >= 30) {
+    // By the calendar, as every other countdown here says it (clock.ts): 34 hours off, two nights from now, is "in 2 days", never "1 days".
+    const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+    const days = Math.round((day(at) - day(now)) / 86_400_000);
+    return days <= 1 ? "tomorrow" : `in ${days} days`;
+  }
   if (h >= 1) return `in ${h} hr${m ? ` ${m} min` : ""}`;
   return `in ${Math.max(1, m)} min`;
+}
+
+/** How long ago it aired, beside the couch's talk about it: "Tonight", "Last night", "Yesterday" (a matinee), else its day ("Wed Nov 11"). */
+export function agoWords(at: string | null | undefined, now: number): string | undefined {
+  if (!at) return undefined;
+  const d = new Date(at);
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(d.getTime())) / 86_400_000);
+  if (days === 0) return d.getHours() >= 17 ? "Tonight" : "Today";
+  if (days === 1) return d.getHours() >= 17 ? "Last night" : "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 }
 
 /** "tonight 8 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
@@ -45,8 +61,8 @@ export interface AnswerIn {
  *  mark, the door to Where you are. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
-  if (a.complete) return { big: "The season's over", door: `Watched all ${total}`, after: null };
-  const door = mark ? `Watched Ep ${mark}` : "Not started";
+  if (a.complete) return { big: "Season over", door: `Watched all ${total}`, after: null };
+  const door = mark ? `Watched Ep ${mark}` : "You haven't started";
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
   if (a.dropAt != null && a.dropAt > now) return { big: `Drops ${when(a.dropAt, now)}`, door, after: `${until(a.dropAt, now)} · all ${total || "of it"} at once` };
   const n = a.next;
@@ -64,11 +80,53 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
- *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "Not started". `total`: the season's episodes, 0 while nobody knows how many. */
+ *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "You haven't started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
 export function markWords(mark: number, aired: number, total: number): string {
-  if (mark <= 0) return "Not started";
+  if (mark <= 0) return "You haven't started";
   if (total && mark >= total) return `Watched all ${total}`;
   return mark < aired ? `Watched Ep ${mark} · ${aired - mark} behind` : `Watched Ep ${mark}`;
+}
+
+/**
+ * One of your games in the finals line under the final order (parts.tsx FinalsLine), how you won it in the game's own words (modules.ts
+ * endHowOf): "Won Couch Cup by 6 points", "Reached 50 first in Race to 50", "Won Guillotine, last one standing", "Won the final in
+ * Rivals", "Tied 1st in Pool Party"; else your place, "3rd in Pool Party"; a game the couch lost together, "Together lost"; alone, its
+ * name.
+ */
+export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost?: boolean; place: number | null; how?: string | null }): string {
+  if (f.lost) return `${f.name} lost`;
+  if (!f.won) return f.place ? `${f.tied ? "Tied " : ""}${nth(f.place)} in ${f.name}` : f.name;
+  if (f.tied) return `Tied 1st in ${f.name}`;
+  const how = f.how ?? "won";
+  if (how === "won · last one standing") return `Won ${f.name}, last one standing`;
+  const by = /^won((?: by| with) .+)?$/.exec(how);
+  return by ? `Won ${f.name}${by[1] ?? ""}` : `${how.replace(/^./, (c) => c.toUpperCase())} in ${f.name}`;
+}
+
+/** Which marks the last episode's winners wear on the roster, and which are said once instead: a mark most of a group wears ("Immune", 11
+ *  of 13) sorts nobody, so it goes in the group's heading. Immunity leads for someone who won both (the box score has the other). */
+export function rosterMarks(won: { label: string; names: string[] }[], groups: { name: string; people: string[] }[]): { marks: Map<string, { label: string; tone: "good" | "quiet" }>; said: Map<string, string> } {
+  const immune = (l: string) => /immunity/i.test(l);
+  const marks = new Map<string, { label: string; tone: "good" | "quiet" }>();
+  for (const w of [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)))) for (const n of w.names) if (!marks.has(n)) marks.set(n, { label: immune(w.label) ? "Immune" : w.label, tone: immune(w.label) ? "good" : "quiet" });
+  const said = new Map<string, string>();
+  for (const g of groups) {
+    const by = new Map<string, string[]>();
+    for (const n of g.people) if (marks.has(n)) by.set(marks.get(n)!.label, [...(by.get(marks.get(n)!.label) ?? []), n]);
+    for (const [label, names] of by) {
+      if (names.length < 4 || names.length * 2 <= g.people.length) continue;
+      said.set(g.name, names.length === g.people.length ? `${label}, all of them` : `${label}, all but ${g.people.length - names.length}`);
+      for (const n of g.people) if (marks.get(n)?.label === label) marks.delete(n);
+    }
+  }
+  return { marks, said };
+}
+
+/** "14th". */
+export function nth(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 }
 
 // ---------- the season strip's boxes ----------
@@ -102,8 +160,9 @@ export function shortMoment(label: string, short?: string | null): string {
 }
 
 /** A box's moment line (fix 3): whole words that fit its one line (a box is 84 px of type, about 16 letters), never an ellipsis;
- *  never ending on a small word. The box's label keeps the moment whole. */
-export function boxMoment(short: string, fit = 16): string {
+ *  never ending on a small word, and nothing where only its first word would fit ("Accompanied" whom?). The box's label keeps the
+ *  moment whole. */
+export function boxMoment(short: string, fit = 16): string | null {
   const words = short.trim().split(/\s+/);
   const kept: string[] = [];
   for (const w of words) {
@@ -111,13 +170,22 @@ export function boxMoment(short: string, fit = 16): string {
     kept.push(w);
   }
   while (kept.length > 1 && LOOSE.test(kept[kept.length - 1])) kept.pop();
-  return kept.join(" ");
+  return kept.length === 1 && words.length > 1 ? null : kept.join(" ");
+}
+
+/** The names on a box's plate, a line each entry: two share a line where they fit ("Kristin & Kilby"), else stand on two ("Alexis &" /
+ *  "Linnea"), so neither is cut. A box is 84 px of type, and letters differ too much to count them (those two are 15 letters each):
+ *  each letter's width at the plate's 13 px, near enough. */
+export function plateLines(names: string[], fit = 90): string[] {
+  const one = names.join(" & ");
+  const wide = [...one].reduce((w, c) => w + (/[iljtfrI' ]/.test(c) ? 4 : /[mwMW@]/.test(c) ? 11 : /[A-Z&]/.test(c) ? 9 : 7), 0);
+  return names.length < 2 || wide <= fit ? [one] : [`${names[0]} &`, ...names.slice(1)];
 }
 
 export type BoxPerson = { id: string; name: string; place?: number | null; knocked?: boolean; method?: string | null };
 export type StripBox =
   | { kind: "winner"; winner: BoxPerson; label: string }
-  | { kind: "out"; outs: BoxPerson[]; plate: string | null; label: string }
+  | { kind: "out"; outs: BoxPerson[]; plate: string[] | null; label: string }
   | { kind: "standout"; name: string; moment: string | null; label: string }
   | { kind: "quiet"; label: string };
 
@@ -131,7 +199,7 @@ export function stripBox(n: number, out: BoxPerson[], words: string, standout: {
   if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
   const outs = mentionOrder(out.filter((o) => o.knocked), words);
   if (outs.length) {
-    const plate = outs.length === 1 ? called(outs[0].name) : outs.length === 2 ? `${called(outs[0].name)} & ${called(outs[1].name)}` : null;
+    const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
     return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${o.method ?? "out"}`).join("; ")}` };
   }
   if (standout) {
@@ -143,45 +211,54 @@ export function stripBox(n: number, out: BoxPerson[], words: string, standout: {
 
 // ---------- the couch in words ----------
 
-export type CouchMark = { id: string; name: string; seen: number };
+/** `now`: the episode they're watching along this minute. */
+export type CouchMark = { id: string; name: string; seen: number; now?: number | null };
 
 const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? ""));
 
 /**
  * The couch under the strip (PFD R4: once as a picture, once in words): one sentence for those level with you ("Riley, Jordan and
  * Casey are with you on 8"), then a line for each episode someone else is on, furthest behind first ("Sam · Ep 6 · 2 behind"; four
- * ahead on 8 share one line, never four), then how many play here without sharing their place ("2 not sharing"). `others` excludes
- * you; `name` gives the name to show.
+ * ahead on 8 share one line, never four), whoever's watching one this minute before them all ("Riley · watching Ep 9 now"), then how
+ * many play here without sharing their place ("2 not sharing"). `others` excludes you; `name` gives the name to show.
  */
-export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string }[]; quiet: string | null } {
-  const level = others.filter((p) => p.seen === mine);
+export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, aired = true, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; /** Something has aired: before a season's first night, nobody could have started. */ aired?: boolean; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
+  const watching = others.filter((p) => p.now != null);
+  const still = others.filter((p) => p.now == null);
+  const level = still.filter((p) => p.seen === mine);
   const many = level.length > 1;
   const names = and(level.map((p) => name(p.name)));
   const together = !level.length
     ? null
-    : !mine
+    : !mine && !aired
+      ? `Watching with ${names}`
+      : !mine
       ? `${names} ${many ? "haven't" : "hasn't"} started either`
       : complete
         ? `${names} ${many ? "have" : "has"} seen the finale too`
         : `${names} ${many ? "are" : "is"} with you on ${mine}`;
-  const eps = [...new Set(others.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
-  const elsewhere = eps.map((seen) => {
-    const on = others.filter((p) => p.seen === seen);
+  const live = [...new Set(watching.map((p) => p.now!))].sort((a, b) => a - b).map((ep) => {
+    const on = watching.filter((p) => p.now === ep);
+    return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `watching Ep ${ep} now`, live: true };
+  });
+  const eps = [...new Set(still.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
+  const elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[] = eps.map((seen) => {
+    const on = still.filter((p) => p.seen === seen);
     const gap = Math.abs(seen - mine);
     return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
   });
-  return { together, elsewhere, quiet: quiet > 0 ? `${quiet} not sharing` : null };
+  return { together, elsewhere: [...live, ...elsewhere], quiet: quiet > 0 ? `${quiet} not sharing` : null };
 }
 
 /**
  * A recap card's write-up (body-shape.md, 3; today's WriteUp's rules, tonight.tsx): the episode's summary only where it names someone
  * who left (another episode's write-up never sits under them; nobody left: any), the episode's own sentence only where it agrees with
- * it (names someone who left, its vote count the summary's), and never the caps headline said twice. Vote counts keep their dashes
- * whole. Nothing to show: both null, and the card leaves nothing in their place (or the ask for one).
+ * it (names someone who left, its vote count the summary's), in sentence case, and never the caps headline said twice (nor only who left
+ * and how, which the caps and the row under it have: `short`, what they're called). Vote counts keep their dashes whole. Nothing to show: both null, and the card leaves nothing in their place (or the ask for one).
  */
-export function writeUpOf(e: { summary?: string | null; headline?: string | null }, out: string[], caps: string): { sentence: string | null; summary: string | null } {
+export function writeUpOf(e: { summary?: string | null; headline?: string | null }, out: string[], caps: string, short: string[] = []): { sentence: string | null; summary: string | null } {
   const summary = e.summary && namesAnyone(e.summary, out) ? e.summary : null;
-  const sentence = summary && e.headline && e.headline !== caps && headlineAgrees(e.headline, summary, out) ? keepCounts(e.headline) : null;
+  const sentence = summary && e.headline && e.headline !== caps && headlineAgrees(e.headline, summary, out) && !onlyWhoLeft(e.headline, [...out, ...short]) ? keepCounts(sentenceCase(e.headline, summary, [...out, ...short])) : null;
   return { sentence, summary: summary ? keepCounts(summary) : null };
 }
 

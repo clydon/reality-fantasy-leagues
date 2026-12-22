@@ -298,7 +298,7 @@ export async function rateMoments(result: CheckResult, pack: Pack, o: { bot?: st
   // Several at once in one ask (U1: one after another is about two minutes on the slow bot); one alone, its own ask as before.
   if (asked.length > 1 && o.deadline - Date.now() >= MOMENT_NEEDS_MS) {
     try {
-      const a = await askBot(Words.momentsPrompt({ pack, moments: asked.map((m) => m.label) }), { bot: o.bot, budgetMs: o.deadline - Date.now(), search: false, priority: "now" });
+      const a = await askBot(Words.momentsPrompt({ pack, moments: asked.map((m) => m.label) }), { bot: o.bot, budgetMs: o.deadline - Date.now(), search: false, priority: "now", use: { feature: "rate-moments" } });
       seconds += a.seconds;
       Words.readMoments(a.answer, asked.length).forEach((r, i) => (ratings[asked[i].label] = r));
     } catch {
@@ -310,7 +310,7 @@ export async function rateMoments(result: CheckResult, pack: Pack, o: { bot?: st
     const left = o.deadline - Date.now();
     if (left < MOMENT_NEEDS_MS) break;
     try {
-      const a = await askBot(Words.momentPrompt({ pack, moment: m.label }), { bot: o.bot, budgetMs: left, search: false, priority: "now" });
+      const a = await askBot(Words.momentPrompt({ pack, moment: m.label }), { bot: o.bot, budgetMs: left, search: false, priority: "now", use: { feature: "rate-moments" } });
       seconds += a.seconds;
       ratings[m.label] = Words.readMoment(a.answer);
     } catch {
@@ -389,7 +389,7 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
   const deadline = Date.now() + BUDGET_MS;
   let request: AskedBy = {};
   try {
-    let asked = await askBot(prompt, { bot, budgetMs: BUDGET_MS, search: false, priority: "now" });
+    let asked = await askBot(prompt, { bot, budgetMs: BUDGET_MS, search: false, priority: "now", use: { feature: "game-words", seasonId, couchId } });
     let seconds = asked.seconds;
     let result: AnswerResult;
     // The small answer kept: a game that plays, a choice of games that play, or the game they mean said not built yet (checkOrder).
@@ -402,7 +402,7 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
         // Decided 4: our check refused it (it can't be read, or no game in it plays here), so today's request, in what's left of the
         // same budget: still one ask against their day. A bot that fails either ask is the error below, as before.
         request = { request: "fallback", refused: { why: small.refused ?? "it can't be read", answer: String(asked.answer).slice(0, 4000) } };
-        asked = await askBot(todays(), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now" });
+        asked = await askBot(todays(), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now", use: { feature: "game-words", seasonId, couchId } });
         seconds += asked.seconds;
       }
       // A change's quotes come from what they typed now or first; what the first ask said and assumed comes with it (carry).
@@ -417,7 +417,7 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
     const invent = change || result.state === "unreadable" || (request.request === "small" && !result.spec) ? null : !told ? phrase : Number(told[1]) > 0 ? Math.min(9, Math.max(Number(told[1]), phrase ?? 0)) : null;
     if (invent && result.state !== "unreadable" && result.newMoments.length < Math.min(18, 2 * invent)) {
       try {
-        const made = await askBot(Words.inventPrompt({ pack, words, n: Math.min(18, 2 * invent) - result.newMoments.length }), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now" });
+        const made = await askBot(Words.inventPrompt({ pack, words, n: Math.min(18, 2 * invent) - result.newMoments.length }), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now", use: { feature: "game-words-invent", seasonId, couchId } });
         seconds += made.seconds;
         const list: unknown = JSON.parse(String(made.answer).match(/\[[\s\S]*\]/)?.[0] ?? "[]");
         const have = new Set(result.newMoments.map((m) => m.label.toLowerCase()));

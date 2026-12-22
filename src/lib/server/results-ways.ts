@@ -198,7 +198,7 @@ async function runAsk(runId: string, scope: BackstageScope, n: number, kind: "qu
   let message = "";
   let outcome: PasteResult | null = null;
   try {
-    const { answer } = await askBot(prompt, { bot });
+    const { answer } = await askBot(prompt, { bot, use: { feature: `one-tap-${kind}`, trigger: "person", seasonId: scope.seasonId, couchId: scope.couchId, episode: n, ref: `run:${runId}` } });
     outcome = await pasteResults(scope, n, kind, answer, { via: "tap" });
     ok = true;
     message = outcomeLine(outcome);

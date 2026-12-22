@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronRight, Grid3x3, RefreshCw, Send, Users, X } from "lucide-react";
 import { fullLines, lineState, LINES } from "@/lib/game/bingo";
-import { airTime, dayOf } from "../clock";
+import { airTime, dayDiff, dayOf } from "../clock";
 import { bingoApi, postToCouch, useAfterBingo, useEpisodeBingo, useRefreshBingo, type EpisodeBingo, type Truth } from "../data";
 import { useMe } from "../session";
 import { Avatar, useNow } from "../ui/bars";
@@ -890,7 +890,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
         <IconBox icon={Grid3x3} />
         <span className="min-w-0 text-detail leading-snug text-muted-foreground">
           <b className="block text-row text-foreground">Ep {b.episode} bingo card</b>
-          {b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
+          {b.airAt && dayDiff(Date.parse(b.airAt), now) === 0 ? "Comes before it airs tonight" : b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
       </div>
     );
@@ -913,7 +913,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     state = "Open";
   } else {
     if (title) head = title;
-    line = `${title ? `Ready for ${t != null ? dayOf(t, true) : "the next episode"} · ticks open at airtime` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
+    line = `${title ? `Ready for ${t == null ? "the next episode" : dayDiff(t, now) === 0 ? "tonight" : dayOf(t, true)} · ticks open at airtime` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
     state = "Ready";
   }
   return (

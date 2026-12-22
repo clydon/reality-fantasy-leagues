@@ -107,6 +107,40 @@ test("a claim: nobody done is asked to replace anyone, and no waiver push reache
   }
 });
 
+// Lane 7 part 13 (the main session, 2026-12-21: as Yahoo locks eliminated teams): the engine takes no move of theirs either.
+test("out of the playoffs: no claim, no free agency, no automatic fill; whoever they hold stays, and a seed's moves go through", () => {
+  const W = S.WaiverLogic;
+  const NOW = Date.parse("2026-12-01T00:00:00Z");
+  const s = league({ ...RIVALS, extras: { waivers: { feel: "balanced", replace: "always", short: null, order: "rolling", hours: 24, windows: { schedule: "everyEpisode", every: 2, swaps: 1 }, autoFill: true, freeAgency: true } } });
+  for (const n of [1, 2]) night(s, n, ["ann", "bo"]);
+  // A week's worth of each: cy lost C6 before the playoffs were seeded, and so did ann (C1).
+  const PLAYED = (n) => W.process(s, {}, { now: NOW + n, by: "commissioner" });
+  assert.deepEqual(W.movers(s).sort(), PLAYERS, "everyone, before the seeds");
+  assert.equal(W.doneProblem(s, "cy"), null);
+  night(s, 3, ["ann", "bo"]);
+  const seeds = S.MatchupLogic.run(s).seeds;
+  const out = PLAYERS.find((p) => !seeds.includes(p));
+  const lost = (p) => s.castaways[PLAYERS.indexOf(p) * 3 + 1].id;
+  for (const p of [seeds[0], out]) S.addElimination(s, ep(s, 3).id, lost(p), "Voted Out");
+  s.midSeason = { ...(s.midSeason ?? {}), log: [], waivers: { periods: [{ id: "w3", episode: 3, phase: "open", openedAt: new Date(NOW).toISOString(), window: true, swaps: 1, claimsIn: [], autoFills: [] }] } };
+  const period = W.current(s);
+  assert.deepEqual(W.movers(s).sort(), [...seeds].sort());
+  assert.deepEqual(W.rotation(s).sort(), PLAYERS, "the league's teams are counted as they were");
+  const pair = (p, add) => ({ pairs: [{ addId: s.castaways[add].id, dropId: lost(p) }] });
+  assert.equal(W.checkClaim(s, period, out, pair(out, 12)).error, "Out of the playoffs: no more pickups");
+  assert.ok(W.checkClaim(s, period, seeds[0], pair(seeds[0], 12)).claim);
+  // A claim of theirs saved some other way isn't run: the castaway they wanted stays free.
+  PLAYED(3);
+  assert.equal(period.phase, "processed");
+  assert.equal(period.run.results.some((r) => r.playerId === out), false, "and the run says nothing of them");
+  assert.equal(W.freeAgencyMove(s, out, s.castaways[12].id, lost(out), NOW + 10), "Out of the playoffs: no more pickups");
+  W.close(s, NOW + 3600e3);
+  const holds = (p) => s.castaways.filter((c) => (c.ownerIds ?? []).includes(p) && c.status === "active").length;
+  assert.equal(holds(out), 2, "never filled for them");
+  assert.equal(holds(seeds[0]), 3, "a seed's spot is");
+  assert.equal((s.castaways.find((c) => c.id === lost(out)).ownerIds ?? []).includes(out), true, "whoever they hold stays theirs");
+});
+
 test("a cut seat and a pool's lives gone: done, with nothing asked", () => {
   const cut = league({ preset: "weekly-lineup", rank: { by: "standing", cut: [{ at: { episode: 2 }, out: 1 }] } });
   night(cut, 1, ["ann", "bo", "cy"]);
@@ -134,4 +168,16 @@ test("the row for someone out: how far they went, beside the place, on every sta
   const p = M.leadWords({ lead: "still-in", seats: [seat("Alex", 1, 2), seat("Riley", 2, 1), seat("Jordan", 4, 0, true)] });
   assert.equal(p.chip, "Out");
   assert.deepEqual(M.cardWords(p, { life: "final", line: "Finale next" }, { place: 4 }), { chip: "4th", fact: "Out of lives · 2 still in", won: false });
+});
+
+test("a game that ended before its season asks nobody for the next episode, once your mark has seen it end", () => {
+  const cut = league({ preset: "weekly-lineup", rank: { by: "standing", cut: [{ at: { every: 1 }, out: 1 }] } });
+  night(cut, 1, ["ann", "bo", "cy"]);
+  assert.ok(asked(cut, "ann", 1).includes("lineup"));
+  night(cut, 2, ["ann", "bo"]);
+  night(cut, 3, ["ann"]);
+  assert.equal(S.gameOver(cut), true);
+  assert.deepEqual(asked(cut, "ann", 3).filter((k) => k !== "results"), []);
+  // Behind: nothing says it ended until they've seen it.
+  assert.ok(asked(cut, "ann", 2).includes("lineup"));
 });

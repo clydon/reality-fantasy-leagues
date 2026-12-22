@@ -912,12 +912,24 @@ async function listDue(pool, opts = {}) {
  * into whatever the episode already has; trivia's questions, checked, go in trivia_questions (0140); bingo's squares, checked,
  * go in bingo_squares (0146) as the episode's bank, or with `job.forSeason` the season's own. `send` (the app's) also files
  * either as a source: a quick answer it can't trust yet waits for a commissioner and counts as a failed try, so it's asked again.
- * `dry` asks and parses but writes nothing.
+ * `dry` asks and parses but writes nothing. `record` (the app's recordAiUse) writes a run that asked nothing's row in ai_usage.
  */
-async function runJob(pool, job, { ask: askAny, send = null, dry = false } = {}) {
+async function runJob(pool, job, { ask: askAny, send = null, dry = false, record = null } = {}) {
   const { season, episode, kind } = job;
-  const ask = (prompt, o = {}) => askAny(prompt, { kind, ...o });
   const slot = job.slot || "now";
+  // Each ask's row in ai_usage (src/lib/server/ai-usage.ts, through askBot's `use`): this run's kind, season, episode and row, and who
+  // set it off: someone's ask ("asked"), the desk's Run now ("now": its request or its caller says whose), else the bot's clock.
+  const use = (extra) => ({
+    feature: kind,
+    seasonId: season.id,
+    episode,
+    ...(runId ? { ref: `run:${runId}` } : {}),
+    ...(job.leagueId ? { leagueId: job.leagueId } : {}),
+    ...(slot === ASKED_SLOT ? { trigger: "person" } : slot === "now" ? {} : { trigger: "schedule" }),
+    ...job.use,
+    ...extra,
+  });
+  const ask = (prompt, o = {}) => askAny(prompt, { kind, ...o, use: use(o.use) });
   const started = Date.now();
   let runId = null;
   if (!dry) {
@@ -1021,12 +1033,18 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false } = {})
       return finish(true, quickMessage(q), q);
     }
     // Asked again for just what's new: only the questions its stored answers have nothing for (none: nothing to ask).
-    const { prompt, castCount, only } = await Research.buildPasteImportPrompt(pool, season.slug, season.season_number, episode, {
+    const { prompt, castCount, only, questions } = await Research.buildPasteImportPrompt(pool, season.slug, season.season_number, episode, {
       structured: true,
       ...(job.mode === "missing" ? { only: "missing" } : {}),
     });
-    if (!prompt) return finish(true, "Nothing new to ask: its answers have every question already", { only: [], live: null });
-    const { answer } = await ask(prompt, { progress: progressFor(castCount) });
+    // The ladder (docs/AI-USAGE.md): of the episode's questions, the ones its stored answers (an earlier run, or another couch's
+    // answer) have already; asked again for just the rest.
+    const ladder = ladderOf(questions, only);
+    if (!prompt) {
+      if (!dry) await recordNothingAsked(record, use({ ladder }));
+      return finish(true, "Nothing new to ask: its answers have every question already", { only: [], live: null });
+    }
+    const { answer } = await ask(prompt, { progress: progressFor(castCount), use: { ladder } });
     const { rows: prior } = await pool.query(
       "SELECT 1 FROM episode_research WHERE show_id=$1 AND season_number=$2 AND episode_number=$3 AND source = 'combined'",
       [season.show_id, season.season_number, episode]
@@ -1154,15 +1172,38 @@ async function factsJob(pool, job, { ask, dry, runId, finish }) {
   return finish(true, `${line}${filed.changed ? "" : " (nothing new: research was already sure)"}`, { ...result, filed: filed.episodeFacts, changed: filed.changed });
 }
 
+/**
+ * The ladder's count for a full run (docs/AI-USAGE.md): of the episode's `questions`, the ones asked (`only`, the keys a cut-down ask
+ * asks; null: every one) and the ones the stored answers (an earlier run, or another couch's answer) had already. Pure.
+ */
+function ladderOf(questions, only) {
+  const asked = only ? Math.min(only.length, questions) : questions;
+  const reused = Math.max(0, questions - asked);
+  return { questions, asked, reused, reusedBy: { stored: reused } };
+}
+
+/**
+ * A run that asked the AI nothing (every question had an answer already) is a row too, so what the ladder saved counts
+ * (src/lib/server/ai-usage.ts recordAiUse; `record`, the app's, injected as `ask` is: a script without it records nothing).
+ */
+async function recordNothingAsked(record, use) {
+  if (!record) return;
+  try {
+    await record({ ...use, trigger: use.trigger || "schedule", way: "none", provider: null, promptChars: 0, answerChars: 0, ok: true, seconds: 0 });
+  } catch {
+    /* recording never fails a run */
+  }
+}
+
 /** What the VM's timer calls: runs the earliest due job, if any. */
-async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId } = {}) {
+async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId, record = null } = {}) {
   const startedAt = Date.now();
   const plan = await planRuns(pool, { now, seasonId });
   const [job] = plan.due;
   if (!job) return { job: null, next: plan.next };
   const label = `${job.season.slug} season ${job.season.season_number} episode ${job.episode} ${job.slot}`;
   console.log(`[bot-research] running ${label}`);
-  const outcome = await runJob(pool, job, { ask, send, dry });
+  const outcome = await runJob(pool, job, { ask, send, dry, record });
   console.log(`[bot-research] ${label}: ${outcome.ok ? "ok" : "failed"} in ${outcome.seconds}s: ${outcome.message}`);
   // Planned again: this try changed the history (a retry's time, or the next slot). `now` moves on by
   // however long the run took, so a test clock stays a test clock.
@@ -1176,6 +1217,7 @@ async function runNext(pool, { ask, send = null, now = new Date(), dry = false, 
 
 module.exports = {
   KINDS,
+  ladderOf,
   SLOT_RE,
   DEFAULT_SCHEDULE,
   FACTS_BEFORE_FINAL,

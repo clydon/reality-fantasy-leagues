@@ -13,6 +13,9 @@
 //     [--merge=unrecorded]  the merge as Survivor 51's own records have it: confirmed on the desk, its moves never accepted, so the
 //                           season's results and every game still have everyone on their old tribe (lib/game/one-group.ts reads it)
 //   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
+//     hardening (part 5), on top of any stage, the season Tonight opens: --no-count (its length isn't listed), --episodes=30, --long (a
+//     long show name, long names for who left), --drop (with --stage=premiere: every episode at once, a day
+//     and a half off), --solo (casey is on no couch and plays nothing; a show without groups is --stage=traitors)
 //   node scripts/dev-test/tonight-lab-world.js down     (the couch gone, the clock back to now)
 //
 // The season's research is read from --source, a local database holding Survivor 51's (the show's tables only: real-season.js), and
@@ -89,7 +92,18 @@ const real = require("./real-season");
       await require("./fixture-art").borrow(pool, s.copy.slug, s.copy.show);
       for (const [who, seen] of Object.entries(s.copy.seen))
         await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3", [uid[who], c.seasonId, seen]);
+      // The same season copied: its people go by what they do there ("Kilby"), from its first episode.
+      await pool.query("UPDATE season_cast c SET goes_by = o.goes_by FROM season_cast o WHERE c.season_id = $1 AND o.season_id = $2 AND o.name = c.name", [c.seasonId, w.seasonId]);
       seasonId = c.seasonId;
+    }
+    if (args.includes("--no-count")) await pool.query("UPDATE show_seasons SET episode_count = NULL WHERE id = $1", [seasonId]);
+    if (arg("episodes")) await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [seasonId, Number(arg("episodes"))]);
+    if (args.includes("--drop")) await pool.query("UPDATE show_seasons SET release = 'binge', drop_at = $2 WHERE id = $1", [seasonId, new Date(Date.parse(s.at) + 34 * 3600_000).toISOString()]);
+    if (args.includes("--solo")) await pool.query("DELETE FROM couch_members WHERE user_id = $1", [uid.casey]);
+    if (args.includes("--long")) {
+      await pool.query("UPDATE shows SET name = 'ZT The Real Housewives of Salt Lake City' WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [seasonId]);
+      // What two of the cast go by, long: the strip's boxes, the roster's tiles and the reveal's plates hold them.
+      await pool.query("UPDATE season_cast SET goes_by = CASE WHEN rn % 2 = 0 THEN 'Christopher' ELSE 'Bartholomew-James' END FROM (SELECT id AS cid, row_number() OVER (ORDER BY id) rn FROM season_cast WHERE season_id = $1) x WHERE season_cast.id = x.cid AND x.rn <= 6", [seasonId]);
     }
     const out = arg("out", path.join(".ui-atlas", "ti", "world.json"));
     fs.writeFileSync(out, JSON.stringify({ ...w, survivorSeasonId: w.seasonId, seasonId, stage, at: s.at }, null, 2));

@@ -20,7 +20,7 @@ import { useFinalWhen } from "../final-words";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { Block, Face } from "./parts";
+import { Block, Face, IconBox } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
@@ -48,6 +48,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
 import { TonightBody } from "./tonight/body";
+import { useLook } from "./tonight/motion";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -79,6 +80,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const drill = useGameDrill(show);
   const sit = useStartSituation(show);
   const lab = useTonightLab(show);
+  const { play } = useLook();
   const seen = latestSeen(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
@@ -97,6 +99,8 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <FinalStretch show={show} />
       {lab ? (
         <TonightBody
+          // News played (a reveal closing back onto Tonight with your mark moved): the body opens on the new episode.
+          key={play}
           show={show}
           lab={lab}
           open={open}
@@ -221,7 +225,7 @@ function FinalStretch({ show }: { show: ShowData }) {
         {left} {(left === 1 ? w.episode : w.episodes).toLowerCase()} left. A game for the final stretch?
       </h3>
       <p className="mt-0.5 text-detail text-muted-foreground">Anyone who joins starts even.</p>
-      <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border/70">
+      <div className="mt-2.5 overflow-hidden rounded-[4px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border/70">
         {starters.map((s) => (
           <button
             key={s.base}
@@ -264,6 +268,13 @@ function DropPlate({ show }: { show: ShowData }) {
   const n = episodesOf(show);
   const who = (show.people ?? []).filter((p) => p.userId !== me.id && p.watching).map((p) => p.name);
   const line = [show.header.show.network, show.solo ? null : who.length ? `${namesOf(who)} ${who.length === 1 ? "is" : "are"} waiting for it` : "Be the first on the couch"];
+  // A show's Tonight has said when, how long until and that it's all at once (the header's answer): what's left is who's waiting, a line.
+  if (show.header.show.kind !== "sport")
+    return (
+      <p data-drop-plate className="mt-4 px-4 type-small text-muted-foreground">
+        {line.filter(Boolean).join(" · ")}
+      </p>
+    );
   return (
     <section className="mt-[18px] px-4">
       <div data-drop-plate className="flex flex-col gap-1 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
@@ -757,16 +768,17 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
         )}
         {couchId && <PlanPlates plans={plans} me={me.id} />}
         {together && (
-          <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
-            <Users className="size-5 flex-none text-muted-foreground" aria-hidden />
+          <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className={`nd-press flex min-h-[60px] w-full items-center gap-3 border-border py-2 text-left ${games ? "border-t" : "border-t first:border-t-0"}`}>
+            {/* A show's rows wear the Watch along row's sign, so the three read as one list. */}
+            {games ? <Users className="size-5 flex-none text-muted-foreground" aria-hidden /> : <IconBox icon={Users} />}
             <span className="min-w-0 flex-1">
-              <b className="block text-row font-semibold">Watch it together</b>
-              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : "Ask the couch for the live airing, or pick a time"}</small>
+              <b className="block text-row font-semibold">{games ? "Watch it together" : "Plan it with the couch"}</b>
+              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
         )}
-        {bingo && <BingoRow target={bingoTarget(show, bingo)} title={bingo === up.number ? "Your bingo card" : undefined} />}
+        {bingo && <BingoRow target={bingoTarget(show, bingo)} icon={!games} title={bingo === up.number ? "Your bingo card" : undefined} />}
         {/* Its quick games (tonight-night-spec.md block 5): yours with your move's state, then the couch's you could join. */}
         {games && <TonightNights show={show} part="next" />}
         {games && <JoinRows show={show} ep={up.number} />}

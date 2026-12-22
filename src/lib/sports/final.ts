@@ -33,8 +33,8 @@ export interface StoredGame {
   /** A call's outcome (step 5, live calls: window.ts windowCall), on a call's part of the game: a drive's end ("Punt"), the side
    *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. Left out on anything else. */
   call?: string | null;
-  /** When a call's part was decided (window.ts windowDecidedAt, ms on the game's timeline): its card holds what happened from someone
-   *  behind live until they're past it (BACKLOG 308). Left out on anything else, null while it isn't decided. */
+  /** When a part was decided (window.ts windowDecidedAt, ms on the game's timeline): a call's card holds what happened from someone
+   *  behind live until they're past it (BACKLOG 308). Left out on a whole game, null while it isn't decided. */
   callAt?: number | null;
   /** Its plays as a part of the game reads them (sports/window.ts: docs/PLAN-make-a-game.md step 1), compact: kept apart from the
    *  final (sports_plays), only for a game a part reads; left out when the summary had none. */
@@ -148,7 +148,7 @@ export function partGame(g: StoredGame, part: PlayWindow): { game: StoredGame; d
   const decided = windowDone(g.plays, part, g.final);
   // A call's part (a drive, the next score, a side reaching a number): what happened in it, once it's decided.
   const isCall = part.to.kind === "unit" || part.to.kind === "score" || part.to.kind === "reach";
-  const call = isCall ? { call: decided ? windowCall(g.plays, part, g.final, { kicks: "FGA", punts: "PUNT" }) : null, callAt: decided ? windowDecidedAt(g.plays, part, g.final) : null } : {};
+  const call = { callAt: decided ? windowDecidedAt(g.plays, part, g.final) : null, ...(isCall ? { call: decided ? windowCall(g.plays, part, g.final, { kicks: "FGA", punts: "PUNT" }) : null } : {}) };
   const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays, ...call };
   return { game, decided, opensAt: windowOpenedAt(g.plays, part) };
 }
@@ -211,7 +211,7 @@ export function storedFacts(sport: Sport, g: StoredFinal, status: SportsGameFact
   if (g.kind) return gameFacts(sport, finalState(g), { status, people: g.people, card: g.kind === "card" ? g.card : null });
   const shootout = Object.fromEntries(g.sides.flatMap((s) => (typeof s.shootout === "number" ? [[s.id, s.shootout]] : [])));
   const facts = gameFacts(sport, storedState(g), { status, sides: g.sides.map((s) => s.id), people: g.people, ...(Object.keys(shootout).length ? { shootout } : {}), ...(g.periods?.length ? { periods: g.periods } : {}) });
-  return g.call !== undefined ? { ...facts, call: g.call, callAt: g.callAt ?? null } : facts;
+  return g.callAt === undefined && g.call === undefined ? facts : { ...facts, ...(g.call !== undefined ? { call: g.call } : {}), callAt: g.callAt ?? null };
 }
 
 /**

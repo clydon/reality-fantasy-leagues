@@ -203,8 +203,10 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
             COALESCE((l.settings->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind,
             -- A call: its one question settled from the plays (a game of questions keeps them in settings.questions; a stored spec in
             -- settings.game.ask: game-spec/settings.js gameOf).
-            (COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') = 'call'
-              AND COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'by' = 'final') AS live_call,
+            -- One made from a prompt that came up in the live view (make-game.ts MakeAsk.prompt) is a call whatever it asks.
+            ((COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') = 'call'
+              AND COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'by' = 'final')
+              OR COALESCE(l.settings->'make'->>'prompt', '') = 'true') AS live_call,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids
        FROM leagues l
        LEFT JOIN shows s ON s.slug = l.settings->>'showId'

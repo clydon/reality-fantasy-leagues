@@ -173,6 +173,9 @@ export interface GameRef {
   /** Your own games: whether it asks you something an episode ("each"), only at the finale, or never (best ball, Outlast after its
    *  draft): Home's plate says "All set" only where a move exists and is made. Absent: not known (said as before). */
   asks?: "each" | "finale" | null;
+  /** Your own games: whether it can still move for you, as far as you've seen (action-items.js playsOn: not over, and you're not out of
+   *  it). Home's hero leads with a show you play on. Absent: not known (counted as playing). */
+  plays?: boolean;
 }
 
 export interface SeasonHeader {
@@ -2668,15 +2671,17 @@ import type { PickMatchup } from "@/lib/sports/pick-matchup";
 export function useMatchupGame(league: string | null, event: string | null) {
   return useQuery({
     queryKey: ["new-design", "matchup-game", league, event],
-    queryFn: () => get<{ game: MatchupGame }>(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`),
+    // ESPN refusing the server, the phone asks ESPN itself (direct.ts).
+    queryFn: () => espn.matchup(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`, league!, event!),
     enabled: !!league && !!event,
     staleTime: 10_000,
-    refetchInterval: (q) => (q.state.data?.game.state === "in" ? 15_000 : false),
+    // A read that failed (ESPN not answering) is asked again by itself; a game that isn't there (404) isn't.
+    refetchInterval: (q) => (q.state.status === "error" ? ((q.state.error as { status?: number } | null)?.status === 404 ? false : 20_000) : q.state.data?.game.state === "in" ? 15_000 : false),
     retry: 1,
   });
 }
 export type { MatchupGame, MatchupTeam, StatRow, LeaderRow, Leader } from "@/lib/sports/matchup-game";
-import type { MatchupGame } from "@/lib/sports/matchup-game";
+import { espn } from "@/lib/sports/direct";
 
 /** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
  *  pick in each, and the picks you may see. */
@@ -2708,12 +2713,19 @@ export type { CouchAsk } from "@/lib/server/sports/asks";
 import type { CouchAsk } from "@/lib/server/sports/asks";
 
 /** Your answer to one of the couch's questions on a game (POST /api/sports/ask: asks.ts), null taking it back; the question as it
- *  stands after, or null once nobody's in it. */
+ *  stands after, or null once nobody's in it. `people`, `ask`: a most's two, and its words, as the screen showed them. */
 export function useAnswerAsk(couchId: string | null, league: string) {
   const client = useQueryClient();
   return useCallback(
-    async (body: { event: string; team: string; id: string; answer: string | null; line?: number | null }) => {
-      const r = await post<{ ask: CouchAsk | null }>(`/api/sports/ask?couch=${couchId}`, { league, ...body });
+    async (body: { event: string; team: string; id: string; answer: string | null; line?: number | null; people?: string[]; ask?: string }) => {
+      const r = await post<{ ask: CouchAsk | null }>(`/api/sports/ask?couch=${couchId}`, { league, ...body }).catch((e) => {
+        // Refused as the game stands now (the two players aren't the question's any more): both reads again, so the next tap is on who is.
+        if ((e as { status?: number }).status === 409) {
+          void client.invalidateQueries({ queryKey: ["new-design", "matchup", league, body.event] });
+          void client.invalidateQueries({ queryKey: ["new-design", "matchup-couch", couchId, league, body.event] });
+        }
+        throw e;
+      });
       void client.invalidateQueries({ queryKey: ["new-design", "matchup-couch", couchId, league, body.event] });
       void client.invalidateQueries({ queryKey: ["new-design", "my-sports-games"] });
       return r.ask;
@@ -3224,8 +3236,8 @@ export function useRedditPick(place: RedditPlace) {
   };
 }
 
-/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 20 s while
- *  the live view's open (shared at the edge: one read a game, whoever's watching). */
+/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 10 s while
+ *  the live view's open live, 20 s behind (shared at the edge: one read a game, whoever's watching). */
 export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
   const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
@@ -3235,9 +3247,9 @@ export function useRedditGame(league: string, teams: string[], names: string[], 
         `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" })}`
       ),
     enabled: on && !!startsAt && teams.length > 0,
-    refetchInterval: 20_000,
+    refetchInterval: win ? 20_000 : 10_000,
     refetchIntervalInBackground: false,
-    staleTime: 15_000,
+    staleTime: win ? 15_000 : 8_000,
     retry: 1,
   });
 }

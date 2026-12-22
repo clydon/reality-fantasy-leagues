@@ -34,7 +34,8 @@ export function ArtField({ show, className = "", wash = "default", children, pos
   const washes = {
     default: `linear-gradient(180deg, rgba(11,14,21,.28) 0%, rgba(11,14,21,.58) 45%, rgba(11,14,21,.88) 78%, var(--background) 100%)`,
     low: `linear-gradient(180deg, rgba(11,14,21,.1) 0%, rgba(11,14,21,.2) 40%, rgba(11,14,21,.82) 80%, var(--background) 100%)`,
-    side: `linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
+    // (The top's own shade: the bar's title and your mark's line stay legible over a bright sky, past the side wash's end.)
+    side: `linear-gradient(180deg, rgba(11,14,21,.5) 0%, transparent 34%), linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
   };
   return (
     <div className={`dark relative isolate overflow-hidden text-white ${className}`}>
@@ -59,7 +60,8 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
         {back?.label ?? "Home"}
       </button>
       {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
-      {title && <b className="min-w-0 flex-1 truncate text-center type-row font-semibold text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{title}</b>}
+      {/* A long one takes two smaller lines ("The Real Housewives of Salt Lake City 6"), never its season cut off. */}
+      {title && <b className={`min-w-0 flex-1 text-center text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)] ${title.length > 24 ? "line-clamp-2 text-detail leading-tight [text-wrap:balance]" : "truncate type-row"} font-semibold`}>{title}</b>}
       <span className={`${title ? "" : "ml-auto "}flex min-w-0 items-center gap-1`}>
         {right}
         {menu ? (
@@ -154,12 +156,15 @@ export function WatchRow({ n, sub, onClick }: { n: number; sub: string; onClick?
 export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
   if (!lab.finals.length) return null;
   const won = lab.finals.filter((f) => f.won).length;
+  // What you won first; six games said, the rest counted.
+  const said = [...lab.finals].sort((a, b) => Number(b.won) - Number(a.won)).slice(0, 6).map((f) => f.words);
+  const more = lab.finals.length - said.length;
   return (
     <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
       <span className="min-w-0 flex-1">
-        <b className="block type-row">{won ? `You won ${won} of your ${lab.finals.length} games` : `Your ${lab.finals.length} games are final`}</b>
+        <b className="block type-row">{won ? (lab.finals.length === 1 ? "You won your game" : `You won ${won} of your ${lab.finals.length} games`) : lab.finals.length === 1 ? "Your game is final" : `Your ${lab.finals.length} games are final`}</b>
         {/* Every game whole, never cut (the main session, 2026-12-21): the line wraps. */}
-        <small className="block type-small text-muted-foreground">{lab.finals.map((f) => `${f.place ? nth(f.place) : "–"} in ${f.name}`).join(" · ")}</small>
+        <small className="block type-small text-muted-foreground">{[...said, ...(more > 0 ? [`and ${more} more`] : [])].join(" · ")}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>

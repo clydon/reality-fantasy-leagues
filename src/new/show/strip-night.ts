@@ -109,6 +109,9 @@ export interface NightGroup {
   due: boolean;
   /** Its moves for the episode are locked for you. */
   locked: boolean;
+  /** Its locked faces drawn grey (a sport's). On a show grey is gone, everywhere on the page: a locked starter keeps their colour and the
+   *  padlock says it (the check: someone behind read three locked starters as voted out). */
+  frozen?: boolean;
 }
 
 /** Your moves for episode `n`, game by game: a lineup's starters and its open slots, a pick or its empty place, then anyone owed a
@@ -123,7 +126,7 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
       const c = g.cast.find((x) => x.id === id);
       return { id, name: c?.name ?? "", photo: c?.photo ?? null };
     };
-    const base = { leagueId: g.leagueId, name, colour: gameColour(g.gameName), due: due.has(g.leagueId) };
+    const base = { leagueId: g.leagueId, name, colour: gameColour(g.gameName), due: due.has(g.leagueId), frozen: show.header?.show.kind === "sport" };
     const L = g.lineup;
     if (L && L.episode === n) {
       const starters = L.starters.slice(0, L.slots);

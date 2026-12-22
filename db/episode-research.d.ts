@@ -74,7 +74,7 @@ export function buildPasteImportPrompt(
   episodeNumber: number,
   /** structured: kept for callers; the prompt always asks for the checklist as JSON (schema + a pre-filled skeleton). */
   opts?: { structured?: boolean }
-): Promise<{ prompt: string; castCount: number; betCount: number }>;
+): Promise<{ prompt: string; castCount: number; betCount: number; questions: number }>;
 
 /**
  * The manual counterpart to researchSeasonEpisode: fits whatever free-text notes the admin pastes back

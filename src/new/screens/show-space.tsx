@@ -1,7 +1,7 @@
 "use client";
 
 import { MovesListSheet } from "../show/moves-list";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
@@ -12,7 +12,7 @@ import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
 import { useNav } from "../nav";
 import { isShowTab, paths, SHOW_TABS, type ShowTab } from "../routes";
-import { startTuneBack, tunedIn } from "../tune-in";
+import { startTuneBack, tunedIn, useTuningIn } from "../tune-in";
 import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
@@ -54,6 +54,7 @@ import { epName, showWords } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
 import { markGames } from "../ui/fold";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
+import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
 
@@ -328,6 +329,14 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
   const lab = useTonightLab(show, a2);
+  // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
+  // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
+  const me = useMe();
+  const covered = !!useSearchParams().get("page");
+  const tuning = useTuningIn(seasonId);
+  const looking = { id: `${me.id}:${seasonId}`, ready: a2 && !ro && !!lab, shown: a2 && known && !!lab && !covered && !tuning, mark: lab?.mark ?? 0, stage: lab?.stage ?? "" };
+  const seenKey = (show.people ?? []).map((p) => `${p.userId}:${p.seen ?? ""}`).join(",");
+  const people = useMemo(() => Object.fromEntries((show.people ?? []).map((p) => [p.userId, p.seen ?? null])), [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
@@ -343,7 +352,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       { label: "Home", onClick: () => nav.back(paths.home, undefined, startTuneBack(seasonId) ? "tune" : undefined, (p) => p.startsWith(`/show/${seasonId}/`)) };
   const menu = ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />;
   return (
-    // The strip and Last time's pager (part 2) on one episode (A 2.0: a tap on a box opens its card; the pager moves the ring).
+    <LookProvider {...looking} people={people}>
+    {/* The strip and Last time's pager (part 2) on one episode (A 2.0: a tap on a box opens its card; the pager moves the ring). */}
     <EpisodeFocus start={a2 ? (lab?.last?.number ?? null) : null}>
       {a2 ? (
         // The page appears once (the user, 2026-12-18): the answer and the strip with the rest of Tonight, their places held till then.
@@ -418,6 +428,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         </>
       )}
     </EpisodeFocus>
+    </LookProvider>
   );
 }
 

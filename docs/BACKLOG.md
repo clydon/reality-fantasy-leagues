@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.)
+  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.) On 2026-12-21 the main session took 640 to 649 for itself (lanes reach 626 and up on their own branches); its next is 643.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -74,7 +74,19 @@ trivia and a top bar for several leaving at once. An A 2.0 is being mocked in mo
 plain answer line and named couch row. **The user approved A 2.0 (2:20 PM); its build is docs/PLAN-tonight-a2.md, on
 tonight-motion.** The headline's case: a short caps headline with the sentence under it (the main session's call; the user can
 overturn it). The five Games items noticed here are done with part 3's one card a game (names whole; no yellow on a card; who's gone
-greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). [M · redesign]
+greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the final buttons). **Built, all five
+parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
+Thien An Nguyen on the desk. [M · redesign]
+
+**650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
+A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
+the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path
+(scripts/dev-test/check-ask-people.js) and the panel read as text, not in a browser:
+- **At 390 on a real game:** More picks before kickoff, live (both plates now have their own yards, leading their side or not) and at the
+  final; the watch along's chip (its place is among the two); the game's own page (only the two faces offered); the result's push. [S]
+- **A starter ruled out late can leave his stat unasked:** the projections are kept six hours (projections.ts KEEP_MS), so until they're
+  read again his back-up has none, and the question is left out rather than asked of a third-stringer. A shorter keep in a game's last
+  hours would close it (one ask of Sleeper, ~2 MB). [S · hosting]
 
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
@@ -93,9 +105,6 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 - **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
   `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
   lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
-- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
-  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
-  its stage didn't hit it. [the redesign lane]
 - **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
   finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
   show 2nd and 3rd swapped on the tags. [the engine]
@@ -122,16 +131,44 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
+  35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
+  the hero's rule, and a seat out of the playoffs locked. Left from it:
+  - The bell: a pool with two picks a night names only the first ("you lost a life / Jelly went home" about someone who stayed). Lane 8's
+    slide-rows.ts poolPicks and leftWords name both: use them once grid-8 is merged (push-events.ts, the night row's pool branch).
+  - Weekly goals' own fact ("3 of 5 goals") beside the standing, a bounty's or a secret role's, an over or under's line, and an auction
+    draft's budget ("$34 left") on Home and the Games row: open; the auction draft still has no witness.
+  - "You win if Mike wins" on the finale's eve (BACKLOG 576).
+  - A head to head decided by its record says only "You won"; "with 9 wins" would say how.
+  - The couch's win shows two of its faces.
+  - The page and the watch along still say "Your winner: Mike"; Home and the Games row say "Your pick to win" (told to lane 8).
+  - Confidence picks' night in the bell says "Alexis, your 1st"; lane 8's slide says "Your 1st went home" ("1st at what?"). Take it in
+    sheetNightWords and delete lane 8's `ranked` lines in answers.ts revealAnswers.
+  - A cold first load draws Home's plate before the couch's read is in, then its rows push the page down: hold the height.
+  - Injured reserve: a seat out of the playoffs can still drop a player there (passed to the sports lane by the main session).
+- **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
+  won drawn under it. Left from it:
+  - A market's week by week isn't on the game's read (only now and the episode before), so The Market shows totals.
+  - Not shot: a winner with an uploaded photo, nine people or more, 200% text, a sport's season, a pool the whole couch lost.
+  - Two level on lives at the end by a tie-break say only when the last of them went out.
+- **Lane 8, part 1 done (grid-8): the reveal's game slide for every kind of game** (decisions.md "Lane 8, part 1"; 316 open to 283; the
+  reveal's column closed). Left from it:
+  - A whole team's faces carry no points (One From Each pays +6 and nothing says why), and The Market shows no team: a market's people
+    and what each is worth tonight.
+  - Head to head: three people level on record are 1st, 2nd and 3rd and nothing says what split them.
+  - "Same lineup as Lineup League" shows faces only; whoever skipped ahead never saw the reasons (part 2's choice, kept).
+  - Season calls: who else said each of the final three; nobody's standing before the finale.
+  - The next cut is read against the episodes made so far, not the season's length (game-view.ts twistsOf's `last`), so a guillotine that
+    cuts every four never says its next cut until the episode before it: every view, the engine's reader.
+  - The Pool's bell row names only the first of two picks (push-events.ts; lane 7 told). The bell's ranking still says "Alexis, your 1st"
+    where the slide says "Your 1st went home" (sheetNightWords: lane 7 told).
+  - Motion, 200% text, a solo player and the slow filmstrip weren't shot.
 - **Part 12 done (session 62): out of it, and over** (decisions.md "Lane 7, part 12"; 347 open to 316). Nobody who can't score any more is
   asked for a move (src/lib/game/seat-done.js), and the bell's end line says who won, how and your finish, in Home's words, for every kind
   of game. Left from it:
-  - Should someone out of the playoffs still be able to claim a free castaway? The engine takes it (WaiverLogic, and its auto-fill still
-    fills their team), which can cost a finalist the player. The user's; an engine change (long checks).
-  - Home and the Games row still name Bingo's and an own-pace game's winner while someone hasn't watched (the bell waits: push-events.ts
-    stillToPlay). "Alex leads · waiting on Sam" would say it (game-view.ts `waitingOn` has it for pools).
   - An end told late: a game that ended at an earlier episode and was never told is told at your next reveal (question games made before
     this part, once).
   - Tonight's final cards say a race and a knockout were won "by 3.5 points"; the bell and Games say "reached 50 first", "last one
@@ -1176,6 +1213,24 @@ everyone starts with the points of those already out. Done when each DN entry is
 ---
 
 ## Next: worth doing, about a session each
+
+**641. Uploading your own art for sports, made easy (the user, 2026-12-21).** "we need an easy way for users to upload their own art
+for sports. I think AI already gets casts headshots and the api gets the show art." For a show, the art and the cast's headshots arrive
+by themselves (TMDB, and the bot's cast pages). A sport has neither for its teams: the app never shows a league's or ESPN's logos, so a
+team is our badge (abbreviation on colour) unless a couch sets its own picture, and only the user's own couch has pictures (the one-off
+load, 2026-11-22). The member upload is PLAN-team-logos.md's L3 to L5 (the Terms page, a couch's team pictures, takedowns on the desk)
+and its safety step (re-encode on the server, a classifier, CSAM scanning, a report button): settled, not started. "Easy" is the new
+part: one place a couch sees which teams have no picture yet and adds them in a few taps (from the phone's photos, several at once),
+only that couch sees them, and grandma never meets a file dialog's jargon. Design round first (L3 to L5 together, as the plan says).
+[L · the sports lane, after the big-4 cells]
+
+**642. A setup wizard, eventually (the user, 2026-12-21: "there might be a need for a 'setup' wizard eventually. probably backlog
+that").** One guided pass for whatever a couch's new show or sport still lacks, instead of finding each gap on its own screen: a
+show's rulebook, cast, headshots, art and air schedule (Getting it ready's call sheet already loads these and shows what's still
+being researched), a sport's team pictures (641) and which teams or players a game draws from. Each step offers the free way (the
+do-it-yourself ChatGPT ask, or by hand) beside the bot's, as PLAN-diy.md's ladder does, and says when the bot is paid automation
+(PLAN-monetization.md). Not before 641 and the monetization plan's gate exist. [L · design round first]
+
 
 - **245. A sports squares game passes the engine lab's check on a show.** (Numbered 238 until 2026-11-21, a number another item
   also had.) Found by story-tonight-patterns.js (2026-11-21): a

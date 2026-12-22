@@ -542,7 +542,8 @@ const VOCAB = {
 //               podium: { take: 'top', place: 3 }, a person answer picking up to 3, each who finishes in it right; ties at the
 //               last place all in), a card's bout's (of: 'main', the main event,
 //               the default, or the bout's id); | { by: 'stat', stat, take: most | least | value, of? } a stat in the game:
-//               who has the most or least of it (of: a team, among its players), or how many (of: a player's, a team's; left
+//               who has the most or least of it (of: a team, among its players; for the most, a list of players by their
+//               provider's ids, ['espn:4240391', ...]: between them alone), or how many (of: a player's, a team's; left
 //               out, the game's). A game an episode: asked each episode (once, on a game of one). Graded from the sports'
 //               facts (answers.js sportsVerdict: facts.games, the game as of the viewer's moment)
 //   beat    (A14 part 2) { by: 'bot', none? }: played against the bot's own call ("beat the bot: the AI makes its call too; you
@@ -3073,7 +3074,11 @@ function questionProblems(q, at, s, ids, league) {
   if ((st.by === 'final' || st.by === 'stat') && windowed(q)) add('asked', `A game's ${st.by === 'final' ? 'final is' : 'stats are'} that game's or the whole game's: ask it each episode, or once`);
   if (st.of !== undefined && (st.by === 'stat' || st.by === 'final')) {
     if (!(st.by === 'stat' || st.take === 'winner' || st.take === 'bracket' || st.take === 'wins')) add('settle.of', "Only a stat, who wins a card's bout, a draw's bracket or a team's wins says whose");
-    else if (typeof st.of !== 'string' || !st.of) add('settle.of', "Whose: a player's or a team's id (a card's bout: 'main' or its id)");
+    // Between players it names, by their provider's ids (never names, which nothing would settle by): who has the most among them.
+    else if (Array.isArray(st.of)) {
+      const ids = st.of.filter((x) => typeof x === 'string' && /^[a-z]+:[\w.-]{1,40}$/.test(x));
+      if (st.by !== 'stat' || st.take !== 'most' || q.answer !== 'person' || ids.length < 2 || ids.length !== st.of.length || ids.length > MAX_OPTIONS || new Set(ids).size !== ids.length) add('settle.of', "Between whom: who has the most of a stat among two or more players, by their provider's ids");
+    } else if (typeof st.of !== 'string' || !st.of) add('settle.of', "Whose: a player's or a team's id (a card's bout: 'main' or its id)");
   }
   // C4 (docs/PLAN-sports-couch.md, the season call): how many of the game's games a team wins, the span's, asked once.
   if (st.by === 'final' && st.take === 'wins') {

@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { pool } from "./db";
+import { recordAiUse } from "./ai-usage";
 
 // AI briefs (db/migrations/0064_ai_briefs.sql): a long prompt parked at /b/<code> so a chat link can
 // carry one line pointing at it. The code is a hash of the prompt, so asking twice for the same prompt
@@ -27,12 +28,34 @@ export async function saveBrief(body: string, userId: string): Promise<string> {
 
 /** The brief's text, logging who asked; null when there's no such brief or it's expired. */
 export async function readBrief(code: string, userAgent: string | null, via: "page" | "action"): Promise<string | null> {
-  const { rows } = await pool.query("SELECT body FROM ai_briefs WHERE code=$1 AND expires_at > now()", [code]);
+  const { rows } = await pool.query("SELECT body, created_by FROM ai_briefs WHERE code=$1 AND expires_at > now()", [code]);
   if (!rows.length) return null;
   pool
     .query("INSERT INTO ai_brief_fetches (code, user_agent, via) VALUES ($1, $2, $3)", [code, userAgent?.slice(0, 500) ?? null, via])
     .catch(() => {});
+  void recordBriefAsk(code, rows[0].body.length, rows[0].created_by, readerOf(userAgent, via));
   return rows[0].body;
+}
+
+/**
+ * A prompt carried to someone's own AI (a Copy prompt step's "Open in ChatGPT": components/ask-ai.tsx), as an ask in ai_usage
+ * (ai-usage.ts), once: when an AI first reads its brief, which is when it was really asked (the step parks one as it shows). Not for a
+ * brief that belongs to a do-it-yourself ask (ai_asks), which has its own row. Its answer is pasted back wherever they were, so only
+ * the prompt's size is known. Never throws.
+ */
+async function recordBriefAsk(code: string, promptChars: number, userId: string | null, reader: string): Promise<void> {
+  if (reader === "A browser" || reader === "Unknown") return;
+  try {
+    const { rows } = await pool.query(
+      "SELECT EXISTS (SELECT 1 FROM ai_usage WHERE ref = $1) OR EXISTS (SELECT 1 FROM ai_asks WHERE brief_code = $2) AS had",
+      [`brief:${code}`, code]
+    );
+    if (rows[0]?.had) return;
+    const provider = reader === "Claude" ? "claude" : "chatgpt";
+    await recordAiUse({ feature: "copy-prompt", trigger: "person", way: "diy", provider, userId, ref: `brief:${code}`, promptChars, searched: true, ok: null });
+  } catch (e) {
+    console.error("[ai-usage] couldn't record a brief's ask:", e instanceof Error ? e.message : e);
+  }
 }
 
 export interface BriefFetch {

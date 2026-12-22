@@ -132,8 +132,10 @@ export function matchSleeper(rows: SleeperRow[], cast: CastFor[]): Map<string, S
 }
 
 /** A player's projected yards in one game, for the matchup's most questions (BACKLOG 551: "each leader's projected yards"): their name
- *  as Sleeper has it, their team (a side's id), position, and the yards each way, rounded. */
+ *  as Sleeper has it, their team (a side's id), position, and the yards each way, as projected (a screen says them whole). `id`: who they
+ *  are on their team's roster (the provider's id), once matched there (onRoster); null for someone it doesn't have. */
 export interface ProjectedPlayer {
+  id?: string | null;
   name: string;
   side: string;
   position: string | null;
@@ -142,11 +144,39 @@ export interface ProjectedPlayer {
   RECYDS: number;
 }
 
+/** The yards a most question asks about, each a projection's own number. */
+export type YardStat = "PYDS" | "RYDS" | "RECYDS";
+
+/** A name's first and last, for two lists that write one another way: no suffix ("Walker III", "Harrison Jr.") or punctuation ("D.J."). */
+function nameParts(name: string): { first: string; last: string; full: string } {
+  const words = name.replace(/[.,]/g, "").trim().split(/\s+/);
+  if (words.length > 2 && /^(jr|sr|ii|iii|iv|v)$/i.test(words[words.length - 1])) words.pop();
+  return { first: norm(words[0] ?? ""), last: norm(words.slice(1).join(" ")), full: norm(words.join("")) };
+}
+
+/**
+ * Who on a team's roster a projected player is: their whole name first, then their surname and first initial ("Joshua Palmer" is "Josh
+ * Palmer"), by position where two share those. Null when nobody there is them, or two still could be: never a guess.
+ */
+export function onRoster<P extends { name: string; position?: string | null }>(player: { name: string; position?: string | null }, roster: P[] | null | undefined): P | null {
+  const me = nameParts(player.name);
+  if (!me.full || !roster?.length) return null;
+  const one = (hits: P[]): P | null => {
+    if (hits.length < 2) return hits[0] ?? null;
+    const same = hits.filter((p) => !!p.position && p.position === player.position);
+    return same.length === 1 ? same[0] : null;
+  };
+  const whole = roster.filter((p) => nameParts(p.name).full === me.full);
+  if (whole.length || !me.last) return one(whole);
+  return one(roster.filter((p) => ((x) => x.last === me.last && x.first[0] === me.first[0])(nameParts(p.name))));
+}
+
 /** ESPN's abbreviations Sleeper writes another way. */
 const SLEEPER_TEAM: Record<string, string> = { WSH: "WAS" };
 
-/** The two teams' players with projected yards (passing, rushing or receiving), each side's most first, a dozen a side at most. */
-export function playersOf(rows: SleeperRow[], sides: { id: string; abbreviation: string | null }[]): ProjectedPlayer[] {
+/** The two teams' players with projected yards (passing, rushing or receiving), each side's most first, a dozen a side at most, each
+ *  with who they are on their team's roster (`roster`, where it's been read). */
+export function playersOf(rows: SleeperRow[], sides: { id: string; abbreviation: string | null; roster?: { id: string; name: string; position?: string | null }[] | null }[]): ProjectedPlayer[] {
   const out: ProjectedPlayer[] = [];
   for (const side of sides) {
     const team = side.abbreviation ? (SLEEPER_TEAM[side.abbreviation.toUpperCase()] ?? side.abbreviation.toUpperCase()) : null;
@@ -157,26 +187,28 @@ export function playersOf(rows: SleeperRow[], sides: { id: string; abbreviation:
         name: `${r.player?.first_name ?? ""} ${r.player?.last_name ?? ""}`.trim(),
         side: side.id,
         position: r.player?.position ?? null,
-        PYDS: Math.round(r.stats?.pass_yd ?? 0),
-        RYDS: Math.round(r.stats?.rush_yd ?? 0),
-        RECYDS: Math.round(r.stats?.rec_yd ?? 0),
+        PYDS: r.stats?.pass_yd ?? 0,
+        RYDS: r.stats?.rush_yd ?? 0,
+        RECYDS: r.stats?.rec_yd ?? 0,
       }))
       .filter((p) => p.name && p.PYDS + p.RYDS + p.RECYDS >= 1)
       .sort((a, b) => b.PYDS + b.RYDS + b.RECYDS - (a.PYDS + a.RYDS + a.RECYDS))
-      .slice(0, 12);
+      .slice(0, 12)
+      .map((p) => ({ id: onRoster(p, side.roster)?.id ?? null, ...p }));
     out.push(...mine);
   }
   return out;
 }
 
-/** A person's projected number of a stat (PYDS, RYDS, RECYDS) from the two teams' players: by their side and surname (a suffix either
- *  way: "Walker" is "Walker III"), the most of that stat where two share one; null when nobody matches or they're projected none. */
-export function projectedYards(players: ProjectedPlayer[] | null | undefined, side: string, surname: string, stat: string): number | null {
+/** A person's projected number of a stat (PYDS, RYDS, RECYDS), whole, from the two teams' players: theirs by who they are (`id`, the
+ *  provider's) where the players say, else by their side and surname (a suffix either way: "Walker" is "Walker III"), the most of that
+ *  stat where two share one; null when nobody matches or they're projected none. */
+export function projectedYards(players: ProjectedPlayer[] | null | undefined, side: string, surname: string, stat: string, id?: string | null): number | null {
   if (!players?.length || !["PYDS", "RYDS", "RECYDS"].includes(stat)) return null;
   const want = norm(surname);
   if (!want) return null;
   const last = (n: string) => norm(n.split(" ").slice(1).join(" ") || n);
-  const hits = players.filter((p) => p.side === side && ((l) => l === want || l.startsWith(want) || want.startsWith(l))(last(p.name)));
-  const best = Math.max(0, ...hits.map((p) => p[stat as "PYDS" | "RYDS" | "RECYDS"]));
+  const hits = players.filter((p) => p.side === side && (id && p.id ? p.id === id : ((l) => l === want || l.startsWith(want) || want.startsWith(l))(last(p.name))));
+  const best = Math.round(Math.max(0, ...hits.map((p) => p[stat as YardStat])));
   return best > 0 ? best : null;
 }

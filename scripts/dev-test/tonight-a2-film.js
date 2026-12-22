@@ -12,6 +12,7 @@
 //            -route-box.png and -route-trivia.png (part 2: the last card's box score and trivia's answers, opened);
 //            -route-games.png, -route-games-667.png, -route-games-whole.png, -route-games-open.png (part 3: every game card's night
 //            opened) and -lab-games.png (the Games tab, /show/<id>/games); --only=games or --only=tonight for one tab;
+//            --clip films the route instead, as a clip does the lab (?replay=1): <name>.webm, --reduce its reduced twin
 //            the route's frames go to --out (default .ui-atlas/ti/a2-route), and prints what the first view holds above the tab bar
 // Frames for review go in <out>/frames. Needs the app at BASE with its fake clock (fake-clock.cjs); the browser's clock is set from
 // the same file. Reads only (the swipes are the rails' own scroll; the taps open nothing that writes). zt people only; the clips carry
@@ -99,8 +100,8 @@ async function film({ reduced = false } = {}) {
   const { page } = b;
   const opened = b.origin;
   const t0 = Date.now();
-  await page.goto(lab("replay=1"), { waitUntil: "domcontentloaded" });
-  await page.locator("[data-lab]").waitFor({ timeout: 30000 });
+  await page.goto(ROUTE ? `${BASE}/show/${SEASON}/tonight?replay=1` : lab("replay=1"), { waitUntil: "domcontentloaded" });
+  await page.locator(ROUTE ? "[data-a2-answer] h1" : "[data-lab]").waitFor({ timeout: 60000 });
   const painted = Date.now() - t0;
   const beats = [];
   const beat = (what) => beats.push([what, +((Date.now() - t0 - painted) / 1000 + 0.25).toFixed(2)]);
@@ -118,7 +119,7 @@ async function film({ reduced = false } = {}) {
   }
   await page.waitForTimeout(1300);
   // A box tapped: the one before your mark (the pager below follows it).
-  const box = page.locator("[data-season-strip] button[aria-label$='Open its recap']");
+  const box = page.locator("[data-season-strip] button[aria-label$='Show its recap below']");
   const n = await box.count();
   if (n > 1) {
     beat("tap a box; the pager follows");
@@ -262,7 +263,8 @@ async function route() {
   if (only !== "tonight") await games();
   for (const h of only === "games" ? [] : [844, 667]) {
     const tag = h === 844 ? "" : `-${h}`;
-    await go(`${BASE}/show/${SEASON}`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
+    // (Settled: the news' motion is the clips', and the page's moved clock starts a second page's animations seconds late.)
+    await go(`${BASE}/show/${SEASON}/tonight?look=settled`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
     await shot(`route-first${tag}`);
     console.log(`[a2-film] ${NAME} route ${W}x${h}:`, JSON.stringify(await holds()));
     if (h === 844) {
@@ -301,6 +303,14 @@ async function route() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  if (ROUTE && args.includes("--clip")) {
+    const warm = await phone({ motion: "on" });
+    await warm.page.goto(`${BASE}/show/${SEASON}/tonight?look=settled`, { waitUntil: "load" });
+    await warm.page.locator("[data-a2-answer] h1").waitFor({ timeout: 90000 });
+    await warm.close();
+    const p = await film({ reduced: args.includes("--reduce") });
+    return console.log(`[a2-film] ${NAME} route clip: ${p.file}, painted in ${p.paintedMs}ms, ${p.animations} animations, beats ${p.beats.map((b) => `${b[0]}@${b[1]}s`).join(", ")}${p.off.length ? `, OFF THE RULE: ${p.off.join(", ")}` : ""}${p.errors.length ? `, errors: ${p.errors.join(" | ").slice(0, 300)}` : ""}`);
+  }
   if (ROUTE) {
     await route();
     console.log(`[a2-film] ${NAME}: route frames in ${OUT}`);

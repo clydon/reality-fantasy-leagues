@@ -305,6 +305,7 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
   const week = unseenRun(wv.data?.games, wv.data?.seen);
   if (!week?.run) return null;
   const mine = week.run.moves.find((m) => m.you && m.outcome === "got" && m.add);
+  const sport = show.header?.show.kind === "sport";
   return (
     <section className="mt-[18px] px-4">
       <button
@@ -314,12 +315,13 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
         className="nd-press flex min-h-14 w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate"
       >
         <span className="type-caption -mr-[13px] flex items-center whitespace-nowrap bg-good py-0 pl-[11px] pr-[22px] text-sm tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-          Waivers
+          {sport ? "Waivers" : "New"}
         </span>
         <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
-          <span className="type-caption text-[19px]">Waivers ran</span>
+          {/* On a show, what happened in plain words: "waivers" is the Waivers page's (PLAN-tonight-a2 part 4). */}
+          <span className="type-caption text-[19px]">{sport ? "Waivers ran" : "The replacements are in"}</span>
           <span className="text-detail text-plate-muted">
-            {mine ? "See who you got" : "See who got who"} · {week.name} · after Episode {week.run.episode}
+            {mine ? "See who you got" : "See who got who"} · {week.name} · after {sport ? "Episode" : "Ep"} {week.run.episode}
           </span>
         </span>
         <span className="grid place-items-center px-3">

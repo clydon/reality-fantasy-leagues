@@ -6,7 +6,7 @@ import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
 import { knownMark } from "../couch/where";
-import { gameColour } from "../games";
+import { gameColour, ordinal } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -148,7 +148,6 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
-      {bare && before}
       <section data-start-card={sit.kind} data-start-bare={bare || undefined} className={bare ? "px-4 pt-3" : "mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5"}>
         {/* Led by the timeline's mark for its episode (docs/PLAN-tonight-e.md): outlined, ringed red while it's on. "Tonight" only
             when it airs tonight; otherwise it's what's up next for you. */}
@@ -173,7 +172,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           data-start-go={sit.n}
           onClick={() => openWatch(sit.n)}
           data-start-yellow={yellow || undefined}
-          className={`nd-press ${bare ? "" : "mt-3"} flex h-14 w-full items-center gap-2.5 rounded-[10px] px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
+          className={`nd-press ${bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"} flex h-14 w-full items-center gap-2.5 px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
         >
           <span className={`grid size-[30px] flex-none place-items-center rounded-full ${yellow ? "bg-chyron-foreground text-chyron" : "bg-background text-foreground"}`}>
             <svg viewBox="0 0 24 24" className="ml-0.5 size-[15px] fill-current" aria-hidden>
@@ -181,11 +180,14 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             </svg>
           </span>
           <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
-          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
+          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`}</small>}
         </button>
+        {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
+            the phone's end; what's still to set keeps the yellow, right under it, and the start screen shows it too). */}
+        {bare && <div className="-mx-4">{before}</div>}
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (
-          <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line">
+          <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-bold">
                 {calls.waiting.length} {calls.waiting.length === 1 ? "call" : "calls"} from the couch on {epName(show.words, sit.n, "short")}
@@ -206,7 +208,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         )}
         {/* Show calls: a game on the episode once it's aired (a call needs your point in it: the live view opens with the sheet). */}
         {sit.kind !== "early" && (
-          <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge">
+          <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
             <span className="grid size-9 flex-none place-items-center rounded-[8px] bg-secondary text-[20px] font-bold" aria-hidden>
               +
             </span>
@@ -221,7 +223,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             type="button"
             data-start-alt={sit.kind}
             onClick={() => setGuard(sit.kind === "several" ? "pick" : "one")}
-            className="nd-press mt-2 h-10 w-full rounded-[10px] text-[14.5px] font-bold outline-1 -outline-offset-1 outline-border"
+            className={`nd-press mt-2 w-full text-[14.5px] font-bold outline-1 -outline-offset-1 outline-border ${bare ? "h-11 rounded-[4px]" : "h-10 rounded-[10px]"}`}
           >
             {alt}
           </button>
@@ -336,7 +338,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   const groups: NightGroup[] = [];
   for (const g of play) {
     const place = placeOf(g);
-    const stat = g.gameType === "pickem" ? { big: String(g.you?.week ?? 0), of: "in a row" } : place === "—" ? null : { big: place, of: `of ${g.players}` };
+    const stat = g.gameType === "pickem" ? { big: String(g.you?.week ?? 0), of: "in a row" } : place === "—" ? null : { big: place.replace(/^T(\d+)$/, (_, n) => `Tied ${ordinal(Number(n))}`), of: `of ${g.players}` };
     const mine = night.filter((x) => x.leagueId === g.leagueId);
     if (mine.length) {
       mine.forEach((x, i) => groups.push(i ? x : { ...x, stat }));

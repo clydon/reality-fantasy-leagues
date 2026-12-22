@@ -4,7 +4,7 @@
 // last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
 // struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
 // side, names whole). Dev only (the lab).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m } from "@/components/motion";
 import { useTrivia, type SeasonStats } from "../../data";
@@ -16,8 +16,8 @@ import { StatOfTheWeek, statBoard, statValue, useStatsPage } from "../../show/st
 import { placeOf, placeWord, statColour } from "../../show/cast-sheet";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
-import { triviaAnswers, type Answered } from "./words";
-import { ColourShift, EASE, Enter, Rise, STEP, T, useLook } from "./motion";
+import { rosterMarks, triviaAnswers, type Answered } from "./words";
+import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
 
@@ -88,7 +88,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
             </b>
             {/* Who on the couch got it (never anyone's wrong answer). */}
             {q.got.length > 0 && (
-              <span className="flex flex-none items-center" aria-label={`Got it: ${q.got.map((id) => faces.get(id) ?? "").join(", ")}`}>
+              <span role="img" className="flex flex-none items-center" aria-label={`Got it: ${q.got.map((id) => faces.get(id) ?? "").join(", ")}`}>
                 {q.got.slice(0, 4).map((id, k) => (
                   <span key={id} className={`rounded-[3px] shadow-[0_0_0_2px_var(--card)] ${k ? "-ml-1" : ""}`}>
                     <Avatar id={id} name={faces.get(id) ?? ""} size={20} />
@@ -104,7 +104,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <section className="mt-8 px-4" data-a2-trivia>
       <Head aside={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`}>Trivia</Head>
-      <div className="mt-3 rounded-[4px] bg-card px-4 pb-1 pt-3.5 outline-1 -outline-offset-1 outline-border">
+      <div className={`mt-3 rounded-[4px] bg-card px-4 pt-3.5 outline-1 -outline-offset-1 outline-border ${opens ? "pb-1" : "pb-3.5"}`}>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <b className="block type-caption text-num leading-none">{t.played ? `You got ${t.played.score} of ${t.played.of}` : n ? `${n} new ${n === 1 ? "question" : "questions"}` : "Nothing new yet"}</b>
@@ -182,9 +182,8 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
 /** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. */
 export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const short = shortOf(lab);
-  const news = new Map<string, { label: string; tone: "good" | "quiet" }>();
-  for (const w of winnersOf(lab.last)) for (const f of w.faces) if (!news.has(f.name)) news.set(f.name, { label: w.label === "Immunity" ? "Immune" : w.label, tone: w.label === "Immunity" ? "good" : "quiet" });
   const tribes = tribesOf(lab.stillIn);
+  const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
   const word = show.words.people.toLowerCase();
@@ -200,7 +199,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
             <ColourShift src={c.photo} mode="drain" to={0} delay={0.15} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" inView />
           </span>
         ) : (
-          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute left-0 top-0">{mark.label}</Tag>} />
+          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
         )}
         <span className={`mt-1 block break-words text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
         {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
@@ -218,9 +217,10 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
                 <div className="mb-2 flex items-center gap-2">
                   <i aria-hidden className="h-[3px] w-5 rounded-[1px]" style={{ background: t.colour ?? "var(--edge)" }} />
                   <b className="type-caption text-row tracking-[0.06em]">{t.name}</b>
-                  <span className="type-small text-muted-foreground">{t.people.length}</span>
+                  <span className="type-small text-muted-foreground">{[t.people.length, said.get(t.name)].filter(Boolean).join(" · ")}</span>
                 </div>
               )}
+              {!grouped && said.has(t.name) && <p className="-mt-1.5 mb-2.5 type-small text-muted-foreground">{said.get(t.name)}</p>}
               <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>
             </div>
           ))}
@@ -239,16 +239,20 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
 // ---------- the final order ----------
 
 /** The season over: the winner crowned, the finalists by place, everyone else greyed with their place, then your games in one line. */
-export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: string) => void; seasonId: string }) {
+export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string }) {
   const short = shortOf(lab);
   const order = lab.cast.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
-  const [w, ...rest] = order;
+  // Winners by name (The Traitors can have several): one is crowned large, several stand side by side, each with the tag.
+  const winners = order.filter((c) => c.won || c.place === 1);
+  const w = winners.length === 1 ? winners[0] : null;
+  const rest = order.filter((c) => !winners.includes(c));
+  // The show's own title for it ("Sole Survivor", "Winner"), as its results say it.
+  const title = lab.seen.flatMap((e) => e.out ?? []).find((o) => o.place === 1)?.method || "Winner";
   const finalists = rest.filter((c) => c.place != null && c.place <= 3);
   const others = rest.filter((c) => !(c.place != null && c.place <= 3));
-  const { look } = useLook();
   return (
-    <section className="mt-6 px-4" data-final-order>
-      <Head aside={`${lab.cast.length} ${lab.cast.length === 1 ? "castaway" : "castaways"}`}>The final order</Head>
+    <Waits className="mt-6 px-4" data-final-order="">
+      <Head aside={`${lab.cast.length} ${word.toLowerCase()}`}>The final order</Head>
       {w && (
         // The crowning: the plate rises in, her photo blooms from grey into colour, the name rises, the green tag snaps in last.
         <Enter delay={0.2} y={16} duration={T.slow} className="mt-3">
@@ -258,7 +262,7 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
             </span>
             <span className="flex flex-col justify-end gap-1.5 p-3.5">
               <Enter as="span" delay={0.75} x={-16} className="self-start">
-                <Tag tone="good">Sole Survivor</Tag>
+                <Tag tone="good">{title}</Tag>
               </Enter>
               <b className="type-caption text-headline-card leading-[.95]">
                 <Rise delay={0.5}>{w.name}</Rise>
@@ -267,6 +271,18 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
             </span>
           </button>
         </Enter>
+      )}
+      {winners.length > 1 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {winners.map((c, i) => (
+            <Enter key={c.id} delay={0.2 + i * STEP.standard} y={12} duration={T.slow}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex w-full flex-col overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
+                <Photo c={c} className="aspect-[4/3] w-full" mark={<Tag tone="good" className="absolute left-0 top-0">{title}</Tag>} />
+                <b className="p-2.5 type-caption text-num-lead leading-none [overflow-wrap:anywhere]">{c.name}</b>
+              </button>
+            </Enter>
+          ))}
+        </div>
       )}
       {finalists.length > 0 && (
         <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -285,19 +301,11 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
       )}
       <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">
         {others.map((c, i) => (
-          <m.button
-            key={c.id}
-            type="button"
-            onClick={() => open(c.name)}
-            className="nd-press min-w-0 text-left"
-            initial={look === "news" ? { opacity: 0.3 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}
-          >
+          <Placed key={c.id} i={i} onClick={() => open(c.name)}>
             <Photo c={c} gone className="aspect-square w-full" />
             <span className="mt-1 block break-words text-badge font-semibold leading-tight text-muted-foreground">{short(c.name)}</span>
             <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
-          </m.button>
+          </Placed>
         ))}
       </div>
       {lab.finals.length > 0 && (
@@ -305,7 +313,18 @@ export function FinalOrder({ lab, open, seasonId }: { lab: Lab; open: (name: str
           <FinalsLine lab={lab} seasonId={seasonId} />
         </div>
       )}
-    </section>
+    </Waits>
+  );
+}
+
+/** Everyone else in the final order, brightening in 12 ms steps after the finalists. */
+function Placed({ i, onClick, children }: { i: number; onClick: () => void; children: ReactNode }) {
+  const { look, hold } = useLook();
+  const news = look === "news";
+  return (
+    <m.button type="button" onClick={onClick} className="nd-press min-w-0 text-left" initial={news ? { opacity: 0.3 } : false} animate={hold && news ? undefined : { opacity: 1 }} transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}>
+      {children}
+    </m.button>
   );
 }
 
@@ -318,7 +337,7 @@ export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) =
   const top = Math.max(...s.map((x) => x.points), 1);
   return (
     <section className="mt-8 px-4" data-a2-best>
-      <Head aside={`Ep ${lab.last!.number}`}>Best on the night</Head>
+      <Head aside={`Ep ${lab.last!.number} · points`}>Best on the night</Head>
       <ol className="mt-3 overflow-hidden rounded-[4px] bg-card [&>*+*]:border-t [&>*+*]:border-border">
         {s.map((x, i) => (
           <li key={x.name}>

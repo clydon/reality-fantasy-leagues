@@ -184,3 +184,9 @@ test("A sport's lineup that locks game by game: each player locks at their game,
   assert.equal(due.due, true);
   assert.equal(due.empty, 2);
 });
+
+test("a seat that can't score any more is asked for nothing (seat-done.js)", () => {
+  const due = game({ gameType: "active-roster", lineup: lineup({ set: false, starters: [] }) });
+  assert.equal(movesOf(due, ctx()).length, 1);
+  for (const done of ["cut", "lives", "playoffs"]) assert.deepEqual(movesOf({ ...due, done }, ctx()), []);
+});

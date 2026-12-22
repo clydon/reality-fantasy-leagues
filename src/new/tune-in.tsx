@@ -92,6 +92,9 @@ export function startTuneBack(seasonId: string): boolean {
   return true;
 }
 
+/** Whether the bumper into this show is up, over the page (Tonight's news waits for it: tonight/motion.tsx). */
+export const useTuningIn = (seasonId: string) => useSyncExternalStore(subscribe, () => request?.kind === "go" && request.seasonId === seasonId, () => false);
+
 /** The show's page is whole (Tonight's sections in too, ui/loaded.tsx): the bumper may fold once it's held long enough. */
 export function tunedIn(seasonId: string) {
   if (ready.has(seasonId)) return;

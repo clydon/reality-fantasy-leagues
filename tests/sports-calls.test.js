@@ -40,6 +40,9 @@ test("a drive: a turnover when the ball goes over with nothing kicked, punted or
   assert.equal(drive(w, [k, ...a.slice(0, 2), half]), null, "the half ran out: it doesn't count");
   const punt = [...a.slice(0, 2), play(1, { unit: "d1", team: "A", deltas: { p: { PUNT: 1 } } })];
   assert.equal(drive(w, [k, ...punt, b]), "Punt");
+  const kick = play(1, { unit: "d1", team: "B" });
+  assert.equal(drive(w, [k, kick, play(1, { unit: "d1", team: "A" }), b]), "Turnover", "a kickoff and one snap, lost on it");
+  assert.equal(drive(w, [k, kick, play(1, { unit: "d1", team: "A", score: { A: 7, B: 0 } }), b]), "Touchdown", "a kickoff and one snap, scored on it");
   const pick6 = [...a.slice(0, 2), play(1, { unit: "d1", team: "A", score: { A: 0, B: 6 } })];
   assert.equal(drive(w, [k, ...pick6, b]), "Turnover", "the other side scoring on it");
 });
