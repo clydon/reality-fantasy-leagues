@@ -7,8 +7,8 @@
 //        (two servers on this lane's own database, .env.local's: production builds, or next dev)
 //
 //   the writes: a lineup set and changed, a pick, a pick taken back, an episode's results watched (sam, two behind, reveals Episode 4,
-//   then 5), a show's mark moved on and back (riley's Traitors), scores held and shown, a game readied by a look in between. Each is sent
-//   twice over: once to the new server, the next round to the old.
+//   then 5), a show's mark moved on and back (riley's Traitors), scores held and shown, a game readied by a look in between; a fix to a result
+//   sent, settled, undone, two to one result undone out of turn and in, one in these games only and back. Each to one server, the next to the other.
 // Exit 1 on a difference or a refused write. The fixture goes when it ends.
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -60,17 +60,20 @@ const differences = (a, b, at = "", out = []) => {
       `${S}/backstage?${q}`,
       `${S}/games?others=1&over=1&${q}`,
       `${S}/archive?record=1&${q}`,
+      ...[S, T].flatMap((s) => [`${s}/record?${q}`, `${s}/every-stat?${q}`, `${s}/fixes?${q}`]),
+      ...[3, 5].flatMap((n) => [`${S}/record/${n}`, `${S}/results/${n}?${q}`]),
     ];
     const screen = `/api/screen?${reads.map((p) => `p=${encodeURIComponent(p)}`).join("&")}`;
     const compare = async (after) => {
       const seen = [];
       for (const who of ["alex", "sam", "riley"]) {
-        // The page's whole call first (its parts share what they read), then each read alone, twice on the new server.
+        // The page's whole call first (its parts share what they read), then each read alone, twice on the new server. (An episode's
+        // results aren't one of a page's parts.)
         const parts = await ask(NEW, who, "GET", screen);
         const alone = new Map(((parts.body.parts ?? [])).map(([p, status, body]) => [p, { status, body }]));
         for (const p of reads) {
           const a = await ask(OLD, who, "GET", p);
-          for (const b of [alone.get(p), await ask(NEW, who, "GET", p), await ask(NEW, who, "GET", p)]) {
+          for (const b of [...(/\/results\/\d/.test(p) ? [] : [alone.get(p)]), await ask(NEW, who, "GET", p), await ask(NEW, who, "GET", p)]) {
             asked++;
             // `hidden` is new, `settled` says who settled a game first, and a show nobody plays names its people afresh on every read.
             const clean = (x) => ({ status: x?.status, body: JSON.parse(JSON.stringify(x?.body ?? null, (k, v) => (k === "hidden" || k === "settled" ? undefined : v)).replace(p.startsWith(T) ? /"c_[a-z0-9]{6,8}"/g : /(?!)/, '"c_*"')) });
@@ -132,6 +135,37 @@ const differences = (a, b, at = "", out = []) => {
     await c.query(`UPDATE show_follows SET results = 'wait', seen_through = 3 WHERE user_id = $1 AND season_id = $2`, [w.users.sam.id ?? w.users.sam, w.seasonId]);
     await c.query(`UPDATE league_memberships SET results_seen_through = 3 WHERE user_id = $1`, [w.users.sam.id ?? w.users.sam]);
     await compare("and held again, two episodes back");
+
+    // Fixes to Episode 3's results (alex runs these games). The other couch's game on the season is out of the way, so alex's word is everyone's.
+    const others = (on) => c.query("UPDATE leagues SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE id = $1", [w.leagues.extra, on]);
+    await others(false);
+    const { rows: list } = await c.query("SELECT id, castaway_name AS name, event_type AS type FROM season_decisions WHERE season_id = $1 AND episode_number = 3 AND kind = 'event' AND status = 'accepted' ORDER BY id", [w.seasonId]);
+    const out = (f) => ({ episode: 3, verb: "remove", about: { type: f.type, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: f.type }], puts: [] });
+    const back = (f) => ({ episode: 3, verb: "add", about: { type: f.type, names: [f.name] }, takes: [], puts: [{ name: f.name, type: f.type }] });
+    const fix = async (words, port, body, code = 200) => {
+      const r = await ask(port, "alex", "POST", `${S}/fixes?${q}`, body);
+      if (r.status !== code) {
+        failed++;
+        console.log(`FAIL ${words}: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+      }
+      // (Our bot, asked as one is sent, isn't there: it has said so by now.)
+      await new Promise((ok) => setTimeout(ok, 1500));
+      await compare(words);
+      return r.body;
+    };
+    await fix("a fix tried (the new server)", NEW, { action: "try", ...out(list[0]) });
+    const sent = await fix("sent, and being checked (the new server)", NEW, { action: "send", ...out(list[0]) });
+    await fix("settled by whoever runs it (the old one)", OLD, { action: "overrule", id: sent.id, to: "fixed" });
+    await fix("undone (the new server)", NEW, { action: "overrule", id: sent.id, to: "back" });
+    const a = await fix("another settled as it's sent (the new server)", NEW, { action: "send", hand: true, ...out(list[1]) });
+    const b = await fix("and put in again by a third (the old one)", OLD, { action: "send", hand: true, ...back(list[1]) });
+    await fix("the older of the two undone first: refused (the new server)", NEW, { action: "overrule", id: a.id, to: "back" }, 409);
+    await fix("the newer undone (the new server)", NEW, { action: "overrule", id: b.id, to: "back" });
+    await fix("then the older (the old one)", OLD, { action: "overrule", id: a.id, to: "back" });
+    const here = await fix("a result changed in these games only (the new server)", NEW, { action: "here", ...out(list[0]) });
+    await write("and that undone (the new server)", "alex", NEW, "POST", `${S}/changes/${here.batch}/undo?${q}`, {});
+    await others(true);
+    await fix("beside another couch, theirs only and waiting for a second word (the new server)", NEW, { action: "send", hand: true, ...out(list[2]) });
     console.log(`${asked} answers compared, ${failed} steps failed`);
   } finally {
     await down(c).catch((e) => console.error(e));

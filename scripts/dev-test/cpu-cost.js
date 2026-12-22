@@ -24,7 +24,9 @@ const crypto = require("crypto");
 const fs = require("fs");
 const { Client } = require("pg");
 
-const [cmd, what] = process.argv.slice(2);
+const [cmd, paths0] = process.argv.slice(2);
+// "@<file>": the paths in a file, one a line (more than a command line holds).
+const what = paths0?.startsWith("@") ? fs.readFileSync(paths0.slice(1), "utf8").split("\n").map((l) => l.trim()).filter(Boolean).join(",") : paths0;
 const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("cpu-cost.js only runs against a database on this machine");
@@ -98,6 +100,7 @@ async function same() {
   const { cookies, done } = await signIn(users);
   let bad = 0;
   let n = 0;
+  const said = {};
   try {
     const ask = async (port, path, user) => { const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookies.get(user) } }); return `${r.status}\n${await r.text()}`; };
     // Once round first: a first visit writes (your mark caught up, the day's point), which would read as a difference.
@@ -106,9 +109,10 @@ async function same() {
       for (const path of what.split(",")) {
         const [a, b] = [await ask(opt("port", "3021"), path, user), await ask(opt("with", "3022"), path, user)];
         n++;
+        said[a.slice(0, 3)] = (said[a.slice(0, 3)] ?? 0) + 1;
         if (a === b) continue;
         const json = (t) => { try { return JSON.parse(t.slice(t.indexOf("\n") + 1)); } catch { return t; } };
-        const where = differences(json(a), json(b));
+        const where = [...(a.slice(0, 3) === b.slice(0, 3) ? [] : [`status ${a.slice(0, 3)} -> ${b.slice(0, 3)}`]), ...differences(json(a), json(b))];
         if (!where.length) continue;
         bad++;
         console.log(`differs: ${path}`);
@@ -118,7 +122,7 @@ async function same() {
   } finally {
     await done();
   }
-  console.log(`${n} answers compared, ${bad} different`);
+  console.log(`${n} answers compared (${Object.entries(said).map(([k, x]) => `${x} of ${k}`).join(", ")}), ${bad} different`);
   if (bad) process.exitCode = 1;
 }
 

@@ -31,14 +31,17 @@ export interface EpisodeResults {
 export async function episodeResults(user: SessionUser, seasonId: string, couchId: string | null, episode: number): Promise<EpisodeResults> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (!couchId) throw new HttpError(400, "couch required");
-  await requireCouch(user, couchId);
-  const seen = await seenThrough(user.id, seasonId);
+  const [, seen] = await Promise.all([requireCouch(user, couchId), seenThrough(user.id, seasonId)]);
   if (seen < episode) throw new HttpError(403, `Reveal Episode ${episode} first`);
 
-  const [{ facts: shared, missing, yoursMissing }, view, here] = await Promise.all([
+  const [{ facts: shared, missing, yoursMissing }, view, { here, corrections, ruled }] = await Promise.all([
     episodeFacts(seasonId, episode, user.id),
     seasonFactsFor(user, seasonId, couchId),
-    games(user.id, { couchIds: [couchId], seasonId }),
+    games(user.id, { couchIds: [couchId], seasonId }).then(async (here) => {
+      const ids = here.map((g) => g.leagueId);
+      const [corrections, ruled] = await Promise.all([couchCorrections(ids, seen, user.id, episode), rulingsFor(ids, episode)]);
+      return { here, corrections, ruled };
+    }),
   ]);
   const state = view.facts;
   const format = StateLogic.formatOf(state);
@@ -58,9 +61,7 @@ export async function episodeResults(user: SessionUser, seasonId: string, couchI
     p.results.push({ id: f.id, kind: f.kind, status: f.status, line: f.line, flags: f.flags, yours: f.yours, label: factLabel(state, f) });
     people.set(name, p);
   }
-  const ids = here.map((g) => g.leagueId);
   const names = new Map(here.map((g) => [g.leagueId, g.name]));
-  const corrections = await couchCorrections(ids, seen, user.id, episode);
-  const rulings = (await rulingsFor(ids, episode)).map((r) => ({ decisionId: r.decisionId, game: names.get(r.leagueId) ?? "a game", by: r.by, name: r.name, label: r.label }));
+  const rulings = ruled.map((r) => ({ decisionId: r.decisionId, game: names.get(r.leagueId) ?? "a game", by: r.by, name: r.name, label: r.label }));
   return { episode, people: [...people.values()], missing: { open: missing, yours: yoursMissing }, corrections, rulings };
 }

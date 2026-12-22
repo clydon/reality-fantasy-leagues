@@ -87,7 +87,7 @@ export async function confirmAt(db: { query: PoolClient["query"] } = pool): Prom
   return Number.isInteger(n) && n >= 2 ? n : 2;
 }
 
-async function seasonKey(client: PoolClient, seasonId: string): Promise<{ showId: string; season: number }> {
+async function seasonKey(client: PoolClient | typeof pool, seasonId: string): Promise<{ showId: string; season: number }> {
   const { rows } = await client.query("SELECT show_id, season_number FROM show_seasons WHERE id = $1", [seasonId]);
   if (!rows.length) throw new HttpError(404, "Season not found");
   return { showId: rows[0].show_id, season: rows[0].season_number };
@@ -308,20 +308,29 @@ interface FactRow {
 
 /** Everything one episode's facts are settled from: the facts, the submissions that count, their sources and flags. */
 async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
-  const { rows: facts } = await db.query<FactRow>(
-    `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
-       FROM season_decisions
-      WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NOT NULL ${opts.locked ? "" : "AND locked_at IS NULL"}
-      ORDER BY (kind = 'elimination') DESC, created_at`,
-    [seasonId, episode]
-  );
-  const { rows: subs } = await db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null }>(
-    `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id
-       FROM episode_research
-      WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND withdrawn_at IS NULL
-      ORDER BY researched_at`,
-    [key.showId, key.season, episode]
-  );
+  const factsOf = () =>
+    db.query<FactRow>(
+      `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
+         FROM season_decisions
+        WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NOT NULL ${opts.locked ? "" : "AND locked_at IS NULL"}
+        ORDER BY (kind = 'elimination') DESC, created_at`,
+      [seasonId, episode]
+    );
+  const subsOf = () =>
+    db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null }>(
+      `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id
+         FROM episode_research
+        WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND withdrawn_at IS NULL
+        ORDER BY researched_at`,
+      [key.showId, key.season, episode]
+    );
+  const flagsOf = () =>
+    db.query<{ id: string; decision_id: string | null; status: Flag["status"]; created_at: Date; user_id: string | null; couch_id: string | null; reason: string; note: string }>(
+      "SELECT id, decision_id, status, created_at, user_id, couch_id, reason, note FROM fact_disputes WHERE season_id = $1 AND episode_number = $2 ORDER BY created_at",
+      [seasonId, episode]
+    );
+  // Side by side, but for a write's own connection (it asks one thing at a time).
+  const [{ rows: facts }, { rows: subs }, { rows: flags }] = db === pool ? await Promise.all([factsOf(), subsOf(), flagsOf()]) : [await factsOf(), await subsOf(), await flagsOf()];
   const ids = facts.map((f) => f.id);
   const { rows: sources } = ids.length
     ? await db.query<{ decision_id: string; research_id: string; method: string; confidence: string }>(
@@ -329,10 +338,6 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
         [ids]
       )
     : { rows: [] };
-  const { rows: flags } = await db.query<{ id: string; decision_id: string | null; status: Flag["status"]; created_at: Date; user_id: string | null; couch_id: string | null; reason: string; note: string }>(
-    "SELECT id, decision_id, status, created_at, user_id, couch_id, reason, note FROM fact_disputes WHERE season_id = $1 AND episode_number = $2 ORDER BY created_at",
-    [seasonId, episode]
-  );
   const submissions: Submission[] = subs.map((s) => ({ id: s.id, key: s.key, at: s.at.getTime(), covers: s.covers ?? { only: true } }));
   // The two looks after final (fact-status.ts, docs/PLAN-results-settle.md): the episode's final time (noon the day after it
   // airs), and whether it had results by then: an answer from before it, or a result an admin decided (classic's, whenever).
@@ -537,44 +542,41 @@ export interface FactView {
 
 /** One episode's shared facts as everyone sees them, with their status. `viewerId`: to mark your own flags. */
 export async function episodeFacts(seasonId: string, episode: number, viewerId: string | null): Promise<{ facts: FactView[]; missing: number; yoursMissing: boolean }> {
-  const client = await pool.connect();
-  try {
-    const key = await seasonKey(client, seasonId);
-    const { facts, submissions, inputs, flags, when } = await inputsFor(client, seasonId, key, episode, { locked: true });
-    const outcomes = new Map<string, FactOutcome>(settleEpisode(inputs, submissions, { confirmAt: await confirmAt(client), ...when }).map((o) => [o.id, o]));
+  const [{ facts, submissions, inputs, flags, when }, confirm, { rows: legacy }] = await Promise.all([
+    seasonKey(pool, seasonId).then((key) => inputsFor(pool, seasonId, key, episode, { locked: true })),
+    confirmAt(),
     // Results an admin decided before 0112 (or a fixture's) carry no fact_status: canonical when accepted.
-    const { rows: legacy } = await client.query<FactRow>(
+    pool.query<FactRow>(
       `SELECT id, kind, castaway_name, method, event_type, status, 'canonical'::text AS fact_status, true AS locked
          FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NULL AND status = 'accepted'`,
       [seasonId, episode]
-    );
-    // What counts in the games: the facts in every league (a removed one is out; one still waiting isn't in yet).
-    const views: FactView[] = [...facts, ...legacy]
-      .filter((f) => f.status === "accepted")
-      .map((f) => {
-        const o = outcomes.get(f.id);
-        const status = (o?.factStatus ?? f.fact_status ?? "canonical") as FactStatus;
-        const open = flags.filter((x) => x.decision_id === f.id && x.status === "open");
-        const shown = open.length && status !== "canonical" && status !== "removed" ? "disputed" : status;
-        return {
-          id: f.id,
-          kind: f.kind,
-          name: f.castaway_name,
-          method: f.method,
-          eventType: f.event_type,
-          status: shown as FactStatus,
-          live: f.status === "accepted",
-          line: sourcesLine({ factStatus: shown as FactStatus, yes: o?.yes ?? 1 }),
-          sources: o?.yes ?? 0,
-          flags: open.length,
-          yours: !!viewerId && open.some((x) => x.user_id === viewerId),
-        };
-      });
-    const missing = flags.filter((x) => !x.decision_id && x.status === "open");
-    return { facts: views, missing: missing.length, yoursMissing: !!viewerId && missing.some((x) => x.user_id === viewerId) };
-  } finally {
-    client.release();
-  }
+    ),
+  ]);
+  const outcomes = new Map<string, FactOutcome>(settleEpisode(inputs, submissions, { confirmAt: confirm, ...when }).map((o) => [o.id, o]));
+  // What counts in the games: the facts in every league (a removed one is out; one still waiting isn't in yet).
+  const views: FactView[] = [...facts, ...legacy]
+    .filter((f) => f.status === "accepted")
+    .map((f) => {
+      const o = outcomes.get(f.id);
+      const status = (o?.factStatus ?? f.fact_status ?? "canonical") as FactStatus;
+      const open = flags.filter((x) => x.decision_id === f.id && x.status === "open");
+      const shown = open.length && status !== "canonical" && status !== "removed" ? "disputed" : status;
+      return {
+        id: f.id,
+        kind: f.kind,
+        name: f.castaway_name,
+        method: f.method,
+        eventType: f.event_type,
+        status: shown as FactStatus,
+        live: f.status === "accepted",
+        line: sourcesLine({ factStatus: shown as FactStatus, yes: o?.yes ?? 1 }),
+        sources: o?.yes ?? 0,
+        flags: open.length,
+        yours: !!viewerId && open.some((x) => x.user_id === viewerId),
+      };
+    });
+  const missing = flags.filter((x) => !x.decision_id && x.status === "open");
+  return { facts: views, missing: missing.length, yoursMissing: !!viewerId && missing.some((x) => x.user_id === viewerId) };
 }
 
 /** One fact as settling one episode would leave it: in every league or not, and its status. */
