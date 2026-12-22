@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CalendarDays, ChevronLeft, Gamepad2, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, Gamepad2, List, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { NavLink } from "../nav";
 import { colourField } from "../sports/team-field";
@@ -196,7 +196,8 @@ export function TabBar({
       style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
     >
       {tabs.map((tab) => {
-        const { icon: Icon } = TAB_META[tab];
+        // A show's episodes are a list; a sport's tab is its schedule.
+        const Icon = tab === "episodes" && !sport ? List : TAB_META[tab].icon;
         const label = tabLabel(tab, labels);
         const on = tab === current;
         const badge = !sport && on ? 0 : badges[tab];

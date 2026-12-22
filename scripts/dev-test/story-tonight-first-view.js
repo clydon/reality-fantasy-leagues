@@ -7,7 +7,7 @@
 //                       [data-progress-reveal], else the start card's or Seen it's): an ask, or the reveal itself
 //   yes.png             with --yes, after the ask's yes ([data-watched-yes], [data-reveal-yes]): the reveal playing
 //   calls.json          the reveal writes the tap made (POST /catchup and /reveal), each with its body and status
-//   episodes.png        with --episodes, the Episodes tab, then episodes-tap.png: its hidden episode's row tapped (the airing reveal's ask)
+//   episodes.png        with --episodes, the first hidden episode's page on Episodes, then episodes-tap.png: its Reveal tapped (the ask)
 // Writes through the real routes as the world's viewer when it taps (a reveal moves their mark: bring the world up again after).
 //
 //   node scripts/dev-test/story-tonight-first-view.js --world=pace --out=.ui-atlas/stories/tonight-first-view/after/pace [--yes] [--no-tap]
@@ -64,10 +64,11 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("runs aga
     }
     if (args.includes("--episodes")) {
       await b.page.goto(b.BASE + `${S}/episodes`, { waitUntil: "load" });
-      await b.page.waitForSelector("[data-ep-hidden]", { timeout: 60000 });
+      await b.page.locator('[data-strip-ep][aria-label*="not revealed"]').first().click({ timeout: 60000 });
+      await b.page.waitForSelector('[data-not-seen="hidden"]', { timeout: 60000 });
       await b.page.waitForTimeout(2500);
       await b.page.screenshot({ path: path.join(out, "episodes.png") });
-      await b.page.locator("[data-ep-hidden]").first().click();
+      await b.page.locator("[data-reveal-plate]").first().click();
       await b.page.waitForTimeout(1500);
       await b.page.screenshot({ path: path.join(out, "episodes-tap.png") });
     }

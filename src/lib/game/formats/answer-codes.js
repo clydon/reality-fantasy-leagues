@@ -130,6 +130,26 @@ function makeBook({ checklist = [], episodeFields = [], exitMethods = [], people
   };
 }
 
+/**
+ * The book for a few statements about one episode, each true or not (a fix to its results: src/lib/server/result-fixes.ts): nobody is asked
+ * about by code, so the answer is only the episode's own. `claims`: [{ id, text }]; read back, `episode[id]` is yes, no or unknown.
+ */
+function makeClaims({ claims = [], rand = Math.random }) {
+  if (!claims.length) throw new Error('answer-codes: nothing to ask');
+  const cs = codes(LETTERS, 2, claims.length, rand, new Set(['EP']));
+  const [found, none] = codes(MIXED, 5, 2, rand);
+  return {
+    run: pick(MIXED, 6, rand),
+    people: [],
+    others: [],
+    questions: claims.map((c, i) => ({ key: c.id, of: 'episode', as: 'answer', text: String(c.text).replace(/\s+/g, ' ').trim(), code: cs[i] })),
+    anchors: [{ code: found, who: [] }, { code: none, who: null }],
+    skipped: [],
+    story: false,
+    claims: true,
+  };
+}
+
 /** How long one link's answer may be. 6 people by 27 questions (707 characters) is proven on a phone; at 1,250 ChatGPT broke one
  *  link in two with stray spaces, and 3,150 it wrote as text instead of a link (2026-12-15). */
 const PART_MAX = 800;
@@ -187,6 +207,7 @@ function questionLine(q, book) {
  */
 function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '', cast = [] }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
+  if (book.claims) return claimsQuestion(book, { show, season, episode, episodeWords, address, sites, pages });
   if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast });
   const mine = book.questions.filter((q) => q.of === 'person');
   const theirs = book.questions.filter((q) => q.of === 'episode');
@@ -238,6 +259,36 @@ function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${
     '',
     `${part ? `None of these ${book.people.length} people left in this episode (whether or not anyone else did)` : 'Nobody left in this episode'}: ${address(nobody)}`,
     `You can't find a page about this exact episode: ${address(none)}`,
+  ].join('\n');
+}
+
+/** The question for a few statements: two addresses, found or not, and a yes, no or can't tell for each after the first. */
+function claimsQuestion(book, { show, season, episode, episodeWords, address, sites, pages }) {
+  const found = book.anchors.find((a) => a.who !== null);
+  const none = book.anchors.find((a) => a.who === null);
+  const [a, b = a] = book.questions;
+  return [
+    `Search the web for ${show} season ${season}, episode ${episode}, and say whether each statement below is true of that exact episode.`,
+    '',
+    'RULES, in order of importance:',
+    '1. SEARCH. Do not answer from memory. Every answer must come from a page about this exact episode that you read in this conversation.',
+    '2. y when a page says it happened, n when a page tells what happened and this is not it, u when you could not establish it either way. Never guess: u is a good answer.',
+    '3. Some of these are on record and some are what someone watching says instead. Either may be mistaken.',
+    ...pages.map((p) => `Read this page first, if it's there: ${p.url}${p.what ? ` (${p.what})` : ''}.`),
+    ...(sites.length ? [`Start with these sites, which cover this show episode by episode: ${sites.join(', ')}. Then search anywhere else that covers it.`] : []),
+    '',
+    'Then reply with ONLY these two lines and nothing else:',
+    `Checked ${episodeWords}.`,
+    '## [Tap here to send the answer back to Game Your Show](THE ADDRESS)',
+    '',
+    'THE ADDRESS is made in two steps:',
+    `1. Copy this exactly: ${address(found)}`,
+    `2. Straight after it write &a=EP_ and then your answers with commas between and no spaces, each code followed by y, n or u. For example: &a=EP_${a.code}y${b === a ? '' : `,${b.code}n`}`,
+    '',
+    `If you can't find a page about this exact episode, the two lines are: "I couldn't find ${episodeWords} yet." and "## [Tap here to go back](${address(none)})".`,
+    '',
+    'Statements:',
+    ...book.questions.map((q) => `${q.code} = ${q.text}`),
   ].join('\n');
 }
 
@@ -440,4 +491,4 @@ function toPayload(read, { checklist, episodeFields = [], confidence = 'medium' 
   };
 }
 
-module.exports = { carriedAs, planParts, makeBook, buildQuestion, mendAddress, readAnswer, toPayload };
+module.exports = { carriedAs, planParts, makeBook, makeClaims, buildQuestion, mendAddress, readAnswer, toPayload };

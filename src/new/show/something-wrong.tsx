@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Check, ChevronRight, CircleQuestionMark, KeyRound, Plus, RotateCcw } from "lucide-react";
+import { called } from "@/lib/game/cast-name.js";
 import { flagResult, useAfterResults, useEpisodeResults, type Correction, type EpisodeResults } from "../data";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { airedAt } from "../clock";
 import { first } from "./moves";
 import { Face } from "./parts";
 
@@ -20,9 +22,11 @@ import { Face } from "./parts";
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
 
 /** "Brady's idol removed" said plainly: "Brady · Found an idol, taken out" / "Devin · Found an idol, added" / "Mike · Voted Out → Quit". */
-export function correctionWhat(c: Pick<Correction, "name" | "label" | "change" | "to">): string {
+export function correctionWhat(c: Pick<Correction, "name" | "label" | "change" | "to" | "hereOnly">): string {
   // A fact about no one ("Nobody went home", step 6c) is its label alone.
-  const what = c.name ? `${first(c.name)} · ${c.label}` : c.label;
+  const what = c.name ? `${called(c.name)} · ${c.label}` : c.label;
+  // Only these games: what the shared results have was taken out here, what they haven't was put in.
+  if (c.hereOnly) return `${what}, ${c.change === "added" ? "taken out" : "added"}`;
   if (c.change === "removed") return `${what}, taken out`;
   if (c.change === "added") return `${what}, added`;
   return `${what} → ${c.to?.split(" · ").pop() ?? ""}`;
@@ -62,27 +66,68 @@ export function EpisodeCorrections({ results }: { results: EpisodeResults | unde
       {open && (
         <div data-corrections-body className="flex flex-col gap-2.5 pt-3">
           {results!.corrections.map((c) => (
-            <div key={c.decisionId} data-corrected={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-              <span className="type-kicker h-fit flex-none bg-good px-2 py-0.5 text-background">Corrected</span>
-              <div className="min-w-0 flex-1">
-                <b className="block text-row leading-snug">{correctionWhat(c)}</b>
-                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-                  The shared results changed it for everyone.{yours(c).length ? ` ${yours(c).join(". ")}.` : ""}
-                </small>
-                {c.ruling && (
-                  <p data-house-ruling className="mt-2 flex gap-2 text-detail leading-snug">
-                    <KeyRound className="mt-0.5 size-4 flex-none" aria-hidden />
-                    <span>
-                      <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {rulingLine(c)}
-                    </span>
-                  </p>
-                )}
-              </div>
-            </div>
+            <CorrectionPlate key={c.decisionId} c={c} />
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+/** One change the shared results made here, with your points; or one made in these games only. */
+export function CorrectionPlate({ c }: { c: Correction }) {
+  return (
+    <div data-corrected={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
+      <span className="type-kicker h-fit flex-none bg-good px-2 py-0.5 text-background">{c.hereOnly ? "Here only" : "Corrected"}</span>
+      <div className="min-w-0 flex-1">
+        <b className="block text-row leading-snug">{correctionWhat(c)}</b>
+        {!c.hereOnly && (
+          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
+            The shared results changed it for everyone.{yours(c).length ? ` ${yours(c).join(". ")}.` : ""}
+          </small>
+        )}
+        {c.ruling && (
+          <p data-house-ruling className="mt-2 flex gap-2 text-detail leading-snug">
+            <KeyRound className="mt-0.5 size-4 flex-none" aria-hidden />
+            <span>
+              <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {rulingLine(c)}
+            </span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What one save changed here, said once however many results it was: how many, whoever did it and when, what it came to for you, and each of
+ *  them (docs/PLAN-episodes-tab.md part 6: seventeen plates each said the same "you −2.5"). */
+export function CorrectionsPlate({ list }: { list: Correction[] }) {
+  const [every, setEvery] = useState(false);
+  const c = list[0];
+  const shown = every || list.length < 5 ? list : list.slice(0, 3);
+  return (
+    <div data-corrected={c.decisionId} data-corrected-n={list.length} className="rounded-[4px] bg-secondary px-3.5 py-3">
+      <span className="type-kicker inline-block bg-good px-2 py-0.5 text-good-foreground">Corrected</span>
+      <b className="mt-2 block text-row leading-snug">{list.length > 1 ? `${list.length} results` : correctionWhat(c)}</b>
+      <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
+        {c.who ? `By ${c.who}` : "By the shared check"}, {airedAt(Date.parse(c.at))}
+      </small>
+      {yours(c).length > 0 && <p className="mt-1 text-detail leading-snug">{yours(c).join(" · ")}</p>}
+      {list.length > 1 && (
+        <ul className="mt-2 border-t border-border pt-2">
+          {shown.map((x) => (
+            <li key={x.decisionId} className="py-0.5 text-detail leading-snug">
+              {correctionWhat(x)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > shown.length && (
+        <button type="button" data-corrected-more onClick={() => setEvery(true)} className="nd-press min-h-11 text-detail font-bold underline decoration-input underline-offset-4">
+          {list.length - shown.length} more
+        </button>
+      )}
+    </div>
   );
 }
 

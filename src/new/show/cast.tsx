@@ -1,10 +1,12 @@
 "use client";
 
-import { startTransition, useMemo, useState, useSyncExternalStore } from "react";
+import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, Ellipsis, Search, Users } from "lucide-react";
 import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, type GameView, type PastSeason, type SeasonStats } from "../data";
 import { GAME_NAMES } from "@/lib/server/league-season";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
@@ -20,7 +22,6 @@ import { CastComing, EpisodesComing } from "./getting-ready";
 import { Face } from "./parts";
 import { RecapsCard } from "./recaps";
 import { ScoringLink } from "./scoring";
-import { DisputeSheet } from "./something-wrong";
 import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
 import { mainValue } from "@/lib/cast-props-words";
@@ -87,19 +88,24 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     }
   };
   const [rank, setRank] = useState<string | null>(params.get("rank"));
-  // A link's ?flag=<episode>&who=<name> opens Something wrong on them (&missing=1: at "Something's missing", BACKLOG 248's runner job).
-  const [flagging, setFlagging] = useState<{ episode: number; who: string; missing?: boolean } | null>(() => {
+  // Something wrong is fixed where the results are: that episode's page, on them (record/). An old link's ?flag=<episode>&who=<name> goes there
+  // too (&missing=1: at Add, BACKLOG 248's runner job).
+  const nav = useNav();
+  const fixOn = (episode: number, who: string, missing = false) => `${paths.show(seasonId, "episodes")}?page=ep${episode}&who=${encodeURIComponent(who)}${missing ? "&add=1" : ""}`;
+  useEffect(() => {
     const episode = Number(params.get("flag"));
     const who = params.get("who");
-    return episode > 0 && who ? { episode, who, missing: params.get("missing") === "1" } : null;
-  });
+    if (episode > 0 && who && !show.readOnly) nav.push(fixOn(episode, who, params.get("missing") === "1"));
+    // The link is followed once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
   const later = (fn: () => void) => setTimeout(fn, 230);
   // One drill for every sheet this tab opens (game-sheets.tsx): a castaway, a stat's board, a compare, a person in a game. The
   // drill closes its sheets before either of these runs.
   const drill = useGameDrill(show, {
-    onFlag: couchId ? (episode, who) => later(() => setFlagging({ episode, who })) : null,
+    onFlag: show.readOnly ? null : (episode, who) => later(() => nav.push(fixOn(episode, who))),
     // A stat's board's foot: the Stats side, sorted by it.
     onRank: (key) => {
       startTransition(() => {
@@ -185,7 +191,6 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         )}
         <ScoringLink seasonId={seasonId} variant="line" />
       </section>
-      {flagging && couchId && <DisputeSheet seasonId={seasonId} couchId={couchId} episode={flagging.episode} who={flagging.who} missing={flagging.missing} onClose={() => setFlagging(null)} />}
       {drill.sheets}
     </>
   );

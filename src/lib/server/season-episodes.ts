@@ -82,6 +82,8 @@ export interface SeasonEpisodes {
   toAir: { from: number; to: number | null } | null;
   /** A player's quiet "Full scores need one paste" (step 6b): the newest episode you've seen with only its early results, when the couch lets anyone fill them in. */
   fill: { episode: number } | null;
+  /** A fix changed your points on an episode you've seen (result-fixes.ts fixNews; put on by the route, whichever way the rest was read). */
+  fixed?: { ids: string[]; ep: number; games: { name: string; points: number }[] } | null;
 }
 
 /** A game you joined late and are still catching up in (StateLogic.GhostLogic). */

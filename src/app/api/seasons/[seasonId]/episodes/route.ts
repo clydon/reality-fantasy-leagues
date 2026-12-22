@@ -4,8 +4,9 @@ import { isImpersonating, isUuid, requireAuthSession } from "@/lib/server/auth-h
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import { HttpError, pool } from "@/lib/server/db";
 import { requireCouch } from "@/lib/server/couches";
+import { fixNews } from "@/lib/server/result-fixes";
 import { readOnlyFor } from "@/lib/server/read-only";
-import { seasonEpisodes, seasonEpisodesViaCards } from "@/lib/server/season-episodes";
+import { seasonEpisodes, seasonEpisodesViaCards, type SeasonEpisodes } from "@/lib/server/season-episodes";
 
 // A show's episodes (docs/PLAN-new-design.md step 2): with `?couch=` told from that couch's games here that you play,
 // else from all of yours; playing none, the season's own results. As far as you've seen (season-episodes.ts). Open
@@ -28,19 +29,23 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   if (couchId) await requireCouch(user, couchId);
   const readOnly = await readOnlyFor(req, user, seasonId, couchId);
   if (!readOnly) {
+    // A fix that changed your points: read beside the rest, and nothing without it but a missing line.
+    const fixed = fixNews(user.id, seasonId, couchId).catch(fallBack("[fixes] Tonight's line:"));
+    const answer = async (read: SeasonEpisodes) => NextResponse.json({ ...read, fixed: (await fixed) ?? null });
     const acting = isImpersonating(session);
     const flag = await cardsMode("CARDS_EPISODES");
     if (flag === "on") {
       const got = await seasonEpisodesViaCards(user, seasonId, couchId, { readOnly: acting }).catch(fallBack("[cards] episodes fell back to today's read:"));
-      if (got) return NextResponse.json(got);
+      if (got) return answer(got);
     } else if (flag === "shadow" && !acting && shadowNow()) {
       // Cards first: a miss settles what's due in a game, and today's read then sees the same games, so a settle never shows as a difference.
       const where = new Map<string, string>();
       const viaCards = await seasonEpisodesViaCards(user, seasonId, couchId, { where }).catch(fallBack("[cards] episodes' shadow failed:"));
       const today = await seasonEpisodes(user, seasonId, couchId);
       if (viaCards) for (const d of differences(today, viaCards, where)) console.warn(`[cards] differs episodes ${d}`);
-      return NextResponse.json(today);
+      return answer(today);
     }
+    return answer(await seasonEpisodes(user, seasonId, couchId));
   }
   return NextResponse.json(await seasonEpisodes(user, seasonId, couchId, readOnly));
 });

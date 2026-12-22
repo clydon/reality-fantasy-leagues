@@ -12,7 +12,7 @@ Spec shape:
       "rows": [ { "caption": "<html>", "kind": "side" | "film", "cells": [ { "label": "Today", "src": "...", "note": "..." } ] } ],
       "html": "<html>" } ] }
   A row sets frames side by side (the look round's four looks on one frame, swiped on a phone) or as a filmstrip (a moment's frames
-  in time order, cropped to what moves; "film" keeps each frame's own size).
+  in time order, cropped to what moves; "film" keeps each frame's own size). A cell with "video" (a .webm) plays it, its "src" the poster.
 
 Run: python scripts/dev-test/story-build.py <spec.json> [--out=<dir>] [--width=360]
 Reusable for any round: the spec carries the words; nothing here is about one page.
@@ -20,6 +20,7 @@ Reusable for any round: the spec carries the words; nothing here is about one pa
 import io
 import json
 import os
+import shutil
 import sys
 
 from PIL import Image
@@ -50,6 +51,16 @@ def img(rel):
         im = im.resize((width * 2, round(h * width * 2 / w)), Image.LANCZOS)
     im.save(dst, 'JPEG', quality=80, optimize=True, progressive=True)
     pub = 'img/' + name
+    if pub not in files:
+        files.append(pub)
+    return pub
+
+
+def clip(rel):
+    """Copy a clip into vid/; return its published path."""
+    os.makedirs(os.path.join(out, 'vid'), exist_ok=True)
+    pub = 'vid/' + os.path.basename(rel)
+    shutil.copyfile(rel, os.path.join(out, pub))
     if pub not in files:
         files.append(pub)
     return pub
@@ -95,6 +106,10 @@ for sec in spec['sections']:
         for c in row['cells']:
             p_ = img(c['src'])
             note = f'<span class="cell-note">{c["note"]}</span>' if c.get('note') else ''
+            if c.get('video'):
+                parts.append(f'<figure class="cell"><video src="{clip(c["video"])}" poster="{p_}" controls loop muted playsinline preload="metadata" aria-label="{esc(c.get("label", ""))}" style="display:block;width:100%;height:auto;border-radius:10px"></video>'
+                             f'<figcaption><b>{esc(c.get("label", ""))}</b>{note}</figcaption></figure>')
+                continue
             parts.append(f'<figure class="cell"><button class="shot" type="button" data-full="{p_}" aria-label="Open full size: {esc(c.get("label", ""))}">'
                          f'<img src="{p_}" alt="{esc(c.get("label", ""))}" loading="lazy"></button>'
                          f'<figcaption><b>{esc(c.get("label", ""))}</b>{note}</figcaption></figure>')

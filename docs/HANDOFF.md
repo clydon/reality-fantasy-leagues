@@ -371,6 +371,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Episodes tab, a design round** (2026-12-21, branch `episodes-round`, dev-only lab): three directions, the check run, recommended B (a
+  row a moment) with C (the season grid) as its second view. **Waits on the user:** which direction, and how fast a fix is checked.
+  docs/design-round/episodes-shape.md, "After the check"; story https://claude.ai/artifact/W65XipSPZ4LthrwNZWH9Vb.
 - **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
   results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
   said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left

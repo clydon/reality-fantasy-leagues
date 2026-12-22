@@ -215,7 +215,7 @@ export function stripBox(n: number, left: BoxPerson[] | null, words: string, sta
   const outs = mentionOrder(out.filter((o) => o.knocked), words);
   if (outs.length) {
     const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
-    return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${o.method ?? "out"}`).join("; ")}` };
+    return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${!o.method || /^other$/i.test(o.method) ? "went home" : o.method}`).join("; ")}` };
   }
   if (standout) {
     const long = standout.momentLong ?? standout.moment;

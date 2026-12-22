@@ -222,6 +222,8 @@ const FLAG_STATUS: Record<string, string> = {
   kept: "Settled: the sources say it happened",
   upheld: "Settled: taken out for everyone",
   checked: "Looked at again",
+  fixed: "Checked, and fixed for everyone",
+  same: "Checked: nothing changed",
 };
 
 /** What this couch has flagged, and how each stands. */

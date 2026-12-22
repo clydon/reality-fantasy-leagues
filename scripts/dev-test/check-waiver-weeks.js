@@ -4,8 +4,8 @@
 // Episode 4, a quiet week where nobody moved) and runs Outlast's open week for real (alex replaces Carter):
 //   - the API: every run you may see, oldest first; sam (on Episode 3) sees Weekly Lineup's Episode 3 week, not Outlast's
 //     Episode 5 one;
-//   - Episodes, as alex: a row for each week anyone moved in, just above the episode that opened it (Weekly Lineup's after
-//     Episode 3, Outlast's after Episode 5), none for the quiet week; each says what you got, shows your swaps as faces, and
+//   - Episodes, as alex: a row for each week anyone moved in, at the foot of the episode it followed (Weekly Lineup's on
+//     Episode 3, Outlast's on Episode 5), none for the quiet week (Episode 4); each says what you got, shows your swaps as faces, and
 //     everyone else's in a line;
 //   - a row opens that week's page: each player's moves as cards (who left → who came in, and how they've done since), whoever
 //     made none in a line;
@@ -121,18 +121,26 @@ const firstName = (n) => n.split(" ")[0];
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
     };
     await page.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "networkidle" });
-    await page.locator("[data-wv-ep=ran]").first().waitFor({ timeout: 30_000 });
+    // One episode at a time (docs/PLAN-episodes-tab.md): a week is at the foot of the episode it followed, under its other rows.
+    await page.locator('[data-record="5"] [data-foot-waivers] [data-wv-ep=ran]').first().waitFor({ timeout: 30_000 });
     await page.waitForTimeout(800);
-    const rows = await page.locator("[data-wv-ep=ran]").evaluateAll((els) => els.map((e) => ({ ep: e.dataset.wvEpisode, text: e.innerText.replace(/\n/g, " | "), next: e.nextElementSibling?.getAttribute("data-ep") ?? e.parentElement?.nextElementSibling?.querySelector("[data-ep]")?.getAttribute("data-ep") ?? null })));
-    check(rows.some((r) => r.ep === "3") && rows.some((r) => r.ep === "5"), "a row for each week anyone moved in: Weekly Lineup after Episode 3, Outlast after Episode 5", JSON.stringify(rows.map((r) => r.ep)));
-    check(!rows.some((r) => r.ep === "4"), "none for the quiet week after Episode 4");
-    const order = await page.evaluate(() => [...document.querySelectorAll("[data-wv-ep=ran], [data-ep]")].map((e) => (e.dataset.wvEpisode ? `w${e.dataset.wvEpisode}` : `e${e.dataset.ep}`)));
-    const placed = (n) => order.indexOf(`w${n}`) >= 0 && order[order.indexOf(`w${n}`) + 1] === `e${n}`;
-    check(placed(3) && placed(5), "each just above the episode that opened it", order.join(" "));
+    const rows = [];
+    const toEp = async (n) => {
+      await page.locator(`[data-strip-ep="${n}"]`).click();
+      await page.locator(`[data-record="${n}"] [data-foot]`).waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(500);
+    };
+    for (const n of [1, 2, 4, 5, 3]) {
+      await toEp(n);
+      rows.push(...(await page.locator("[data-wv-ep=ran]").evaluateAll((els, on) => els.map((e) => ({ on, ep: e.dataset.wvEpisode, foot: !!e.closest("[data-foot-waivers]") && !!(document.querySelector("[data-foot]").compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING), text: e.innerText.replace(/\n/g, " | ") })), n)));
+    }
+    check(rows.map((r) => r.ep).sort().join() === "3,5", "a row for each week anyone moved in: Weekly Lineup after Episode 3, Outlast after Episode 5", JSON.stringify(rows.map((r) => r.ep)));
+    check(!rows.some((r) => r.ep === "4" || r.on === 4), "none for the quiet week after Episode 4");
+    check(rows.every((r) => String(r.on) === r.ep && r.foot), "each at the foot of the episode it followed", JSON.stringify(rows.map((r) => [r.on, r.ep, r.foot])));
     const wlRow = rows.find((r) => r.ep === "3")?.text ?? "";
     check(new RegExp(`You got ${firstName(addA.name)} for ${firstName(dropA.name)}`).test(wlRow) && new RegExp(`riley got ${firstName(addR.name)} for ${firstName(dropR.name)}`).test(wlRow) && /2 moves/.test(wlRow), "Weekly Lineup's row: what you got, everyone else's in a line, 2 moves", wlRow);
     const olRow = rows.find((r) => r.ep === "5")?.text ?? "";
-    check(new RegExp(`You got ${firstName(comesIn.name)}`).test(olRow) && /Outlast waivers/i.test(olRow), "Outlast's row: You got the one who came in for Carter", olRow);
+    check(new RegExp(`You got ${firstName(comesIn.name)}`).test(olRow) && /swaps in Couch Cup/i.test(olRow), "Outlast's row: You got the one who came in for Carter", olRow);
     const wlEl = page.locator("[data-wv-ep=ran][data-wv-episode='3']");
     check((await wlEl.locator("img").count()) >= 1, "your swaps as faces on the row");
     await wlEl.scrollIntoViewIfNeeded();
@@ -154,6 +162,7 @@ const firstName = (n) => n.split(" ")[0];
     await fits("the week's page");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
+    await toEp(5);
     const ol5 = page.locator("[data-wv-ep=ran][data-wv-episode='5']");
     await ol5.scrollIntoViewIfNeeded();
     await ol5.click();

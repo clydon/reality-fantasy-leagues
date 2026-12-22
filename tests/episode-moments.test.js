@@ -1,0 +1,237 @@
+// The Episodes tab's reading of an episode (src/new/show/record/moments.ts; docs/PLAN-episodes-tab.md): stored results into moments (a
+// tribe's win once, a finale's two winners as two, whoever left first), the show's parts and their gaps, what each was worth and what it
+// brought you, and which episode the tab is on (pick.ts). Made-up people on Survivor's own shapes, no database. Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") }, jsx: true });
+const M = jiti("../src/new/show/record/moments.ts");
+
+const entry = (key, type, moments, more = {}) => ({ key, label: key, type, moments, who: { from: "in" }, ...more });
+const sc = (o = {}) => ({
+  shapes: {
+    unit: "people",
+    segments: [
+      { id: "reward", name: "Reward challenge", often: "usually", entries: [entry("rewardGroup", "group", ["rewardWonGroup"]), entry("chosen", "any", ["chosenForReward"])] },
+      { id: "immunity", name: "Immunity challenge", often: "always", entries: [entry("immunityGroup", "group", ["immunityWonGroup"]), entry("immunity", "one", ["immunityWon"])] },
+      { id: "tribal", name: "Tribal Council", often: "always", entries: [entry("vote", "votes", ["votedWithMajority", "zeroVotes"], { wayOut: ["votedOut"] })] },
+    ],
+    anyTime: [entry("idol", "any", ["idolPlayed"])],
+  },
+  labels: { rewardWonGroup: "Won the Reward challenge as a tribe", immunityWonGroup: "Tribe won the Immunity challenge", immunityWon: "Won the Immunity challenge", votedWithMajority: "Voted with the majority", zeroVotes: "Zero votes at Tribal Council", idolPlayed: "Played an idol or advantage", votedOut: "Voted out", chosenForReward: "Chosen to join a reward" },
+  marks: {},
+  events: { immunityWonGroup: "tribeImmunity" },
+  words: { person: "castaway", people: "castaways", group: "tribe", groups: "tribes" },
+  cast: ["Ann", "Bo", "Cy", "Di", "Ed", "Flo"].map((name, i) => ({ name, photo: null, group: o.merged ? null : i < 3 ? "Red" : "Blue" })),
+  gone: [],
+  groups: o.merged ? [] : [{ name: "Red", color: "#f00" }, { name: "Blue", color: "#00f" }],
+  phases: [],
+  waysOut: ["votedOut"],
+  twice: [],
+});
+let id = 0;
+const ev = (name, type, ep = 1) => ({ id: `f${++id}`, ep, kind: "event", name, type, method: null, pages: [] });
+const out = (name, method = "Voted Out", ep = 1) => ({ id: `f${++id}`, ep, kind: "elimination", name, type: "", method, pages: [] });
+const call = (n) => n;
+
+test("a tribe's win is one moment about the tribe, less whoever sat out", () => {
+  const facts = [ev("Ann", "tribeImmunity"), ev("Bo", "tribeImmunity"), ev("Cy", "tribeImmunity"), out("Di")];
+  const parts = M.partsOf(facts, 1, sc());
+  const win = parts.find((p) => p.id === "immunity").moments[0];
+  assert.equal(win.label, "Won Immunity");
+  assert.deepEqual(win.units.map((u) => [u.name, u.group, u.people.length]), [["Red", true, 3]]);
+  assert.equal(M.whoOf(win.units, call), "Red");
+  // Two of a tribe of three, the third sat out: still the tribe.
+  assert.equal(M.unitsOf(["Ann", "Bo"], sc(), new Set(["Cy"]))[0].name, "Red");
+  assert.deepEqual(M.unitsOf(["Ann", "Bo"], sc()).map((u) => u.name), ["Ann", "Bo"]);
+});
+
+test("who left leads, each a moment of their own that share a plate", () => {
+  const parts = M.partsOf([ev("Ann", "tribeImmunity"), out("Di"), out("Ed")], 1, sc());
+  assert.equal(parts[0].id, "left");
+  assert.equal(parts[0].moments.length, 2);
+  const plate = M.together(parts[0].moments);
+  assert.equal(plate.length, 1);
+  assert.equal(M.whoOf(plate[0].units, call), "Di and Ed");
+  assert.equal(plate[0].label, "Voted out");
+});
+
+test("a finale: the winner first, then who else reached the end, then who left; two immunities are two, in no said order", () => {
+  const facts = [out("Bo", "Voted Out"), out("Cy", "Lost Final Tribal (Jury Vote)"), out("Ann", "Sole Survivor"), ev("Ann", "immunityWon"), ev("Cy", "immunityWon")];
+  const parts = M.partsOf(facts, 1, sc({ merged: true }));
+  assert.deepEqual(parts[0].moments.map((m) => m.units[0].name), ["Ann", "Cy", "Bo"]);
+  assert.ok(M.ended(parts[0].moments[0]) && M.finalist(parts[0].moments[1]) && M.leaving(parts[0].moments[2]));
+  assert.deepEqual(parts.find((p) => p.id === "immunity").moments.map((m) => m.label), ["Won Immunity", "Won Immunity"]);
+});
+
+test("a part nobody won says so; an episode with nothing in has no gaps to fill", () => {
+  const parts = M.partsOf([ev("Ann", "tribeImmunity"), out("Di")], 1, sc());
+  assert.deepEqual(parts.filter((p) => p.gap).map((p) => p.gap.label), ["Reward"]);
+  assert.deepEqual(M.partsOf([], 1, sc()), []);
+});
+
+test("only winning the part is its result: a special power won in it isn't, and two wins in one part are told apart", () => {
+  const s = sc({ merged: true });
+  s.shapes.segments[1].entries.push(entry("power", "any", ["wonPower"]), entry("alone", "any", ["wonImmunityAlone"]));
+  Object.assign(s.labels, { wonPower: "Won a special power", wonImmunityAlone: "Won an Immunity individually" });
+  assert.equal(M.eventOf(s, "wonPower").outcome, false);
+  assert.equal(M.eventOf(s, "wonPower").label, "Won a special power");
+  const word = (facts) => {
+    const p = M.partsOf(facts, 1, s).find((x) => x.id === "immunity");
+    return p.moments.filter((m) => M.isOutcome(s, m)).map((m) => M.wonWord(m, p, s));
+  };
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "wonPower")]), ["Immunity"]);
+  // Two people on an ordinary night won it together: one line.
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "immunityWon")]), ["Immunity"]);
+  assert.deepEqual(word([ev("Ann", "immunityWon"), ev("Bo", "wonImmunityAlone")]), ["Immunity", "Immunity individually"]);
+});
+
+test("an episode reads the same however far you've watched", () => {
+  // Worth nothing, once by episode 2 and in every one after: news on the night it was, for someone on 2 and on 6 alike.
+  const facts = [ev("Ann", "tribeImmunity"), ev("Bo", "idolPlayed", 2), ...[3, 4, 5, 6].map((n) => ev("Cy", "idolPlayed", n))];
+  const night = { lines: [], yours: [], total: 0, captainTimes: 1, times: 1 };
+  const minor = (mark, ep) => M.partsOf(facts.filter((f) => f.ep <= mark), ep, sc(), night).flatMap((p) => p.moments).find((m) => m.type === "idolPlayed").minor;
+  assert.deepEqual([minor(2, 2), minor(6, 2)], [false, false]);
+  assert.deepEqual([minor(5, 5), minor(6, 5)], [true, true]);
+});
+
+test("a card's words are never cut off, or a bare Was safe", () => {
+  const s = sc();
+  Object.assign(s.labels, { service: "Made a service or operational mistake", shot: "Was safe with a Shot in the Dark", cancel: "Played an idol or advantage that cancelled votes" });
+  Object.assign(s.marks, { service: "Made a service", shot: "Was safe", cancel: "Cancelled votes" });
+  const chip = (type) => M.chipOf({ kind: "event", type, label: s.labels[type] }, s);
+  assert.deepEqual(["service", "shot", "cancel"].map(chip), ["Made a service or operational mistake", "Was safe with a Shot in the Dark", "Cancelled votes"]);
+});
+
+test("how the vote fell is never a headline", () => {
+  const s = sc();
+  const parts = M.partsOf([ev("Ann", "votedWithMajority"), ev("Bo", "idolPlayed")], 1, s);
+  const vote = parts.find((p) => p.id === "tribal").moments[0];
+  assert.ok(vote.minor && M.isVote(s, vote));
+  assert.equal(M.chipOf(parts.find((p) => p.id === "along").moments[0], s), "Played an idol");
+});
+
+test("a person's lines add up to their number, a way out's with them", () => {
+  const facts = [ev("Di", "idolPlayed"), out("Di"), ev("Ann", "idolPlayed")];
+  const night = { lines: [["Di", "idolPlayed", 1], ["Di", "votedOut", -3, 1], ["Ann", "idolPlayed", 1]], yours: [["Ann", 2, 1]], total: 2, captainTimes: 2, times: 1 };
+  const parts = M.partsOf(facts, 1, sc(), night);
+  const [left, idol] = [parts[0].moments[0], parts.find((p) => p.id === "along").moments[0]];
+  assert.equal(M.pointsFor(left, night, "Di", facts), -3);
+  assert.equal(M.pointsFor(idol, night, "Di", facts), 1);
+  assert.equal(M.nightOf(night, "Di"), -2);
+  // Ann was your captain: the moment is worth 1, and brought you 2.
+  assert.equal(M.worthOf(idol, night, facts), 1);
+  assert.equal(M.paidOf(idol, night, facts), 2);
+  assert.deepEqual(M.broughtBy(night, "Ann"), { points: 2, yours: true, times: 2 });
+  assert.deepEqual(M.broughtBy(night, "Di"), { points: -2, yours: false, times: 1 });
+  assert.equal(M.worthOf(idol, null, facts), null);
+});
+
+test("words: lists, sites once each, a way out short on a face and whole on a plate", () => {
+  assert.equal(M.listed(["A", "B", "C"]), "A, B and C");
+  assert.equal(M.listed(["A", "B", "C", "D"]), "A, B and 2 more");
+  assert.deepEqual(M.sitesOf(["https://someblog.net/a", "https://www.tvline.com/x", "https://tvline.com/y", "not a page"]).map((s) => s.name), ["TVLine", "someblog.net"]);
+  assert.equal(M.wayOf({ label: "Banished at the Round Table" }), "Banished");
+  assert.equal(M.wayOf({ label: "Lost fire-making" }), "Out");
+  assert.equal(M.wayWords({ label: "Other" }), "Went home");
+});
+
+test("the episode the tab is on: a fresh link, then your tap, then your last episode; a new mark starts over", () => {
+  const { pickedOf } = jiti("../src/new/show/record/pick.ts");
+  assert.equal(pickedOf(undefined, null, 8, 8), 8);
+  assert.equal(pickedOf(undefined, 3, 8, 8), 3);
+  assert.equal(pickedOf({ n: 5, link: 3, mark: 8 }, 3, 8, 8), 5);
+  assert.equal(pickedOf({ n: 5, link: 3, mark: 8 }, 6, 8, 8), 6);
+  assert.equal(pickedOf({ n: 5, link: null, mark: 8 }, null, 9, 9), 9);
+});
+
+// ---------- a fix, made and said (src/new/show/record/fixes.ts) ----------
+const X = jiti("../src/new/show/record/fixes.ts");
+const fact = (id, name, type, more = {}) => ({ id, ep: 8, kind: "event", name, type, method: null, pages: [], ...more });
+const book = () => {
+  const b = sc({ merged: true });
+  b.shapes.anyTime = [entry("idol", "any", ["idolPlayed"]), entry("shot", "any", ["shotPlayed"]), entry("cancel", "any", ["idolCancelled"])];
+  Object.assign(b.labels, { shotPlayed: "Played a Shot in the Dark", idolCancelled: "Played an idol or advantage that cancelled votes", quit: "Quit" });
+  return b;
+};
+
+test("it was something else: what's there already stays, the same mistake on someone else and the moment that can't stand are offered, never taken", () => {
+  const b = book();
+  const facts = [fact("1", "Ann", "idolPlayed"), fact("2", "Ann", "shotPlayed"), fact("3", "Bo", "idolPlayed"), fact("4", "Bo", "shotPlayed"), fact("5", "Bo", "idolCancelled"), fact("6", "Cy", "idolPlayed")];
+  const idol = M.partsOf(facts, 8, b).flatMap((p) => p.moments).find((m) => m.type === "idolPlayed");
+  const ann = idol.units.filter((u) => u.name === "Ann");
+  const fix = X.momentFix(idol, ann, "shotPlayed", facts, b);
+  assert.deepEqual([fix.takes, fix.puts, fix.stays, fix.linked], [[{ id: "1", name: "Ann", type: "idolPlayed" }], [], true, undefined]);
+  assert.deepEqual(fix.twins.units.map((u) => u.name), ["Bo"], "Cy played only an idol, so is never offered");
+  const both = fix.twins.with();
+  assert.deepEqual([both.takes.map((t) => t.id), both.twins], [["1", "3"], undefined]);
+  assert.deepEqual(both.linked.names, ["Bo"]);
+  assert.deepEqual(both.linked.with().takes.map((t) => t.id), ["1", "3", "5"]);
+  // Not down for it: it goes in.
+  assert.deepEqual(X.momentFix(idol, idol.units.filter((u) => u.name === "Cy"), "shotPlayed", facts, b).puts, [{ name: "Cy", type: "shotPlayed" }]);
+});
+
+test("a tribe comes out and goes in as one, each of its people; how someone left is one thing changed", () => {
+  const b = sc();
+  const facts = ["Ann", "Bo", "Cy"].map((n, i) => fact(`r${i}`, n, "tribeImmunity"));
+  const win = M.partsOf(facts, 8, b).flatMap((p) => p.moments).find((m) => m.type === "tribeImmunity");
+  const blue = { name: "Blue", group: true, people: ["Di", "Ed", "Flo"] };
+  const swap = X.personFix(win, win.units, blue);
+  assert.deepEqual([swap.takes.map((t) => [t.id, t.as]), swap.puts.map((p) => [p.name, p.as])], [[["r0", "Red"], ["r1", "Red"], ["r2", "Red"]], [["Di", "Blue"], ["Ed", "Blue"], ["Flo", "Blue"]]]);
+  const out = M.partsOf([fact("9", "Ann", "", { kind: "elimination", method: "Voted Out" })], 8, b).flatMap((p) => p.moments)[0];
+  assert.deepEqual(X.momentFix(out, out.units, "out:Quit", [], b).puts, [{ name: "Ann", type: "out:Quit" }]);
+});
+
+test("one that was sent, in words: struck when it only comes off, by what was written once it's fixed, and why it stayed", () => {
+  const b = book();
+  const f = (o) => ({ id: "f", ep: 8, verb: "remove", about: { type: "idolPlayed", names: ["Ann", "Bo"] }, takes: [{ id: "1", name: "Ann", type: "idolPlayed" }, { id: "3", name: "Bo", type: "idolPlayed" }], puts: [], done: null, state: "checking", sure: null, ...o });
+  assert.deepEqual(X.saysOf(f({}), b, call), { who: "Ann and Bo", what: "Played an idol or advantage", struck: true });
+  assert.equal(X.saysOf(f({ state: "fixed", done: { takes: [{ id: "1", name: "Ann", type: "idolPlayed" }], puts: [] } }), b, call).who, "Ann", "fixed in part");
+  assert.equal(X.saysOf(f({ verb: "person", puts: [{ name: "Cy", type: "idolPlayed" }] }), b, call).who, "It was Cy");
+  assert.deepEqual(X.saysOf(f({ verb: "moment", puts: [{ name: "Ann", type: "shotPlayed" }] }), b, call), { who: "Ann", what: "Played a Shot in the Dark", struck: false });
+  assert.equal(X.saysOf(f({ verb: "another", takes: [], puts: [{ name: "Cy", type: "idolPlayed" }] }), b, call).who, "Cy too");
+  assert.equal(X.saysOf(f({ verb: "check" }), b, call).struck, false);
+  const kept = (o) => X.keptOf(f({ state: "kept", sure: true, ...o }), b, call);
+  assert.deepEqual([kept({}), kept({ verb: "person", takes: [{ name: "Bo", type: "idolPlayed" }], puts: [{ name: "Cy", type: "idolPlayed" }] }), kept({ verb: "add", takes: [], puts: [{ name: "Cy", type: "idolPlayed" }] }), kept({ sure: false }), kept({ verb: "check" })], ["It happened", "It was Bo", "Not Cy", "Couldn’t tell", "It checks out"]);
+});
+
+test("a fix's news is on its own moment and its own people, while it's checked and for a while after", () => {
+  const b = book();
+  const facts = [fact("1", "Ann", "idolPlayed"), fact("3", "Bo", "idolPlayed")];
+  const idol = M.partsOf(facts, 8, b).flatMap((p) => p.moments)[0];
+  const f = (o) => ({ id: "f", ep: 8, about: { type: "idolPlayed", names: ["Ann"] }, takes: [{ id: "1", name: "Ann", type: "idolPlayed" }], puts: [], state: "checking", fresh: false, ...o });
+  assert.equal(X.newsOf([f({})], idol).id, "f");
+  assert.equal(X.newsOf([f({ about: { type: "idolPlayed", names: ["Cy"] }, takes: [{ name: "Cy", type: "idolPlayed" }] })], idol), undefined);
+  assert.equal(X.newsFor([f({})], 8, "Bo"), undefined);
+  assert.equal(X.newsFor([f({ state: "fixed" })], 8, "Ann"), undefined, "old news");
+  assert.equal(X.newsFor([f({ state: "fixed", fresh: true })], 8, "Ann").id, "f");
+  assert.equal(X.newsFor([f({ state: "back", fresh: true })], 8, "Ann"), undefined);
+});
+
+test("who a fix moves, in a line: you first, places in words", () => {
+  const w = { also: [], turns: [], games: [{ id: "g", name: "Lineup League", players: [{ name: "Sam", you: false, delta: -1 }, { name: "Alex", you: true, delta: 2 }] }], places: [{ game: "Lineup League", name: "Alex", you: true, from: 2, to: 1 }, { game: "Lineup League", name: "Sam", you: false, from: 1, to: 2 }] };
+  assert.equal(X.placeWords(w), "You move up to 1st in Lineup League. 1 more place changes");
+  assert.equal(X.movedWords(w, call), "You +2 in Lineup League, and 1 other changes · 2 places change");
+  assert.equal(X.movedWords({ ...w, games: [], places: [] }, call), "No game changes");
+});
+
+test("a fix lands: its word waits for its numbers, and one settled by hand says nothing till then", () => {
+  const f = (id, state) => ({ id, state, asking: state === "checking", moved: state === "fixed" ? {} : null });
+  // What was fixed before you came is old news: said at once.
+  const first = X.knownOf([f("a", "fixed"), f("b", "checking")], null);
+  assert.deepEqual(first, { said: ["a"], checked: ["b"] });
+  // The one you saw being checked comes back fixed: it still reads as checked, until it's said.
+  const now = [f("a", "fixed"), f("b", "fixed"), f("c", "fixed"), f("d", "kept")];
+  const known = X.knownOf(now, first);
+  assert.equal(known, first, "nothing new to know: the same thing, so the page doesn't render for it");
+  assert.deepEqual(X.saidOf(now, known).map((x) => [x.id, x.state, x.asking]), [["a", "fixed", false], ["b", "checking", true], ["d", "kept", false]]);
+  assert.deepEqual(X.saidOf(now, { ...known, said: ["a", "b", "c"] }).map((x) => x.state), ["fixed", "fixed", "fixed", "kept"]);
+  // Put back, and fixed again: it lands again.
+  assert.deepEqual(X.knownOf([f("a", "back"), f("b", "checking")], first).said, []);
+});
+
+test("the faces keep their order under a fix, and take a new one when the night is mostly new", () => {
+  assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Bo", "Cy", "Ann"]), ["Ann", "Bo", "Cy"]);
+  assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Di", "Cy", "Ann"]), ["Ann", "Cy", "Di"], "one out, one in: at the end");
+  assert.deepEqual(X.heldOrder(["Ann"], ["Bo", "Cy", "Di", "Ann"]), ["Bo", "Cy", "Di", "Ann"]);
+});

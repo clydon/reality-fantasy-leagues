@@ -955,7 +955,7 @@ const ROUTES = {
       { id: "game", say: "Tap the Lineup League", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Lineup League/ }).first()) },
       { id: "standings", say: "Tap Standings", do: (c) => c.tap(c.p.getByRole("tab", { name: /Standings/ }).first()) },
       { id: "episodes", say: "Back, then Episodes", do: async (c) => { await c.back(); await c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Episodes$/ }).first()); } },
-      { id: "reveal", say: "Open the last episode seen, then Replay its reveal", do: async (c) => { c.showUrl = c.p.url().replace(/\/episodes.*$/, ""); await c.tap(c.p.locator("[data-ep-replay]:visible, button[data-ep]:visible").first()); const again = c.p.locator("[data-replay-reveal]:visible"); if (await again.count()) await c.tap(again.first()); await c.p.waitForTimeout(3000); } },
+      { id: "reveal", say: "It opens on the last episode seen: Replay its reveal, at its foot", do: async (c) => { c.showUrl = c.p.url().replace(/\/episodes.*$/, ""); await c.p.locator("[data-record] [data-foot]").first().waitFor({ timeout: 20000 }).catch(() => {}); await c.tap(c.p.locator("[data-replay-reveal]:visible").first()); await c.p.waitForTimeout(3000); } },
       { id: "chat", say: "Chat", do: (c) => c.goto(`${c.showUrl.replace(BASE, "")}/chat`) },
       { id: "home", say: "Home", do: (c) => c.home() },
       { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },

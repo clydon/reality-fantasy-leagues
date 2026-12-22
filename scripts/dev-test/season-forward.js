@@ -957,7 +957,7 @@ const LOOK_PAGES = (sid, n) => [
   ["tonight-after", `/show/${sid}/tonight`, "[data-tab=tonight]"],
   ["games", `/show/${sid}/games`, "[data-table]"],
   ["moves", null, null],
-  ["episode", `/show/${sid}/episodes?page=ep${n}`, "[data-episode-page]"],
+  ["episode", `/show/${sid}/episodes?page=ep${n}`, `[data-record="${n}"]`],
   ["backstage", `/show/${sid}/backstage`, "body"],
   ["how-it-works", `/show/${sid}/games?page=how-it-works`, "[data-how]"],
 ];

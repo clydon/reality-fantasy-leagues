@@ -12,7 +12,8 @@ import { toast } from "../ui/toast";
 // rules. More saying it isn't puts it away; a split goes to our admin.
 
 const TAG: Record<ShowChange["status"], [string, string]> = {
-  open: ["New?", "bg-chyron text-chyron-foreground"],
+  // Quiet: it stands on every episode it's about, for as long as nobody has said (no yellow at rest).
+  open: ["New?", "bg-quiet-tag text-quiet-tag-foreground"],
   checking: ["Checking", "bg-secondary text-foreground"],
   added: ["Added", "bg-good text-background"],
   desk: ["Checking", "bg-secondary text-foreground"],

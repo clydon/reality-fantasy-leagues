@@ -10,18 +10,18 @@
 //     someone who sees everything straight away (casey) can't post for an episode that hasn't aired (409);
 //   - the refusals: no gif key (400), a GIF from anywhere but KLIPY (400), GIFs off (`x-gys-gifs: off`, 400), not an episode (400),
 //     not a season (404), a couch you're not on (404); `{ gif: null }` takes yours back;
-//   - what's shared: riley turns My episode GIFs off (the profile's `sharing: { gifs }`, as check-new-sharing.js does) and hers
-//     leaves alex's read, `of` and the Episodes count, then comes back; jordan's on the Traitors (watched privately) reaches nobody;
+//   - what's shared: posting one is the choice, so riley's old My episode GIFs switch hides nothing (settings Round 1); jordan's on the
+//     Traitors (watched privately) reaches nobody;
 //     another couch's (casey on ZT Extra) only that couch; with no couch, and solo (zt_so_ people), only yours, `of` 0;
 //   - the Episodes read: Episode 5's `gifs` (how many, yours among them, up to three pictures, yours first), nothing on the
 //     episodes sam hasn't seen;
 //   - Couch points: a GIF counts as the "rating" kind (2 points; the hub's rankings), once an episode however often it's changed.
 //   In a real browser at --width (390 by default), with the stand-in:
-//   - as alex: Tonight's Extras row (reacted), its sheet (yours, the couch's tiles, "3 of 4"), Pick another, the picker (KLIPY's
-//     featured), a search and a tap (posted, the new one kept); Episodes' stack and the episode page's row;
-//   - as sam (behind): Tonight's row for Episode 3 says React, nothing for 4 or 5, the picker opens and a tap posts;
+//   - as alex: Tonight's strip of Episode 5's (his first), its sheet (yours, the couch's tiles, "3 of 4"), Pick another, the picker (KLIPY's
+//     featured), a search and a tap (posted, the new one kept); the episode's row on Episodes with its stack;
+//   - as sam (behind): Tonight's strip for Episode 3 has a place for his, nothing for 4 or 5, the picker opens and a tap posts;
 //   - the reveal: alex set back to Episode 4 with his GIF for 5 taken away reveals Episode 5 from Tonight; the couch's GIFs slide
-//     ([data-beat="gifs"]) comes right after who went home and before the lineup, the games and the table, with riley's and
+//     ([data-beat="gifs"]) comes right after who went home and before his games' slides, with riley's and
 //     jordan's tiles and "Yours goes here"; Add your GIF opens the sheet over the reveal, a tap posts, and the slide shows yours.
 //   Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
@@ -158,15 +158,14 @@ function check(ok, what, detail = "") {
     check(r.status === 200 && r.body.mine === null && !(await stored("sam", 3)) && names(r.body) === u("riley"), "{ gif: null }: sam's taken back, riley's still there", JSON.stringify(r.body).slice(0, 200));
 
     // ---------- what's shared ----------
+    // Posting one is the choice (settings Round 1, guard.ts sharingOf): the old switch hides nothing.
     r = await share("riley", { gifs: false });
-    check(r.status === 200 && r.body.sharing?.on?.gifs === false, "riley turns My episode GIFs off", JSON.stringify(r.body.sharing));
+    check(r.status === 200 && r.body.sharing?.on?.gifs === true, "riley can't half-hide a GIF she posted: they show", JSON.stringify(r.body.sharing));
     r = await read("alex", 5);
-    check(names(r.body) === u("jordan") && r.body.of === 3, "hers leaves alex's read, and of is 3", JSON.stringify({ people: names(r.body), of: r.body.of }));
-    check((await read("riley", 5)).body.mine?.id === G.clap.id, "she still sees her own");
-    check(ep(await episodes("alex"), 5)?.gifs?.n === 2, "and Episodes counts 2", JSON.stringify(ep(await episodes("alex"), 5)?.gifs));
+    check(names(r.body) === [u("jordan"), u("riley")].sort().join() && r.body.of === 4, "hers is still in alex's read, of 4", JSON.stringify({ people: names(r.body), of: r.body.of }));
+    check((await read("riley", 5)).body.mine?.id === G.clap.id, "she sees her own");
+    check(ep(await episodes("alex"), 5)?.gifs?.n === 3, "and Episodes counts 3", JSON.stringify(ep(await episodes("alex"), 5)?.gifs));
     await share("riley", { gifs: true });
-    r = await read("alex", 5);
-    check(names(r.body) === [u("jordan"), u("riley")].sort().join() && r.body.of === 4, "on again: back", JSON.stringify({ people: names(r.body), of: r.body.of }));
     // The Traitors: riley follows openly (through 2), jordan privately (through 4).
     r = await react("jordan", 2, { gif: G.knew }, A, tsid);
     check(r.status === 200 && r.body.mine?.id === G.knew.id, "jordan (watching the Traitors privately) posts for its Episode 2");
@@ -240,16 +239,16 @@ function check(ok, what, detail = "") {
       const X1 = await browse("alex");
       const pg = X1.pg;
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
-      const row = pg.locator('[data-gif-row="5"]');
+      // Tonight's last episode has everyone's in a strip, his first (react.tsx EpisodeGifStrip).
+      const row = pg.locator('[data-gif-strip="5"][data-last-gifs]');
       await row.waitFor({ timeout: 60_000 });
-      await pg.locator('[data-gif-row="5"][data-reacted="yes"]').waitFor({ timeout: 20_000 }).catch(() => {});
       await pg.waitForTimeout(600);
       const rowText = (await row.innerText()).replace(/\s+/g, " ");
-      check((await row.getAttribute("data-reacted")) === "yes" && /Your GIF for Episode 5/.test(rowText) && /2 on the couch too/.test(rowText) && (await gifIn(row)) === G.omg.url, "Tonight's Extras: Your GIF for Episode 5, his picture, 2 on the couch too", rowText);
+      check((await row.locator('[aria-label="Your GIF: change it"]').count()) === 1 && /3 of 4 on the couch reacted/.test(rowText) && (await gifIn(row)) === G.omg.url, "Tonight: Episode 5's GIFs, his picture first, 3 of 4 on the couch reacted", rowText);
       await row.scrollIntoViewIfNeeded();
       await X1.shot("tonight-row");
       await X1.wide("Tonight");
-      await row.click();
+      await row.locator('[aria-label="Your GIF: change it"]').click();
       const posted = X1.sheet().locator('[data-gif-react="posted"]');
       await posted.waitFor({ timeout: 20_000 });
       await pg.waitForTimeout(500);
@@ -279,40 +278,50 @@ function check(ok, what, detail = "") {
       await X1.shot("sheet-reposted");
       await X1.sheet().getByRole("button", { name: "Done" }).click();
       await X1.closed();
-      await pg.waitForFunction((id) => (document.querySelector('[data-gif-row="5"] img')?.getAttribute("src") || "").includes(id), fakeGifs.idOf("Plot twist"), { timeout: 10_000 }).catch(() => {});
-      check((await gifIn(row)).includes(fakeGifs.idOf("Plot twist")), "Done: the row has the new one", await gifIn(row));
+      await pg.waitForFunction((id) => (document.querySelector('[data-gif-strip="5"] img')?.getAttribute("src") || "").includes(id), fakeGifs.idOf("Plot twist"), { timeout: 10_000 }).catch(() => {});
+      check((await gifIn(row)).includes(fakeGifs.idOf("Plot twist")), "Done: the strip has the new one", await gifIn(row));
 
-      // Episodes, and the episode page.
+      // Episodes: the row at an episode's foot (docs/PLAN-episodes-tab.md), the couch's stack on it.
       await pg.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
-      const stack = pg.locator('[data-ep="5"] [data-gif-stack]');
+      const epRow = pg.locator('[data-record="5"] [data-foot] [data-gif-row="5"]');
+      const stack = epRow.locator("[data-gif-stack]");
       await stack.waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(600);
       check((await stack.getAttribute("data-gif-stack")) === "3" && (await stack.locator("img").count()) === 3 && (await gifIn(stack)).includes(fakeGifs.idOf("Plot twist")), "Episodes: Episode 5's stack of 3, his first", await stack.innerText());
-      check((await pg.locator('[data-ep="3"] [data-gif-stack="1"]').count()) === 1 && (await pg.locator('[data-ep="4"] [data-gif-stack]').count()) === 0, "Episode 3's one (riley's), none on 4");
+      check(/The couch.s GIFs/.test(await epRow.innerText()), "its row says they're the couch's", await epRow.innerText());
+      await epRow.scrollIntoViewIfNeeded();
       await X1.shot("episodes");
       await X1.wide("Episodes");
-      await pg.locator('[data-ep="5"]').click();
-      const epRow = pg.locator('[data-episode-gif] [data-gif-row="5"]');
-      await epRow.waitFor({ timeout: 20_000 });
-      await epRow.scrollIntoViewIfNeeded();
-      await pg.waitForTimeout(400);
-      check((await epRow.getAttribute("data-reacted")) === "yes" && /How was it\?/i.test(await pg.locator("[data-episode-gif]").innerText()), "the episode page: How was it?, his GIF's row", await pg.locator("[data-episode-gif]").innerText());
-      await X1.shot("episode-page");
+      for (const [n, had] of [[3, 1], [4, 0]]) {
+        await pg.locator(`[data-strip-ep="${n}"]`).click();
+        const at = pg.locator(`[data-record="${n}"] [data-foot] [data-gif-row="${n}"]`);
+        await at.waitFor({ timeout: 20_000 });
+        const pics = await at.locator("[data-gif-stack]").count();
+        check(had ? (await at.locator('[data-gif-stack="1"]').count()) === 1 : pics === 0 && /How was it\? Add a GIF/.test(await at.innerText()), had ? "Episode 3's one (riley's)" : "none on 4: How was it? Add a GIF", await at.innerText());
+      }
+      // The row opens the sheet, on his own.
+      await pg.locator('[data-strip-ep="5"]').click();
+      await epRow.click();
+      await posted.waitFor({ timeout: 20_000 });
+      check((await gifIn(posted.locator('[data-gif-tile="you"]'))).includes(fakeGifs.idOf("Plot twist")), "Episode 5's row opens the sheet, his GIF on it");
+      await X1.shot("episode-row-open");
+      await X1.sheet().getByRole("button", { name: "Done" }).click();
+      await X1.closed();
       check(X1.errors().length === 0, "no page errors (alex)", X1.errors().join(" | "));
 
       // ---------- sam, behind ----------
       const S = await browse("sam");
       await S.pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
-      const srow = S.pg.locator('[data-gif-row="3"]');
+      const srow = S.pg.locator('[data-gif-strip="3"][data-last-gifs]');
       await srow.waitFor({ timeout: 30_000 });
       await S.pg.waitForTimeout(800);
       const srowText = (await srow.innerText()).replace(/\s+/g, " ");
-      check((await srow.getAttribute("data-reacted")) === "no" && /React to Episode 3/.test(srowText) && /1 on the couch already did/.test(srowText), "sam's Tonight: React to Episode 3 (1 on the couch already did)", srowText);
-      check((await S.pg.locator('[data-gif-row="4"], [data-gif-row="5"]').count()) === 0, "nothing for 4 or 5");
+      check((await srow.locator("[data-gif-add]").count()) === 1 && /1 of 4 on the couch reacted · no GIF from you yet/.test(srowText), "sam's Tonight: Episode 3's, 1 of 4 on the couch reacted, a place for his", srowText);
+      check((await S.pg.locator('[data-gif-strip="4"], [data-gif-strip="5"]').count()) === 0, "nothing for 4 or 5");
       await srow.scrollIntoViewIfNeeded();
       await S.shot("tonight-row");
       await S.wide("sam's Tonight");
-      await srow.click();
+      await srow.locator("[data-gif-add]").click();
       const spick = S.sheet().locator('[data-gif-react="pick"]');
       await spick.locator("[data-gif-grid] [data-gif]").first().waitFor({ timeout: 20_000 });
       await S.pg.waitForTimeout(400);
@@ -339,12 +348,11 @@ function check(ok, what, detail = "") {
       const V = await browse("alex");
       const vp = V.pg;
       await vp.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
-      // Up next's plate (docs/PLAN-up-next.md): I watched it, then Yes, show me.
-      const revealBtn = vp.locator("[data-results-in='5'] [data-up-next-watched]");
+      // Tonight's Seen it? (seen-it.tsx): Seen it, show me.
+      const revealBtn = vp.locator("[data-seen-it='5'] [data-seen-it-yes]");
       await revealBtn.waitFor({ timeout: 30_000 });
       await vp.waitForTimeout(600);
       await revealBtn.click();
-      await vp.locator("[data-watched-yes]").click();
       await vp.waitForURL(/\?page=reveal/, { timeout: 15_000 });
       const reveal = vp.locator("[role=dialog][aria-label='The reveal']");
       await reveal.locator("[data-beat]").first().waitFor({ timeout: 30_000 });
@@ -411,7 +419,7 @@ function check(ok, what, detail = "") {
         if (beats.at(-1) !== b) beats.push(b);
       }
       const after = beats.slice(beats.indexOf("gifs") + 1);
-      check(after[0] === "lineup" && after.includes("games") && after.at(-1) === "table" && !after.includes("gifs"), "then the lineup, the games and the table", beats.join(" > "));
+      check(after.length === 3 && Object.values(fx.leagues).filter((id) => after.includes(`slide-${id}`)).length === 3, "then a slide for each of his three games", beats.join(" > "));
       check(V.errors().length === 0, "no page errors (the reveal)", V.errors().join(" | "));
     }
   } catch (e) {

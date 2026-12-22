@@ -351,7 +351,7 @@ async function look() {
   const pages = [
     ["games", `/show/${sid}/games`, "[data-table]"],
     ["how-it-works", `/show/${sid}/games?page=how-it-works`, "[data-how]"],
-    ...Array.from({ length: latest }, (_, i) => [`episode-${i + 1}`, `/show/${sid}/episodes?page=ep${i + 1}`, "[data-episode-page]"]),
+    ...Array.from({ length: latest }, (_, i) => [`episode-${i + 1}`, `/show/${sid}/episodes?page=ep${i + 1}`, `[data-record="${i + 1}"]`]),
     ["tonight", `/show/${sid}/tonight`, "main"],
   ];
   try {

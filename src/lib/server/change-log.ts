@@ -71,6 +71,14 @@ export interface RulingUndo {
   episode: number;
 }
 
+/** A result changed in one couch's games only (fix-here.ts): each ruling as it was (null: none), and the game's own results it took out. */
+export interface RulingsUndo {
+  type: "rulings";
+  episode: number;
+  was: { decisionId: string; keeps: unknown }[];
+  own: unknown[];
+}
+
 /**
  * The couch's own rulebook (step 6b part 3), taken back in each game it reached: made ours (the games follow the
  * season's again), followed again (the copy comes back), its blocks changed (what counts, a moment of its own: the base
@@ -137,7 +145,7 @@ export interface BotUndo {
   seats?: BotSeatSnapshot[];
 }
 
-export type ChangeUndo = ResultsUndo | SettingsUndo | RoleUndo | SettingsSetUndo | WaiverRunUndo | MemberUndo | SubmissionUndo | RulingUndo | RulebookUndo | DraftPickUndo | GameUndo | EpisodeLockUndo | QuestionsUndo | BotUndo;
+export type ChangeUndo = ResultsUndo | SettingsUndo | RoleUndo | SettingsSetUndo | WaiverRunUndo | MemberUndo | SubmissionUndo | RulingUndo | RulingsUndo | RulebookUndo | DraftPickUndo | GameUndo | EpisodeLockUndo | QuestionsUndo | BotUndo;
 
 export interface ChangeSpec {
   /** Who did it; null when it applied on its own. */

@@ -167,15 +167,14 @@ function worldSeries(shows) {
 
       // ---- the World Series ----
       await page.goto(`${BASE}/show/${wsSeason}/tonight`);
-      await page.locator("[data-phase]").waitFor({ timeout: 30_000 });
+      await page.locator("[data-progress-next]").waitFor({ timeout: 30_000 });
       await page.waitForFunction(() => /Schedule/.test(document.querySelector('nav[aria-label="Show"]')?.textContent || ""), null, { timeout: 15_000 }).catch(() => {});
       const t1 = (await tabs()).map((x) => x.trim());
       check(t1.includes("Schedule") && t1.includes("Players") && t1.includes("Games") && !t1.includes("Episodes") && !t1.includes("Cast"), "its tabs: Schedule and Players beside the app's Games", t1.join());
-      const phase = await page.locator("[data-phase]").innerText();
-      check(/^Game 7/i.test(phase), "Tonight: Game 7 is up next", phase);
-      check(/you're up to Game 6/.test(await page.locator("[data-following]").innerText()), "the spoiler chip: you're up to Game 6");
-      const bar = await page.locator("header").first().innerText();
-      check(/Game 7 ·/.test(bar), "the show bar: Game 7 · when", bar.replace(/\s+/g, " ").slice(0, 120));
+      // Its bar's progress line says all three (progress.tsx: it took the place of the heading and the spoiler chip).
+      const line = (await page.locator("[data-progress]").first().innerText()).replace(/\s+/g, " ");
+      check(/Game 7 · \w{3} /i.test(line), "Tonight: Game 7 is up next, and when", line.slice(0, 160));
+      check(/Through Game 6/i.test(line), "where you are: Through Game 6", line.slice(0, 160));
       await shot("ws-tonight");
       await fits("the World Series' Tonight");
 
@@ -183,7 +182,7 @@ function worldSeries(shows) {
       await page.locator('[data-tab="episodes"]').waitFor({ timeout: 30_000 });
       await page.waitForFunction(() => /Game 1: ZT Rays at ZT Brewers/.test(document.body.innerText), null, { timeout: 15_000 }).catch(() => {});
       const sched = await page.locator('[data-tab="episodes"]').innerText();
-      check(/Game 7/i.test(sched) && /Every game/i.test(sched) && /Game 1: ZT Rays at ZT Brewers/.test(sched), "Schedule: this week's Game 7, every game, the titles of the ones he's seen", sched.replace(/\s+/g, " ").slice(0, 200));
+      check(/7\s+Airs /i.test(sched) && /13 still to air/i.test(sched) && /Game 1: ZT Rays at ZT Brewers/.test(sched), "Schedule: this week's Game 7, the games to come counted, the titles of the ones he's seen", sched.replace(/\s+/g, " ").slice(0, 200));
       await shot("ws-schedule");
       await fits("Schedule");
 
@@ -218,12 +217,14 @@ function worldSeries(shows) {
 
       // ---- a show made of episodes keeps its words ----
       await page.goto(`${BASE}/show/${fx.seasonId}/tonight`);
-      await page.locator("[data-phase]").waitFor({ timeout: 30_000 });
+      await page.locator("[data-a2-answer] h1").waitFor({ timeout: 30_000 });
       await page.waitForFunction(() => /Castaways/.test(document.querySelector('nav[aria-label="Show"]')?.textContent || ""), null, { timeout: 15_000 }).catch(() => {});
       const t2 = (await tabs()).map((x) => x.trim());
       check(t2.includes("Episodes") && t2.includes("Castaways"), "ZT Survivor: Episodes and Castaways", t2.join());
-      check(/^Episode \d/i.test(await page.locator("[data-phase]").innerText()), "and Tonight says Episode");
-      check(!b.errors.length, "no page errors", b.errors.join(" | "));
+      check(/^Ep \d/i.test(await page.locator("[data-a2-answer] h1").innerText()), "and Tonight says Ep");
+      // (Real sports are off in the checks' browser, so a sport's held-scores read answers 503: browser.js.)
+      const errs = b.errors.filter((e) => !/\/api\/sports\/held/.test(e));
+      check(!errs.length, "no page errors", errs.join(" | "));
     }
   } catch (e) {
     console.error(e);

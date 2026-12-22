@@ -12,11 +12,11 @@
 //   words above it without faces; it opens where everyone is (Caught up · Episode 5, Up to Episode 3 of 5, Place not shown: jordan),
 //   whose rows say what each plays, and riley's row opens riley's sheet, whose back arrow returns to it;
 //   the Traitors' Tonight (a show alex doesn't watch): Who's watching's riley row opens riley's sheet;
-//   Survivor's Episodes tab:
-//   - as alex (caught up): Episode 5 carries "You're here · zt_nd_riley", lifted; Episode 3 carries sam; the legend line; jordan
-//     plays without sharing, said under the list; no face on an episode nobody's up to;
-//   - as sam (up to 3, Episodes 4 and 5 still to reveal): Episode 5's hidden row carries alex and riley, their own row is 3;
-//   - the spoiler chip says "you're up to Ep 5"; "Up to Episode", never "On Episode", anywhere on these screens; nothing wider
+//   each person on their episode, in the season strip of Survivor's Tonight (it was Episodes' rows till docs/PLAN-episodes-tab.md):
+//   - as alex (caught up): Episode 5 carries you and riley, Episode 3 sam, no face on an episode nobody's up to; the words under it say
+//     so, and that one isn't sharing (jordan);
+//   - as sam (up to 3, Episodes 4 and 5 still to reveal): Episode 5 carries alex and riley, their own is on 3; Episodes' strip has no faces;
+//   - "Up to Episode", never "On Episode", anywhere on these screens; nothing wider
 //     than the screen; no page errors.
 // Screenshots of each state go to <outDir>.
 //
@@ -95,8 +95,45 @@ function check(ok, what, detail = "") {
     };
     const name = (who) => fixture.username(who);
 
-    // ---- the hub, as alex ----
     const alex = await as("alex");
+
+    // ---- each person on their episode, in Tonight's season strip (first: it needs nothing of the hub's below). Episodes' own strip has
+    // one job, picking an episode (docs/PLAN-episodes-tab.md, part 0): no faces there. ----
+    const who = Object.fromEntries(Object.entries(fx.users).map(([k, id]) => [id, k]));
+    const strip = async (p) => {
+      await p.page.goto(`${p.BASE}/show/${sid}/tonight`);
+      await p.page.locator("[data-a2-couch]").first().waitFor({ timeout: 60_000 });
+      await p.page.locator("[data-season-strip] [data-ep] [data-face-of]").first().waitFor({ state: "attached", timeout: 30_000 });
+      await p.page.waitForTimeout(800);
+      return p.page.locator("[data-season-strip] [data-ep]").evaluateAll((els) => Object.fromEntries(els.map((el) => [el.dataset.ep, [...el.querySelectorAll("[data-face-of]")].map((f) => f.getAttribute("data-face-of"))])));
+    };
+    const on = (faces, ep) => (faces[ep] ?? []).map((id) => who[id] ?? id).join();
+    const words = (p) => p.page.locator("[data-a2-couch]").first().innerText();
+    const alexOn = await strip(alex);
+    check(on(alexOn, 5) === "alex,riley", "alex's strip: Episode 5 carries you, then riley", on(alexOn, 5));
+    check(on(alexOn, 3) === "sam", "Episode 3 carries sam", on(alexOn, 3));
+    check([1, 2, 4, 6].every((n) => !on(alexOn, n)), "no faces on an episode nobody's up to", JSON.stringify(alexOn));
+    const alexWords = (await words(alex)).replace(/\s+/g, " ");
+    check(/zt_nd_riley is with you on 5/.test(alexWords) && /zt_nd_sam · Ep 3 · 2 behind/.test(alexWords), "said in words: riley is with you on 5, sam 2 behind on 3", alexWords);
+    check(/1 not sharing/.test(alexWords) && !Object.values(alexOn).flat().includes(fx.users.jordan) && !/zt_nd_jordan/.test(alexWords), "jordan plays without their place shown: 1 not sharing, on no episode", alexWords);
+    check(/Watched Ep 5/.test(await alex.page.locator("[data-mark-door]").innerText()), "your own place: Watched Ep 5");
+    await alex.noOn("Tonight's strip");
+    await alex.shot("strip-alex");
+    const sam = await as("sam");
+    const samOn = await strip(sam);
+    check(on(samOn, 5) === "alex,riley" || on(samOn, 5) === "riley,alex", "sam (up to 3): Episode 5, still to reveal, carries alex and riley", on(samOn, 5));
+    check(on(samOn, 3) === "sam", "and their own is on 3", on(samOn, 3));
+    await sam.shot("strip-sam");
+    for (const p of [alex, sam]) {
+      await p.page.goto(`${p.BASE}/show/${sid}/episodes`);
+      await p.page.locator("[data-record]").first().waitFor({ timeout: 30_000 });
+      await p.page.waitForTimeout(600);
+      check((await p.page.locator("[data-season-strip] [data-face-of]").count()) === 0, "Episodes' strip: no faces on it, only its episodes");
+      await p.noOn("Episodes");
+      await p.fits("Episodes");
+    }
+
+    // ---- the hub, as alex ----
     await alex.page.goto(`${alex.BASE}/home`);
     const row = alex.page.locator("[data-couch-row]");
     check(await row.waitFor({ timeout: 30_000 }).then(() => true, () => false), "alex: the couch's faces on the hub");
@@ -213,35 +250,6 @@ function check(ok, what, detail = "") {
     await watcher.click();
     check(await sheet("riley").waitFor({ timeout: 15_000 }).then(() => true, () => false), "riley's row opens riley's sheet");
     await alex.page.keyboard.press("Escape");
-
-    // ---- Survivor's Episodes tab ----
-    const episodes = async (p) => {
-      await p.page.goto(`${p.BASE}/show/${sid}/episodes`);
-      await p.page.locator("[data-ep-who]").first().waitFor({ timeout: 30_000 });
-      await p.page.waitForTimeout(600);
-    };
-    const whoOn = (p, sel) => p.page.locator(`${sel} [data-ep-who]`).getAttribute("data-ep-who").catch(() => null);
-    await episodes(alex);
-    check((await whoOn(alex, "[data-ep='5']")) === `you,${name("riley")}`, "alex: Episode 5 carries you and riley", await whoOn(alex, "[data-ep='5']"));
-    check(/^You're here · zt_nd_riley$/.test(((await alex.page.locator("[data-ep='5'] [data-ep-who-line]").textContent()) ?? "").trim()), "said as You're here · zt_nd_riley");
-    check(/bg-secondary/.test((await alex.page.locator("[data-ep='5']").getAttribute("class")) ?? ""), "your row is lifted");
-    check((await whoOn(alex, "[data-ep='3']")) === name("sam"), "Episode 3 carries sam", await whoOn(alex, "[data-ep='3']"));
-    check((await alex.page.locator("[data-ep='4'] [data-ep-who], [data-ep='1'] [data-ep-who]").count()) === 0, "no faces on an episode nobody's up to");
-    // Step 4: no legend sentence; "You're here" on your row says what a face marks.
-    check((await alex.page.locator("[data-ep-who-line]").filter({ hasText: "You're here" }).count()) >= 1, "your row says You're here");
-    check(/zt_nd_jordan plays here; their place isn't shown/.test((await alex.page.locator("[data-ep-quiet]").textContent().catch(() => "")) ?? ""), "jordan plays without their place shown: said under the list");
-    await alex.noOn("Episodes");
-    check(/you're up to Ep 5/.test(await alex.page.evaluate(() => document.body.innerText)), "the spoiler chip says you're up to Ep 5, as the couch's words do");
-    await alex.fits("Episodes");
-    await alex.shot("episodes-alex", true);
-
-    const sam = await as("sam");
-    await episodes(sam);
-    check((await whoOn(sam, "[data-ep-hidden='5']")) === `${name("alex")},${name("riley")}`, "sam (up to 3): Episode 5, still to reveal, carries alex and riley", await whoOn(sam, "[data-ep-hidden='5']"));
-    check((await whoOn(sam, "[data-ep='3']")) === "you", "and their own row is 3", await whoOn(sam, "[data-ep='3']"));
-    await sam.noOn("Episodes");
-    await sam.fits("Episodes");
-    await sam.shot("episodes-sam", true);
 
     for (const p of [alex, sam]) check(p.errors.length === 0, "no page errors", p.errors.join(" | "));
   } catch (e) {

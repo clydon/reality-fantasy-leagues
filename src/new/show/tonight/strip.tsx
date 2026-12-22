@@ -70,7 +70,84 @@ const nextWhen = (at: number | null, now: number) => {
   return { big: day, small: d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "") };
 };
 
-export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }) {
+/**
+ * The season, a box an episode. On Tonight, wide: who left, the couch's faces on the episode each has reached, the dates. `slim`: the
+ * Episodes tab's, where it has one job, which episode the page is on (docs/design-round/episodes-round2.md): the same boxes, small,
+ * with their number in them. One component, so the two tabs never tell an episode two ways.
+ */
+export function SeasonStrip({ show, lab, now, slim }: { show: ShowData; lab: Lab; now: number; slim?: Slim }) {
+  return slim ? <SlimStrip show={show} lab={lab} slim={slim} /> : <WideStrip show={show} lab={lab} now={now} />;
+}
+
+export interface Slim {
+  /** The episode the page is on. */
+  at: number;
+  onOpen: (n: number) => void;
+}
+const SLIM = 48;
+const SLIM_STEP = SLIM + 6;
+
+function SlimStrip({ show, lab, slim }: { show: ShowData; lab: Lab; slim: Slim }) {
+  const total = Math.max(lab.show.total, lab.next?.n ?? 0, lab.mark);
+  const seen = useMemo(() => new Map(lab.seen.map((e) => [e.number, e])), [lab.seen]);
+  const rows = useMemo(() => new Map((show.episodes?.episodes ?? []).map((e) => [e.number, e])), [show.episodes]);
+  // The page's episode in the middle: before the first paint, then gliding as it changes.
+  const rail = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const calm = !placed.current || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    placed.current = true;
+    el.scrollTo({ left: Math.max(0, PAD + (slim.at - 1) * SLIM_STEP - (el.clientWidth - SLIM) / 2), behavior: calm ? "auto" : "smooth" });
+  }, [slim.at]);
+  return (
+    <div ref={rail} data-season-strip="slim" role="group" aria-label="Which episode" className="flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {Array.from({ length: total }, (_, i) => {
+        const n = i + 1;
+        // Out and not seen, or the next to air: a box to open (its page says when, or how to reveal it), and nothing of it on it.
+        const open = seen.has(n) || rows.has(n) || n === lab.next?.n || (show.airedKnown && n <= show.latestAired);
+        return <SlimBox key={n} n={n} e={seen.get(n) ?? null} lab={lab} on={n === slim.at} waits={rows.get(n)?.status === "hidden"} onOpen={open ? () => slim.onOpen(n) : undefined} />;
+      })}
+    </div>
+  );
+}
+
+/** One episode, slim: who left (greyed), who won it all, or its standout, under its number. */
+function SlimBox({ n, e, lab, on, waits, onOpen }: { n: number; e: EpisodeRow | null; lab: Lab; on: boolean; /** Results in, not revealed. */ waits: boolean; onOpen?: () => void }) {
+  const name = (who: string) => lab.short[who] ?? first(who);
+  const base = `relative h-[58px] w-12 flex-none overflow-hidden rounded-[2px] ${on ? "shadow-[0_0_0_2px_#fff]" : ""}`;
+  if (!e)
+    return onOpen ? (
+      <button type="button" data-strip-ep={n} aria-current={on ? "true" : undefined} aria-label={`Episode ${n}, ${waits ? "results in, not revealed" : "not seen yet"}`} onClick={onOpen} className={`nd-press type-num grid place-items-center text-num-row outline-1 -outline-offset-1 ${base} bg-[rgba(11,14,21,.6)] ${on ? "text-white" : "text-white/85"} ${waits ? "outline-white/60" : "outline-white/30"}`}>
+        {n}
+      </button>
+    ) : (
+      <span role="img" aria-label={`Episode ${n}, not aired yet`} className={`type-num grid place-items-center bg-[rgba(11,14,21,.6)] text-num-row text-white/70 outline-1 -outline-offset-1 outline-white/20 ${base}`}>
+        {n}
+      </span>
+    );
+  const box = stripBox(n, e.out ?? [], epWords(e), lab.standouts[n] ?? null, name);
+  const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
+  const winner = box.kind === "winner" ? (e.out ?? []).find((o) => o.place === 1) : null;
+  const photos = winner ? [winner.photo] : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [lab.standouts[n]?.photo ?? null];
+  return (
+    <button type="button" data-strip-ep={n} aria-current={on ? "true" : undefined} aria-label={box.label} onClick={onOpen} className={`nd-press bg-secondary ${base}`}>
+      <span className="absolute inset-0 flex">
+        {photos.map((src, k) =>
+          src ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
+            <img key={k} src={src} alt="" className={`h-full min-w-0 flex-1 object-cover object-top ${outs.length ? "opacity-70 grayscale" : ""}`} />
+          ) : null
+        )}
+      </span>
+      <span aria-hidden className={`absolute inset-0 ${on ? "bg-[linear-gradient(180deg,transparent_45%,rgba(8,10,16,.85))]" : "bg-[linear-gradient(180deg,rgba(8,10,16,.25),rgba(8,10,16,.85))]"}`} />
+      <b className="type-num absolute inset-x-0 bottom-1 text-center text-num-row text-white">{n}</b>
+    </button>
+  );
+}
+
+function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }) {
   const me = useMe();
   const total = Math.max(lab.show.total, lab.next?.n ?? 0, lab.mark);
   const mine = lab.mark;
@@ -112,8 +189,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
     if (focus.by !== "pager" || focus.at == null) return;
     if (focus.at < view[0] || focus.at > view[1]) scrollTo(focus.at);
   }, [focus.at, focus.by]); // eslint-disable-line react-hooks/exhaustive-deps
-  // What a tap on a seen episode's box does: its card in the pager below. The Episodes round has a box open that episode's page
-  // instead (not built until the user picks it): this is the one place to change.
+  // What a tap on a seen episode's box does: its card in the pager below, whose last row ("Ep 8 in full") opens the Episodes tab on it.
   const openEpisode = (n: number) => focus.set(n, "strip");
   // The wave across the boxes on a news look: only the ones on screen (the 1/3 rule: a few in motion, never thirteen).
   const waveFrom = home + 1;

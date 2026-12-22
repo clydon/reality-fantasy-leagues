@@ -310,6 +310,37 @@ async function newcomer(pool, who, approved = true) {
       const A = await session("zt_nd_alex");
       close = A.close;
       const page = A.page;
+      // His own show's marks and tabs first: they need nothing of the hub's below.
+      await page.goto(`${BASE}/show/${ss.id}/tonight?page=you`);
+      await page.locator(`[data-show-settings="${ss.id}"] [data-show-row="watched"]`).waitFor({ timeout: 30_000 });
+      // Episodes you've watched opens Where you are, on the episode ledger.
+      await page.locator('[data-show-row="watched"]').click();
+      await sheet(page).locator('[data-ledger-row="1"]').waitFor({ timeout: 15000 });
+      await sheet(page).locator('[data-ledger-row="1"]').click();
+      await sheet(page).locator("[data-where-save]").click();
+      const movedBack = await toasted(/Through Ep 1 on/, page);
+      check(/Through Ep 1 on ZT Love Shack/.test(movedBack) && /Undo/.test(movedBack), "where you are, moved back to Episode 1 (\"Through Ep 1 on\" the show, with Undo)", movedBack);
+      await page.waitForFunction(() => /^Through Ep 1/.test(document.querySelector('[data-show-row="watched"] [data-row-value]')?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+      check(/^Through Ep 1/.test(await page.locator('[data-show-row="watched"] [data-row-value]').innerText()), "the row follows");
+      await page.goto(`${BASE}/show/${ss.id}/episodes`);
+      // One at a time (docs/PLAN-episodes-tab.md): Episode 1's page, and a box on the strip for each that's aired.
+      await page.locator('[data-record="1"]').waitFor({ timeout: 30_000 });
+      const aired = await page.locator("[data-season-strip] [data-strip-ep]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-strip-ep")}:${/not seen yet/.test(e.getAttribute("aria-label")) ? "no" : "yes"}`));
+      check(aired.slice(0, 3).join() === "1:yes,2:no,3:no", "Episodes: every aired episode on the strip, seen (Episode 1) or not yet", aired.join());
+      const t1 = await page.locator('[data-episode-head="1"] h1').innerText();
+      await page.locator('[data-strip-ep="3"]').click();
+      await page.locator('[data-not-seen="aired"]').waitFor({ timeout: 10_000 });
+      const t3 = await page.locator('[data-episode-head="3"] h1').innerText();
+      check(/^Night 1$/i.test(t1) && /^Episode 3$/i.test(t3) && !/Night 3/i.test(await page.locator("main").innerText()), "a seen one has its listing's title; an unseen one only its number (a title can give it away)", `${t1} / ${t3}`);
+      for (const tab of ["episodes", "games", "cast"]) {
+        await page.goto(`${BASE}/show/${ss.id}/${tab}`);
+        await page.locator(`[data-tab="${tab}"]`).waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(800);
+        await fits(`the ${tab} tab of a show with no game`, page);
+        await shot(`no-game-${tab}`, page);
+      }
+      await pool.query("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [fx.users.alex, ss.id]);
+
       await page.goto(`${BASE}/home?hub=focus`);
       await page.locator("[data-couch-watching]").waitFor({ timeout: 30_000 });
       const cards = await page.locator("[data-couch-watching] [data-watched]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-watched")}${e.querySelector("[data-watch-add]") ? "+" : ""}`));
@@ -508,29 +539,6 @@ async function newcomer(pool, who, approved = true) {
       await toasted(/your couch sees it again/, page);
       await page.waitForFunction(() => document.querySelector('[data-setting="private"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 }).catch(() => {});
       check((await follow(fx.users.alex, ss.id))?.private === false, "and off again");
-      // Episodes you've watched opens Where you are, on the episode ledger.
-      await page.locator('[data-show-row="watched"]').click();
-      await sheet(page).locator('[data-ledger-row="1"]').waitFor({ timeout: 15000 });
-      await sheet(page).locator('[data-ledger-row="1"]').click();
-      await sheet(page).locator("[data-where-save]").click();
-      const movedBack = await toasted(/Through Ep 1 on/, page);
-      check(/Through Ep 1 on ZT Love Shack/.test(movedBack) && /Undo/.test(movedBack), "where you are, moved back to Episode 1 (\"Through Ep 1 on\" the show, with Undo)", movedBack);
-      await page.waitForFunction(() => /^Through Ep 1/.test(document.querySelector('[data-show-row="watched"] [data-row-value]')?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-      check(/^Through Ep 1/.test(await page.locator('[data-show-row="watched"] [data-row-value]').innerText()), "the row follows");
-      await page.goto(`${BASE}/show/${ss.id}/episodes`);
-      await page.locator("[data-ep-aired]").first().waitFor({ timeout: 30_000 });
-      const aired = await page.locator("[data-ep-aired]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-ep-aired")}:${e.getAttribute("data-watched")}`));
-      check(aired.join() === "3:no,2:no,1:yes", "Episodes: every aired episode, newest first, seen (Episode 1) or not yet", aired.join());
-      const t1 = await page.locator('[data-ep-aired="1"] b').innerText();
-      const t3 = await page.locator('[data-ep-aired="3"] b').innerText();
-      check(t1 === "Night 1" && t3 === "Episode 3", "a seen one has its listing's title; an unseen one only its number (a title can give it away)", `${t1} / ${t3}`);
-      for (const tab of ["episodes", "games", "cast"]) {
-        await page.goto(`${BASE}/show/${ss.id}/${tab}`);
-        await page.locator(`[data-tab="${tab}"]`).waitFor({ timeout: 30_000 });
-        await page.waitForTimeout(800);
-        await fits(`the ${tab} tab of a show with no game`, page);
-        await shot(`no-game-${tab}`, page);
-      }
       // Remove from my shows: last on the settings page, with Undo.
       await page.goto(`${BASE}/show/${ss.id}/tonight?page=you`);
       await page.locator(`[data-show-settings="${ss.id}"] [data-show-remove]`).waitFor({ timeout: 30_000 });

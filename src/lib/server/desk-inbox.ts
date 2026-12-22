@@ -63,6 +63,24 @@ const WEEK_MS = 7 * 24 * 3600 * 1000;
 const poss = (n: string) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Fixes sent from an Episodes tab that our bot couldn't check (three goes, or none in two hours: it's away): whoever runs the site settles
+ *  them on that page (result-fixes.ts). */
+async function uncheckedFixes(): Promise<InboxItem[]> {
+  const { rows } = await pool.query<{ season_id: string; ep: number; season: string; n: number; who: string | null; at: Date }>(
+    `SELECT f.season_id, f.episode_number AS ep, ${seasonName} AS season, count(DISTINCT f.id)::int AS n, min(f.created_at) AS at,
+            min(left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)) AS who
+       FROM result_fixes f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id LEFT JOIN result_fix_people p ON p.fix_id = f.id LEFT JOIN "user" u ON u.id = p.user_id
+      WHERE f.state = 'checking' AND (f.asking_until IS NULL OR f.asking_until < now()) AND (f.tries >= 3 OR f.created_at < now() - interval '2 hours')
+      GROUP BY f.season_id, f.episode_number, season ORDER BY min(f.created_at)`
+  );
+  return rows.map((r) => ({
+    kind: "stale",
+    title: `${r.season}, Episode ${r.ep}: ${r.n === 1 ? "a fix" : `${r.n} fixes`} nobody has checked`,
+    line: `${r.n === 1 && r.who ? `From ${r.who} · our` : "Our"} bot couldn't look · settle ${r.n === 1 ? "it" : "them"} on the episode's page`,
+    href: `/show/${r.season_id}/episodes?page=ep${r.ep}`,
+  }));
+}
+
 /**
  * What our bot couldn't settle (docs/PLAN-results-settle.md, the user's 2026-11-20: let the AI settle), one item an episode,
  * the newest question first: a split, or a flag nobody's answer has checked, on an episode whose tie-break run has had its say
@@ -238,8 +256,9 @@ async function waiting(): Promise<InboxItem[]> {
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
 export async function inbox(now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
-  const [split, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
+  const [split, fixes, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
     disputes(),
+    uncheckedFixes(),
     phaseStarts(),
     deskNotices(),
     strandedCouches(),
@@ -249,7 +268,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
     openReports(20),
     lackingUsual(usual),
   ]);
-  const items: InboxItem[] = [...split, ...phases];
+  const items: InboxItem[] = [...fixes, ...split, ...phases];
   // Something new the couches split on, or that couldn't go in on its own (step 6c part 2).
   for (const n of notices) {
     items.push({ kind: "change", title: `${n.season}: something new in Episode ${n.episode}?`, line: `${n.line ?? "The couches split"} · "${n.note.slice(0, 80)}"`, href: n.rulebookId ? `/desk/rulebook/${n.rulebookId}` : `/desk/season/${n.seasonId}` });
