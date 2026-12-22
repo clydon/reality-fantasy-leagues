@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, Play } from "lucide-react";
+import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, PencilLine, Play } from "lucide-react";
 import { airedAt, airTime, dayOf } from "../clock";
 import { episodeMarks, knownMark, marksLine, namesLine, type Mark } from "../couch/where";
 import { useMe } from "../session";
@@ -696,7 +696,14 @@ function EpisodeBody({
         <Play className="size-[18px]" aria-hidden />
         Replay the reveal
       </Btn>
-      <SomethingWrong seasonId={seasonId} couchId={couchId} episode={e.number} />
+      {canAsk ? (
+        <NavLink href={`${paths.show(seasonId, "episodes")}?page=ep${e.number}`} data-fix-door className="nd-press type-row mt-[26px] flex min-h-12 items-center justify-center gap-2 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <PencilLine className="size-[18px]" aria-hidden />
+          Something wrong? Fix it
+        </NavLink>
+      ) : (
+        <SomethingWrong seasonId={seasonId} couchId={couchId} episode={e.number} />
+      )}
     </div>
   );
 }

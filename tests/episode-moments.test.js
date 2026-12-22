@@ -111,3 +111,73 @@ test("the episode the tab is on: a fresh link, then your tap, then your last epi
   assert.equal(pickedOf({ n: 5, link: 3, mark: 8 }, 6, 8, 8), 6);
   assert.equal(pickedOf({ n: 5, link: null, mark: 8 }, null, 9, 9), 9);
 });
+
+// ---------- a fix, made and said (src/new/show/record/fixes.ts) ----------
+const X = jiti("../src/new/show/record/fixes.ts");
+const fact = (id, name, type, more = {}) => ({ id, ep: 8, kind: "event", name, type, method: null, pages: [], ...more });
+const book = () => {
+  const b = sc({ merged: true });
+  b.shapes.anyTime = [entry("idol", "any", ["idolPlayed"]), entry("shot", "any", ["shotPlayed"]), entry("cancel", "any", ["idolCancelled"])];
+  Object.assign(b.labels, { shotPlayed: "Played a Shot in the Dark", idolCancelled: "Played an idol or advantage that cancelled votes", quit: "Quit" });
+  return b;
+};
+
+test("it was something else: what's there already stays, the same mistake on someone else and the moment that can't stand are offered, never taken", () => {
+  const b = book();
+  const facts = [fact("1", "Ann", "idolPlayed"), fact("2", "Ann", "shotPlayed"), fact("3", "Bo", "idolPlayed"), fact("4", "Bo", "shotPlayed"), fact("5", "Bo", "idolCancelled"), fact("6", "Cy", "idolPlayed")];
+  const idol = M.partsOf(facts, 8, b).flatMap((p) => p.moments).find((m) => m.type === "idolPlayed");
+  const ann = idol.units.filter((u) => u.name === "Ann");
+  const fix = X.momentFix(idol, ann, "shotPlayed", facts, b);
+  assert.deepEqual([fix.takes, fix.puts, fix.stays, fix.linked], [[{ id: "1", name: "Ann", type: "idolPlayed" }], [], true, undefined]);
+  assert.deepEqual(fix.twins.units.map((u) => u.name), ["Bo"], "Cy played only an idol, so is never offered");
+  const both = fix.twins.with();
+  assert.deepEqual([both.takes.map((t) => t.id), both.twins], [["1", "3"], undefined]);
+  assert.deepEqual(both.linked.names, ["Bo"]);
+  assert.deepEqual(both.linked.with().takes.map((t) => t.id), ["1", "3", "5"]);
+  // Not down for it: it goes in.
+  assert.deepEqual(X.momentFix(idol, idol.units.filter((u) => u.name === "Cy"), "shotPlayed", facts, b).puts, [{ name: "Cy", type: "shotPlayed" }]);
+});
+
+test("a tribe comes out and goes in as one, each of its people; how someone left is one thing changed", () => {
+  const b = sc();
+  const facts = ["Ann", "Bo", "Cy"].map((n, i) => fact(`r${i}`, n, "tribeImmunity"));
+  const win = M.partsOf(facts, 8, b).flatMap((p) => p.moments).find((m) => m.type === "tribeImmunity");
+  const blue = { name: "Blue", group: true, people: ["Di", "Ed", "Flo"] };
+  const swap = X.personFix(win, win.units, blue);
+  assert.deepEqual([swap.takes.map((t) => [t.id, t.as]), swap.puts.map((p) => [p.name, p.as])], [[["r0", "Red"], ["r1", "Red"], ["r2", "Red"]], [["Di", "Blue"], ["Ed", "Blue"], ["Flo", "Blue"]]]);
+  const out = M.partsOf([fact("9", "Ann", "", { kind: "elimination", method: "Voted Out" })], 8, b).flatMap((p) => p.moments)[0];
+  assert.deepEqual(X.momentFix(out, out.units, "out:Quit", [], b).puts, [{ name: "Ann", type: "out:Quit" }]);
+});
+
+test("one that was sent, in words: struck when it only comes off, by what was written once it's fixed, and why it stayed", () => {
+  const b = book();
+  const f = (o) => ({ id: "f", ep: 8, verb: "remove", about: { type: "idolPlayed", names: ["Ann", "Bo"] }, takes: [{ id: "1", name: "Ann", type: "idolPlayed" }, { id: "3", name: "Bo", type: "idolPlayed" }], puts: [], done: null, state: "checking", sure: null, ...o });
+  assert.deepEqual(X.saysOf(f({}), b, call), { who: "Ann and Bo", what: "Played an idol or advantage", struck: true });
+  assert.equal(X.saysOf(f({ state: "fixed", done: { takes: [{ id: "1", name: "Ann", type: "idolPlayed" }], puts: [] } }), b, call).who, "Ann", "fixed in part");
+  assert.equal(X.saysOf(f({ verb: "person", puts: [{ name: "Cy", type: "idolPlayed" }] }), b, call).who, "It was Cy");
+  assert.deepEqual(X.saysOf(f({ verb: "moment", puts: [{ name: "Ann", type: "shotPlayed" }] }), b, call), { who: "Ann", what: "Played a Shot in the Dark", struck: false });
+  assert.equal(X.saysOf(f({ verb: "another", takes: [], puts: [{ name: "Cy", type: "idolPlayed" }] }), b, call).who, "Cy too");
+  assert.equal(X.saysOf(f({ verb: "check" }), b, call).struck, false);
+  const kept = (o) => X.keptOf(f({ state: "kept", sure: true, ...o }), b, call);
+  assert.deepEqual([kept({}), kept({ verb: "person", takes: [{ name: "Bo", type: "idolPlayed" }], puts: [{ name: "Cy", type: "idolPlayed" }] }), kept({ verb: "add", takes: [], puts: [{ name: "Cy", type: "idolPlayed" }] }), kept({ sure: false }), kept({ verb: "check" })], ["It happened", "It was Bo", "Not Cy", "Couldn’t tell", "It checks out"]);
+});
+
+test("a fix's news is on its own moment and its own people, while it's checked and for a while after", () => {
+  const b = book();
+  const facts = [fact("1", "Ann", "idolPlayed"), fact("3", "Bo", "idolPlayed")];
+  const idol = M.partsOf(facts, 8, b).flatMap((p) => p.moments)[0];
+  const f = (o) => ({ id: "f", ep: 8, about: { type: "idolPlayed", names: ["Ann"] }, takes: [{ id: "1", name: "Ann", type: "idolPlayed" }], puts: [], state: "checking", fresh: false, ...o });
+  assert.equal(X.newsOf([f({})], idol).id, "f");
+  assert.equal(X.newsOf([f({ about: { type: "idolPlayed", names: ["Cy"] }, takes: [{ name: "Cy", type: "idolPlayed" }] })], idol), undefined);
+  assert.equal(X.newsFor([f({})], 8, "Bo"), undefined);
+  assert.equal(X.newsFor([f({ state: "fixed" })], 8, "Ann"), undefined, "old news");
+  assert.equal(X.newsFor([f({ state: "fixed", fresh: true })], 8, "Ann").id, "f");
+  assert.equal(X.newsFor([f({ state: "back", fresh: true })], 8, "Ann"), undefined);
+});
+
+test("who a fix moves, in a line: you first, places in words", () => {
+  const w = { also: [], turns: [], games: [{ id: "g", name: "Lineup League", players: [{ name: "Sam", you: false, delta: -1 }, { name: "Alex", you: true, delta: 2 }] }], places: [{ game: "Lineup League", name: "Alex", you: true, from: 2, to: 1 }, { game: "Lineup League", name: "Sam", you: false, from: 1, to: 2 }] };
+  assert.equal(X.placeWords(w), "You go 2nd to 1st in Lineup League. 1 more place changes");
+  assert.equal(X.movedWords(w, call), "You +2 in Lineup League, and 1 other changes · 2 places change");
+  assert.equal(X.movedWords({ ...w, games: [], places: [] }, call), "No game changes");
+});

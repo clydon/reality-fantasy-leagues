@@ -4,12 +4,14 @@
 // the one its header is on. Who left, at the size of the news; who won, in lower thirds; your team, then everyone, each with their night on
 // their face; how they voted; then what else the night holds (foot.tsx). An episode you haven't seen says when it's on, or how to reveal it,
 // and nothing else. A sport keeps its own tab (episodes.tsx).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { airTime, airedAt } from "../../clock";
-import { useEpisodeShapes, useFill, useResultsRecord, useSeasonStats } from "../../data";
+import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
 import { openWhere, type ShowData } from "../../screens/show-space";
@@ -22,14 +24,17 @@ import { RecapsCard } from "../recaps";
 import { useOpenReveal } from "../reveal";
 import { WatchedSheet } from "../reveal-ask";
 import { rowReveal } from "../reveal-route";
-import { SomethingWrong } from "../something-wrong";
 import { useTonightLab } from "../tonight/header";
 import { useOpenWatch } from "../watch-along";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { ended, isOutcome, isVote, nightOf, partsOf, together, worthOf, type Moment } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
-import { MomentSheet, NightSheet } from "./sheets";
+import { AddHost } from "./add-sheet";
+import { newsOf } from "./fixes";
+import { LowerThird, useFixing } from "./fixing";
+import { MomentSheet } from "./moment-sheet";
+import { NightSheet } from "./sheets";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
@@ -62,11 +67,20 @@ function SeenEpisode({ seasonId, show, n, row }: { seasonId: string; show: ShowD
   const rec = useResultsRecord(seasonId, couchId);
   const shapes = useEpisodeShapes(seasonId, n);
   const stats = useSeasonStats(seasonId, couchId);
+  // A settled fix has changed the record (and every game's screens): read again as one lands.
+  const fixes = useResultFixes(seasonId, couchId, !show.readOnly);
+  const refresh = useAfterResults();
+  const open = (fixes.data?.fixes ?? []).filter((f) => f.state === "checking").map((f) => f.id).join();
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current !== open && was.current && was.current.split(",").some((id) => !open.includes(id))) void refresh();
+    was.current = open;
+  }, [open, refresh]);
   const turn = stats.data?.turns.find((t) => t.from === n)?.label ?? null;
   const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
   if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
   if (!rec.data || !shapes.data) return <Held />;
-  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false };
+  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false, fixes: fixes.data?.fixes ?? [], fix: fixes.data ?? null };
   return <Record ctx={ctx} e={e} turn={turn} />;
 }
 
@@ -83,8 +97,22 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
     const by = (a: string, b: string) => big(b) - big(a) || nightBy(b).length - nightBy(a).length;
     return { parts, moments, nightBy, yours: [...new Set([...names.filter((x) => mine.has(x)), ...mine.keys()])].sort(by), others: names.filter((x) => !mine.has(x)).sort(by) };
   }, [facts, ep, sc, night, turn]);
-  const [moment, setMoment] = useState<{ mo: Moment; who?: string } | null>(null);
-  const [person, setPerson] = useState<string | null>(null);
+  const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
+  // A link may name someone (?who=: a castaway's story, "When did Drew go home?") or open Add (?add=1).
+  const params = useSearchParams();
+  const linked = params.get("page") === `ep${ep}`;
+  const [person, setPerson] = useState<string | null>(() => (linked ? ([...sc.cast, ...sc.gone].find((c) => c.name === params.get("who"))?.name ?? null) : null));
+  const { openAdd, closeAdd, setOn } = useFixing();
+  const [changes, setChanges] = useState(false);
+  useEffect(() => {
+    if (linked && params.get("add") === "1" && !ro) openAdd(params.get("who") ? `${called(params.get("who")!)} ` : "");
+    return () => {
+      closeAdd();
+      setOn(false);
+    };
+    // The link is followed once, as the episode opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const drill = useGameDrill(show);
   const filling = useFill(ctx.seasonId, !ro && !!show.header?.filling).data;
 
@@ -100,6 +128,16 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
   // Said on a show people leave, never on one where nobody does (Below Deck).
   const nobody = !ends.length && ctx.rec.nobody.includes(ep) && facts.some((f) => f.kind === "elimination");
   const open = (mo: Moment) => setMoment({ mo });
+  // A second opinion asked of you here, still to answer (its moment may have been fixed since: then there's nothing to say).
+  const about = (o: OpinionView) => moments.find((x) => x.type === o.type && x.units.some((u) => u.name === o.name || u.people.includes(o.name)));
+  const asked = (ctx.fix?.opinions ?? []).filter((o) => o.ep === ep && o.who.you && !o.answer && about(o)).at(-1) ?? null;
+  // A fix opens on its moment; one whose moment is gone, in the episode's changes.
+  const openFix = (f: FixView) => {
+    const mo = moments.find((x) => newsOf(ctx.fixes, x)?.id === f.id);
+    const names = [...new Set([...f.takes, ...f.puts].map((c) => c.name))];
+    if (mo) setMoment({ mo, who: names.length === 1 ? names[0] : undefined });
+    else setChanges(true);
+  };
   const partOf = (m: Moment) => parts.find((p) => p.id === m.part)!.name;
   const board = "grid grid-cols-3 gap-1.5";
   const card = (name: string, i: number) => <FaceCard key={name} i={i} name={name} night={read.nightBy(name)} ctx={ctx} onOpen={() => setPerson(name)} />;
@@ -120,9 +158,15 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
         ))}
         {/* Early results are who left and no more: nobody's missing from the rest yet. */}
         {e.stage !== "early" && parts.filter((p) => p.gap).map((p) => (
-          <p key={p.id} data-gap={p.gap!.type} className="type-row flex min-h-[56px] items-center bg-card px-4 font-normal text-muted-foreground">
-            {p.name}: no winner recorded
-          </p>
+          <button key={p.id} type="button" data-gap={p.gap!.type} disabled={ro} onClick={() => openAdd(`won ${p.gap!.label.toLowerCase()}`)} className="nd-press flex min-h-[56px] w-full items-center gap-3 bg-card px-4 text-left">
+            <span className="type-row min-w-0 flex-1 font-normal text-muted-foreground">{p.name}: no winner recorded</span>
+            {!ro && (
+              <span className="type-row flex items-center gap-1.5 font-bold">
+                <Plus className="size-[18px]" aria-hidden />
+                Add
+              </span>
+            )}
+          </button>
         ))}
       </div>
       {moved.length > 0 && (
@@ -171,20 +215,28 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
         </div>
       )}
       <div className="pt-8">
-        <Foot show={show} e={e} />
+        {!ro && moments.length > 0 && (
+          <div className="px-4 pb-3">
+            <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] bg-card outline-1 -outline-offset-1 outline-edge">
+              <Plus className="size-5" aria-hidden />
+              Add something missing
+            </button>
+          </div>
+        )}
+        <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} />
       </div>
       {!!moments.length && coming}
-      {!ro && (
-        <div className="px-4">
-          <SomethingWrong seasonId={ctx.seasonId} couchId={ctx.couchId} episode={ep} />
-        </div>
-      )}
+      {/* Room under the last row for the lower third. */}
+      {!ro && <div aria-hidden className="h-[76px]" />}
+      {!ro && <LowerThird ctx={ctx} asked={asked} onAnswer={(o) => setMoment({ mo: about(o)!, who: o.name, asked: o })} onOpen={openFix} />}
+      {!ro && <AddHost ctx={ctx} />}
       {moment ? (
         <MomentSheet
           ctx={ctx}
           moment={moment.mo}
           who={moment.who}
-          onBack={moment.who ? () => setMoment(null) : undefined}
+          asked={moment.asked}
+          onBack={moment.who && person ? () => setMoment(null) : undefined}
           onClose={() => {
             setMoment(null);
             setPerson(null);

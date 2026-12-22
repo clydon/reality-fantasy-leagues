@@ -73,7 +73,7 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
   if (!rows.length) return hereOnly(leagueIds, seen, episode, new Set());
   const ids = [...new Set(rows.flatMap((r) => r.detail.facts.map((f) => f.id)))].filter(isDecision);
   const { rows: now } = await pool.query<{ id: string; status: string; method: string; castaway_name: string }>(
-    "SELECT id, status, method, castaway_name FROM season_decisions WHERE id = ANY($1::uuid[])",
+    "SELECT id, status, COALESCE(applied->>'method', method) AS method, COALESCE(applied->>'castawayName', castaway_name) AS castaway_name FROM season_decisions WHERE id = ANY($1::uuid[])",
     [ids]
   );
   const current = new Map(now.map((d) => [d.id, d]));
@@ -94,7 +94,9 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
   for (const r of rows) {
     for (const f of r.detail.facts) {
       const d = current.get(f.id);
-      const stillTrue = f.change === "removed" ? d?.status !== "accepted" : d?.status === "accepted";
+      // One changed and since changed back says what it always did.
+      const asItWas = f.change === "changed" && !!d && !!f.was && (f.was.applied?.method ?? f.was.method ?? "") === (d.method ?? "") && (f.was.applied?.castawayName || f.was.castaway_name) === d.castaway_name && f.was.kind !== "event";
+      const stillTrue = f.change === "removed" ? d?.status !== "accepted" : d?.status === "accepted" && !asItWas;
       // An addition is still true while the result is in; a later answer can only take it out again.
       if (!stillTrue) continue;
       const key = `${r.episode}|${f.id}`;

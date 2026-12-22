@@ -13,6 +13,7 @@ import { useNow } from "../../ui/bars";
 import { aired, type Lab } from "../tonight/data";
 import { ArtField, GlassBar } from "../tonight/parts";
 import { SeasonStrip } from "../tonight/strip";
+import { FixButton } from "./fixing";
 import { usePickedEpisode } from "./pick";
 
 /** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. */
@@ -54,7 +55,11 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
         {lab ? (
           <>
             <h1 className="type-title text-headline-card [text-wrap:balance]">{name ?? `Episode ${n}`}</h1>
-            <p className="type-row mt-1.5 flex min-h-11 items-center font-medium text-white/85">{words}</p>
+            <div className="mt-1.5 flex min-h-11 items-center gap-3">
+              <p className="type-row min-w-0 flex-1 font-medium text-white/85">{words}</p>
+              {/* Results you've seen, on your own couch: anyone may say one's wrong. */}
+              {!show.readOnly && show.episodes?.episodes.find((e) => e.number === n)?.status === "seen" && <FixButton />}
+            </div>
           </>
         ) : (
           <span aria-hidden className="block h-[82px] pt-1">

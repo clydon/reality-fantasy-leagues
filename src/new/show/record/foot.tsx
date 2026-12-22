@@ -4,12 +4,11 @@
 // games that night, the couch's GIFs and talk, the waiver week it opened, its corrections, and the reveal again. A row with nothing in it
 // isn't there.
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { ChevronRight, FileText, Gamepad2, MessageCircle, Play, RotateCcw, Smile } from "lucide-react";
+import { ChevronRight, FileText, Gamepad2, History, MessageCircle, Play, RotateCcw, Smile } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { useSeasonWaivers } from "../../data";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
-import type { ShowData } from "../../screens/show-space";
 import { Sheet } from "../../ui/sheet";
 import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
@@ -22,8 +21,11 @@ import { GifStack, openGif, showLabel, type GifTarget } from "../react";
 import { useOpenReveal } from "../reveal";
 import { ShowChangeCard } from "../show-change";
 import { CallsAfter } from "../show-calls";
-import { EpisodeCorrections } from "../something-wrong";
+import { CorrectionPlate } from "../something-wrong";
 import { useEpisodeResults } from "../../data";
+import { fixedBy } from "./fixes";
+import { Stands } from "./moment-sheet";
+import type { Ctx } from "./pieces";
 import { movesIn, playsWaivers, WaiverEpisodeRow } from "../waivers";
 
 const ROW = "nd-press flex min-h-[52px] w-full items-center gap-3 border-b border-border text-left last:border-b-0";
@@ -48,7 +50,8 @@ function RowInside({ icon: Icon, small, end, children }: { icon: typeof Play; sm
   );
 }
 
-export function Foot({ show, e }: { show: ShowData; e: EpisodeRow }) {
+export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow; /** Its changes are open. */ changes: boolean; setChanges: (open: boolean) => void }) {
+  const show = ctx.show;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
   const n = e.number;
@@ -66,6 +69,12 @@ export function Foot({ show, e }: { show: ShowData; e: EpisodeRow }) {
   ]);
   const plays = !ro && show.games.some((g) => g.yourRole);
   const talk = !show.solo && !!couchId && !ro;
+  // What's been changed here: the fixes, newest first, then what else the shared results changed, and any house ruling.
+  const fixes = ctx.fixes.filter((f) => f.ep === n && f.state !== "back").reverse();
+  const corrections = (results.data?.corrections ?? []).filter((c) => c.ruling || !fixedBy(ctx.fixes, c, ctx.sc));
+  const going = fixes.filter((f) => f.state === "checking").length;
+  const made = fixes.filter((f) => f.state === "fixed").length + corrections.length;
+  const rulings = corrections.filter((c) => c.ruling).length;
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
@@ -93,6 +102,11 @@ export function Foot({ show, e }: { show: ShowData; e: EpisodeRow }) {
             <RowInside icon={MessageCircle}>Talk about Episode {n}</RowInside>
           </NavLink>
         )}
+        {fixes.length + corrections.length > 0 && (
+          <FootRow icon={History} data-foot-changes={fixes.length + corrections.length} small={[going && `${going} being checked`, made && `${made} ${made === 1 ? "change" : "changes"}`, rulings && `${rulings} ${rulings === 1 ? "house ruling" : "house rulings"}`].filter(Boolean).join(" · ") || "Nothing changed"} onClick={() => setChanges(true)}>
+            Changes to this episode
+          </FootRow>
+        )}
         <FootRow icon={Play} data-replay-reveal onClick={() => openReveal(n, { replay: true })}>
           Replay the reveal
         </FootRow>
@@ -110,9 +124,18 @@ export function Foot({ show, e }: { show: ShowData; e: EpisodeRow }) {
           ))}
         </section>
       )}
-      <div className="px-4">
-        <EpisodeCorrections key={n} results={results.data} />
-      </div>
+      {changes && (
+        <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`Episode ${n}`}>
+          <div data-changes className="flex flex-col gap-2.5 pb-2">
+            {fixes.map((f) => (
+              <Stands key={f.id} ctx={ctx} f={f} onDone={() => setChanges(false)} />
+            ))}
+            {corrections.map((c) => (
+              <CorrectionPlate key={c.decisionId} c={c} />
+            ))}
+          </div>
+        </Sheet>
+      )}
       {open === "story" && (
         <Sheet open onOpenChange={(o) => !o && setOpen(null)} title="What happened" subtitle={`Episode ${n}`}>
           <div data-episode-story className="pb-2">

@@ -1,15 +1,17 @@
 "use client";
 
-// What opens over an episode's page (docs/PLAN-episodes-tab.md): one person's night, line by line, and one moment, with who says so. A
-// night's line opens its moment about that person, and Back goes to the night.
+// One person's night, line by line, opened over an episode's page (docs/PLAN-episodes-tab.md): a line opens its moment about that person
+// (moment-sheet.tsx), and Back goes to the night. And who says a result is so.
 import { useState, type ReactNode } from "react";
 import { ChevronRight, ExternalLink, Users } from "lucide-react";
 import { useEpisodeResults } from "../../data";
 import { ordinal } from "../../games";
 import { Sheet } from "../../ui/sheet";
 import { Tag, useShowField } from "../tonight/parts";
-import { broughtBy, leaving, listed, pointsFor, signed, sitesOf, wayOf, whoOf, type Moment } from "./moments";
-import { Num, Pic, Plate, type Ctx } from "./pieces";
+import { broughtBy, leaving, listed, pointsFor, signed, sitesOf, wayOf, type Moment } from "./moments";
+import { newsOf } from "./fixes";
+import { News } from "./fixing";
+import { Num, Pic, type Ctx } from "./pieces";
 
 export function Door({ icon: Icon, attr, onClick, children }: { icon: typeof Users; attr: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -48,15 +50,17 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
             {gone && <Tag tone="live">{wayOf(gone)}</Tag>}
           </span>
         </div>
+        {!ctx.show.readOnly && rows.length > 0 && <h4 className="type-label pb-1 pt-4 text-muted-foreground">Not right? Tap it</h4>}
         {rows.map((x, i) => {
           const u = x.units.find((y) => y.people.includes(name));
           const points = pointsFor(x, ctx.night, name, ctx.facts);
           return (
-            <button key={x.key} type="button" data-moment={x.key} onClick={() => onMoment(x)} className={`nd-press flex min-h-[52px] w-full items-center gap-3 py-2 text-left ${i ? "border-t border-border" : "mt-2"}`}>
+            <button key={x.key} type="button" data-moment={x.key} onClick={() => onMoment(x)} className={`nd-press flex min-h-[52px] w-full items-center gap-3 py-2 text-left ${i ? "border-t border-border" : ctx.show.readOnly ? "mt-2" : ""}`}>
               <span className="min-w-0 flex-1">
                 <span className="type-row block">{x.label}</span>
                 {u?.group && <small className="type-small block text-muted-foreground">With {u.name}</small>}
                 {x.kind === "elimination" && place && <small className="type-small block text-muted-foreground">Finished {ordinal(place)}</small>}
+                <News f={newsOf(ctx.fixes, x)} ctx={ctx} className="mt-1" />
               </span>
               {ctx.night && x.kind !== "group" && <b className={`type-num flex-none text-num ${points ? "" : "text-muted-foreground"}`}>{signed(points)}</b>}
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -72,24 +76,6 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
         <div className="mt-1 border-t border-border">
           <Door icon={Users} attr="season" onClick={onSeason}>{`${called}’s season`}</Door>
         </div>
-      </div>
-    </Sheet>
-  );
-}
-
-/** One moment: who and what, and who says so. `who`: opened from one person's night, so it's about them. */
-export function MomentSheet({ ctx, moment: mo, who, onBack, onClose }: { ctx: Ctx; moment: Moment; who?: string; onBack?: () => void; onClose: () => void }) {
-  const mine = who ? mo.units.filter((u) => !u.group && u.people.includes(who)) : [];
-  const units = mine.length ? mine : mo.units;
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={mo.label} subtitle={`Episode ${mo.ep}`} back={onBack ? { label: "Back", onClick: onBack } : undefined}>
-      <div data-moment-sheet="main" className="flex flex-col gap-4 pt-1">
-        <div className="-mx-4 -mt-2">
-          <Plate mo={{ ...mo, units }} ctx={ctx} h={168} still foot={false} />
-        </div>
-        {mine.length > 0 && mo.units.length > mine.length && <p className="type-small -mt-2 text-muted-foreground">Also {whoOf(mo.units.filter((u) => !mine.includes(u)), ctx.call)}</p>}
-        {units.some((u) => u.group) && <p className="type-small -mt-2 text-muted-foreground">{units.flatMap((u) => u.people).map(ctx.call).join(", ")}</p>}
-        <WhoSaysSo ctx={ctx} mo={mo} people={units.flatMap((u) => u.people)} />
       </div>
     </Sheet>
   );

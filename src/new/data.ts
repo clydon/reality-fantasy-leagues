@@ -66,6 +66,9 @@ import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
 import type { ResultsRecord } from "@/lib/server/episode-record";
+import type { FixesRead, Outcome } from "@/lib/server/result-fixes";
+import type { FixChange, FixVerb } from "@/lib/game/result-fix";
+export type { FixesRead, FixView, OpinionView, Outcome } from "@/lib/server/result-fixes";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
@@ -1097,12 +1100,59 @@ export function useEpisodeShapes(seasonId: string, episode: number) {
   });
 }
 
+// ---- Fixes to an episode's results, from the Episodes tab (server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2). ----
+
+/** What a fix says, as it's sent. */
+export interface FixBody {
+  episode: number;
+  verb: FixVerb;
+  about?: { type: string; names: string[] };
+  takes: FixChange[];
+  puts: FixChange[];
+  note?: string;
+  link?: string;
+  /** Changed in these games only: a house ruling. */
+  only?: string[];
+}
+const fixesUrl = (seasonId: string, couchId: string | null) => seasonUrl(seasonId, "/fixes", couchQuery(couchId));
+export const resultFixes = {
+  try: (seasonId: string, couchId: string | null, body: FixBody) => post<Outcome>(fixesUrl(seasonId, couchId), { action: "try", ...body }),
+  send: (seasonId: string, couchId: string | null, body: FixBody & { hand?: boolean }) => post<{ id: string; joined: boolean; batch: string | null }>(fixesUrl(seasonId, couchId), { action: "send", ...body }),
+  here: (seasonId: string, couchId: string | null, body: FixBody) => post<{ batch: string; games: number }>(fixesUrl(seasonId, couchId), { action: "here", ...body }),
+  back: (seasonId: string, couchId: string | null, id: string) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "back", id }),
+  overrule: (seasonId: string, couchId: string | null, id: string, to: "fixed" | "back") => post<{ everyone: boolean; batch: string | null }>(fixesUrl(seasonId, couchId), { action: "overrule", id, to }),
+  link: (seasonId: string, couchId: string | null, id: string) => post<{ run: string; code: string }>(fixesUrl(seasonId, couchId), { action: "link", id }),
+  ask: (seasonId: string, couchId: string | null, body: { episode: number; type: string; name: string; of: string }) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "ask", ...body }),
+  answer: (seasonId: string, couchId: string | null, id: string, answer: "yes" | "no" | "unsure", words?: string) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "answer", id, answer, words }),
+};
+
+/** Every fix on the season as far as you've seen, and where each stands. Asked again every few seconds only while one is being checked. */
+export function useResultFixes(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "fixes", seasonId, couchId],
+    queryFn: () => get<FixesRead>(fixesUrl(seasonId, couchId)),
+    enabled,
+    staleTime: 20_000,
+    refetchInterval: (q) => (q.state.data?.fixes.some((f) => f.asking) ? 3000 : q.state.data?.fixes.some((f) => f.state === "checking") ? 30_000 : false),
+  });
+}
+/** What a fix would do to each game, worked out before it's sent. */
+export function useFixOutcome(seasonId: string, couchId: string | null, body: FixBody | null) {
+  return useQuery({
+    queryKey: ["new-design", "fix-try", seasonId, couchId, body],
+    queryFn: () => resultFixes.try(seasonId, couchId, body!),
+    enabled: !!body,
+    staleTime: 60_000,
+    retry: 1,
+  });
+}
+
 /** Flags a result (or something missing): it goes to the shared check, and nothing changes until it's settled. */
 export const flagResult = (
   seasonId: string,
-  couchId: string,
+  couchId: string | null,
   body: { episode: number; decisionId?: string; reason: "didnt-happen" | "wrong-person" | "wrong-episode" | "other" | "missing"; note?: string; link?: string }
-) => post<{ others: number; status: string | null }>(seasonUrl(seasonId, "/disputes", { couch: couchId }), body);
+) => post<{ others: number; status: string | null }>(seasonUrl(seasonId, "/disputes", couchQuery(couchId)), body);
 
 /** "Something off? Suggest a fix" from How it works (step 6b part 2): it goes to the admin's Inbox; nothing changes until they fix the rulebook. */
 export const suggestRulebookFix = (seasonId: string, couchId: string | null, body: { about: "segment" | "wayOut" | "scores" | "other"; note: string }) =>

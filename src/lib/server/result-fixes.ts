@@ -49,8 +49,6 @@ import { refuseTestPlayer } from "./test-players";
 const ASK_MS = 5 * 60_000;
 const AGAIN_MS = 10 * 60_000;
 const TRIES = 3;
-/** The games are in line well inside this, once a fix is written. */
-const LANDS_MS = 2 * 60_000;
 /** Fixes one person may have being checked at once: each is an ask of the bot. */
 const OPEN_MAX = 10;
 
@@ -108,6 +106,8 @@ export interface FixView {
   moved: Outcome | null;
   at: string;
   settledAt: string | null;
+  /** Settled in the last days: still said on the page. */
+  fresh: boolean;
 }
 export interface OpinionView {
   id: string;
@@ -702,7 +702,14 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
   const seen = await seenThrough(user.id, seasonId);
   const through = Number.isFinite(seen) ? seen : 100_000;
   const [{ rows }, { rows: people }, { rows: asked }, available] = await Promise.all([
-    pool.query<FixRow>("SELECT * FROM result_fixes WHERE season_id = $1 AND episode_number <= $2 ORDER BY created_at", [seasonId, through]),
+    // Asking: our bot has it, or is about to (the route asks once its answer has gone). Landing: written, and the games are still being brought
+    // in line: it isn't fixed until they are (settleFix keeps what it moved last of all).
+    pool.query<FixRow & { asking: boolean; landing: boolean; fresh: boolean }>(
+      `SELECT *, COALESCE(asking_until > now(), false) OR (tries = 0 AND created_at > now() - interval '30 seconds') AS asking,
+              state = 'fixed' AND moved IS NULL AND settled_at > now() - interval '2 minutes' AS landing, COALESCE(settled_at > now() - interval '2 days', false) AS fresh
+         FROM result_fixes WHERE season_id = $1 AND episode_number <= $2 ORDER BY created_at`,
+      [seasonId, through]
+    ),
     pool.query<{ fix_id: string; user_id: string; who: string | null; here: boolean }>(
       `SELECT p.fix_id, p.user_id, ${FIRST} AS who, (p.user_id = $3 OR EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $4 AND m.user_id = p.user_id)) AS here
          FROM result_fix_people p JOIN result_fixes f ON f.id = p.fix_id JOIN "user" u ON u.id = p.user_id WHERE f.season_id = $1 AND f.episode_number <= $2 ORDER BY p.at`,
@@ -744,8 +751,6 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
   };
   return {
     fixes: rows.map((f): FixView => {
-      // Written, and the games are still being brought in line: it isn't fixed until they are (settleFix keeps what it moved last of all).
-      const landing = f.state === "fixed" && !f.moved && !!f.settled_at && Date.now() - f.settled_at.getTime() < LANDS_MS;
       const by = people.filter((p) => p.fix_id === f.id).map((p) => person(p.user_id, p.who, p.here));
       const s = settlers.find((x) => x.id === f.settled_by);
       return {
@@ -756,17 +761,18 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
         takes: f.takes,
         puts: f.puts,
         done: f.done,
-        state: landing ? "checking" : f.state,
+        state: f.landing ? "checking" : f.state,
         how: f.settled_how,
         by,
         settledBy: s ? person(s.id, s.who, s.here) : null,
-        asking: landing || (f.state === "checking" && !!f.asking_until && f.asking_until.getTime() > Date.now()),
+        asking: f.landing || (f.state === "checking" && f.asking),
         why: f.why,
         pages: f.pages,
         sure: f.sure,
         moved: movedOf(f),
         at: f.created_at.toISOString(),
         settledAt: f.settled_at?.toISOString() ?? null,
+        fresh: f.fresh,
       };
     }),
     opinions: asked.map((o): OpinionView => ({ id: o.id, ep: o.ep, type: o.type, name: o.name, from: person(o.asked_by, o.from_name, true), who: person(o.asked_of, o.of_name, true), answer: o.answer, words: o.words })),

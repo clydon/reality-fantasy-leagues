@@ -4,14 +4,16 @@
 // in their colour, drawn for people and tribes), the lower third, a face with its night on it, the vote as a board, and a number that
 // rolls. One sign, one meaning: leaving is a grey photo and a red word, a tribe is a field with its name on it, white along the top is
 // yours. What moves plays only on news (`ctx.play`); otherwise everything is simply there.
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Crown } from "lucide-react";
 import { m, useReducedMotion } from "@/components/motion";
-import type { ScoreIt } from "../../data";
+import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { colourField } from "../../sports/team-field";
 import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
+import { newsFor, newsOf } from "./fixes";
+import { News, StateTag } from "./fixing";
 import { broughtBy, chipOf, ended, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
 
 /** What every part of an episode's page reads. */
@@ -28,6 +30,9 @@ export interface Ctx {
   call: Call;
   /** The episode is news: its parts arrive (motion). */
   play: boolean;
+  /** Every fix on the season as far as you've seen; and what you may do about one (null until known, and in a read-only look). */
+  fixes: FixView[];
+  fix: FixesRead | null;
 }
 
 // ---------- numbers ----------
@@ -135,6 +140,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
   const won = ended(mo);
   const out = leaving(mo);
   const tagged = out || won;
+  const news = foot ? newsOf(ctx.fixes, mo) : undefined;
   const units = mo.units;
   const tribes = units.every((u) => u.group);
   const ns = units.flatMap((u) => u.people);
@@ -213,9 +219,17 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
       </span>
       {!tagged && foot && (
         <span className="flex min-h-12 items-center gap-2 bg-card px-4 py-2 text-foreground">
-          <span className="type-row min-w-0 flex-1">{mo.label}</span>
+          <span className="min-w-0 flex-1">
+            <span className="type-row block">{mo.label}</span>
+            <News f={news} ctx={ctx} className="mt-1" />
+          </span>
           <Worth mo={mo} ctx={ctx} />
           {onOpen && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
+        </span>
+      )}
+      {tagged && news && (
+        <span className="flex min-h-11 items-center bg-card px-4 py-2 text-foreground">
+          <News f={news} ctx={ctx} />
         </span>
       )}
     </>
@@ -234,6 +248,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
 /** One result as a lower third: what it was on the slanted tag, the faces, the names, what it was worth. */
 export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word: string; onOpen: () => void; i: number }) {
   const calm = !!useReducedMotion() || !ctx.play;
+  const news = newsOf(ctx.fixes, mo);
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
       <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
@@ -246,6 +261,7 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
               <FaceRow names={u.people} ctx={ctx} size={26} max={5} on="var(--plate)" />
             </span>
           ))}
+          <News f={news} ctx={ctx} className={news ? "py-1.5 pl-6 pr-2" : ""} />
         </span>
       ) : (
         <>
@@ -258,6 +274,7 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
             <b className={`type-caption leading-[.98] [overflow-wrap:anywhere] ${Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > 10 ? "text-row" : "text-num"}`}>{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
+            <News f={news} ctx={ctx} />
           </span>
         </>
       )}
@@ -282,6 +299,7 @@ export function Line({ mo, ctx, onOpen, first }: { mo: Moment; ctx: Ctx; onOpen:
       <span className="min-w-0 flex-1">
         <b className="type-row block">{whoOf(mo.units, ctx.call)}</b>
         <span className="type-small block text-muted-foreground">{mo.label}</span>
+        <News f={newsOf(ctx.fixes, mo)} ctx={ctx} className="mt-1" />
       </span>
       <Worth mo={mo} ctx={ctx} />
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -308,6 +326,7 @@ export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ct
             <span className="min-w-0 flex-1">
               <span className="type-row block leading-tight">{voteWords(mo)}</span>
               <span className="type-small block text-muted-foreground">{names.map(ctx.call).join(", ")}</span>
+              <News f={newsOf(ctx.fixes, mo)} ctx={ctx} className="mt-1" />
             </span>
             <FaceRow names={names} ctx={ctx} size={28} max={4} />
             {each != null && <Num v={each} className="type-num min-w-[42px] flex-none text-right text-num" />}
@@ -335,6 +354,12 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
   const lines = linesOn(night, ctx, name);
   const came = ctx.night ? broughtBy(ctx.night, name) : null;
   const called = ctx.call(name);
+  const news = newsFor(ctx.fixes, ctx.ep, name);
+  // The card keeps its height while a fix lands, so the page under it never moves.
+  const hold = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (news?.state === "checking" && hold.current && !hold.current.style.minHeight) hold.current.style.minHeight = `${hold.current.offsetHeight}px`;
+  }, [news?.state]);
   return (
     <m.button
       type="button"
@@ -357,7 +382,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
           {came && <Num v={came.points} className="type-num flex-none text-num leading-none" />}
         </span>
       </span>
-      <span className="flex flex-1 flex-col gap-1.5 px-1.5 pb-2.5 pt-2">
+      <span ref={hold} className="flex flex-1 flex-col gap-1.5 px-1.5 pb-2.5 pt-2">
         {lines.map(({ mo, points }) => (
           <span key={mo.key} data-chip={mo.type} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]">
             <span className="min-w-0">{chipOf(mo, ctx.sc)}</span>
@@ -372,6 +397,11 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
           </span>
         )}
         {!lines.length && !gone && <span className="text-detail text-muted-foreground">Quiet night</span>}
+        {news && (
+          <span className="mt-auto pt-1">
+            <StateTag f={news} />
+          </span>
+        )}
       </span>
     </m.button>
   );
