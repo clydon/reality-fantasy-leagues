@@ -17,6 +17,7 @@ import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE } from "./answer-controls";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
+import { someNamed } from "@/lib/game/people-named";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
 // finale predictions, opened from anywhere signed in with openSheet. One sheet, as Call it's (calls.tsx):
@@ -328,7 +329,7 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   if (q.answer === "order") return v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" › ");
   if (q.each) return "Settled for each one";
   if (q.answer === "group") return (v.groups ?? []).map((id) => cast.get(id)?.name ?? "A group").join(", ");
-  const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : first(cast.get(id)?.name ?? "Someone")));
+  const names = v.right.map((id) => (q.answer === "person" ? personWords(q, id, cast, "Someone") : cast.has(id) ? first(cast.get(id)!.name) : q.answer === "choice" || q.answer === "number" ? id : "Someone"));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
   if (q.answer === "person") {
     if (how(q) === "results:out") return `${list} went home${ep === null ? " first" : ""}`;
@@ -373,7 +374,7 @@ export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string,
   const right = q.people.filter((p) => p.right);
   const who = (p: { you: boolean; name: string }) => (p.you ? "You" : first(p.name));
   const tieAll = (q.settle as { tie?: string } | null)?.tie === "all" && v.right.length > 1;
-  if (tieAll) return right.length ? `A tie · all tied score · ${right.map(who).join(" and ")} +${right[0].earned}` : "A tie · all tied score";
+  if (tieAll) return right.length ? `A tie · all tied score · ${someNamed(right.map(who))} +${right[0].earned}` : "A tie · all tied score";
   if (q.share === "only") {
     const alone = right.filter((p) => p.earned > 0);
     if (alone.length === 1) return `${fact} · only one right scores · ${alone[0].you ? "you alone" : `${first(alone[0].name)} alone`} · +${alone[0].earned}`;
@@ -382,7 +383,7 @@ export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string,
   }
   if (!right.length) return `${fact} · nobody called it`;
   const callers = right.map(who);
-  const list = callers.length > 1 ? `${callers.slice(0, -1).join(", ")} and ${callers[callers.length - 1]}` : callers[0];
+  const list = someNamed(callers.sort((a, b) => Number(b === "You") - Number(a === "You")), q.people.length, "Everyone");
   const paid = right[0].earned;
   return `${list} called it: ${fact}${paid ? ` · +${paid}` : ""}`;
 }
@@ -406,6 +407,7 @@ function worth(q: QuestionView): string {
     return `${pts(q.points)} if you're right and the bot isn't${q.status === "open" ? ". The bot answers too: its call shows when it locks." : ""}`;
   }
   if (q.answer === "chips") return `${pts(q.points)} for each chip on someone right`;
+  if (q.answer === "trivia") return `${pts(q.points)} for each one right`;
   if (q.answer === "order") return `${pts(q.points)} for each one in the right place`;
   if (q.answer === "confidence") return "Your surest scores the most";
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
@@ -887,15 +889,44 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
 // ---------- lane 5, part 4: a game of season calls (l5-shape.md C12, C14) ----------
 
 /** A castaway as the game's view sees them at your mark (GameView.cast): gone home or not, when, where they finished. */
-export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; out: number | null; place: number | null };
+export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; knocked?: boolean; out: number | null; place: number | null };
 type CallKind = "winner" | "top" | "order" | "other";
 const callKindOf = (q: QuestionView): CallKind =>
   q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
 const callTitle = (q: QuestionView) => ({ winner: "Winner", top: `Final ${["", "one", "two", "three", "four", "five"][q.pick ?? 0] ?? q.pick}`, order: "Boot order", other: q.ask })[callKindOf(q)];
-const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+export const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
 const gone = (c: CallCast | undefined) => !!c && c.left && !c.won;
 /** Who has gone home so far as you've seen, first out first (place: the first boot finished last). */
 export const bootsOf = (cast: CallCast[]) => cast.filter(gone).sort((a, b) => (a.out ?? 99) - (b.out ?? 99) || (b.place ?? 0) - (a.place ?? 0));
+
+/** A game of season calls before a point (C13): the most each person's calls can still score at your mark (a call's points for each pick still
+ *  standing; the boot order's for each place still in reach), the most first, and whom each picked to win. Empty while none has locked. */
+export function stillIn<P extends { playerId: string; you: boolean }>(d: GameQuestions, cast: CallCast[], people: P[]): (P & { most: number; winner: { id: string; photo: string | null; gone: boolean } | null })[] {
+  const qs = d.questions.filter((q) => q.asked === "once");
+  if (qs.every((q) => q.status !== "closed")) return [];
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const alive = (id: string) => !gone(by.get(id));
+  const saidOf = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
+  const most = (pid: string) =>
+    qs.reduce((n, q) => {
+      const ids = saidOf(q, pid);
+      const k = callKindOf(q);
+      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
+      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
+    }, 0);
+  const won = qs.find((q) => callKindOf(q) === "winner") ?? null;
+  return people
+    .map((p) => {
+      const c = won ? by.get(saidOf(won, p.playerId)[0] ?? "") : undefined;
+      return { ...p, most: most(p.playerId), winner: c ? { id: c.id, photo: c.photo, gone: gone(c) } : null };
+    })
+    .sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+}
+
+/** The questions of episode `n` that have closed and somebody answered, in the sheet's order. */
+export const shownAsks = (d: GameQuestions, n: number): QuestionView[] => d.questions.filter((q) => q.episode === n && q.status === "closed" && q.people.length > 0);
 
 /** Where a season call stands at your mark, in a line: "Sharonda · still in", "All 3 still in", "5 of 5 in place · you said Cristian next". */
 export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): string {
@@ -924,7 +955,8 @@ function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: nu
     <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ minWidth: Math.max(size, 60) }}>
       <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
       {label && <small className={`whitespace-nowrap text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
-      {label && out && <small className="text-badge text-muted-foreground">Out Ep {c.out ?? "?"}</small>}
+      {label && c.won && <small className="text-badge font-semibold text-good">Won</small>}
+      {label && out && <small className="text-badge text-muted-foreground">{c.knocked === false && c.place ? `Finished ${ordinal(c.place)}` : `Out Ep ${c.out ?? "?"}`}</small>}
     </span>
   );
 }
@@ -990,23 +1022,25 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
  * out, their name under); the boot order a grid, positions down and people across, a Win Green disc where one landed. Sealed until
  * the lock.
  */
-export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[] }) {
+export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[]; /** The boot order's board too (Final has its slots already). */ order?: boolean }) {
   const by = new Map(cast.map((c) => [c.id, c]));
-  const qs = d.questions.filter((q) => q.asked === "once");
+  const qs = d.questions.filter((q) => q.asked === "once" && (withOrder || q.answer !== "order"));
+  // What a call paid, once it's settled ("+5"), beside whoever made it (lane 8 part 4).
+  const paid = (q: QuestionView, pid: string) => (q.verdict?.state === "known" ? (q.people.find((p) => p.playerId === pid)?.earned ?? 0) : null);
   const sealed = qs.every((q) => q.status !== "closed");
   if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
   const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
   const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
   const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
   return (
-    <div data-calls-board className="grid gap-5">
+    <div data-calls-board className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {qs.map((q) => {
         const k = callKindOf(q);
         if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} />;
         if (k === "winner" || k === "top") {
           // Grouped by the answer (the main session's 9:00 PM notes): "Sharonda: You, Riley · Mike: Jordan, Sam", yours first, then the
           // most said; the same final three said by three people is one row.
-          const groups: { ids: string[]; who: string[]; you: boolean }[] = [];
+          const groups: { ids: string[]; who: string[]; you: boolean; paid: number | null }[] = [];
           for (const p of order) {
             const ids = said(q, p.playerId);
             const key = [...ids].sort().join("|");
@@ -1014,7 +1048,7 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
             if (g) {
               g.who.push(who(p));
               g.you ||= p.you;
-            } else groups.push({ ids, who: [who(p)], you: p.you });
+            } else groups.push({ ids, who: [who(p)], you: p.you, paid: paid(q, p.playerId) });
           }
           groups.sort((a, b) => Number(b.you) - Number(a.you) || Number(!!b.ids.length) - Number(!!a.ids.length) || b.who.length - a.who.length);
           return (
@@ -1032,7 +1066,8 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
                     ) : (
                       <small className="type-small w-[60px] flex-none text-muted-foreground">No call</small>
                     )}
-                    <span className="type-row min-w-0">{g.who.join(", ")}</span>
+                    <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${g.who.length > 3 ? "text-detail font-semibold" : "type-row"}`}>{g.who.join(", ")}</span>
+                    {g.paid != null && <b className={`type-num flex-none text-num-row ${g.paid > 0 ? "" : "text-muted-foreground"}`}>{g.paid > 0 ? `+${g.paid}` : "0"}</b>}
                   </li>
                 ))}
               </ul>
@@ -1151,20 +1186,8 @@ function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallC
  * first. The ladder takes over once a point exists.
  */
 export function StillInPlay({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; userId: string | null; name: string; you: boolean; bot?: boolean }[] }) {
-  const qs = d.questions.filter((q) => q.asked === "once");
-  if (qs.every((q) => q.status !== "closed")) return null;
-  const by = new Map(cast.map((c) => [c.id, c]));
-  const boots = bootsOf(cast);
-  const alive = (id: string) => !gone(by.get(id));
-  const most = (pid: string) =>
-    qs.reduce((n, q) => {
-      const ids = idList(q.people.find((p) => p.playerId === pid)?.answer);
-      const k = callKindOf(q);
-      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
-      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
-      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
-    }, 0);
-  const rows = people.map((p) => ({ ...p, most: most(p.playerId) })).sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+  const rows = stillIn(d, cast, people);
+  if (!rows.length) return null;
   return (
     <section data-still-in-play className="rounded-[4px] bg-card p-3.5">
       <b className="type-label block text-muted-foreground">Still in play</b>
@@ -1793,7 +1816,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
     return (
       <div data-sheet-door="answers">
         <b className="block text-detail text-muted-foreground">Your answers for {ep}</b>
-        {tonight.some(open) ? move(`Answer ${tonight.filter(open).length} ${tonight.filter(open).length === 1 ? "question" : "questions"}`) : <p className="type-small mt-1 text-muted-foreground">No answers from you</p>}
+        {tonight.some(open) ? move(tonight.filter(open).every((q) => q.answer === "trivia") ? "Play the trivia" : `Answer ${tonight.filter(open).length} ${tonight.filter(open).length === 1 ? "question" : "questions"}`) : <p className="type-small mt-1 text-muted-foreground">No answers from you</p>}
       </div>
     );
   return (
@@ -1840,7 +1863,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
  * their marks (four at most); a bank's settled bets ("Carter +100", "No idol +50", "and 2 more"); a ranking's boot as you ranked them;
  * season calls, your winner and final three (one out dimmed). `out`: who's gone home as far as you've seen. Nothing while it loads.
  */
-export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: string; leagueId: string; episode: number; out: Set<string> }) {
+export function SheetNight({ seasonId, leagueId, episode, out, bare = false }: { seasonId: string; leagueId: string; episode: number; out: Set<string>; /** The card's night says it when there's nothing here (lane 7 part 16): draw nothing. */ bare?: boolean }) {
   const r = useGameQuestions(seasonId, leagueId, episode);
   const d = r.data;
   if (!d) return <span aria-hidden className="block h-11" />;
@@ -1865,7 +1888,7 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
         {rows.slice(0, 3).map((x) => (
           <span key={x.key} className="flex flex-none items-baseline gap-1">
             <b className="text-detail font-semibold">{x.who}</b>
-            <b className={`type-num text-num-row font-normal ${x.net > 0 ? "text-good" : "text-muted-foreground"}`}>{x.net > 0 ? `+${n0(x.net)}` : x.net < 0 ? `−${n0(-x.net)}` : "back"}</b>
+            <b className={`type-num text-num-row font-normal ${x.net > 0 ? "text-good" : "text-muted-foreground"}`}>{x.net > 0 ? `+${n0(x.net)}` : x.net < 0 ? `−${n0(-x.net)}` : "refunded"}</b>
           </span>
         ))}
         {rows.length > 3 && <small className="type-small flex-none text-muted-foreground">and {rows.length - 3} more</small>}
@@ -1885,7 +1908,7 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
               <Face src={c.photo} name={c.name} out={gone} className={`size-7 rounded-[2px] text-detail ${gone ? "opacity-45" : ""}`} />
               <span className="flex flex-col leading-tight">
                 <b className={`text-detail font-semibold ${gone ? "text-muted-foreground" : ""}`}>{first(c.name)}</b>
-                <small className="text-badge text-muted-foreground">{gone ? "Out" : "Still in"}</small>
+                {(gone || !bare) && <small className="text-badge text-muted-foreground">{gone ? "Out" : "Still in"}</small>}
               </span>
             </span>
           ) : null;
@@ -1893,12 +1916,19 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
       </span>
     );
   }
-  if (!tonight.length) return quiet(`No answers on Ep ${episode}`);
+  if (!tonight.length) return bare ? null : quiet(`No answers on Ep ${episode}`);
   return (
     <span data-sheet-night="answers" className="flex items-center gap-2.5">
-      {tonight.slice(0, 4).map((q) => (
-        <MarkedAnswer key={q.id} q={q} cast={cast} size={28} />
-      ))}
+      {(bare ? tonight.filter((q) => q.verdict?.state !== "off") : tonight).slice(0, 4).map((q) =>
+        bare && typeof mineOf(q) === "string" && cast.has(mineOf(q) as string) ? (
+          <span key={q.id} className="flex items-center gap-2">
+            <MarkedAnswer q={q} cast={cast} size={28} />
+            <b className="text-detail font-semibold text-foreground">{first(cast.get(mineOf(q) as string)!.name)}</b>
+          </span>
+        ) : (
+          <MarkedAnswer key={q.id} q={q} cast={cast} size={28} />
+        )
+      )}
     </span>
   );
 }

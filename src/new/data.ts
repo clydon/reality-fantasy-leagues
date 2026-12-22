@@ -242,11 +242,18 @@ export interface Move {
   leagueName: string;
   episode?: number;
   deadline?: string | null;
+  /** "lineup": everyone's in, and nobody is the captain (action-items.js). */
+  captain?: boolean;
+  /** "twist": why it's yours ("You scored most in Ep 8"). */
+  detail?: string;
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;
-  /** "draftStart" (whoever runs the game's: action-items.js runnerItems): the draft's kind, for which room it opens. */
+  /** "draftStart" (whoever runs the game's: action-items.js runnerItems) and an auction's "blindDraft": the draft's kind, for which room
+   *  it opens. */
   draft?: string | null;
+  /** An auction's "blindDraft": what there is to bid with, and for how many. */
+  budget?: { total: number; each: number };
   /** "draftStart": its time is set after the game's first episode (`episode`) airs. */
   draftLate?: boolean;
   /** A week's picks (a question about each game): `deadline` is the next game's kickoff, its pick's lock, not the whole week's. */
@@ -1282,6 +1289,8 @@ export type DraftAction =
   | { action: "pick"; castawayId: string; n: number }
   | { action: "lock"; playerId: string; castawayIds: string[]; at?: number }
   | { action: "unlock"; playerId: string }
+  | { action: "bid"; playerId: string; bids: { castawayId: string; bid: number }[] }
+  | { action: "unbid"; playerId: string }
   | { action: "queue"; castawayIds: string[] }
   | { action: "start" }
   | { action: "order"; order: string[] }
@@ -2390,8 +2399,8 @@ export interface LeagueRoles {
 
 /** The top scorer's twist (GET /api/leagues/[id]/twist): its options, the episode being chosen for now and whether it's yours. */
 export interface LeagueTwist {
-  twist: { of: { id: string; name: string; times: number }[] };
-  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; by?: { name: string } | null } | null;
+  twist: { of: { id: string; name: string; times: number }[]; who?: string; by?: string; fallback?: string };
+  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; tied?: boolean; by?: { name: string } | null } | null;
   played: { episode: number; twist: string | null; name: string | null; by: { playerId: string; name: string } | null }[];
 }
 

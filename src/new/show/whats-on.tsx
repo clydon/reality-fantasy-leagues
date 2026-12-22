@@ -24,6 +24,7 @@ import { oneGame } from "./this-week";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { yourMove, type YourMove } from "./your-move";
 import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
+import { someNamed } from "@/lib/game/people-named";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
@@ -46,7 +47,7 @@ export function resultWords(a: Pick<ArchivedGame, "winners" | "level" | "nobody"
   const w = a.winners;
   if (w.length === 1) return w[0].you ? "You won" : `${first(w[0].name)} won`;
   const names = [...w].sort((x, y) => Number(y.you) - Number(x.you)).map((x) => (x.you ? "you" : first(x.name)));
-  return `Tied: ${names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(" and ")}`;
+  return `Tied: ${someNamed(names)}`;
 }
 
 /** A game's view as the archive keeps it (its result, at your mark). */

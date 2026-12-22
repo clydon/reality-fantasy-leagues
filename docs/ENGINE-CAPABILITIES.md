@@ -9,9 +9,9 @@ A row plays now when its spec passes the validator (`specProblems`, with what it
 needs waits (`specWaitsFor`); it then says the game in the engine's own words (`describeSpec`). A show the tracker has no
 rules for is checked against a show of its kind, and says so.
 
-**Now:** 239 ✅ · 29 ⏳ · 3 🆕 · 2 ❓ · 23 💬, of 296.
-**Waiting, by step:** A10 2 · C8 1 · A14 2 · A15 18 · L3 1 · L4 2 · G1 3.
-**Computer players** play 239 of the 239 that play now. Each row says so where they don't.
+**Now:** 241 ✅ · 27 ⏳ · 3 🆕 · 2 ❓ · 23 💬, of 296.
+**Waiting, by step:** C8 1 · A14 2 · A15 18 · L3 1 · L4 2 · G1 3.
+**Computer players** play 241 of the 241 that play now. Each row says so where they don't.
 
 ## The dials
 
@@ -65,7 +65,7 @@ Every watch-along game is a setting on these dials (the plan's "Where the engine
 | ✅ | Rank them | A game for Survivor 51: everyone answers one question before each episode: rank who goes home, surest first, all season. A point for each right answer. |
 | ✅ | Spread 10 chips | A game for Survivor 51: everyone answers one question before each episode: spread 10 chips on who wins immunity, all season. A point for each right answer. |
 | ✅ | Wager your points | A game for Survivor 51: everyone answers one question before each episode: will an idol be found tonight, all season. A point for each right answer. Stake up to 5 points on it: double or nothing. |
-| ⏳ | Bid (an auction draft) | A10: an auction (A10 part 3b): sealed bids settled at once, the highest first at what was bid, ties by a recorded draw; a team the bids didn't fill filled at the lowest price |
+| ✅ | Bid (an auction draft) | An Outlast for Survivor 51: everyone has $100 to bid on a team of 3, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | Trade (buy and sell castaways) | A Weekly Lineup for Survivor 51: everyone drafts 4 with 100 to spend, then buys and sells after every episode and starts 2 each episode, all season. Scored by Survivor 51's rules. |
 | ✅ | A random draw (names out of a hat) | An Outlast for Survivor 51: everyone gets 2 drawn at random, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | Vote among the players | A game in two stages for The Challenge 42: Draft, an Outlast: everyone drafts 3, until the format changes. Each scores by how long they last: the last one standing carries you; then New draft, an Outlast: everyone drafts 3, from each major change of format. Each scores by how long they last: the last one standing carries you. Overall, each stage's points add up. You vote on each new stage. |
@@ -206,7 +206,7 @@ Requests that push the dials, from fantasy leagues, beyond them, and live with t
 |---|---|---|---|---|---|
 | ✅ | s01 | Survivor 51 | Guillotine: everyone drafts 4, the lowest scorer each week is out and their castaways go back in the pool. | win | A game for Survivor 51: everyone drafts 4, and all 4 count each episode, all season. Scored by Survivor 51's rules. Each episode the lowest scorer is out. Last one standing wins. |
 | ✅ | s02 | Survivor 51 | Points every week, but at the merge the bottom half of us is cut. | win, shape | A Weekly Lineup for Survivor 51: everyone drafts 5 and starts 3 each episode, all season. Scored by Survivor 51's rules. Before Merged starts the bottom half is cut. Last one standing wins. |
-| ⏳ | s03 | Survivor 51 | Auction draft: everyone gets $100 to bid on castaways. | answer | A10: an auction (A10 part 3b): everyone bids in private on whom they want, settled at once when everyone has bid or the first episode starts; the highest bid wins at what was bid, ties by a recorded draw; a team the bids didn't fill is filled at the lowest price |
+| ✅ | s03 | Survivor 51 | Auction draft: everyone gets $100 to bid on castaways. | answer | A Weekly Lineup for Survivor 51: everyone has $100 to bid on a team of 5 and starts 3 each episode, all season. Scored by Survivor 51's rules. |
 | ✅ | s04 | Dancing with the Stars 35 | Salary cap: couples cost more the better they're doing. | answer | A Weekly Lineup for Dancing with the Stars 35: everyone drafts 4 under a salary cap of 100 and starts 2 each episode, all season. Scored by Dancing with the Stars 35's rules. (Checked against The Amazing Race's rules, a show of its kind.) |
 | ✅ | s05 | Survivor 51 | Everyone drafts one castaway from each tribe. | who | An Outlast for Survivor 51: everyone drafts 3 from across the tribes, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | s06 | Survivor 51 | Draft a guy and a girl each, and they score together. | who | A game for Survivor 51: everyone drafts 2 from across the genders, and all 2 count each episode, all season. Scored by Survivor 51's rules. |

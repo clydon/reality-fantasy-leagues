@@ -4,6 +4,7 @@ import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
 import { seatDone, type SeatDone } from "./seat-done.js";
+import { openSeats, type StillToWatch } from "./still-to-watch";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
@@ -16,7 +17,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
-import { calledOf } from "./cast-name.js";
+import { called, calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
@@ -24,7 +25,10 @@ import { isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
+import { pageSeasonOf, type PageSeason } from "./page-season";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
+import { splitOf, type Split } from "./level-split";
+import { yardOf } from "./alone";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
 // your moves for the next episode (the lineup, the pick), the game's table, its rules, its cast,
@@ -94,6 +98,11 @@ export interface TableRow {
   week: number | null;
   /** Survival Pool: right picks' points, the tie-break. */
   points: number;
+  /** Level with the next row down on the number shown, and what put this one above it (level-split.ts); absent otherwise. */
+  split?: Split;
+  /** Nobody else in the game: what its number is measured against (alone.ts yardOf), null where the game holds nothing. Absent with
+   *  anyone beside them, and in co-op. */
+  alone?: string | null;
   /** BACKLOG 471 (the user, 2026-12-13): a sport's seat's projected points for its next game or the one being played, at this game's
    *  table: who counts for it (the whole team, a lineup's starters), a captain's times. Absent when nobody's projected. */
   projected?: number | null;
@@ -169,6 +178,10 @@ export interface LineupMove {
   /** Your team: still in first, then who's out. */
   roster: string[];
   set: boolean;
+  /** Everyone's in and nobody is the captain (none picked, or the one they had went home): not set until one is. */
+  captainless?: boolean;
+  /** With `captainless`: who was, and whether they've gone home (else they're on your bench). */
+  captainWas?: { id: string; out: boolean } | null;
   /** Not chosen for this episode, and the last lineup you set stands in (false when there's none to: a first week). */
   carried: boolean;
   /** BACKLOG 469 (h): filled from your draft (bot-logic.js draftFill), and you haven't changed it. */
@@ -265,6 +278,10 @@ export interface BingoMove {
 /** A game's sheet of questions to answer now (step A4 part 2 of docs/PLAN-start-a-game-gpt.md; answers.ts sheetOf): a game of
  *  questions' this week (and its own), or a draft's finale predictions. */
 export interface SheetMove {
+  /** It asks one thing, a trivia round: played, not answered (lane 7 part 17). */
+  trivia?: boolean;
+  /** How many that round asks. */
+  round?: number;
   /** The episode this week's questions are for, or null (only the game's own). */
   episode: number | null;
   /** Questions you can answer now, and how many of them you have. */
@@ -306,6 +323,8 @@ export interface GameCalls {
   bingo?: BingoMove | null;
   through?: number;
   ended?: boolean;
+  /** Weekly Bingo, over for you: who still has to watch it (lib/server/still-to-watch.ts; [] once the last of you has). */
+  waiting?: StillToWatch[];
   /** Step A11 part 2b: a game of questions' walk on this viewer's own copy (answer-points.ts walked): who's out, where it ended. */
   walk?: AnswerWalk | null;
   /** Step C2 part 4c: a draft's own questions' lines on this viewer's own copy (answer-points.ts walked): its table and series add them. */
@@ -393,9 +412,10 @@ export interface GameView extends GameRefIn {
   /** Your seat can't score any more, as far as you've seen (seat-done.js): the page asks it for nothing and says how its season went.
    *  Absent while it can, and on a read kept from before it. */
   done?: SeatDone;
-  /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
-   *  the user 2026-12-09): not over yet (no champion), who leads, and who still has which episodes to play. Null otherwise. */
-  waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
+  /** Decided as far as you've watched, but someone in it still has episodes to watch that can move it (still-to-watch.ts: a game at your
+   *  own pace, a late joiner catching up, Bingo; E3's pool, the user 2026-12-09): not over yet (no champion), who leads, and who still has
+   *  which episodes (a name "" is someone who doesn't share where they are). Null otherwise. */
+  waitingOn?: { leaders: string[]; seats: StillToWatch[] } | null;
   table: TableRow[];
   you: TableRow | null;
   /** Lane 6 S4: a sport's categories game, each category's values (head to head's weeks, roto's ranks); absent for any other game. */
@@ -538,6 +558,9 @@ export interface GameView extends GameRefIn {
   /** A game played on a card of objectives (score.only 'card': objectives, weeks won): each episode's card as it scores, the one
    *  you'd pick for next and every one played as far as you've seen (docs/design-round/objectives-page.md). Absent otherwise. */
   card?: { next: CardDay | null; days: CardDay[] } | null;
+  /** What the game's own rule did over the season (page-season.ts, lane 8 part 4): goals and who hit them, a market's worth by episode,
+   *  what changed, whose place a face fills. Absent for a game with none, and on a read kept from before it. */
+  season?: PageSeason | null;
   /** Tonight's night (docs/design-round/tonight-night-spec.md): each seat's place before the latest counted episode (`through`), by
    *  player id, from the engine's own table at the mark before it; null before a second episode, or for a game the server ranks
    *  outside its state (calls, bingo, a game of questions: Tonight works theirs out from `plays`). */
@@ -611,7 +634,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // A game of questions' last night is its answers' points that episode (kept outside the state: calls.episodes; a bank's, what its
   // bets did with the bonus bets' cover in). tableOf reads a team's night, so Tonight's row and the Games card said "0 pts" whatever
   // the night did (the review of 2026-12-12: 19 screens).
-  if (pieces.hasQuestions && calls?.episodes && through >= 1) for (const r of everyone) r.week = calls.episodes.get(r.playerId)?.get(through) ?? 0;
+  // Bingo's lines and Weekly Calls' too, which its state doesn't hold either ("Ep 13: No lines" on a night with four: lane 7 part 18).
+  if ((pieces.hasQuestions || pieces.hasBingo || pieces.hasCalls) && calls?.episodes && through >= 1) for (const r of everyone) r.week = calls.episodes.get(r.playerId)?.get(through) ?? 0;
   const progress = catchingUp ? null : weekProgress(full, playerId, userOf, { counts: isPublic });
   const over0 = pieces.hasCalls || pieces.hasBingo ? !!calls?.ended : StateLogic.gameOver(view);
   // A pool whose seats still standing haven't all played to here (behind, at their own pace) isn't decided yet: no champion until
@@ -621,8 +645,19 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // A pool with lives keeps its own rule (stillToPlay: a seat out of lives has nothing left to play, and a pick square is never
   // dashed): no to-play episodes, so no dashed key under its grid and no "to play" beside its reveal's table (the e3-fast merge's check).
   const livesPool = pieces.hasWeeklyPicks && !!StateLogic.PickEmLogic.parts(view)?.lives;
-  const toPlay = own && !catchingUp && !livesPool ? toPlayOf(full, view, own.marks, through) : new Map<string, number[]>();
-  const waitingOn = over0 && livesPool ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay, everyone) : null;
+  // Bingo keeps no lineup of an episode, so its seats' marks come with its lines (calls.waiting), only once it's over for you.
+  const toPlay = own && !catchingUp && !livesPool && !pieces.hasBingo ? toPlayOf(full, view, own.marks, through, over0) : new Map<string, number[]>();
+  const waitingOn = !over0
+    ? null
+    : calls?.waiting
+      ? calls.waiting.length
+        ? { leaders: leadersOf(view, everyone), seats: calls.waiting }
+        : null
+      : livesPool
+        ? stillToPlay(view)
+        : toPlay.size
+          ? waitingOf(view, toPlay, everyone)
+          : null;
   const over = over0 && !waitingOn;
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
@@ -739,6 +774,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
+    season: reads && !isPublic ? pageSeasonOf(view, me) : null,
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
     was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? (pieces.hasQuestions ? placesFromPlays(plays, through) : placesBefore(full, me, through, userOf)) : null,
   };
@@ -839,7 +875,8 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const row = [...(histories?.get(playerId)?.rows ?? [])].reverse().find((x) => x.correct !== null || x.skipped);
     return row ? row.points + (row.second?.points ?? 0) - (row.boughtBack ?? 0) : 0;
   };
-  const keys = rows.map((r) => key(r).join(","));
+  const rawKeys = rows.map(key);
+  const keys = rawKeys.map((k) => k.join(","));
   // Step A11 part 5b: a handicap's points on each row (read once a table).
   const handicapOn = StateLogic.HandicapLogic.on(view);
   // Best ball (step A9 part 2) has a week as a lineup does; its "last" is who counted, as it has no lineups.
@@ -875,11 +912,39 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     }
     return any ? Math.round(sum * 10) / 10 : null;
   };
+  // One seat and nobody beside it (lane 7 part 19): the one thing the game measures it against.
+  const spec = StateLogic.gameOf(view) as { rank: { by: string; race?: { to?: number } | null }; score: { by: string; bank?: { start?: number } | null } };
+  const furthest = (r: ScoreRow) => {
+    const last = StateLogic.gameOver(view) ? [...r.roster].filter((c) => c.placementOrder != null).sort((a, b) => b.placementOrder! - a.placementOrder!)[0] : null;
+    return last ? { name: calledOf(last), place: view.castaways.length - last.placementOrder! + 1 } : null;
+  };
+  const yardstick = (r: ScoreRow, value: number): string | null => {
+    const wk = pieces.hasActiveRoster && !pieces.hasBestBall && !worth ? weeksOf(view, r.playerId) : [];
+    const slots = wk.length ? StateLogic.ActiveRosterLogic.activeSlots(view) : 0;
+    const best = (w: LineupWeek) => [...w.started, ...w.bench].map((x) => x.points).sort((a, b) => b - a).slice(0, slots).reduce((t, p) => t + Math.max(0, p), 0);
+    const got = wk.map((w) => w.started.reduce((t, x) => t + x.points, 0));
+    const decided = pool ? (histories?.get(r.playerId)?.rows ?? []).filter((p) => p.correct !== null && !p.skipped) : [];
+    return yardOf({
+      value,
+      over: StateLogic.gameOver(view),
+      raceTo: spec.rank.race?.to ?? null,
+      bank: spec.score.bank ? (spec.score.bank.start ?? null) : null,
+      budget: worth ? (StateLogic.PriceLogic.config(view)?.total ?? null) : null,
+      lineup: wk.length ? { got: got.reduce((t, x) => t + x, 0), best: wk.reduce((t, w, i) => t + Math.max(best(w), got[i]), 0), started: wk.some((w) => w.started.length > 0) } : null,
+      team: placeCW && r.roster.length ? { still: r.roster.filter((c) => c.status === "active").length, of: r.roster.length, best: furthest(r) } : null,
+      picks: decided.length ? { right: decided.filter((p) => p.correct).length, of: decided.length } : null,
+    });
+  };
   return rows.map((r, i) => {
     const first = keys.indexOf(keys[i]);
     const tied = keys.lastIndexOf(keys[i]) !== first;
     const you = r.playerId === me;
+    const below = rows[i + 1];
+    // (Couch teams share their team's place, by its own number.)
+    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }) : null;
     return {
+      ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(below!.name) } } : {}),
+      ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),
       playerId: r.playerId,
       userId: userOf(r.playerId),
       name: r.name,
@@ -1292,29 +1357,17 @@ function stillToPlay(view: LeagueState): GameView["waitingOn"] {
 
 /** Round e3f: each seat at its own pace and the aired episodes with results it hasn't played yet (after its mark, not locked in, not
  *  locked by hand), through what this view has; knocked-out seats have nothing left to play. */
-function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, number>, through: number): Map<string, number[]> {
+function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, number>, through: number, over: boolean): Map<string, number[]> {
   const out = new Map<string, number[]>();
-  // Only a game at its own pace: at live pace an episode locks for everyone once the next airs (lateWaiting has that window).
-  if (!StateLogic.GhostLogic.ownPace(full)) return out;
-  // Round e3x: a sport's game with nothing to set after its draft (a Game-night draft: everyone counts, no lineup, no pick, no question)
-  // is the box score's once its games are final: watching it later changes nothing, so nobody "still plays" it and its winner is said.
-  // Rule 2 (2026-12-20): a sport's lineup locks at each player's kickoff for everyone (GhostLogic.kicksOff), so a lineup game is the box
-  // score's too: a seat behind only hasn't seen it.
-  if (StateLogic.GhostLogic.kicksOff(full)) return out;
-  const outs = StateLogic.KnockoutLogic.on(view) ? StateLogic.KnockoutLogic.outs(view) : null;
-  const end = StateLogic.lastEpisode(full);
-  for (const p of view.players) {
-    if (p.ghost || p.active === false || p.disabled || p.automated || outs?.has(p.id)) continue;
+  // Which seats and episodes can still move it: still-to-watch.ts, the one rule (a sport's game, whose lineups lock at each kickoff for
+  // everyone, has none). At live pace only a late joiner catching up holds its end, so only its end asks (lateWaiting has the week's window).
+  if (!over && !StateLogic.GhostLogic.ownPace(full)) return out;
+  for (const [id, s] of openSeats(full, view, through)) {
     // A seat behind is catching up (its copy at its mark: lateJoinOf); one up to date has its mark in the season's (paceMarks).
-    const lj = StateLogic.GhostLogic.lateJoinOf(full, p.id);
-    const mark = lj?.catchingUp && Number.isInteger(lj.seenThrough) ? (lj.seenThrough as number) : marks.get(p.id);
+    const mark = s.at ?? marks.get(id);
     if (typeof mark !== "number") continue;
-    const start = StateLogic.GhostLogic.startFor(full, p.id) || 1;
-    const eps = (full.episodes ?? [])
-      .filter((e) => e.number > mark && e.number >= start && e.number <= through && (end === null || e.number <= end) && !e.lineupsLocked && !e.lockedIn?.[p.id])
-      .map((e) => e.number)
-      .sort((a, b) => a - b);
-    if (eps.length) out.set(p.id, eps);
+    const eps = s.episodes.filter((n) => n > mark);
+    if (eps.length) out.set(id, eps);
   }
   return out;
 }
@@ -1322,16 +1375,19 @@ function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, numbe
 /** Round e3f: the season as far as everyone else has played, waiting on those still to play (the pool's waiting line for every game). */
 function waitingOf(view: LeagueState, toPlay: Map<string, number[]>, table?: GameView["table"]): GameView["waitingOn"] {
   const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "";
-  // Round e3b: the game's own table where it has one (a game of questions' points are its graded answers, which computeScores doesn't
-  // carry: a bank's leaders all read as level on 0); the engine's rank otherwise.
+  return { leaders: leadersOf(view, table), seats: [...toPlay].map(([id, eps]) => ({ name: name(id), from: eps[0], to: eps[eps.length - 1] })) };
+}
+
+/** Who leads. Round e3b: from the game's own table where it has one (a game of questions' points are its graded answers, which
+ *  computeScores doesn't carry: a bank's leaders all read as level on 0); by the engine's rank otherwise. */
+function leadersOf(view: LeagueState, table?: GameView["table"]): string[] {
   if (table && table.length) {
     const firstPlace = Math.min(...table.map((r) => r.place));
-    return { leaders: table.filter((r) => r.place === firstPlace).map((r) => r.name), seats: [...toPlay].map(([id, eps]) => ({ name: name(id), from: eps[0], to: eps[eps.length - 1] })) };
+    return table.filter((r) => r.place === firstPlace).map((r) => r.name);
   }
   const rows = StateLogic.computeScores(view);
   const top = rows.length ? JSON.stringify(StateLogic.rankKey(view, rows[0])) : null;
-  const leaders = rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => name(r.playerId));
-  return { leaders, seats: [...toPlay].map(([id, eps]) => ({ name: name(id), from: eps[0], to: eps[eps.length - 1] })) };
+  return rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => view.players.find((p) => p.id === r.playerId)?.name ?? "");
 }
 
 /** A pool's pick open ahead of a seat's locked week (its view's pick episode `own`), as aheadOf says a lineup's. */
@@ -1372,6 +1428,13 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
   };
 }
 
+/** The last captain a seat named before or for an episode, when they can't be it now (gone home, or on the bench); null with none named. */
+function captainBefore(view: LeagueState, n: number, me: string): { id: string; out: boolean } | null {
+  const named = [...view.episodes].filter((e) => e.number <= n && e.captains?.[me]).sort((a, b) => b.number - a.number)[0]?.captains?.[me];
+  const c = named ? StateLogic.getCastaway(view, named) : null;
+  return c && c.ownerIds.includes(me) ? { id: c.id, out: c.status === "eliminated" } : null;
+}
+
 function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueState): LineupMove | null {
   const ep = StateLogic.currentEpisode(view);
   if (!ep) return null;
@@ -1402,7 +1465,7 @@ function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueSta
     need,
     starters,
     roster: teamOrder(mine).map((c) => c.id),
-    set: starters.length >= need,
+    ...((none) => ({ set: starters.length >= need && !none, ...(none ? { captainless: true, captainWas: captainBefore(view, ep.number, me) } : {}) }))(!locked && starters.length >= need && AR.captainNeeded(view, ep.id, me)),
     // Only when something stands in: a first week (or a lineup whose every starter has gone) carries nothing in.
     carried: AR.lineupIsCarried(view, ep.id, me) && starters.length > 0,
     fromDraft: !!ep.draftFilled?.[me],

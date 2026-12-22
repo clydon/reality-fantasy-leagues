@@ -75,6 +75,8 @@ export interface PageFacts {
   bankBonus?: number | null;
   captainTimes: number | null;
   lives: number | null;
+  /** How many right answers save a life in a couch's game (score.saves): one, most or all; null where nothing's shared. */
+  saves?: "one" | "most" | "all" | null;
   /** A survival pool's ledger (round e3p; the user: "nothing tells us what our point balance is nor how to get points"): what a right
    *  pick earns, and the buyback the game makes for you when your lives run out (its cost in points, how many, and until when). */
   perPick: number | null;
@@ -281,6 +283,7 @@ export function compileGame(spec: Obj): GamePage {
       ...(isObj(sc.bank) && num(sc.bank.bonus) ? { bankBonus: num(sc.bank.bonus) } : {}),
       captainTimes: captain,
       lives: num(sc.lives),
+      ...(rk.by === "coop" ? { saves: sc.saves === "most" || sc.saves === "all" ? sc.saves : "one" } : {}),
       perPick: sc.by === "survive" ? (num(sc.points) ?? 1) : null,
       buyback: isObj(sc.buyback)
         ? {

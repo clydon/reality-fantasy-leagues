@@ -1,9 +1,10 @@
 import { called as first } from "@/lib/game/cast-name.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
-import type { DraftGame, GameView, WaiverWeek } from "../data";
+import type { DraftGame, GameView, Move, WaiverWeek } from "../data";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import type { MovesTab } from "./moves";
 
@@ -15,7 +16,7 @@ import type { MovesTab } from "./moves";
 
 export interface YourMove {
   /** What it's about (the card's data-your-move, for checks). */
-  kind: "draft" | "waivers" | "swaps" | "lineup" | "pick";
+  kind: "draft" | "waivers" | "swaps" | "lineup" | "pick" | "twist";
   title: string;
   line: string;
   /** Castaways to show (ids of the game's cast), and which of them are out (shown faded). */
@@ -42,6 +43,8 @@ export interface MoveContext {
   when: (iso: string) => string;
   draft?: DraftGame;
   waivers?: WaiverWeek;
+  /** The top scorer's twist, while it's yours to choose (the home's move of that kind: only the server knows). */
+  twist?: Move;
 }
 
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -67,6 +70,8 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const faces = mine.slice(0, 3);
     const room = { kind: "draft" as const, faces, out: [], empty: Math.max(0, Math.min(3, d.size) - faces.length), go: { href } };
     const seat = (id: string | undefined) => d.seats.find((s) => s.playerId === id)?.name ?? "Someone";
+    // Whose sheets aren't in, in a draft made in secret (picks or bids): by name, as every other view says it.
+    const waiting = andList(d.seats.filter((s) => !d.locked.includes(s.playerId)).map((s) => first(s.name)));
     if (d.revealFirst) {
       found.push({ ...room, title: `Reveal ${epAt(d.revealFirst)} first`, line: "Who's left to draft depends on it", action: "Draft room", due: false });
     } else if (d.phase === "waiting") {
@@ -81,12 +86,17 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         action: "Draft room",
         due: soon.due,
       });
+    } else if (d.kind === "auction") {
+      found.push(
+        d.locked.includes(d.you)
+          ? { ...room, title: "Your bids are in", line: `Waiting for ${waiting} · change until everyone's in`, action: "Change", due: false }
+          : { ...room, title: "Place your bids", line: `$${d.auction?.total ?? 100} for a team of ${d.size}, in secret`, action: "Bid", due: true }
+      );
     } else if (d.kind === "blind") {
       const locked = d.locked.includes(d.you);
-      const waiting = d.seats.length - d.locked.length;
       found.push(
         locked
-          ? { ...room, title: "You're in", line: `Waiting for ${waiting} more · change until everyone's in`, action: "Edit", due: false }
+          ? { ...room, title: "You're in", line: `Waiting for ${waiting} · change until everyone's in`, action: "Edit", due: false }
           : { ...room, title: "Pick your team in private", line: "Reveal together once everyone's in", action: "Pick", due: true }
       );
     } else if (d.clock?.playerId === d.you) {
@@ -176,10 +186,15 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const title = `Your ${epAt(L.episode)} lineup`;
     const faces = L.starters.slice(0, L.slots);
     const lineup = { kind: "lineup" as const, faces, out: [], go: { tab: "lineup" as const } };
+    // What's missing: people, or only who counts double.
+    // Why it's asking again: whoever was captain went home, or sits on your bench.
+    const why = L.captainless && L.captainWas ? `${castName(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"} · ` : "";
+    const setVerb = L.captainless ? "Pick" : "Set";
+    const toSet = L.captainless ? "Pick a captain" : `Set your ${epAt(L.episode)} lineup`;
     if (late && late.episode === L.episode && !L.locked) {
       found.push(
         !L.set
-          ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: `Set your ${epAt(L.episode)} lineup`, line: lateWhy, action: "Set", due: true }
+          ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: lateWhy, action: setVerb, due: true }
           : { ...lineup, empty: 0, title, line: L.carried ? "Last week's lineup · locks when you start watching" : lateOpen, action: "Edit", due: false }
       );
     } else if (g.revealFirst) {
@@ -191,15 +206,15 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       // Game by game (TEMP-UI, Designs needed item 38): each player locks at their own game, the whole lineup by the week's last.
       const by = L.eachGame.until ? ` · all by ${o.when(L.eachGame.until)}` : "";
       found.push(!L.set
-        ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: `Set your ${epAt(L.episode)} lineup`, line: `Each player locks at their game${by}`, action: "Set", due: true }
+        ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: `Each player locks at their game${by}`, action: setVerb, due: true }
         : { ...lineup, empty: 0, title, line: `Each player locks at their game${by}`, action: "Edit", due: false });
     } else if (!L.set) {
       found.push({
         ...lineup,
         empty: Math.max(0, L.need - faces.length),
-        title: `Set your ${epAt(L.episode)} lineup`,
-        line: (L.locksAt ?? L.airsAt) ? `Locks ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Until you start watching" : "Locks at airtime",
-        action: "Set",
+        title: toSet,
+        line: (L.locksAt ?? L.airsAt) ? `${why}${why ? "locks" : "Locks"} ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried && !L.captainless ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Until you start watching" : "Locks at airtime",
+        action: setVerb,
         due: true,
       });
     } else {
@@ -235,6 +250,22 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         due: false,
       });
     }
+  }
+
+  // The top scorer's twist, for its chooser (lane 7 part 19).
+  const tw = o.twist;
+  if (tw?.episode != null) {
+    found.push({
+      kind: "twist",
+      title: `Choose ${epAt(tw.episode)}'s twist`,
+      line: [tw.detail, tw.deadline ? `by ${o.when(tw.deadline)}` : null].filter(Boolean).join(" · "),
+      faces: [],
+      out: [],
+      empty: 0,
+      action: "Choose",
+      due: true,
+      go: { href: paths.gamePage(o.seasonId, g.leagueId) },
+    });
   }
 
   // Last, a swap window set for a later episode (a merge swap). Replacing someone after any episode isn't shown until it happens.

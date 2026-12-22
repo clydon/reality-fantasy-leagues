@@ -75,6 +75,41 @@ export interface DraftClock {
   nudged: boolean;
 }
 
+/** One castaway at the auction's opening: who got them, the price (the lowest, for a place no bid filled), and the bids they beat,
+ *  highest first. `why`: a bid as high that couldn't be used, their team already full or the money spent on others. */
+export interface AuctionLot {
+  castawayId: string;
+  playerId: string;
+  price: number;
+  filled: boolean;
+  others: { playerId: string; bid: number; why?: "full" | "spent" }[];
+  /** The next highest bid was the same: a draw decided it. */
+  tied: boolean;
+}
+
+/** The auction as it opens: each castaway won, dearest first, then the places no bid filled. */
+export function auctionLots(state: LeagueState): AuctionLot[] {
+  const a = state.auction;
+  if (!a?.at) return [];
+  const log = state.draftLog ?? [];
+  const each = StateLogic.rosterSize(state);
+  // A keeper came with its price but was never bid for.
+  const kept = new Set(Object.entries(state.keepers?.kept ?? {}).flatMap(([p, ks]) => ks.map((k) => `${p}|${k.castawayId}`)));
+  const won = log.filter((e) => typeof e.price === "number" && !kept.has(`${e.playerId}|${e.castawayId}`));
+  return won
+    .map((e, i) => {
+      const others = (a.bids?.[e.castawayId] ?? [])
+        .filter(([p]) => p !== e.playerId && !e.filled)
+        .map(([playerId, bid]): AuctionLot["others"][number] => {
+          // Bids are settled from the highest down, so a higher one that lost had a full team by then, or not enough left to pay.
+          const full = won.slice(0, i).filter((x) => x.playerId === playerId && !x.filled).length >= each;
+          return { playerId, bid, ...(full && bid >= e.price! ? { why: "full" as const } : bid > e.price! ? { why: "spent" as const } : {}) };
+        });
+      return { castawayId: e.castawayId, playerId: e.playerId, price: e.price!, filled: !!e.filled, others, tied: others.some((o) => o.bid === e.price && !o.why) };
+    })
+    .sort((x, y) => Number(x.filled) - Number(y.filled) || y.price - x.price);
+}
+
 export interface DraftGame extends GameRefIn {
   kind: DraftKind;
   /** Your seat. */
@@ -131,7 +166,24 @@ export interface DraftGame extends GameRefIn {
   locked: string[];
   /** An auction (step A10 part 3b): everyone's budget and the lowest bid; once it's settled, what each seat spent and the seats
    *  it left short (each pick's price is in the draft's log). */
-  auction?: { total: number; floor: number; spent: Record<string, number> | null; short: string[] };
+  auction?: {
+    total: number;
+    floor: number;
+    spent: Record<string, number> | null;
+    short: string[];
+    /** Places with no winning bid are filled from who's left at the lowest price, else left empty (the spec's fallback). */
+    fill: boolean;
+    /** The most bids one sheet holds. */
+    most: number;
+    /** When the bidding closes with sheets still out: the game's first episode's start; null when that isn't known. */
+    closesAt: string | null;
+    /** Your own sheet, once it's locked in and till it settles (nobody else's is ever read). */
+    mine: { castawayId: string; bid: number }[] | null;
+    /** Once it's settled: who went to whom and for how much, dearest first, with every other bid on them (lane 7 part 15). */
+    lots: AuctionLot[];
+    /** Everyone's bids are kept with it (false for one settled before they were): it can be told one castaway at a time. */
+    opened: boolean;
+  };
   mine: string[] | null;
   revealedAt: string | null;
 }
@@ -202,7 +254,7 @@ export function draftView(
   playerId: string | null,
   seen: number | null,
   userOf: UserOf,
-  own: { queue: string[]; mine: string[] | null },
+  own: { queue: string[]; mine: string[] | null; bids?: { castawayId: string; bid: number }[] | null },
   nameOfUser: (userId: string) => string | null
 ): DraftGame | null {
   const kind = draftKind(full);
@@ -312,6 +364,12 @@ export function draftView(
         floor: StateLogic.PriceLogic.config(full)?.floor ?? 0,
         spent: phase === "done" ? (full.auction?.spent ?? {}) : null,
         short: phase === "done" ? (full.auction?.short ?? []) : [],
+        fill: StateLogic.PriceLogic.config(full)?.fallback !== "short",
+        most: A.maxBids(full),
+        closesAt: phase === "live" ? (full.episodes.find((e) => e.number === StateLogic.startEpisode(full))?.airsAt ?? null) : null,
+        mine: phase === "live" ? (own.bids ?? null) : null,
+        lots: phase === "done" ? auctionLots(full) : [],
+        opened: phase === "done" && !!full.auction?.bids,
       },
     };
   }

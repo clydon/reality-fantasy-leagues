@@ -70,7 +70,10 @@ export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId:
   const lineOf = (c: Castaway): TeamEpisodeLine => {
     const l = line(c);
     const x = counted?.get(c.id);
-    return x ? { ...l, points: x.points } : l;
+    // The bench at what it would have paid: a doubled night's bench is doubled too (lane 7 part 17: +2.5 under starters at twice theirs,
+    // and the bench's pass worked out short).
+    const night = combined && !StateLogic.ActiveRosterLogic.bestOf(state) && typeof combined.times === "number" ? combined.times : 1;
+    return x ? { ...l, points: x.points } : night !== 1 ? { ...l, points: StateLogic.roundPoints(l.points * night) } : l;
   };
   const starts = (c: Castaway) => (counted ? !!counted.get(c.id)?.counted : startedIds.includes(c.id));
   const started = roster.filter(starts).map(lineOf).sort(byPoints);

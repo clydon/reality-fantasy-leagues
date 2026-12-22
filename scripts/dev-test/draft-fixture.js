@@ -193,6 +193,9 @@ async function up(pool, opts = {}) {
   const games = [
     ["outlast", "zt-dr-outlast", "Couch Cup", "classic-draft", false],
     ["lineup", "zt-dr-lineup", "Lineup League", "active-roster", true],
+    // `auction` (lane 7 part 15; CLI --auction): Start a game's auction draft ($100 each, four a team, three start), its bidding open:
+    // riley's sheet is in, everyone else's to do.
+    ...(opts.auction ? [["auction", "zt-dr-auction", "Auction League", "active-roster", false]] : []),
   ];
   const live = opts.live ?? 0;
   for (const [i, [key, slug, name, type, shared]] of games.entries()) {
@@ -201,10 +204,22 @@ async function up(pool, opts = {}) {
     if (key === "outlast" && opts.needs) state.settings.draftNeeds = [{ of: "gender", value: "Man", n: 2 }, { of: "gender", value: "Woman", n: 2 }];
     // Mid-draft (step 6): Couch Cup started with `live` picks in, best first by a fixed ranking of the cast.
     if (key === "outlast" && live > 0) draftSome(state, live, seeded(state.castaways.map((c) => c.id)));
+    let sheet = null;
+    if (key === "auction") {
+      const problems = S.setGame(state, { ...S.gameOf(state), get: { by: "draft", each: size, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { start: size - 1 } }, {});
+      if (problems.length) throw new Error(`the auction: ${JSON.stringify(problems)}`);
+      S.forceStartDraft(state);
+      const riley = state.players.find((p) => p.name === "riley")?.id;
+      if (riley) {
+        sheet = { riley, bids: S.AuctionLogic.sheetFor(state, seeded(state.castaways.map((c) => c.id), 5), riley) };
+        S.AuctionLogic.setLockedPlayerIds(state, [riley]);
+      }
+    }
     leagues[key] = (await one(
       `INSERT INTO leagues (name, slug, join_code, state, created_by, group_id, group_position, couch_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [name, slug, `ZTDR${i}X`, JSON.stringify(state), users.alex, group, i, couch]
     )).id;
+    if (sheet) await pool.query(`INSERT INTO blind_draft_picks (league_id, player_id, castaway_ids) VALUES ($1, $2, $3::jsonb)`, [leagues[key], sheet.riley, JSON.stringify(sheet.bids)]);
     for (const who of players) {
       const role = who === "alex" ? "commissioner" : who === "riley" && key === "outlast" ? "admin" : "member";
       const seat = state.players.find((p) => p.name === who).id;
@@ -328,7 +343,7 @@ if (require.main === module) {
   const cmd = process.argv[2];
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   const world = flag("world");
-  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), slots: process.argv.includes("--slots") }).then((r) => {
+  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), auction: process.argv.includes("--auction"), slots: process.argv.includes("--slots") }).then((r) => {
     // (glance-before.js's world shape: the season, each person's sign-in, each game's league; nothing else is read.)
     if (world) require("fs").writeFileSync(world, JSON.stringify({ people: PEOPLE.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) })), games: { outlast: { name: "Couch Cup" }, lineup: { name: "Lineup League" } }, live: { key: "zt-dr", seasonId: r.seasonId, couchId: r.couchId, leagues: r.leagues, users: Object.fromEntries(PEOPLE.map((id) => [id, username(id)])) } }));
   }) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : Promise.reject(new Error("usage: up | down")))

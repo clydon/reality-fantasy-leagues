@@ -31,8 +31,10 @@ const start = (s, n) => SEATS.forEach((p, i) => S.setActiveRosterLineup(s, ep(s,
 const immune = (s, n, winners) => winners.forEach((p) => S.addScoringEvent(s, ep(s, n).id, "individualImmunity", s.castaways[SEATS.indexOf(p) * 3].id));
 const night = (s, n, winners) => (start(s, n), immune(s, n, winners));
 
-/** The database as the bell asks it: one league `s` with a season, `user` on seat `seat` and past episode `mark`. Gives back the rows
- *  kept, by key; `kept` are in the bell already. */
+/** How many times the league's state was asked for: each is a new version, so a test that changes the league reads it again. */
+let reads = 0;
+/** The database as the bell asks it: one league `s` with a season, `user` on seat `seat` and past episode `mark` (any league id is this
+ *  one). Gives back the rows kept, by key; `kept` are in the bell already. */
 function bell(s, { seat, mark, kept = [] }) {
   const rows = new Map(kept.map((k) => [k, null]));
   pool.query = async (sql, params = []) => {
@@ -49,6 +51,14 @@ function bell(s, { seat, mark, kept = [] }) {
     if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13 });
     if (/SELECT state FROM leagues WHERE id/.test(sql)) return one({ state: s });
     if (/SELECT user_id, player_id FROM league_memberships/.test(sql)) return one({ user_id: "u1", player_id: seat });
+    // The night is read as the reveal's slide reads it (season-episodes.ts nightPart): the game in the season's list, its seats, its state.
+    if (/AS start_episode/.test(sql)) return { rows: ["l1", "l2"].map((id) => ({ id, name: "Lineup League", type_id: "active-roster", season_id: "s1", your_role: "member", show_kind: "competition", runner_ids: [] })) };
+    if (/SELECT league_id, user_id, player_id, results_seen_through/.test(sql)) return { rows: params[0].map((league_id) => ({ league_id, user_id: "u1", player_id: seat, results_seen_through: mark })) };
+    // Their seats on the season, each with its game's version (guard.ts paceMark: statesAt reads the states at them).
+    if (/AS hash, m\.player_id FROM league_memberships/.test(sql)) return one({ id: "l1", hash: String((reads += 1)), player_id: seat });
+    if (/updated_at::text AS hash/.test(sql)) return { rows: params[0].map((id) => ({ id, hash: String((reads += 1)), state: s })) };
+    // News another game's night has said (saidThatNight).
+    if (/right\(title/.test(sql)) return { rows: [...rows].filter(([k, r]) => r && k.startsWith("night:") && k.endsWith(`:${params[2]}`) && r.title.endsWith(`: ${params[3]}`)) };
     if (/AS keep_up/.test(sql)) return one({ mark, keep_up: null, sport: false, immediate: false });
     return { rows: [] };
   };
@@ -90,6 +100,18 @@ test("early results: a lineup's night waits for its points, and is told once wit
   const untold = bell(s, { seat: "bo", mark: 2 });
   await tellHeld("l1", s, 2);
   assert.equal(untold.has("night:l1:2"), false, "results that came final at once held nothing back");
+});
+
+test("nights held for the final results: the same news in two games of one lineup is said once, as at a reveal", async () => {
+  const s = league({ preset: "weekly-lineup" });
+  night(s, 1, ["ann"]);
+  night(s, 2, ["ann"]);
+  const rows = bell(s, { seat: "ann", mark: 2, kept: ["results:s1:2"] });
+  // Both at once, as a season's games hear of its results.
+  await Promise.all([tellHeld("l1", s, 2), tellHeld("l2", s, 2)]);
+  const [first, second] = ["l1", "l2"].map((id) => rows.get(`night:${id}:2`));
+  assert.deepEqual(first, { title: "Lineup League: C0 scored 4", body: "Still 1st · 8 points ahead of bo" });
+  assert.deepEqual(second, { title: "Lineup League: +4 points", body: "Still 1st · 8 points ahead of bo" });
 });
 
 test("which games the early results settle: a whole team by place and a pool's picks, unless a side bet rides on it", () => {
@@ -135,7 +157,7 @@ test("a stage's end is told at the reveal that reaches it, never at a later one"
 
 test("whom an end waits on: someone who doesn't share where they are is counted, never named; an archived game waits on nobody", async () => {
   const row = (name) => ({ userId: name, name, seat: name, place: 1, rank: "1", total: 0, called: 0 });
-  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, rows: ["Ann", "Riley", "Sam"].map(row) });
+  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, open: { Ann: { to: 6 }, Riley: { to: 6 }, Sam: { to: 6 } }, rows: ["Ann", "Riley", "Sam"].map(row) });
   const asked = [];
   pool.query = async (sql, params) => {
     if (/unnest/.test(sql)) {

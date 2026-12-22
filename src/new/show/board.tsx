@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
-import { firstName, glanceOf, num, playsOf, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { glanceOf, num, plural, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { amountOf, cardWords, finaleTimesOf, glanceHow, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, ordinal, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
+import { amountOf, cardWords, finaleTimesOf, glanceHow, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
+import { headLine } from "@/lib/game/page-parts";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { lockTime } from "../clock";
 import { backstage, couches, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame, type JoinGame } from "../data";
@@ -17,11 +18,11 @@ import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { PlaceChip } from "../ui/place-chip";
 import { CardNight } from "./bingo";
-import { benchWords, cardMoves, finishFact, lineMarks, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
+import { CallsNight } from "./calls";
+import { BeforeOpen, DraftOpen, EndOpen, NightOpen, OpenGame, opensOn, OverUnderFact, picksMade } from "./card-open";
+import { overUnderOf, wentHome } from "./card-rows";
+import { cardMoves, finishFact, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
-import { EpisodeGames } from "./game-week";
-import { NightPlays } from "./league-page";
-import { championsOf, HowTheyWon, SeasonBest, YourSeason } from "./league-moments";
 import { castName, openMoves } from "./moves";
 import { openEditor } from "./moves-list";
 import { runSteps, startRun } from "./moves-run-store";
@@ -30,9 +31,10 @@ import { TeamSheet } from "./pace-plate";
 import { Face, moveButton } from "./parts";
 import { PersonTile } from "./people-look";
 import { SheetNight } from "./questions";
-import { bestLineup, slotsOf } from "./season-story";
 import { waitingWords } from "./waiting-words";
 import type { YourMove } from "./your-move";
+import { bestYet } from "@/lib/game/alone";
+import { isAlone, nightsHere } from "./alone-season";
 
 // The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; the lab's approved frames:
 // src/new/dev/tonight-lab/a2-games.tsx): its name with your place, your total and the one gap in words, your team as faces with whole
@@ -58,23 +60,22 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
   const alone = g.table.length === 1;
   const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
   const how = glanceHow(gl, g);
-  const together = togetherWords({ how, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+  const together = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
   if (together) return together;
   const pool = g.table.some((r) => r.lives !== undefined) ? poolSeatsOf(g) : null;
   const me = pool?.find((x) => x.you);
   if (pool && me) {
     if (alone) return cap(lastedWords(me, Math.max(g.through, me.lasted)));
     const w = howWonWords(pool, true);
-    return won ? (w?.line ?? "Last one standing") : finishWords(me, pool, w?.winners ?? []);
+    return won ? (w?.line.replace(/^Last one standing: You\b/, "Last one standing") ?? "Last one standing") : finishWords(me, pool, w?.winners ?? []);
   }
   const part = (n: number, did: string) => `${num(n)} ${(n === 1 ? show.words.episode : show.words.episodes).toLowerCase()} ${did}`;
   const v = gl.design.value;
   // The number it's ranked by, in its own measure; a race says it as points.
-  const say = v === "streak" ? (n: number) => part(n, "survived") : v === "weeks" ? (n: number) => part(n, "won") : byTotal || v === "worth" || v === "total" ? (n: number) => amountOf(n, unit) : null;
+  const say = v === "streak" ? (n: number) => `${num(n)} in a row` : v === "weeks" ? (n: number) => part(n, "won") : byTotal || v === "worth" || v === "total" ? (n: number) => amountOf(n, unit) : null;
   if (you && say) {
     const line = finishFact(gl.byPlace.map((p) => ({ name: p.name, you: p.you, bot: p.bot, place: p.place, total: p.value })), say, how);
-    const best = alone && g.gameType === "active-roster" && g.you ? bestLineup(g.you, slotsOf(g)) : null;
-    return best ? `${line} · ${best.pct}% of your best lineup` : line;
+    return line;
   }
   // Head to head: the season's record, and the final where there was one.
   const mine = v === "record" && you ? recordWords(you.record) : null;
@@ -82,19 +83,28 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
   return [mine, final ? "won the final" : won && mine ? null : said].filter(Boolean).join(" · ");
 }
 
+const seatsOf = (g: GameView) => `${g.players} ${g.players === 1 ? "player" : "players"}`;
+/** When a game starts, in words: "Starts Ep 6", "Starts when Merged starts". */
+const startsOf = (show: ShowData, g: GameView) => `Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"}`;
+
 /** The line under a card's name, and its chip (games-shape.md, 1 and "Every state, one card"). */
 function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean; drafting: boolean; stage: GameView | null }): { chip: string | null; won: boolean; fact: string } {
   const life = glanceLife(gl, g, episodesOf(show));
   const alone = g.table.length === 1;
   const none = (fact: string) => ({ chip: null, won: false, fact });
-  const seats = `${g.players} ${g.players === 1 ? "player" : "players"}`;
-  if (o.drafting) return none(seats);
-  // Waiting for a phase of the season ("Merged"), by name.
-  if (life.life === "before") return none(`Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"} · ${seats}`);
+  const seats = seatsOf(g);
+  // Not counting yet: what the game is, so one card isn't the next (l7-p16-card-shape.md A13); when it starts is the card's last row.
+  if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
   const over = life.life === "end" || life.life === "archived";
   const lead = glanceLead(gl, g);
+  if (o.watcher && over && g.teams?.set) return none(finishOf(show, g, gl, false, life.line, "points", false).replace(/ · your team was \d+\w+$/, ""));
   if (o.watcher && over) return none(g.coop ? (togetherWords({ coop: g.coop }) ?? life.line) : life.line);
-  if (o.watcher) return none(gl.design.value === "total" && gl.field.every((p) => p.value === 0) ? "Nobody's scored yet" : lead.watcher);
+  if (o.watcher) {
+    if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody's scored yet");
+    return none(g.page.facts.bank != null ? lead.watcher.replace(/ points?\b/, "") : lead.watcher);
+  }
+  // Nobody else in it (lane 7 part 19): the number and what it's measured against, in every state; a pool on lives has its own words below.
+  if (isAlone(g) && g.table[0].lives === undefined && !isSeasonWinner(lead.fact)) return none(g.archived ? `Archived · ${lead.line}` : lead.line);
   const you = gl.you;
   const kind = leadOf(g.page);
   const unit: LeadIn["unit"] = g.page.facts.bank != null ? "bank" : (UNIT[gl.design.value] ?? "points");
@@ -102,8 +112,12 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   if (over) {
     if (g.archived && !g.over) return none("Archived · scores stopped");
     const won = !g.coop && !alone && you?.place === 1;
-    const chip = g.coop || alone || !you ? null : won ? "Won" : `Finished ${placeWords(you.place, you.tied).replace(/^T/, "t")}`;
-    const fact = finishOf(show, g, gl, won, cardWords(lead, life, you).fact, unit, byTotal);
+    // Couch teams finish as teams: the side's place, never "tied 3rd" with your own side.
+    const side = g.teams?.set && you?.row.side ? you.row.side : null;
+    const level = won && !!side?.rank.startsWith("T");
+    const chip = g.coop || alone || !you ? null : level ? "Tied 1st" : won ? "Won" : `Finished ${side ? placeWords(side.place, side.rank.startsWith("T")) : placeWords(you.place, you.tied)}`.replace("Finished T", "Finished t");
+    const fact = finishOf(show, g, gl, won, cardWords(lead, life, you).fact, unit, byTotal).replace(/ · your team was \d+\w+$/, "");
+    if (level) return { chip, won, fact: `${g.archived ? "Archived · " : ""}The teams finished level on ${num(side!.points)}` };
     return { chip, won, fact: g.archived ? `Archived · ${fact}` : fact };
   }
   const own = () => {
@@ -115,7 +129,14 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     if (kind === "head-to-head" && you && PLACE.test(lead.line)) return [recordWords(you.record), lead.line.replace(PLACE, "")].filter((x, i, xs) => xs.indexOf(x) === i).join(" · ");
     return lead.fact;
   };
-  const w = cardWords({ ...lead, fact: own() }, life, you, finaleTimesOf(g.page.facts));
+  // The couch together: its hearts are the card's picture, so the line says them once and what the last one cost (A14).
+  if (g.coop) {
+    const lost = g.coop.lost.at(-1)?.episode ?? null;
+    return none([life.life === "final" ? "Finale next" : null, `${plural(g.coop.lives, "life", "lives")} left`, lost ? `lost one in ${epName(show.words, lost, "short")}` : "none lost yet"].filter(Boolean).join(" · "));
+  }
+  const w = cardWords({ ...lead, fact: own() }, life, you, finaleTimesOf(g.page.facts), g.page.facts.times && g.twists?.times?.episode === g.through + 1 ? g.twists.times : null);
+  // A pick to win is the line: "Still in" beside it said it twice.
+  if (isSeasonWinner(lead.fact)) return none(w.fact);
   const stageName = !o.stage ? null : o.stage.name.startsWith(`${g.name} · `) ? o.stage.name.slice(g.name.length + 3) : o.stage.name;
   return { chip: alone ? null : w.chip, won: false, fact: [stageName, w.fact].filter(Boolean).join(" · ") };
 }
@@ -155,7 +176,7 @@ function Team({ t, g }: { t: ReturnType<typeof teamFaces>; g: GameView }) {
 }
 
 /** Someone's standing in the game's own measure, bare: "35", "2–1–3", "3 won", "$12". */
-const valueOf = (gl: GlanceM, p: GPerson) => (gl.design.value === "record" ? rec(p.record) : gl.design.value === "weeks" ? `${num(p.value)} won` : gl.design.value === "worth" ? `$${num(p.value)}` : num(p.value));
+const valueOf = (gl: GlanceM, p: GPerson, bank = false) => (gl.design.value === "record" ? rec(p.record) : gl.design.value === "weeks" ? `${num(p.value)} won` : gl.design.value === "worth" ? `$${num(p.value)}` : bank ? Math.round(p.value).toLocaleString("en-US") : num(p.value));
 
 /** The couch on a watcher's card, and who's in a game that hasn't started: their faces and names, each at their total once it counts. */
 function Couch({ gl, g, counted, watcher }: { gl: GlanceM; g: GameView; counted: boolean; watcher: boolean }) {
@@ -163,10 +184,12 @@ function Couch({ gl, g, counted, watcher }: { gl: GlanceM; g: GameView; counted:
   const shown = all.length <= 6 ? all : all.slice(0, 5);
   const of = g.page.facts.lives ?? null;
   const under = (p: GPerson) => {
-    if (!counted) return undefined;
+    // (Season calls before a point: four zeros said nothing.)
+    if (!counted || ((g.winners?.length || overUnderOf(g)) && all.every((x) => x.value === 0))) return undefined;
     if (p.out) return <small className="type-num text-detail text-muted-foreground">Out</small>;
     if (gl.design.goal === "alive" && of) return <Hearts left={Math.max(0, p.lives ?? 0)} of={of} size={10} />;
-    return <small className="type-num text-detail text-muted-foreground">{valueOf(gl, p)}</small>;
+    // Couch teams score as teams: the side's number under each of its people.
+    return <small className="type-num text-detail text-muted-foreground">{g.teams?.set && p.row.side ? num(p.row.side.points) : valueOf(gl, p, g.page.facts.bank != null)}</small>;
   };
   return (
     <span aria-hidden data-card-couch className="mt-3 flex flex-wrap gap-x-2 gap-y-1.5">
@@ -188,7 +211,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   const go = () => {
     // A due move opens in the moves run (moves-run-store.ts): its own sheet, then the next due one's, back where you were.
     if (m.due && !m.kind.startsWith("pace")) {
-      const kind = m.kind === "waivers" ? "pickup" : m.kind === "pick" || m.kind === "lineup" ? m.kind : null;
+      const kind = m.kind === "waivers" ? "pickup" : m.kind === "pick" || m.kind === "lineup" || m.kind === "twist" ? m.kind : null;
       const step = runSteps(show).find((s) => s.leagueId === g.leagueId && (kind == null || s.kind === kind));
       if (step && startRun(show, step.key)) return;
     }
@@ -239,6 +262,12 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   );
 }
 
+/** Who went home that night, for a watcher's row where nobody's was best. */
+function homeLine(show: ShowData, g: GameView, n: number): string {
+  const names = wentHome(g, n).map((c) => castName(c, g));
+  return names.length ? `${names.length > 1 ? `${names.length} ${show.words.people.toLowerCase()}` : names[0]} went home` : "nobody went home";
+}
+
 /** How your place moved over the episode: a caret and how many, up in green, down in the ink. */
 function Moved({ by }: { by: number }) {
   if (!by) return null;
@@ -286,16 +315,22 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const team = you?.team.length ? teamFaces(from.cast, you.team, over ? -1 : n, (c) => castName(c, from)) : null;
   const main = played.page.main;
   const marks = !watcher && counted && !over && has && !g.coop && !!nightGl.you && (main === "ballot" || main === "card");
+  const target = { seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id };
+  // A sheet's marks, a card's, your calls: the last episode's, so they're under its row (with nothing to date them they read as this one's).
+  const lastMarks = marks && !isSeasonWinner(glanceLead(all, g).fact);
+  const marked = marks ? (
+    <span aria-hidden className={`block empty:hidden ${lastMarks ? "pb-2 pt-0.5" : "mt-2.5"}`}>
+      {main === "card" ? <CardNight target={target} bare /> : played.page.questions.some((q) => q.control === "calls") ? <CallsNight target={target} /> : <SheetNight bare seasonId={seasonId} leagueId={played.leagueId} episode={n} out={new Set(played.cast.filter((c) => c.left).map((c) => c.name))} />}
+    </span>
+  ) : null;
   const people = team ? (
     <Team t={team} g={from} />
   ) : g.coop && counted ? (
     <span className="mt-2.5 block">
       <Hearts left={g.coop.lives} of={g.coop.of} size={28} />
     </span>
-  ) : marks ? (
-    <span aria-hidden className="mt-2.5 block">
-      {main === "card" ? <CardNight target={{ seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id }} /> : <SheetNight seasonId={seasonId} leagueId={played.leagueId} episode={n} out={new Set(played.cast.filter((c) => c.left).map((c) => c.name))} />}
-    </span>
+  ) : marks && !lastMarks ? (
+    marked
   ) : (watcher || !counted) && g.solo !== "public" && all.byPlace.length > 1 ? (
     <Couch gl={all} g={g} counted={counted} watcher={watcher} />
   ) : null;
@@ -307,26 +342,48 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}` }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
   const until = now.ownPace ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
-  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null }) : [];
+  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase() }) : [];
+
+  // The week you sit out: a lineup already in reads as playing.
+  const bye = nowGl.design.value === "record" && matchOf(now.matchups, now.you?.playerId ?? null, () => null)?.bye === nowGl.now.ep;
+  if (bye) for (const r of rows) if (r.kind === "lineup" && r.set) Object.assign(r, { title: `You sit out ${epName(show.words, nowGl.now.ep, "short")}`, line: "Nothing you need to do", set: false });
 
   // The last episode, one tap open.
   const picked = nightGl.last.pick ? played.cast.find((c) => c.id === nightGl.last.pick) : null;
   const match = matchOf(played.matchups, played.you?.playerId ?? null, (id) => played.table.find((r) => r.playerId === id)?.name ?? null);
   const sq = played.plays.rows[nightGl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? null;
-  const night = over || !counted || watcher ? null : nightWords(nightGl.last, { kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth" });
-  const opens = (has || over) && g.table.length > 1 && g.solo !== "public";
+  const calls = nightGl.design.value === "calls" ? (played.plays.rows[nightGl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? 0) : null;
+  // Season calls pay at the end: "0 points" a night said nothing.
+  const overUnder = counted && !over && !!overUnderOf(g) && all.field.every((p) => p.value === 0);
+  const later = overUnder || isSeasonWinner(glanceLead(all, g).fact);
+  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
+  const before = !counted && !draft;
+  const opens = opensOn(g, { over, before, has: has && counted, draft });
   const ep = epName(show.words, n, "short");
   const best = nightGl.last.best;
   const bold = (t: string) => <b className="font-semibold text-foreground">{t}</b>;
+  const startLine = before ? [startsOf(show, stage?.from ? { ...g, from: stage.from } : g), seatsOf(g)].join(" · ") : null;
   const nightRow: ReactNode = over ? (
     bold(g.archived ? "Where it stood" : "The season and final standings")
   ) : watcher ? (
     counted && has ? (
       <>
-        {best ? `${ep} best: ` : `${ep}: `}
-        {best ? bold(`${best.name} ${best.value}`) : "everyone's night"}
+        {best && !best.all ? `${ep} best: ` : `${ep}: `}
+        {best ? bold(best.all ? `everyone ${best.value}` : `${best.also && best.also.length > 1 ? `${best.also.length + 1} people` : [best.name, ...(best.also ?? [])].join(" and ")} ${best.value}`) : homeLine(show, played, n)}
+      </>
+    ) : (
+      startLine
+    )
+  ) : draft ? (
+    opens ? (
+      <>
+        {bold("Everyone's picks")} · {picksMade(draft)} of {draft.size * draft.seats.length}
       </>
     ) : null
+  ) : before ? (
+    startLine
+  ) : later ? (
+    "Points at the finale"
   ) : night ? (
     <>
       {ep}: {night.lead}
@@ -360,12 +417,12 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
           <b className="type-row min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" data-launch-name>
             {name}
           </b>
-          {w.chip && <PlaceChip form={w.chip} tone={w.won ? "good" : g.archived ? "muted" : "ink"} roll={motion === "play"} />}
+          {w.chip && !overUnder && <PlaceChip form={w.chip} tone={w.won ? "good" : g.archived ? "muted" : "ink"} roll={motion === "play"} />}
           <ChevronRight className="size-4 flex-none self-center text-muted-foreground" aria-hidden />
         </span>
         {w.fact && (
           <small data-card-goal className="type-small mt-0.5 block text-muted-foreground">
-            {w.fact}
+            {overUnder ? <OverUnderFact show={show} g={g} watcher={watcher} /> : w.fact}
           </small>
         )}
         {people}
@@ -380,6 +437,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
             <button type="button" data-board-toggle data-card-night aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
               <span data-card-last className="min-w-0 flex-1 text-detail text-muted-foreground">
                 {nightRow}
+                {lastMarks && marked}
               </span>
               <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
@@ -391,52 +449,21 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
           {end}
         </div>
       )}
-      {open && opens && <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} n={n} over={over} has={has} watcher={watcher} openDoor={openDoor} />}
-    </article>
-  );
-}
-
-/** The card opened in place: over, how it was won, the season on a line, its bests and the final standings; else who's set for the next
- *  episode, the standings and everyone's plays that night; then the way into the game. */
-function NightOpen({ show, g, gl, whole, wholeGl, n, over, has, watcher, openDoor }: { show: ShowData; g: GameView; gl: GlanceM; whole: GameView; wholeGl: GlanceM; n: number; over: boolean; has: boolean; watcher: boolean; openDoor: Opener }) {
-  const set = !watcher && !over && g.progress && g.progress.episode > n && g.progress.of > 1 ? g.progress : null;
-  const champs = over ? championsOf(whole, wholeGl).list : [];
-  const bench = watcher || over || !has ? null : benchWords(playsOf(gl, g, n).find((r) => r.person.you), (id) => castName(g.cast.find((c) => c.id === id), g));
-  const who = wholeGl.you ?? champs[0] ?? null;
-  return (
-    <div data-board-night className="border-t border-border pb-3 pt-3 motion-safe:animate-[nd-fade-in_.2s_ease-out_both]">
-      {over && wholeGl.field.length > 1 && (
-        <div data-board-season className="mb-4 grid gap-4">
-          <div className="-mx-1 -mt-2.5">
-            <HowTheyWon show={show} wg={whole} gl={wholeGl} />
-          </div>
-          {who && <YourSeason show={show} wg={whole} gl={wholeGl} who={who} inCard />}
-          <SeasonBest show={show} wg={whole} gl={wholeGl} champ={champs[0] ?? null} inCard />
+      {open && opens && (
+        <div data-board-night className="border-t border-border pb-3 pt-3 motion-safe:animate-[nd-fade-in_.2s_ease-out_both]">
+          {draft ? (
+            <DraftOpen g={g} d={draft} watcher={watcher} />
+          ) : before ? (
+            <BeforeOpen show={show} g={g} gl={all} stages={stages} watcher={watcher} openDoor={openDoor} />
+          ) : over ? (
+            <EndOpen show={show} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
+          ) : (
+            <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
+          )}
+          <OpenGame show={show} whole={g} over={over} />
         </div>
       )}
-      {set && <WhoSet show={show} p={set} you={gl.you?.playerId ?? null} />}
-      <BoardStandings show={show} g={over ? whole : g} gl={over ? wholeGl : gl} n={n} over={over} openDoor={openDoor} watcher={watcher} />
-      {has && !over && (
-        <>
-          {gl.design.compare === "pair" && g.plays.kind === "result" ? (
-            // (It names itself: "That episode's games".)
-            <div className="mt-4">
-              <EpisodeGames g={g} episode={n} unit={show.words.episode.toLowerCase()} onOpen={(pid) => openDoor({ kind: "matchup", playerId: pid, episode: n, game: g.leagueId })} />
-            </div>
-          ) : (
-            <>
-              <h3 className="mb-1 mt-4 type-label text-muted-foreground">{epName(show.words, n, "long")}</h3>
-              <NightPlays show={show} wg={g} gl={gl} ep={n} compact drill={{ open: (d) => openDoor({ ...d, game: g.leagueId }) }} />
-              {bench && <p className="mt-2 text-detail text-muted-foreground">{bench}</p>}
-            </>
-          )}
-        </>
-      )}
-      <NavLink href={paths.gamePage(show.header?.seasonId ?? "", whole.leagueId)} data-board-open-game={whole.leagueId} className="nd-press mt-3 flex min-h-11 items-center justify-between rounded-[3px] bg-secondary px-3.5 text-row font-bold">
-        {over && !whole.archived ? "See the final" : `Open ${whole.name}`}
-        <ChevronRight className="size-4" aria-hidden />
-      </NavLink>
-    </div>
+    </article>
   );
 }
 
@@ -459,86 +486,6 @@ function BringBack({ g, seasonId, couchId }: { g: GameView; seasonId: string; co
     <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={moveButton(false)}>
       {state === "idle" ? "Bring it back" : "Bringing it back…"}
     </button>
-  );
-}
-
-/** Who's set for the next episode (BACKLOG 573 (1)): each seat's face, ticked once their lineup or pick is in, and the count. */
-function WhoSet({ show, p, you }: { show: ShowData; p: NonNullable<GameView["progress"]>; you: string | null }) {
-  const nameOf = (x: { playerId: string; name: string }) => (x.playerId === you ? "You" : firstName(x.name));
-  const people = [...p.people].sort((a, b) => Number(b.done) - Number(a.done));
-  const noun = p.label === "picked" ? "picked" : "set";
-  return (
-    <section data-board-set={`${p.done}/${p.of}`} className="mb-4">
-      <h3 className="mb-1.5 type-label text-muted-foreground">
-        {epName(show.words, p.episode, "short")}: {p.done} of {p.of} {noun}
-      </h3>
-      <ul className="flex flex-wrap gap-x-3 gap-y-2" aria-label={people.map((x) => `${nameOf(x)} ${x.done ? noun : `not ${noun} yet`}`).join(", ")}>
-        {people.map((x) => (
-          <li key={x.playerId} aria-hidden className={`flex items-center gap-1.5 ${x.done ? "" : "opacity-55"}`}>
-            <span className="relative flex-none">
-              <PersonTile id={x.userId ?? x.playerId} name={x.name} size={28} you={x.playerId === you} />
-              {x.done && (
-                <i className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-good text-background ring-2 ring-card">
-                  <Check className="size-2.5" strokeWidth={4} />
-                </i>
-              )}
-            </span>
-            <span className="text-detail font-semibold">{nameOf(x)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The opened card's standings after the episode: you, the leader and your neighbours (up to six; "All 8" past that), each 44px and a
- *  door to that person's sheet at the episode. A pool's run in place of a total, head to head the record. A cut to come or the playoffs
- *  is a line between the rows it falls between (card-words.ts lineMarks); a race's finish is said on the heading. */
-function BoardStandings({ show, g, gl, n, over, openDoor, watcher }: { show: ShowData; g: GameView; gl: GlanceM; n: number; over: boolean; openDoor: Opener; watcher: boolean }) {
-  const all = gl.byPlace;
-  const mine = all.findIndex((p) => p.you);
-  const keep = new Set<number>([0, mine - 1, mine, mine + 1].filter((i) => i >= 0 && i < all.length));
-  for (let i = 0; keep.size < Math.min(6, all.length) && i < all.length; i++) keep.add(i);
-  const rows = all.length <= 6 ? all : all.filter((_, i) => keep.has(i));
-  const streak = gl.design.value === "streak";
-  const marks = over ? [] : lineMarks(all.map((p) => p.playerId), rows.map((p) => p.playerId), gl.lines);
-  const finish = over ? null : (gl.lines.find((l) => l.kind === "finish")?.label ?? null);
-  return (
-    <section data-board-standings>
-      <h3 className="mb-1 type-label text-muted-foreground">{over ? "Final standings" : `Standings after ${epName(show.words, n, "long")}`}{finish ? ` · ${finish}` : ""}</h3>
-      {rows.map((p) => {
-        const me = p.you && !watcher;
-        const mark = marks.find((m) => m.under === p.playerId);
-        return (
-          <Fragment key={p.playerId}>
-          <button
-            type="button"
-            data-board-standing={me ? "you" : p.first}
-            onClick={() => openDoor({ kind: "person", playerId: p.playerId, episode: n, game: g.leagueId })}
-            className={`nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,1fr)_auto_52px] items-center gap-2 px-1 text-left ${me ? "chosen rounded-[2px]" : ""}`}
-          >
-            <span className={`type-num text-num-row ${me ? "text-foreground" : "text-muted-foreground"}`}>{ordinal(p.place)}</span>
-            <PersonTile id={p.userId ?? p.playerId} name={p.name} size={24} you={me} bot={p.bot} />
-            <span className={`truncate text-row ${me ? "font-extrabold" : ""}`}>{me ? "You" : p.first}</span>
-            <span className={`type-num text-right text-num-row ${(p.week ?? 0) > 0 && !streak ? "text-good" : "text-muted-foreground"}`}>{over || streak || p.week == null ? "" : p.week > 0 ? `+${num(p.week)}` : num(p.week)}</span>
-            <span className="text-right">
-              <b className="type-num text-num-row">{gl.design.value === "record" ? rec(p.record) : num(p.value)}</b>
-              {streak && <small className="ml-1 text-badge text-muted-foreground">in a row</small>}
-            </span>
-          </button>
-          {mark && (
-            <p data-board-line={mark.kind} className={`flex items-center gap-2 py-0.5 text-badge font-bold before:h-px before:flex-1 after:h-px after:flex-1 ${mark.kind === "cut" ? "text-live before:bg-live after:bg-live" : "text-muted-foreground before:bg-edge after:bg-edge"}`}>{mark.label}</p>
-          )}
-          </Fragment>
-        );
-      })}
-      {all.length > rows.length && (
-        <button type="button" data-board-all onClick={() => openDoor({ kind: "table", game: g.leagueId })} className="nd-press flex min-h-11 w-full items-center justify-between px-1 text-body-small font-semibold text-muted-foreground">
-          All {all.length}
-          <ChevronRight className="size-4" aria-hidden />
-        </button>
-      )}
-    </section>
   );
 }
 

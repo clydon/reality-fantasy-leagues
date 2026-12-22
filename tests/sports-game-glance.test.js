@@ -214,7 +214,7 @@ test("a categories game: head to head's place and latest week in categories; rot
   assert.equal(sportGlance(cats({ over: true })).line, "Ann won · you were 2nd");
   // Roto: the composer's place and gap in roto points.
   const roto = sportGlance(cats({ you: { points: 17, place: 3 }, seats: [{ name: "Ann", points: 22, place: 1, you: false }, { name: "Cy", points: 21, place: 2, you: false }, { name: "Bo", points: 17, place: 3, you: true }] }, { by: "roto", n: 10, week: undefined, records: undefined }));
-  assert.deepEqual([roto.line, roto.chip, roto.watcher], ["3rd · 4 roto points behind Cy", "3rd", "Ann leads · 1 roto point ahead of Cy"]);
+  assert.deepEqual([roto.line, roto.chip, roto.watcher], ["3rd · 4 roto points behind Cy in 2nd", "3rd", "Ann leads · 1 roto point ahead of Cy"]);
 });
 
 test("squares while the game's on and shown: the square the score is on, away first; held, never (lane 6 part 15)", () => {

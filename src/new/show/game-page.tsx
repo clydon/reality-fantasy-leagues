@@ -166,7 +166,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     line: inShowWords(x.short, show.words),
     seen: show.seenThrough,
     roles: roles ? { name: roles.roles.name, count: roles.roles.count, dealt: roles.dealt, mine: roles.mine, revealed: roles.revealed } : null,
-    twist: twist ? { options: twist.twist.of, next: twist.next, played: twist.played } : null,
+    twist: twist ? { who: twist.twist.who, by: twist.twist.by, options: twist.twist.of, next: twist.next, played: twist.played } : null,
     stageGames: x.leagueId === g.leagueId ? stageGames : [],
   });
   const m = pageModel(g, g.page, ctxOf(g, move));
@@ -362,7 +362,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </button>,
         wg.lineup && wg.twists?.captain ? (
           <p data-page-captain className="mt-0.5 text-detail text-muted-foreground">
-            {wg.twists.captain.castawayId ? `Captain: ${calledOf(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId))} ×${wg.twists.captain.times}` : "No captain yet: name one in your lineup"}
+            {wg.twists.captain.castawayId ? `Captain: ${calledOf(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId))} ×${wg.twists.captain.times}` : "No captain yet: pick one in your lineup"}
           </p>
         ) : null
       )

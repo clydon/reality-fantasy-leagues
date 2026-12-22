@@ -13,7 +13,7 @@ import type { LeagueState } from "@/lib/game/types";
 // The top scorer's twist (docs/PLAN-start-a-game-gpt.md step A14 part 5, twists.ts). No screen yet (U1's); the engine's API.
 //
 // GET (a member): { twist: { of, who, by, tie, closes, fallback } (the game's rules, as its spec says them: public), seat (yours, or
-// null), next: null, or { episode, closesAt (ISO, or null when its air time isn't known: it closes when the episode locks), youChoose,
+// null), next: null, or { tied (they were level on the episode, and the standings chose them), episode, closesAt (ISO, or null when its air time isn't known: it closes when the episode locks), youChoose,
 // choice (yours so far, or null), chosen (whether its chooser has chosen yet: sealed, never which, until it's played), by ({ name }: who
 // chooses it, last episode's top scorer) } for the episode being chosen for now, once you've seen the episode before it (who chooses is who
 // scored most in it), played: [{ episode, twist (its id, or null: none), name, by: { playerId, name } | null, how }] for each filed
@@ -47,7 +47,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     const youChoose = !!seat && who.playerId === seat;
     const mine = rows.get(n);
     const at = T.closesAt(state, n);
-    next = { episode: n, closesAt: at === null ? null : new Date(at).toISOString(), youChoose, choice: youChoose && mine && mine.playerId === seat ? mine.twist : null, chosen: !!mine && mine.playerId === who.playerId, by: who.playerId ? { name: named(state, who.playerId)?.name ?? "" } : null };
+    next = { episode: n, closesAt: at === null ? null : new Date(at).toISOString(), youChoose, ...(who.playerId && who.tied ? { tied: true } : {}), choice: youChoose && mine && mine.playerId === seat ? mine.twist : null, chosen: !!mine && mine.playerId === who.playerId, by: who.playerId ? { name: named(state, who.playerId)?.name ?? "" } : null };
   }
   const played = state.episodes
     .filter((ep) => ep.twist && seen(ep.number - 1))

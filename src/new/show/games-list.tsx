@@ -114,7 +114,9 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   // ---- yours ----
   const { nights } = sortGames(show);
   const airing = show.latestAired + 1;
-  const draftOf = (g: GameView) => drafts.find((d) => (d.leagueId === g.leagueId || (show.play ?? []).some((x) => x.stageOf === g.leagueId && x.leagueId === d.leagueId)) && d.phase !== "done") ?? null;
+  // A game in stages drafts for the stage it's on, never for one still to come (the card said nothing of when it starts: lane 7 part 16).
+  const stageOn = (g: GameView) => (show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0]?.leagueId ?? g.leagueId;
+  const draftOf = (g: GameView) => drafts.find((d) => (d.leagueId === g.leagueId || d.leagueId === stageOn(g)) && d.phase !== "done") ?? null;
   const yours = orderGames(
     (show.play ?? [])
       // A one-episode game that's over is its episode's (below), then the archive's.
@@ -138,7 +140,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   // Early results (the final ones land at noon the next day), or held at your mark: said once, beside the count.
   const aside = (n: number) => [`${n} ${n === 1 ? "game" : "games"}`, stage === "early" ? "early results" : behind ? `at ${epName(show.words, seen!, "short")}` : null].filter(Boolean).join(" · ");
   const card = (g: GameView) => (
-    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get((show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0]?.leagueId ?? g.leagueId)} draft={draftOf(g)} open={open} startOpen={asked.game === g.leagueId && asked.ep !== null} />
+    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} startOpen={asked.game === g.leagueId && asked.ep !== null} />
   );
 
   const quick = (g: GameView) => (
@@ -196,7 +198,6 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   );
   const couch = (theirs.length > 0 || plain.length > 0 || quickTo.length > 0) && (
     <Block title={playing ? "Games to join" : "The couch's games"} aside={playing ? (quickTo.length ? when : null) : views.length ? aside(views.length) : undefined}>
-      {!playing && theirs.some((v) => !v.over) && <p className="-mt-1 mb-3 type-body text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>}
       <div data-games-couch data-couch-games={playing ? undefined : (seen ?? 0)} className="flex flex-col gap-2.5">
         {quickTo.map((j) => joinRow(j, true))}
         {couchShown.shown.map((v) => {

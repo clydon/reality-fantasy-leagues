@@ -38,8 +38,10 @@ const WORDS = {
       snake: 'turns, for people nobody else can have (own exclusive)',
       blind: 'everyone picks in private, revealed at once (own shared)',
       draw: 'names out of a hat, dealt at random',
-      auction: 'bidding for a team',
+      auction: 'sealed bids from a budget (own exclusive; get.budget { total, floor })',
     },
+    // (A sport's players have no sheet of bids yet: schema.js SPORT_WAITS.)
+    show: ['auction'],
   },
   'get.own': {
     what: 'whether two of you can hold the same person',

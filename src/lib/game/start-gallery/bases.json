@@ -221,12 +221,11 @@
     "salary auction",
     "bidding draft"
    ],
-   "plain": "Bid for your team, 100 to spend",
-   "about": "Everyone has 100 to bid, in private, on the castaways they want; the highest bid gets each one. Then choose three to play each episode.",
+   "plain": "Bid for your team, $100 to spend",
+   "about": "Everyone has $100 to bid, in private, on the castaways they want; the highest bid gets each one. Then choose three to play each episode.",
    "effort": "Bid once, then just watch",
    "len": "Season",
    "ref": "s03",
-   "coming": "the bidding room",
    "spec": {
     "preset": "weekly-lineup",
     "get": {

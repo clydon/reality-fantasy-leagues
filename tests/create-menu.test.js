@@ -91,8 +91,7 @@ test("the gallery pass on Survivor 51: three groups of tiles that play, by how o
   assert.equal(groups[0].bases[0].id, "fantasy", "the most played first");
   for (const g of groups) for (const b of g.bases) assert.ok(M.TILES.includes(b.id), `${g.id}: ${b.id} is a tile`);
   const ways = M.foldsOf("fantasy", show).map((w) => w.base.id);
-  assert.ok(ways.includes("guillotine"), ways.join());
-  assert.ok(!ways.includes("auction"), "no bidding room yet: an auction draft waits (schema.js get.order)");
+  assert.ok(ways.includes("guillotine") && ways.includes("auction"), ways.join());
   for (const w of M.foldsOf("bank", show)) assert.equal(verdict.get(w.base.id), "plays", w.base.id);
   assert.equal(M.tileOf("guillotine"), "fantasy");
   assert.equal(M.tileOf("fantasy"), "fantasy");

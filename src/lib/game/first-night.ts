@@ -13,6 +13,7 @@ export function asksWords(draft: LeagueState): string | null {
   if (!each.length && (g.ask ?? []).length && !StateLogic.piecesOf(draft).hasRoster) return "points at the finale";
   if (g.score?.bank?.start != null) return `everyone starts with ${g.score.bank.start.toLocaleString("en-US")}`;
   if (each.some((q) => q.answer === "confidence")) return "rank who goes home";
+  if (each.length === 1 && each[0].answer === "trivia") return "trivia on each episode";
   if (each.length) return `${each.length} ${each.length === 1 ? "question" : "questions"} an episode`;
   const pieces = StateLogic.piecesOf(draft);
   if (pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(draft)) {

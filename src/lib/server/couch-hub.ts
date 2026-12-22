@@ -15,8 +15,9 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { andList, cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { aloneEnd, andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
+import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
@@ -79,6 +80,8 @@ export interface PlayingGame {
    *  leads, and nobody has won yet (lane 7 part 13: the bell waits for the last of you, and Home named a winner). */
   waiting?: boolean;
   showId?: string;
+  /** The episode to come when its points count more ("Ep 6 counts double"), for a line that says the move that's due (lane 7 part 17). */
+  counts?: string;
 }
 
 export interface FeedItem {
@@ -152,21 +155,12 @@ export interface HubVia {
   where?: Map<string, string>;
 }
 
-type GameGlance = Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId" | "together" | "waiting">;
+type GameGlance = Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId" | "together" | "waiting" | "counts">;
 
 /** A game's words at a glance for the one reading (the Games sheet's row), from its standing at their mark: the composer's lead over its
  *  seats, its lifecycle, and the card's chip and fact (modules.ts cardWords, as Tonight's card says them). */
 export function glanceOfStanding(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null): GameGlance {
   return standingWords(g, userId, archived, seasonLast).glance;
-}
-
-/** Whom an end waits on (GameStanding.waiting; "" for someone who doesn't share where they are, counted and never named): "Sam still has
- *  to watch", "Riley and 2 more still have to watch", "still waiting on 1 more". */
-function waitingWords(waits: string[]): string {
-  const named = waits.filter(Boolean).map((n) => n.split(" ")[0]);
-  if (!named.length) return `still waiting on ${waits.length} more`;
-  const who = named.length === waits.length ? andList(named) : `${named[0]} and ${waits.length - 1} more`;
-  return `${who} still ${waits.length > 1 ? "have" : "has"} to watch`;
 }
 
 /** The same reading in full, for the bell too (push-events.ts; lane 7 part 12), so a game's end and its finale's eve are never said two
@@ -191,7 +185,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const words0 = leadWords({
     lead: lead.module,
     cut,
-    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })),
+    seats: rows.map((r) => ({ name: r.name, place: r.place, value: r.weeks ?? (r.record ? r.record.wins + r.record.ties / 2 : r.total), you: r.userId === userId, out: !!r.out, lives: r.lives ?? null, record: r.record ?? null, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: lead.raceTo,
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result } : null,
     match: g.match ?? null,
@@ -208,15 +202,18 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
   const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, cutOut: lead.cut?.out ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
-  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  // Nobody else in the game (lane 7 part 19): its number and what it's measured against, never a place or a win.
+  const alone = rows.length === 1 && me?.alone !== undefined ? aloneEnd({ lives: me.lives ?? null, out: !!me.out, alone: me.alone }, words) : null;
   const lw0 = lifeWords({
+    alone,
     life,
     game: g.name,
     starts: g.from ?? null,
     playing: fieldOf(g.rows),
     first,
     how,
-    draft: g.draft ? { yours: g.draft.yours, who: g.draft.turn } : null,
+    draft: g.draft ? { yours: g.draft.yours, who: g.draft.turn, sealed: g.draft.sealed ?? null } : null,
     winners: top.map((r) => (r.userId === userId ? "You" : r.name)),
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
@@ -226,16 +223,18 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // "You and You tied for 1st").
   const over0 = life === "end" || life === "archived";
   const teams = lead.module === "teams" ? rows.map((r) => ({ name: r.name, place: r.place, side: r.side ?? null, you: r === me })) : null;
-  const together = !over0 ? null : togetherWords({ how, coop: g.coop ?? null, teams });
+  const together = !over0 ? null : togetherWords({ how, alone: rows.length === 1, coop: g.coop ?? null, teams });
   // Only the line's own first words lower ("the couch won", "your team won"): a name keeps its case (it said "jordan and Sam won").
   const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.replace(/^(The|Your) /, (w) => w.toLowerCase())}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
   const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place && !me.side) } : null;
-  const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
+  const w1 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null, g.counts ?? null);
+  // (With nothing it's measured against and no move due, the row says how far the number goes: "Through Ep 5".)
+  const w0 = !alone || !placed ? w1 : { chip: alone.chip, won: false, fact: (life === "end" || life === "archived" ? alone.fact : w1.fact || alone.fact) || (life === "end" || life === "archived" ? "Final" : `Through Ep ${g.through}`) };
   // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
-  const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
+  const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : g.line ? lineWords(g.line) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
   const gone = !over && (!!me?.out || !!words.gone);
   // The couch's game has no places: it won or lost (the check: Together's green "1st" beside your own wins).
@@ -243,7 +242,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   // Someone still has episodes to watch that can move it: who leads, and whom it waits on; nobody has won.
   const waits = life === "end" && g.waiting?.length ? g.waiting : null;
   const leaders = top.map((r) => (r === me ? "You" : r.name.split(" ")[0])).sort((a, b) => Number(b === "You") - Number(a === "You"));
-  const waitLine = waits ? `${andList(leaders)} ${leaders.length > 1 || leaders[0] === "You" ? "lead" : "leads"} · ${waitingWords(waits)}` : null;
+  const waitLine = waits ? `${andList(leaders)} ${leaders.length > 1 || leaders[0] === "You" ? "lead" : "leads"} · ${waitsOnWords(waits)}` : null;
   const glance: GameGlance = {
     life,
     chip,
@@ -253,12 +252,14 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
     ...(gone ? { out: true } : {}),
     line: waitLine ?? lw.line,
     showId: g.showId,
+    // The episode to come counts more, on its own for a row whose line is the move that's due.
+    ...((x) => (x && !over && !gone ? { counts: `${life === "final" ? "Finale" : `Ep ${g.counts!.episode}`} ${countsWords(x)}` } : {}))((life === "final" ? lead.finaleTimes : null) ?? g.counts?.times ?? null),
     ...(over ? { winners: top.map((r) => ({ userId: r.userId, name: r.name })) } : {}),
     ...(over && (g.coop || teams) ? { together: g.coop ? ("couch" as const) : ("team" as const) } : {}),
     ...(waits ? { waiting: true } : {}),
   };
   const second = rows.filter((r) => r.place === 2);
-  const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, coop: g.coop ?? null, teams };
+  const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, ...(alone ? { alone: alone.line } : {}), coop: g.coop ?? null, teams };
   return { glance, lead: words.line, out: gone, end };
 }
 
@@ -392,6 +393,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     .filter((g) => mine.has(g.leagueId))
     .map((g) => {
       const me = g.rows.find((r) => r.userId === user.id);
+      const glance = glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null);
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -402,7 +404,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         when: g.when ?? null,
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
-        rank: me && g.from != null && g.through >= g.from ? me.rank : null,
+        // Nor before anyone has a point, where points are the measure (part 15: "1ST" on the show's poster for everyone in an over or under).
+        rank: me && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
         through: g.through,
@@ -410,7 +413,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         ownPace: g.ownPace,
         coop: g.coop ?? null,
         archived: !!list.find((x) => x.leagueId === g.leagueId)?.archived,
-        ...glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null),
+        ...glance,
       };
     });
 
@@ -444,13 +447,13 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   };
 }
 
-/** The games over for you that aren't over for everyone: a game at your own pace or Bingo (a card is ticked as you watch), while anyone
- *  with a seat in it hasn't reached its last episode (GameStanding.waiting, their names in the table's order). The bell waits the same way
- *  (push-events.ts stillToPlay). One small query, and a person's own mark read only where their follow is short of the end, side by side.
- *  Someone who doesn't share where they are is counted unnamed (waitingWords), as the chat's reveal line leaves them out. An archived game
- *  waits on nobody. */
+/** The games over for you that aren't over for everyone: those of `open` (still-to-watch.ts: a game at your own pace, a late joiner, Bingo)
+ *  who haven't watched as far as they could still play (GameStanding.waiting, their names in the table's order). The game's page, the
+ *  reveal and the bell wait by the same rule. One small query, and a person's own mark read only where their follow is short of the end,
+ *  side by side. Someone who doesn't share where they are is counted unnamed (waitsOnWords), as the chat's reveal line leaves them out. An
+ *  archived game waits on nobody. */
 export async function stillWatching(standings: GameStanding[], archived: ReadonlySet<string>): Promise<GameStanding[]> {
-  const open = standings.filter((g) => g.ended && !archived.has(g.leagueId) && (g.ownPace || g.lead?.unit === "lines"));
+  const open = standings.filter((g) => g.ended && !archived.has(g.leagueId) && g.open);
   if (!open.length) return standings;
   const { rows } = await pool.query<{ league_id: string; user_id: string; player_id: string; seen: number | null; shares: boolean }>(
     `SELECT m.league_id, m.user_id, m.player_id, f.seen_through AS seen, ${switchOn("where", "m.user_id")} AS shares
@@ -462,8 +465,8 @@ export async function stillWatching(standings: GameStanding[], archived: Readonl
   const waiting = new Map<string, string[]>();
   await Promise.all(
     open.map(async (g) => {
-      const short = rows.filter((r) => r.league_id === g.leagueId && (r.seen ?? 0) < g.through && g.rows.some((x) => x.seat === r.player_id));
-      const behind = (await Promise.all(short.map(async (r) => ((await seenThrough(r.user_id, g.seasonId)) < g.through ? r : null)))).filter((r) => !!r);
+      const short = rows.filter((r) => ((s) => s && (s.at ?? r.seen ?? 0) < s.to)(r.league_id === g.leagueId ? g.open![r.player_id] : undefined) && g.rows.some((x) => x.seat === r.player_id));
+      const behind = (await Promise.all(short.map(async (r) => ((s) => (s.at !== undefined ? r : seenThrough(r.user_id, g.seasonId).then((m) => (m < s.to ? r : null))))(g.open![r.player_id])))).filter((r) => !!r);
       const on = (seat: string | undefined) => behind.filter((r) => r.player_id === seat);
       const names = [...new Map(g.rows.filter((x) => on(x.seat).length).map((x) => [x.seat, on(x.seat).every((r) => r.shares) ? x.name : ""])).values()];
       if (names.length) waiting.set(g.leagueId, names);

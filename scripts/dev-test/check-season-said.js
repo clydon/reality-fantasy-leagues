@@ -64,9 +64,10 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
   const row = page.locator(`[data-glance-row="${league}"]`);
   await row.waitFor({ timeout: 90000 }).catch(() => {});
   if (await row.count()) {
+    // The card says whom each picked to win and the most they can still get (lane 7 part 16); the answers whole are the game's page's.
     await row.locator("[data-board-toggle]").click();
-    await page.locator("[data-said]").first().waitFor({ timeout: 60000 });
-    await look(row, "tonight");
+    await row.locator("[data-board-standing]").first().waitFor({ timeout: 60000 });
+    ok(/to win|points/i.test(await row.innerText()), "Games: the opened card is a row a person", (await row.innerText()).slice(0, 300));
   } else ok(false, "Games has the game's card", (await page.locator("body").innerText()).slice(0, 400));
   await page.goto(`${BASE}/show/${w.live.seasonId}/game/${league}?tab=answers`);
   await page.locator("[data-said]").first().waitFor({ timeout: 60000 });

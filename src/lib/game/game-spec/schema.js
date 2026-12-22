@@ -215,9 +215,7 @@ const { PLAYOFFS } = require('../sequence/bracket.js');
 const VOCAB = {
   // L3 part 2e: squares on a team game's two scores (state-logic.js SquaresLogic on sequence/squares.js).
   'get.by': { draft: 'now', pick: 'now', card: 'now', none: 'now', squares: 'now' },
-  // An auction (A10 part 3b) plays in the engine, but nothing on a screen can place a bid yet (the draft room draws turns and a blind
-  // draft), so no game starts with one until the bidding room is built (2026-12-22): set it back to 'now' with that room.
-  'get.order': { snake: 'now', blind: 'now', draw: 'now', auction: 'later' },
+  'get.order': { snake: 'now', blind: 'now', draw: 'now', auction: 'now' },
   'get.own': { exclusive: 'now', shared: 'now' },
   // C5: a pick that repeats freely (anyone still in, every episode): a pick of several scored by what they do, or a pool.
   'get.repeat': { cycle: 'now', never: 'now', any: 'now' },
@@ -405,6 +403,10 @@ const VOCAB = {
   'extras.changes.ok': { auto: 'now', maker: 'now', vote: 'now' },
   'extras.changes.unanswered': { start: 'now', 'carry-on': 'now' },
 };
+
+/** What plays on a show and waits on a sport, for want of a sport's own screen: an auction, whose room is a show's (new/show/draft.tsx
+ *  AuctionRoom, lane 7 part 15); a sport's whole league of players has no sheet of bids yet (start-gallery/sports.json `held`). */
+const SPORT_WAITS = { 'get.order': { auction: 'later' } };
 
 // A question in `ask` (A4; A6 added who a moment happened to, groups, roles and questions about each person):
 //   { id, ask: 'Who goes home?', answer, points, settle, asked, closes, pick?, from?, line?, options?, each? }
@@ -4898,7 +4900,9 @@ function specWaitsFor(spec) {
   // G3 part 3b: a pool's teams and positions play; a group waits.
   for (const where of isObj(s.pool) && isObj(s.pool.where) ? Object.keys(s.pool.where) : []) val('pool.where', 'pool.where', where, where === 'group' ? 'Picking from a group' : 'Picking from ' + where);
   if (isObj(s.get)) val('get.by', 'get.by', s.get.by, 'Squares');
-  if (isObj(s.get) && s.get.by === 'draft') val('get.order', 'get.order', s.get.order, 'Bidding for your team');
+  // A sport's draft (scored by its stats), by whatever way in: a tile, a typed game, one that's sent.
+  const sports = isObj(s.get) && s.get.by === 'draft' && isObj(s.score) && s.score.by === 'stats' ? own(SPORT_WAITS['get.order'], s.get.order) : null;
+  if (sports && sports !== 'now') need('get.order', sports, 'Bidding on a whole league of players');
   if (isObj(s.get) && isObj(s.get.across)) val('get.across.of', 'get.across.of', s.get.across.of, 'A draft of a guy and a girl each');
   if (isObj(s.get) && isObj(s.get.budget)) val('get.budget.left', 'get.budget.left', s.get.budget.left, "Bidding on waivers with the draft's money left over");
   const count = countKind(s.count);
@@ -5174,7 +5178,7 @@ function stagedWaits(s) {
 }
 
 module.exports = {
-  SPEC_VERSION, VOCAB, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
+  SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,

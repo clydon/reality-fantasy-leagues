@@ -99,9 +99,10 @@
     },
     {
       "id": "sp-auction", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
+      "held": "Bidding on a whole league of players",
       "name": "Auction draft", "plain": "Bid for your team, 200 to spend",
       "about": "Everyone has 200 to bid, in private, on the players they want, and the highest bid gets each one. Then set your lineup and face one of the couch each week.",
-      "effort": "Set your lineup each day", "len": "Season", "coming": "the bidding room",
+      "effort": "Set your lineup each day", "len": "Season",
       "spec": { "standard": "season", "with": { "get": { "order": "auction", "own": "exclusive", "budget": { "total": 200 } } } },
       "by": { "football": { "effort": "Set your lineup each week" }, "soccer": { "effort": "Pick your 11 each round" } }
     },

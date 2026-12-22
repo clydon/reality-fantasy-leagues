@@ -86,7 +86,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function DraftControl({ spec, pool, couch, person, people, controls, apply, test, restore, asked = false, label }: {
+export function DraftControl({ spec, pool, couch, person, people, controls, apply, test, restore, asked = false, label, bids = true }: {
   spec: Spec;
   /** Castaways still in, as the viewer has seen them (never a spoiler), and how many of you. */
   pool: number | null;
@@ -104,11 +104,14 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   /** On Describe, under its question: the question names it (and the group), so the heading is for screen readers. */
   asked?: boolean;
   label?: string;
+  /** Whether bids can be a way here: a sport has no sheet to bid on yet (lane 7 part 15); one made of bids already keeps the way. */
+  bids?: boolean;
 }) {
   const ids = useId();
   const refs = useRef(new Map<Way, HTMLButtonElement | null>());
   const d = draftOf(spec);
   const t = teamOf(spec);
+  const ways = waysNow(d.way, bids);
   const heading = `How everyone gets their ${people}`;
   // The cast's limit, said once over the group and as each way's effect, wherever the page knows the cast and the couch.
   const known = !!(pool && couch);
@@ -158,7 +161,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
 
   const views = useMemo(
     () =>
-      waysNow(d.way).map((w) => {
+      ways.map((w) => {
         if (w !== d.way) return toWay(w, w === "blind" ? true : w === "draw" ? d.shared : false, [["draft", "order", w]]);
         // The way there now: what it allows the team, as information.
         const lim = limitOf(d.shared);
@@ -183,7 +186,6 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   };
   // The arrows move between ways (quiet ones too, so their reason can be heard); Space or Enter chooses.
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const ways = waysNow(d.way);
     const at = ways.indexOf((e.currentTarget.getAttribute("data-draft-way") ?? d.way) as Way);
     const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? ways[(at + 1) % ways.length] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? ways[(at - 1 + ways.length) % ways.length] : e.key === "Home" ? ways[0] : e.key === "End" ? ways[ways.length - 1] : null;
     if (!to) return;

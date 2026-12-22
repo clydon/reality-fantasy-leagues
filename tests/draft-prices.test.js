@@ -62,8 +62,7 @@ test("a draft's prices: their shape, defaults, words and settings; what's refuse
   const s04 = CAP(4, { total: 100 });
   for (const s of [s03, s04, AUCTION()]) {
     assert.deepEqual(at(s), [], JSON.stringify(s));
-    // An auction is well formed and plays in the engine, but waits for a screen to bid on (2026-12-22): nothing starts one until then.
-    assert.deepEqual(G.specWaitsFor(s).map((w) => w.at), s.get.order === "auction" ? ["get.order"] : []);
+    assert.deepEqual(G.specWaitsFor(s), []);
   }
   assert.equal(G.typeOf(AUCTION()), "classic-draft");
   assert.equal(G.typeOf(s03), "active-roster");
@@ -97,7 +96,7 @@ test("a draft's prices: their shape, defaults, words and settings; what's refuse
   assert.deepEqual(at(AUCTION(2), { ...CTX, pool: 8, couch: 4 }), []);
   // Words: the sentence and How it works.
   const d3 = G.describeSpec(s03, { show: "Survivor 51", castaway: "castaway" });
-  assert.match(d3.sentence, /everyone has 100 to bid on a team of 5 and starts 3/);
+  assert.match(d3.sentence, /everyone has \$100 to bid on a team of 5 and starts 3/);
   assert.ok(d3.rules.some((r) => /It's an auction: everyone has 100 to spend/.test(r)) && d3.rules.some((r) => /Equal bids are settled by a draw/.test(r)) && d3.rules.some((r) => /filled from who's left, at random, at 1 each/.test(r)));
   const d4 = G.describeSpec(s04, { show: "Dancing with the Stars", castaway: "couple" });
   assert.match(d4.sentence, /everyone drafts 4 under a salary cap of 100/);

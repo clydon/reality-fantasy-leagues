@@ -67,15 +67,15 @@ export function callsMade(c: EpisodeCalls | undefined): { made: number; of: numb
 }
 
 /** "Thien An went home", "It happened", "The couch says no", or what it's waiting for. */
-function answerLine(q: CallQuestion, v: Verdict | undefined): string {
+export function callLine(q: CallQuestion, v: Verdict | undefined): string {
   if (!v || v.state === "waiting") return q.key === "out" ? "Waiting for who went home" : q.by === "couch" ? "What happened? The couch says" : "Waiting for the full results";
   if (v.state === "off") return `${v.why}: no call counts`;
-  if (q.key === "out") return `${v.right.map((k) => optionLabel(q, k) ?? "Someone").join(" and ")} went home`;
+  if (q.key === "out") return `${v.right.map((k) => first(optionLabel(q, k) ?? "Someone")).join(" and ")} went home`;
   if (q.by === "couch") return v.right[0] === "yes" ? "The couch says it happened" : "The couch says it didn't";
   return v.right[0] === "yes" ? "It happened" : "It didn't happen";
 }
 
-const right = (v: Verdict | undefined, answer: string | undefined) => (v?.state === "known" && answer ? v.right.includes(answer) : null);
+export const callRight = (v: Verdict | undefined, answer: string | undefined) => (v?.state === "known" && answer ? v.right.includes(answer) : null);
 
 // ---------- the sheet ----------
 
@@ -230,7 +230,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
   const after = useAfterCalls();
   const [saying, setSaying] = useState(false);
   const known = d.questions.filter((q) => d.verdicts?.[q.key]?.state === "known");
-  const mineRight = known.filter((q) => right(d.verdicts?.[q.key], d.mine[q.key])).length;
+  const mineRight = known.filter((q) => callRight(d.verdicts?.[q.key], d.mine[q.key])).length;
   const madeAny = Object.keys(d.mine).length > 0;
   const say = async (key: string, said: "yes" | "no") => {
     setSaying(true);
@@ -261,7 +261,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
       {d.questions.map((q) => {
         const v = d.verdicts?.[q.key];
         const mine = d.mine[q.key];
-        const ok = right(v, mine);
+        const ok = callRight(v, mine);
         const told = d.says?.[q.key];
         return (
           <div key={q.key} data-call-result={q.key} data-call-state={v?.state ?? "waiting"} className="mt-4 border-t border-border pt-3 first:border-t-0">
@@ -277,7 +277,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
               </div>
             ) : null}
             <p data-call-answer className="mt-2 text-row font-semibold">
-              {answerLine(q, v)}
+              {callLine(q, v)}
             </p>
             {q.by === "couch" && v?.state !== "known" && (
               <div className="mt-2" data-call-say-row>
@@ -306,7 +306,7 @@ function HowItWent({ target, d }: { target: CallTarget; d: EpisodeCalls }) {
                 {others
                   .filter((p) => p.calls[q.key])
                   .map((p) => {
-                    const theirs = right(v, p.calls[q.key]);
+                    const theirs = callRight(v, p.calls[q.key]);
                     return (
                       <span key={p.userId} className="flex items-center gap-1.5 text-sm" data-call-person={p.name}>
                         <Avatar id={p.userId} name={p.name} size={24} />
@@ -474,7 +474,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
 
 /** A call wearing its fate (lane 5, C6's marks for a call): your answer's face or word, the Win Green tick or the muted cross. */
 export function MarkedCall({ q, answer, v, size = 32 }: { q: CallQuestion; answer: string | undefined; v: Verdict | undefined; size?: number }) {
-  const ok = right(v, answer);
+  const ok = callRight(v, answer);
   const face = q.kind === "cast" && answer ? (q.options.find((o) => o.key === answer) ?? null) : null;
   const label = answer ? callAnswer(q, answer) : "No call";
   return (
@@ -500,6 +500,20 @@ export function MarkedCall({ q, answer, v, size = 32 }: { q: CallQuestion; answe
   );
 }
 
+/** Your calls of an episode wearing their marks, for the Games tab's card (lane 7 part 16); nothing when you made none. */
+export function CallsNight({ target }: { target: CallTarget }) {
+  const d = useEpisodeCalls(target.seasonId, target.couchId, target.episode).data;
+  if (!d) return <span aria-hidden className="block h-8" />;
+  if (!d.questions.some((q) => d.mine[q.key])) return null;
+  return (
+    <span data-calls-night={d.episode} className="flex items-center gap-2.5">
+      {d.questions.map((q) => (
+        <MarkedCall key={q.key} q={q} answer={d.mine[q.key]} v={d.verdicts?.[q.key]} size={28} />
+      ))}
+    </span>
+  );
+}
+
 /** How an episode's calls went, under My calls (lane 5, C18 with C6's row): "Ep 5: 1 of 2 right" (never "0 points"), your calls
  *  wearing their marks; a row that opens Calls at that episode. Nothing before you've seen it or when you made none. */
 export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen: () => void }) {
@@ -507,7 +521,7 @@ export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen:
   const d = c.data;
   if (!d || !d.verdicts || !Object.keys(d.mine).length) return null;
   const known = d.questions.filter((q) => d.verdicts?.[q.key]?.state === "known");
-  const got = known.filter((q) => right(d.verdicts?.[q.key], d.mine[q.key])).length;
+  const got = known.filter((q) => callRight(d.verdicts?.[q.key], d.mine[q.key])).length;
   return (
     <button type="button" data-call-result-line={d.episode} onClick={onOpen} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
       <span className="min-w-0 flex-1">
@@ -545,7 +559,7 @@ export function CallsSaid({ target }: { target: CallTarget }) {
         return (
           <div key={q.key} data-call-said={q.key} className="border-t border-border pt-3 first:border-t-0 first:pt-0">
             <b className="type-row block">{callAsk(q)}</b>
-            <small className="type-small block text-muted-foreground">{answerLine(q, v)}</small>
+            <small className="type-small block text-muted-foreground">{callLine(q, v)}</small>
             <ul className="mt-2 grid grid-cols-4 gap-2">
               {d.people.map((p) => (
                 <li key={p.userId} data-call-person={p.name} className="grid justify-items-center gap-1">
@@ -608,7 +622,7 @@ export function CallResultRow({ target, need = "any" }: { target: CallTarget; ne
   const mine = Object.keys(d?.mine ?? {}).length > 0;
   if (!d || !d.verdicts || (!mine && (need === "mine" || !d.people.length))) return null;
   const known = d.questions.filter((q) => d.verdicts?.[q.key]?.state === "known");
-  const got = known.filter((q) => right(d.verdicts?.[q.key], d.mine[q.key])).length;
+  const got = known.filter((q) => callRight(d.verdicts?.[q.key], d.mine[q.key])).length;
   const settling = known.length < d.questions.length;
   return (
     <button

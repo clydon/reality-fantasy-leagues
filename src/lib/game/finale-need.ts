@@ -22,6 +22,8 @@ export interface NeedSeat {
   pickCalled?: string;
   /** Nobody of theirs is left to score. */
   stuck?: boolean;
+  /** The most they can still add, where the game bounds it (an Outlast: how far theirs can still last, and an open call). */
+  most?: number;
   /** Couch teams: the seat's team, with its points. */
   side?: { id: string; points: number } | null;
 }
@@ -39,14 +41,23 @@ export interface NeedIn {
   calls?: number;
   /** How many a pool's night picks: one or two. */
   picks?: number;
+  /** Said before the night starts (the game's page), not from the couch: "in the finale", never "from here" or "tonight". */
+  ahead?: boolean;
 }
 
 const first = called;
-const n1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+/** Quarters exact, anything finer to one place, as every number on the page (glance.ts num): "2.75 points", never "2.8" beside it. */
+const n1 = (n: number) => (Number.isInteger(n * 4) ? n : Math.round(n * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-const r1 = (n: number) => Math.round(n * 10) / 10;
+const r1 = (n: number) => Math.round(n * 100) / 100;
 
 export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<string, string> } {
+  const need = needOf(x);
+  if (!x.ahead || !need.line) return need;
+  return { ...need, line: need.line.replace(/ from here$/, " in the finale").replace(/\b(win|wins) tonight\b/i, "$1 the finale").replace(/ tonight$/, " in the finale") };
+}
+
+function needOf(x: NeedIn): { line: string | null; rows: Record<string, string> } {
   const none = { line: null, rows: {} };
   if (x.coop) {
     if (x.coop.lives <= 0) return none;
@@ -94,7 +105,7 @@ export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<strin
     const names = and(near.map((s) => first(s.name)));
     const d = r1(me!.value - best);
     if (d > 1) return { line: WON, rows: {} };
-    if (d === 1) return { line: near.length > 2 ? null : `You win unless ${names} ${near.length > 1 ? "win" : "wins"} tonight`, rows: {} };
+    if (d === 1) return { line: near.length > 2 ? null : `You win unless ${near.map((s) => first(s.name)).join(" or ")} wins tonight`, rows: {} };
     if (d === 0) return { line: "Win tonight and you win it all", rows: {} };
     return { line: d === -1 ? `Win tonight and you're level with ${names}` : null, rows: {} };
   }
@@ -116,7 +127,7 @@ export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<strin
   // Nobody apart yet (season calls, before the last night settles them).
   if (!live.length || live.every((s) => at(s) === at(live[0]))) return none;
   // Someone with nobody left, or further back than the night can bring, has nothing to make up.
-  const reach = (s: NeedSeat) => (s.stuck ? (x.calls ?? 0) : x.swing != null ? x.swing : Infinity);
+  const reach = (s: NeedSeat) => (s.most != null ? s.most : s.stuck ? (x.calls ?? 0) : x.swing != null ? x.swing : Infinity);
   const rows = Object.fromEntries(live.filter((s) => at(s) < top).map((s) => [s.id, s.stuck && !teams ? "Nobody left" : top - at(s) > reach(s) ? "Can't win it now" : `${said(r1(top - at(s)))} to make up`]));
   if (!mine) return { line: null, rows };
   const rivals = live.filter((s) => !same(s, me!));
@@ -137,9 +148,14 @@ export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<strin
       : unit === "bank"
         ? `${who} ${plural ? "win" : "wins"} ${n ? `over ${said(n)} more` : "more"} than ${over} from here`
         : `${who} ${plural ? "outscore" : "outscores"} ${over}${n ? ` by more than ${said(n)}` : ""} from here`;
-  if (d > 0) return { line: `${we} unless ${gain(whom(best), many(best), us, d)}`, rows };
+  // More than one can still come (lane 7 part 16's check: "You win if you gain more than $45 on Jordan" was done, and Riley won): the line is
+  // about all of them, never the nearest alone.
+  const more = rivals.some((s) => !same(s, best) && at(me!) - at(s) <= reach(s));
+  if (d > 0) return { line: more ? `${we} if ${gain("nobody", false, us, d)}` : `${we} unless ${gain(whom(best), many(best), us, d)}`, rows };
   // Two or more level above you: outscoring one of them isn't enough.
   const above = rivals.filter((r) => at(r) === at(best) && !same(r, best));
   if (above.length) return { line: null, rows };
-  return { line: `${we} if ${gain(us, us === "you", whom(best), d < 0 ? -d : null)}`, rows };
+  const by = d < 0 ? -d : null;
+  if (more) return { line: `${teams ? "Your team needs" : "You need"} to ${gain("you", true, whom(best), by).slice(4)}`, rows };
+  return { line: `${we} if ${gain(us, us === "you", whom(best), by)}`, rows };
 }

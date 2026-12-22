@@ -17,7 +17,7 @@ export type MovesTab = "lineup" | "pool" | "outlast";
 
 /** Moves that are cards on Tonight, in the order a tie goes ("calls": Weekly Calls' two calls on the next show, step 12 part 2;
  *  "questions": a Prediction Sheet's, step A4 part 2 of docs/PLAN-start-a-game-gpt.md). */
-const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft"];
+const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft", "twist"];
 export const isRequired = (m: Move) => REQUIRED.includes(m.kind);
 
 /** "Set your episode 5 lineup (2 empty slots)" → 2. */
@@ -52,6 +52,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   const key = `${m.kind}-${m.leagueId}`;
   // Playing at your own pace (docs/PLAN-own-pace-games.md): the episode aired and you haven't watched it, so it's still yours, and
   // the card says why.
+  if (m.captain) return { key, title: m.text, line: `${m.late ? "before you start watching" : when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Pick one", tab: "lineup", leagueId: m.leagueId };
   if (m.late && (m.kind === "lineup" || m.kind === "pick")) {
     const why = `${m.episode != null ? epAt(m.episode) : `${episodeWord} ${m.episode}`} aired · you haven't watched it · ${m.kind === "lineup" ? "set your lineup" : "pick"} first${which}`;
     return m.kind === "lineup"
@@ -78,7 +79,11 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "draftTurn":
       return { key, title: "Your turn in the draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
     case "blindDraft":
+      if (m.draft === "auction") return { key, title: "Place your bids", line: `$${m.budget?.total ?? 100} for a team of ${m.budget?.each ?? 1}${which}`, action: "Place my bids", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
+    case "twist":
+      // The top scorer's twist: only its chooser has it, so the line says why it's theirs.
+      return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
@@ -222,14 +227,15 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
 /** The dock's one line: "1 open slot · no pick · 2 calls". */
 export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
-    if (m.kind === "lineup") return plural(slotsOf(m), "open slot");
+    if (m.kind === "lineup") return m.captain ? "no captain" : plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
     if (m.kind === "draftStart") return "the draft to start";
+    if (m.kind === "twist") return "a twist to choose";
     if (m.kind === "draftTurn") return "your draft turn";
-    if (m.kind === "blindDraft") return "draft picks";
+    if (m.kind === "blindDraft") return m.draft === "auction" ? "your bids" : "draft picks";
     return m.text.charAt(0).toLowerCase() + m.text.slice(1);
   });
   const line = [...new Set(words)].join(" · ");

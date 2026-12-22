@@ -6,7 +6,8 @@
 //   node scripts/game-types-grid.js html --out=<dir>
 //                                                writes <dir>/game-types-grid.html and <dir>/img/*.jpg (the catalog's frames, scaled to
 //                                                390 wide with Python's Pillow), the private page the user scans; publish it as an
-//                                                Artifact with its img files. Frames are local renders with real pictures: never commit <dir>.
+//                                                Artifact. Frames are local renders with real pictures: never commit <dir>. --inline puts
+//                                                the pictures in the page itself (how it's published: a version holds 511 files at most).
 // The matrix is .ui-atlas/gameplay-matrix.json (`node scripts/gameplay-matrix.js build` makes it). A lane changes a status letter only
 // with a frame that shows it; rerun `check`, `md` and `html` and republish.
 const fs = require("fs");
@@ -94,7 +95,7 @@ function md() {
   out.push("> `node scripts/game-types-grid.js md`; never edit this page by hand. The plan around it: [PLAN-game-types.md](../PLAN-game-types.md).");
   out.push("");
   out.push("Every module a game is drawn from, at its four sizes: **G** the glance line (a chip, the plate, the bell, the push), **C** the card");
-  out.push("(Tonight's closed card, the Games row, the watch along's row), **E** the expander (Tonight opened, the watch along's door, a card's");
+  out.push("(the Games tab's closed card, the Games row, the watch along's row), **E** the expander (that card opened, the watch along's door, a card's");
   out.push("open), **F** the full tab on the game page. Each says what a grandma reads first and what a data lover finds one tap down.");
   out.push("");
   for (const g of C.GROUPS) {
@@ -150,12 +151,16 @@ function html() {
   // A frame is read from this folder's .ui-atlas/stories, else another lane's (--frames-from=<folder,...>; the sports lane's folder by
   // default, whose frames never travel with a merge); one found nowhere is left out of the page and named.
   const roots = [ROOT, ...arg("frames-from", path.join(ROOT, "..", "rfl-sports-l6")).split(",")].map((r) => path.join(path.resolve(r), ".ui-atlas/stories"));
-  const all = C.FRAMES.map((f, i) => ({ ...f, src: roots.map((r) => path.join(r, f.file)).find((p) => fs.existsSync(p)), img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
+  const all = C.FRAMES.map((f) => ({ ...f, src: roots.map((r) => path.join(r, f.file)).find((p) => fs.existsSync(p)), img: "" }));
   const frames = all.filter((f) => f.src);
+  // One picture a frame however many cells it closes, named by what's in it, so a line added or taken out renames nothing and a publish sends
+  // only what's new (a version holds 511 files: the counted names had it at 595 for 530 pictures, lane 7 part 16).
+  const md5 = (p) => require("crypto").createHash("md5").update(fs.readFileSync(p)).digest("hex").slice(0, 8);
+  for (const f of frames) f.img = `img/${path.basename(f.file, ".png").replace(/[^\w-]+/g, "-")}-${md5(f.src)}.jpg`;
   for (const f of all) if (!f.src) console.error(`left out (no frame): ${f.file}`);
   // The list goes on stdin: 190 frames' paths passed Windows' command-line limit and the copy failed with no error (lane 7 part 2).
   const py = `import sys\nfrom PIL import Image\nfor a in sys.stdin.read().splitlines():\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
-  const r = spawnSync("python", ["-c", py], { encoding: "utf8", input: frames.map((f) => `${f.src}::${path.join(dir, f.img)}`).join("\n") });
+  const r = spawnSync("python", ["-c", py], { encoding: "utf8", input: [...new Map(frames.map((f) => [f.img, f])).values()].map((f) => `${f.src}::${path.join(dir, f.img)}`).join("\n") });
   if (r.error || r.status) throw new Error(r.error?.message ?? r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
@@ -165,10 +170,32 @@ function html() {
     frames: frames.map(({ img, view, state, module, game, say }) => ({ img, view, state, module, game, say })),
     counts: counts(),
   };
+  // --inline: the pictures in the page itself (WebP, 360 wide), so a republish is one file whatever changed, never hundreds of names.
+  if (args.includes("--inline")) {
+    const pics = {};
+    const names = [...new Set(data.frames.map((f) => f.img))];
+    const small = `import sys, io, base64, json
+from PIL import Image
+out = {}
+for a in sys.stdin.read().splitlines():
+    im = Image.open(a).convert('RGB')
+    im = im.resize((360, round(im.height * 360 / im.width)))
+    b = io.BytesIO()
+    im.save(b, 'WEBP', quality=50, method=6)
+    out[a] = base64.b64encode(b.getvalue()).decode()
+print(json.dumps(out))
+`;
+    const s = spawnSync("python", ["-c", small], { encoding: "utf8", maxBuffer: 1e9, input: names.map((n) => path.join(dir, n)).join("\n") });
+    if (s.error || s.status) throw new Error(s.error?.message ?? s.stderr);
+    const got = JSON.parse(s.stdout);
+    names.forEach((n, i) => (pics[i] = `data:image/webp;base64,${got[path.join(dir, n)]}`));
+    data.pics = pics;
+    data.frames = data.frames.map((f) => ({ ...f, img: names.indexOf(f.img) }));
+  }
   const tpl = fs.readFileSync(path.join(ROOT, "tools/game-types/grid.html"), "utf8");
   const page = tpl.replace("/*DATA*/null", JSON.stringify(data).replace(/</g, "\\u003c"));
   fs.writeFileSync(path.join(dir, "game-types-grid.html"), page);
-  console.log(JSON.stringify({ page: path.join(dir, "game-types-grid.html"), files: frames.map((f) => f.img) }, null, 1));
+  console.log(JSON.stringify({ page: path.join(dir, "game-types-grid.html"), files: [...new Set(frames.map((f) => f.img))] }, null, 1));
 }
 
 // Lane 7: the open cells (P, D, M) of the fourteen kept tiles (tools/game-types/tiles.cjs), thin views first, then the most played

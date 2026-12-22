@@ -5,7 +5,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { pickAskOf } = require("./move-words.js");
+const { pickAskOf, twistWhy } = require("./move-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { calledOf } = require("./cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -22,6 +22,9 @@ const { askedToReplace, seatDone } = require("./seat-done.js");
 // `opts.commissioner`: this player runs the league, so an aired episode with no results is theirs to
 // fill in -- listed first, since everyone's week waits on it.
 //
+// `opts.twists`: a game's twist_choices rows ({ episode, playerId, filed }), which only the server holds (twists.ts), so the top
+// scorer's twist is asked for only where it read them.
+//
 // Each item says whose job it is (`who`: "you" for your own moves, "commish" for the commissioner's,
 // which Overview's control room shows apart from Up next) and when it's due (`deadline`, for byDue).
 function actionItems(state, playerId, seenThrough, opts = {}) {
@@ -30,7 +33,7 @@ function actionItems(state, playerId, seenThrough, opts = {}) {
   // An archived game (docs/PLAN-new-design.md step 10 part 2b) stands still: nothing's due in it.
   if (state.settings && state.settings.archivedAt) return [];
   const due = opts.commissioner ? resultsDueEpisode(state, opts.now) : null;
-  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough)].map((it) => ({
+  return [...(due ? [resultsItem(state, due)] : []), ...playerItems(state, playerId, seenThrough), ...twistItems(state, playerId, seenThrough, opts)].map((it) => ({
     ...it,
     who: it.kind === "results" ? "commish" : "you",
     deadline: it.deadline ?? null,
@@ -56,6 +59,12 @@ function draftKindOf(state) {
 // or null (best ball, Outlast after its draft, Out of a hat: nothing of yours to set, so its plate says where you stand).
 function asksOf(state) {
   const p = StateLogic.piecesOf(state);
+  // Questions asked once, before the season (Season predictions, Over or under), leave nothing to set each episode: it said "All set for Ep 6"
+  // of a game with nothing in Ep 6 (lane 7 part 15). One that opens at the finale is asked then.
+  if (p.hasQuestions && !p.hasRoster && !p.hasWeeklyPicks && !p.hasCalls) {
+    const qs = StateLogic.AnswerLogic.questions(state);
+    if (qs.length && qs.every((q) => q.asked === "once")) return qs.some((q) => q.opens && q.opens.last) ? "finale" : null;
+  }
   // Best ball's lineup is its best scores, counted for you (lane 7 part 6: it said "each", so the Games row offered "Set your lineup").
   if ((p.hasActiveRoster && !p.hasBestBall) || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
   return p.supportsFinalePredictions ? "finale" : null;
@@ -200,6 +209,23 @@ function resultsItem(state, ep) {
   return { kind: "results", text: `Fill in episode ${ep.number}'s results`, href: resultsHref(state, ep), episode: ep.number };
 }
 
+// The top scorer's twist (lane 7 part 19): nobody but its chooser can make it, and nothing said it was waiting. Due while the episode's
+// choice is open and theirs isn't in, by when it closes (hours before the episode airs). Whose it is says who scored most in the
+// episode before, so not until they've watched that one.
+function twistItems(state, playerId, seenThrough, opts) {
+  const T = StateLogic.TwistLogic;
+  const cfg = Array.isArray(opts.twists) ? T.of(state) : null;
+  if (!cfg || StateLogic.gameOver(state) || StateLogic.GhostLogic.needsStart(state, playerId) || StateLogic.GhostLogic.isCatchingUp(state, playerId)) return [];
+  const row = (n) => opts.twists.find((r) => r.episode === n);
+  const n = T.open(state, (x) => !!(row(x) && row(x).filed), opts.now);
+  if (n === null || (Number.isInteger(seenThrough) && seenThrough < n - 1)) return [];
+  const mine = row(n);
+  const who = T.chooserAt(state, n);
+  if ((mine && mine.playerId === playerId) || who.playerId !== playerId) return [];
+  const closes = T.closesAt(state, n);
+  return [{ kind: "twist", text: `Choose episode ${n}'s twist`, href: "", episode: n, detail: twistWhy(cfg, n - 1, null, who.tied), deadline: closes === null ? null : new Date(closes).toISOString() }];
+}
+
 // A player's own to-dos.
 function playerItems(state, playerId, seenThrough) {
   // A late joiner (StateLogic.GhostLogic): first, choose where to start. While catching up, these
@@ -279,6 +305,17 @@ function liveItems(state, playerId, seenThrough) {
       if (!B.isRevealed(state) && B.eligiblePlayers(state).some((p) => p.id === playerId) && !B.hasLocked(state, playerId)) {
         items.push({ kind: "blindDraft", text: "Lock in your draft picks", href: "/draft" });
       }
+    } else if (StateLogic.AuctionLogic.on(state)) {
+      // An auction's sealed bids (lane 7 part 15: nothing said they were due, and no screen took them), a blind draft's kind of move in
+      // the turn-based room's place (`draft`), with the money there is for how many (`budget`).
+      const A = StateLogic.AuctionLogic;
+      if (A.ready(state) && A.eligiblePlayers(state).some((p) => p.id === playerId) && !A.hasLocked(state, playerId)) {
+        // It closes as the game's first episode starts, with whatever is in; `remind`, what not bidding costs (db/reminders.js).
+        const first = StateLogic.startEpisode(state);
+        const ep = first === null ? null : (state.episodes || []).find((e) => e.number === first);
+        const fill = StateLogic.PriceLogic.config(state).fallback !== "short";
+        items.push({ kind: "blindDraft", draft: "auction", text: "Place your bids", remind: `Place your bids, or ${fill ? "be given whoever's left" : "start with no team"}`, href: "/draft", ...(ep ? { episode: first, deadline: ep.airsAt || null } : {}), budget: { total: StateLogic.PriceLogic.config(state).total, each: StateLogic.rosterSize(state) } });
+      }
     } else {
       const turn = StateLogic.currentDraftTurn(state);
       if (turn && !turn.isComplete && turn.playerId === playerId) {
@@ -304,6 +341,10 @@ function liveItems(state, playerId, seenThrough) {
           // Lineups lock when the episode starts airing.
           deadline: ep.airsAt || null,
         });
+      } else if (fielded.length && StateLogic.ActiveRosterLogic.captainNeeded(state, ep.id, playerId)) {
+        // Everyone's in but nobody counts double (lane 7 part 17): none picked yet, or the one they had went home or was benched. It read
+        // "All set" while their points were the ones being lost. The lineup sheet has the captain's row, so it opens as a lineup does.
+        items.push({ kind: "lineup", captain: true, text: "Pick a captain", href: "/lineup", episode: ep.number, deadline: ep.airsAt || null });
       }
     }
   }

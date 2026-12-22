@@ -33,6 +33,7 @@ import { once } from "./request-once";
 import { backgroundNow, promote, yieldToLooks, type Background } from "./looks";
 import { gameName } from "./league-season";
 import { kindOf } from "@/lib/game/spans";
+import { twistRows } from "./twists";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
@@ -91,11 +92,19 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 21: redesign-sports' (a sport's lineup due, part 57). 22: a seat that can't score any more is asked for nothing (seat-done.js), and
 // a pool's and couch teams' how at the end (lane 7 part 12). 23, on two branches at once: a game that ended before its season asks for
 // nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts (redesign, lane 7 part 13).
-// 24: another merge's. 25: the merge of the two 23s raised it, so a card made by either is made again.
+// 24, on two branches too: another merge's; an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line`
+// (redesign, lane 7 part 15). 25, on two branches: the merge of the two 23s raised it, so a card made by either is made again; a game's own
+// part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
 // 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
-// 27 to 29: other branches' (2026-12-22). 30: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and
-// what they go by in the words a card is told in.
-export const CARDS_FORMAT = 30;
+// 27 to 29, on two branches at once. The redesign's: 27, the merge of release-2 (26) and grid-8 (25) into the redesign (24) raised it; 28, a
+// couch team's place is among the teams, a market's night in its money (lane 7 part 16); 29, who's just above by their place ("3 points
+// behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode that counts more (`counts`), and the watch
+// along's moments at what they paid (lane 7 part 17). redesign-sports' own 27 to 29 are its lane 6's.
+// 30, on two branches too: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
+// words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
+// 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
+// 32: release 4 (30), the redesign (31) and the sports redesign (29) as one (release 5), so a card made by any of the three is made again.
+export const CARDS_FORMAT = 32;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -1080,10 +1089,11 @@ export async function homeList(
     const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
-      moves = actionItems(s1, player, seen, { commissioner: false });
+      const tw = await twistRows(pool, s1, leagueId);
+      moves = actionItems(s1, player, seen, { commissioner: false, ...tw });
       if (runs) {
         try {
-          const run = actionItems(s1, player, seen, { commissioner: true });
+          const run = actionItems(s1, player, seen, { commissioner: true, ...tw });
           if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
         } catch (e) {
           failed(e);

@@ -1,7 +1,7 @@
 // Types for action-items.js (plain CommonJS so db/reminders.js can require it under bare node).
 import type { Episode, LeagueState } from "./types";
 
-export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "results" | "pickup" | "squares";
+export type ActionKind = "notifications" | "invite" | "lateJoin" | "draftStart" | "draftTurn" | "blindDraft" | "lineup" | "pick" | "results" | "pickup" | "squares" | "twist";
 
 /** A game's draft as the draft room runs it; null for a game with nothing to draft. */
 export type DraftKindOf = "snake" | "blind" | "draw" | "auction";
@@ -21,13 +21,19 @@ export interface ActionItem {
   deadline?: string | null;
   /** Whose job: "you" (your own move, Up next) or "commish" (the league's results, the control room). From actionItems only. */
   who?: "you" | "commish";
-  /** "pickup": a few words after the league's name ("claim up to 3"). */
+  /** "pickup": a few words after the league's name ("claim up to 3"). "twist": why it's theirs ("You scored most in Ep 8"). */
   detail?: string;
   /** "invite" only (from /api/me/actions, not actionItems): which invite, and who sent it. */
   inviteId?: string;
   invitedBy?: string | null;
-  /** "draftStart" only (runnerItems): the draft's kind, for which room it opens. */
+  /** "draftStart" (runnerItems) and an auction's "blindDraft": the draft's kind, for which room it opens. */
   draft?: DraftKindOf | null;
+  /** An auction's "blindDraft": what there is to bid with, and for how many. */
+  budget?: { total: number; each: number };
+  /** "lineup" only: everyone's in, and nobody of theirs is the captain (the one they had went home, or none picked yet). */
+  captain?: boolean;
+  /** What a reminder says in place of `text` (what not making it costs). */
+  remind?: string;
   /** "draftStart" only: its time is set at or after the game's first episode airs (that's `episode`): move it, or start it now. */
   draftLate?: boolean;
 }
@@ -59,7 +65,7 @@ export function actionItems(
   state: LeagueState,
   playerId: string,
   seenThrough?: number | null,
-  opts?: { commissioner?: boolean; now?: number }
+  opts?: { commissioner?: boolean; now?: number; twists?: { episode: number; playerId: string | null; filed: boolean }[] }
 ): ActionItem[];
 
 /** The ended, in-play episode with no results that a commissioner should fill in next, if any. */

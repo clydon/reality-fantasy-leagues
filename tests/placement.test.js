@@ -93,8 +93,8 @@ const CLOSED = [
 ];
 
 test("the placement corpus: every verdict as the seven shapes gave it, but the combinations part 4 opens", (t) => {
-  // Where an auction sits in the scoring is the engine's, whether or not one can be started now (schema.js VOCAB get.order).
-  const order = G.VOCAB["get.order"];
+  // Where an auction sits in the scoring is the engine's, whether or not a sport can start one now (schema.js SPORT_WAITS).
+  const order = G.SPORT_WAITS["get.order"];
   const offered = order.auction;
   order.auction = "now";
   t.after(() => (order.auction = offered));

@@ -957,11 +957,12 @@ function Trivia({ q, value, onValue }: Props) {
     <div data-answer-trivia>
       {q.trivia.map((t, i) => (
         <div key={t.id} className="border-b border-border py-2.5 last:border-b-0">
-          <p className="text-detail text-muted-foreground">{`${i + 1} of ${q.trivia!.length} · about Episode ${t.episode}${t.played ? " · played" : ""}`}</p>
+          <p className="text-detail text-muted-foreground">{`${i + 1} of ${q.trivia!.length}${t.played ? " · played" : ""}`}</p>
           <p className="mb-2 mt-0.5 text-row font-semibold leading-snug">{t.question}</p>
           <div className="flex flex-wrap gap-2">
             {t.options.map((o) => (
-              <Chip key={o} on={v[t.id] === o} disabled={t.played} onClick={() => set(t.id, o)} className="h-11 px-4 text-row">
+              <Chip key={o} on={v[t.id] === o} disabled={t.played} onClick={() => set(t.id, o)} className={`h-11 text-row ${t.photos ? "gap-2 pl-1.5 pr-3.5" : "px-4"}`}>
+                {t.photos && <Face src={t.photos[o]} name={o} className="size-8 flex-none rounded-[2px]" />}
                 {o}
               </Chip>
             ))}

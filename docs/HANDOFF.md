@@ -755,6 +755,84 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Release 2 and lane 8's game page merged into redesign, 2026-12-22** (release-2 at 774e8e4d as 5c8ab874, grid-8 at 880b24c9 as 3f1d98aa, release-2's final
+  head 647f28c1 as b9a2a7b6). CARDS_FORMAT 27. The grid: 59 cells open, every one on Tonight's card. What the merge decided:
+  - **The auction** is offered for shows (1fde9eeb undone) and held for sports by every way in: sports.json `held`, draft-words.ts waysNow, and schema.js
+    SPORT_WAITS for a typed or sent one. tests/auction-offered.test.js is auction-off's place; the bench plays a show's and lists a sport's as waiting.
+  - **How a game was won** is one line by both sides' rules (season-story.ts howTheyWon, league-moments.tsx HowTheyWon), and a head to head's "won with 6 wins" is on
+    the watch along, the Games tab's card and Tonight's finals too. A race won with a bounty's points says its night (page-parts.ts reachedAt).
+  - **A goal that tells a still-in castaway's secret role** is "Told once they've left" on the page, the reveal and the watch along (slide-rows.ts goalsOf).
+  Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
+  `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
+  check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 69, 2026-12-22: lane 7, part 19, three that are how a game works, and one person in a game** (BACKLOG 622; decisions.md "Lane 7, part 19"; shape l7-p19-alone-shape.md; the check 27/40, PFD 66,
+  cold read, one batch after them; story https://claude.ai/artifact/B4AS26wXEr64R8HzbJECZ1). New: src/lib/game/alone.ts (one person: the number, the yardstick, the nights), src/lib/game/level-split.ts (what split two level), both read off a table's row
+  (game-view.ts tableOf `alone`, `split`); action-items.js `opts.twists`; DraftLogic.openByTime and src/lib/server/draft-pushes.js (the app's and the hourly job's one set of words); db/reminders.js openDrafts and
+  remindTwist. CARDS_FORMAT 31. **At its release** the hourly job starts opening drafts and reminding about twists by itself; no migration. Tools: `game-types-world.js up … --people=1` (more-people.js alone) and
+  `--twist`; check-due-now.js (the twist on every view, a timed draft telling four people once); browser.js reads `THEME=studio` and `TEXT=2` (light needs the account's theme too: .ui-atlas/scratch/theme.js).
+  Long checks on a4cdfbb7b: golden.js against 40f8c1ac5, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't start a game in this lane's database, as before);
+  blind.js run --bots on Survivor 49, 166 games, 165 played through (BACKLOG 571's trivia, as before); the season-forward rehearsal not run (it needs a production backup: the main session's). **Next:** part 20, twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms; then the sports auction.
+
+  **Session 68, 2026-12-22: lane 7, part 18, one truth for a game's end, and twelve people in a game** (BACKLOG 622; decisions.md "Lane 7, part 18"; shape l7-p18-twelve-shape.md; the check
+  28/40, PFD 72, cold read). Who can still move a finished game is one rule (src/lib/game/still-to-watch.ts) read by the page, its card, the reveal, Home, the Games row and the bell; people are
+  named, counted and listed by one rule (src/lib/game/people-named.ts). `game-types-world.js up … --people=12` seats twelve in every witness game (more-people.js). CARDS_FORMAT 30. **Next:** the main
+  session's order in BACKLOG 622's part 18 (three moves and ties, then alone, then light mode with 320 px and 200% text, then twelve on Tonight, the chat and the drafts, then the sports auction,
+  whose intent and PFD are written: l7-p18-sheet-*.md). The other lanes share Postgres's 100 connections: `.ui-atlas/scratch/srv.sh` has a world reset that tries again.
+
+  **Session 67, 2026-12-22: lane 7, part 17, who's just above by their place, a captain, double points, bingo and a game's trivia** (BACKLOG 622; decisions.md "Lane 7, part 17";
+  Intent l7-p17-marks-intent.md (intent:wireframe), PFD l7-p17-marks-pfd.md (solve), Impeccable shape l7-p17-marks-shape.md; the check l7-p17-critique.md 28/40, l7-p17-pfd-eval.md 71,
+  l7-p17-cold-read.md, and one batch; story https://claude.ai/artifact/NqRLjNWezzeDNRqsjMgtC9; the grid version 26). 94 open cells to 50, all sport. New: src/lib/game/next-up.ts (who's just above, one rule for every
+  line: tests/next-up.test.js); "Pick a captain" as a due move (action-items.js `captain`, LineupMove.captainless and captainWas, league-page.tsx CaptainAsk, strip, moves.ts); the next episode
+  that counts more (GameStanding.counts, modules.ts countsWords and cardWords' `next`); bingo.tsx CardReveal; a graded trivia round as its questions (answers.ts roundQuestions, SheetMove.trivia
+  and round). Fixed at the source: live-games.ts graded games of questions without the server's facts (serverFacts); the bench on a doubled night (team-episode-breakdown.ts); a pool on lives named
+  the leader, not the nearest. CARDS_FORMAT 29.
+  Tools: scripts/dev-test/check-captain.js (new: a captain picked on the page, Undo, and Home; all pass), game-types-world.js `--trivia` (W24 Quiz Night, its key written from the season's results) and `--captainless`; .ui-atlas/scratch/final17.sh shoots every frame of this part (one world after
+  another, about 50 min; never two at once: stopping a background shoot leaves its shell running, and `only`'s mark (settings.ztOnly) in the database till `game-types-world.js only --w=all`).
+  Passing: tsc; eslint as HEAD; the unit files 3,730 of 3,732 (2 skipped). No long checks (no scoring, rulebook or ranking read changed), no migration.
+  **Next: the sports auction** (part 18: BACKLOG 622, its first line: the engine's fill, then the sheet).
+  **Session 66, 2026-12-22: lane 7, part 16, a game's card on the Games tab for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 16"; Intent
+  l7-p16-card-intent.md (intent:wireframe), PFD l7-p16-card-pfd.md (solve), Impeccable shape l7-p16-card-shape.md; the check l7-p16-critique.md 27/40, l7-p16-pfd-eval.md 67,
+  l7-p16-cold-read.md, and one batch; story https://claude.ai/artifact/SkoeXEWNQn7Zqos12josWD; the grid version 25). **The fourteen tiles' list of open cells is empty** (59 to 0);
+  94 cells outside it are open (a captain, double points, bingo, trivia, sport: BACKLOG 622). New: src/new/show/card-rows.ts (the opened list, pure: tests/card-rows.test.js and
+  glance.test.js's fourteen games), src/new/show/card-open.tsx (NightOpen, BeforeOpen, DraftOpen, EndOpen), board.tsx keeps the closed card; own-part.tsx hasOwnBefore and
+  CoopNights; questions.tsx stillIn and shownAsks; calls.tsx CallsNight. Changed for every view: modules.ts (a couch team's place among the teams; weeks won level on episodes),
+  glance.ts (a market's and an Outlast's night, the best shared), finale-need.ts (what you need when more than one can still come), page-parts.ts headLine (a secret role, a card of
+  bingo). CARDS_FORMAT 28.
+  Tools: game-types-shots.js `--views=cards` (every game's card, closed and opened, a frame each and their words: about 20 s a person), W23 in its names;
+  `game-types-grid.js html --inline` (how the grid is published now: one file). .ui-atlas/scratch/shoot16.sh runs it in every state; `--state=final --rules --eve` no longer finds a
+  bench for W1 (game-types-world.js eveBench), so rules12 runs without `--eve`. Frames .ui-atlas/stories/game-types/l7p16-before|f|g-*/. Passing: tsc; eslint as HEAD; the unit files
+  3,717 of 3,719 (2 skipped). No long checks (no scoring, rulebook or ranking read changed), no migration.
+  **Next: the sports auction's sheet** (part 15's hand-off and BACKLOG 622, "A sport's auction").
+  **Session 65, 2026-12-22: lane 7, part 15, the auction, and Home's and the Games row's last cells** (BACKLOG 622; decisions.md "Lane 7, part 15"; Intent
+  l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md 23/36,
+  l7-p15-pfd-eval.md 41 before / 73 after, l7-p15-cold-read.md, and one batch; story https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24; the list
+  168 open to 147, 8 by a frame and 13 marked as not applying on the main session's ruling). **This lane's three views (the bell, Home, the Games row) are done.**
+  New: src/lib/game/auction-sheet.ts (a sheet's sums, pure), src/new/show/auction-opening.tsx (the bids opening), draft.tsx AuctionRoom, BidRows and AuctionDone,
+  league-moments.tsx AuctionDraftTab, draft-view.ts auctionLots, state.auction.bids (what everyone bid, kept once it's settled), push-events.ts notifyDraftOpen (bell key
+  `dopen:<league>`, dropped by `ddone:`), hub-standing.ts lineOf and draftTurnOf's `sealed`, modules.ts lineWords, action-items.js's auction move (`draft: "auction"`, `budget`,
+  `remind`; REMINDABLE takes it). CARDS_FORMAT 24 (grid-8 has 25). The option stays on for shows here; release 2 took it off until this ships.
+  Tools: draft-fixture.js `--auction`, game-types-world.js `--auction` (the draft state) and `--lines` (W23 Over or Under), check-auction.js (a whole auction through the app; one
+  run a world). Frames .ui-atlas/stories/game-types/l7p15-before|after|check|batch-*/, l7p15-batch-auction2/. Passing: tsc; eslint as HEAD (the world script's `require` lines
+  but); the unit files 3,565 of 3,567 (2 skipped); scoring-shapes --diff unchanged. No long checks (nothing scores differently), no migration.
+  **Session 64, 2026-12-21: lane 7, part 14, the bell's night for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 14"; Intent
+  l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve), Impeccable shape l7-p14-bell-shape.md; the check
+  l7-p14-critique.md 20/32, l7-p14-pfd-eval.md 53 before / 69 after, l7-p14-cold-read.md, and one batch; story
+  https://claude.ai/artifact/Cbg9aPGA3PacxEsbqLm8DC; the grid version 23; the list 188 open to 168, 20 by a frame).
+  New: src/lib/game/bell-night.ts (bellNight, eveWords, benchHadIt: pure), season-episodes.ts nightPart (one game's reveal part for the bell) and
+  outsideSheet, push-events.ts notifyDraftDone, draftOver and draftedLine, slide-rows.ts extrasHeld. Bell keys: `ddone:<league>` (a draft's end),
+  `wran:<league>:<week>:<run>` (waivers ran: notify-prefs.ts drops that week's `wremind:`). game-types-world.js: `--eve` (Lineup League with a
+  bench to the end, a mulligan spent in Ep 12; with `--rules`, Ep 7's bounty pays alex), `waivers` (the reminder, then each week run by the app),
+  `draft --picks=3|all`. game-types-shots.js: the bell's whole list as bell-whole.png. `--rules` needs .ui-atlas/tonight-round/real-votes.json
+  (copied from rfl-release, local only). Frames .ui-atlas/stories/game-types/l7p14-before|after-*|batch-*/. Passing: tsc; eslint on the touched
+  files (clean but the world and shots scripts' own `require` lines); the unit files 3,556 of 3,558 (2 skipped); tests/bell-night.test.js new (8
+  cases). No long checks (no scoring, rulebook or ranking read changed), no migration, CARDS_FORMAT unchanged.
+  **Lane 8, session 4, 2026-12-22: part 4, the game page** (branch grid-8; decisions.md "Lane 8, part 4"; Intent l8-p4-page-intent.md, PFD
+  l8-p4-page-pfd.md, Impeccable shape l8-p4-page-shape.md; the check l8-p4-critique.md, l8-p4-pfd-eval.md, l8-p4-cold-read.md, then one
+  batch). Story https://claude.ai/artifact/M22vAnp1YgwNrnVxAj8din. The grid 149 open to 100, and lane 8's four columns are closed but for the
+  auction's draft (lane 7's). New: src/lib/game/page-season.ts, page-parts.ts, src/new/show/own-part.tsx, scrub.tsx. Frames the quick way:
+  game-types-shots.js `--views=pages --ws=W14,W19 --tabs=standings`, and a page with something tapped, `--views=taps --tap=
+  "W1@standings@[data-scrub] button:first-child*3"`. Frames .ui-atlas/stories/game-types/l8p4-before|batch/. **Next:** the merge into
+  redesign (its notes are in BACKLOG 622).
   **Lane 8, session 3, 2026-12-21: part 3, the watch along's row and door** (branch grid-8; decisions.md "Lane 8, part 3"; Intent
   l8-p3-wa-intent.md, PFD l8-p3-wa-pfd.md, Impeccable shape l8-p3-wa-shape.md; the check l8-p3-critique.md, l8-p3-pfd-eval.md,
   l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the

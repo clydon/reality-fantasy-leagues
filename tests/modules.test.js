@@ -235,7 +235,7 @@ test("a game's end leads its push with the news, the game named once (l1-views-s
   assert.deepEqual(say("Guillotine", { winners: ["Alex"], you: at(3), how: "won · last one standing" }), ["Alex won Guillotine", "Last one standing · you were 3rd"]);
   assert.deepEqual(say("Rivals", { winners: ["Alex"], you: at(4) }), ["Alex won Rivals", "You were 4th"]);
   assert.deepEqual(say("Couch Cup", { winners: ["You"], you: won }), ["You won Couch Cup", "It's over"]);
-  assert.deepEqual(say("Pool Party", { winners: ["Riley", "You"], you: { ...won, tied: true } }), ["You and Riley tied", "For 1st in Pool Party"]);
+  assert.deepEqual(say("Pool Party", { winners: ["Riley", "You"], you: { ...won, tied: true } }), ["You and Riley tied in Pool Party", "For 1st"]);
   assert.deepEqual(say("Couch Cup", { winners: ["Riley", "Sam"], you: at(3, true) }), ["Riley and Sam tied in Couch Cup", "For 1st · you were tied 3rd"]);
   // Won together: the team, the couch.
   const teams = [["Jordan", 1, "b"], ["Sam", 1, "b"], ["Alex", 2, "a"], ["Riley", 2, "a"]].map(([name, place, side]) => ({ name, place, side, you: name === "Riley" }));
@@ -261,7 +261,7 @@ test("couch teams speak of your team, never a teammate as the one to beat; the f
   assert.equal(w.chip, "1st");
   assert.equal(w.fact, "You and Jordan · 1 point ahead");
   const them = M.leadWords({ lead: "teams", seats: seats.map((s) => ({ ...s, you: s.name === "Sam" })) });
-  assert.equal(them.line, "3rd with Riley · 1 point behind Jordan and Alex");
+  assert.equal(them.line, "2nd with Riley · 1 point behind Jordan and Alex");
   // A read without the teams: the people's own race, as before.
   assert.equal(M.leadWords({ lead: "teams", seats: seats.map(({ side, ...s }) => s) }).line, "Tied 1st · 1 point behind Jordan");
   assert.deepEqual(M.finaleNotice("Lineup League", "2nd · 2 points behind Jordan"), { title: "Finale next in Lineup League", body: "2nd · 2 points behind Jordan" });
@@ -311,6 +311,11 @@ test("a finished game's how, from its glance: a race by its finish, a cut by who
   assert.equal(M.glanceHow(gl(two), { page: page({ cut: { every: 2 } }), matchups: null }), "won by 5 points");
   assert.equal(M.glanceHow(gl(two), { page: page({}, "coop"), matchups: null, coop: { lives: 2, result: "won" } }), "won with 2 lives left");
   assert.equal(M.glanceHow(gl(two, "worth"), { page: page({}, "worth"), matchups: null }), "won by $5");
+  // Head to head by its record, as Home says it from the standing (lane 7 part 15): what won it, and nothing where two won as many.
+  const wins = (a, b) => [seat("r", 1, a, { record: { wins: a } }), seat("a", 2, b, { record: { wins: b } })];
+  const h2h = { page: page({}, "matchups"), matchups: { playoffs: null } };
+  assert.equal(M.glanceHow(gl(wins(6, 5), "record"), h2h), "won with 6 wins");
+  assert.equal(M.glanceHow(gl(wins(6, 6), "record"), h2h), null);
 });
 
 test("one fact a row, a tie with whom, a leader by what they have (lane 7 part 13)", () => {
@@ -321,7 +326,7 @@ test("one fact a row, a tie with whom, a leader by what they have (lane 7 part 1
   assert.deepEqual([level.chip, level.fact], ["Tied 1st", "With Riley · 4 episodes won"]);
   // Level on episodes won, split on points by the engine: no shared place ("Tied 4th" in a game of four), and a leader's gap is said too.
   const split = (you) => M.leadWords({ lead: "weeks-won", seats: seats([["Alex", 1, 4], ["Riley", 2, 3], ["Sam", 3, 2, you === "Sam"], ["Jordan", 4, 2, you === "Jordan"]]) });
-  assert.deepEqual([split("Jordan").chip, split("Jordan").fact], ["4th", "2 episodes won · Riley has 3"]);
+  assert.deepEqual([split("Jordan").chip, split("Jordan").fact], ["4th", "2 episodes won · Riley in 2nd has 3"]);
   assert.equal(split("Sam").chip, "3rd");
   assert.equal(M.leadWords({ lead: "weeks-won", seats: seats([["Alex", 1, 5, true], ["Jordan", 2, 4]]) }).fact, "5 episodes won · Jordan has 4");
   assert.equal(M.leadWords({ lead: "points-race", seats: seats([["Alex", 2, 9, true], ["Jordan", 1, 9], ["Sam", 3, 4]]) }).fact, "Level with Jordan");

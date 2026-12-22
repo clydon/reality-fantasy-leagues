@@ -233,7 +233,7 @@ module.exports = (ctx) => {
           expect: "It opens in place: everyone's run, who picked whom in Ep 8, and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.pool}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /in a row/.test(await p.locator('[data-board-open="open"]').innerText()) && /Episode 8/i.test(await p.locator('[data-board-open="open"]').innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /in a row|lives/i.test(await p.locator('[data-board-open="open"]').innerText()) && /stayed|went home/i.test(await p.locator('[data-board-open="open"]').innerText()),
         },
         {
           you: "Tap Open Last One Standing",
@@ -315,10 +315,10 @@ module.exports = (ctx) => {
         },
         {
           you: "Tap Weekly Start/Bench",
-          expect: "Weekly Start/Bench opens too (each card its own): the standings, everyone's plays, my miss",
+          expect: "Weekly Start/Bench opens too (each card its own): the standings, everyone's plays on their own rows, why mine scored",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 700,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 2 && /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && /Your miss/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 2 && /Standings/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-row-why]`).count()) > 0,
         },
       ],
     },
@@ -376,7 +376,7 @@ module.exports = (ctx) => {
           expect: "It opens in place: the standings, everyone's lineup that night (Jordan and Sam +2), and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
+          check: async (p) => /Standings/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
         },
         {
           you: "Tap Open Weekly Start/Bench",

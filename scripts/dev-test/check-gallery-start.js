@@ -3,12 +3,13 @@
 //   one      How long "Just Ep 6", the Prediction sheet, Start it: a game of Episode 6 alone is on the couch
 //   door     How long tapped twice, one episode then the whole run: what is made is the last one, Fantasy league to the season's end
 //   bots     a couch of one: Head-to-head's tile says it plays with a computer player, opens with one, and Start isn't blocked
-//   auction  Find a game by name: an auction draft can't be started (no room to bid in yet)
+//   auction  Find a game by name: an auction draft starts, everyone's bids still to come in (release 2 held it till the room to bid in)
 // What was made is read from the database: its episodes and its seats.
 //
 //   BASE=http://localhost:3035 node scripts/dev-test/check-gallery-start.js [--only=one,door,bots,auction] [--out=<dir>] [--keep]
 //
 // Brings new-fixture.js up and takes it down. It IS the zt_nd couch: never beside another check on it. Local database only.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -16,6 +17,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const S = require("../../src/lib/game/state-logic.js");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const ONLY = arg("only", "").split(",").filter(Boolean);
@@ -80,13 +82,22 @@ const ok = (yes, what, why = "") => {
         ok(!!g && g.settings.endEpisode == null, "door: How long, tapped, is what's made: to the season's end", JSON.stringify(g && [g.settings.startEpisode, g.settings.endEpisode]));
       }
       if (want("auction")) {
+        const t = await now();
         await s.gallery();
         await s.tap("[data-gallery-every]");
         await s.page.locator("[data-gallery-find]").fill("auction");
         await s.page.waitForTimeout(700);
         await step(s.page, "auction-find");
         const plays = await s.page.locator('[data-gallery-tile="auction"][data-state="plays"]').count();
-        ok(plays === 0, "auction: found by name, it can't be started");
+        ok(plays === 1, "auction: found by name, it plays");
+        await s.tap('[data-gallery-tile="auction"]');
+        await s.tap("[data-how-setup]");
+        await step(s.page, "auction-setup");
+        await s.start();
+        await step(s.page, "auction-made");
+        const g = await newest(fx.users.alex, t);
+        ok(!!g && S.gameOf({ settings: g.settings }).get.order === "auction", "auction: started, its team bid for", JSON.stringify(g && S.gameOf({ settings: g.settings }).get));
+        ok((await s.page.locator("[data-auction-tab]").count()) === 1, "auction: its page opens the bidding");
       }
       ok(!s.errors.length, "no page errors", s.errors.join(" | "));
       await s.close();

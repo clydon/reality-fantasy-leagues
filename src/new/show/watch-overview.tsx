@@ -9,14 +9,16 @@ import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, 
 import { FoldMark, gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
-import { CastFace, firstOf, whatOf } from "./live-view";
+import { CaptainTag, CastFace, firstOf, whatOf } from "./live-view";
 import { signed } from "@/lib/game/glance";
+import { nextUp } from "@/lib/game/next-up";
 import { benchLeft, splitOf } from "@/lib/game/lineup-night";
 import { LINE_ROOM, PINNED_ROOM, watchLine } from "@/lib/game/watch-line";
 import { GroupTag } from "./night-parts";
 import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, momentMark, openSheet, payTag } from "./questions";
+import { levelWords } from "@/lib/game/level-split";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -348,13 +350,14 @@ function BingoChip({ card, on, alone, onChoose }: { card: BingoChipCard; on: boo
 
 /** One of yours in the row: the face (a green rule along its top once it came true; the whole row is yours, so no rule otherwise), the
  *  first name, a second line. */
-function Person({ name, sc, second, tone = "rest", onOpen, label }: { name: string; sc: ScoreIt; second: React.ReactNode; tone?: "rest" | "out" | "gone" | "right" | "wrong"; onOpen: () => void; label: string }) {
+function Person({ name, sc, second, tone = "rest", onOpen, label, times = null }: { name: string; sc: ScoreIt; /** A captain, whose points count this many times: the page's quiet tag on the face's corner. */ times?: number | null; second: React.ReactNode; tone?: "rest" | "out" | "gone" | "right" | "wrong"; onOpen: () => void; label: string }) {
   const rule = tone === "right" ? "bg-good" : "bg-transparent";
   return (
     <button type="button" data-wa-person={name} aria-label={label} onClick={onOpen} className={`nd-press relative flex h-11 flex-none items-center gap-1.5 pr-1 text-left ${tone === "wrong" ? "opacity-70" : ""}`}>
       <span className={`relative ${tone === "out" || tone === "gone" ? "grayscale" : ""}`}>
         <CastFace name={name} sc={sc} size={28} mark={<i aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${rule}`} />} />
         {(tone === "out" || tone === "gone") && <i aria-hidden className="absolute inset-0 rounded-[4px] bg-card/55" />}
+        {times && <CaptainTag times={times} />}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
         {/* The whole first name (lane 7 part 4: "Sharo…"); the row scrolls sideways under its fade. */}
@@ -467,7 +470,7 @@ function CardTonight({ n, night }: { n: number; night: OwnNight }) {
   const sipped = sips ? sipsOf(b, b.ticked) : null;
   return (
     <span data-wa-card={n} className="flex h-11 flex-none items-center gap-2.5">
-      <CardMini squares={b.squares} ticked={b.ticked} />
+      <CardMini squares={b.squares} ticked={b.ticked} cell={8} />
       <span className="type-small text-muted-foreground">
         {sipped != null
           ? b.status === "ready"
@@ -616,7 +619,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
   // A sheet (W8): your answers tonight.
   if (!tonight.length) {
     const open = d.questions.filter((q) => q.episode === n && q.status === "open");
-    return { kicker: null, people: open.length ? move(`Answer ${open.length} ${open.length === 1 ? "question" : "questions"}`) : note(`No answers from you for Ep ${n}`) };
+    return { kicker: null, people: open.length ? move(open.every((q) => q.answer === "trivia") ? "Play the trivia" : `Answer ${open.length} ${open.length === 1 ? "question" : "questions"}`) : note(`No answers from you for Ep ${n}`) };
   }
   const marks = tonight.map((q) => markOf(q, pickOf(mineOf(q))));
   const decided = marks.filter((m) => m !== null);
@@ -664,9 +667,15 @@ export function gapWords(g: Game): string | null {
   if (!me || g.rows.length < 2) return null;
   const first = (s: string) => s.split(" ")[0];
   const level = g.rows.filter((r) => !r.you && r.total === me.total);
+  // Level and placed apart: what split them, never "tied".
+  if (level.length && !level.some((r) => r.place === me.place)) {
+    const over = level.filter((r) => r.place < me.place).sort((a, b) => b.place - a.place)[0];
+    const words = levelWords(over ? over.split : me.split, first((over ?? level[0]).name), !over);
+    return words.charAt(0).toLowerCase() + words.slice(1);
+  }
   if (level.length) return `tied with ${first(level[0].name)}${level.length > 1 ? ` and ${level.length - 1} more` : ""}`;
-  const above = g.rows.filter((r) => r.total > me.total).sort((a, b) => a.total - b.total)[0];
-  if (above) return `${num(above.total - me.total)} behind ${first(above.name)}`;
+  const above = nextUp(g.rows, me.total, (r) => r.total, (r) => first(r.name));
+  if (above) return `${num(above.by)} behind ${above.who}`;
   const below = g.rows.filter((r) => r.total < me.total).sort((a, b) => b.total - a.total)[0];
   return below ? `${num(me.total - below.total)} ahead of ${first(below.name)}` : null;
 }
@@ -812,6 +821,7 @@ export function YoursRow({
             key={f.name}
             name={f.name}
             sc={sc}
+            times={f.captain ?? null}
             second={
               mixed ? (
                 <span className="flex gap-1">
@@ -823,7 +833,7 @@ export function YoursRow({
               )
             }
             onOpen={() => onFace(f.name)}
-            label={`${f.name}, your starter, ${signed(f.points)} tonight${mixed ? `: ${signed(s.up)} and ${signed(s.down)}` : ""}. Opens their page.`}
+            label={`${f.name}, your ${f.captain ? "captain" : "starter"}, ${signed(f.points)} tonight${mixed ? `: ${signed(s.up)} and ${signed(s.down)}` : ""}. Opens their page.`}
           />
         );
       });
@@ -862,7 +872,7 @@ export function YoursRow({
       const yours = best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
       // Sharing the place, whom with comes first (it finishes the chip's "Tied 1st").
       const fact = game.lead.fact;
-      const standing = game.life ? game.life.line : (/^With /.test(fact) ? [level(fact), yours] : [yours, fact]).filter(Boolean).join(" · ");
+      const standing = game.life ? game.life.line : (/^With /.test(fact) ? [level(fact), yours] : yours?.toLowerCase() === fact.toLowerCase() ? [fact] : [yours, fact]).filter(Boolean).join(" · ");
       kicker = lineOf(game, standing);
       // Over: how it ended, alone.
       // Whoever's still in first: at the finale two grey faces led the one who could still win it.

@@ -13,6 +13,7 @@ import { toast } from "../ui/toast";
 import type { ShowData } from "../screens/show-space";
 import { IconBox } from "./parts";
 import { SwitchRow } from "../settings/controls";
+import { FitLine } from "../ui/fit-line";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; the mock's index.html bingoSheet, show.js's bingo job and during-the-episode row,
 // episode.js "sam got a line first"), opened from anywhere signed in with openBingo: your card for an episode, three by three, the
@@ -428,9 +429,10 @@ export function squaresToLine(squares: { key: string }[], ticked: readonly numbe
   return Math.min(...LINES.map((l) => l.filter((i) => !on.has(i) && squares[i]?.key !== "free").length));
 }
 
-/** The squares of a card's lines that count: its called lines (a bank's card), else every full line. */
-const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "called">) =>
-  (b.calls ? b.called.map((c) => c.line) : fullLines(b.squares, new Set(b.ticked))).flatMap((l) => [...LINES[l]]);
+/** The squares of a card's lines that count: its called lines (a bank's card), else every full line; once what happened is known, only the
+ *  lines that stand (lane 7 part 17's check: three rings over "+2 lines", one still waiting on a second say). */
+const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "called" | "truth">) =>
+  (b.calls ? b.called.map((c) => c.line) : fullLines(b.squares, new Set(b.ticked))).filter((l) => !b.truth || lineState(b.squares, l, b.truth) === "counts").flatMap((l) => [...LINES[l]]);
 
 /**
  * My card (C23): the next episode's card drawn read-only (it's ticked on the watch along: bingo lives there), when it plays said
@@ -482,17 +484,47 @@ export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen
 }
 
 /** Tonight's card's picture for a game of bingo cards (lane 5, C36): the episode's card as a mini, and its lines. */
-export function CardNight({ target }: { target: BingoTarget }) {
+export function CardNight({ target, bare = false }: { target: BingoTarget; /** The row under it says how many lines: the card alone, and nothing for no card. */ bare?: boolean }) {
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (!b) return <span aria-hidden className="block h-11" />;
-  if (b.status === "none" || !b.squares.length) return <small className="type-small text-muted-foreground">No card on Ep {target.episode}</small>;
+  if (b.status === "none" || !b.squares.length) return bare ? null : <small className="type-small text-muted-foreground">No card on Ep {target.episode}</small>;
   const n = b.lines.standing;
   return (
     <span data-card-night={b.episode} className="flex items-center gap-2.5">
       <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={8} gap={2} />
-      <small className="type-small">{n ? lineWord(n) : "No line"}</small>
+      {!bare && <small className="type-small">{n ? lineWord(n) : "No line"}</small>}
     </span>
+  );
+}
+
+/**
+ * The reveal's slide for a game of bingo (lane 7 part 17): your card as you left it, the squares that came up lifted and any full line
+ * ringed, so the night is what you saw, not a number. Low squares, so the ladder stays on the first view. Nothing with no card.
+ */
+export function CardReveal({ target }: { target: Pick<BingoTarget, "seasonId" | "couchId" | "episode"> }) {
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
+  const b = q.data;
+  if (q.isPending) return <div aria-busy className="mt-4 h-[200px] rounded-[3px] bg-secondary/60" />;
+  if (!b?.squares.length) return null;
+  const on = new Set(b.ticked);
+  const line = new Set(countedOf(b));
+  const waits = b.truth ? b.lines.waiting : 0;
+  return (
+    <>
+      <ul data-reveal-card={b.ticked.length} aria-label={`Your card: ${b.ticked.map((i) => b.squares[i]?.label).filter(Boolean).join(", ") || "nothing ticked"}`} className="mt-4 grid grid-cols-3 gap-1">
+        {b.squares.slice(0, 9).map((sq, i) => {
+          const free = sq.key === "free";
+          return (
+            <li key={i} className={`grid h-16 place-items-center overflow-hidden rounded-[3px] px-1.5 text-center text-detail font-semibold leading-[1.15] [overflow-wrap:anywhere] ${on.has(i) || free ? "bg-foreground/15" : "bg-secondary/60 text-muted-foreground"} ${line.has(i) ? "outline-2 -outline-offset-2 outline-good" : ""}`}>
+              {free ? "Free" : sq.label}
+            </li>
+          );
+        })}
+      </ul>
+      {/* A full line with no green: it counts once somebody else saw it too. */}
+      {waits > 0 && <p className="type-small mt-2 text-muted-foreground">{waits === 1 ? "1 full line waits" : `${waits} full lines wait`} for someone else to say it happened</p>}
+    </>
   );
 }
 
@@ -502,11 +534,13 @@ function PersonCard({ target, userId, name, you, onOpen }: { target: BingoTarget
   const b = q.data;
   const lines = b?.lines.standing ?? 0;
   return (
-    <button type="button" data-bingo-person={name} onClick={onOpen} className="nd-press grid justify-items-center gap-1 text-center">
+    <button type="button" data-bingo-person={name} onClick={onOpen} className="nd-press flex min-w-0 flex-col items-center gap-1 text-center">
       {b && b.squares.length ? <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={22} gap={4} /> : <span aria-hidden className="block size-[74px] rounded-[2px] bg-secondary/60" />}
-      <span className="flex max-w-full items-center gap-1">
+      <span className="flex w-full min-w-0 items-center justify-center gap-1">
         <Avatar id={userId} name={name} size={20} />
-        <small className="truncate text-detail font-semibold">{you ? "You" : name}</small>
+        <b className="min-w-0 font-semibold">
+          <FitLine sizes={[13, 12, 11, 10, 9]}>{you ? "You" : name}</FitLine>
+        </b>
       </span>
       <small className="type-small text-muted-foreground">{b && !b.squares.length ? "No card" : lines ? lineWord(lines) : "No line"}</small>
     </button>

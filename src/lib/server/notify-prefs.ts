@@ -288,6 +288,9 @@ export function reminderHolds(key: string | null, seen: (seasonId: string) => nu
   // A waiver's claims due, or a sports pick's lock (sports/pick-pushes.ts `spick:<league>:<kind>:<lock ms>`): gone once it's passed.
   const w = /^(?:wremind|spick):[^:]+:[^:]+:(\d+)$/.exec(key);
   if (w) return now < Number(w[1]);
+  // The top scorer's twist to choose (db/reminders.js remindTwist): gone once it has closed.
+  const t = /^twist:[^:]+:\d+:[^:]+:(\d+)$/.exec(key);
+  if (t) return now < Number(t[1]);
   const r = /^remind:([^:]+):(\d+):(before|aired):/.exec(key);
   if (!r) return true;
   const n = Number(r[2]);
@@ -356,6 +359,21 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const m = ASKED.exec(key ?? "");
     return !m || open.has(m[1]);
   };
+  // A reminder of claims due once that week has run (waiver-pushes.js `wran:<league>:<week>:<run>`), however early: "Fill 2 spots by 8 PM" sat
+  // under what the run did (lane 7 part 14's check).
+  const ran = new Set(rows.map((r) => /^wran:([^:]+:[^:]+):/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  // And a secret draft that opened (push-events.ts notifyDraftOpen) once it's done.
+  const drafted = new Set(rows.map((r) => /^ddone:(.+)$/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
+  // A twist to choose, once their choice is in.
+  const twists = rows.map((r) => /^twist:([^:]+):(\d+):/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const chosen = new Set(
+    twists.length ? (await pool.query("SELECT league_id, episode FROM twist_choices WHERE league_id = ANY($1::uuid[])", [[...new Set(twists.map((m) => m[1]))]])).rows.map((x) => `${x.league_id}:${x.episode}`) : []
+  );
+  const twistHolds = (key: string | null) => {
+    const m = /^twist:([^:]+):(\d+):/.exec(key ?? "");
+    return !m || !chosen.has(`${m[1]}:${m[2]}`);
+  };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn).
@@ -379,7 +397,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
-      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && askHolds(r.key) && shown(r) !== null)
+      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && askHolds(r.key) && dueHolds(r.key) && twistHolds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)! - shown(a)!)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
