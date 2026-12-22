@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { watchLine, payWords, LINE_ROOM, PINNED_ROOM } = jiti("../src/lib/game/watch-line.ts");
+const { watchLine, payWords, momentMark, LINE_ROOM, PINNED_ROOM } = jiti("../src/lib/game/watch-line.ts");
 
 test("the rule's news leads, the standing follows while it fits", () => {
   assert.equal(watchLine({ standing: "4 points behind Jordan", news: null }), "4 points behind Jordan");
@@ -29,4 +29,24 @@ test("what an answer pays, beside who else gave it", () => {
   assert.equal(payWords({ ...q, byPlayers: true, same: ["Sam", "Riley"] }), "3 of 4 said it");
   assert.equal(payWords({ ...q, share: "split", pot: 60, same: ["Sam"] }), "pot 60, split with Sam");
   assert.equal(payWords({ ...q, share: "split", pot: 60, locked: false }), "pot 60");
+});
+
+test("an answer's mark at your moment, before the sheet settles it", () => {
+  const night = (did, left = []) => ({ left: new Set(left), happened: new Set(Object.keys(did)), did: new Map(Object.entries(did).map(([k, v]) => [k, new Set(v)])) });
+  const mark = (q, answer, n, right) => momentMark({ verdict: null, answer: "person", ...q }, answer, right, n, (id) => ({ c1: "Sharonda", c2: "Kyle" })[id] ?? null);
+  const who = { settle: { by: "moment", moment: "idolFound", take: "who" } };
+  assert.equal(mark(who, "c1", night({})), null);
+  // Someone else found one first: yours can still.
+  assert.equal(mark(who, "c1", night({ idolFound: ["Kyle"] })), null);
+  assert.equal(mark(who, "c1", night({ idolFound: ["Kyle", "Sharonda"] })), true);
+  assert.equal(mark(who, { answer: "c2", stake: 20 }, night({ idolFound: ["Kyle"] })), true, "a bet's answer");
+  // The sheet's word is the last.
+  assert.equal(mark({ ...who, verdict: { state: "known" } }, "c1", night({ idolFound: ["Kyle"] }), false), false);
+  assert.equal(mark({ ...who, verdict: { state: "off" } }, "c1", night({}), true), null);
+  const out = { settle: { by: "results", take: "out" } };
+  assert.equal(mark(out, "c1", night({}, ["Sharonda"])), true);
+  assert.equal(mark(out, "c1", night({}, ["Kyle"])), false);
+  const any = { answer: "yesNo", settle: { by: "moment", moment: "idolFound", take: "happened" } };
+  assert.equal(mark(any, "no", night({ idolFound: ["Kyle"] })), false);
+  assert.equal(mark(any, "yes", night({ idolFound: ["Kyle"] })), true);
 });

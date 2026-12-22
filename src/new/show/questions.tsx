@@ -1,7 +1,7 @@
 "use client";
 
 import { called as first } from "@/lib/game/cast-name.js";
-import { payWords } from "@/lib/game/watch-line";
+import { momentMark, payWords } from "@/lib/game/watch-line";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
@@ -1641,18 +1641,7 @@ const shortAsk = (ask: string) => {
  * season calls (W9) as My calls has them; a bank (W12): your bets tonight, each with what it wins; a ranking (W13): your top three.
  * While it's open and nothing of yours is in, the move. `gone`: who's gone home as far as you are (the watch along's), for the calls.
  */
-/** An answer at your moment, before the sheet settles it (the watch along's row and its door): right or wrong once what it asks about is in
- *  (who left; who won the challenge; a moment that came up), null while it's open. The sheet's own verdict wins once it's there. */
-export function momentMark(q: QuestionView, answer: unknown, right: boolean | null | undefined, night: { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> }, nameOf: (id: string) => string | null): boolean | null {
-  if (q.verdict && q.verdict.state !== "waiting") return q.verdict.state === "off" ? null : (right ?? null);
-  const v = answer && typeof answer === "object" && !Array.isArray(answer) && "answer" in answer ? (answer as { answer: unknown }).answer : answer;
-  const ids = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string");
-  const s = q.settle as { by?: string; take?: string; moment?: string };
-  if (s.by === "results" && s.take === "out" && night.left.size) return ids.some((id) => night.left.has(nameOf(id) ?? ""));
-  if (s.by !== "moment" || !s.moment || !night.happened.has(s.moment)) return null;
-  if (s.take === "who") return ids.some((id) => night.did.get(s.moment!)!.has(nameOf(id) ?? ""));
-  return q.answer === "yesNo" ? v === "yes" : null;
-}
+export { momentMark };
 
 /** What your answer pays beside who else gave it, for the watch along's row (lib/game/watch-line.ts payWords); null once it's settled. */
 export function payTag(q: QuestionView): string | null {

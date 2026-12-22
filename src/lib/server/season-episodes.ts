@@ -540,18 +540,22 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   if (replay && !again && before.seen !== EVERYTHING) throw new HttpError(400, "Only an episode you've revealed plays again");
   if (!again) refuseHole(before.here, n);
   // Each league once (reveal.ts moves its linked leagues too, and a second call for one of those is a no-op).
-  const tell = new Set<string>();
-  for (const h of replay ? [] : before.here) {
-    if (h.mark !== null && n > h.mark) {
-      try {
-        await markRevealed(user, h.game.leagueId, h.playerId, n, false, [], tell);
-      } catch (e) {
-        // A late joiner's league that isn't in step: left at its own week (it reveals one at a time).
-        if (!(e instanceof HttpError)) throw e;
+  const tell = new Map<string, number>();
+  try {
+    for (const h of replay ? [] : before.here) {
+      if (h.mark !== null && n > h.mark) {
+        try {
+          await markRevealed(user, h.game.leagueId, h.playerId, n, false, [], tell);
+        } catch (e) {
+          // A late joiner's league that isn't in step: left at its own week (it reveals one at a time).
+          if (!(e instanceof HttpError)) throw e;
+        }
       }
     }
+  } finally {
+    // The games that moved are told even when a later one broke: asked again, they're there already and say nothing.
+    tellReveal(user.id, tell, n);
   }
-  tellReveal(user.id, [...tell], n);
 
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
@@ -823,7 +827,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   // couldn't be read): a carry into one whose write breaks failed the game carrying it, its own write done, and named the broken one
   // revealed (the review of the three asks, finding 2). The others linked to them still move with them.
   const asked = todo.map((h) => h.game.leagueId);
-  const tell = new Set<string>();
+  const tell = new Map<string, number>();
   for (const h of todo) {
     try {
       await markRevealed(user, h.game.leagueId, h.playerId, n, false, [...unread, ...asked.filter((id) => id !== h.game.leagueId)], tell);
@@ -833,7 +837,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: h.game.leagueId, error: e instanceof HttpError ? e.message : "Couldn't reveal it", retry: !(e instanceof HttpError) });
     }
   }
-  tellReveal(user.id, [...tell], n);
+  tellReveal(user.id, tell, n);
   const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
   for (const id of ids) {

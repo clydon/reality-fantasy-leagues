@@ -50,6 +50,14 @@ test("a bounty's rows: who of yours did it, or who it was paid to, adding up to 
   assert.deepEqual(R.bountyRows(league({ preset: "outlast" }), ep(s, 1), "ann"), []);
 });
 
+test("the season's changes name a castaway as every other row does", () => {
+  const s = league({ preset: "outlast", score: { by: "place", bounty: { points: 2 } } });
+  Object.assign(s.castaways[3], { name: "Danny Kilby", goesBy: "Kilby" });
+  tribal(s, 1, 3, [[0, 3]]);
+  assert.deepEqual(R.bountyRows(s, ep(s, 1), "ann").map((r) => r.label), ["Bounty on Kilby"]);
+  assert.deepEqual(R.seasonChanges(s, "ann"), [{ episodes: [1], line: "Bounty on Kilby: you +2, bo −2" }]);
+});
+
 /** A pool on two lives with a mulligan and a buyback, a second pick that counts every night. */
 const LIVES = { preset: "survival-pool", get: { by: "pick", second: { fallback: "counts" } }, score: { by: "survive", lives: 2, mulligans: 1, buyback: { times: 1, before: { episode: 4 }, cost: 1 } }, rank: { by: "standing" } };
 const pick = (s, n, who, a, b) => (ep(s, n).picks = [...(ep(s, n).picks || []), { playerId: who, castawayId: cid(s, a), ...(b === undefined ? {} : { second: cid(s, b) }) }]);

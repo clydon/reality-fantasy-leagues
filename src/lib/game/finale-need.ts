@@ -18,6 +18,8 @@ export interface NeedSeat {
   running?: boolean;
   /** A pool's pick tonight, where you may see it (null: none made, or still sealed); left out where it isn't known. */
   pick?: string | null;
+  /** What that pick goes by where it isn't their first name (cast-name.js). */
+  pickCalled?: string;
   /** Nobody of theirs is left to score. */
   stuck?: boolean;
   /** Couch teams: the seat's team, with its points. */
@@ -65,7 +67,7 @@ export function finaleNeed(x: NeedIn): { line: string | null; rows: Record<strin
   // Level, and on the same person: tonight can't part you.
   if (me?.pick === null && (x.lead === "streak" || live.some((s) => s.lives != null))) return none;
   const WON = "You've won it: nobody can catch you";
-  const both = (s: NeedSeat) => (me?.pick && s.pick === me.pick && (x.picks ?? 1) === 1 ? `You and ${first(s.name)} both have ${first(me.pick)} tonight` : null);
+  const both = (s: NeedSeat) => (me?.pick && s.pick === me.pick && (x.picks ?? 1) === 1 ? `You and ${first(s.name)} both have ${me.pickCalled || first(me.pick)} tonight` : null);
   const stays = (x.picks ?? 1) > 1 ? "both your picks stay" : "your pick stays";
   if (live.some((s) => s.lives != null)) {
     if (!mine || !others.length) return none;

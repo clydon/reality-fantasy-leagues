@@ -64,6 +64,8 @@ test("a pool: a run, and lives", () => {
   assert.equal(run(9, 12, { ann: on, bo: on }), null);
   // Level and on the same person, or with no pick made.
   assert.equal(run(12, 12, { ann: { ...on, pick: "Mike Pinsky" }, bo: { ...on, pick: "Mike Pinsky" } }), "You and Bo both have Mike tonight");
+  const kilby = { ...on, pick: "Danny Kilby", pickCalled: "Kilby" };
+  assert.equal(run(12, 12, { ann: kilby, bo: kilby }), "You and Bo both have Kilby tonight", "by what they go by");
   assert.equal(run(12, 12, { ann: { ...on, pick: null }, bo: on }), null);
   const lives = (a, b, picks) => line({ lead: "still-in", picks, seats: seats({ ann: 0, bo: 0 }, { ann: { lives: a }, bo: { lives: b } }) });
   assert.equal(lives(2, 1), "You win if your pick stays");

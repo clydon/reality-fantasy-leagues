@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Facts from "@/lib/game/formats/episode-facts.js";
 import type { FactEntry, FactOutcome } from "@/lib/game/formats/episode-facts.js";
+import type { ResearchWord } from "@/lib/game/show-calls";
 import type { LeagueState } from "@/lib/game/types";
 import { pool } from "./db";
 import { finalAtOf, seasonSchedules } from "./schedule";
@@ -93,4 +94,31 @@ export async function factContext(showSlug: string | null | undefined): Promise<
 export async function factContextForSeason(seasonId: string): Promise<Record<string, Required<FactEntry>>> {
   const { rows } = await pool.query("SELECT s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   return factContext((rows[0]?.slug as string | undefined) ?? null);
+}
+
+// The same, kept some minutes a season, for the watch along's calls read (show-calls.ts offersAt: asked every few seconds, and it reads
+// every stored episode of the show). Asked at once by several, it's read once; one that fails isn't kept.
+const CONTEXT_KEPT_MS = 10 * 60_000;
+const contextKept = new Map<string, { at: number; facts: Promise<Record<string, Required<FactEntry>>> }>();
+export function factContextKept(seasonId: string, now = Date.now()): Promise<Record<string, Required<FactEntry>>> {
+  const kept = contextKept.get(seasonId);
+  if (kept && now - kept.at < CONTEXT_KEPT_MS) return kept.facts;
+  const entry = { at: now, facts: factContextForSeason(seasonId) };
+  contextKept.delete(seasonId);
+  contextKept.set(seasonId, entry);
+  if (contextKept.size > 100) contextKept.delete(contextKept.keys().next().value as string);
+  entry.facts.catch(() => {
+    if (contextKept.get(seasonId) === entry) contextKept.delete(seasonId);
+  });
+  return entry.facts;
+}
+
+/** Research's word on who says an episode's title quote, for a show call on it (show-calls.ts), from its stored episodeFacts section:
+ *  someone in `people` by their name there (research may spell it without its accents, and an answer is matched whole), someone outside
+ *  the cast as research says it, none said (not shown), or null for nothing sure yet. Pure. */
+export function quoteWord(section: unknown, people: string[]): ResearchWord | null {
+  const o = Facts.outcomeOf(Facts.looseEpisodeFacts(section), "titleQuote", people.map((name) => ({ id: name, name })));
+  if (o?.state === "who") return { answer: o.who };
+  if (o?.state === "outside") return { answer: o.name };
+  return o?.state === "none" ? { notShown: true } : null;
 }

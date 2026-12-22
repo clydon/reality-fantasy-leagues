@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
@@ -515,7 +516,8 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   // The game's last episode: where it ends early or by its span, else the season's last (the finale read as mid-season without it).
   const last = StateLogic.lastEpisode(view) ?? StateLogic.endEpisode(view) ?? seasonLast;
   let state: LifeState = "mid";
-  const goals = goalCounts(draft, draft.episodes.find((e) => e.number === n) ?? draft.episodes[0]);
+  const goalsEp = draft.episodes.find((e) => e.number === n) ?? draft.episodes[0];
+  const goals = goalsEp ? goalCounts(draft, goalsEp) : null;
   if (StateLogic.gameOver(view)) state = "end";
   else if (start > n) state = "before";
   // A game's first night at your moment, before anyone in it has scored: "New", never a place everyone shares.
@@ -527,6 +529,10 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   if (state === "final") {
     const nightly = leadId === "streak" || leadId === "weeks-won" || leadId === "still-in";
     const game = StateLogic.gameOf(draft) as unknown as { get?: { second?: unknown }; score?: { saves?: "one" | "most" | "all" } };
+    const pickOf = (r: TableRow) => {
+      const pick = picks?.find((p) => p.playerId === r.playerId)?.castaway ?? null;
+      return { pick, ...(pick ? { pickCalled: calledOf(draft.castaways.find((c) => c.name === pick)) } : {}) };
+    };
     const need = finaleNeed({
       lead: leadId,
       unit: bank ? "bank" : page.rank === "worth" ? "worth" : "points",
@@ -536,7 +542,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
       picks: game.get?.second ? 2 : 1,
       swing: bounds?.swing ?? null,
       calls: bounds?.calls ?? 0,
-      seats: (nightly ? before : season).map((r) => ({ id: r.playerId, name: r.name, you: r.you, value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.total, stuck: stuck?.has(r.playerId) ?? false, out: outIds.has(r.playerId) || r.outAt != null, lives: r.lives ?? null, running: r.week === r.total, ...(picks ? { pick: picks.find((p) => p.playerId === r.playerId)?.castaway ?? null } : {}), side: r.side ? { id: r.side.id, points: r.side.points } : null })),
+      seats: (nightly ? before : season).map((r) => ({ id: r.playerId, name: r.name, you: r.you, value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.total, stuck: stuck?.has(r.playerId) ?? false, out: outIds.has(r.playerId) || r.outAt != null, lives: r.lives ?? null, running: r.week === r.total, ...(picks ? pickOf(r) : {}), side: r.side ? { id: r.side.id, points: r.side.points } : null })),
     });
     door.need = need.line;
     const plain = door.row;
@@ -654,10 +660,11 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     const view = out?.read.lines ? StateLogic.AnswerLogic.withLines(seenView, out.read.lines) : seenView;
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
-    const ranked = (draft: LeagueState): { rows: TableRow[]; season: TableRow[]; picture: LiveGamePicture | null } => {
+    // `with_`: the results the draft has in it, so a stage's picture has the same ones (with every one, no result was worth anything).
+    const ranked = (draft: LeagueState, with_: typeof counted = counted): { rows: TableRow[]; season: TableRow[]; picture: LiveGamePicture | null } => {
       const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), StateLogic.AnswerLogic.facts(draft)).points : null;
       const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : out?.read.right);
-      const sd = stageView ? stageOn(counted) : null;
+      const sd = stageView ? stageOn(with_) : null;
       const picture = sd ? pictureOf(sd, n, tableOf(sd, l.player_id, userOf(l.id))) : pictureOf(draft, n, t, StateLogic.gameOver(view));
       return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, season: t, picture };
     };
@@ -674,7 +681,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       const rows = tableOf(sd, l.player_id, userOf(l.id)).map((r) => ({ playerId: r.playerId, points: r.total, place: r.place }));
       return { ...d, stageWalk: { ...d.stageWalk, stages: d.stageWalk.stages.map((s) => (s.leagueId === playing!.id ? { ...s, entries: [...s.entries.filter((e) => e.episode < n), { episode: n, over: false, rows }] } : s)) } };
     };
-    const table = (with_: typeof counted): TableRow[] => ranked(draftOf(with_)).rows;
+    const table = (with_: typeof counted): TableRow[] => ranked(draftOf(with_), with_).rows;
     // A game over before tonight (a short game; lane 7 part 5) has no tonight: its ladder is the season's, never tonight's lineups' (part
     // 11: a head to head's end ranked everyone on the points of a night it didn't play).
     const over = StateLogic.gameOver(view);
@@ -742,7 +749,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
         for (const r of season) {
           const s = goals.seats.get(r.playerId);
           if (!s || (sealedNow && !r.you)) continue;
-          const who = s.people.map((p) => first(p.name));
+          const who = s.people.map((p) => calledOf(p));
           if (!who.length) subs.set(r.playerId, r.you ? "No picks" : "No picks yet");
           else subs.set(r.playerId, `${who.join(", ")} · ${s.hit} ${s.hit === 1 ? "goal" : "goals"}`);
         }

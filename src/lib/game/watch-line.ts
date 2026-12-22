@@ -22,6 +22,26 @@ export function watchLine({ standing, news, finale = false, alone = false, room 
   return head;
 }
 
+/** An answer at your moment, before the sheet settles it (the watch along's row and its door): right or wrong once what it asks about is in
+ *  (who left; a moment that came up), null while it's open. The sheet's own verdict wins once it's there. Who does a moment is right once
+ *  they've done it, never wrong before the sheet says so: someone else doing it first doesn't stop them (the grader takes everyone who did). */
+export function momentMark(
+  q: { verdict?: { state: string } | null; settle: unknown; answer: string },
+  answer: unknown,
+  right: boolean | null | undefined,
+  night: { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> },
+  nameOf: (id: string) => string | null
+): boolean | null {
+  if (q.verdict && q.verdict.state !== "waiting") return q.verdict.state === "off" ? null : (right ?? null);
+  const v = answer && typeof answer === "object" && !Array.isArray(answer) && "answer" in answer ? (answer as { answer: unknown }).answer : answer;
+  const ids = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string");
+  const s = q.settle as { by?: string; take?: string; moment?: string };
+  if (s.by === "results" && s.take === "out" && night.left.size) return ids.some((id) => night.left.has(nameOf(id) ?? ""));
+  if (s.by !== "moment" || !s.moment || !night.happened.has(s.moment)) return null;
+  if (s.take === "who") return ids.some((id) => night.did.get(s.moment!)?.has(nameOf(id) ?? "")) || null;
+  return q.answer === "yesNo" ? v === "yes" : null;
+}
+
 /** What an answer pays beside who else gave it, in the row's few words: "only you", "Sam too" (so nobody's paid), "split with Sam",
  *  "3 of 4 said it"; before the lock what it hangs on. Null where a right answer simply pays. */
 export function payWords(q: { share: "split" | "only" | null; byPlayers: boolean; pot: number | null; locked: boolean; same: string[]; answered: number }): string | null {

@@ -41,8 +41,10 @@ export function paceRefusal(state: LeagueState, playerId: string): string | null
 
 /** The bell's rows for a reveal of `n` in these games and the ones linked to them, once the answer has gone (push-events.ts notifyReveal:
  *  how a game ended, the finale next, a night in its own words). One call a reveal, however many games it moves, so the rows go in by how
- *  much they matter across all of them (lane 7 part 12). Never before their reveal: it would say who won the show. */
-export function tellReveal(userId: string, leagueIds: string[], n: number) {
+ *  much they matter across all of them (lane 7 part 12). Never before their reveal: it would say who won the show. `games`: each game
+ *  that moved, with the mark before it (a game that had ended by then isn't told again). */
+export function tellReveal(userId: string, games: ReadonlyMap<string, number>, n: number) {
+  const leagueIds = [...games.keys()];
   if (!leagueIds.length) return;
   after(async () => {
     const { rows: mine } = await pool.query<{ id: string }>(
@@ -50,13 +52,13 @@ export function tellReveal(userId: string, leagueIds: string[], n: number) {
         WHERE l.id = ANY($1::uuid[]) OR (l.group_id IS NOT NULL AND l.group_id IN (SELECT group_id FROM leagues WHERE id = ANY($1::uuid[])))`,
       [leagueIds, userId]
     );
-    await notifyReveal(userId, mine.map((r) => r.id), n).catch((e) => console.error("[reveal] the bell:", e));
+    await notifyReveal(userId, mine.map((r) => r.id), n, games).catch((e) => console.error("[reveal] the bell:", e));
   });
 }
 
 /** `skip`: linked games the reveal mustn't carry into (the own-pace Reveal's games it couldn't read: catchUpRevealMany). `tell`: a reveal
- *  of several games adds this one to its list for one tellReveal, in place of telling the bell alone. */
-export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false, skip: readonly string[] = [], tell?: Set<string>): Promise<void> {
+ *  of several games adds this one (and its mark before) to its list for one tellReveal, in place of telling the bell alone. */
+export async function markRevealed(user: SessionUser, leagueId: string, playerId: string | null, through: number, jump = false, skip: readonly string[] = [], tell?: Map<string, number>): Promise<void> {
   let n = through;
   const { rows } = await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
   const before: number | null = rows[0]?.results_seen_through ?? null;
@@ -100,8 +102,8 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
 
   // Each of their games (this one and its linked games) says in the bell what they've now seen of it, once.
   if (n > (before ?? 0)) {
-    if (tell) tell.add(leagueId);
-    else tellReveal(user.id, [leagueId], n);
+    if (tell) tell.set(leagueId, before ?? 0);
+    else tellReveal(user.id, new Map([[leagueId, before ?? 0]]), n);
   }
 
   if (before !== null && n > before) {

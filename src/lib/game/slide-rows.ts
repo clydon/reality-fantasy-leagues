@@ -105,7 +105,7 @@ export function seasonChanges(view: LeagueState, me: string): { episodes: number
     const moved = cfg ? S.BountyLogic.episodeLines(view, ep, cfg) : null;
     const seats = moved ? [...moved].filter(([, v]) => v).sort((a, b) => b[1] - a[1]) : [];
     if (!moved) continue;
-    const who = [...new Set(S.BountyLogic.votesAt(view, ep).map(([, t]) => t))].map((id) => first(castOf(view, id)?.name)).filter(Boolean);
+    const who = [...new Set(S.BountyLogic.votesAt(view, ep).map(([, t]) => t))].map((id) => calledOf(castOf(view, id))).filter(Boolean);
     out.push({ episode: ep.number, line: !seats.length ? `Bounty on ${andList(who)}: nobody gained` : `Bounty on ${andList(who)}: ${seats.map(([pid, v]) => `${nameOf(view, pid, me)} ${v > 0 ? "+" : "\−"}${Math.abs(r1(v))}`).join(", ")}` });
   }
   // The same thing on several nights is one line ("Ep 5, 6 and 12").
@@ -212,7 +212,7 @@ const goalPicks = (view: LeagueState, ep: Episode, pid: string): string[] => {
 
 /** How many of the episode's goals each seat has hit, as the game counts them (`once`: a goal once a night; else each of its people's hits
  *  counts), and each of its people (lane 8 part 3, the watch along's row and ladder); null for a game with no card, or none chosen yet. */
-export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: boolean; seats: Map<string, { hit: number; people: { name: string; hit: number }[] }> } | null {
+export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: boolean; seats: Map<string, { hit: number; people: { name: string; goesBy?: string; hit: number }[] }> } | null {
   const card = S.ActiveRosterLogic.cardAt(view, ep.number);
   if (!card?.length) return null;
   const evs = S.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
@@ -223,7 +223,7 @@ export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: 
       const ids = goalPicks(view, ep, p.id);
       const people = ids.flatMap((id) => {
         const c = castOf(view, id);
-        return c ? [{ name: c.name, hit: card.filter((g) => did.get(g.id)!.has(id)).length }] : [];
+        return c ? [{ name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), hit: card.filter((g) => did.get(g.id)!.has(id)).length }] : [];
       });
       return [p.id, { hit: once ? card.filter((g) => ids.some((id) => did.get(g.id)!.has(id))).length : people.reduce((t, x) => t + x.hit, 0), people }];
     })
