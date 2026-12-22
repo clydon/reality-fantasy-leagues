@@ -15,7 +15,7 @@ import { pool, HttpError } from "./db";
 import { inLeague, stagedForEpisode } from "./episode-research-apply";
 import { seenThrough } from "./guard";
 import { couchGames, latestBatch, type ChangeLine } from "./league-changes";
-import { readyLeague } from "./league-read";
+import { readyOnce } from "./league-read";
 import { leagueStates } from "./league-states";
 import { closeWaits, keepWait, openWait, type WaitVia } from "./quick-waits";
 import { couchCorrections, type Correction } from "./rulings";
@@ -104,7 +104,7 @@ async function load(scope: BackstageScope): Promise<Loaded[]> {
     scope.games.map(async (game): Promise<Loaded | null> => {
       const s = states.get(game.leagueId);
       if (!s) return null;
-      const state = await readyLeague(game.leagueId, s);
+      const state = await readyOnce(game.leagueId, s);
       return { game, state, through: StateLogic.RevealLogic.revealedThrough(state) };
     })
   );

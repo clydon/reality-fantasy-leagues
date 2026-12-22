@@ -3,16 +3,33 @@
 // 1.2 MB), 5 ms a copy, over a hundred copies a home read, half of production's CPU (docs/HOSTING.md, 2026-12-17). Each person is a
 // flat row with one small list, so copying them one by one is as separate and about 20 times cheaper. Everything else is cloned as before.
 
-/** One person of a roster: their own row, with their own lists. */
-function copyPerson(c) {
-  if (!c || typeof c !== "object") return c;
-  const out = { ...c };
+/**
+ * A value copied whole, as structuredClone gives it: a state is lists, plain objects, words and numbers, and copying those by hand is
+ * about seven times faster (0.06 ms for a Traitors game's episodes and settings, not 0.44: docs/PLAN-speed.md step 3, where copying was
+ * still a third of a page's work). Anything else (a date, a map) is structuredClone's.
+ */
+function copyValue(v) {
+  if (v === null || typeof v !== "object") return typeof v === "function" || typeof v === "symbol" ? structuredClone(v) : v;
+  if (Array.isArray(v)) {
+    const out = [];
+    for (let i = 0; i < v.length; i++) out.push(copyValue(v[i]));
+    return out;
+  }
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return structuredClone(v);
+  const out = { ...v };
   for (const k in out) {
-    const v = out[k];
-    if (v && typeof v === "object") out[k] = Array.isArray(v) && v.every((x) => !x || typeof x !== "object") ? v.slice() : structuredClone(v);
+    const x = out[k];
+    if (x !== null && (typeof x === "object" || typeof x === "function")) {
+      if (k === "__proto__") return structuredClone(v);
+      out[k] = copyValue(x);
+    }
   }
   return out;
 }
+
+/** One person of a roster: their own row, with their own lists. */
+const copyPerson = copyValue;
 
 /**
  * The rules a game plays by, whole, as its settings carry them: read, or replaced whole (db/rulebooks.js, ours.ts), never changed in
@@ -50,45 +67,51 @@ function copySettings(settings, copy) {
 function copyState(state) {
   if (!state || typeof state !== "object" || !Array.isArray(state.castaways)) return structuredClone(state);
   const { castaways, settings, ...rest } = state;
-  const copied = structuredClone(rest);
+  const copied = copyValue(rest);
   // The keys keep their order (a state written back reads as it did).
   const out = {};
-  for (const k of Object.keys(state)) out[k] = k === "castaways" ? castaways.map(copyPerson) : k === "settings" ? copySettings(settings, structuredClone) : copied[k];
+  for (const k of Object.keys(state)) out[k] = k === "castaways" ? castaways.map(copyPerson) : k === "settings" ? copySettings(settings, copyValue) : copied[k];
   return out;
 }
 
-/** One value as JSON.stringify then JSON.parse give it back (undefined, a function or a symbol: absent; a number that isn't finite: null). */
+/** What JSON leaves out of an object, and writes as null in a list. */
+const unsaid = (v) => v === undefined || typeof v === "function" || typeof v === "symbol";
+/** One value as JSON.stringify then JSON.parse give it back (undefined, a function or a symbol: absent; a number that isn't finite:
+ *  null; anything with its own toJSON, a date: as it says), without writing it out: as copyValue, for the same reason. */
 function jsonValue(v) {
   if (v === null || typeof v === "string" || typeof v === "boolean") return v;
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  return JSON.parse(JSON.stringify(v));
-}
-/** One person of a roster as JSON gives it back, without a round trip of the whole roster. */
-function jsonPerson(c) {
-  if (c === null || typeof c !== "object" || typeof c.toJSON === "function" || Array.isArray(c)) return c === undefined || typeof c === "function" || typeof c === "symbol" ? null : jsonValue(c);
+  if (typeof v === "number") return Number.isFinite(v) ? v || 0 : null;
+  if (typeof v !== "object" || typeof v.toJSON === "function" || v instanceof Number || v instanceof String || v instanceof Boolean) return JSON.parse(JSON.stringify(v));
+  if (Array.isArray(v)) {
+    const out = [];
+    for (let i = 0; i < v.length; i++) out.push(unsaid(v[i]) ? null : jsonValue(v[i]));
+    return out;
+  }
   const out = {};
-  for (const k of Object.keys(c)) {
-    const v = c[k];
-    if (v === undefined || typeof v === "function" || typeof v === "symbol") continue;
-    out[k] = Array.isArray(v) && v.every((x) => typeof x === "string") ? v.slice() : jsonValue(v);
+  for (const k of Object.keys(v)) {
+    if (unsaid(v[k])) continue;
+    if (k === "__proto__") return JSON.parse(JSON.stringify(v));
+    out[k] = jsonValue(v[k]);
   }
   return out;
 }
+/** One person of a roster as JSON gives it back. */
+const jsonPerson = (c) => (unsaid(c) ? null : jsonValue(c));
 /** As JSON.parse(JSON.stringify(state)), which the spoiler guard's copies used (state-logic.js viewThrough, viewAt; game-view.ts
  *  openLate), the roster copied person by person, the rules it plays by shared (SHARED: they came from JSON as they are). */
 function copyJson(state) {
   if (!state || typeof state !== "object" || !Array.isArray(state.castaways) || typeof state.toJSON === "function") return JSON.parse(JSON.stringify(state));
   const { castaways, settings, ...rest } = state;
-  const copied = JSON.parse(JSON.stringify(rest));
+  const copied = jsonValue(rest);
   const out = {};
   for (const k of Object.keys(state)) {
     if (k === "castaways") out[k] = castaways.map(jsonPerson);
     else if (k === "settings") {
-      if (settings !== undefined) out[k] = copySettings(settings, (x) => JSON.parse(JSON.stringify(x)));
+      if (settings !== undefined) out[k] = copySettings(settings, jsonValue);
     }
     else if (Object.prototype.hasOwnProperty.call(copied, k)) out[k] = copied[k];
   }
   return out;
 }
 
-module.exports = { copyState, copyJson };
+module.exports = { copyState, copyJson, copyValue };

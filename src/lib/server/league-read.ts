@@ -10,7 +10,7 @@ import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { botsDue } from "./bots";
 import { stopwatch } from "./timing";
-import { note } from "./request-once";
+import { note, once } from "./request-once";
 
 // What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
 // design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
@@ -54,6 +54,10 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
     sw.done();
   }
 }
+
+/** readyLeague, once a request (request-once.ts): a screen's parts that read a game in full (your games' views, the episodes, waivers,
+ *  Backstage) ready it once between them. The state is theirs together: read, never written to. */
+export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> => once(`ready:${leagueId}:${o.live ? 1 : 0}`, () => readyLeague(leagueId, state, o));
 
 /** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
  *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */

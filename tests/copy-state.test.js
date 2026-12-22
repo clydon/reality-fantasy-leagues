@@ -95,3 +95,13 @@ test("the rules a game plays by are the same ones in every copy, the rest of its
     assert.equal(s.settings.rulebook.version, 2, "replacing them in a copy leaves the state's");
   }
 });
+
+test("a value copied by hand is structuredClone's, dates, maps, undefined and odd keys included", () => {
+  const { copyValue } = require("../src/lib/game/copy-state.js");
+  const odd = { a: undefined, b: [undefined, null, NaN, -0, { c: "" }], d: new Date(5), m: new Map([["k", { x: 1 }]]), n: Object.assign(Object.create(null), { y: [1] }), p: JSON.parse('{"__proto__":{"z":1},"q":2}') };
+  const c = copyValue(odd);
+  assert.deepEqual(c, structuredClone(odd));
+  assert.equal(shared(odd, c), 0);
+  assert.ok(Object.hasOwn(c.p, "__proto__"));
+  assert.throws(() => copyValue({ f: () => 1 }), "a state holds no functions: said, as structuredClone says it");
+});

@@ -11,7 +11,7 @@ import { leagueCalls } from "./calls";
 import { leaguePhases } from "./phase-starts";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
-import { readyLeague } from "./league-read";
+import { readyLeague, readyOnce } from "./league-read";
 import { carriedTo, lateMarkOf } from "./late-join";
 import { leagueStates } from "./league-states";
 import { paceMarks, type MarkMemo } from "./own-pace-seats";
@@ -314,7 +314,7 @@ async function readHere(
         const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
         const live = shown || liveFor(state, seat, seen);
         const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}`, async () => {
-          const ready = await readyLeague(g.leagueId, state, { live });
+          const ready = await readyOnce(g.leagueId, state, { live });
           return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
         });
         return {
