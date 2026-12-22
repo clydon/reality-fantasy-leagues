@@ -494,8 +494,8 @@ What it says:
 
 ## Open (the user's)
 
-1. **The real descriptions** typed on the live site (`game_word_asks.words`): production's database URL, or the backup
-   (scripts/backup-leagues.js) taking that table too.
+1. **The real descriptions** typed on the live site (`game_word_asks.words`): in any production backup taken with the scripts of 2026-12-22 or
+   later (`game_word_asks.json`).
 2. ~~Which AI measures D2 and D3~~ **Decided (the user, 2026-12-06): ChatGPT through the PC's bot, signed back in with
    "Continue as Conor" when it signs out (about every 25 minutes now).** Not Codex, though it works on the free account (GPT-6
    Luna). Codex is a different setup, so its numbers wouldn't compare with ChatGPT's. Its free allowance is one pool for the

@@ -151,7 +151,7 @@ run there as settle-again does (no bot asked), then each result in or out, each 
   "Mutinied to another tribe" 0 (a fix, from the premiere); Weekly Start/Bench 92.5, 87, 75, no results moved, no notices.
   What scores now scores any one-off twist 0 (docs/PLAN-rulebook-research.md, rarity `oneOff`). what-would-move.js gives its
   copy production's rulebooks switch. Noticed: backups leave out app_settings, so any rehearsal on one must set the switches
-  production has (rulebooks on; tiebreak on).
+  production has (rulebooks on; tiebreak on). (A backup taken with the scripts of 2026-12-22 or later has them.)
 - The user asked to reinstate Rob's quit (Ep 3): it never left. It's an admin's result (locked), scored -5 in Weekly
   Start/Bench (a vote-out -3), and counted against the seat that started him, this morning and since.
 

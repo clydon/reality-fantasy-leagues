@@ -144,7 +144,7 @@ function copyId(old) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** Every single-column foreign key (backup-common.js foreignKeys refuses a database with any other kind: season_events). */
+/** Every single-column foreign key: all this copies by (season_events' two-column one is a sport's, and no table here is). */
 async function singleKeys(pool) {
   const { rows } = await pool.query(
     `SELECT c.conrelid::regclass::text AS tbl, c.confrelid::regclass::text AS ref, a.attname AS col, a.attnotnull AS not_null

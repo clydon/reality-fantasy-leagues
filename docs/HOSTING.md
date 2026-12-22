@@ -71,20 +71,27 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 ## Backups
 
 `node scripts/backup-leagues.js backups/prod-<date>` reads production in one read-only transaction and writes a JSON file per table
-(66 tables, listed in `scripts/backup-common.js`) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and
-checks every table's hash. About 32 MB on 2026-12-20. By hand, before a release that changes data; kept on this machine only
-(`backups/`, never in git).
+(126 of the 167 there are) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and checks every table's
+hash. By hand, before a release that changes data; kept on this machine only (`backups/`, never in git: people's chat, emails and
+faces are in it). 31 MB on 2026-12-20; with the tables added since, about 35 MB (estimated from local copies).
 
-- **The bot's history is in, from 2026-12-21:** `bot_research_runs` (every research run) and `ai_usage` (every AI ask). A backup from
-  before then has neither, and still restores.
-- **Left out of it:** `bot_research_runs.result`, each run's parsed answer. On a local log of 1,008 runs (rfl_playtest; no restore has
-  any) it was 2.0 MB of the table's 2.4, up to 7 KB a run. Without it a run is about 400 bytes, so 1,000 runs add 0.4 MB. A restore
-  shows past runs without their answers; what they found is in the episode's research, which is kept. `ai_usage` holds no text to
-  leave out.
-- **Not in, on purpose:** sessions, passwords, push subscriptions, the bot's trivia and bingo banks. **Not in, still open:**
-  `user_days` (BACKLOG 37).
+- **Every table is on a list, with why** (`scripts/backup-common.js`): kept (`TABLES`), or not (`NOT_KEPT`): made again from what's kept, or
+  left out on purpose (sign-ins, codes, phones' push keys, a watch along's clock, notices, logs). `tests/backup-tables.test.js` reads the
+  migrations and fails for a table on neither list, saying what to do; a database ahead of the code gets the same warning as the
+  backup ends. In doubt, a table is kept.
+- **60 tables were missing until 2026-12-22**, some of them what a score is worked out from: a restored game dealt its secret roles
+  again, lost its twists and the bot's calls, and every sports game came back with no results (their finals are read each time from
+  `sports_events`, and no job asks ESPN again for a game over three days ago). The restore of an older backup (or one taken with an
+  older checkout's scripts) lists what it's without.
+- **Also in since then:** pictures (a face up to 100 KB, a league's art up to 400 KB; as hex they take twice that in the file), and
+  everyone who has opened the app since 2026-10-31, not only people with a game (their days count for couch points).
+- **Left out of the bot's run log:** `bot_research_runs.result`, each run's parsed answer. On a local log of 1,008 runs (rfl_playtest; no
+  restore has any) it was 2.0 MB of the table's 2.4, up to 7 KB a run. Without it a run is about 400 bytes, so 1,000 runs add 0.4 MB. A
+  restore shows past runs without their answers; what they found is in the episode's research, which is kept.
 
-Check: `node scripts/dev-test/check-backup-restore.js` (local, a made-up group, every table round-tripped).
+Checks, both local: `node scripts/dev-test/check-backup-restore.js` (a made-up group with a row in every table, round-tripped; two minutes) and
+`node scripts/dev-test/check-restored-games.js` (whole backups: every game reads the same after as before; eight minutes). With
+`--without=<table>` the second says which games lean on a table: how to tell where a new one belongs.
 
 ## The stack
 
@@ -462,7 +469,7 @@ is ~1 MB and is never stored): searches and the league index a week, a past day'
 a roster or a season line a day, anything live 3 minutes; when ESPN doesn't answer, the last answer is served. Measured on the real 2026
 World Series (2026-10-27): its four games linked in 7 ESPN calls (3 searches, 4 days' games), 1.4 s, 7 cache rows; linking them again
 took none. Storage: a day's games ~1 KB, a box score ~10 KB, a row per sport season (`sports_links`) and per linked episode
-(`season_events`, ~300 bytes); the job prunes cache rows a week past their time. Not backed up (asked again). **Its players (step 3,
+(`season_events`, ~300 bytes); the job prunes cache rows a week past their time. Backed up since 2026-12-22, all but the cache. **Its players (step 3,
 migration 0149)** come from the linked games: one roster call per team (cached a day), else the team's played games' box scores
 (cached for good once final), so the World Series' 52 players took 2 calls; ~250 bytes a person on `season_cast` (with its headshot's address and ESPN's id).
 Their headshots are hotlinked from ESPN's CDN through its own resizer (`a.espncdn.com/combiner`, ~36 KB each, lazily loaded; no
@@ -488,7 +495,7 @@ scoreboard from three days back to a week ahead until it's final (at most 40 day
 cached; a suspended game's for 30 days, and a game its day's scoreboard hasn't got, moved, looked up on its team's schedule, cached 12
 hours, at most 10 a run: L3 part 3b), a game first seen after it started taking its summary's line (the box score the stats read anyway, cached for good), and
 sets each matchup season's status. Measured on the real 76ers home opener (2026-10-28): 5 ESPN calls in 0.5 s (the schedule, its summary for
-the line, two rosters, the next game's scoreboard), none a second time. Not backed up (asked again).
+the line, two rosters, the next game's scoreboard), none a second time. Backed up since 2026-12-22 (a final isn't asked for again).
 **The daily job's sports upkeep since 2026-11-19 (docs/PLAN-sports-ready.md steps 1.1, 1.2 and 1.4; live since 2026-11-20)**
 runs every hour too (step 1.1: `db/sports-refresh.js`, a step of the hourly GitHub job, so a final is in the standings within the
 hour; no new secret, and no new Neon wake-up, since the job already connects every hour). A run with nothing due reads cached
@@ -896,7 +903,7 @@ also re-reads its calls (a tick is a say). Trivia reads when its row or sheet op
 the show's seasons (season-stats.ts, whose accepted results are kept per server by a fingerprint), and the couch's scores.
 **The bingo bank (docs/PLAN-bingo-bank.md, migration 0146)** replaces the rulebook's moments as a card's squares: about 30 short
 squares per episode, and a season bank of the same, in `bingo_squares` (~150 bytes a square: ~5 KB an episode, ~70 KB a season of
-13; not backed up, like researched trivia: a kept card carries its squares' labels). Written by pasting an AI chat's answer on the
+13; backed up since 2026-12-22, as researched trivia is: a computer player's card is dealt from it). Written by pasting an AI chat's answer on the
 admin episode page for now (free, no model call of ours); step 2 adds a bot run per episode (one more ChatGPT ask on the free VM,
 like trivia's). A card read now also reads the episode's bank (one small indexed query) and, until you tick, deals from it each
 read; a reroll is one upsert. A bank square is settled by the couch's says (the says query bingo already ran for talk shows).
@@ -1007,8 +1014,8 @@ sheet reads it once to know your AI (kept five minutes). The reminder ask (2026-
 while this phone isn't getting notifications: after a save in Your moves until it has asked once on that phone, and on Tonight while its row
 could show; nothing else (what it has asked is kept on the phone). Migration 0135: `user_settings.colour` and `user_settings.ai` (a few bytes each,
 backed up with `user_settings`), and **`user_pictures`**: one picture per person who chooses one, made 256 by 256 in the browser (~10-30
-KB as a JPEG, refused over 100 KB), so a couch of four with pictures is ~100 KB of Neon storage. **Not backed up** (a face, not the game:
-whoever chose it can choose it again). A picture leaves Neon only through `GET /api/people/[id]/picture?v=<version>`, which the browser
+KB as a JPEG, refused over 100 KB), so a couch of four with pictures is ~100 KB of Neon storage. Backed up since 2026-12-22. A picture
+leaves Neon only through `GET /api/people/[id]/picture?v=<version>`, which the browser
 keeps for good (`private, max-age=31536000, immutable`; a new picture is a new version): one read of ~10-30 KB per person, version and
 browser, and only for someone on a couch with them. The home read gains each couch member's chosen colour and picture version (two small
 columns from two LEFT JOINs on tables keyed by person) and one small query for your own. Saving a new name is rare and does a little:
@@ -1181,6 +1188,8 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22, scripts only (run by hand from a PC, nothing on the server):** backups hold 60 tables they had missed, secret roles and
+  every sports score among them, and a test fails for a new table nobody listed (Backups, above). A backup reads about 4 MB more from Neon.
 - **2026-12-22 7:22 AM ET, released on the user's word (56aeb640, gys-56aeb640-x64, migrations 0491 and 0493): release 2.1, the calls during a game, a show that opens at once, and a team's players in order** ([RELEASE-2.1.md](RELEASE-2.1.md)). Live 46 s after the upload began; 17 cards made again in 9.3 s; no errors in the log.
   - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
   - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.

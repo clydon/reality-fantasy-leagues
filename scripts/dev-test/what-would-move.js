@@ -84,9 +84,12 @@ async function snapshot(pool) {
   const { settleEverything } = jiti("../../src/lib/server/community-results.ts");
   let moved = 0;
   try {
-    // A backup holds no app_settings: the copy gets production's rulebooks switch (every season plays by its rulebook, on since
-    // 2026-11-04). Without it a re-read loses a rulebook's own moments (2026-11-20: 17 results gone on a copy, none in production).
-    await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ('rulebooks', 'true'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = 'true'::jsonb");
+    // A backup from before 2026-12-22 holds no app_settings (one since has production's own): the copy gets production's rulebooks switch
+    // (every season plays by its rulebook, on since 2026-11-04). Without it a re-read loses a rulebook's own moments (2026-11-20: 17
+    // results gone on a copy, none in production).
+    await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ('rulebooks', 'true'::jsonb, now()) ON CONFLICT (key) DO NOTHING");
+    // And no tie-break: the run asks what the desk would have if the bot's look never came (below), whatever production's switch says.
+    await pool.query("DELETE FROM app_settings WHERE key IN ('tiebreak', 'tiebreak_from')");
     const { rows: [{ now: t0 }] } = await pool.query("SELECT now()");
     const before = await snapshot(pool);
     console.log(`[moves] ${before.games.size} games, ${before.results.size} results before; settling every episode again …`);
@@ -138,8 +141,8 @@ async function snapshot(pool) {
     console.log(`\n== Notices the run leaves in bells (${told.length}) ==`);
     for (const n of told) console.log(`  ${n.name} [${n.type}] ${n.title} — ${n.body}`);
 
-    // What's left for a person: the desk's Inbox rows for results. A backup holds no app_settings, so the copy's tie-break switch
-    // is off and every question still open shows: what the desk would have if the bot's look never came.
+    // What's left for a person: the desk's Inbox rows for results. The copy's tie-break switch is off (above), so every question still
+    // open shows: what the desk would have if the bot's look never came.
     try {
       const { inbox } = jiti("../../src/lib/server/desk-inbox.ts");
       const rows = (await inbox()).items.filter((i) => i.kind === "split" || i.kind === "stale");

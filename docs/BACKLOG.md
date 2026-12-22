@@ -105,7 +105,6 @@ game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the 
 **652. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
 - **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to
   answer sees the others' only at the result; computer players still answer for up to two minutes after a friend joins (useWatching's 120 s).
-- **`midgame_calls` and `midgame_call_answers` aren't in the backup** (scripts/backup-common.js): a night's calls would be lost with the database.
 - **A write that waits on a refetch after it** (league-page.tsx setStarters: the save, then every read again) shows nothing meanwhile: its
   button should be a `Btn action`. [S]
 - **Home kept across an airing** says "by Wed 8 PM" until its read lands: HOME_READS have no `until`, as the shows' pages do. [S]
@@ -1021,9 +1020,9 @@ the same on a clean tree): the purity rule at lineup-sheet.tsx:183 (`Date.now()`
 `no-require-imports` at src/lib/game/formats/format-timeline.js:22. Done when eslint is clean and the sheet swipe still works.
 [S · cleanup]
 
-**37. Couch points: a backup gap and two ties.** scripts/backup-common.js leaves out `user_days`, so a restore loses everyone's
-days opened: add it to the people tables. Tonight's Stat of the week (`statBoard(...)[0]`) and the hub's Most-watched show take
-the first of a tie: use `leadWorthNaming` (couch-standings.ts:445), as By the numbers does. [S · couch]
+**37. Couch points: two ties.** Tonight's Stat of the week (`statBoard(...)[0]`) and the hub's Most-watched show take the first of
+a tie: use `leadWorthNaming` (couch-standings.ts:445), as By the numbers does. (Its backup gap, `user_days`, closed 2026-12-22 with
+59 other tables: docs/HOSTING.md, Backups.) [S · couch]
 
 **64. The engine lab shows a retired spec part.** `when.ownLock` in tests/fixtures/engine-capabilities.json still shows
 `extras.lateLock`, which nothing has read since the pace took over. Point the row at the game's pace, or drop it. [S · engine]
