@@ -5074,6 +5074,23 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Lane 6 (sports), part 59: holding off waits for nothing; a skip is seen; hockey has its numbers
+
+Story https://claude.ai/artifact/BS5e1eGHbF3JTUVNAdVccY. Impeccable clarify on the bell's lines and the small words; critique on the part's frames (an independent reviewer and the detector: 25/40, its first four fixes made).
+- **Holding off, a game at your own pace is live to you**: the table as it goes, the final by itself, no Show. It's counted as watched as it plays, so turning holding on later never takes back what you saw.
+- **Being behind live wins over holding off**, for the whole week of an own-pace game, even one your seat had begun to count: a page that said the score beside a clock 20 minutes back would spoil it. Showing the score ends it.
+- **A seat two people share keeps up only when both show scores.**
+- **Skip to live asks once.** "You'll see everything that's happened since your clock" is the ask; it counts the game as watched in every game of yours on it. Reaching the end on your own clock asks nothing.
+- **A call's bell line names the couch's game it's in**, always, not only when two are alike.
+- **An answer is said as the answer, a pick as yours**: "You were wrong: Bills won", but "Wrong: you said 44 or fewer".
+- **A total asked as a question is answered in its own whole numbers** ("More than 44", "44 or fewer"); a line you picked yourself keeps Over and Under.
+- **A half's call never says the game's final score.**
+- **One-game results lead with who won**, in the bell and on the page ("Won by 12.9 over Riley · 24.8 points").
+- **A draft's list ranks by average points at that draft's scoring**; a goalie or quarterback in under a third of his team's games comes last, his number still said.
+- **A projection is said only when everyone who counts has one**, and as "4.4 proj", never "of 4.4".
+- **At a title game's final, who's still to play** is the line, and no place is said until it's decided.
+- **Letters:** none changed; frames p59-*.
+
 ## 2026-12-21 · Lane 6 (sports), part 58: your week at your moment, whole; who's out, said where the lineup is set
 
 Story https://claude.ai/artifact/Ako4yM8NiQ2XpHpRcn2nSC. Impeccable critique on the part's frames (an independent reviewer and the detector: 27/40, its three first fixes made), clarify on the week's strip and the lineup sheet's words.

@@ -683,7 +683,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
               {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
-              const sq = p.rows[s.playerId] ?? [];
+              const sq = eps.length ? (p.rows[s.playerId] ?? []) : [];
               return (
                 <div key={s.playerId}>
                   {cutAt(i) && <CutRow />}
@@ -746,7 +746,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-detail leading-[1.4] text-muted-foreground">
-        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

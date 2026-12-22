@@ -65,6 +65,13 @@ still can't start a sports game.
   so week-view.ts `statWeeksOf` reads `ActiveRosterLogic.episodeScore` (`started` who counted, `bench` who missed), never
   `lineupFor` (empty: every point read "On bench"). The week's push tells such a game too (results.ts `week`).
 - **The watch along's games come from the matchup, not the hub** (lane 6 part 21): `/api/sports/mine` keeps one game of yours a matchup (the hub's scores strip), so anything listing your games on one matchup reads the matchup's own (`matchupCouch`, the model's `games`): the door had no card for a draft beside a Call it. And a live table read behind live on your own clock says nothing (the server's table is live; only the phone knows your moment).
+- **Holding off at your own pace** (lane 6 part 59): a seat whose people all show sports scores is moved to the week being played, as
+  showing its score moves it (sport-pace.ts `seatsShowing`, inside `keepSportPace`; the state's `paceBegun`), so `isCatchingUp` is false
+  for it and every read, push and move agrees. It's a write at the first read after a kickoff, and holding on again doesn't undo it. The
+  one read that differs is someone behind live on their own clock or as if live: season-games.ts `readHere` holds the week (`heldWeek`,
+  `heldAt`), never written. A check's world needs `hide_sports_scores` false (redesign-map-world.js `--off=alex --own`), not `--shown`.
+- **Showing a score rereads the screens** (part 59: scores.tsx `setShownReread`): never add a refetch beside a Show; it runs once the
+  server has it.
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
   the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
 - **Your moves read a state without box scores** (lane 6 part 57: due-moves.ts and cards.ts stamp air times, not stats), so
@@ -164,3 +171,6 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   puck drop, the first pitch, kickoff; `StartWord` for a line's first word). Never type "kickoff": `tests/sports-start-word.test.js`
   fails on it anywhere under src/ (a football-only line says `start-word: football`). An NBA game for frames:
   `scripts/dev-test/real-game-world.js up --event=<ESPN id> --league=basketball/nba` (a real game, made before its stored start).
+- **A league's leaders are what ranks a draft** (lane 6 part 59): a sport with no `leaders` (leaders.ts) ranks its draft room by roster order
+  with no number, its computer players the same, and has no Players tab. Its first null is cached an hour (sports_cache
+  `espn:leaders:<league>`): delete the row when you add one. A position one man plays (`Sport.oneStarts`) sinks its backups.
