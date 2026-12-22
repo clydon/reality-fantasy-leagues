@@ -147,7 +147,7 @@ function nameReturnArt(fromPath: string) {
   nameArt(art ?? null);
 }
 
-type Entries = EventTarget & { currentEntry: { index: number } | null; entries(): { url: string | null }[] };
+type Entries = EventTarget & { currentEntry: { index: number } | null; entries(): { url: string | null; key: string }[] };
 
 /**
  * How far back (in entries) the nearest page `match` takes is, and its path: passing over this page's own entries (a
@@ -181,6 +181,18 @@ function cameFrom(): string | null {
   return url ? new URL(url).pathname + new URL(url).search : null;
 }
 
+/** The history's own mark for the page you're on, under any sheet's entries (they hold its address too), or null where the browser can't say.
+ *  The same when you come back to it; another when the same link is opened again. */
+export function pageEntry(): string | null {
+  if (typeof window === "undefined") return null;
+  const nav = (window as unknown as { navigation?: Entries }).navigation;
+  if (!nav?.currentEntry) return null;
+  const all = nav.entries();
+  let i = nav.currentEntry.index;
+  while (i > 0 && all[i - 1]?.url && all[i - 1].url === all[i]?.url) i--;
+  return all[i]?.key ?? null;
+}
+
 const onEntry = (f: () => void) => {
   const nav = (window as unknown as { navigation?: Entries }).navigation;
   // A beat later: Next puts its entry on from an insertion effect, where React takes no updates.
@@ -198,6 +210,8 @@ export function useCameFrom(): string | null {
 export function useCameFromAddress(): string | null {
   return useSyncExternalStore(onEntry, cameFrom, () => null);
 }
+/** pageEntry, kept current (as useCameFrom is). */
+export const usePageEntry = (): string | null => useSyncExternalStore(onEntry, pageEntry, () => null);
 
 /** The browser's back, `steps` pages, moving the screen as `kind` says (see the top of this file). From an open sheet (a
  *  desk page's Delete, held down), past the sheet's entry too. */

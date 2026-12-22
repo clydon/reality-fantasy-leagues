@@ -260,7 +260,7 @@ function Nobody({ ctx, narrowed, out }: { ctx: Ctx; narrowed: boolean; out: numb
       <b className="type-section block">{narrowed ? "Nobody here" : "None recorded"}</b>
       <p className="type-row mt-2 font-normal text-muted-foreground">{narrowed ? "Nobody has any with this filter." : out.length === mark ? "It isn’t in yet." : `Nobody’s recorded for this one through ${ctx.episode} ${mark}.`}</p>
       {!narrowed && !ctx.show.readOnly && (
-        <button type="button" data-add-missing onClick={() => nav.push(`${paths.show(ctx.seasonId, "episodes")}?page=ep${mark}&add=1`)} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-add-missing onClick={() => nav.push(paths.episode(ctx.seasonId, mark, { add: true }))} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
           <Plus className="size-[18px]" aria-hidden />
           Did somebody? Add it
         </button>
@@ -600,7 +600,7 @@ function SpotSheet({ ctx, s, eps, order, rank, open, onMove }: { ctx: Ctx; s: St
           </>
         )}
         <div className="mt-3 border-t border-border [&>:last-child]:border-b-0">
-          {ep && <Door icon={List} attr="episode" onClick={() => leave(`${paths.show(seasonId, "episodes")}?page=ep${ep}`)}>{`All of ${ctx.episode} ${ep}`}</Door>}
+          {ep && <Door icon={List} attr="episode" onClick={() => leave(paths.episode(seasonId, ep))}>{`All of ${ctx.episode} ${ep}`}</Door>}
           <Door icon={UserRound} attr="person" onClick={() => leave(paths.person(seasonId, p.name))}>{`Everything ${p.first} did`}</Door>
         </div>
       </div>

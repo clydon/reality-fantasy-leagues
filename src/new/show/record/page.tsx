@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { m } from "@/components/motion";
-import { useSearchParams } from "next/navigation";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
@@ -15,6 +14,8 @@ import { airedAt, dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
 import { openWhere, type ShowData } from "../../screens/show-space";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
@@ -40,6 +41,7 @@ import { AddHost } from "./add-sheet";
 import { newsOf } from "./fixes";
 import { LowerThird, useFixing, useLookedFixes } from "./fixing";
 import { MomentSheet } from "./moment-sheet";
+import { useLinkAsk } from "./pick";
 import { NightSheet } from "./sheets";
 import { StillIn } from "./still-in";
 
@@ -89,13 +91,12 @@ function SeenEpisode({ seasonId, show, n, row, mark }: { seasonId: string; show:
 function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: string | null; mark: number }) {
   const { show, sc, facts, night, ep } = read0;
   const ro = !!show.readOnly;
-  // A link may name someone (?who=: a castaway's story, "When did Drew go home?"), a question (?asked=) or open Add (?add=1).
-  const params = useSearchParams();
-  const linked = params.get("page") === `ep${ep}`;
-  const onSheet = linked && ["who", "asked", "add"].some((k) => params.get(k));
+  // A link may name someone (?who=: a castaway's story, a stat's night), a question (?asked=) or open Add (?add=1: "When did Drew go home?").
+  const link = useLinkAsk(ep);
+  const nav = useNav();
   // Its parts arrive once, the first time it's news to you; never under a sheet or the Tune in, where nobody would see it.
   const tuning = useTuningIn(read0.seasonId);
-  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || onSheet || tuning });
+  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning });
   const ctx: Ctx = { ...read0, play: arrival.play };
   const read = useMemo(() => {
     const parts = partsOf(facts, ep, sc, night, turn);
@@ -110,11 +111,11 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
   const yours = useHeldOrder(read.yours);
   const others = useHeldOrder(read.others);
   const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
-  const [person, setPerson] = useState<string | null>(() => (linked ? ([...sc.cast, ...sc.gone].find((c) => c.name === params.get("who"))?.name ?? null) : null));
+  const [person, setPerson] = useState<string | null>(() => (link?.who && !link.add ? ([...sc.cast, ...sc.gone].find((c) => c.name === link.who)?.name ?? null) : null));
   const { openAdd, closeAdd, setOn } = useFixing();
   const [changes, setChanges] = useState(false);
   useEffect(() => {
-    if (linked && params.get("add") === "1" && !ro) openAdd(params.get("who") ? `${called(params.get("who")!)} ` : "");
+    if (link?.add && !ro) openAdd(link.who ? `${called(link.who)} ` : "");
     return () => {
       closeAdd();
       setOn(false);
@@ -122,7 +123,6 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
     // The link is followed once, as the episode opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const drill = useGameDrill(show);
   const filling = useFill(ctx.seasonId, !ro && !!show.header?.filling).data;
 
   const { parts, moments } = read;
@@ -142,7 +142,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
   const asked = (ctx.fix?.opinions ?? []).filter((o) => o.ep === ep && o.who.you && !o.answer && about(o)).at(-1) ?? null;
   // A notice's link to one (?asked=): its moment open, on the question while it's still yours to answer. Followed once, when it's here.
   const [followed, setFollowed] = useState(false);
-  const linkedAsk = linked && !followed && !ro && params.get("asked") ? (ctx.fix?.opinions.find((o) => o.id === params.get("asked")) ?? null) : null;
+  const linkedAsk = !followed && !ro && link?.asked ? (ctx.fix?.opinions.find((o) => o.id === link.asked) ?? null) : null;
   if (linkedAsk) {
     setFollowed(true);
     const mo = about(linkedAsk);
@@ -277,17 +277,12 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
             name={person}
             night={read.nightBy(person)}
             onMoment={(mo) => setMoment({ mo, who: person })}
-            onSeason={() => {
-              const name = person;
-              setPerson(null);
-              // Their season opens as this sheet goes (one sheet at a time, as the drill's own do).
-              setTimeout(() => drill.open({ kind: "cast", name }), 230);
-            }}
+            // Their own page under Castaways: the sheet goes with this one, and Back comes to the night's page.
+            onSeason={() => nav.push(paths.person(ctx.seasonId, person))}
             onClose={() => setPerson(null)}
           />
         )
       )}
-      {drill.sheets}
     </m.div>
   );
 }
@@ -315,7 +310,10 @@ function progressLine(show: ShowData): string | null {
 function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
   const { mark } = lab;
   const now = useNow(false);
+  const nav = useNav();
+  // Someone's own page under Castaways, all of it on the phone already; before anything's counted, who they are (as Castaways' own faces do).
   const drill = useGameDrill(show);
+  const counted = !!useSeasonStats(seasonId, show.couch?.id ?? null).data?.through;
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   const pace = paceReveal(show);
@@ -379,7 +377,7 @@ function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: Show
       {paced.node}
       {asking && <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play={asking.play} onReveal={() => openReveal(asking.n)} />}
     </div>
-    {faces && <StillIn show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />}
+    {faces && <StillIn show={show} lab={lab} open={(name) => (counted ? nav.open(paths.person(seasonId, name)) : drill.open({ kind: "cast", name }))} />}
     {drill.sheets}
     </>
   );

@@ -5,16 +5,19 @@
 // opinion. Every fix says who it moves before it's sent. Whoever runs the season can settle one by hand, over the check too, or change it only
 // in a game of theirs. Steps share one sheet, and Back keeps the choice.
 import { useState, type ReactNode } from "react";
-import { ArrowRight, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, ChartColumn, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/components/motion";
 import { stagesOf } from "@/lib/game/score-stages";
 import { backstage, flagResult, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
 import { useMe } from "../../session";
 import { Avatar } from "../../ui/bars";
 import { BusyBits, useAction } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
+import { useEvery } from "../every/page";
 import { first } from "../moves";
 import { EASE } from "../tonight/motion";
 import { askedBy, AskChatGpt, StateTag, Struck, TakeBack, useFixing } from "./fixing";
@@ -443,6 +446,7 @@ type Step =
 export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNight, onClose }: { ctx: Ctx; moment: Moment; who?: string; asked?: OpinionView | null; onBack?: () => void; /** To someone's whole night, from a moment opened on the page. */ onNight?: (name: string) => void; onClose: () => void }) {
   const { sc, show, call, facts } = ctx;
   const me = useMe();
+  const nav = useNav();
   const setFixing = useFixing((s) => s.setOn);
   const ro = !!show.readOnly;
   const [steps, setSteps] = useState<Step[]>([{ k: "main" }]);
@@ -471,6 +475,12 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
 
   const worth = useFixOutcome(ctx.seasonId, ctx.couchId, !ro && mo.kind === "event" && ctx.rec.game && !gameOnly && step.k === "main" ? bodyOf(ctx.ep, removeFix(mo, units, [], sc)) : null);
   const value = worth.data && { ...worth.data, places: [], also: [], games: worth.data.games.map((g) => ({ ...g, players: g.players.map((p) => ({ ...p, delta: -p.delta })) })) };
+
+  // Everyone's of it, all season: its own page under Castaways, by episode, on whoever this is about. Read as the sheet opens, so the page is
+  // there on the tap; the door goes only for one the season's stats don't list.
+  const every = useEvery(ctx.seasonId, show, mo.kind === "event").ctx;
+  const listedStat = mo.kind === "event" && (!every || !!every.book.statOf(mo.type));
+  const about = one && !one[0].group ? one[0].name : null;
 
   const tribe = mo.units.every((u) => u.group);
   const byGroups = !!sc.groups.length && (mo.units.some((u) => u.group) || eventOf(sc, mo.type).entry?.type === "group");
@@ -518,14 +528,15 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
             </div>
             {mine.length > 0 && mo.units.length > mine.length && <p className="type-small -mt-2 text-muted-foreground">Also {whoOf(mo.units.filter((u) => !mine.includes(u)), call)}</p>}
             {units.some((u) => u.group) && <p className="type-small -mt-2 text-muted-foreground">{units.flatMap((u) => u.people).map(call).join(", ")}</p>}
-            {/* Opened off the page: more about them first, whatever's wrong after. */}
-            {!who && onNight && units.length < 3 && units.every((u) => !u.group) && (
-              <div className="-my-2 flex flex-col">
-                {units.map((u) => (
-                  <Door key={u.name} icon={UserRound} attr="night" onClick={() => onNight(u.name)}>{`${call(u.name)}’s whole night`}</Door>
-                ))}
-              </div>
-            )}
+            {/* More about it first, whatever's wrong after: their night, where it was opened off the page, and everyone's of it. */}
+            <div className="-my-2 flex flex-col empty:hidden">
+              {!who && onNight && units.length < 3 && units.every((u) => !u.group) && units.map((u) => (
+                <Door key={u.name} icon={UserRound} attr="night" onClick={() => onNight(u.name)}>{`${call(u.name)}’s whole night`}</Door>
+              ))}
+              {listedStat && (
+                <Door icon={ChartColumn} attr="stat" onClick={() => nav.push(paths.stat(ctx.seasonId, mo.type, { who: about, ep: about ? mo.ep : null, by: "episode" }))}>Everyone, all season</Door>
+              )}
+            </div>
             {asked && <Answer ctx={ctx} o={asked} />}
             {f && <Stands ctx={ctx} f={f} onDone={onClose} />}
             {said.map((o) => (

@@ -71,8 +71,9 @@ export function FaceRow({ people, size = 28, max = 5, on = "var(--background)", 
 
 /** The hub's pages a stat is opened from, by their name there (hub/couch-pages.tsx PAGES). */
 const HUB_PAGES: Record<string, string> = { numbers: "By the numbers", previously: "Previously on" };
-/** What the page behind this one is called, by its address: "Votes survived", "Devin", "Episodes", "By the numbers". */
-function nameOf(address: string | null, seasonId: string, show: ShowData, book: Book | null): string {
+/** What the page behind this one is called, by its address: "Votes survived", "Devin", "Episodes", "By the numbers". The Episodes tab's Back says
+ *  it too (record/header.tsx). */
+export function nameOf(address: string | null, seasonId: string, show: ShowData, book: Book | null): string {
   const [path, query] = (address ?? "").split("?");
   const p = path.split("/").filter(Boolean).map(decodeURIComponent);
   if (p[0] === "home") return HUB_PAGES[new URLSearchParams(query).get("page") ?? ""] ?? "Home";

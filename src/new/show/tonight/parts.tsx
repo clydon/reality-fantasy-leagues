@@ -55,9 +55,9 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
   const nav = useNav();
   return (
     <div className="relative z-10 flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
-      <button type="button" onClick={back?.onClick ?? (() => nav.back(paths.home))} className="nd-press flex h-11 flex-none items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
-        <ChevronLeft className="size-5" aria-hidden />
-        {back?.label ?? "Home"}
+      <button type="button" data-back onClick={back?.onClick ?? (() => nav.back(paths.home))} className="nd-press flex h-11 max-w-[46%] flex-none items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
+        <ChevronLeft className="size-5 flex-none" aria-hidden />
+        <span className="truncate">{back?.label ?? "Home"}</span>
       </button>
       {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
       {/* A long one takes two smaller lines ("The Real Housewives of Salt Lake City 6"), never its season cut off. */}

@@ -4,13 +4,13 @@
 // (tonight/strip.tsx: Tonight's own), then the episode the page is on, by its title. An episode you haven't seen has no title here: one
 // can give it away. Its frame paints from the first frame on the cached show; the strip and the title hold their places until known.
 import type { ReactNode } from "react";
-import { called } from "@/lib/game/cast-name.js";
 import { episodesOf, isTabOf, type ShowData } from "../../screens/show-space";
 import { useFinalLine } from "../../final-words";
-import { useCameFrom, useNav } from "../../nav";
-import { paths, type ShowTab } from "../../routes";
-import { tabLabel } from "../../ui/show-bar";
+import { useCameFromAddress, useNav } from "../../nav";
+import { paths } from "../../routes";
 import { useNow } from "../../ui/bars";
+import { useEvery } from "../every/page";
+import { nameOf } from "../every/pieces";
 import { aired, type Lab } from "../tonight/data";
 import { ArtField, GlassBar } from "../tonight/parts";
 import { SeasonStrip } from "../tonight/strip";
@@ -39,13 +39,13 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
   const now = useNow(false);
   const nav = useNav();
   const [n, pick] = useEpisodeOn(h.seasonId, show, lab);
-  // Opened by a link on another of the show's tabs ("Ep 8 in full" on Tonight): Back goes there, and says so.
-  const from = useCameFrom();
-  const tab = from && from !== paths.show(h.seasonId, "episodes") && isTabOf(h.seasonId)(from) ? (from.split("/")[3] as ShowTab) : null;
-  // A page under a tab (a stat's, or someone's: /cast/stats/<stat>, /cast/people/<name>): Back is that page, by its own name.
-  const under = tab ? from!.split("/").slice(4) : [];
-  const word = under[0] === "people" && under[1] ? called(decodeURIComponent(under[1])) : under[0] === "stats" ? "Stats" : tabLabel(tab ?? "episodes", { episodes: show.words.episodesTab, cast: show.words.peopleTab });
-  const to = tab && !show.readOnly ? { label: word, onClick: () => nav.back(under.length ? from! : paths.show(h.seasonId, tab)) } : back;
+  // Opened by a link on another of the show's tabs ("Ep 8 in full" on Tonight), or on a page of Castaways' ("All of Episode 8" on a stat's
+  // night): Back goes there, by the name that page has everywhere (every/pieces.tsx nameOf; a stat's needs the season's stats, which it has read).
+  const address = useCameFromAddress();
+  const from = address?.split("?")[0] ?? null;
+  const known = !show.readOnly && !!from && from !== paths.show(h.seasonId, "episodes") && isTabOf(h.seasonId)(from);
+  const { ctx: stats } = useEvery(h.seasonId, show, known && from!.startsWith(`${paths.show(h.seasonId, "cast")}/`));
+  const to = known ? { label: from === paths.show(h.seasonId, "cast") ? show.words.peopleTab : nameOf(address, h.seasonId, show, stats?.book ?? null), onClick: () => nav.back(from!) } : back;
   const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
   // Past your mark it has no title here, so its number is said once.
   const name = (lab && n <= lab.mark && lab.titles[n]) || null;

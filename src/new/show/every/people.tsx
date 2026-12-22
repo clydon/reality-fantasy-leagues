@@ -12,7 +12,6 @@ import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Sheet } from "../../ui/sheet";
 import { useGameDrill } from "../game-sheets";
-import { DisputeSheet } from "../something-wrong";
 import { upTo, useRanks } from "./home";
 import { Door, FaceRow, Pic, SubBar, press, type Ctx } from "./pieces";
 import { AFTER } from "./stat";
@@ -25,8 +24,8 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
   const ranks = useRanks(ctx);
   const [picking, setPicking] = useState(false);
   // Their story: the castaway's sheet as every other screen opens it (who they are, what they hold, an episode at a time, who has them).
-  const [flagging, setFlagging] = useState<{ episode: number; who: string } | null>(null);
-  const drill = useGameDrill(show, { onFlag: ctx.couchId ? (episode, who) => setTimeout(() => setFlagging({ episode, who }), AFTER) : null });
+  // Something wrong on one of its episodes is fixed where the results are: that episode's page, on them (record/), once the sheets are down.
+  const drill = useGameDrill(show, { onFlag: show.readOnly ? null : (episode, who) => setTimeout(() => nav.push(paths.episode(seasonId, episode, { who })), AFTER) });
   const about = useSeasonStats(seasonId, ctx.couchId).data;
   const them = about?.cast.find((c) => c.name === p.name);
   const mine = (s: Stat) => ranks.get(s.key)?.find((r) => r.name === p.name);
@@ -85,7 +84,6 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
       })}
       <PickPerson open={picking} onOpenChange={setPicking} title={`${p.first} and who?`} ctx={ctx} except={[p.name]} onPick={(name) => nav.push(paths.person(seasonId, p.name, name))} />
       {drill.sheets}
-      {flagging && ctx.couchId && <DisputeSheet seasonId={seasonId} couchId={ctx.couchId} episode={flagging.episode} who={flagging.who} onClose={() => setFlagging(null)} />}
     </section>
   );
 }
