@@ -176,8 +176,8 @@ function onTap(e: MouseEvent) {
 // ---- putting back ----
 
 /** Put a kept read into the cache, unless the page has a newer answer. It stays for the visit (a show opened an hour in opens at once). Whatever
- *  shows it asks again, however lately it was kept: a page whose code comes in after this (a show's Episodes tab) would take a minute-old answer
- *  for the latest, and opened again a moment later it would never ask. */
+ *  shows it asks again, however lately it was kept: a part of a page that's drawn after this (what's under an episode, another tab) would take a
+ *  minute-old answer for the latest, and opened again a moment later it would never ask. */
 function putBack(qc: QueryClient, r: KeptRead) {
   const q = qc.getQueryCache().build(qc, { queryKey: r.key, gcTime: Infinity });
   if (q.state.data !== undefined) return;

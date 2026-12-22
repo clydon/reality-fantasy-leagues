@@ -48,6 +48,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
 import { TonightBody, useBodyReads } from "./tonight/body";
+import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
 
@@ -84,6 +85,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const { play } = useLook();
   const seen = latestSeen(show);
   useBodyReads(show, lab ? (lab.last?.number ?? null) : seen);
+  useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
   return (

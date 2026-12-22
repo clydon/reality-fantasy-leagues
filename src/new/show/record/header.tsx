@@ -14,12 +14,14 @@ import { nameOf } from "../every/pieces";
 import { aired, type Lab } from "../tonight/data";
 import { ArtField, GlassBar } from "../tonight/parts";
 import { SeasonStrip } from "../tonight/strip";
+import { latestSeen } from "../night";
 import { FixButton } from "./fixing";
 import { usePickedEpisode } from "./pick";
 
-/** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. */
+/** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. Until the
+ *  show's own reads are in (no `lab`), by your mark as Home has it: which episode to ask for beside them (ahead.ts). */
 export function useEpisodeOn(seasonId: string, show: ShowData, lab: Lab | null): [number, (n: number) => void] {
-  const mark = lab?.mark ?? 0;
+  const mark = lab?.mark ?? latestSeen(show) ?? 0;
   const last = Math.max(mark, show.latestAired, show.upNext?.number ?? 0, ...(show.episodes?.episodes ?? []).map((e) => e.number));
   return usePickedEpisode(seasonId, mark, mark || (show.latestAired ? 1 : (show.upNext?.number ?? 1)), last || episodesOf(show) || 1);
 }

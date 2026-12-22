@@ -798,10 +798,11 @@ export const UNDO_WORDS = { made: "Made · the couch hears in 10 s", alone: "Mad
 
 /**
  * The couch's calls on an episode you haven't started (Tonight, behind; the journey's "Behind without the live view"): read with no
- * clock (open until you start watching), the ones still waiting on you counted for Tonight's row.
+ * clock (open until you start watching), the ones still waiting on you counted for Tonight's row. `asked`: it has been answered, or won't be.
  */
 export function useCallsBefore(seasonId: string | null, couchId: string | null, n: number | null) {
   const [read, setRead] = useState<CallsRead | null>(null);
+  const [asked, setAsked] = useState(false);
   const [sc, setSc] = useState<ScoreIt | null>(null);
   const load = useCallback(async () => {
     if (!seasonId || !n) return;
@@ -815,8 +816,8 @@ export function useCallsBefore(seasonId: string | null, couchId: string | null, 
     if (!seasonId || !n) return;
     let on = true;
     showCallsApi.read(seasonId, couchId, n, null).then(
-      (r) => on && setRead(r),
-      () => on && setRead(null)
+      (r) => on && (setRead(r), setAsked(true)),
+      () => on && (setRead(null), setAsked(true))
     );
     return () => {
       on = false;
@@ -827,7 +828,7 @@ export function useCallsBefore(seasonId: string | null, couchId: string | null, 
     scoreApi.shapes(seasonId, couchId, n).then(setSc, () => {});
   }, [seasonId, couchId, n, read, sc]);
   const waiting = (read?.calls ?? []).filter((v) => v.openness === "open" && !v.yours && !v.maker.you);
-  return { read, sc, waiting, load };
+  return { read, sc, waiting, load, asked };
 }
 
 /** The calls on an episode, answered before you start: each card, your call a tap (it closes for you once you start watching). */
@@ -876,7 +877,10 @@ export function CallsBeforeSheet({ open, onClose, seasonId, couchId, n, title, b
  * where research says it wasn't shown. Nothing when the episode had no calls. Watchers too: a call is anyone's on the couch.
  */
 export function CallsAfter({ seasonId, couchId, n, title }: { seasonId: string; couchId: string | null; n: number; title: string }) {
-  const calls = useCallsBefore(seasonId, couchId, n);
+  return <CallsOn seasonId={seasonId} couchId={couchId} n={n} title={title} calls={useCallsBefore(seasonId, couchId, n)} />;
+}
+/** The same, read by whoever draws it. */
+export function CallsOn({ seasonId, couchId, n, title, calls }: { seasonId: string; couchId: string | null; n: number; title: string; calls: ReturnType<typeof useCallsBefore> }) {
   const [busy, setBusy] = useState(false);
   const list = calls.read?.calls ?? [];
   if (!list.length) return null;

@@ -6,9 +6,10 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ChevronRight, FileText, Gamepad2, History, MessageCircle, Play, RotateCcw, Smile } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { useSeasonWaivers } from "../../data";
+import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
+import { useShown } from "../../ui/loaded";
 import { Sheet } from "../../ui/sheet";
 import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
@@ -20,9 +21,8 @@ import { writeUpOf } from "../tonight/words";
 import { GifStack, openGif, showLabel, type GifTarget } from "../react";
 import { useOpenReveal } from "../reveal";
 import { ShowChangeCard } from "../show-change";
-import { CallsAfter } from "../show-calls";
+import { CallsOn, useCallsBefore } from "../show-calls";
 import { CorrectionPlate, CorrectionsPlate } from "../something-wrong";
-import { useEpisodeResults } from "../../data";
 import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
@@ -50,7 +50,24 @@ function RowInside({ icon: Icon, small, end, children }: { icon: typeof Play; sm
   );
 }
 
-export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow; /** Its changes are open. */ changes: boolean; setChanges: (open: boolean) => void }) {
+type FootProps = { ctx: Ctx; e: EpisodeRow; /** Its changes are open. */ changes: boolean; setChanges: (open: boolean) => void };
+/** Under the episode, and read after it: its place is held until all of it is in, so a row never moves under a thumb. */
+export function Foot(props: FootProps) {
+  return useShown() ? <FootRows {...props} /> : <FootHeld />;
+}
+function FootHeld() {
+  return (
+    <div data-foot-held aria-hidden className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
+      {[84, 52, 52, 52, 52].map((h, i) => (
+        <div key={i} className="flex items-center gap-3 border-b border-border last:border-b-0" style={{ height: h }}>
+          <span className="size-5 flex-none rounded-[2px] bg-secondary" />
+          <span className="h-3 w-36 rounded-[2px] bg-secondary" />
+        </div>
+      ))}
+    </div>
+  );
+}
+function FootRows({ ctx, e, changes, setChanges }: FootProps) {
   const show = ctx.show;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -59,6 +76,7 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
   const [open, setOpen] = useState<"story" | "games" | null>(null);
   const ro = !!show.readOnly;
   const results = useEpisodeResults(seasonId, couchId, n);
+  const calls = useCallsBefore(seasonId, couchId, n);
   const waivers = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro).data?.games ?? [];
   const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo };
   const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
@@ -68,6 +86,11 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
     ...(w.stage === "open" && w.period?.episode === n && (w.replace.length || w.swapsAllowed) ? [{ w, r: null }] : []),
   ]);
   const plays = !ro && show.games.some((g) => g.yourRole);
+  const added = useCouchMoments(seasonId, couchId, n, plays);
+  const change = useShowChange(seasonId, couchId, n, plays);
+  const waiting = results.isLoading || added.isLoading || change.isLoading;
+  // Here already (come back to, or kept on this phone), it's drawn at once and the calls join it: they're asked for each time.
+  const [had] = useState(!waiting);
   const talk = !show.solo && !!couchId && !ro;
   // What's been changed here: the fixes, newest first, then what else the shared results changed, and any house ruling.
   const fixes = ctx.fixes.filter((f) => f.ep === n && f.state !== "back").reverse();
@@ -81,11 +104,12 @@ export function Foot({ ctx, e, changes, setChanges }: { ctx: Ctx; e: EpisodeRow;
     const k = c.ruling || c.hereOnly || !c.batch ? c.decisionId : c.batch;
     saves.set(k, [...(saves.get(k) ?? []), c]);
   }
+  if (waiting || (!had && !calls.asked)) return <FootHeld />;
   const story = e.summary ? writeUpOf(e, (e.out ?? []).map((c) => c.name), "").sentence ?? e.summary : ro ? "No recap yet" : "No recap yet. Anyone here can get one";
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
-      <CallsAfter seasonId={seasonId} couchId={couchId} n={n} title={`Ep ${n}`} />
+      <CallsOn seasonId={seasonId} couchId={couchId} n={n} title={`Ep ${n}`} calls={calls} />
       {plays && (
         <div className="px-4">
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />

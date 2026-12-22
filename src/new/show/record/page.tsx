@@ -19,6 +19,7 @@ import { paths } from "../../routes";
 import { openWhere, type ShowData } from "../../screens/show-space";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
+import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { openEpisodeAsk } from "../episode-ask";
 import { useGameDrill } from "../game-sheets";
@@ -38,6 +39,7 @@ import { useArrival, useHeldOrder, useLanding } from "./landing";
 import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
+import { useFirstReads } from "./ahead";
 import { newsOf } from "./fixes";
 import { LowerThird, useFixing, useLookedFixes } from "./fixing";
 import { MomentSheet } from "./moment-sheet";
@@ -48,6 +50,7 @@ import { StillIn } from "./still-in";
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
   const [n] = useEpisodeOn(seasonId, show, lab);
+  useFirstReads(seasonId, show, n);
   const row = show.episodes?.episodes.find((e) => e.number === n) ?? null;
   // The episodes or your games didn't come back: said, with a way on, never a wait for something that isn't coming.
   if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
@@ -124,6 +127,8 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const filling = useFill(ctx.seasonId, !ro && !!show.header?.filling).data;
+  // What's under the episode is read once the episode is there to see, never what it waits for.
+  const shown = useShown();
 
   const { parts, moments } = read;
   const ends = together(parts.find((p) => p.id === "left")?.moments ?? []);
@@ -249,7 +254,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
         )}
         <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} />
       </div>
-      {!!moments.length && coming}
+      {!!moments.length && shown && coming}
       {/* Room under the last row for the lower third. */}
       {!ro && <div aria-hidden className="h-[76px]" />}
       {!ro && <LowerThird ctx={ctx} asked={asked} onAnswer={(o) => setMoment({ mo: about(o)!, who: o.name, asked: o })} onOpen={openFix} />}

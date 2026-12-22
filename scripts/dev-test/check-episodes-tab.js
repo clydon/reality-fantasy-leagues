@@ -1,7 +1,8 @@
 // A show's Episodes tab, checked on the real route (docs/PLAN-episodes-tab.md): nothing past a viewer's mark leaves the server or is on the
 // page; each thing the old tab had is in its new home; a person's lines add up to their number, and your team to its total;
 // an episode still to come says who's still in as far as they've seen and no more; an episode arrives once, and never on a return visit; no name
-// or count is broken across two lines on any episode, at 390 and 320 ("7 PEO PLE").
+// or count is broken across two lines on any episode, at 390 and 320 ("7 PEO PLE"); what the page is drawn from is asked for with the show's own
+// reads, what's under it once it's there, and from Tonight all of it quietly beforehand, so a tap finds it (2026-12-22: the tab was 2 s slower).
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete|after
 //   BASE=http://localhost:3031 node scripts/dev-test/check-episodes-tab.js [--who=alex,casey,sam]
@@ -44,6 +45,9 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
       await page.goto(`${BASE}/show/${W.seasonId}/episodes`, { waitUntil: "load" });
       await page.locator("[data-record]").first().waitFor({ timeout: 60000 });
       const n = Number(await page.locator("[data-record]").getAttribute("data-record"));
+      // What's under it comes after it, in a place held for it.
+      check((await page.locator("[data-foot-held], [data-foot]").count()) === 1, `${who}: the foot's place is there with the episode`);
+      await page.locator("[data-foot]").waitFor({ timeout: 30000 });
 
       // Nothing past the mark.
       const rec = (await get("/record")).body;
@@ -122,6 +126,51 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
       check(!(await plays()), "arrives: and never on a return visit");
     } finally {
       await close();
+    }
+  }
+  if (people.includes("alex")) {
+    const asks = (page) => {
+      const log = [];
+      const names = (u) => (u.pathname === "/api/screen" ? u.searchParams.getAll("p") : [u.pathname]).map((p) => p.replace(/\?.*/, "").replace(/^\/api\/seasons\/[\w-]+/, ""));
+      page.on("request", (r) => {
+        const u = new URL(r.url());
+        if (r.method() === "GET" && u.pathname.startsWith("/api/")) log.push({ r, at: Date.now(), end: null, names: names(u) });
+      });
+      for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => log.filter((l) => l.r === r).forEach((l) => (l.end = Date.now())));
+      return log;
+    };
+    const FIRST = (n) => ["/record", `/record/${n}`, "/fixes"];
+    for (const way of ["address", "tonight"]) {
+      const { page, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce" });
+      try {
+        const log = asks(page);
+        const shown = page.locator("[data-loaded] [data-record]").first();
+        if (way === "address") {
+          await page.goto(`${BASE}/show/${W.seasonId}/episodes`, { waitUntil: "commit" });
+          await shown.waitFor({ timeout: 60000 });
+          const at = Date.now();
+          const n = await shown.getAttribute("data-record");
+          const first = log.find((l) => l.names.includes("/games"));
+          check(FIRST(n).every((x) => first?.names.includes(x)), "asks: the episode's own reads go with the show's, in one call", log.map((l) => l.names));
+          await quiet();
+          const under = log.filter((l) => l.names.some((x) => /^\/(results|couch-moments|show-changes)\//.test(x)));
+          check(under.length > 0 && under.every((l) => l.at > first.end), "asks: and what's under it only after", under.map((l) => [l.names, l.at - at]));
+        } else {
+          await page.goto(`${BASE}/show/${W.seasonId}/tonight`, { waitUntil: "load" });
+          await page.locator('[data-loaded] [data-tab="tonight"]').waitFor({ timeout: 60000, state: "attached" });
+          for (let i = 0; i < 60 && !log.some((l) => l.names.includes("/record") && l.end); i++) await page.waitForTimeout(250);
+          const ahead = log.find((l) => l.names.includes("/record"));
+          check(!!ahead && log.every((l) => l === ahead || l.at > ahead.at || (l.end !== null && l.end <= ahead.at)), "asks: from Tonight, quietly, once everything on it is in", log.map((l) => [l.names, l.at - log[0].at, l.end - log[0].at]));
+          await quiet();
+          const before = log.length;
+          await page.locator('a[href$="/episodes"]').filter({ visible: true }).last().click();
+          await shown.waitFor({ timeout: 30000 });
+          const n = await shown.getAttribute("data-record");
+          check(!log.slice(before).some((l) => l.end === null && FIRST(n).some((x) => x !== "/fixes" && l.names.includes(x))), "asks: so the tap waits for none of it", log.slice(before).map((l) => l.names));
+        }
+      } finally {
+        await close();
+      }
     }
   }
   if (people.includes("alex"))

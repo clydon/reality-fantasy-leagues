@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -1120,23 +1120,29 @@ export function useEpisodeResults(seasonId: string, couchId: string | null, epis
 
 /** The Episodes tab's record of a show: every result as far as you've seen, who says so, and what your game makes of it
  *  (GET /api/seasons/[id]/record; docs/PLAN-episodes-tab.md). Read when the tab opens, and again after anything about results changes. */
-export function useResultsRecord(seasonId: string, couchId: string | null, enabled = true) {
-  return useQuery({
+const recordRead = (seasonId: string, couchId: string | null) =>
+  queryOptions({
     queryKey: ["new-design", "record", seasonId, couchId],
     queryFn: () => get<ResultsRecord>(seasonUrl(seasonId, "/record", couchQuery(couchId))),
     staleTime: 60_000,
-    enabled,
   });
-}
+export const useResultsRecord = (seasonId: string, couchId: string | null, enabled = true) => useQuery({ ...recordRead(seasonId, couchId), enabled });
 
 /** An episode's shapes (Score it's: the show's parts and moments by name, who was in it and in which group): the same for as long as
  *  the rulebook is. */
-export function useEpisodeShapes(seasonId: string, episode: number) {
-  return useQuery({
+const shapesRead = (seasonId: string, episode: number) =>
+  queryOptions({
     queryKey: ["new-design", "shapes", seasonId, episode],
     queryFn: () => get<ScoreIt>(`/api/seasons/${seasonId}/record/${episode}`),
     staleTime: 10 * 60_000,
   });
+export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
+
+/** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). What's here and fresh isn't asked for again. */
+export function readEpisodeAhead(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
+  void client.prefetchQuery(recordRead(seasonId, couchId));
+  void client.prefetchQuery(shapesRead(seasonId, episode));
+  void client.prefetchQuery(fixesRead(seasonId, couchId));
 }
 
 // ---- Fixes to an episode's results, from the Episodes tab (server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2). ----
@@ -1166,15 +1172,18 @@ export const resultFixes = {
 };
 
 /** Every fix on the season as far as you've seen, and where each stands. Asked again every few seconds only while one is being checked. */
-export function useResultFixes(seasonId: string, couchId: string | null, enabled = true) {
-  return useQuery({
+const fixesRead = (seasonId: string, couchId: string | null) =>
+  queryOptions({
     queryKey: ["new-design", "fixes", seasonId, couchId],
     queryFn: () => get<FixesRead>(fixesUrl(seasonId, couchId)),
-    enabled,
     staleTime: 20_000,
+  });
+export const useResultFixes = (seasonId: string, couchId: string | null, enabled = true) =>
+  useQuery({
+    ...fixesRead(seasonId, couchId),
+    enabled,
     refetchInterval: (q) => (q.state.data?.fixes.some((f) => f.asking) ? 3000 : q.state.data?.fixes.some((f) => f.state === "checking") ? 30_000 : false),
   });
-}
 /** The fixes alone, read again: a sheet can close onto where one stands, and what it changed moves on the page, not under the sheet. */
 export function useAfterFix() {
   const client = useQueryClient();
@@ -1398,11 +1407,11 @@ export const answerCouchMoment = (seasonId: string, couchId: string, episode: nu
 // ---- something the rulebook doesn't have (step 6c part 2): on an episode's page, once you've seen it ----
 
 /** Polls (every 4 s) only while our bot is working out what to add: the card says when it's in. */
-export function useShowChange(seasonId: string, couchId: string | null, episode: number) {
+export function useShowChange(seasonId: string, couchId: string | null, episode: number, enabled = true) {
   return useQuery({
     queryKey: ["new-design", "show-change", seasonId, couchId, episode],
     queryFn: () => get<{ change: ShowChange | null }>(seasonUrl(seasonId, `/show-changes/${episode}`, { couch: couchId ?? "" })),
-    enabled: !!couchId,
+    enabled: !!couchId && enabled,
     staleTime: 30_000,
     refetchInterval: (q) => (q.state.data?.change?.status === "checking" ? 4000 : false),
     retry: (n, e) => (e as { status?: number }).status !== 403 && n < 2,
