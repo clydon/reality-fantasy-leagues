@@ -1104,7 +1104,9 @@ if (require.main === module) {
           console.log(`${shape} ${where}: ${apart(JSON.parse(a[shape][where]), JSON.parse(r)).join("; ")}`);
         }
       }
-      console.log(n ? `${n} reads differ` : "every read the same");
+      const none = require("../../scripts/dev-test/proved").nothing(Object.values(b).reduce((x, r) => x + Object.keys(r).length, 0), "reads", only ? `no shape called ${only}` : "");
+      console.log(none ? `FAILED: ${none}` : n ? `${n} reads differ` : "every read the same");
+      if (none) process.exitCode = 1;
     } finally {
       before.done();
     }
