@@ -109,7 +109,9 @@ export function GameSlide({
   // never a margin or the starters' points).
   const nt = s.night && !m?.cats ? s.night : null;
   const big = nt ? cap(nt.head) : none ? "Nobody's scored yet" : m ? m.words : own ? own.title : (change?.words ?? g?.title ?? scored);
-  const fact = nt ? nt.standing : none ? "" : m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  // With only who left in, what the night came to is never said as final (BACKLOG 663): "No points so far · full scores to come".
+  const soFar = nt && l?.soFar ? cap(`${nt.standing ? `${nt.standing.split(" · ")[0]} so far · ` : ""}full scores to come`) : null;
+  const fact = soFar ?? (nt ? nt.standing : none ? "" : m ? [m.cats?.took, change?.words, m.record].filter(Boolean).join(" · ") : own ? own.line : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "");
   const red = nt ? nt.cost : lost;
   // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces. An episode's goals are the rows of a game
   // played on them (each goal, and who of yours hit it), never its picks as well.
