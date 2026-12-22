@@ -10,7 +10,7 @@
  *
  * A show's five tabs and a game's page: every read they wait for (ui/loaded.tsx holds a page while one of its reads is on its first
  * load, so one left out holds the page as if nothing were kept: check-kept-pages.js says so). Never a draft's room, a research run,
- * what's typed or tapped (settings, results), or the night's (who's on now).
+ * what's typed or tapped (settings, putting results in), or the night's (who's on now).
  */
 export const PAGE_READS: Readonly<Record<string, number>> = {
   space: 1,
@@ -22,6 +22,16 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   answers: 1,
   waivers: 1,
   stats: 1,
+  // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
+  "every-stat": 1,
+  // A show's Episodes tab: the season's results, the episode's shapes and its fixes; then what its foot reads, an episode each (its changes, a
+  // moment the couch added, a change in the show).
+  record: 1,
+  shapes: 1,
+  fixes: 1,
+  results: 1,
+  "couch-moments": 1,
+  "show-change": 1,
   how: 1,
   aired: 1,
   calls: 1,
@@ -30,6 +40,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   "episode-gifs": 1,
   "watch-card": 1,
   "moment-votes": 1,
+  // A watcher's Games tab holds for it (the couch's polls on the next episode).
+  polls: 1,
   backstage: 1,
   recaps: 1,
   scoring: 1,
@@ -67,6 +79,7 @@ export function pageRead(key: readonly unknown[]): { name: string; group: string
   if (key[1] === "couch") return key[3] === "games" && key.length === 4 && key[2] ? { name: "couch-games", group: `couch:${key[2]}` } : null;
   const name = String(key[1]);
   if (!(name in PAGE_READS) || typeof key[2] !== "string" || !key[2]) return null;
+  if (name === "stats" && key[4] === "every") return { name: "every-stat", group: key[2] };
   if ((name === "stats" || name === "chat") && (key[4] != null || key[5] != null)) return null;
   if (name === "start" && (key[4] != null || key[5] || key[6] != null)) return null;
   if (name === "backstage" && (key[4] != null || key[5])) return null;

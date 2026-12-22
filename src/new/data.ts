@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -65,6 +65,11 @@ import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
+import type { EveryStat } from "@/lib/stats/every";
+import type { ResultsRecord } from "@/lib/server/episode-record";
+import type { FixesRead, Outcome } from "@/lib/server/result-fixes";
+import type { FixChange, FixVerb } from "@/lib/game/result-fix";
+export type { FixesRead, FixView, OpinionView, Outcome } from "@/lib/server/result-fixes";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
@@ -126,6 +131,7 @@ export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
+export type { ResultsRecord } from "@/lib/server/episode-record";
 export type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 export type { CallsRead, CallView } from "@/lib/server/show-calls";
 import type { CallsRead } from "@/lib/server/show-calls";
@@ -853,6 +859,17 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
   });
 }
 
+/** Castaways' Stats: everything a show's season counts, as far as you've seen it (GET /api/seasons/[id]/every-stat; docs/PLAN-every-stat.md).
+ *  Under the stats' own key, so whatever makes them read again makes this. */
+export function useEveryStat(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "stats", seasonId, couchId, "every"],
+    queryFn: () => get<EveryStat>(`/api/seasons/${seasonId}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 /** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
  *  game's start, so nothing from it counts; `span`: a stretch of it ("w4", "d15": the answer's `spans`), asked again every few
  *  seconds while its games are still being read (`filling`), for three minutes at most (a span of most of a season: two or three
@@ -879,7 +896,7 @@ export function usePlayerGames(league: string | null, athlete: string | null, hi
   });
 }
 
-/** Several shows' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
+/** Several sports' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
 export function useStatsFor(seasonIds: string[], couchId: string | null, enabled = true) {
   return useQueries({
     queries: seasonIds.map((id) => ({
@@ -887,6 +904,17 @@ export function useStatsFor(seasonIds: string[], couchId: string | null, enabled
       queryFn: () => get<SeasonStats>(`/api/seasons/${id}/stats${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
       staleTime: 5 * 60_000,
       enabled,
+    })),
+  });
+}
+
+/** Several shows' every stat at once (By the numbers): the same reads as useEveryStat. */
+export function useEveryStatFor(seasonIds: string[], couchId: string | null) {
+  return useQueries({
+    queries: seasonIds.map((id) => ({
+      queryKey: ["new-design", "stats", id, couchId, "every"],
+      queryFn: () => get<EveryStat>(`/api/seasons/${id}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+      staleTime: 5 * 60_000,
     })),
   });
 }
@@ -966,6 +994,12 @@ export function useAfterSave() {
 // and after each write; nothing polls. ----
 
 const seasonUrl = (seasonId: string, rest: string, query: Record<string, string>) => `/api/seasons/${seasonId}${rest}?${new URLSearchParams(query)}`;
+
+/** The server's own sentence for why it won't, from a call that failed: null when it gave none, or nothing answered. */
+export const refusal = (e: unknown): string | null => {
+  const { status = 0, message } = (e ?? {}) as { status?: number; message?: string };
+  return status >= 400 && status < 500 && message ? message : null;
+};
 
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -1084,12 +1118,95 @@ export function useEpisodeResults(seasonId: string, couchId: string | null, epis
   });
 }
 
+/** The Episodes tab's record of a show: every result as far as you've seen, who says so, and what your game makes of it
+ *  (GET /api/seasons/[id]/record; docs/PLAN-episodes-tab.md). Read when the tab opens, and again after anything about results changes. */
+const recordRead = (seasonId: string, couchId: string | null) =>
+  queryOptions({
+    queryKey: ["new-design", "record", seasonId, couchId],
+    queryFn: () => get<ResultsRecord>(seasonUrl(seasonId, "/record", couchQuery(couchId))),
+    staleTime: 60_000,
+  });
+export const useResultsRecord = (seasonId: string, couchId: string | null, enabled = true) => useQuery({ ...recordRead(seasonId, couchId), enabled });
+
+/** An episode's shapes (Score it's: the show's parts and moments by name, who was in it and in which group): the same for as long as
+ *  the rulebook is. */
+const shapesRead = (seasonId: string, episode: number) =>
+  queryOptions({
+    queryKey: ["new-design", "shapes", seasonId, episode],
+    queryFn: () => get<ScoreIt>(`/api/seasons/${seasonId}/record/${episode}`),
+    staleTime: 10 * 60_000,
+  });
+export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
+
+/** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). What's here and fresh isn't asked for again. */
+export function readEpisodeAhead(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
+  void client.prefetchQuery(recordRead(seasonId, couchId));
+  void client.prefetchQuery(shapesRead(seasonId, episode));
+  void client.prefetchQuery(fixesRead(seasonId, couchId));
+}
+
+// ---- Fixes to an episode's results, from the Episodes tab (server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2). ----
+
+/** What a fix says, as it's sent. */
+export interface FixBody {
+  episode: number;
+  verb: FixVerb;
+  about?: { type: string; names: string[] };
+  takes: FixChange[];
+  puts: FixChange[];
+  note?: string;
+  link?: string;
+  /** Changed in these games only: a house ruling. */
+  only?: string[];
+}
+const fixesUrl = (seasonId: string, couchId: string | null) => seasonUrl(seasonId, "/fixes", couchQuery(couchId));
+export const resultFixes = {
+  try: (seasonId: string, couchId: string | null, body: FixBody) => post<Outcome>(fixesUrl(seasonId, couchId), { action: "try", ...body }),
+  send: (seasonId: string, couchId: string | null, body: FixBody & { hand?: boolean }) => post<{ id: string; joined: boolean; batch: string | null }>(fixesUrl(seasonId, couchId), { action: "send", ...body }),
+  here: (seasonId: string, couchId: string | null, body: FixBody) => post<{ batch: string; games: number }>(fixesUrl(seasonId, couchId), { action: "here", ...body }),
+  back: (seasonId: string, couchId: string | null, id: string) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "back", id }),
+  overrule: (seasonId: string, couchId: string | null, id: string, to: "fixed" | "back") => post<{ everyone: boolean; batch: string | null }>(fixesUrl(seasonId, couchId), { action: "overrule", id, to }),
+  link: (seasonId: string, couchId: string | null, id: string) => post<{ run: string; code: string }>(fixesUrl(seasonId, couchId), { action: "link", id }),
+  ask: (seasonId: string, couchId: string | null, body: { episode: number; type: string; name: string; of: string }) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "ask", ...body }),
+  answer: (seasonId: string, couchId: string | null, id: string, answer: "yes" | "no" | "unsure", words?: string) => post<{ ok: true }>(fixesUrl(seasonId, couchId), { action: "answer", id, answer, words }),
+};
+
+/** Every fix on the season as far as you've seen, and where each stands. Asked again every few seconds only while one is being checked. */
+const fixesRead = (seasonId: string, couchId: string | null) =>
+  queryOptions({
+    queryKey: ["new-design", "fixes", seasonId, couchId],
+    queryFn: () => get<FixesRead>(fixesUrl(seasonId, couchId)),
+    staleTime: 20_000,
+  });
+export const useResultFixes = (seasonId: string, couchId: string | null, enabled = true) =>
+  useQuery({
+    ...fixesRead(seasonId, couchId),
+    enabled,
+    refetchInterval: (q) => (q.state.data?.fixes.some((f) => f.asking) ? 3000 : q.state.data?.fixes.some((f) => f.state === "checking") ? 30_000 : false),
+  });
+/** The fixes alone, read again: a sheet can close onto where one stands, and what it changed moves on the page, not under the sheet. */
+export function useAfterFix() {
+  const client = useQueryClient();
+  return useCallback(() => client.invalidateQueries({ queryKey: ["new-design", "fixes"] }), [client]);
+}
+/** What a fix would do to each game, worked out before it's sent. */
+export function useFixOutcome(seasonId: string, couchId: string | null, body: FixBody | null) {
+  return useQuery({
+    queryKey: ["new-design", "fix-try", seasonId, couchId, body],
+    queryFn: () => resultFixes.try(seasonId, couchId, body!),
+    enabled: !!body,
+    staleTime: 60_000,
+    // Refused, it's refused again: only one that got no answer is asked once more.
+    retry: (n, e) => n < 1 && !refusal(e),
+  });
+}
+
 /** Flags a result (or something missing): it goes to the shared check, and nothing changes until it's settled. */
 export const flagResult = (
   seasonId: string,
-  couchId: string,
+  couchId: string | null,
   body: { episode: number; decisionId?: string; reason: "didnt-happen" | "wrong-person" | "wrong-episode" | "other" | "missing"; note?: string; link?: string }
-) => post<{ others: number; status: string | null }>(seasonUrl(seasonId, "/disputes", { couch: couchId }), body);
+) => post<{ others: number; status: string | null }>(seasonUrl(seasonId, "/disputes", couchQuery(couchId)), body);
 
 /** "Something off? Suggest a fix" from How it works (step 6b part 2): it goes to the admin's Inbox; nothing changes until they fix the rulebook. */
 export const suggestRulebookFix = (seasonId: string, couchId: string | null, body: { about: "segment" | "wayOut" | "scores" | "other"; note: string }) =>
@@ -1290,11 +1407,11 @@ export const answerCouchMoment = (seasonId: string, couchId: string, episode: nu
 // ---- something the rulebook doesn't have (step 6c part 2): on an episode's page, once you've seen it ----
 
 /** Polls (every 4 s) only while our bot is working out what to add: the card says when it's in. */
-export function useShowChange(seasonId: string, couchId: string | null, episode: number) {
+export function useShowChange(seasonId: string, couchId: string | null, episode: number, enabled = true) {
   return useQuery({
     queryKey: ["new-design", "show-change", seasonId, couchId, episode],
     queryFn: () => get<{ change: ShowChange | null }>(seasonUrl(seasonId, `/show-changes/${episode}`, { couch: couchId ?? "" })),
-    enabled: !!couchId,
+    enabled: !!couchId && enabled,
     staleTime: 30_000,
     refetchInterval: (q) => (q.state.data?.change?.status === "checking" ? 4000 : false),
     retry: (n, e) => (e as { status?: number }).status !== 403 && n < 2,

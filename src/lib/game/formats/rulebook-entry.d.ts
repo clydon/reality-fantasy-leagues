@@ -30,3 +30,5 @@ export interface EntryShapes {
   anyTime: Entry[];
 }
 export function entryShapes(blocks: Partial<RulebookBlocks> | null | undefined): EntryShapes;
+/** What a season stores an entry's moments (its events) and a way out (by its words, lower case) as. */
+export function storedNames(blocks: Partial<RulebookBlocks> | null | undefined, aliases?: unknown): { moments: Set<string>; ways: Map<string, string> };

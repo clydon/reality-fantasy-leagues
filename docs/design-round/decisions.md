@@ -5797,3 +5797,89 @@ first at 390.
 
 Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
 check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · The Episodes tab, part 1: one episode at a time
+
+docs/PLAN-episodes-tab.md, "Part 1, as built". The design is docs/design-round/episodes-round2.md's; Impeccable harden, once, on the states it
+hadn't drawn, phone first at 390.
+- **What leaving cost sits beside the red word, on the picture.** It was said twice (the tag, then a row). The tag says the whole way out.
+- **The strip is one component in two sizes.** Slim on Episodes: its one job is which episode. Where the couch is stays Tonight's.
+- **An unseen episode has a page, and it says nothing of the episode:** its number, its day, and the one thing to do.
+- **No moves strip on Episodes.** Nothing there is due; Tonight's tab carries the count.
+- **A number on a card is what the game counted,** and its lines always come to it: a captain's ×2 is a line, so is reaching the final.
+
+Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab, check-desk-readonly. No long checks: nothing scored changed.
+
+## 2026-12-22 · The Episodes tab, part 2: the fix
+
+docs/PLAN-episodes-tab.md, "Part 2, as built". Impeccable harden, once, on what the round hadn't drawn (the bot away, by hand, another couch,
+no change, no signal, a second opinion answered), phone first at 390.
+- **"Not checked yet" is its own word.** Being checked while nobody was looking would have been a lie; it comes with Ask ChatGPT.
+- **One yellow a sheet: Send it to be checked.** By hand is a quiet line under it, since a check is worth having even for whoever runs it.
+- **Where one couch's hand stops, the button says so:** "Fix it in your games now", then "Everyone else's once another couch, or our bot, agrees".
+- **What it would do comes from the real tables, rolled back,** so what's said before sending is what happens (the check compares them).
+- **Waivers in what you can do** (the user, 2026-12-21: "I'm not confident if or when a waiver period is open"): "You can still swap a player in
+  4 games · Until 6:29 PM tonight", and the button says Swap. It said "Add/drop windows open · 4 games".
+- **A team's place is among teams** ("your team was 2nd"), and money keeps its sign ("$8 · Riley won with $56").
+
+Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix, check-episodes-tab. No long checks: the sync and the
+settling are untouched.
+
+## 2026-12-22 · The Episodes tab, part 3: told
+
+docs/PLAN-episodes-tab.md, "Part 3, as built". Impeccable harden, phone first at 390.
+- **A fix is one row in the bell, and it always says how things stand now.** Fixed, then undone, isn't two rows that disagree.
+- **"You were right" is only for whoever said so.** Anyone else it moved hears "Ep 8 was fixed" and by how much.
+- **Tonight's line is quiet and goes once you've looked.** A total that moved with nothing said reads as a mistake. Never yellow: nothing's asked.
+- **A correction's icon is the Fix button's pencil,** not a trophy: it may have cost you points.
+- **A place is the game's own ranking,** never worked out from points alone.
+- **A notice opens the thing it's about:** the episode, and for a second opinion the question itself.
+
+Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix --only=told. No long checks: nothing scored changed.
+
+## 2026-12-22 · The Episodes tab, part 4: motion, and an episode still to air
+
+docs/PLAN-episodes-tab.md, "Part 4, as built". The motion-design skill's figures as the round settled them; Impeccable harden on the new page, phone
+first at 390 (667, a watcher, someone behind, The Traitors, Below Deck, before the premiere).
+- **The number moves, then the word says so.** Never Fixed over a number that's still wrong.
+- **What you're watching stays where it is:** the card keeps its height and its place while a fix lands.
+- **A sheet closes onto what it did.** The change plays on the page, not behind the sheet.
+- **An episode's arrival is once a phone,** and only your last one: a page you go back to is still.
+- **An unseen episode's page is about its people:** who's still in, as far as you've seen. A face missing would be a spoiler, so the check counts them.
+- **No tribe's edge on a face on this tab,** here too: the heading says the tribe.
+
+Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab (two worlds), check-episodes-fix, check-desk-readonly. No long checks: nothing
+scored changed.
+
+## 2026-12-22 · The Episodes tab, parts 5 and 6: proved, and the one check
+
+docs/PLAN-episodes-tab.md, "Part 5" and "Part 6, as built"; docs/design-round/episodes-tab-check.md. Impeccable critique once, then one batch.
+- **Nothing on a page is worked out that the results don't say.** "1st Immunity" and "2nd Immunity" were a guess, and two seasons' copies disagreed.
+- **Only winning the part is the part's result.** Something else won in it (a power, a shield) is on their card.
+- **A number on a card is its lines' sum, all of it on the card.** What leaving cost is a line: "For leaving −3".
+- **A short word that's cut off is worse than a long one:** where a mark doesn't read alone, the whole words show.
+- **Two people who have seen the same episode see the same page.** Nothing on it is judged by how far you've watched.
+- **What one save changed is said once:** how many, by whom, when, and what it came to.
+- **A sheet's parts hold their size from the first frame.** Nothing moves under a thumb when a number arrives.
+- **A button on an offer says what a tap does** ("Take it off", "Cristian too"), never "Add" on something that takes away.
+- **Your place "moves up to" or "drops to"** (the main session): one number, and which way.
+- **An unseen episode has no title** (the main session, confirmed).
+
+Checks: tsc, eslint (style baseline), the unit set, fix-proof (twice), check-result-fixes, check-episodes-fix, check-episodes-tab, check-desk-readonly, the old checks as
+the plan lists them. The long checks run on the merge.
+
+## 2026-12-22 · Every stat, built: the doors, motion and the check
+
+docs/PLAN-every-stat.md, parts 3 to 5. The user, on the story: "Yes build stats as shown"; on every door: "the tap in should be contextual."
+Impeccable shape, animate, clarify and critique; phone first at 390.
+- **A number is the same on both sides of a door.** Tonight's boards and the hub's By the numbers are worked out of Castaways' own book, so names got
+  shorter there too ("Won Reward") and votes count votes.
+- **Someone on a board opens the stat on them,** not their sheet. A face anywhere else on Tonight still opens the sheet.
+- **A door keeps the view you use** (Totals or By episode), except from a sheet's stat board, which leads to the nights.
+- **How far a number is in goes with it everywhere** ("through Ep 11").
+- **"Never did" counts whoever was still there the first time it happened,** and says how many had already left.
+- **Red is went home. Green is how much, or voted right.** Never green for leaving.
+- **Only a sort moves.** Everything else about a stat is read.
+
+Checks: tsc, eslint (style baseline), the unit set, check-every-stat (every stage), check-every-stat-pages, check-new-stats, check-desk-readonly,
+check-cast-props. No long checks: no scoring, rulebook or engine-scored results read changed.

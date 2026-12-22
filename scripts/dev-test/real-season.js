@@ -7,6 +7,7 @@
 // committed): { titles: { "1": "..." }, exits: [[ep, name, method]], order: { "3": [first out, second out] }, drop: { "12": why } }.
 //   titles  the listing's episode titles (the app's listing source, TVMaze), shown once an episode's seen
 //   exits   eliminations the research hasn't accepted yet (the finale's), in the order they went
+//   events  results the research hasn't accepted yet (the finale's), [ep, name, type], after the research's own
 //   order   who went first on a night with two out (decisions carry no order)
 //   chat    { ep: [[game (outlast|lineup|pool), who, message|reveal, text, offset from its airing]] }: the couch's lines about what
 //           the research says happened (a fixture's; an offset starting '-' is before the airing)
@@ -65,7 +66,7 @@ async function load({ show = "survivor", season = 51, source = null, fill = null
       tribes,
       chat: extra.chat ?? {},
       cast: castRows.map((c) => ({ name: c.name, photo: photos(c.name), tribe: c.tribe_name ? slug(c.tribe_name) : null, goesBy: extra.goesBy?.[c.name] ?? null, ...(out.get(c.name) ?? { out: null, method: null, place: null }) })),
-      events: decisions.filter((d) => d.kind === "event" && names.has(d.name) && d.type).map((d) => [d.ep, d.name, d.type]),
+      events: [...decisions.filter((d) => d.kind === "event" && names.has(d.name) && d.type).map((d) => [d.ep, d.name, d.type]), ...(extra.events ?? [])],
       recaps: Array.from({ length: episodes }, (_, i) => {
         const n = i + 1;
         const e = eps.find((x) => x.number === n);

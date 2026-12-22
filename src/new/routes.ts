@@ -4,6 +4,8 @@
 //   /home                                    the hub (depth 0)
 //   /show/[seasonId]/[tab]                   a show space's five tabs (depth 1)
 //   /show/[seasonId]/backstage|draft|blind|waivers|scoring   pushed over the show (depth 2; a Backstage page is 3)
+//   /show/[seasonId]/cast/stats|people|table/... a stat, a person, two side by side, the table: under Castaways, inside its tab (depth 2;
+//                                            docs/PLAN-every-stat.md)
 //   /show/[seasonId]/game/[leagueId]         a game's own page, pushed over the show (depth 2; docs/PLAN-start-a-game-gpt.md U1)
 //   /welcome                                 the landing, for anyone signed out (depth 0; step 9 part 2)
 //   /signin                                  signing in (depth 1)
@@ -96,6 +98,22 @@ export const paths = {
   reveal: (seasonId: string, ep: number, watched = false) => `/show/${seasonId}/tonight?page=reveal&ep=${ep}${watched ? "&watched=1" : ""}`,
   backstage: (seasonId: string, page?: string) => `/show/${seasonId}/backstage${page ? `/${page}` : ""}`,
   showPage: (seasonId: string, page: "draft" | "blind" | "waivers" | "scoring") => `/show/${seasonId}/${page}`,
+  /** One of a show's episodes, on its Episodes tab (docs/PLAN-episodes-tab.md). `who`: that person's night open on it; `add`: Add something
+   *  missing open, begun with them. */
+  episode: (seasonId: string, n: number, at: { who?: string | null; add?: boolean } = {}) =>
+    `/show/${seasonId}/episodes?${new URLSearchParams([["page", `ep${n}`], ...(at.who ? [["who", at.who]] : []), ...(at.add ? [["add", "1"]] : [])])}`,
+  /** Castaways on its Stats side (docs/PLAN-every-stat.md). */
+  castStats: (seasonId: string) => `/show/${seasonId}/cast?view=stats`,
+  /** One of the season's stats, by a moment's id as the results name it ("idolPlayed"), or one worked out (lib/stats/every.ts VOTES).
+   *  `who`: their row in the middle, and `ep` that night of theirs marked; `sheet`: opened on them. */
+  stat: (seasonId: string, stat: string, at: { who?: string | null; ep?: number | null; by?: "totals" | "episode"; sheet?: boolean } = {}) => {
+    const qs = new URLSearchParams([...(at.who ? [["who", at.who]] : []), ...(at.ep ? [["ep", String(at.ep)]] : []), ...(at.by ? [["by", at.by]] : []), ...(at.sheet ? [["sheet", "1"]] : [])]);
+    return `/show/${seasonId}/cast/stats/${encodeURIComponent(stat)}${qs.size ? `?${qs}` : ""}`;
+  },
+  /** Someone's whole season, by their full name; with `and`, the two of them side by side. */
+  person: (seasonId: string, name: string, and?: string | null) => `/show/${seasonId}/cast/people/${encodeURIComponent(name)}${and ? `/with/${encodeURIComponent(and)}` : ""}`,
+  /** Everyone by everything. */
+  castTable: (seasonId: string) => `/show/${seasonId}/cast/table`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */
   gamePage: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}`,
   start: (step: number) => `/start/${step}`,
@@ -189,6 +207,8 @@ export function depthOf(href: string): number {
       return 0;
     case "show":
       if ((SHOW_PAGES as readonly string[]).includes(p[2])) return p[3] && p[2] !== "game" ? 3 : 2;
+      // A stat, a person, the table: a level under Castaways.
+      if (p[2] === "cast" && p[3]) return 2;
       return 1;
     case "league":
       // A team's page (B2) and a game's matchup screen are a level under its league's tabs.
@@ -240,6 +260,7 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       // A game's own page is up to the Games tab, where its table is.
       if (p[2] === "game") return paths.show(p[1], "games");
       if ((SHOW_PAGES as readonly string[]).includes(p[2])) return paths.show(p[1]);
+      if (p[2] === "cast" && p[3]) return paths.castStats(p[1]);
       return paths.home;
     case "desk":
       if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai") return paths.desk("find");

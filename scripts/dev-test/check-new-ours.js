@@ -223,8 +223,8 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     await hideOverlay(j);
     const episodePage = async (ep) => {
       await j.page.goto(`${j.BASE}/show/${sid}/episodes`);
-      await j.page.locator(`[data-ep='${ep}']`).first().click({ timeout: 20000 });
-      await j.page.locator(`[data-episode-page='${ep}']`).waitFor({ timeout: 20000 });
+      await j.page.locator(`[data-strip-ep="${ep}"]`).click({ timeout: 30000 });
+      await j.page.locator(`[data-record="${ep}"]`).waitFor({ timeout: 20000 });
     };
     await episodePage(3);
     await noCorrections(j.page, check, "jordan's Episode 3 (nothing corrected)");
@@ -385,6 +385,8 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     check(/doesn't count in your games/.test(await j.page.locator("[data-house-ruling]").innerText()), "the episode page: it doesn't count in your games");
     await fits(j.page, "the episode page");
     await shot(j.page, "episode-refused");
+    await j.page.keyboard.press("Escape");
+    await j.page.locator("[data-changes]").waitFor({ state: "detached", timeout: 10000 });
     await j.page.locator("[data-couch-moments='5']").scrollIntoViewIfNeeded();
     check(/settled by whoever runs the games/.test(await j.page.locator(`[data-couch-moment='${mid}'] [data-couch-status]`).innerText()), "the couch's moment on Episode 5: settled by whoever runs the games");
     await shot(j.page, "couch-moments-settled");

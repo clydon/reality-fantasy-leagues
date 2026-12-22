@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, Play } from "lucide-react";
+import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, PencilLine, Play } from "lucide-react";
 import { airedAt, airTime, dayOf } from "../clock";
 import { episodeMarks, knownMark, marksLine, namesLine, type Mark } from "../couch/where";
 import { useMe } from "../session";
@@ -521,7 +521,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
 }
 
 /** A game's line on the episode page: it opens that game's table on the Games tab, on this episode (as Tonight's do). */
-function GameLine({ l, href }: { l: GameNight; href: string }) {
+export function GameLine({ l, href }: { l: GameNight; href: string }) {
   return (
     // A jump to the Games tab: it pushes, so back comes back here.
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">
@@ -696,7 +696,14 @@ function EpisodeBody({
         <Play className="size-[18px]" aria-hidden />
         Replay the reveal
       </Btn>
-      <SomethingWrong seasonId={seasonId} couchId={couchId} episode={e.number} />
+      {canAsk ? (
+        <NavLink href={`${paths.show(seasonId, "episodes")}?page=ep${e.number}`} data-fix-door className="nd-press type-row mt-[26px] flex min-h-12 items-center justify-center gap-2 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <PencilLine className="size-[18px]" aria-hidden />
+          Something wrong? Fix it
+        </NavLink>
+      ) : (
+        <SomethingWrong seasonId={seasonId} couchId={couchId} episode={e.number} />
+      )}
     </div>
   );
 }

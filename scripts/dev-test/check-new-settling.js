@@ -42,7 +42,7 @@ const fixture = require("./new-fixture");
 const fakeBot = require("./fake-bot");
 const { openCorrections } = require("./corrections");
 // The usual runs a season switched on starts with (the default schedule: it grew trivia, then bingo, since this was written).
-const { DEFAULT_SCHEDULE } = require("../../db/bot-research.js");
+const { DEFAULT_SCHEDULE, planRuns } = require("../../db/bot-research.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-settling runs against a local database only");
@@ -158,7 +158,14 @@ function rulebookAnswer(prompt) {
     const inbox = async () => (await as.desk.call("GET", "/api/desk/inbox")).body.items.filter((i) => /ZT Survivor 51/.test(`${i.title} ${i.line}`));
     const cron = async (method, at) => {
       const r = await fetch(`${BASE}/api/cron/bot-research?now=${encodeURIComponent(new Date(at).toISOString())}`, { method, headers: { authorization: `Bearer ${process.env.CRON_SECRET}`, ...H } });
-      return r.json();
+      const said = await r.json();
+      if (method !== "GET") return said;
+      // The route's `next` counts every other job on this database too (a season waiting on its write-ups: recapsNextAt), so the research's
+      // own is read from its plan, and the route's is never later.
+      const { next } = await planRuns(pool, { now: new Date(at) });
+      const own = next ? new Date(next).toISOString() : null;
+      if (own && !(said.next && Date.parse(said.next) <= Date.parse(own))) check(false, "the clock's next call counts the research's", JSON.stringify([said.next, own]));
+      return { ...said, next: own };
     };
     const reveal = (who, couch, n) => as[who].call("POST", `/api/seasons/${sid}/reveal`, { episode: n, couch });
     const change = async (who, couch, n) => (await as[who].call("GET", `/api/seasons/${sid}/show-changes/${n}${couch}`)).body.change;
@@ -358,7 +365,8 @@ function rulebookAnswer(prompt) {
     watch(j.page);
     const openEp = async (p, ep) => {
       await p.goto(`${BASE}/show/${sid}/episodes`);
-      await p.locator(`[data-ep='${ep}']`).click();
+      await p.locator(`[data-strip-ep="${ep}"]`).click();
+      await p.locator(`[data-record="${ep}"]`).waitFor({ timeout: 20000 });
       await p.locator(`[data-show-change='${ep}']`).waitFor({ timeout: 20000 });
       await p.locator(`[data-show-change='${ep}']`).scrollIntoViewIfNeeded();
     };

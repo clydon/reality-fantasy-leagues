@@ -359,7 +359,11 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     seenThrough(user.id, id),
     seasonBot(id),
     pool.query(
+      // checked: a fix from the Episodes tab our bot (or ChatGPT) settled wrote it, so no person decided it (result-fixes.ts).
       `SELECT d.id, d.kind, d.castaway_name, d.method, d.event_type, d.applied, d.status, d.fact_status, d.locked_at, d.locked_by,
+              EXISTS (SELECT 1 FROM result_fixes x WHERE x.season_id = d.season_id AND x.episode_number = d.episode_number AND x.state = 'fixed' AND x.settled_by IS NULL
+                         AND (x.done->'takes' @> jsonb_build_array(jsonb_build_object('id', d.id::text))
+                              OR x.done->'puts' @> jsonb_build_array(jsonb_build_object('name', COALESCE(d.applied->>'castawayName', d.castaway_name), 'type', CASE d.kind WHEN 'elimination' THEN 'out:' || COALESCE(d.applied->>'method', d.method) ELSE d.event_type END)))) AS checked,
               left(split_part(COALESCE(NULLIF(trim(lu.name), ''), lu.username), ' ', 1), 15) AS locked_name, d.created_at
          FROM season_decisions d LEFT JOIN "user" lu ON lu.id = d.locked_by
         WHERE d.season_id = $1 AND d.episode_number = $2 AND (d.fact_status IS NOT NULL OR d.status <> 'pending')
@@ -452,7 +456,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
               ? "gone"
               : "wait";
     const names = [...new Set(said.map((x) => subById.get(x.research_id)!).map((x) => (x.submitted_by === user.id ? "yours" : x.who ? `${x.who}'s` : x.source === "quick" ? "a quick check" : "our bot's")))];
-    const decidedBy = locked ? (f.locked_by === user.id ? "you" : (f.locked_name ?? "an admin")) : null;
+    const decidedBy = locked ? (f.locked_by === user.id ? "you" : (f.locked_name ?? (f.checked ? "our bot" : "an admin"))) : null;
     const flag = flags.find((x) => x.decision_id === f.id);
     const guess = unknown ? guessName(name, castNames) : null;
     const why =

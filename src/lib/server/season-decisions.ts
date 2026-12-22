@@ -377,7 +377,7 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
 }
 
 /** One of a league's own results as a fact, for its correction line (its name filled in by the caller). */
-function ownRow(state: LeagueState, n: number, o: OwnResult): KeptFact {
+export function ownRow(state: LeagueState, n: number, o: OwnResult): KeptFact {
   const ep = state.episodes.find((e) => e.number === n);
   const method =
     o.kind === "elimination"

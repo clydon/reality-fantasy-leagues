@@ -164,6 +164,34 @@ the engine settles it between those two alone (`settle.of` a list of provider id
   read again his back-up has none, and the question is left out rather than asked of a third-stringer. A shorter keep in a game's last
   hours would close it (one ask of Sleeper, ~2 MB). [S · hosting]
 
+**660. The Episodes tab shows one of your teams** (its check, 2026-12-22; docs/design-round/episodes-tab-check.md). "Your team", the white edge and
+"to you" are the first of your games that scores by moments. Someone in a lineup league and a best ball on one season sees only the first; the others
+are in "Your games that night" and on a moment's "What it was worth". A small choice beside the game's name, kept on the phone, would do it: its own
+design. The couch has one such game today. [S · redesign]
+
+**661. No way to say an episode had no Reward challenge** (the same check). "Reward: no winner recorded" stays for good on a week that had none. It
+needs a result of its own ("There wasn't one", beside "Nobody went home"), that no game scores. [S · redesign]
+
+**662. Faces from waist-up photos are small on the Episodes tab** (the same check): Below Deck's cast in the picker and the vote. A crop that knows
+where the face is, for every small face in the app. [S · redesign]
+
+**664. "Here already" in Add can leave whoever runs a game stuck** (found 2026-12-22). "When did Ori go home?" opens Add on that person; if the season has the exit
+and only the game lacks it, Add says "Here already". It should offer Make every game match. Rare: the sync brings a game in line by itself. [S · redesign]
+
+**666. Release 3's merge: what it noticed and left** (2026-12-22; `tonight-motion` and `episodes-round` over release 2.1). None is wrong on a screen:
+- **The fixes aren't in the backup** (scripts/backup-common.js): `result_fixes`, `result_fix_people` and `result_opinions` (0492). What a fix changed is (season_decisions, league_changes); who asked, and why
+  it was settled so, would go with the database. 652 has the same for the mid-game calls. [S]
+- **One door by two names:** "Devin's season" on Episodes and "Everything Devin did" on a stat and in his sheet open the same page. Both were approved, each in its own story: the user's word. [XS]
+- **The installed app's own Back, with nothing behind an episode the bell opened,** goes to the tab first and Home on the next press (routes.ts upFrom takes `?page=` for a page pushed over the tab, as a
+  sport's still is); the header's Back goes Home. [S]
+- **Castaways and Episodes each work the season's facts out more than once in one call** (`seasonFactsFor`, for the stats, every stat and the record): for the speed lane, with BACKLOG 651's. [M · speed]
+- **Can go:** the design lab (`src/new/dev/episodes-lab`, 404 outside development); `DisputeSheet`'s `who` and `missing`, which nothing passes since the fix took them over. [XS]
+
+**665. Seven old dev checks stop on earlier redesigns** (2026-12-22; docs/PLAN-episodes-tab.md, "The old dev checks", has the list and the counts). Their Episodes parts
+pass. What stops them: Castaways' old views and the Games card's Rules (check-new-show), the hub's old rail, watching line and couch rows (check-new-streaming,
+check-new-watching, check-where-everyone), Tonight's Up next (check-tonight-up-next), Tonight's bingo rows, a free centre square and calls that stay open
+(check-new-episode-games), the game page's doors (check-drill-doors). [M · redesign]
+
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
   The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
@@ -3512,6 +3540,14 @@ large text; Pool Standings' first view is 87 words against 70 (the grid's names)
 graph and everyone's bench in L2, Outlast and the draft board in L3, the pool's leftovers in L4, the peeks and lifecycle in L1; (3)
 goes with the lane that builds each part. [M · redesign]
 Lane 1 (parts 1 to 6, BACKLOG 576) built (6)'s share for L1: the peeks and the lifecycle cards; the rest is in L2 to L4's seeds.
+
+**653. Every stat: what the build left** (branch `episodes-round`, 2026-12-22; the story:
+https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo; PLAN-every-stat.md, "Noticed").
+(a) The castaway's sheet, the games' stats tables and pick lists by the stats' short names and "Tied 2nd", votes counted as votes. [M]
+(b) A night with two votes: both of them, once a source has them (survivoR's `vote_history`, design-round/every-stat.md section 7). [M]
+(c) A result a couch's game has no event for scores nothing there: check the three real leagues' rulebook copies against the season's. [S]
+(d) "Has a shields" on The Traitors (`holdings.ts holdsLine`). [S]
+(e) check-new-hub.js reads screens from before Tonight A 2.0: bring it forward or retire it (also 651). [M]
 
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew

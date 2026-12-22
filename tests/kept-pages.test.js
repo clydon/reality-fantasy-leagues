@@ -17,6 +17,9 @@ test("which reads are a page's, and whose", () => {
   assert.equal(pageRead(["new-design", "draft", "s1", "c1"]), null);
   assert.equal(pageRead(["new-design", "start", "s1", "c1", null, true, null]), null, "Start a game opened a way of its own");
   assert.equal(pageRead(["new-design", "stats", "s1", "c1", 2, 4]), null, "a slider's own range");
+  assert.deepEqual(pageRead(["new-design", "stats", "s1", "c1", "every"]), { name: "every-stat", group: "s1" }, "every stat, under the stats' own key");
+  assert.deepEqual(pageRead(["new-design", "shapes", "s1", 8]), { name: "shapes", group: "s1" });
+  assert.deepEqual(pageRead(["new-design", "results", "s1", "c1", 8]), { name: "results", group: "s1" });
   assert.equal(pageRead(["new-design", "chat", "s1", "c1", 6, null]), null, "a chat unfolded past where you are");
   assert.equal(pageRead(["new-design", "backstage", "s1", "c1", null, true]), null, "Show me: results past where you are");
   assert.equal(pageRead(["league", "s1"]), null);

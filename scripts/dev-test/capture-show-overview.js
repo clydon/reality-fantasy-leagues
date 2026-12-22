@@ -68,7 +68,7 @@ async function attempt(title,fn){if(only&&only!==title)return;try{await fn();}ca
     }
     await attempt('Show menu',async()=>{await b.page.goto(base+'/tonight');await b.page.getByRole('button',{name:/^Show menu/}).first().click();await shot('03-show-menu','Show menu and commissioner entry','[data-menu-main]');});
     await attempt('Lineup action',async()=>{await b.page.goto(base+'/tonight');await b.page.locator('[data-move^="lineup-"], [data-done^="lineup-done-"]').first().getByRole('button').click();await shot('04-lineup-editor','Lineup editor','[role=dialog]:visible');});
-    await attempt('Episode detail',async()=>{await b.page.goto(base+'/episodes');await b.page.locator('[data-ep="4"]').click();await shot('05-episode-detail','Episode detail','[data-episode-page]');});
+    await attempt('Episode detail',async()=>{await b.page.goto(base+'/episodes');await b.page.locator('[data-strip-ep="4"]').click();await shot('05-episode-detail','Episode detail','[data-record="4"]');});
     await attempt('Game detail',async()=>{await b.page.goto(base+'/game/'+fx.leagues.lineup);await shot('06-game-detail','Game detail','[data-game-page]');});
     await attempt('Player detail',async()=>{await b.page.goto(base+'/cast');await b.page.locator('[data-cast]').first().click();await shot('07-player-detail','Contestant detail','[data-story]');});
     await attempt('Start game',async()=>{await b.page.goto(base+'/games');await b.page.locator('[data-start-row]').first().click();await shot('08-start-game','Start game wizard','[data-gallery=gallery]');});

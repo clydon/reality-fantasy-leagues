@@ -371,6 +371,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Release 3, merged** (2026-12-22, branch `release-3`, folder rfl-nba): release 2.1 with the new Episodes tab (`tonight-motion`) and every stat (`episodes-round`) as one branch. The doors between
+  the two are joined both ways, and what phones kept under 2.1 is proved on it (`check-episode-doors.js`, `check-kept-version.js`). Migration 0492. Plans: [PLAN-episodes-tab.md](PLAN-episodes-tab.md),
+  [PLAN-every-stat.md](PLAN-every-stat.md); stories https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe and https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** the long
+  checks, then the release. Left: BACKLOG 653, 660 to 662, 664 to 666.
 - **Survivor 51's two wrong write-ups, ready for the user's paste** (2026-12-21, branch `tonight-impeccable`). Text only; the
   results were already right (Ep 12's Thien An boot accepted since 12-10, its reward pick corrected on 12-14). Ep 1's headline
   said 2–1 (survivoR: 6–2, Aaliyah out after two failed Shots in the Dark); Ep 12's headline and last sentence said nobody left

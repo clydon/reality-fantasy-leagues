@@ -14,10 +14,11 @@
 //   matchup-head       a head-to-head matchup's two heads open each person in the game (SKIP: the test couch has no head to head)
 //   morning-row        the final results' morning sheet: a standings row opens that person in the game (SKIP unless one is due)
 //   tonight-out        Tonight's Last time: who left opens the castaway's sheet
-//   tonight-ledger     Tonight's Your games, Who scored opened: a castaway opens their sheet in that game
-//   episode-out        an episode's page (Episodes): who left opens the castaway's sheet
-//   episode-winner     the same page's What happened: a person (not a tribe) opens their sheet
-//   episode-scorer     the same page's game best this episode: a castaway opens their sheet in that game
+//   tonight-best       Tonight's Best on the night (who scored in your lineup game): a castaway opens their sheet
+//   episode-out        an episode's page (Episodes): who left opens that moment
+//   episode-winner     the same page's results: who won one opens that moment
+//   episode-scorer     the same page's Your team and everyone: a card opens their night
+//   episode-season     from who left, their whole night, then their season: the castaway's sheet; one back is the page again
 //   lineup-title       Lineup League, alex's season sheet: a played week's title opens everyone's plays that week (the game's episode)
 //   season-cell        the same sheet's season table, a number: that castaway's sheet led by that week (BACKLOG 251)
 //   season-week        the same table's week heading: the lineup above turns to that week, in place (one back still takes the sheet)
@@ -245,35 +246,50 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         skip: "no final results due on the test couch",
       });
       // Castaways wherever they appear (the drill pass's step 2): each opens the one castaway sheet over the page, back to the page.
+      const LAST_OUT = '[data-recap-pager] article[data-card="5"] li button';
       const tonight = async () => {
         await p.goto(`${BASE}/show/${season}/tonight`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-last-time], [data-mini-ledger]").first().waitFor({ timeout: 45000 });
+        await p.locator("[data-a2-last-time] [data-recap-pager]").first().waitFor({ timeout: 45000 });
         await wait(p, 1200);
       };
-      await door("tonight-out", { go: tonight, door: async () => p.locator("[data-last-out][data-door-cast]").first(), opened: castSheet, still: "[data-last-time]", skip: "nobody left in the episode Tonight shows" });
-      await door("tonight-ledger", {
-        go: async () => {
-          await tonight();
-          const t = p.locator('[data-mini-ledger="closed"]').first();
-          if (await t.count()) {
-            await t.scrollIntoViewIfNeeded();
-            await t.click();
-            await wait(p, 600);
-          }
-        },
-        door: async () => p.locator("[data-ledger-row][data-door-cast]").first(),
-        opened: castSheet,
-        still: "[data-ledger]",
-        skip: "no Who scored on Tonight",
+      await door("tonight-out", { go: tonight, door: async () => p.locator(LAST_OUT).first(), opened: castSheet, still: "[data-recap-pager]", skip: "nobody left in the episode Tonight shows" });
+      await door("tonight-best", { go: tonight, door: async () => p.locator("[data-a2-best] li button, [data-a2-best] button").first(), opened: castSheet, still: "[data-a2-best]", skip: "nobody scored in the episode Tonight shows" });
+      const episodeOf = (n) => async () => {
+        await p.goto(`${BASE}/show/${season}/episodes?page=ep${n}`, { waitUntil: "domcontentloaded" });
+        await p.locator(`[data-record="${n}"]`).first().waitFor({ timeout: 45000 });
+        await wait(p, 1200);
+      };
+      const episode = episodeOf(5);
+      const OUT5 = '[data-record="5"] [data-moment*=":out:"]';
+      const moment = async () => p.locator('[data-moment-sheet="main"]').last().waitFor({ timeout: 15000 });
+      await door("episode-out", { go: episode, door: async () => p.locator(OUT5).first(), opened: moment, still: '[data-record="5"]', skip: "nobody left in Episode 5" });
+      // (Not a way out, a vote or a card's line: the results over them, a person's or a tribe's.)
+      await door("episode-winner", { go: episodeOf(4), door: async () => p.locator('[data-record="4"] > div [data-moment]:not([data-moment*=":out:"])').first(), opened: moment, still: '[data-record="4"]', skip: "nothing won on Episode 4 (the test season's own rulebook has no name for its results' kinds)" });
+      await door("episode-scorer", { go: episode, door: async () => p.locator('[data-record="5"] [data-everyone] [data-person]').first(), opened: async () => p.locator("[data-record-night]").last().waitFor({ timeout: 15000 }), still: '[data-record="5"]', skip: "nobody has a night in Episode 5" });
+      await step("episode-season", async () => {
+        await episode();
+        const out = p.locator(OUT5).first();
+        if (!(await out.count())) return "SKIP: nobody left in Episode 5";
+        const was = await dialogs(p).count();
+        await out.click();
+        await moment();
+        await wait(p, 700);
+        await p.locator('[data-moment-sheet] [data-door="night"]').first().click();
+        await p.locator("[data-record-night]").last().waitFor({ timeout: 15000 });
+        const name = await p.locator("[data-record-night]").last().getAttribute("data-record-night");
+        await wait(p, 700);
+        await shot("episode-season", "before");
+        await p.locator('[data-record-night] [data-door="season"]').last().click();
+        await castSheet();
+        await wait(p, 900);
+        await shot("episode-season", "after");
+        if ((await p.locator("[data-cast-sheet]").last().getAttribute("data-cast-sheet")) !== name) return `it opened someone else's sheet, not ${name}'s`;
+        await p.goBack();
+        await wait(p, 900);
+        await shot("episode-season", "back");
+        const up = await dialogs(p).count();
+        return up === was && (await p.locator('[data-record="5"]').first().isVisible()) ? null : `back left ${up} sheets up (want ${was})`;
       });
-      const episode = async () => {
-        await p.goto(`${BASE}/show/${season}/episodes?page=ep5`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-episode-page]").first().waitFor({ timeout: 45000 });
-        await wait(p, 1200);
-      };
-      await door("episode-out", { go: episode, door: async () => p.locator("[data-episode-page] > div [data-door-cast]").first(), opened: castSheet, still: "[data-episode-page]", skip: "nobody left in Episode 5" });
-      await door("episode-winner", { go: episode, door: async () => p.locator("[data-ep-happened] [data-door-cast]").first(), opened: castSheet, still: "[data-episode-page]", skip: "no person in What happened" });
-      await door("episode-scorer", { go: episode, door: async () => p.locator("[data-ep-scorers] [data-door-cast]").first(), opened: castSheet, still: "[data-episode-page]", skip: "no best this episode" });
 
       // A game's weeks and numbers (step 3): Lineup League's page, alex's own season sheet (a lineup and the season under it).
       const gamePage = async () => {
@@ -397,7 +413,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       await door("story-night", {
         go: async () => {
           await tonight();
-          await p.locator("[data-last-out][data-door-cast]").first().click();
+          await p.locator(LAST_OUT).first().click();
           await castSheet();
           await wait(p, 900);
         },
@@ -409,7 +425,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       });
       const lastOut = async () => {
         await tonight();
-        await p.locator("[data-last-out][data-door-cast]").first().click();
+        await p.locator(LAST_OUT).first().click();
         await castSheet();
         await wait(p, 900);
       };
@@ -460,7 +476,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await mark.scrollIntoViewIfNeeded();
         await shot("chat-episode", "before");
         await mark.click();
-        await p.locator(`[data-episode-page="${n}"]`).first().waitFor({ timeout: 20000 });
+        await p.locator(`[data-record="${n}"]`).first().waitFor({ timeout: 20000 });
         await wait(p, 900);
         await shot("chat-episode", "after");
         await p.goBack();

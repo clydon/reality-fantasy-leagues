@@ -1,14 +1,15 @@
 "use client";
 
-import { startTransition, useMemo, useState, useSyncExternalStore } from "react";
+import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, Ellipsis, Search, Users } from "lucide-react";
 import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, type GameView, type PastSeason, type SeasonStats } from "../data";
 import { GAME_NAMES } from "@/lib/server/league-season";
-import type { ShowData } from "../screens/show-space";
+import { useNav } from "../nav";
+import { paths } from "../routes";
+import { openWhere, type ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
-import { StatTable } from "../stats/stat-table";
 import { PlayerRow } from "../stats/pick-list";
 import { useBrowseNumbers, type PickCandidate } from "../stats/sport-pick";
 import type { TableRow } from "@/lib/stats/table";
@@ -20,9 +21,13 @@ import { CastComing, EpisodesComing } from "./getting-ready";
 import { Face } from "./parts";
 import { RecapsCard } from "./recaps";
 import { ScoringLink } from "./scoring";
-import { DisputeSheet } from "./something-wrong";
 import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
+import { StatsHome } from "./every/home";
+import { HeldRows, useEvery } from "./every/page";
+import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
+import { useOpenReveal } from "./reveal";
+import { markWords } from "./tonight/words";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 
@@ -30,14 +35,12 @@ import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 // facts, never one game's points unless a game is chosen (Phase 0 decision 6):
 //   - the face wall: who's still in, by the groups people are on now (a show whose faction is a secret role groups Still in), then
 //     who's out, newest first. Names only: no numbers, no team tags.
-//   - The numbers: "Counted by" the show (every stat the rulebook records, a column each, counts, a tap on a column sorts) or a
-//     game you play that counts people week by week (step 2c's game table in place, its own sheets). One episode range, capped at
-//     where you are; the one pattern the server found.
-//   - A tap opens the castaway's sheet (cast-sheet.tsx: one sheet from every way in, the drill's levels in game-sheets.tsx), at the
-//     show's lens here; a stat on it opens that stat's board, whose foot sorts The numbers by it (`onRank`).
+//   - Stats: who leads what, and every stat the rulebook records by the show's parts (every/home.tsx; docs/PLAN-every-stat.md), each with
+//     its own page under the tab, as each person has.
+//   - A tap on a face opens that person's page; before anything's counted, the castaway's sheet (cast-sheet.tsx: who they are).
 // A sport (the short check at hundreds of athletes): no wall: search and positions first, then rows by team with each one's line
 // so far from the box scores, 40 at a time; the athlete's sheet draws their games. Every number is counted on the server up to
-// where you are (GET /api/seasons/[id]/stats); `?rank=<stat>` opens the table sorted by it, `&from=&to=` a range.
+// where you are (GET /api/seasons/[id]/stats, /every-stat); `?view=stats` opens that side, an older link's `?rank=<stat>` that stat's page.
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -56,60 +59,47 @@ export function Cast({ seasonId, show }: { seasonId: string; show: ShowData }) {
 
 // ---------- a competition show ----------
 
-/** Faces or Stats: the last one used on this phone (docs/PLAN-player-stats.md decision 3: Faces first, remembered). */
-const CAST_VIEW = "gys_cast_view";
-type CastView = "faces" | "stats";
-const readView = (): CastView => {
-  try {
-    return localStorage.getItem(CAST_VIEW) === "stats" ? "stats" : "faces";
-  } catch {
-    return "faces";
-  }
-};
-
 function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const params = useSearchParams();
+  const nav = useNav();
+  const openReveal = useOpenReveal();
   const couchId = show.couch?.id ?? null;
   const full = useSeasonStats(seasonId, couchId);
+  const every = useEvery(seasonId, show);
   // Getting it ready (getting-ready.tsx): while the cast is coming, its frames instead of "No cast yet".
   const filling = show.readOnly ? null : (show.header?.filling ?? null);
   const fillState = useFill(seasonId, !!filling).data;
-  // Faces · Stats (a link's ?rank= opens Stats sorted by it). Read on the phone; the server's render shows Faces.
+  // Faces · Stats: a link's ?view=, else the last one used on this phone (docs/PLAN-player-stats.md decision 3: Faces first, remembered),
+  // which is read on the phone; the server's render shows Faces.
+  const asked = params.get("view");
+  // A link's side holds until you turn it yourself: Back to here finds the side you left.
+  const [seat, setSeat] = useSeat(sideKey(seasonId, asked));
   const stored = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
-  const [chosen, setChosen] = useState<CastView | null>(params.get("rank") ? "stats" : null);
-  const view = chosen ?? stored;
+  const [chosen, setChosen] = useState<CastView | null>(null);
+  const view = chosen ?? seat.side ?? (asked === "stats" || asked === "faces" ? asked : stored);
   const setView = (v: CastView) => {
     setChosen(v);
-    try {
-      localStorage.setItem(CAST_VIEW, v);
-    } catch {
-      /* storage blocked: it just won't be remembered */
-    }
+    setSeat({ side: v });
+    keepView(v);
   };
-  const [rank, setRank] = useState<string | null>(params.get("rank"));
-  // A link's ?flag=<episode>&who=<name> opens Something wrong on them (&missing=1: at "Something's missing", BACKLOG 248's runner job).
-  const [flagging, setFlagging] = useState<{ episode: number; who: string; missing?: boolean } | null>(() => {
+  // Back's own name for this tab is the side it was on (every/pieces.tsx nameOf).
+  useEffect(() => keepView(view), [view]);
+  // An older link's ?rank=<stat>: that stat's own page.
+  const rank = params.get("rank");
+  useEffect(() => {
+    if (rank) nav.replace(paths.stat(seasonId, rank));
+  }, [rank, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the link opens
+  // An older link's ?flag=<episode>&who=<name>: that episode's page, on them, where a result is fixed (record/); &missing=1, at Add. It takes this
+  // address's place, as ?rank= does: Back to a link that's followed again would never get out of it.
+  useEffect(() => {
     const episode = Number(params.get("flag"));
     const who = params.get("who");
-    return episode > 0 && who ? { episode, who, missing: params.get("missing") === "1" } : null;
-  });
+    if (episode > 0 && who && !show.readOnly) nav.replace(paths.episode(seasonId, episode, { who, add: params.get("missing") === "1" }));
+  }, [params, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the link opens
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
-  const later = (fn: () => void) => setTimeout(fn, 230);
-  // One drill for every sheet this tab opens (game-sheets.tsx): a castaway, a stat's board, a compare, a person in a game. The
-  // drill closes its sheets before either of these runs.
-  const drill = useGameDrill(show, {
-    onFlag: couchId ? (episode, who) => later(() => setFlagging({ episode, who })) : null,
-    // A stat's board's foot: the Stats side, sorted by it.
-    onRank: (key) => {
-      startTransition(() => {
-        setView("stats");
-        setRank(key);
-      });
-      later(() => document.querySelector("[data-cast-view]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
-    },
-  });
-  const tap = (c: CastStat) => drill.open({ kind: "cast", name: c.name, lens: null });
+  // Before anything's counted a face opens who they are (the castaway's sheet); after, their whole season.
+  const drill = useGameDrill(show);
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
   const filtered = (people: CastStat[]) => {
     if (!only) return people;
@@ -126,16 +116,25 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     const people = w.people.toLowerCase();
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
   }
+  // Where you are, in the words every tab says it in; it opens where to change it, and what's waiting to be revealed.
+  const where = (
+    <button type="button" data-cast-where onClick={() => openWhere(show, openReveal)} className="nd-press type-row -ml-1 flex min-h-11 min-w-0 flex-1 items-center gap-1 px-1 text-left">
+      <span className="line-clamp-2 leading-tight [text-wrap:balance]">{all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)}</span>
+      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+  const bar = "flex min-h-14 items-center justify-between gap-3 border-b border-border px-4";
   if (!all.through) {
     // Nothing counted yet (no results up to where you are): who's in it anyway, and (a show made a game that nobody plays) its
     // results to look up, or their progress (recaps.tsx).
     return (
       <>
+        <div className={bar}>{where}</div>
         {fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={fillState} /> : <RecapsCard seasonId={seasonId} show={show} eps={null} />}
         <section data-explorer data-no-stats className="mx-4 mt-4 pb-4">
           <PropertyChips d={all} chosen={only} onChoose={setOnly} />
           {/* Who's in it opens who they are, before any numbers (docs/PLAN-cast-properties.md: a draft before the premiere). */}
-          <FaceWall d={all} people={filtered(all.cast)} onTap={tap} />
+          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => drill.open({ kind: "cast", name: c.name, lens: null })} />
           <p className="mt-5 text-detail leading-snug text-muted-foreground">
             {all.seenThrough === 0
               ? `Their numbers fill in as you watch, up to the ${w.episode.toLowerCase()} you're on, never past it.`
@@ -150,42 +149,41 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
 
   return (
     <>
-      <RecapsCard seasonId={seasonId} show={show} eps={null} />
-      <section data-explorer className="mx-4 mt-4 pb-4">
-        <TwoWay
-          value={view}
-          label={`Show the ${w.people.toLowerCase()} as`}
-          data="cast-view"
-          onPick={(v) => startTransition(() => setView(v))}
-          options={[
-            { id: "faces", label: "Faces" },
-            { id: "stats", label: "Stats" },
-          ]}
-        />
-        {view === "faces" ? (
-          <>
-            <MakeupStrip d={all} />
-            <div className="mt-4">
-              <PropertyChips d={all} chosen={only} onChoose={setOnly} />
-            </div>
-            <FaceWall d={all} people={filtered(all.cast)} onTap={tap} />
-          </>
-        ) : (
-          <CastStatsTable
-            d={all}
-            seasonId={seasonId}
-            couchId={couchId}
-            latest={show.latestAired ?? null}
-            rank={rank}
-            onOpen={(name) => {
-              const c = all.cast.find((x) => x.name === name);
-              if (c) tap(c);
-            }}
+      <div className={bar}>
+        {where}
+        <span className="w-[172px] flex-none">
+          <TwoWay
+            small
+            value={view}
+            label={`Show the ${w.people.toLowerCase()} as`}
+            data="cast-view"
+            onPick={(v) => startTransition(() => setView(v))}
+            options={[
+              { id: "faces", label: "Faces" },
+              { id: "stats", label: "Stats" },
+            ]}
           />
-        )}
+        </span>
+      </div>
+      <RecapsCard seasonId={seasonId} show={show} eps={null} />
+      {view === "faces" ? (
+        <section data-explorer className="mx-4 mt-4 pb-4">
+          <MakeupStrip d={all} />
+          <div className="mt-4">
+            <PropertyChips d={all} chosen={only} onChoose={setOnly} />
+          </div>
+          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
+        </section>
+      ) : every.ctx ? (
+        <StatsHome ctx={every.ctx} />
+      ) : every.error ? (
+        <EmptyState icon={Users} title="Couldn't load the stats" line={every.error.message} />
+      ) : (
+        <HeldRows />
+      )}
+      <div className="px-4">
         <ScoringLink seasonId={seasonId} variant="line" />
-      </section>
-      {flagging && couchId && <DisputeSheet seasonId={seasonId} couchId={couchId} episode={flagging.episode} who={flagging.who} missing={flagging.missing} onClose={() => setFlagging(null)} />}
+      </div>
       {drill.sheets}
     </>
   );
@@ -234,28 +232,6 @@ function MakeupStrip({ d }: { d: SeasonStats }) {
           {inNow.length} of {d.cast.length} in
         </span>
       </div>
-    </div>
-  );
-}
-
-/** The Stats side: the stats table as redesigned (stat-table.tsx; docs/design-round/stats-table.md, chosen 2026-12-01) on the show's own
- *  chips, Still in · Everyone, with the span; never a game's points or who has whom (a game's facts live inside the game). */
-function CastStatsTable({ d, rank, onOpen, seasonId, couchId, latest }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void; seasonId: string; couchId: string | null; latest: number | null }) {
-  if (!d.table.chips.length) return <p className="mt-4 text-detail text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
-  return (
-    <div className="mt-3" data-cast-stats>
-      <StatTable
-        seasonId={seasonId}
-        couchId={couchId}
-        who={[
-          { id: "in", label: "Still in" },
-          { id: "all", label: "Everyone" },
-        ]}
-        rank={rank}
-        surface="page"
-        latest={latest}
-        onOpen={(_, name) => onOpen(name)}
-      />
     </div>
   );
 }

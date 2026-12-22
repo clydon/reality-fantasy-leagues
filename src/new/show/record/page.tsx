@@ -1,0 +1,412 @@
+"use client";
+
+// A show's Episodes tab (docs/PLAN-episodes-tab.md; the design: docs/design-round/episodes-round2.md, section 8): one episode at a time,
+// the one its header is on. Who left, at the size of the news; who won, in lower thirds; your team, then everyone, each with their night on
+// their face; how they voted; then what else the night holds (foot.tsx). An episode you haven't seen says when it's on, or how to reveal it,
+// and nothing else. A sport keeps its own tab (episodes.tsx).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { m } from "@/components/motion";
+import { Clock, Eye, Tv } from "lucide-react";
+import { called } from "@/lib/game/cast-name.js";
+import type { EpisodeRow } from "@/lib/server/season-episodes";
+import { airedAt, dayDiff, lockTime } from "../../clock";
+import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
+import { midLine, useFinalLine } from "../../final-words";
+import { knownMark } from "../../couch/where";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
+import { openWhere, type ShowData } from "../../screens/show-space";
+import { useTuningIn } from "../../tune-in";
+import { useNow } from "../../ui/bars";
+import { useShown } from "../../ui/loaded";
+import { Btn } from "../../ui/parts";
+import { openEpisodeAsk } from "../episode-ask";
+import { useGameDrill } from "../game-sheets";
+import { EpisodesComing } from "../getting-ready";
+import { paceReveal, usePaceReveal } from "../pace-plate";
+import { RecapsCard } from "../recaps";
+import { useOpenReveal } from "../reveal";
+import { WatchedSheet } from "../reveal-ask";
+import { rowReveal } from "../reveal-route";
+import type { Lab } from "../tonight/data";
+import { useTonightLab } from "../tonight/header";
+import { T } from "../tonight/motion";
+import { useOpenWatch } from "../watch-along";
+import { Foot } from "./foot";
+import { useEpisodeOn } from "./header";
+import { useArrival, useHeldOrder, useLanding } from "./landing";
+import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment } from "./moments";
+import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
+import { AddHost } from "./add-sheet";
+import { useFirstReads } from "./ahead";
+import { newsOf } from "./fixes";
+import { LowerThird, useFixing, useLookedFixes } from "./fixing";
+import { MomentSheet } from "./moment-sheet";
+import { useLinkAsk } from "./pick";
+import { NightSheet } from "./sheets";
+import { StillIn } from "./still-in";
+
+export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  const lab = useTonightLab(show);
+  const [n] = useEpisodeOn(seasonId, show, lab);
+  useFirstReads(seasonId, show, n);
+  const row = show.episodes?.episodes.find((e) => e.number === n) ?? null;
+  // The episodes or your games didn't come back: said, with a way on, never a wait for something that isn't coming.
+  if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
+  // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
+  const seen = row?.status === "seen" || (row?.status === "aired" && !!row.watched) || n <= lab.mark;
+  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} mark={lab.mark} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} />;
+}
+
+function Failed({ retry }: { retry: () => Promise<unknown> }) {
+  return (
+    <div role="alert" data-record-error className="px-4 pt-8">
+      <b className="type-section block">Couldn&rsquo;t load this episode</b>
+      <p className="type-row mt-2 text-muted-foreground">Check your connection, then try again.</p>
+      <Btn wide className="mt-4" action={retry}>
+        Try again
+      </Btn>
+    </div>
+  );
+}
+
+// ---------- an episode you've seen ----------
+
+function SeenEpisode({ seasonId, show, n, row, mark }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; mark: number }) {
+  const couchId = show.couch?.id ?? null;
+  const rec = useResultsRecord(seasonId, couchId);
+  const shapes = useEpisodeShapes(seasonId, n);
+  const stats = useSeasonStats(seasonId, couchId);
+  // A settled fix has changed the record (and every game's screens): read again as one lands, its word a beat after its numbers.
+  const fixes = useResultFixes(seasonId, couchId, !show.readOnly);
+  const refresh = useAfterResults();
+  const { refetch } = rec;
+  const said = useLanding(fixes.data?.fixes, useCallback(() => refetch({ cancelRefetch: false }), [refetch]), refresh);
+  const turn = stats.data?.turns.find((t) => t.from === n)?.label ?? null;
+  const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
+  if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
+  if (!rec.data || !shapes.data) return <Held />;
+  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false, fixes: said, fix: fixes.data ?? null };
+  return <Record ctx={ctx} e={e} turn={turn} mark={mark} />;
+}
+
+function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: string | null; mark: number }) {
+  const { show, sc, facts, night, ep } = read0;
+  const ro = !!show.readOnly;
+  // A link may name someone (?who=: a castaway's story, a stat's night), a question (?asked=) or open Add (?add=1: "When did Drew go home?").
+  const link = useLinkAsk(ep);
+  const nav = useNav();
+  // Its parts arrive once, the first time it's news to you; never under a sheet or the Tune in, where nobody would see it.
+  const tuning = useTuningIn(read0.seasonId);
+  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning });
+  const ctx: Ctx = { ...read0, play: arrival.play };
+  const read = useMemo(() => {
+    const parts = partsOf(facts, ep, sc, night, turn);
+    const moments = parts.flatMap((p) => p.moments);
+    const nightBy = (name: string) => moments.filter((x) => x.units.some((u) => u.people.includes(name)));
+    const names = [...new Set([...sc.cast.map((c) => c.name), ...moments.flatMap((x) => x.units.flatMap((u) => u.people))])].filter((x) => nightBy(x).length);
+    const mine = new Map((night?.yours ?? []).map(([name, points]) => [name, points]));
+    const big = (x: string) => (night ? (mine.get(x) ?? nightOf(night, x)) : nightBy(x).filter((m) => !m.minor).length);
+    const by = (a: string, b: string) => big(b) - big(a) || nightBy(b).length - nightBy(a).length;
+    return { parts, moments, nightBy, yours: [...new Set([...names.filter((x) => mine.has(x)), ...mine.keys()])].sort(by), others: names.filter((x) => !mine.has(x)).sort(by) };
+  }, [facts, ep, sc, night, turn]);
+  const yours = useHeldOrder(read.yours);
+  const others = useHeldOrder(read.others);
+  const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
+  const [person, setPerson] = useState<string | null>(() => (link?.who && !link.add ? ([...sc.cast, ...sc.gone].find((c) => c.name === link.who)?.name ?? null) : null));
+  const { openAdd, closeAdd, setOn } = useFixing();
+  const [changes, setChanges] = useState(false);
+  useEffect(() => {
+    if (link?.add && !ro) openAdd(link.who ? `${called(link.who)} ` : "");
+    return () => {
+      closeAdd();
+      setOn(false);
+    };
+    // The link is followed once, as the episode opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const filling = useFill(ctx.seasonId, !ro && !!show.header?.filling).data;
+  // What's under the episode is read once the episode is there to see, never what it waits for.
+  const shown = useShown();
+
+  const { parts, moments } = read;
+  const ends = together(parts.find((p) => p.id === "left")?.moments ?? []);
+  const won = moments.filter((x) => isOutcome(sc, x));
+  const moved = moments.filter((x) => x.kind === "group");
+  const votes = moments.filter((x) => isVote(sc, x));
+  // Nobody left and nothing was won (Below Deck): the night's biggest moment leads instead.
+  const size = (m: Moment) => Math.abs(worthOf(m, night, facts) ?? 0);
+  const rest = moments.filter((x) => !x.minor && x.kind === "event" && !won.includes(x)).sort((a, b) => size(b) - size(a) || a.units.length - b.units.length);
+  const lead = ends.length ? ends : won.length ? [] : rest.slice(0, 1);
+  // Said on a show people leave, never on one where nobody does (Below Deck).
+  const nobody = !ends.length && ctx.rec.nobody.includes(ep) && facts.some((f) => f.kind === "elimination");
+  const open = (mo: Moment) => setMoment({ mo });
+  // A second opinion asked of you here, still to answer (its moment may have been fixed since: then there's nothing to say).
+  const about = (o: OpinionView) => moments.find((x) => x.type === o.type && x.units.some((u) => u.name === o.name || u.people.includes(o.name)));
+  const asked = (ctx.fix?.opinions ?? []).filter((o) => o.ep === ep && o.who.you && !o.answer && about(o)).at(-1) ?? null;
+  // A notice's link to one (?asked=): its moment open, on the question while it's still yours to answer. Followed once, when it's here.
+  const [followed, setFollowed] = useState(false);
+  const linkedAsk = !followed && !ro && link?.asked ? (ctx.fix?.opinions.find((o) => o.id === link.asked) ?? null) : null;
+  if (linkedAsk) {
+    setFollowed(true);
+    const mo = about(linkedAsk);
+    if (mo) setMoment({ mo, who: linkedAsk.name, asked: linkedAsk.who.you && !linkedAsk.answer ? linkedAsk : undefined });
+  }
+  // Its fixes are on this page: Tonight has no need to say them (tonight/fixed-line.tsx).
+  const [, looked] = useLookedFixes();
+  const settled = ctx.fixes.filter((f) => f.ep === ep && f.state === "fixed").map((f) => f.id).join();
+  useEffect(() => {
+    if (settled) looked(settled.split(","));
+  }, [settled, looked]);
+  // A fix opens on its moment; one whose moment is gone, in the episode's changes.
+  const openFix = (f: FixView) => {
+    const mo = moments.find((x) => newsOf(ctx.fixes, x)?.id === f.id);
+    const names = [...new Set([...f.takes, ...f.puts].map((c) => c.name))];
+    if (mo) setMoment({ mo, who: names.length === 1 ? names[0] : undefined });
+    else setChanges(true);
+  };
+  const partOf = (m: Moment) => wonWord(m, parts.find((p) => p.id === m.part)!, sc);
+  const board = "grid grid-cols-3 gap-1.5";
+  const card = (name: string, i: number) => <FaceCard key={name} i={i} name={name} night={read.nightBy(name)} ctx={ctx} onOpen={() => setPerson(name)} />;
+  const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
+  const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
+  return (
+    // With less motion asked for, an arrival is one short fade.
+    <m.div data-record={ep} className="[&_button]:scroll-mb-[92px] [&_button]:scroll-mt-16" data-arrives={arrival.play || undefined} initial={arrival.fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: T.quick }}>
+      {/* The desk's read-only look: whether the game that's open counted it. */}
+      {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
+      {!moments.length && coming}
+      <div className="flex flex-col gap-0.5">
+        {lead.map((x, i) => (
+          <Plate key={x.key} mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : 196} big={!i} onOpen={() => open(x)} />
+        ))}
+        {nobody && <p data-nobody-left className="type-row flex min-h-[52px] items-center bg-card px-4 text-muted-foreground">Nobody left this episode</p>}
+        {won.map((x, i) => (
+          <Third key={x.key} i={i} mo={x} ctx={ctx} word={partOf(x)} onOpen={() => open(x)} />
+        ))}
+        {/* Early results are who left and no more: nobody's missing from the rest yet. */}
+        {e.stage !== "early" && parts.filter((p) => p.gap).map((p) => (
+          <button key={p.id} type="button" data-gap={p.gap!.type} disabled={ro} onClick={() => openAdd(`won ${p.gap!.label.toLowerCase()}`, p.gap!.type)} className="nd-press flex min-h-[56px] w-full items-center gap-3 bg-card px-4 text-left">
+            <span className="type-row min-w-0 flex-1 font-normal text-muted-foreground">{p.name}: no winner recorded</span>
+            {!ro && (
+              <span className="type-row flex items-center gap-1.5 font-bold">
+                <Plus className="size-[18px]" aria-hidden />
+                Add
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {moved.length > 0 && (
+        <section className="px-4 pt-8">
+          <h2 className="type-section mb-2">{parts.find((p) => p.id === "moved")?.name}</h2>
+          {moved.map((x, i) => (
+            <Line key={x.key} mo={x} ctx={ctx} onOpen={() => open(x)} first={!i} />
+          ))}
+        </section>
+      )}
+      {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}
+      {(read.yours.length > 0 || moments.some((x) => x.kind !== "elimination")) && (
+        <section data-everyone className="px-4 pt-8">
+          {read.yours.length > 0 && (
+            <>
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h2 className="type-section">Your team</h2>
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="type-small min-w-0 text-right text-muted-foreground">{ctx.rec.game!.name}</span>
+                  <b data-your-total>
+                    <Num v={night!.total} className="type-num text-num-lead" />
+                  </b>
+                </span>
+              </div>
+              <div className={board}>{yours.map(card)}</div>
+            </>
+          )}
+          <h2 className={`type-section mb-3 ${read.yours.length ? "mt-7" : ""}`}>{read.yours.length ? "Everyone else" : "Everyone"}</h2>
+          <div className={board}>{others.map(card)}</div>
+        </section>
+      )}
+      {votes.length > 0 && (
+        <section className="px-4 pt-8">
+          <h2 className="type-section mb-3">The vote</h2>
+          <VoteBoard moments={votes} ctx={ctx} onOpen={open} />
+        </section>
+      )}
+      {!moments.length && (
+        <div data-record-empty className="px-4 pt-8">
+          <b className="type-row block">No results for this episode yet</b>
+          {!ro && show.ready && (
+            <Btn wide className="mt-4" onClick={() => openEpisodeAsk(ep)}>
+              Get them
+            </Btn>
+          )}
+        </div>
+      )}
+      <div className="pt-8">
+        {!ro && moments.length > 0 && (
+          <div className="px-4 pb-3">
+            <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] border border-edge bg-card">
+              <Plus className="size-5" aria-hidden />
+              Add something missing
+            </button>
+          </div>
+        )}
+        <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} />
+      </div>
+      {!!moments.length && shown && coming}
+      {/* Room under the last row for the lower third. */}
+      {!ro && <div aria-hidden className="h-[76px]" />}
+      {!ro && <LowerThird ctx={ctx} asked={asked} onAnswer={(o) => setMoment({ mo: about(o)!, who: o.name, asked: o })} onOpen={openFix} />}
+      {!ro && <AddHost ctx={ctx} />}
+      {moment ? (
+        <MomentSheet
+          ctx={ctx}
+          moment={moment.mo}
+          who={moment.who}
+          asked={moment.asked}
+          onBack={moment.who && person ? () => setMoment(null) : undefined}
+          onNight={(name) => {
+            setMoment(null);
+            setPerson(name);
+          }}
+          onClose={() => {
+            setMoment(null);
+            setPerson(null);
+          }}
+        />
+      ) : (
+        person && (
+          <NightSheet
+            ctx={ctx}
+            name={person}
+            night={read.nightBy(person)}
+            onMoment={(mo) => setMoment({ mo, who: person })}
+            // Their own page under Castaways: the sheet goes with this one, and Back comes to the night's page.
+            onSeason={() => nav.push(paths.person(ctx.seasonId, person))}
+            onClose={() => setPerson(null)}
+          />
+        )
+      )}
+    </m.div>
+  );
+}
+
+// ---------- one you haven't ----------
+
+/** "All 4 lineups are set · nobody has picked yet": who's set for the next episode in your games here, a line per kind. */
+function progressLine(show: ShowData): string | null {
+  const seen = new Set<string>();
+  const parts = (show.play ?? [])
+    .map((g) => g.progress)
+    .filter((p) => !!p && !seen.has(p.label) && !!seen.add(p.label))
+    .map((p) => {
+      const { done, of, label } = p!;
+      const some = `${done} of ${of}`;
+      if (label === "picked") return done ? (done === of ? "everyone has picked" : `${some} have picked`) : "nobody has picked yet";
+      return label === "lineups set" && done === of ? `all ${of} lineups are set` : `${some} ${label}`;
+    });
+  const line = parts.join(" · ");
+  return line ? line[0].toUpperCase() + line.slice(1) : null;
+}
+
+/** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a
+ *  title (one can give it away). */
+function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
+  const { mark } = lab;
+  const now = useNow(false);
+  const nav = useNav();
+  // Someone's own page under Castaways, all of it on the phone already; before anything's counted, who they are (as Castaways' own faces do).
+  const drill = useGameDrill(show);
+  const counted = !!useSeasonStats(seasonId, show.couch?.id ?? null).data?.through;
+  const openReveal = useOpenReveal();
+  const openWatch = useOpenWatch();
+  const pace = paceReveal(show);
+  const paced = usePaceReveal(show, pace);
+  const [asking, setAsking] = useState<{ n: number; play: boolean } | null>(null);
+  const final = useFinalLine(row?.stage, row?.finalAt);
+  const ro = !!show.readOnly;
+  const up = show.upNext?.number === n ? show.upNext : null;
+  const at = up?.airAt ? Date.parse(up.airAt) : null;
+  // At your own pace the episodes your game waits on aren't in the season's list; they reveal through that game's own ask.
+  const hidden = row?.status === "hidden" || (!!pace && n >= pace.n && n <= show.latestAired && !row);
+  const first = show.episodes?.reveal?.episode ?? pace?.n ?? n;
+  const reveal = () => {
+    if (ro) return openReveal(first);
+    const to = rowReveal(show.episodes?.reveal?.episode ?? null, pace?.n ?? null, n);
+    if ("pace" in to) paced.start();
+    else setAsking({ n: to.ask, play: true });
+  };
+  const out = n <= show.latestAired;
+  // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
+  const last = !!show.header?.episodeCount && n === show.header.episodeCount;
+  const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
+  const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void } } = hidden
+    ? {
+        icon: Eye,
+        big: row?.stage === "early" ? "Early results are in" : "Results are in",
+        small: n > first ? `Hidden until you’ve revealed Episode ${first}` : row?.stage === "early" && final ? `Hidden until you reveal · ${midLine(final)}` : "Hidden until you reveal",
+        act: { label: `Reveal Episode ${first}`, yellow: true, run: reveal },
+      }
+    : row?.status === "waiting"
+      ? { icon: Clock, big: "Waiting for results", small: row.airAt ? `Aired ${airedAt(Date.parse(row.airAt))}` : "It’s out", act: ro ? undefined : { label: "Get them", run: () => openEpisodeAsk(n) } }
+      : up?.live
+        ? { icon: Tv, big: "On now", small: progressLine(show), act: ro ? undefined : { label: "Watch along", run: () => openWatch(n) } }
+        : out
+          ? {
+              icon: Eye,
+              big: "You haven’t seen this one",
+              small: n === mark + 1 ? "What happened shows here once you have" : `Episode ${mark + 1} comes first`,
+              act: ro || !(show.following || show.plays) ? undefined : { label: `I’ve watched Episode ${mark + 1}`, run: () => setAsking({ n: mark + 1, play: false }) },
+            }
+          : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
+  const Icon = s.icon;
+  // Who goes into it: the one after yours, or one nobody has seen. Further on, the ones between come first.
+  const faces = n === mark + 1 || !out;
+  return (
+    <>
+    <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className="px-4 pt-8">
+      <Icon className="size-8 text-muted-foreground" aria-hidden />
+      <h2 className="type-section mt-3">{s.big}</h2>
+      {s.small && <p className="type-row mt-1.5 text-muted-foreground">{s.small}</p>}
+      {s.act && (
+        <Btn wide tone={s.act.yellow ? "must" : "optional"} data-not-seen-act data-reveal-plate={hidden || undefined} className="mt-5" onClick={s.act.run}>
+          {s.act.label}
+        </Btn>
+      )}
+      {out && !ro && knownMark(show) != null && (
+        <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
+          {mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
+        </button>
+      )}
+      {paced.node}
+      {asking && <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play={asking.play} onReveal={() => openReveal(asking.n)} />}
+    </div>
+    {faces && <StillIn show={show} lab={lab} open={(name) => (counted ? nav.open(paths.person(seasonId, name)) : drill.open({ kind: "cast", name }))} />}
+    {drill.sheets}
+    </>
+  );
+}
+/** "In 3 days", "Tomorrow", "In 9 hours", "In 40 minutes": how long until it's on. */
+const soon = (at: number, now: number) => {
+  const d = dayDiff(at, now);
+  if (d) return d === 1 ? "Tomorrow" : `In ${d} days`;
+  const [h, min] = [Math.round((at - now) / 3_600_000), Math.max(1, Math.round((at - now) / 60_000))];
+  return `In ${min < 60 ? `${min} ${min === 1 ? "minute" : "minutes"}` : `${h} ${h === 1 ? "hour" : "hours"}`}`;
+};
+
+/** The page while its reads are out: its parts' places, with nothing in them that could turn out wrong. */
+export function Held() {
+  return (
+    <div aria-busy data-record-held>
+      <div className="h-[300px] bg-card" />
+      <div className="mt-0.5 h-[68px] bg-plate/60" />
+      <div className="mt-0.5 h-[68px] bg-plate/60" />
+      <div className="grid grid-cols-3 gap-1.5 px-4 pt-[72px]">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="aspect-[3/4] rounded-[3px] bg-card" />
+        ))}
+      </div>
+    </div>
+  );
+}

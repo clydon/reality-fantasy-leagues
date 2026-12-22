@@ -105,6 +105,9 @@ export interface SeasonFactsFor {
   /** Holdings (chunk 6b): the ledger of who held what, from accepted holding facts up to your mark. */
   holdings: Holding[];
   holdingFacts: HoldingFact[];
+  /** The accepted results themselves up to your mark: one the format scoring the facts has no event for (a moment the season's rulebook got
+   *  after your game's copy of it) isn't in `facts`. */
+  decided: DecisionFact[];
   /** The latest episode with accepted results, whether you've seen it or not (only compared with your mark, never shown). */
   latest: number;
 }
@@ -200,6 +203,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     pointsFrom: game && moments(game) ? game.name : null,
     positions: Object.fromEntries(cast.filter((c) => c.role).map((c) => [String(c.name).toLowerCase(), c.role as string])),
     about: Object.fromEntries(cast.map((c) => [String(c.name).toLowerCase(), { props: propsOf(c.props), bio: bioOf(c.bio) }])),
+    decided: decisions,
     holdingFacts: decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never)),
     holdings: ledger(decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never))),
     latest: all.reduce((n, d) => Math.max(n, d.episode_number), 0),
@@ -255,9 +259,12 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),
     // "as far as you've watched" only when there's more you haven't (results past your mark).
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
-    turns: await turningPoints(seasonId, f.facts, f.mark, f.book.blocks, f.over).catch(() => []),
+    turns: await seasonTurns(seasonId, f),
   };
 }
+
+/** The season's turning points for a viewer's facts (every-stat.ts asks too); none where its schedule can't be read. */
+export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoints(seasonId, f.facts, f.mark, f.book.blocks, f.over).catch(() => []);
 
 /**
  * The season's turning points up to your mark (SeasonStats.turns): each phase that has begun (its first episode, confirmed on the desk

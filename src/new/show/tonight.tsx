@@ -48,6 +48,8 @@ import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
 import { TonightBody, useBodyReads } from "./tonight/body";
+import { useEpisodesAhead } from "./record/ahead";
+import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
@@ -83,6 +85,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const { play } = useLook();
   const seen = latestSeen(show);
   useBodyReads(show, lab ? (lab.last?.number ?? null) : seen);
+  useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
   return (
@@ -91,6 +94,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <DropPlate show={show} />
       {!playing && <Following show={show} />}
       {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
+      {playing && <FixedLine seasonId={seasonId} show={show} />}
       {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
       {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
       <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />

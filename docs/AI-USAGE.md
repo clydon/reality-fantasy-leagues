@@ -26,6 +26,7 @@ run only from its command line on our machines. `@anthropic-ai/sdk` is still a d
 | Describe your game, a team's game words, rating moments | game-words.ts, team-words.ts | any signed-in person (a daily cap) | the bot | ours |
 | Made-for games, suggested moments | made-games.ts, suggested-moments.ts | site admins | the bot | ours |
 | Check the results (its AI look, and again) | results-check.ts | site admins | the bot | ours |
+| A fix sent from the Episodes tab: a yes or no for each thing it says (`result-fix`) | result-fixes.ts | anyone who has seen the episode | the bot, or their own ChatGPT | ours, or theirs |
 | One tap results | results-ways.ts | whoever runs a game on the couch | the bot | ours |
 | A change to the show | show-changes.ts | a couch's commissioner, once enough couches vote | the bot | ours |
 | Sports roster | rosters.ts | whoever fills a sport's season | the bot | ours |

@@ -4,16 +4,21 @@
 // last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
 // struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
 // side, names whole). Dev only (the lab).
-import { useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { m } from "@/components/motion";
+import { m, useInView } from "@/components/motion";
+import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { openTrivia } from "../../show/trivia";
-import { StatOfTheWeek, statBoard, statValue, useStatsPage } from "../../show/stats";
-import { placeOf, placeWord, statColour } from "../../show/cast-sheet";
+import { statColour } from "../../show/cast-sheet";
+import { useEvery } from "../../show/every/page";
+import { upTo } from "../../show/every/home";
+import { useOpenStats } from "../../show/every/pieces";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
 import { rosterMarks, triviaAnswers, type Answered } from "./words";
@@ -360,55 +365,96 @@ export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) =
 
 // ---------- the season's stats ----------
 
-/** Two of the season's stats side by side (the user's pick), names whole (the user: "Rainb…" and "Matth…" were cut), then every stat. */
-export function StatsBoard({ d, lab, open, complete, show }: { d: SeasonStats | null; lab: Lab; open: (name: string) => void; complete: boolean; show: ShowData }) {
-  const page = useStatsPage();
-  const short = shortOf(lab);
-  if (!d || !d.through || !d.featured.length) return null;
+/** The season's stats: the stat of the week (picked from your latest episode), two more side by side (the user's pick), names whole (the user:
+ *  "Rainb…" and "Matth…" were cut), then every stat. Counted by Castaways' own book (every/page.tsx), so a number here is the number on the
+ *  page it opens: a stat opens its page, someone on a board opens it on them. Read once it's near: it's the last thing on Tonight. */
+export function StatsBoard({ d, ...rest }: { d: SeasonStats | null; complete: boolean; show: ShowData }) {
+  return d?.through && d.featured.length ? <SeasonBoards d={d} {...rest} /> : null;
+}
+function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean; show: ShowData }) {
   const seasonId = show.header!.seasonId;
-  const two = d.featured.slice(1, 3).map((k) => d.stats.find((s) => s.key === k)!).filter(Boolean);
-  const count = d.stats.length - 1;
+  const nav = useNav();
+  const openStats = useOpenStats();
+  const el = useRef<HTMLElement>(null);
+  const near = useInView(el, { once: true, margin: "0px 0px 1200px 0px" });
+  const { ctx, error } = useEvery(seasonId, show, near);
+  const news = useMemo(() => (ctx ? newsOf(ctx.book) : null), [ctx]);
+  if (news && !news.length) return null;
+  const [week, ...rest] = news ?? [];
   return (
-    <section className="mt-8 px-4 pb-2" data-a2-stats>
-      <Head aside={complete ? "The whole season" : `Up to Ep ${d.through}`}>Stats</Head>
-      {/* The stat of the week first (Last time's old plate: picked from your latest episode), then two of the season's. */}
-      <StatOfTheWeek seasonId={seasonId} show={show} className="mt-3" />
-      <div className="mt-3 grid grid-cols-2 gap-3.5">
-        {two.map((s) => {
-          const rows = statBoard(d, s.key).slice(0, 3);
-          const values = d.cast.map((c) => statValue(c, s.key));
-          const top = Math.max(1, ...values);
-          const colour = statColour(d, s.key);
-          return (
-            <div key={s.key} className="min-w-0">
-              <p className="type-label min-h-[30px] text-muted-foreground">{s.name}</p>
-              <ol className="mt-1.5 flex flex-col">
-                {rows.map((r, i) => (
-                  <li key={r.c.name}>
-                    <button type="button" onClick={() => open(r.c.name)} className="nd-press flex min-h-12 w-full items-center gap-2 py-1 text-left">
-                      <span className="w-6 flex-none type-num text-badge text-muted-foreground">{placeWord(placeOf(values, r.n))}</span>
-                      <Photo c={r.c} size={32} />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-1">
-                          <b className="min-w-0 break-words text-detail font-semibold leading-tight">{short(r.c.name)}</b>
-                          <span className="type-num text-num-row">{r.n}</span>
+    <section ref={el} className="mt-8 px-4 pb-2" data-a2-stats>
+      <Head aside={complete ? "The whole season" : `Up to ${show.words.ep} ${d.through}`}>Stats</Head>
+      {ctx && week ? (
+        <>
+          <WeekPlate {...week} limit={upTo(week.s, ctx)} onOpen={() => nav.open(paths.stat(seasonId, week.s.key))} />
+          <div className="mt-3 grid grid-cols-2 gap-3.5">
+            {rest.slice(0, 2).map(({ s, rank }) => (
+              <div key={s.key} data-board={s.key} className="min-w-0">
+                <button type="button" onClick={() => nav.open(paths.stat(seasonId, s.key))} className="nd-press flex min-h-11 w-full items-center gap-1 text-left text-muted-foreground">
+                  <span className="type-label min-w-0 flex-1">
+                    {s.label}
+                    {upTo(s, ctx)}
+                  </span>
+                  <ChevronRight className="size-4 flex-none" aria-hidden />
+                </button>
+                <ol className="flex flex-col">
+                  {rank.slice(0, 3).map((r, i) => (
+                    <li key={r.name}>
+                      <button type="button" data-board-person={r.name} onClick={() => nav.open(paths.stat(seasonId, s.key, { who: r.name }))} className="nd-press flex min-h-12 w-full items-center gap-2 py-1 text-left">
+                        <span className="w-6 flex-none type-num text-badge text-muted-foreground">{nth(1 + rank.filter((x) => x.v > r.v).length)}</span>
+                        <Photo c={r} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline justify-between gap-1">
+                            <b className="min-w-0 break-words text-detail font-semibold leading-tight">{r.first}</b>
+                            <span className="type-num text-num-row">{numberOf(s, r)}</span>
+                          </span>
+                          <span className="relative mt-1 block h-1.5 overflow-hidden rounded-[1px] bg-secondary">
+                            <Bar pct={Math.max(0, r.v / Math.max(1, rank[0].v)) * 100} i={i} className="" style={{ background: statColour(d, s.types[0] ?? s.key) }} />
+                          </span>
                         </span>
-                        <span className="relative mt-1 block h-1.5 overflow-hidden rounded-[1px] bg-secondary">
-                          <Bar pct={(r.n / top) * 100} i={i} className="" style={{ background: colour }} />
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          );
-        })}
-      </div>
-      <button type="button" onClick={() => page.openAt()} className="nd-press mt-2.5 flex h-11 w-full items-center justify-center gap-1 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-input">
-        All {count} {count === 1 ? "stat" : "stats"} <ChevronRight className="size-4" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {/* Level with the last one shown: said, or a third place would pass for third alone. */}
+                {rank[3]?.v === rank[2]?.v && rank[3] && (
+                  <p data-board-level className="type-small pt-0.5 text-muted-foreground">
+                    and {rank.filter((r, i) => i > 2 && r.v === rank[2].v).length} more with {numberOf(s, rank[2])}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : error ? null : (
+        // Busy only once it's being read: Tonight waits, hidden, for whatever says it's busy (ui/loaded.tsx), and hidden this is never near.
+        <div aria-busy={near || undefined} data-held className="mt-3">
+          <div className="h-[90px] rounded-[4px] bg-card" />
+          <div className="mt-3 h-[212px] rounded-[4px] bg-card" />
+        </div>
+      )}
+      <button type="button" data-all-stats onClick={() => openStats(seasonId)} className="nd-press mt-2.5 flex h-11 w-full items-center justify-center gap-1 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-input">
+        {ctx ? `All ${ctx.book.all.length} stats` : "Every stat"} <ChevronRight className="size-4" aria-hidden />
       </button>
     </section>
   );
 }
 
+/** The stat of the week as a plate: whoever leads it, the stat, how many. */
+function WeekPlate({ s, rank, limit, onOpen }: { s: Stat; rank: Standing[]; /** ", through Ep 9": its last nights aren't in. */ limit: string; onOpen: () => void }) {
+  const [top] = rank;
+  return (
+    <button type="button" data-stat-week={s.key} onClick={onOpen} className="nd-press mt-3 flex w-full items-center gap-3 rounded-[4px] bg-plate p-2.5 text-left text-plate-foreground">
+      <Photo c={top} size={56} className="flex-none" />
+      <span className="min-w-0 flex-1">
+        <span className="type-kicker inline-block bg-plate-foreground py-[3px] pl-1.5 pr-3 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">Stat of the week</span>
+        <b className="type-caption mt-1 block text-num leading-tight">{s.label}</b>
+        <small className="block text-detail text-plate-muted">
+          {top.first} · {numberOf(s, top)} {unitOf(s, top.v)}
+          {limit}
+        </small>
+      </span>
+      <ChevronRight className="size-4 flex-none text-plate-muted" aria-hidden />
+    </button>
+  );
+}

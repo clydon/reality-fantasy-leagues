@@ -9,7 +9,7 @@
 //   numbers-free / numbers-yours   the Free and Yours filters
 //   sheet-table     the game page's "Everyone in this game" sheet (the same table on a sheet's panel)
 //   person-season   your sheet's week-by-week table (PersonSeason), which opens on the latest weeks the same way
-//   episodes-faces  the Episodes tab's who's-here faces (the same face stack: ui/bars.tsx Faces)
+//   strip-faces     each person on their episode, on Tonight's season strip (Episodes' who's-here faces till docs/PLAN-episodes-tab.md)
 // each with its words (.txt) and an overlap report (OVERLAP lines). The fixture's people are zt_nd_ usernames, which a face draws
 // its initial from (every face would read Z), so the page is shown its reads without the prefix, as a couch's own names would be;
 // nothing in the database changes for it.
@@ -140,11 +140,11 @@ async function shoot(page, id) {
     }
     await page.locator(`[data-table-filter="all"]`).click();
 
-    // The Episodes tab's who's-here faces (the same face stack, ui/bars.tsx Faces).
-    await page.goto(`${BASE}/show/${up.seasonId}/episodes`, { waitUntil: "networkidle" });
+    // Each person on their episode: Tonight's season strip.
+    await page.goto(`${BASE}/show/${up.seasonId}/tonight`, { waitUntil: "networkidle" });
     await page.waitForTimeout(1200);
-    await page.evaluate(() => document.querySelector("[data-ep-who]")?.scrollIntoView({ block: "center" }));
-    await shoot(page, "episodes-faces");
+    await page.evaluate(() => document.querySelector("[data-season-strip]")?.scrollIntoView({ block: "center" }));
+    await shoot(page, "strip-faces");
 
     // The game page's "Everyone in this game" sheet.
     await page.goto(`${BASE}/show/${up.seasonId}/game/${up.leagues.lineup}`, { waitUntil: "networkidle" });

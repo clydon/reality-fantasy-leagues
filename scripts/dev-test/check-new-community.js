@@ -10,7 +10,8 @@
 //      through Ask an AI in the browser, and every game on the season scores: every result reached everyone, the one at
 //      medium confidence too (docs/PLAN-results-settle.md: one look is enough), who went home is confirmed by two people.
 //      His line is his to undo; sam's isn't.
-//   3. "Something wrong?": jordan flags Eric's reward from the episode page (who → which result → why); riley flags
+//   3. A result that's wrong, in words: jordan flags Eric's reward from the episode's page (his card → the reward → It was
+//      something else → It isn't here → a note to whoever runs the site); riley flags
 //      Danny's immunity over the API; sam can't flag what he hasn't seen. Disputed, nothing changes, and it's no job for
 //      the couch: Backstage says the results are being settled.
 //   4. Couch B's casey sends the check: Danny's immunity stands (riley's flag kept), Eric's reward comes out of every
@@ -21,8 +22,8 @@
 //   6. jordan takes his answer back; riley can't (it touched games she doesn't run). The never-reviewed result was
 //      never shown, counted or applied, and no real season has a pending result with a status.
 //   7. Screens at --width: Backstage › Results (who can fill them in, filled in by, the disputed card, corrections,
-//      flags), the episode page's corrections (closed above "Something wrong?", then opened: the plate and ruling), the
-//      Episodes list with no correction rows, the Cast tab's "1 source" and its flag. Nothing
+//      flags), the episode's corrections (one row at the page's foot, then opened: the plate and ruling), no plates on the
+//      page itself, the Cast tab's "1 source" and its flag (Danny's night on the Episodes tab). Nothing
 //      wider than the screen; no page errors.
 // Screenshots go to <outDir>.
 //
@@ -37,7 +38,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
-const { openCorrections, noCorrectionRows } = require("./corrections");
+const { openCorrections, noCorrectionPlates } = require("./corrections");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-community runs against a local database only");
@@ -220,28 +221,29 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     const stats1 = (await as.jordan.call("GET", `/api/seasons/${sid}/stats${A}`)).body;
     check(stats1.unsure?.[6]?.["Danny Kilby"] === "reported" && !stats1.unsure?.[6]?.[OUT6], "stats: Danny's Episode 6 is marked 1 source; Cristian's isn't (confirmed)", JSON.stringify(stats1.unsure?.[6]));
 
-    // ---- 3. "Something wrong?" ----
+    // ---- 3. a result that's wrong, told in words ----
     await j.page.goto(`${j.BASE}/show/${sid}/episodes?page=ep6`);
-    await j.page.locator("[data-something-wrong]").waitFor({ timeout: 20000 });
-    await j.page.locator("[data-something-wrong]").scrollIntoViewIfNeeded();
+    await j.page.locator('[data-record="6"] [data-foot]').waitFor({ timeout: 30000 });
+    await j.page.locator("[data-foot]").scrollIntoViewIfNeeded();
     await shot(j.page, "episode-foot");
-    await j.page.locator("[data-something-wrong]").click();
-    await j.page.locator("[data-dispute-who='Eric Macksoud']").waitFor();
-    check((await j.page.locator("[data-dispute-who]").count()) >= 4, "who is it about: everyone with a result, and Something else");
-    await shot(j.page, "dispute-who");
-    await j.page.locator("[data-dispute-who='Eric Macksoud']").click();
-    await j.page.locator("[data-dispute=what]").waitFor();
-    const whatText = (await j.page.locator("[data-dispute=what]").innerText()).toLowerCase();
-    check(whatText.includes("reward") && whatText.includes("1 source"), "which result: Eric's reward, 1 source", whatText.slice(0, 120));
-    await shot(j.page, "dispute-what");
-    await j.page.locator("[data-dispute-what]").first().click();
-    await j.page.locator("[data-dispute=why]").waitFor();
-    check(await j.page.locator("[data-dispute-send]").isDisabled(), "Send waits for why");
-    await j.page.locator("[data-reason='didnt-happen']").click();
-    await j.page.locator("[data-dispute-note]").fill("Eric sat out the reward; it was Kristin's");
-    await fits(j.page, "the dispute sheet");
-    await shot(j.page, "dispute-why");
-    await j.page.locator("[data-dispute-send]").click();
+    const cards6 = await j.page.locator("[data-everyone] [data-person]").evaluateAll((els) => els.map((el) => el.dataset.person));
+    check(["Eric Macksoud", "Danny Kilby", "Devin Way", OUT6].every((x) => cards6.includes(x)), "who is it about: everyone with a result has a card", cards6.join());
+    await shot(j.page, "wrong-who");
+    await j.page.locator('[data-everyone] [data-person="Eric Macksoud"]').click();
+    await j.page.locator('[data-record-night="Eric Macksoud"] [data-moment]', { hasText: /reward/i }).first().click();
+    await j.page.locator('[data-moment-sheet="main"] [data-pages]').waitFor({ timeout: 20000 });
+    await j.page.locator('[data-moment-sheet="main"]', { hasText: /1 source/ }).waitFor({ timeout: 20000 }).catch(() => {});
+    const whatText = await j.page.locator('[role="dialog"]', { has: j.page.locator("[data-moment-sheet]") }).last().innerText();
+    check(/reward/i.test(whatText) && /1 source/i.test(whatText), "which result: Eric's reward, 1 source", whatText.slice(0, 200));
+    await shot(j.page, "wrong-what");
+    await j.page.locator('[data-fix="moment"]').click();
+    await j.page.locator("[data-none]").click();
+    await j.page.locator("[data-note]").waitFor();
+    check(await j.page.locator("[data-send-note]").isDisabled(), "Send waits for what happened");
+    await j.page.locator("[data-note]").fill("Eric sat out the reward; it was Kristin's");
+    await fits(j.page, "the note's sheet");
+    await shot(j.page, "wrong-why");
+    await j.page.locator("[data-send-note]").click();
     check(/Sent/.test(await toasted(j.page, /Sent/)), "jordan's flag is sent");
     const ericId = (await fact("Eric Macksoud", "rewardWin")).id;
     const dannyId = (await fact("Danny Kilby", "individualImmunity")).id;
@@ -343,11 +345,11 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     check(res6b.rulings.length === 3 && res6b.corrections[0]?.ruling?.by === "zt_nd_alex", "players see the ruling on Episode 6", JSON.stringify(res6b.rulings).slice(0, 200));
 
     await j.page.goto(`${j.BASE}/show/${sid}/episodes`);
-    await noCorrectionRows(j.page, check);
-    await shot(j.page, "episodes-no-correction-rows");
-    await j.page.locator("[data-ep='6']").click();
-    await j.page.locator("[data-episode-page='6']").waitFor({ timeout: 20000 });
-    await j.page.locator("[data-corrections]").scrollIntoViewIfNeeded();
+    await noCorrectionPlates(j.page, check);
+    await shot(j.page, "episodes-no-correction-plates");
+    await j.page.locator('[data-strip-ep="6"]').click();
+    await j.page.locator('[data-record="6"]').waitFor({ timeout: 20000 });
+    await j.page.locator("[data-foot-changes]").scrollIntoViewIfNeeded();
     await shot(j.page, "episode-corrections-closed");
     const plates6 = await openCorrections(j.page, check, { count: res6b.corrections.length, rulings: res6b.corrections.filter((c) => c.ruling).length, where: "jordan's Episode 6" });
     check(plates6.some((p) => /Eric · /.test(p)), "jordan's Episode 6: Eric's reward, corrected", plates6.join(" | "));
@@ -366,6 +368,8 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await a.page.locator("[data-anyone='false']").click();
     await toasted(a.page, /Only people who run games/);
     check((await pool.query("SELECT results_by_anyone FROM couches WHERE id = $1", [fx.couchId])).rows[0].results_by_anyone === false, "Who can fill them in: only people who run games");
+    // A toast's Undo takes no tap in its first half second (it can rise where the finger already is: ui/toast.tsx).
+    await a.page.waitForTimeout(700);
     await a.page.getByRole("status").getByRole("button", { name: "Undo" }).click();
     await a.page.waitForTimeout(800);
     check((await pool.query("SELECT results_by_anyone FROM couches WHERE id = $1", [fx.couchId])).rows[0].results_by_anyone === true, "and Undo puts Anyone on the couch back");
@@ -394,16 +398,18 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await j.page.goto(`${j.BASE}/show/${sid}/cast`);
     await j.page.locator("[data-cast='Danny']").first().waitFor({ timeout: 20000 });
     await j.page.locator("[data-cast='Danny']").first().click();
+    // His page, and his story on it (docs/PLAN-every-stat.md).
+    await j.page.locator('[data-door="story"]').click();
     await j.page.locator("[data-story]").waitFor();
     await j.page.locator("[data-story-ep='6'] [data-unsure]").waitFor({ timeout: 10000 }).catch(() => {});
     check((await j.page.locator("[data-story-ep='6'] [data-unsure='reported']").count()) === 1, "Danny's story: Episode 6 marked 1 source");
     await fits(j.page, "the castaway's story");
     await shot(j.page, "story-1-source");
     await j.page.locator("[data-story-flag='6']").click();
-    // The sheet reads Episode 6's results itself: its rows, not its loading block.
-    await j.page.locator("[data-dispute=what] [data-dispute-what]").first().waitFor({ timeout: 10000 });
-    const danny6 = await j.page.locator("[data-dispute=what]").innerText();
-    check(danny6.toLowerCase().includes("immunity"), "its flag opens Something wrong at Danny's results", danny6);
+    // Where the results are: Episode 6 on the Episodes tab, his night open.
+    await j.page.locator('[data-record-night="Danny Kilby"] [data-moment]').first().waitFor({ timeout: 30000 });
+    const danny6 = await j.page.locator('[data-record-night="Danny Kilby"]').innerText();
+    check(/page=ep6/.test(j.page.url()) && danny6.toLowerCase().includes("immunity") && /Not right\? Tap it/i.test(danny6), "its flag opens Danny's results on Episode 6, to tap the one that's wrong", danny6);
     await shot(j.page, "story-flag");
 
     for (const [who, b, list] of [["jordan", j, jFailed], ["alex", a, aFailed]]) {

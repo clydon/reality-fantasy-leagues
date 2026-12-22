@@ -274,6 +274,8 @@ export interface Note {
 
 /** Push types that ask the reader to decide something, so the bell puts them first among the new. */
 const NEEDS = new Set(["joinRequest"]);
+/** A second opinion somebody wants from you. */
+const ASKED = /^opinion:([^:]+):ask$/;
 
 /**
  * Whether a reminder still holds (the design round's step 8: an instruction for a moment that's gone is noise). Its key says what
@@ -347,6 +349,13 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const m = /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(key ?? "");
     return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
+  // A second opinion asked of you (push-events.ts notifyOpinion): gone once you've answered it.
+  const asks = rows.map((r) => ASKED.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id));
+  const open = asks.length ? new Set((await pool.query<{ id: string }>("SELECT id FROM result_opinions WHERE id = ANY($1::uuid[]) AND answer IS NULL", [asks])).rows.map((o) => o.id)) : new Set<string>();
+  const askHolds = (key: string | null) => {
+    const m = ASKED.exec(key ?? "");
+    return !m || open.has(m[1]);
+  };
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn).
@@ -370,7 +379,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
-      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && shown(r) !== null)
+      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && askHolds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)! - shown(a)!)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
@@ -389,7 +398,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
           // wrong"), so it reads as its own type here, the push's switch unchanged.
           // Lane 6 part 15: a season game's week and Squares' results too (a trophy sat on a lost week).
           type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
-          needs: NEEDS.has(r.type),
+          needs: NEEDS.has(r.type) || ASKED.test(r.key ?? ""),
           ...(past ? { held: true } : {}),
         };
       }),

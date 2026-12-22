@@ -52,7 +52,7 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
     }
     was.current = asking;
   }, [asking, qc, seasonId, state.data?.message]);
-  // An episode's results came in: the stats and the episodes read again; the last one says so.
+  // An episode's results came in: the stats, the episodes and the Episodes tab's record read again; the last one says so.
   const doneCount = done.length;
   const wasDone = useRef<number | null>(null);
   const stillGoing = going.length;
@@ -60,6 +60,7 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
     if (wasDone.current !== null && doneCount > wasDone.current) {
       qc.invalidateQueries({ queryKey: ["new-design", "episodes", seasonId] });
       qc.invalidateQueries({ queryKey: ["new-design", "stats", seasonId] });
+      qc.invalidateQueries({ queryKey: ["new-design", "record", seasonId] });
       if (!stillGoing) toast("Every episode's results are in");
     }
     if (state.data) wasDone.current = doneCount;

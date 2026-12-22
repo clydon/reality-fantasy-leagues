@@ -143,9 +143,9 @@ const defFile = path.join(out, 'proof-definition.json'); fs.writeFileSync(defFil
       const boot = sheet.questions?.find(q => q.id === 'boot'), mine = boot?.people?.find(x => x.you);
       assert(boot && mine, 'no graded boot answer for Ann: ' + JSON.stringify(sheet).slice(0, 300));
       assert.equal(boot.status, 'closed'); assert.equal(mine.right, annBoot === exitId, JSON.stringify(mine));
-      // And in the real UI: the Episodes tab's row for episode 3 opens the graded sheet.
-      await surface('episodes'); await preview().locator('button[data-ep="3"]').first().click(); await preview().locator('[data-episode-page="3"]').first().waitFor({ timeout: 20000 });
-      const row = preview().locator('[data-sheet-result-row="3"]').first(); await row.waitFor({ timeout: 25000 }); await snap('episodes-sheet-row');
+      // And in the real UI: on the Episodes tab, episode 3's Your games that night (its foot) has the row that opens the graded sheet.
+      await surface('episodes'); await preview().locator('[data-strip-ep="3"]').first().click(); await preview().locator('[data-record="3"] [data-foot-games]').first().click({ timeout: 20000 });
+      const row = preview().locator('[data-episode-games] [data-sheet-result-row="3"]').first(); await row.waitFor({ timeout: 25000 }); await snap('episodes-sheet-row');
       await p.locator('#preview').scrollIntoViewIfNeeded(); await row.scrollIntoViewIfNeeded(); await row.click(); await preview().locator('[data-question="boot"] [data-question-mine]').first().waitFor({ timeout: 20000 });
       assert.equal(await preview().locator('[data-question="boot"] [data-question-mine]').first().getAttribute('data-question-mine'), mine.right ? 'right' : 'wrong'); await snap('episodes-sheet-graded');
     });

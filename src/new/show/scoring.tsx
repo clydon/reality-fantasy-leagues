@@ -79,6 +79,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["new-design", "stats", seasonId] }),
       qc.invalidateQueries({ queryKey: ["new-design", "episodes", seasonId] }),
+      qc.invalidateQueries({ queryKey: ["new-design", "shapes", seasonId] }),
       qc.invalidateQueries({ queryKey: ["new-design", "how", seasonId] }),
     ]);
     toast(said);

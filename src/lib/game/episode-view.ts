@@ -17,6 +17,7 @@ import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selector
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
+import { TOLD_LATER } from "./told-later";
 
 // The episodes of one season game as the new design shows them (docs/PLAN-new-design.md step 2): each episode
 // you've seen with who went home, what happened, the top scorers and your line in the game; and the reveal of one
@@ -155,11 +156,8 @@ export function telling(view: LeagueState): (c: Castaway, type: string) => boole
   return (c, type) => secret.has(type) && c.status !== "eliminated";
 }
 
-/** The name a held moment's points go by until they've left: a sheet that says "+6" and "Nothing recorded" would be false, and the points
- *  are the game's own, told all along. Never what it was. */
-export const TOLD_LATER = "Told once they've left";
-/** Someone's moments as a game may say them: what tells their secret role as one line of its points under TOLD_LATER (none when it's worth
- *  nothing here), the rest as they are. */
+/** Someone's moments as a game may say them: what tells their secret role as one line of its points under TOLD_LATER (told-later.ts; none when
+ *  it's worth nothing here), the rest as they are. */
 export function toldItems<T extends { label: string; points: number; type?: string }>(items: T[], held: (type: string) => boolean): { label: string; points: number }[] {
   const later = StateLogic.roundPoints(items.filter((i) => held(i.type ?? "")).reduce((t, i) => t + i.points, 0)) as number;
   const told = items.filter((i) => !held(i.type ?? "")).map((i) => ({ label: i.label, points: i.points }));

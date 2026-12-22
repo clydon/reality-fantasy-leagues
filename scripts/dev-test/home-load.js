@@ -4,8 +4,10 @@
 //   node scripts/dev-test/db-far.js                         # the far database (:5433, its counts on :5434)
 //   (each build: next build, then next start on a copy of the same database through :5433, a database each)
 //   node scripts/dev-test/home-load.js --a=<port>:<db> --b=<port>:<db> --users=<id,id> --paths=/,/show/<seasonId>/tonight [--times=3]
-//        [--shots=<dir>]
+//        [--shots=<dir>] [--tap=episodes [--rest=4000]] [--far=5433]
 //
+// `--tap`: that tab of the show, tapped from each path once the page has settled and then rested --rest ms (what a phone does while someone
+// looks), timed from the tap. "On screen": a tab's page shown whole (ui/loaded.tsx), before what it reads after that.
 // Each load is a fresh browser (nothing cached but what the server keeps); the builds take turns, and the first round (cold cards) is told
 // apart from the rest. "There": the page's words have stopped changing and nothing on it says it's loading. Prints the slowest calls of the
 // last round. The sessions it signs in with are made in the two databases and deleted when it ends; local databases only.
@@ -24,7 +26,10 @@ const users = arg("users", "").split(",").filter(Boolean);
 const paths = arg("paths", "/").split(",");
 const TIMES = Number(arg("times", "3"));
 const SHOTS = arg("shots", "");
-const far = async (db) => { try { return (await (await fetch("http://127.0.0.1:5434/")).json()).queries[db] || 0; } catch { return 0; } };
+const TAP = arg("tap", "");
+const REST = Number(arg("rest", "4000"));
+// The far database's count, a port over its own (db-far.js --port: another lane's may have 5433).
+const far = async (db) => { try { return (await (await fetch(`http://127.0.0.1:${Number(arg("far", "5433")) + 1}/`)).json()).queries[db] || 0; } catch { return 0; } };
 const median = (xs) => xs.slice().sort((x, y) => x - y)[Math.floor(xs.length / 2)];
 
 async function signIn(db, ids) {
@@ -54,26 +59,40 @@ async function load(side, user, at, shot) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
     page.on("requestfinished", (r) => { if (/\/api\//.test(r.url())) calls.push([new URL(r.url()).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>") + (r.url().includes("/api/screen") ? ` ×${new URL(r.url()).searchParams.getAll("p").length}` : ""), Math.round(r.timing().responseEnd)]); });
-    const before = await far(side.db);
-    const t0 = Date.now();
+    let before = await far(side.db);
+    let t0 = Date.now();
     await page.goto(`${process.env.BASE}${at}`, { waitUntil: "commit" });
     let last = "";
     let changed = t0;
     let first = null;
+    let shown = null;
+    let tapped = !TAP;
     for (;;) {
-      const s = await page.evaluate(() => ({ text: (document.querySelector("main") || document.body)?.innerText || "", busy: [...document.querySelectorAll('[aria-busy="true"],[data-skeleton]')].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden") })).catch(() => ({ text: "", busy: true }));
+      const s = await page.evaluate(() => ({ text: (document.querySelector("main") || document.body)?.innerText || "", busy: [...document.querySelectorAll('[aria-busy="true"],[data-skeleton]')].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"), tab: document.querySelector("[data-loaded] [data-tab]")?.getAttribute("data-tab") ?? null })).catch(() => ({ text: "", busy: true, tab: null }));
       const now = Date.now();
       // Clocks tick: digits don't count as a change.
       const words = s.text.replace(/\d+/g, "#");
       if (words !== last) { last = words; changed = now; }
       if (first === null && s.text.trim().length > 40) first = now - t0;
-      if (!s.busy && s.text.trim().length > 40 && now - changed > 1500) break;
+      if (shown === null && s.tab && (!TAP || (tapped && s.tab === TAP))) shown = now - t0;
+      if (!s.busy && s.text.trim().length > 40 && now - changed > 1500) {
+        if (tapped) break;
+        await page.waitForTimeout(REST);
+        before = await far(side.db);
+        calls.length = 0;
+        [tapped, first, last] = [true, null, ""];
+        const link = page.locator(`a[href$="/${TAP}"]`).filter({ visible: true }).last();
+        await link.waitFor({ timeout: 5000 });
+        t0 = changed = Date.now();
+        await link.click();
+        continue;
+      }
       if (now - t0 > 45000) { errors.push("never settled in 45 s"); break; }
       await page.waitForTimeout(40);
     }
     if (shot) { fs.mkdirSync(path.dirname(shot), { recursive: true }); await page.screenshot({ path: shot }); }
     await page.waitForTimeout(300);
-    return { there: changed - t0, first, calls, queries: (await far(side.db)) - before, errors, chars: last.length };
+    return { there: changed - t0, first, shown, calls, queries: (await far(side.db)) - before, errors, chars: last.length };
   } finally {
     await close();
   }
@@ -89,7 +108,7 @@ async function load(side, user, at, shot) {
       for (const [k, s] of sides.entries()) {
         const warm = got[k].slice(1);
         const l = got[k][got[k].length - 1];
-        console.log(`  :${s.port}  cold ${got[k][0].there} ms, ${got[k][0].queries} queries · warm ${median(warm.map((x) => x.there))} ms (words from ${median(warm.map((x) => x.first ?? 0))}), ${median(warm.map((x) => x.queries))} queries, ${l.calls.length} calls · ${l.chars} characters`);
+        console.log(`  :${s.port}  cold ${got[k][0].there} ms, ${got[k][0].queries} queries · warm ${median(warm.map((x) => x.there))} ms (words from ${median(warm.map((x) => x.first ?? 0))}${l.shown != null ? `, on screen ${median(warm.map((x) => x.shown ?? 0))}` : ""}), ${median(warm.map((x) => x.queries))} queries, ${l.calls.length} calls · ${l.chars} characters`);
         console.log(`         slowest: ${l.calls.slice().sort((x, y) => y[1] - x[1]).slice(0, 4).map(([p, ms]) => `${p} ${ms}`).join(" · ")}`);
         const e = [...new Set(got[k].flatMap((x) => x.errors))];
         if (e.length) console.log(`         ERRORS: ${e.join(" | ")}`);

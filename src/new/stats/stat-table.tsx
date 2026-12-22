@@ -72,10 +72,10 @@ interface Row {
 }
 
 const fmt = (c: Col, v: number | null) => (v == null ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: c.digits, maximumFractionDigits: c.digits }).replace(/^-/, "−"));
-const rangeWords = (a: number, b: number) => (a === b ? `Ep ${a}` : `Ep ${a}–${b}`);
+export const rangeWords = (a: number, b: number) => (a === b ? `Ep ${a}` : `Ep ${a}–${b}`);
 
 /** The presets: the season so far, the last few, the last episode, then the season's turning points (latest first). */
-function presetsOf(seen: number, turns: { label: string; from: number }[]): [string, number, number][] {
+export function presetsOf(seen: number, turns: { label: string; from: number }[]): [string, number, number][] {
   const base: [string, number, number][] = [
     ["Season so far", 1, seen],
     ["Last 5", seen - 4, seen],
@@ -143,7 +143,6 @@ export function StatTable({
   span: spanIn,
   onSpan,
   castWord,
-  rank = null,
   calm = null,
 }: {
   seasonId: string;
@@ -172,8 +171,6 @@ export function StatTable({
   /** (Kept for its callers: the name column is sized by what it carries now.) */
   wide?: boolean;
   castWord?: string;
-  /** Open sorted by this column (a stat's board's foot: the Cast tab's ?rank=). */
-  rank?: string | null;
   /** The watch along's cast card (W3): Tonight counted to your moment, its groups, whether people leave. */
   calm?: Calm | null;
 }) {
@@ -297,10 +294,8 @@ export function StatTable({
       const placed = chipsFor(d.table.chips, lead);
       return { chip: placed.chip ?? chips[0]?.key, col: placed.col ?? null, flip: false };
     }
-    const ranked = rank ? chips.find((c) => c.cols.some((x) => x.id === rank)) : null;
-    if (ranked) return { chip: ranked.key, col: rank, flip: false };
     return { chip: chips[0]?.key, col: chips[0]?.cols[0]?.id ?? null, flip: false };
-  }, [d, lead, chips, rank]);
+  }, [d, lead, chips]);
 
   if (!d || !chips.length || !leadAt)
     return (
@@ -594,7 +589,7 @@ function ChipRow({ chips, value, pad, onPick }: { chips: Chip[]; value: string; 
 /** When: what's counted in words, presets (a tap closes the panel), and a stop per episode you've watched: a tap counts that one
  *  episode, a second makes the range between them. Never past your mark; episodes aired since stand dimmed, "count once you've
  *  watched". Past 12 episodes the stops narrow to a track, numbered every 5th and at the span's ends. */
-function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = null }: { span: [number, number]; seen: number; latest: number | null; turns: { label: string; from: number }[]; pad: number; onPick: (s: [number, number], keep: boolean) => void; presets?: [string, number, number][]; tonight?: { n: number; at: string } | null }) {
+export function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = null, lacks = 0 }: { span: [number, number]; seen: number; latest: number | null; turns: { label: string; from: number }[]; pad: number; onPick: (s: [number, number], keep: boolean) => void; presets?: [string, number, number][]; tonight?: { n: number; at: string } | null; /** How many of them aren't in yet. */ lacks?: number }) {
   const [a, b] = span;
   const out = Math.max(seen, latest ?? seen);
   const many = out > 12;
@@ -626,7 +621,7 @@ function SpanPanel({ span, seen, latest, turns, pad, onPick, presets, tonight = 
     <div data-span-panel className="mt-3 border-t border-border pt-3">
       <p className="text-row text-muted-foreground">
         <b className="text-foreground tabular-nums">{tonight ? tonightWords(a, b, tonight.n) : rangeWords(a, b)}</b>
-        {tonight && b >= tonight.n ? "" : ` · ${b - a + 1 === 1 ? "1 episode" : `${b - a + 1} episodes`} counted`}
+        {tonight && b >= tonight.n ? "" : ` · ${lacks ? `${b - a + 1 - lacks} of ` : ""}${b - a + 1 === 1 ? "1 episode" : `${b - a + 1} episodes`} counted`}
         {behind}
       </p>
       <div className="mt-2 flex gap-1.5 overflow-x-auto py-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad, paddingLeft: pad, paddingRight: pad }}>

@@ -175,7 +175,7 @@ test("the rulebook prompt offers each refinement, with where it goes", () => {
 });
 
 // ---------- Score it's answer types (2.8g, formats/rulebook-entry.js) ----------
-const { entryShapes } = require("../src/lib/game/formats/rulebook-entry.js");
+const { entryShapes, storedNames } = require("../src/lib/game/formats/rulebook-entry.js");
 const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
 const { LIBRARY } = require("../src/lib/game/formats/library/index.js");
 const TYPES = ["lands", "tally", "tallyWho", "one", "any", "exactly", "count", "amount", "votes", "faceOff", "order", "group", "save", "member", "whom"];
@@ -240,4 +240,18 @@ test("Score it's answer types cover every rulebook here: known types, moments th
       for (const w of [x.who, x.replacement].filter(Boolean)) assert.ok(!/at risk/i.test(w.because || ""), `${name}: ${x.key} says why in the show's words: ${w.because}`);
     }
   }
+});
+
+test("what a season keeps an entry's moments and a way out as: an older format's own ids and words where it had them, and leaving is never a moment", () => {
+  const b = { ...house(), twists: [{ id: "idol", name: "Idol", type: "advantage", oneIsCalled: "an idol", does: [] }] };
+  b.waysOut = [...b.waysOut, { id: "quit", name: "Quit", means: "out" }];
+  const { moments, ways } = storedNames(b, { events: { hohWon: "hohWin" }, exits: { runnerUp: "Lost the final vote" } });
+  assert.ok(moments.has("hohWin") && !moments.has("hohWon") && moments.has("idolPlayed"));
+  // Every moment its entries list is one, but for the way out's own ("Quit" is listed beside them, and it's put in as leaving).
+  const { segments, anyTime } = entryShapes(b);
+  const listed = [...segments.flatMap((x) => x.entries), ...anyTime].flatMap((e) => e.moments);
+  assert.ok(listed.includes("quit") && !moments.has("quit"));
+  assert.equal(moments.size, new Set(listed).size - 1);
+  assert.deepEqual([ways.get("quit"), ways.get("runner-up"), ways.get("evicted")], ["Quit", "Lost the final vote", "Evicted"]);
+  assert.deepEqual([storedNames(null).moments.size, storedNames(b).moments.has("hohWon")], [0, true]);
 });

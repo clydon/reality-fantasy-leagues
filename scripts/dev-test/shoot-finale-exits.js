@@ -3,7 +3,7 @@
 // with its 13-episode season played to the end, the finale Survivor-shaped (`finalists`: boots, two who lose the final vote, the
 // winner), alex, riley and jordan through it and sam one short. Then at --width:
 //   alex  Tonight's You last watched (the finale's cards): the boots Out, the finalists their place, the winner Won;
-//   alex  the finale's episode page (the same tags);
+//   alex  the finale on Episodes: a plate for each, the boots under the red word, the finalists and the winner never;
 //   sam   the reveal of the finale, at its who-left slide (the winner's hero card, the rest by place).
 // Frames to <out>: tonight-finale.png, episode-finale.png, reveal-finale.png. Prints each card's tag (data-exit-tag) and PASS/FAIL.
 //
@@ -49,6 +49,21 @@ function check(ok, what, detail = "") {
 
     const a = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width, motion: "reduce" });
     try {
+      await a.page.goto(`${BASE}/show/${sid}/episodes?page=ep13`, { waitUntil: "load" });
+      const ep = a.page.locator('[data-record="13"]').first();
+      await ep.waitFor({ timeout: 30000 }).catch(() => {});
+      await a.page.waitForTimeout(800);
+      if (await ep.count()) {
+        // Each way out is a plate that says who and how (record/pieces.tsx Plate): red only on someone sent home.
+        const plates = await ep.locator('[data-moment*=":out:"]').evaluateAll((els) => els.map((e) => ({ says: e.getAttribute("aria-label") ?? "", red: !!e.querySelector(".bg-live") })));
+        console.log(`Episode page:\n  ${plates.map((x) => `${x.red ? "red" : "quiet"} ${x.says}`).join("\n  ")}`);
+        const [won, finals] = [/sole survivor|won/i, /final tribal|jury|runner|finalist/i];
+        const on = (re) => plates.filter((x) => re.test(x.says));
+        check(on(won).length === 1 && !on(won)[0].red, "Episode page: the winner's plate, never red", JSON.stringify(plates));
+        check(on(finals).length > 0 && on(finals).every((x) => !x.red), "Episode page: the finalists' by how they finished, never red", JSON.stringify(plates));
+        check(plates.filter((x) => !won.test(x.says) && !finals.test(x.says)).every((x) => x.red), "Episode page: the rest under the red word", JSON.stringify(plates));
+        await a.page.screenshot({ path: path.join(out, "episode-finale.png") });
+      } else check(false, "the finale's episode page opens (?page=ep13)");
       await a.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const last = a.page.locator("[data-last-time]").first();
       await last.waitFor({ timeout: 30000 });
@@ -56,14 +71,6 @@ function check(ok, what, detail = "") {
       await a.page.waitForTimeout(800);
       judge(await tags(a.page, "[data-last-time] [data-last-out]"), "Tonight");
       await a.page.screenshot({ path: path.join(out, "tonight-finale.png") });
-      await a.page.goto(`${BASE}/show/${sid}/episodes?page=ep13`, { waitUntil: "load" });
-      const ep = a.page.locator("[data-episode-page]").first();
-      await ep.waitFor({ timeout: 30000 }).catch(() => {});
-      await a.page.waitForTimeout(800);
-      if (await ep.count()) {
-        judge(await tags(a.page, "[data-episode-page] [data-door-cast]:has([data-exit-tag])"), "Episode page");
-        await a.page.screenshot({ path: path.join(out, "episode-finale.png") });
-      } else check(false, "the finale's episode page opens (?page=ep13)");
       check(!a.errors.length, "alex: no page errors", a.errors.join(" | ").slice(0, 300));
     } finally {
       await a.close();

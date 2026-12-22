@@ -21,12 +21,12 @@ import { toast } from "../ui/toast";
  *  and (BACKLOG 248) someone the results never sent home once the winner's crowned. */
 export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "waivers", "neverLeft"]);
 
-/** Where a job is done: someone never sent home, flagged as missing from the crowning episode (the shared check settles it, as any
- *  final result; asked only of a runner who's seen it); the rest on the game's Manage this game. */
+/** Where a job is done: someone never sent home, on the crowning episode's page at Add, begun with them (the fix's own check settles it;
+ *  asked only of a runner who's seen it); the rest on the game's Manage this game. */
 function jobHref(seasonId: string, need: Need): string {
   if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!, need.id === "waivers" ? "waivers" : undefined);
   const who = need.neverLeft?.names?.[0];
-  return who ? `${paths.show(seasonId, "cast")}?${new URLSearchParams({ flag: String(need.episode), who, missing: "1" })}` : `${paths.backstage(seasonId, "results")}?ep=${need.episode}`;
+  return who ? paths.episode(seasonId, need.episode, { who, add: true }) : `${paths.backstage(seasonId, "results")}?ep=${need.episode}`;
 }
 
 /** A game's Manage this game over Games you run, opened at one of its lines (`line`: the job's). */

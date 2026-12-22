@@ -62,7 +62,9 @@ function clearAfterTransition() {
   const running = document.documentElement
     .getAnimations({ subtree: true })
     .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
-  Promise.allSettled(running.map((a) => a.finished)).then(() => clearNav(seq));
+  // Two frames on, once the transition itself is over: cleared in the frame its animations end, the page behind faded over the new one for a
+  // quarter of a second more (the browser's own crossfade, which these names replace).
+  Promise.allSettled(running.map((a) => a.finished)).then(() => requestAnimationFrame(() => requestAnimationFrame(() => clearNav(seq))));
 }
 
 function isPlainClick(e: MouseEvent) {
@@ -79,6 +81,14 @@ let replacing = false;
 let backing = false;
 // Called once the next navigation has committed (NavMotion's layout effect), before the browser paints it.
 let onCommit: (() => void)[] = [];
+
+/** A page of Castaways' own is drawn by the tabs' frame from the address (show/every/page.tsx), so the router finds nothing of its route to
+ *  scroll to and leaves you as far down as you were: up to its top as it commits, never before (the page you're leaving would jump). */
+function toTop(href: string) {
+  if (!/^\/show\/[^/]+\/cast\/[^?#]/.test(href)) return;
+  if (href.split("?")[0] === window.location.pathname) window.scrollTo(0, 0);
+  else onCommit.push(() => window.scrollTo(0, 0));
+}
 
 /** A Link that moves the screen the right way. `channel`: a show card whose art grows into the show's header (the
  *  link's own art, or that of the card around it marked data-art-scope). Its page is fetched as a finger goes down on it, never for
@@ -123,6 +133,7 @@ export function NavLink({ channel, onClick, onPointerDown, onPointerCancel, ...p
         markNav(navKind(pathname, href, { channel }));
         navigating();
         replacing = !!props.replace;
+        toTop(href);
         // The art that grows: the link's own, or its card's (data-art-scope) when the art sits beside the link.
         const card = e.currentTarget.closest<HTMLElement>("[data-art-scope]") ?? e.currentTarget;
         if (channel) nameArt(card.querySelector<HTMLElement>("[data-art]"));
@@ -149,7 +160,7 @@ function nameReturnArt(fromPath: string) {
   nameArt(art ?? null);
 }
 
-type Entries = EventTarget & { currentEntry: { index: number } | null; entries(): { url: string | null }[] };
+type Entries = EventTarget & { currentEntry: { index: number } | null; entries(): { url: string | null; key: string }[] };
 
 /**
  * How far back (in entries) the nearest page `match` takes is, and its path: passing over this page's own entries (a
@@ -175,12 +186,24 @@ function stepsBack(match: (path: string) => boolean, through?: (path: string) =>
   return null;
 }
 
-/** The path of the entry right under this page's own (where a page pushed over it was opened from: the page itself, or
+/** The address of the entry right under this page's own (where a page pushed over it was opened from: the page itself, or
  *  another a link jumped from), else null; null too where the browser can't say (no Navigation API). */
 function cameFrom(): string | null {
   const nav = (window as unknown as { navigation?: Entries }).navigation;
   const url = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - sheetsAbove() - 1]?.url : null;
-  return url ? new URL(url).pathname : null;
+  return url ? new URL(url).pathname + new URL(url).search : null;
+}
+
+/** The history's own mark for the page you're on, under any sheet's entries (they hold its address too), or null where the browser can't say.
+ *  The same when you come back to it; another when the same link is opened again. */
+export function pageEntry(): string | null {
+  if (typeof window === "undefined") return null;
+  const nav = (window as unknown as { navigation?: Entries }).navigation;
+  if (!nav?.currentEntry) return null;
+  const all = nav.entries();
+  let i = nav.currentEntry.index;
+  while (i > 0 && all[i - 1]?.url && all[i - 1].url === all[i]?.url) i--;
+  return all[i]?.key ?? null;
 }
 
 const onEntry = (f: () => void) => {
@@ -194,8 +217,14 @@ const onEntry = (f: () => void) => {
 /** cameFrom, kept current: Next renders a page before it puts its entry on the history, so a render alone would read
  *  the entry before. */
 export function useCameFrom(): string | null {
+  return useCameFromAddress()?.split("?")[0] ?? null;
+}
+/** The same with what it was asked ("/home?page=numbers": the page pushed over the hub). */
+export function useCameFromAddress(): string | null {
   return useSyncExternalStore(onEntry, cameFrom, () => null);
 }
+/** pageEntry, kept current (as useCameFrom is). */
+export const usePageEntry = (): string | null => useSyncExternalStore(onEntry, pageEntry, () => null);
 
 /** The browser's back, `steps` pages, moving the screen as `kind` says (see the top of this file). From an open sheet (a
  *  desk page's Delete, held down), past the sheet's entry too. */
@@ -236,7 +265,27 @@ export function useNav() {
     push(href: string, opts?: { channel?: boolean }) {
       markNav(navKind(pathname, href, opts));
       navigating();
+      toTop(href);
       router.push(href);
+    },
+    /**
+     * Another page of the tab you're on, all of it already on the phone (a stat, a person: show/every/page.tsx, which reads the
+     * address itself): there at once, with nothing asked of the server. Its own entry, so Back works as ever; opened from a link
+     * or reloaded, the address is a route like any other.
+     */
+    open(href: string) {
+      markNav(navKind(pathname, href));
+      navigating();
+      toTop(href);
+      window.history.pushState(null, "", href);
+    },
+    /** Another in this one's place (a stat for another on its own page): back never finds the one you left. */
+    replace(href: string) {
+      markNav(navKind(pathname, href));
+      navigating();
+      replacing = true;
+      toTop(href);
+      router.replace(href);
     },
     /**
      * Up to `parent`: the browser's back when the page you came from is it (or is one `accepts`, e.g. any tab of the
