@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/components/motion";
 import { stagesOf } from "@/lib/game/score-stages";
-import { backstage, flagResult, resultFixes, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
+import { backstage, flagResult, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
 import { useMe } from "../../session";
 import { Avatar } from "../../ui/bars";
 import { BusyBits, useAction } from "../../ui/busy";
@@ -111,6 +111,7 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
   const { call, ep } = ctx;
   const calm = useReducedMotion();
   const refresh = useAfterResults();
+  const stands = useAfterFix();
   const body = bodyOf(ep, fix, { ...(only ? { only: only.map((g) => g.id) } : {}) });
   const tried = useFixOutcome(ctx.seasonId, ctx.couchId, body);
   const w = tried.data;
@@ -118,8 +119,10 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
   const setOn = useFixing((s) => s.setOn);
   const done = async (words?: string) => {
     setOn(false);
-    await refresh();
+    // The sheet closes onto where it stands; the numbers move after, where they can be seen (landing.ts).
+    await stands();
     onDone();
+    void refresh();
     if (words) toast(words);
   };
   const send = async (byHand: boolean) => {
@@ -600,6 +603,7 @@ function CountHere({ ctx, mo, units, game, onDone }: { ctx: Ctx; mo: Moment; uni
 /** Where a fix stands: who said what, what the check said, what it moves, and what you can still do about it. */
 export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () => void }) {
   const refresh = useAfterResults();
+  const stands = useAfterFix();
   const s = saysOf(f, ctx.sc, ctx.call);
   const mine = f.by.some((p) => p.you);
   const hand = ctx.fix?.hand ?? null;
@@ -618,8 +622,9 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
       : [f.state === "kept" ? keptOf(f, ctx.sc, ctx.call) : null, f.why ?? settledWords(f)].filter(Boolean).join(". ");
   const overrule = (to: "fixed" | "back", words: string) => async () => {
     const r = await resultFixes.overrule(ctx.seasonId, ctx.couchId, f.id, to);
-    await refresh();
+    await stands();
     onDone();
+    void refresh();
     toast(r.everyone ? words : "Changed in your games");
   };
   return (

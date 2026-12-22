@@ -1,5 +1,6 @@
 // A show's Episodes tab, checked on the real route (docs/PLAN-episodes-tab.md): nothing past a viewer's mark leaves the server or is on the
-// page; each thing the old tab had is in its new home; a person's lines add up to their number, and your team to its total.
+// page; each thing the old tab had is in its new home; a person's lines add up to their number, and your team to its total;
+// an episode still to come says who's still in as far as they've seen and no more; an episode arrives once, and never on a return visit.
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete|after
 //   BASE=http://localhost:3031 node scripts/dev-test/check-episodes-tab.js [--who=alex,casey,sam]
@@ -79,9 +80,16 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
       if (await next.count()) {
         await next.click();
         await page.locator("[data-not-seen]").waitFor({ timeout: 15000 });
-        const names = rec.facts.map((f) => f.name.split(" ")[0]);
-        const text = await page.locator("main").innerText();
-        check(!names.some((x) => text.includes(x)), `${who}: Ep ${n + 1} says nothing of itself`, text);
+        // Everyone still in at their mark, whatever happens to them in it: a face missing would give it away as surely as a word.
+        const left = new Set(rec.facts.filter((f) => f.kind === "elimination").map((f) => f.name));
+        const should = Object.keys(rec.photos).filter((x) => !left.has(x)).sort();
+        await page.locator("[data-still-in]").waitFor({ timeout: 15000 });
+        const faces = await page.locator("[data-still]").evaluateAll((els) => els.map((el) => ({ name: el.dataset.still, yours: !!el.querySelector("[data-yours]") })));
+        check(JSON.stringify(faces.map((f) => f.name).sort()) === JSON.stringify(should), `${who}: Ep ${n + 1} shows the ${should.length} still in as far as they've seen`, faces);
+        const team = Number((await page.locator("[data-still-yours] b").count()) ? (await page.locator("[data-still-yours] b").innerText()).split(" ")[0] : 0);
+        check(faces.filter((f) => f.yours).length === team && (who === "casey" ? !team : team > 0), `${who}: theirs are marked (${team})`, faces);
+        const rows = (await get(`/episodes?couch=${W.couchId}`)).body.episodes.filter((e) => e.number > n);
+        check(rows.every((e) => !e.title && !e.summary && !e.headline && !e.out?.length), `${who}: and nothing of it leaves the server, its title included`, rows);
       }
       // A link to one, from another tab: Back goes there.
       await page.goto(`${BASE}/show/${W.seasonId}/episodes?page=ep2`, { waitUntil: "load" });
@@ -89,6 +97,28 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
       check(true, `${who}: ?page=ep2 opens Ep 2`);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${who}: nothing wider than the screen`);
       check(!errors.length, `${who}: no page errors`, errors);
+    } finally {
+      await close();
+    }
+  }
+  // An episode arrives once: the first time it's news, and never on a return visit, nor on an older one.
+  if (people.includes("alex")) {
+    const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "on" });
+    try {
+      const plays = async (q = "") => {
+        await page.goto(`${BASE}/show/${W.seasonId}/episodes${q}`, { waitUntil: "load" });
+        await page.locator("[data-record]").first().waitFor({ timeout: 60000 });
+        return (await page.locator("[data-record][data-arrives]").count()) > 0;
+      };
+      // (A phone's first look may come before the animations have loaded, and is then simply still: the older episode loads them.)
+      check(!(await plays("?page=ep3")), "arrives: an older episode is simply there");
+      await page.locator("[data-strip-ep]").last().waitFor();
+      const at = Number(await page.locator("[data-season-strip] [data-strip-ep]:has(img)").last().getAttribute("data-strip-ep"));
+      await page.waitForTimeout(1500);
+      await page.locator(`[data-strip-ep="${at}"]`).click();
+      await page.locator(`[data-record="${at}"]`).waitFor({ timeout: 30000 });
+      check((await page.locator("[data-record][data-arrives]").count()) > 0, `arrives: Ep ${at} plays the first time`);
+      check(!(await plays()), "arrives: and never on a return visit");
     } finally {
       await close();
     }

@@ -12,6 +12,13 @@
 //   lines  one season against everyone's: another person lit, another kind
 //   doors  Kilby in Episode 8 to his season, and a square back to the episode
 //
+// --sets=tab films the real tab instead (docs/PLAN-episodes-tab.md part 4; its server and world as check-episodes-fix.js, whose stand-in bot it
+// uses; what it sends is put back). It prints when each beat of a landing came, from the frame the wrong line began to lift.
+//
+//   arrive  your last episode the first time it's news: the plates, the faces down the page; then the same again, still
+//   land    Ep 8 sent, checked and fixed under your eyes: the wrong line, the number, the word
+//   hand    the same, fixed by hand from the sheet
+//
 // --reduce: the same under reduced motion (<name>-reduced.webm). Prints what moved (inline style properties only) and page errors. zt people
 // only; the clips show real show pictures, so they stay in .ui-atlas (ignored).
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -55,6 +62,40 @@ const CLIPS = {
   doors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Danny Kilby"), 330), wait(1100), tap(P("Danny Kilby"), 1200), tap('[data-door="season"]', 2300), tap('[data-one-season] [data-cell="Danny Kilby:7"]', 1600), tap('[data-door="episode"]', 1900)] },
 };
 
+const TAB = args.includes("--sets=tab");
+const toCard = (name) => glide(`[data-everyone] ${P(name)}`, 330);
+const off = [toCard("Cristian Chavez"), wait(900), tap(`[data-everyone] ${P("Cristian Chavez")}`, 700), tap('[data-record-night] [data-moment^="8:idolPlayed"]', 700), tap('[data-fix="remove"]', 1500)];
+/** Writes down, frame by frame, what a landing shows: the line there or not, the number rolling, the word. */
+const watch = (page) =>
+  page.evaluate((sel) => {
+    const seen = (window.__beats = []);
+    let last = "";
+    const step = () => {
+      const card = document.querySelector(sel);
+      const chip = card?.querySelector('[data-chip="idolPlayed"]');
+      const now = [chip ? (Number(getComputedStyle(chip).opacity) < 0.99 ? "line lifting" : "line there") : "line gone", card?.querySelector("[data-rolling]") ? "number rolling" : "number still", document.querySelector("[data-lower-third]")?.dataset.lowerThird ?? "no word"].join(", ");
+      if (now !== last) seen.push([Math.round(performance.now()), (last = now)]);
+      requestAnimationFrame(step);
+    };
+    step();
+  }, `[data-everyone] ${P("Cristian Chavez")}`);
+const beats = async (page) => {
+  const b = await page.evaluate(() => window.__beats);
+  const t0 = (b.find(([, w]) => /lifting|gone|rolling/.test(w)) ?? b[0])[0];
+  for (const [t, w] of b) console.log(`        ${String(t - t0).padStart(6)} ms  ${w}`);
+};
+const undo = async (page) => {
+  await page.evaluate(async (u) => {
+    const { fixes } = await (await fetch(u)).json();
+    for (const f of fixes.filter((x) => x.state === "fixed" && x.fresh)) await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "overrule", id: f.id, to: "back" }) });
+  }, `/api/seasons/${WORLD.seasonId}/fixes?couch=${WORLD.couchId}`);
+};
+const TABS = {
+  arrive: { at: "", early: 1.2, do: [wait(1900), glide("[data-everyone]"), wait(1500), (p) => p.reload({ waitUntil: "domcontentloaded" }), (p) => p.locator("[data-record]").waitFor(), wait(1300)] },
+  land: { at: "page=ep8", do: [wait(600), ...off, watch, tap("[data-send-fix]", 1200), toCard("Cristian Chavez"), wait(6500), beats], after: undo },
+  hand: { at: "page=ep8", do: [wait(600), ...off, watch, tap("[data-by-hand]", 5000), beats], after: undo },
+};
+
 const FFMPEG = (() => {
   const root = path.join(process.env.LOCALAPPDATA || "", "ms-playwright");
   const dir = fs.existsSync(root) ? fs.readdirSync(root).find((d) => d.startsWith("ffmpeg")) : null;
@@ -64,11 +105,21 @@ const FFMPEG = (() => {
 (async () => {
   fs.mkdirSync(path.join(OUT, "frames"), { recursive: true });
   const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
-  for (const [name, c] of Object.entries(CLIPS)) {
+  const bot = TAB ? await require("./fake-bot").start() : null;
+  // Alex's other couch plays the season too: out of the way, so a fix settled by hand here is everyone's, and so is putting it back.
+  const pool = TAB ? new (require("pg").Pool)({ connectionString: process.env.AUTH_DATABASE_URL }) : null;
+  if (pool && !/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("a local database only");
+  const extra = (on) => pool?.query("UPDATE leagues SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE settings->>'showId' = $3 AND NOT (id = ANY($1::uuid[]))", [Object.values(WORLD.leagues), on, WORLD.show.slug]);
+  await extra(false);
+  if (bot) {
+    bot.delayMs = 2500;
+    bot.answer = (prompt) => JSON.stringify({ claims: [...prompt.matchAll(/^([A-Z])\. (.+)$/gm)].map(([, id]) => ({ id, answer: "no", why: "Inside Survivor has them playing only a Shot in the Dark.", pages: ["https://insidesurvivor.com/ep8"] })) });
+  }
+  for (const [name, c] of Object.entries(TAB ? TABS : CLIPS)) {
     if (only && !only.includes(name)) continue;
     const raw = path.join(OUT, `.raw-${name}`);
     fs.rmSync(raw, { recursive: true, force: true });
-    const b = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: reduce ? "reduce" : "on", video: raw, keep: true });
+    const b = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: reduce ? "reduce" : "on", video: raw, keep: true, ...(bot ? { headers: { "x-gys-bot": bot.url } } : {}) });
     const { page } = b;
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -94,8 +145,8 @@ const FFMPEG = (() => {
         }
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
     }, Date.parse(clock.at) - clock.set);
-    await page.goto(`${BASE}/show/${WORLD.seasonId}/episodes-lab?${c.at}`, { waitUntil: "domcontentloaded" });
-    await page.locator("[data-ready]").waitFor({ timeout: 60000 });
+    await page.goto(`${BASE}/show/${WORLD.seasonId}/${TAB ? "episodes" : "episodes-lab"}?${c.at}`, { waitUntil: "domcontentloaded" });
+    await page.locator(TAB ? "[data-record]" : "[data-ready]").waitFor({ timeout: 60000 });
     const from = (Date.now() - origin) / 1000;
     try {
       for (const step of c.do) await step(page);
@@ -104,14 +155,20 @@ const FFMPEG = (() => {
     }
     const to = (Date.now() - origin) / 1000;
     const moved = await page.evaluate(() => window.__moved);
+    await c.after?.(page);
     const vid = page.video();
     await b.close();
     const file = path.join(OUT, `${name}${reduce ? "-reduced" : ""}.webm`);
-    execFileSync(FFMPEG, ["-y", "-loglevel", "error", "-ss", String(Math.max(0, from - 0.15)), "-t", String(to - from + 0.2), "-i", await vid.path(), "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-deadline", "good", "-cpu-used", "2", "-an", file]);
+    execFileSync(FFMPEG, ["-y", "-loglevel", "error", "-ss", String(Math.max(0, from - (c.early ?? 0.15))), "-t", String(to - from + (c.early ?? 0.15) + 0.05), "-i", await vid.path(), "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-deadline", "good", "-cpu-used", "2", "-an", file]);
     for (let t = 0.3; t < to - from; t += 1) execFileSync(FFMPEG, ["-y", "-loglevel", "error", "-ss", t.toFixed(1), "-i", file, "-frames:v", "1", path.join(OUT, "frames", `${path.basename(file, ".webm")}-${String(Math.round(t * 10)).padStart(3, "0")}.png`)]);
     fs.rmSync(raw, { recursive: true, force: true });
     console.log(`[film] ${path.basename(file)} ${(to - from).toFixed(1)}s ${Math.round(fs.statSync(file).size / 1024)} KB; moved ${Object.keys(moved).join(", ")}${errors.length ? `; ERRORS ${errors.join(" | ")}` : ""}`);
   }
+  await extra(true);
+  await pool?.query("DELETE FROM result_fixes WHERE season_id = $1", [WORLD.seasonId]);
+  await pool?.query("DELETE FROM notifications WHERE user_id = ANY($1::text[]) AND key LIKE 'fix:%'", [Object.values(WORLD.users)]);
+  await pool?.end();
+  await bot?.close();
 })().catch((e) => {
   console.error(e);
   process.exit(1);

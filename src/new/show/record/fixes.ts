@@ -150,3 +150,33 @@ export function movedWords(w: Outcome | null, first: (name: string) => string): 
 /** Whether a correction in a game's changes is one of these fixes' own (each is said once). */
 export const fixedBy = (fixes: FixView[], c: { decisionId: string; name: string; label: string }, sc: ScoreIt) =>
   fixes.some((f) => f.state === "fixed" && !!f.done && (f.done.takes.some((t) => t.id === c.decisionId) || f.done.puts.some((p) => sameChange(p, { name: c.name, type: p.type }) && labelOf(sc, p.type) === c.label)));
+
+// ---------- landing (landing.ts) ----------
+
+export interface Known {
+  /** Fixed, and said so. */
+  said: string[];
+  /** Seen being checked: until its word turns, it still says that. One that lands with no check (by hand) says nothing till then. */
+  checked: string[];
+}
+/** The fixes as the page says them: one just fixed still reads as it did until its numbers have moved. Pure (tests/episode-moments.test.js). */
+export function saidOf(fixes: FixView[], known: Known): FixView[] {
+  return fixes.flatMap((f) => (f.state !== "fixed" || known.said.includes(f.id) ? [f] : known.checked.includes(f.id) ? [{ ...f, state: "checking" as const, asking: true, moved: null }] : []));
+}
+/** What's known once these fixes are in. The first read is all old news. Pure. */
+export function knownOf(fixes: FixView[], known: Known | null): Known {
+  const ids = (state: FixView["state"]) => fixes.filter((f) => f.state === state).map((f) => f.id);
+  const fixed = ids("fixed");
+  if (!known) return { said: fixed, checked: ids("checking") };
+  const said = known.said.filter((id) => fixed.includes(id));
+  const checked = [...new Set([...known.checked, ...ids("checking")])];
+  return said.length === known.said.length && checked.length === known.checked.length ? known : { said, checked };
+}
+
+/** The faces in the order they were in, while a night changes under a fix: the card you're watching never jumps as its number rolls. A night
+ *  that's mostly new (the final results came in) is ordered afresh. Pure (tests/episode-moments.test.js). */
+export function heldOrder(was: string[], now: string[]): string[] {
+  const kept = was.filter((n) => now.includes(n));
+  const more = now.filter((n) => !was.includes(n));
+  return was.length - kept.length + more.length > 2 ? now : [...kept, ...more];
+}

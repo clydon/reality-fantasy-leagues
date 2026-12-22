@@ -4,7 +4,7 @@
 // beside the episode's date, the lower third over the tab bar (what to tap; then being checked, fixed with what it moved, or no change and
 // why), and the tag a fix leaves on what it's about. The colours say one thing each: quiet while it's checked or nothing changed, green once
 // it's fixed, never yellow.
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
 import { ExternalLink, PencilLine, Plus, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
@@ -42,11 +42,28 @@ export function FixButton() {
 
 /** The app's band of light, for something under way. */
 const Band = () => <span aria-hidden className="nd-busy-band motion-reduce:hidden" />;
+/** A word that turns to another while you look: the new one rises over the old as the ground under it wipes to its colour (`ground`), a fix's
+ *  third beat. Painted as it is, it's simply there. */
+function Turn({ word, ground }: { word: string; ground?: string }) {
+  const calm = useReducedMotion();
+  const [painted] = useState(word);
+  const turned = word !== painted;
+  const go = { duration: calm ? T.quick : T.standard, ease: EASE };
+  return (
+    <>
+      {ground && <m.i key={ground} aria-hidden className={`absolute inset-0 origin-left ${ground}`} initial={!turned ? false : calm ? { opacity: 0 } : { scaleX: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={go} />}
+      <m.span key={word} className="relative block" initial={!turned ? false : calm ? { opacity: 0 } : { y: "70%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={go}>
+        {word}
+      </m.span>
+    </>
+  );
+}
+const wordOf = (f: Pick<FixView, "state" | "asking">) => (f.state === "fixed" ? "Fixed" : f.state === "kept" ? "No change" : f.state === "back" ? "Put back" : f.asking ? "Being checked" : "Not checked yet");
 /** Where a fix stands, as one word that means one thing. */
 export function StateTag({ f }: { f: Pick<FixView, "state" | "asking"> }) {
   return (
     <Tag tone={f.state === "fixed" ? "good" : "quiet"} className="relative overflow-hidden">
-      {f.state === "fixed" ? "Fixed" : f.state === "kept" ? "No change" : f.state === "back" ? "Put back" : f.asking ? "Being checked" : "Not checked yet"}
+      <Turn word={wordOf(f)} />
       {f.state === "checking" && f.asking && <Band />}
     </Tag>
   );
@@ -213,8 +230,8 @@ function Third({ ctx, f, checking, onClose, onOpen }: { ctx: Ctx; f: FixView; ch
   const away = f.state === "checking" && !f.asking && !many;
   return (
     <>
-      <span className={`${TAG} ${f.state === "fixed" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
-        {f.state === "fixed" ? "Fixed" : f.state === "kept" ? "No change" : f.asking ? "Being checked" : "Not checked yet"}
+      <span className={`${TAG} bg-quiet-tag ${f.state === "fixed" ? "text-good-foreground" : "text-quiet-tag-foreground"}`}>
+        <Turn word={wordOf(f)} ground={f.state === "fixed" ? "bg-good" : undefined} />
         {f.state === "checking" && f.asking && <Band />}
       </span>
       <button type="button" data-third-open onClick={onOpen} className="nd-press flex min-w-0 flex-1 flex-col justify-center py-2 pl-2 text-left">

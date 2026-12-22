@@ -181,3 +181,24 @@ test("who a fix moves, in a line: you first, places in words", () => {
   assert.equal(X.movedWords(w, call), "You +2 in Lineup League, and 1 other changes · 2 places change");
   assert.equal(X.movedWords({ ...w, games: [], places: [] }, call), "No game changes");
 });
+
+test("a fix lands: its word waits for its numbers, and one settled by hand says nothing till then", () => {
+  const f = (id, state) => ({ id, state, asking: state === "checking", moved: state === "fixed" ? {} : null });
+  // What was fixed before you came is old news: said at once.
+  const first = X.knownOf([f("a", "fixed"), f("b", "checking")], null);
+  assert.deepEqual(first, { said: ["a"], checked: ["b"] });
+  // The one you saw being checked comes back fixed: it still reads as checked, until it's said.
+  const now = [f("a", "fixed"), f("b", "fixed"), f("c", "fixed"), f("d", "kept")];
+  const known = X.knownOf(now, first);
+  assert.equal(known, first, "nothing new to know: the same thing, so the page doesn't render for it");
+  assert.deepEqual(X.saidOf(now, known).map((x) => [x.id, x.state, x.asking]), [["a", "fixed", false], ["b", "checking", true], ["d", "kept", false]]);
+  assert.deepEqual(X.saidOf(now, { ...known, said: ["a", "b", "c"] }).map((x) => x.state), ["fixed", "fixed", "fixed", "kept"]);
+  // Put back, and fixed again: it lands again.
+  assert.deepEqual(X.knownOf([f("a", "back"), f("b", "checking")], first).said, []);
+});
+
+test("the faces keep their order under a fix, and take a new one when the night is mostly new", () => {
+  assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Bo", "Cy", "Ann"]), ["Ann", "Bo", "Cy"]);
+  assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Di", "Cy", "Ann"]), ["Ann", "Cy", "Di"], "one out, one in: at the end");
+  assert.deepEqual(X.heldOrder(["Ann"], ["Bo", "Cy", "Di", "Ann"]), ["Bo", "Cy", "Di", "Ann"]);
+});

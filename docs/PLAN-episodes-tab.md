@@ -237,6 +237,27 @@ twins, linked, the words). They match the round's frames p2 to p9 and f-*.
   before sending and what a fix moved now rank as the game does (`rankKey`).
 - **Checks:** tests/fix-words.test.js; `check-result-fixes.js --only=told`; `check-episodes-fix.js --only=told`.
 
+## Part 4, as built: motion, and an episode still to air (2026-12-22, branch tonight-motion)
+
+- **A fix lands** (`landing.ts` `useLanding`; the pure half in `fixes.ts`): the record is read first and the word waits for it. Filmed on the real tab:
+  the wrong line lifts out (to 285 ms) and the ones under it close up; the number rolls (260 to 740); green wipes across and the word says Fixed (600
+  to 880). A total that moves rolls with it. Someone else's name or face on a result rises into the old one's place.
+  - Until its word turns, a fix that was being checked still says so. One by hand says nothing till then: its sheet closes first, so what it changed
+    is seen moving. A record that never comes back lets the word go after 8 seconds.
+  - The faces keep their order while a fix lands (`heldOrder`): a card never jumps as its number rolls. It re-sorts the next time the page opens.
+- **An episode arrives** (`useArrival`): your last episode, the first time you open it on this phone, once with its early results and once whole. The
+  faces come in colour, drain to grey, and the red word snaps in; the lower thirds slide in; the cards rise as they're reached. Never on a return, an
+  older episode, the desk's look, or under a sheet or the Tune in.
+- **Less motion:** a short fade, and the end state. The word turns with the number.
+- **An episode still to air** (`still-in.tsx`): when it airs, how long until then, "The finale" where it is, who's set; then everyone still in, by
+  tribe, yours first with the white top and "4 yours in Lineup League". The same faces stand under Reveal for the one right after yours. A face opens
+  their season. No moves.
+  - **Its title isn't there.** The main session's note asked for it, but the app never sends a title before you've seen the episode (`titledFor`: a
+    listing's title can give one away). Kept, and asked.
+- **Checks:** two more cases in tests/episode-moments.test.js; `check-episodes-tab.js` (who's still in, theirs marked, nothing of the episode leaves the
+  server; it arrives once); `episodes-lab-film.js --sets=tab [--only=arrive,land,hand] [--reduce]` films the real tab and prints when each beat came.
+- **Not run:** the long checks (part 6, at the end of the whole job). Nothing scored is touched.
+
 ## Running it
 
 The round's world and clock carry over: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on

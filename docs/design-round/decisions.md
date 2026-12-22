@@ -5795,3 +5795,17 @@ docs/PLAN-episodes-tab.md, "Part 3, as built". Impeccable harden, phone first at
 - **A notice opens the thing it's about:** the episode, and for a second opinion the question itself.
 
 Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix --only=told. No long checks: nothing scored changed.
+
+## 2026-12-22 · The Episodes tab, part 4: motion, and an episode still to air
+
+docs/PLAN-episodes-tab.md, "Part 4, as built". The motion-design skill's figures as the round settled them; Impeccable harden on the new page, phone
+first at 390 (667, a watcher, someone behind, The Traitors, Below Deck, before the premiere).
+- **The number moves, then the word says so.** Never Fixed over a number that's still wrong.
+- **What you're watching stays where it is:** the card keeps its height and its place while a fix lands.
+- **A sheet closes onto what it did.** The change plays on the page, not behind the sheet.
+- **An episode's arrival is once a phone,** and only your last one: a page you go back to is still.
+- **An unseen episode's page is about its people:** who's still in, as far as you've seen. A face missing would be a spoiler, so the check counts them.
+- **No tribe's edge on a face on this tab,** here too: the heading says the tribe.
+
+Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab (two worlds), check-episodes-fix, check-desk-readonly. No long checks: nothing
+scored changed.

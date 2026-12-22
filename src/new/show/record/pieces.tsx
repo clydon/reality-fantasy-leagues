@@ -3,10 +3,10 @@
 // The Episodes tab's drawn pieces (docs/design-round/episodes-round2.md §4 and §5), on Prime Time's own parts: the plate (the app's halves
 // in their colour, drawn for people and tribes), the lower third, a face with its night on it, the vote as a board, and a number that
 // rolls. One sign, one meaning: leaving is a grey photo and a red word, a tribe is a field with its name on it, white along the top is
-// yours. What moves plays only on news (`ctx.play`); otherwise everything is simply there.
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+// yours. What moves plays only on news: an episode arriving (`ctx.play`), a fix landing (landing.ts); otherwise everything is simply there.
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Crown } from "lucide-react";
-import { m, useReducedMotion } from "@/components/motion";
+import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { colourField } from "../../sports/team-field";
@@ -37,9 +37,43 @@ export interface Ctx {
 
 // ---------- numbers ----------
 
-/** A number that rolls to its new value, digit over digit (a fix's second beat). Still at rest. */
+/** A number that rolls to its new value, the new over the old, once the wrong line has lifted out (a fix's second beat). Still at rest, and
+ *  plain text again once it has settled. */
 export function Num({ v, className = "" }: { v: number; className?: string }) {
-  return <span className={className}>{signed(v)}</span>;
+  const calm = useReducedMotion();
+  const [pair, setPair] = useState<[number, number]>([v, v]);
+  if (pair[1] !== v) setPair([pair[1], v]);
+  const [was, now] = pair;
+  if (was === now) return <span className={className}>{signed(now)}</span>;
+  const done = () => setPair((p) => [p[1], p[1]]);
+  if (calm)
+    return (
+      <m.span key={`${was}>${now}`} className={className} initial={{ opacity: 0.2 }} animate={{ opacity: 1 }} transition={{ duration: T.quick }} onAnimationComplete={done}>
+        {signed(now)}
+      </m.span>
+    );
+  const go = { duration: T.slow, delay: 0.26, ease: EASE };
+  return (
+    <span data-rolling className={`relative inline-grid overflow-hidden ${className}`}>
+      <span className="sr-only">{signed(now)}</span>
+      <m.span key={`was${was}>${now}`} aria-hidden className="[grid-area:1/1]" initial={{ y: 0, opacity: 1 }} animate={{ y: "-105%", opacity: 0 }} transition={go}>
+        {signed(was)}
+      </m.span>
+      <m.span key={`now${was}>${now}`} aria-hidden className="[grid-area:1/1]" initial={{ y: "105%" }} animate={{ y: 0 }} transition={go} onAnimationComplete={done}>
+        {signed(now)}
+      </m.span>
+    </span>
+  );
+}
+/** Whoever a result is, changed by a fix while you look: the new name and face rise into the old one's place (its first beat). */
+function Swap({ of, className = "", children }: { of: string; className?: string; children: ReactNode }) {
+  const calm = useReducedMotion();
+  const [painted] = useState(of);
+  return (
+    <m.span key={of} className={className} initial={of === painted ? false : calm ? { opacity: 0 } : { y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: calm ? T.quick : T.standard, ease: EASE }}>
+      {children}
+    </m.span>
+  );
 }
 
 // ---------- faces ----------
@@ -265,15 +299,17 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
         </span>
       ) : (
         <>
-          <span className="flex flex-none">
+          <Swap of={mo.units.map((u) => u.name).join("|")} className="flex flex-none">
             {mo.units.slice(0, 3).map((u) => (
               <span key={u.name} className="relative block w-14 overflow-hidden">
                 {u.group ? <span className="absolute inset-0 grid place-items-center text-white" style={{ background: tribeField(ctx, u.name) }}><b className="type-caption text-detail">{u.name}</b></span> : <Pic name={u.name} ctx={ctx} className="!absolute inset-0 !rounded-none" />}
               </span>
             ))}
-          </span>
+          </Swap>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
+            <Swap of={mo.units.map((u) => u.name).join("|")} className="block">
             <b className={`type-caption leading-[.98] [overflow-wrap:anywhere] ${Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > 10 ? "text-row" : "text-num"}`}>{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
+            </Swap>
             <News f={news} ctx={ctx} />
           </span>
         </>
@@ -349,7 +385,8 @@ export function linesOn(night: Moment[], ctx: Ctx, name: string): { mo: Moment; 
 
 /** Someone's whole night on their face: the photo, what they brought, and what they did. Two lines that can't both be true sit together. */
 export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; night: Moment[]; ctx: Ctx; onOpen: () => void; i?: number }) {
-  const calm = !!useReducedMotion() || !ctx.play;
+  const still = !!useReducedMotion();
+  const calm = still || !ctx.play;
   const gone = night.find(leaving);
   const lines = linesOn(night, ctx, name);
   const came = ctx.night ? broughtBy(ctx.night, name) : null;
@@ -383,12 +420,24 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         </span>
       </span>
       <span ref={hold} className="flex flex-1 flex-col gap-1.5 px-1.5 pb-2.5 pt-2">
-        {lines.map(({ mo, points }) => (
-          <span key={mo.key} data-chip={mo.type} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]">
-            <span className="min-w-0">{chipOf(mo, ctx.sc)}</span>
-            {points !== 0 && <b className="type-num flex-none text-detail">{signed(points)}</b>}
-          </span>
-        ))}
+        {/* A fix's first beat: the wrong line lifts out, and the ones under it close up. */}
+        <AnimatePresence initial={false}>
+          {lines.map(({ mo, points }) => (
+            <m.span
+              key={mo.key}
+              data-chip={mo.type}
+              layout={!still && !!news ? "position" : false}
+              className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]"
+              initial={still ? { opacity: 0 } : { y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={still ? { opacity: 0, transition: { duration: T.quick } } : { y: -14, opacity: 0 }}
+              transition={{ duration: T.standard, ease: EASE }}
+            >
+              <span className="min-w-0">{chipOf(mo, ctx.sc)}</span>
+              {points !== 0 && <b className="type-num flex-none text-detail">{signed(points)}</b>}
+            </m.span>
+          ))}
+        </AnimatePresence>
         {/* A captain, or a night that counts double: the number is theirs times this. */}
         {came && came.times !== 1 && (
           <span className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]">

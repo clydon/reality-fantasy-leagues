@@ -124,6 +124,8 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       await shot(alex, "p7-checking");
       await stateOf(alex, "fixed");
       await alex.waitForFunction(([sel, was]) => document.querySelector(sel)?.querySelector(".type-num")?.textContent !== was, [card(CRISTIAN), before], { timeout: 15000 });
+      // The number moves with the line's leaving, and the line is a beat going.
+      await gone(alex, `${card(CRISTIAN)} [data-chip="idolPlayed"]`);
       check(await alex.locator(`${card(CRISTIAN)} [data-chip="idolPlayed"]`).count() === 0, "sent: the wrong line is off his card, and his number moved");
       check((await alex.locator(card(CRISTIAN)).evaluate((el) => el.offsetHeight)) === height, "sent: his card kept its height as it landed");
       await up(alex, card(CRISTIAN));

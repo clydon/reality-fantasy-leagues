@@ -1136,6 +1136,11 @@ export function useResultFixes(seasonId: string, couchId: string | null, enabled
     refetchInterval: (q) => (q.state.data?.fixes.some((f) => f.asking) ? 3000 : q.state.data?.fixes.some((f) => f.state === "checking") ? 30_000 : false),
   });
 }
+/** The fixes alone, read again: a sheet can close onto where one stands, and what it changed moves on the page, not under the sheet. */
+export function useAfterFix() {
+  const client = useQueryClient();
+  return useCallback(() => client.invalidateQueries({ queryKey: ["new-design", "fixes"] }), [client]);
+}
 /** What a fix would do to each game, worked out before it's sent. */
 export function useFixOutcome(seasonId: string, couchId: string | null, body: FixBody | null) {
   return useQuery({

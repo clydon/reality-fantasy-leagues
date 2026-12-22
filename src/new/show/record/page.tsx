@@ -4,17 +4,20 @@
 // the one its header is on. Who left, at the size of the news; who won, in lower thirds; your team, then everyone, each with their night on
 // their face; how they voted; then what else the night holds (foot.tsx). An episode you haven't seen says when it's on, or how to reveal it,
 // and nothing else. A sport keeps its own tab (episodes.tsx).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { m } from "@/components/motion";
 import { useSearchParams } from "next/navigation";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { airTime, airedAt } from "../../clock";
+import { airTime, airedAt, dayDiff } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
 import { openWhere, type ShowData } from "../../screens/show-space";
+import { useTuningIn } from "../../tune-in";
+import { useNow } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
 import { openEpisodeAsk } from "../episode-ask";
 import { useGameDrill } from "../game-sheets";
@@ -24,10 +27,13 @@ import { RecapsCard } from "../recaps";
 import { useOpenReveal } from "../reveal";
 import { WatchedSheet } from "../reveal-ask";
 import { rowReveal } from "../reveal-route";
+import type { Lab } from "../tonight/data";
 import { useTonightLab } from "../tonight/header";
+import { T } from "../tonight/motion";
 import { useOpenWatch } from "../watch-along";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
+import { useArrival, useHeldOrder, useLanding } from "./landing";
 import { ended, isOutcome, isVote, nightOf, partsOf, together, worthOf, type Moment } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
@@ -35,6 +41,7 @@ import { newsOf } from "./fixes";
 import { LowerThird, useFixing, useLookedFixes } from "./fixing";
 import { MomentSheet } from "./moment-sheet";
 import { NightSheet } from "./sheets";
+import { StillIn } from "./still-in";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
@@ -44,7 +51,7 @@ export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowD
   if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
   // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
   const seen = row?.status === "seen" || (row?.status === "aired" && !!row.watched) || n <= lab.mark;
-  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} mark={lab.mark} />;
+  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} mark={lab.mark} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} />;
 }
 
 function Failed({ retry }: { retry: () => Promise<unknown> }) {
@@ -61,32 +68,35 @@ function Failed({ retry }: { retry: () => Promise<unknown> }) {
 
 // ---------- an episode you've seen ----------
 
-
-function SeenEpisode({ seasonId, show, n, row }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null }) {
+function SeenEpisode({ seasonId, show, n, row, mark }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; mark: number }) {
   const couchId = show.couch?.id ?? null;
   const rec = useResultsRecord(seasonId, couchId);
   const shapes = useEpisodeShapes(seasonId, n);
   const stats = useSeasonStats(seasonId, couchId);
-  // A settled fix has changed the record (and every game's screens): read again as one lands.
+  // A settled fix has changed the record (and every game's screens): read again as one lands, its word a beat after its numbers.
   const fixes = useResultFixes(seasonId, couchId, !show.readOnly);
   const refresh = useAfterResults();
-  const open = (fixes.data?.fixes ?? []).filter((f) => f.state === "checking").map((f) => f.id).join();
-  const was = useRef(open);
-  useEffect(() => {
-    if (was.current !== open && was.current && was.current.split(",").some((id) => !open.includes(id))) void refresh();
-    was.current = open;
-  }, [open, refresh]);
+  const { refetch } = rec;
+  const said = useLanding(fixes.data?.fixes, useCallback(() => refetch({ cancelRefetch: false }), [refetch]), refresh);
   const turn = stats.data?.turns.find((t) => t.from === n)?.label ?? null;
   const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
   if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
   if (!rec.data || !shapes.data) return <Held />;
-  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false, fixes: fixes.data?.fixes ?? [], fix: fixes.data ?? null };
-  return <Record ctx={ctx} e={e} turn={turn} />;
+  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false, fixes: said, fix: fixes.data ?? null };
+  return <Record ctx={ctx} e={e} turn={turn} mark={mark} />;
 }
 
-function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null }) {
-  const { show, sc, facts, night, ep } = ctx;
+function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: string | null; mark: number }) {
+  const { show, sc, facts, night, ep } = read0;
   const ro = !!show.readOnly;
+  // A link may name someone (?who=: a castaway's story, "When did Drew go home?"), a question (?asked=) or open Add (?add=1).
+  const params = useSearchParams();
+  const linked = params.get("page") === `ep${ep}`;
+  const onSheet = linked && ["who", "asked", "add"].some((k) => params.get(k));
+  // Its parts arrive once, the first time it's news to you; never under a sheet or the Tune in, where nobody would see it.
+  const tuning = useTuningIn(read0.seasonId);
+  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || onSheet || tuning });
+  const ctx: Ctx = { ...read0, play: arrival.play };
   const read = useMemo(() => {
     const parts = partsOf(facts, ep, sc, night, turn);
     const moments = parts.flatMap((p) => p.moments);
@@ -97,10 +107,9 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
     const by = (a: string, b: string) => big(b) - big(a) || nightBy(b).length - nightBy(a).length;
     return { parts, moments, nightBy, yours: [...new Set([...names.filter((x) => mine.has(x)), ...mine.keys()])].sort(by), others: names.filter((x) => !mine.has(x)).sort(by) };
   }, [facts, ep, sc, night, turn]);
+  const yours = useHeldOrder(read.yours);
+  const others = useHeldOrder(read.others);
   const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
-  // A link may name someone (?who=: a castaway's story, "When did Drew go home?") or open Add (?add=1).
-  const params = useSearchParams();
-  const linked = params.get("page") === `ep${ep}`;
   const [person, setPerson] = useState<string | null>(() => (linked ? ([...sc.cast, ...sc.gone].find((c) => c.name === params.get("who"))?.name ?? null) : null));
   const { openAdd, closeAdd, setOn } = useFixing();
   const [changes, setChanges] = useState(false);
@@ -158,7 +167,8 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
   const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
   const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
   return (
-    <div data-record={ep}>
+    // With less motion asked for, an arrival is one short fade.
+    <m.div data-record={ep} data-arrives={arrival.play || undefined} initial={arrival.fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: T.quick }}>
       {/* The desk's read-only look: whether the game that's open counted it. */}
       {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
       {!moments.length && coming}
@@ -205,11 +215,11 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
                   </b>
                 </span>
               </div>
-              <div className={board}>{read.yours.map(card)}</div>
+              <div className={board}>{yours.map(card)}</div>
             </>
           )}
           <h2 className={`type-section mb-3 ${read.yours.length ? "mt-7" : ""}`}>{read.yours.length ? "Everyone else" : "Everyone"}</h2>
-          <div className={board}>{read.others.map(card)}</div>
+          <div className={board}>{others.map(card)}</div>
         </section>
       )}
       {votes.length > 0 && (
@@ -274,7 +284,7 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
         )
       )}
       {drill.sheets}
-    </div>
+    </m.div>
   );
 }
 
@@ -290,8 +300,12 @@ function progressLine(show: ShowData): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
-/** Past your mark: what may be said of it, and the one thing to do. Never who, what, or a title. */
-function NotSeen({ seasonId, show, n, row, mark }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; mark: number }) {
+/** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a
+ *  title (one can give it away). */
+function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
+  const { mark } = lab;
+  const now = useNow(false);
+  const drill = useGameDrill(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   const pace = paceReveal(show);
@@ -311,6 +325,9 @@ function NotSeen({ seasonId, show, n, row, mark }: { seasonId: string; show: Sho
     else setAsking({ n: to.ask, play: true });
   };
   const out = n <= show.latestAired;
+  // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
+  const last = !!show.header?.episodeCount && n === show.header.episodeCount;
+  const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
   const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void } } = hidden
     ? {
         icon: Eye,
@@ -329,9 +346,12 @@ function NotSeen({ seasonId, show, n, row, mark }: { seasonId: string; show: Sho
               small: n === mark + 1 ? "What happened shows here once you have" : `Episode ${mark + 1} comes first`,
               act: ro || !(show.following || show.plays) ? undefined : { label: `I’ve watched Episode ${mark + 1}`, run: () => setAsking({ n: mark + 1, play: false }) },
             }
-          : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${airTime(at)}` : "Date to come", small: progressLine(show) };
+          : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${airTime(at)}` : "Date to come", small: ahead || null };
   const Icon = s.icon;
+  // Who goes into it: the one after yours, or one nobody has seen. Further on, the ones between come first.
+  const faces = n === mark + 1 || !out;
   return (
+    <>
     <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className="px-4 pt-8">
       <Icon className="size-8 text-muted-foreground" aria-hidden />
       <h2 className="type-section mt-3">{s.big}</h2>
@@ -349,8 +369,18 @@ function NotSeen({ seasonId, show, n, row, mark }: { seasonId: string; show: Sho
       {paced.node}
       {asking && <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play={asking.play} onReveal={() => openReveal(asking.n)} />}
     </div>
+    {faces && <StillIn show={show} lab={lab} open={(name) => drill.open({ kind: "cast", name })} />}
+    {drill.sheets}
+    </>
   );
 }
+/** "In 3 days", "Tomorrow", "In 9 hours", "In 40 minutes": how long until it's on. */
+const soon = (at: number, now: number) => {
+  const d = dayDiff(at, now);
+  if (d) return d === 1 ? "Tomorrow" : `In ${d} days`;
+  const [h, min] = [Math.round((at - now) / 3_600_000), Math.max(1, Math.round((at - now) / 60_000))];
+  return `In ${min < 60 ? `${min} ${min === 1 ? "minute" : "minutes"}` : `${h} ${h === 1 ? "hour" : "hours"}`}`;
+};
 
 /** The page while its reads are out: its parts' places, with nothing in them that could turn out wrong. */
 export function Held() {
