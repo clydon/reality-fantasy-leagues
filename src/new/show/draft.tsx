@@ -1127,8 +1127,8 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
       </div>
       <DraftFaceSheet seasonId={seasonId} show={show} sport={sport} face={looking} onClose={() => setLooking(null)} foot={owner ? <SheetFoot line={owner === game.you ? "On your team" : `On ${seatName(game, owner)}'s team`}>{null}</SheetFoot> : null} />
       <div className="px-4 pt-6">
-        {/* A sport's goes on to the game drafted for, never its team's season (the user, 2026-12-21: "the tap in should be contextual"). */}
-        <BtnLink tone="ink" wide href={sport ? paths.gamePage(seasonId, game.leagueId) : paths.show(seasonId)} replace>
+        {/* The page's one action, so its yellow (the main session, 2026-12-22). A sport's goes on to the game drafted for, never its team's season (the user, 2026-12-21: "the tap in should be contextual"). */}
+        <BtnLink tone="must" wide href={sport ? paths.gamePage(seasonId, game.leagueId) : paths.show(seasonId)} replace>
           {sport ? "Go to the game" : `Go to ${name}`}
         </BtnLink>
       </div>

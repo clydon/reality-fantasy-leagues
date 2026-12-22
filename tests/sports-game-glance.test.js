@@ -596,3 +596,20 @@ test("a pick that counted in some of your games says how many (lane 6 part 62)",
   assert.equal(calledSaid(["kc", "buf", "kc"], "kc"), " in 2 of your 3 games");
   assert.equal(calledSaid(["kc", null], "kc"), " in 1 of your 2 games");
 });
+
+test("a sport's last week on the reveal says the week, its end slide who won (lane 6 part 62)", () => {
+  const { lastWeekWords } = jiti("../src/lib/game/modules.ts");
+  const row = (name, before, after, you = false) => ({ name, you, before: { total: before }, after: { total: after } });
+  const rows = (b) => [row("Ann", 1024, 1239.26, true), row("Bo Hill", 878.5, 1069.5), row("Cy", 841.9, b)];
+  assert.deepEqual(lastWeekWords(rows(1040.9)), { big: "215.3 points", fact: "The most this week" });
+  assert.deepEqual(lastWeekWords(rows(1080)), { big: "215.3 points", fact: "Cy had the most this week, 238.1" });
+  assert.equal(lastWeekWords([row("Ann", 0, 10, true), row("Bo Hill", 0, 10), row("Cy", 0, 10)]).fact, "Level with Bo and Cy for the most this week");
+  assert.equal(lastWeekWords([row("Bo", 0, 10), row("Cy", 0, 9)]), null, "a watcher");
+});
+
+test("a drafted team where everyone scores is said as a lineup is, each one's points (lane 6 part 62)", () => {
+  const { wholeTeamScores } = jiti("../src/lib/game/team-episode-breakdown.ts");
+  assert.equal(wholeTeamScores({ hasRoster: true, counts: "all", scores: "stats" }), true);
+  assert.equal(wholeTeamScores({ hasRoster: true, counts: "all", scores: "lasting" }), false, "a show's whole team tells who went home");
+  assert.equal(wholeTeamScores({ hasRoster: true, counts: "best", scores: "stats" }), false);
+});

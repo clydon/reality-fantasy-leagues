@@ -7,6 +7,7 @@
 //   bb    S6: NFL best ball (a 15-man snake draft, each week's best nine count, nothing to set), four games a week
 //   night S6: the game-night draft (the NFL's short game: three each, a snake, every one scores) on one game (--completed=0: to come)
 //   season S3: the NFL's Season league (lineups of nine, head to head by points each week, two to the playoffs), four games a week
+//   whole  a team of three drafted for the season, every one scores, four games a week (lane 6 part 62)
 //   weeks  the gallery's Weekly high score (sp-weeks): the same league ranked by weeks won, four games a week
 //
 //   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--out=<world.json>]
@@ -45,6 +46,12 @@ const GAMES = {
   // on a slate of four games a week, its spec as Start a game makes it.
   weeks: { league: "football/nfl", game: require(path.join(root, "src/lib/game/start-gallery/sports.js")).sportSpec("sp-weeks", "football/nfl"), slate: 4, name: "Weekly high score" },
 };
+// Lane 6 part 62: a team drafted for the season where everyone scores (no lineup, no best nine): the short game's draft and scoring over
+// four games a week, so the reveal's game slide has a team and no starters.
+const Bench = require(path.join(root, "tools/gameplay-bench/sports.cjs"));
+const whole = structuredClone(Bench.resolve("football/nfl", "short").row.spec);
+delete whole.span;
+GAMES.whole = { league: "football/nfl", game: whole, slate: 4, name: "Season draft" };
 
 async function up() {
   const want = arg("games", "h2h,roto").split(",");

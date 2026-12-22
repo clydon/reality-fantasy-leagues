@@ -14,7 +14,7 @@ import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
 import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
-import { teamEpisodeBreakdown } from "./team-episode-breakdown";
+import { teamEpisodeBreakdown, wholeTeamScores } from "./team-episode-breakdown";
 
 // The episodes of one season game as the new design shows them (docs/PLAN-new-design.md step 2): each episode
 // you've seen with who went home, what happened, the top scorers and your line in the game; and the reveal of one
@@ -569,7 +569,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   let starterIds: string[] = [];
   let predicted = 0;
   let slotPoints = 0;
-  if (byMoments(pieces) && StateLogic.inPlay(after, n)) {
+  if ((byMoments(pieces) || wholeTeamScores(pieces)) && StateLogic.inPlay(after, n)) {
     const b = teamEpisodeBreakdown(after, ep.id, me);
     // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
     const tells = telling(after);
@@ -759,7 +759,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         ...(row.leftAnyway ? { safe: row.leftAnyway } : {}),
       };
     }
-  } else if (pieces.hasRoster && !byMoments(pieces)) {
+  } else if (pieces.hasRoster && !byMoments(pieces) && !wholeTeamScores(pieces)) {
     const team = teamOf(after, me);
     const slotOf = (c: Castaway) => {
       const t = groupTag(after, c);

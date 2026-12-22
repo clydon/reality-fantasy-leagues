@@ -295,6 +295,21 @@ const epTag = (parts?: [string, string]) => (n: number) => epName({ episode: cap
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 const n1 = num;
 const first = (s: string) => String(s ?? "").split(" ")[0];
+/**
+ * A sport's last week on the reveal, its end slide next (lane 6 part 62: "You won the season · 169.8 points ahead of Bo" on both): what the
+ * week itself came to for you ("215.2 points" over "The most this week"; "Bo had the most this week, 230"). Null for a watcher.
+ */
+export function lastWeekWords(rows: { name: string; you: boolean; before: { total: number }; after: { total: number } }[], word = "week"): { big: string; fact: string } | null {
+  const of = rows.map((r) => ({ ...r, got: Math.round((r.after.total - r.before.total) * 10) / 10 }));
+  const me = of.find((r) => r.you);
+  if (!me || of.length < 2) return null;
+  const top = Math.max(...of.map((r) => r.got));
+  const most = of.filter((r) => r.got === top);
+  const them = most.filter((r) => !r.you).map((r) => first(r.name));
+  const names = them.length > 1 ? `${them.slice(0, -1).join(", ")} and ${them.at(-1)}` : them[0];
+  return { big: amountOf(me.got), fact: me.got === top ? (them.length ? `Level with ${names} for the most this ${word}` : `The most this ${word}`) : `${names} had the most this ${word}, ${n1(top)}` };
+}
+
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
   if (unit === "worth") return `$${n1(n)}`;
