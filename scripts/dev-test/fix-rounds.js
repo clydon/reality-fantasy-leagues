@@ -192,6 +192,17 @@ function tableOf(state) {
   });
 
   await section("doubted", async () => {
+    // One waiting as "reported" (older copies have them) can come in with whatever next settles its episode, a fix or not, and stay (BACKLOG): those
+    // first, so what's asked below is only the fix's own doing.
+    const waiting = await q("SELECT episode_number AS ep, count(*)::int AS n FROM season_decisions WHERE season_id = $1 AND status = 'pending' AND fact_status = 'reported' AND episode_number <= $2 GROUP BY 1 ORDER BY 1", [season, last]);
+    for (const w of waiting) {
+      const f = (await facts(w.ep)).find((x) => x.kind === "event");
+      const who = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [season])).map((c) => c.name);
+      const on = await facts(w.ep);
+      const name = f && who.find((n) => !on.some((x) => x.name === n && x.type === f.type));
+      if (name) await hand({ episode: w.ep, verb: "add", about: { type: f.type, names: [name] }, takes: [], puts: [{ name, type: f.type }] }).then(back).catch(() => {});
+    }
+    if (waiting.length) console.log(`      ${waiting.reduce((t, w) => t + w.n, 0)} results were waiting as reported; ${(await q("SELECT count(*)::int AS n FROM season_decisions WHERE season_id = $1 AND status = 'pending' AND fact_status = 'reported' AND episode_number <= $2", [season, last]))[0].n} still are`);
     const was = await picture();
     const list = await q("SELECT DISTINCT ON (event_type, fact_status) castaway_name AS name, event_type AS type, episode_number AS ep, status, fact_status FROM season_decisions WHERE season_id = $1 AND kind = 'event' AND status <> 'accepted' AND episode_number <= $2 ORDER BY event_type, fact_status, episode_number DESC", [season, last]);
     let n = 0;
@@ -222,6 +233,7 @@ function tableOf(state) {
       for (const [id, n] of name) if (!gone.has(n)) held.set(n, (held.get(n) ?? 0) + (text.split(id).length - 1));
     }
     const who = [...held].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (!who) return console.log("      nobody is still in: the season is over");
     const next = games.map((g) => was.states[g.id].episodes.at(-1)).filter((e) => e && !S.EpisodeLogic.resultsStage(e)).length;
     console.log(`      ${next} of ${games.length} games have an episode still to come; the person put out is held ${held.get(who)} times`);
     for (const [what, puts] of [["someone else went home", [{ name: who, type: out.type }]], ["nobody went home", []]]) {
