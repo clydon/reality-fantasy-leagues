@@ -109,6 +109,15 @@ whom, a person on it), `people.tsx` (a person, two people), `table.tsx`, `pieces
   slow), and every approved frame beside its real one (`every-stat-sheet.py`; `.ui-atlas/every-stat/real`): Survivor 51 after and complete, The Traitors 5, Below Deck 13, a watcher,
   someone behind, a premiere, 390 x 667.
 
+**From the main session's look (2026-12-22: parts 0 to 2 match the approved frames, carry on), for part 3 or 5:**
+- "The recaps count 8 and name 9 people" is the one line on Devin's night a grandma won't follow: put it behind the number (a tap on "8 votes against", or a small "why?"). "Jelly and
+  Cristian cancelled votes that night" and "Kristin and Kilby went home instead" stay where they are: they're the story.
+- "20 never did", "14 never did": someone who left in Episode 1 never had the chance. If it's cheap, count only who was still there the first night it happened; if not, leave it.
+- Thien, Episode 11: a survived vote no game scored. Check it against the season's own record once the Episodes tab's fix exists, and write it down for the user as a fix to
+  offer, never one to make.
+- The secret-role fix is merged into release 2 (branch `release-2`, b8e4834e), whose review fixed two more places that told (a game's own sheets). They come here by merge.
+- The main session merges tonight-motion into this branch between sessions, once the Episodes lane's part 2 is done, taking its moments.ts, episode-record.ts and score-it.ts.
+
 **For part 3:**
 - Tonight's leaderboards and stat of the week, the hub's By the numbers, the castaway sheet's stat board foot (`game-sheets.tsx` StatLevel's `?rank=`, which redirects now): open `paths.stat`. `ShowStatsPage`
   and `HubStatsPage` stay for a sport only. From inside the app open Stats with `keepView("stats")` and `/cast`; `?view=stats` is for links from outside.
