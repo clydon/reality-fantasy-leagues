@@ -128,7 +128,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   // How it came out, once it's over and shown: the right answers ([] where none counted: a part tied, nobody with the stat), else
   // null. A most's is the engine's verdict on the couch's read; the total's and a part's are read off the final's line score.
   // Settled before the final (lane 6 part 60, call-settle.ts's rule): a part once it's over, a total once it's past its line.
-  const partOver = !!a.periods && !a.toEnd && (g.sides[0].lines.length > a.periods[1] || (g.sides[0].lines.length === a.periods[1] && /^(halftime|half-time|end)/i.test(g.detail ?? "")));
+  const partOver = !!a.periods && !a.toEnd && (g.sides[0].lines.length > a.periods[1] || (g.sides[0].lines.length === a.periods[1] && /^(halftime|half-time|end )/i.test(g.detail ?? "")));
   const early = moment === "live" && !held && (a.id === "total" ? a.line !== null && g.sides.every((s) => s.score != null) && (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) > a.line : a.shape === "side" && partOver);
   const result = (moment === "final" || early) && !held ? (a.shape === "person" ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
   const [away, home] = g.sides;
