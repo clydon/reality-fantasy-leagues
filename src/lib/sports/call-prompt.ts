@@ -3,6 +3,7 @@ import { againChance, driveOdds, halfChance, moreChance, nextChance, percents, r
 import { keptPlays } from "./final";
 import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
+import { surname as surnameOf } from "./matchup-game";
 import type { ProjectedPlayer } from "./projections";
 import type { Play, Stats } from "./sport";
 import { windowOpenedAt, type PlayWindow } from "./window";
@@ -164,10 +165,8 @@ const plainName = (n: string) =>
     .normalize("NFD")
     .replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "")
     .replace(/[^a-z0-9]/g, "");
-const surname = (n: string) => {
-  const w = n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").trim().split(/\s+/);
-  return /^st\.?$/i.test(w[w.length - 2] ?? "") ? w.slice(-2).join(" ") : (w[w.length - 1] ?? n);
-};
+/** A player's name in a question: their surname as every other screen says it (matchup-game.ts: "St. Brown", "Van Noy"), without a suffix. */
+const surname = (n: string) => surnameOf(n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
 
 /** Where the game is as a question's asked. */
 export interface Now {

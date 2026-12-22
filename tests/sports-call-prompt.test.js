@@ -161,6 +161,18 @@ test("Patriots at Chiefs, 2026-12-21: Maye's ruled out, so nothing's ever asked 
   assert.deepEqual(run("4431452", { projections: [{ ...projections[0], name: "Drake Maye" }] }), [], "...and a projection from before he was ruled out");
 });
 
+test("a surname's said whole, as every other screen says it, and never with a suffix", () => {
+  const g = games[0];
+  const x = all[0].find((q) => q.kind === "player");
+  const who = g.people.find((p) => x.text.includes(p.name.split(" ").slice(1).join(" ")));
+  assert.ok(who, x.text);
+  for (const [full, said] of [["Andrew Van Ginkel", "Van Ginkel"], ["Amon-Ra St. Brown", "St. Brown"], ["Kenneth Walker III", "Walker"]]) {
+    const named = (p) => (p.name === who.name ? { ...p, name: full } : p);
+    const y = P.promptsOf({ ...g, people: g.people.map(named), projections: g.projections.map(named) }).find((q) => q.id === x.id);
+    assert.equal(y.text, x.text.replace(who.name.split(" ").slice(1).join(" "), said));
+  }
+});
+
 test("a call a person made has 10 minutes to itself", () => {
   const second = all[0][1];
   const theirs = P.promptsOf({ ...games[0], calls: [{ at: second.at - 60_000, text: "Who scores next?" }] });
