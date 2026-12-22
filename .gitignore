@@ -77,3 +77,6 @@ next-env.d.ts
 
 # Real people's photos for local test screenshots (scripts/dev-test/test-art.js): never in the public repo
 /public/test-art/
+
+# The wall's replays (src/lib/server/play-wall.ts): a couch's own names, made by its page, never committed
+/.what-ifs/

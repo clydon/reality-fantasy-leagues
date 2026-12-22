@@ -143,6 +143,22 @@ function botMoves(session, gameId, personId, seed) {
   });
 }
 
+/** The week's twist, where one of `personIds` is the one who chooses it (last week's top scorer), as a person would: safe (the one that
+ *  multiplies least) once they're further ahead than half a week's points, else they go for it. A replay's own (what-if.cjs): a preview's story shows the
+ *  choice being made. */
+function twistMoves(session, gameId, personIds) {
+  const cfg = S.TwistLogic.of(session.snapshot().games[gameId]?.state);
+  if (!cfg) return [];
+  const of = [...cfg.of].sort((a, b) => (a.times ?? 1) - (b.times ?? 1));
+  return personIds.flatMap((personId) => {
+    const view = session.project(gameId, personId), next = view.twist?.next;
+    if (!next?.youChoose || next.choice) return [];
+    const me = view.game.table.find((r) => r.playerId === personId);
+    const ahead = me.total - Math.max(...view.game.table.filter((r) => r !== me).map((r) => r.total));
+    return [{ type: 'twist', gameId, personId, twist: (ahead * 2 > (me.week ?? 0) ? of[0] : of[of.length - 1]).id }];
+  });
+}
+
 /** Every move `personIds` have open now, across the definition's games, in a stable order. */
 function movesFor(session, personIds, seed) {
   const out = [];
@@ -161,4 +177,4 @@ function play(session, personIds, seed) {
   return done;
 }
 
-module.exports = { movesFor, play, e1Moves, answerMoves, playable };
+module.exports = { movesFor, play, e1Moves, answerMoves, twistMoves, playable };

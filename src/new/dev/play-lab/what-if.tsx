@@ -1,101 +1,15 @@
 "use client";
 
-// Play's lab (docs/design-round/play-shape.md): a kind of game, already played by the couch on the season they're watching. The card is the
-// app's own (board.tsx GameCard), handed Episode 1's game, then 2's, then 3's, as the engine played them (tools/gameplay-bench/preview/
-// what-if.cjs). Play's own: the show's picture and its light, the game's name at size, and the one yellow way in. Dev only.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// Play's lab (docs/design-round/play-shape.md): one kind of game a screen, already played by the couch on the season they're watching
+// (the card and its season running by: ../../play/run-card.tsx). Play's own: the show's picture and its light, the game's name at size,
+// and the one yellow way in. Dev only.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
-import { m, AnimatePresence, useReducedMotion } from "@/components/motion";
-import { sportOf } from "@/lib/sports";
+import { m, AnimatePresence } from "@/components/motion";
 import type { GameView } from "../../data";
 import type { ShowData } from "../../screens/show-space";
-import { GameCard } from "../../show/board";
-import { castName } from "../../show/moves";
 import { FitLine } from "../../ui/fit-line";
-import { Avatar } from "../../ui/bars";
-import { CardPicture } from "../../show/card-picture";
-import { pictureOf } from "@/lib/game/card-picture";
-import { epName } from "@/lib/game/show-words";
-
-export const EASE = [0.16, 1, 0.3, 1] as const;
-
-export interface Run {
-  key: string;
-  base: string;
-  name: string;
-  label: string;
-  plain?: string | null;
-  /** The season; null for a sport's week. */
-  seasonId: string | null;
-  /** The first episode it played, and the last. */
-  from: number;
-  through: number;
-  ended?: number | null;
-  /** Computer players beside the couch. */
-  bots?: number;
-  days?: string[];
-  weeks: GameView[];
-  ms: number;
-}
-type Seat = GameView["table"][number];
-const outAt = (x: Seat) => (x as Seat & { outAt?: number }).outAt ?? null;
-const first = (n: string) => n.split(" ")[0];
-const isBot = (x: Seat) => x.playerId.startsWith("bot-");
-
-/**
- * The one thing written by hand for a kind of game: its line, what you do and what decides it. It lives beside the game's own definition
- * (start-gallery); a check fails for a kind with none.
- */
-export const LINE: Record<string, string> = {
-  guillotine: "Pick a team. The lowest each week is out.",
-  market: "Buy castaways. Sell before they go home.",
-  "s-cats": "Draft players. Win more stats than they do.",
-  pool: "Pick who stays. One tap a week.",
-  lives: "Pick who stays. Two misses and you're out.",
-  coop: "Guess together. Three misses and you lose.",
-  bank: "Bet points on the episode. Never money.",
-  bestball: "Pick five once. Your best three count.",
-  outlast: "Pick three once. They score by lasting.",
-};
-
-// ---------- what happened ----------
-
-/** The season's loudest moment, for the couch's own person: they go; whoever they hold goes home with their money; they win the week. */
-export interface Loud {
-  at: number;
-  who: Seat;
-  /** Whose moment it is, when it's a castaway's. */
-  photo?: string | null;
-  words: string;
-  sub: string;
-}
-export function loudOf(run: Run): Loud | null {
-  const last = run.weeks.length - 1, end = run.weeks[last], you = end.table.find((x) => x.you);
-  if (!you) return null;
-  const out = outAt(you);
-  if (out !== null && run.weeks.some((g) => g.through === out)) return { at: run.weeks.findIndex((g) => g.through === out), who: you, words: "You're out", sub: `Episode ${out}` };
-  const w = end.season?.worth, mine = w?.seats[you.playerId];
-  if (w && mine) {
-    // The worst night: the one who cost you most, if it's because they went home.
-    const falls = mine.map((v, i) => ({ i, d: (i ? mine[i - 1] : 100) - v })).sort((a, b) => b.d - a.d)[0];
-    if (falls && falls.d > 0) {
-      const held = run.weeks[falls.i].table.find((x) => x.you)?.team ?? [], gone = held.map((id) => ({ id, was: falls.i ? (w.prices[id]?.[falls.i - 1] ?? 0) : 0 })).filter((x) => x.was > 0 && w.prices[x.id]?.[falls.i] === 0).sort((a, b) => b.was - a.was)[0];
-      const c = gone ? end.cast.find((k) => k.id === gone.id) : null;
-      return { at: falls.i + 1, who: you, photo: c?.photo ?? null, words: c ? `${castName(c, end)}'s gone` : "Down you go", sub: `Down $${Math.round(falls.d)} this week` };
-    }
-  }
-  // A pick a week: the first of you to miss.
-  if (end.plays.kind === "pick" && !w) {
-    const miss = [...end.table].sort((a, b) => +!!b.you - +!!a.you).flatMap((x) => {
-      const k = ((end.plays.rows[x.playerId] ?? []) as { episode: number; pick?: { id: string; correct: boolean | null } | null }[]).findIndex((r) => r.pick?.correct === false);
-      return k < 0 ? [] : [{ x, k, c: end.cast.find((c) => c.id === (end.plays.rows[x.playerId][k] as { pick: { id: string } }).pick.id) }];
-    })[0];
-    if (miss) return { at: miss.k + 1, who: miss.x, words: miss.x.you ? "You missed" : `${first(miss.x.name)} missed`, sub: miss.c ? `${castName(miss.c, end)} went home` : `Episode ${miss.k + 1}` };
-  }
-  const match = end.matchups?.last as { result?: string; points?: number; against?: number } | null | undefined;
-  if (end.categories && match?.result === "win") return { at: last, who: you, words: "You take it", sub: `${match.points} to ${match.against}` };
-  return null;
-}
+import { EASE, first, isBot, outAt, RunCard, useRun, type Run, type Seat } from "../../play/run-card";
 
 /** What it leaves open, in a few words: who goes next, who's on top. */
 export function endWords(run: Run): string {
@@ -120,104 +34,6 @@ export function endWords(run: Run): string {
   if (lead.you) return ranked[1] ? `${call(ranked[1])} needs ${unit(you.total - ranked[1].total)} to catch you` : "";
   const above = ranked.filter((x) => (x.place ?? 99) < (you.place ?? 99)).at(-1) ?? lead;
   return `${unit(above.total - you.total)} to catch ${call(above)}`;
-}
-
-const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const stepName = (run: Run, i: number) => (run.days ? DAY[new Date(`${run.days[Math.max(0, i - 1)]}T12:00:00`).getDay()] : `Episode ${run.from - 1 + Math.max(1, i)}`);
-
-// ---------- the season running by ----------
-
-interface Beat {
-  at: number;
-  cut: boolean;
-  loud: boolean;
-  ms: number;
-}
-/** A beat an episode: its points in, then whoever goes; the loudest moment held; the whole inside eight seconds, the first fall inside two. */
-function beatsOf(run: Run, loud: Loud | null): Beat[] {
-  const last = run.weeks.length - 1, two = run.weeks[last].table.some((x) => outAt(x) !== null) && run.base === "guillotine";
-  const each = Math.min(420, Math.max(250, 3200 / last)), out: Beat[] = [{ at: 0, cut: true, loud: false, ms: 420 }];
-  for (let at = 1; at <= last; at++) {
-    if (two) out.push({ at, cut: false, loud: false, ms: 290 });
-    const big = loud?.at === at;
-    out.push({ at, cut: true, loud: false, ms: big ? 620 : two ? 300 : each });
-    // Held, then cleared before anything else moves.
-    if (big) out.push({ at, cut: true, loud: true, ms: 1300 }, { at, cut: true, loud: false, ms: 420 });
-  }
-  return out;
-}
-export function useRun(run: Run, on: boolean) {
-  const still = useReducedMotion();
-  const loud = useMemo(() => loudOf(run), [run]);
-  const beats = useMemo(() => beatsOf(run, loud), [run, loud]);
-  const end = beats.length - 1;
-  const [i, setI] = useState(0);
-  const [held, setHeld] = useState(false);
-  // The faces first: nobody falls before you can see who it is.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    void Promise.race([Promise.all([...document.images].map((x) => x.decode().catch(() => {}))), new Promise((f) => setTimeout(f, 1500))]).then(() => live && setReady(true));
-    return () => {
-      live = false;
-    };
-  }, [on]);
-  const at = still ? end : i;
-  useEffect(() => {
-    if (still || !on || !ready || held || i >= end) return;
-    const id = setTimeout(() => setI((x) => Math.min(end, x + 1)), beats[i].ms);
-    return () => clearTimeout(id);
-  }, [i, end, on, still, held, ready, beats]);
-  const again = useCallback(() => (setHeld(false), setI(0)), []);
-  const b = beats[at];
-  return { ...b, loud: b.loud ? loud : null, done: at === end && !b.loud, held, hold: () => setHeld((h) => !h), again };
-}
-
-/** The card's own picture (show/card-picture.tsx) at that week, on the season's whole scale; null for a game that has none. */
-export function picture(run: Run, g: GameView, show: ShowData, falling = false, size: "full" | "low" = "full"): ReactNode {
-  const whole = pictureOf(run.weeks[run.weeks.length - 1]);
-  if (!whole) return null;
-  const p = pictureOf(g);
-  return <CardPicture g={g} p={p?.kind === whole.kind ? p : whole} i={p?.kind === whole.kind ? undefined : 0} whole={whole} size={size} moving falling={falling} ep={(n) => epName(show.words, n, "short")} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
-}
-
-/** The app's own card, a week further on each beat; its name is where the season has got to. A tap stops it on that week. */
-export function RunCard({ run, show, r, size = "full", className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; /** As a list of many games draws it. */ size?: "full" | "low"; className?: string }) {
-  // The card's own words wait for the blade. What it asks of you isn't asked of anyone here: nobody set these lineups. (A week by
-  // categories is settled at its end: until then the card says only the day.)
-  const shown = run.weeks[r.at], g = { ...shown, lineup: null, pick: null, sheet: null, plays: { ...shown.plays, next: null } } as GameView;
-  const quiet = !r.at || !r.cut || (!!run.days && r.at < run.weeks.length - 1);
-  return (
-    <div data-run-card={r.at} className={`relative ${quiet ? "[&_[data-card-goal]]:invisible [&_[data-card-goal]]:truncate [&_[data-place-chip]]:invisible" : ""} [&_[data-game-card]>div]:hidden [&_[data-game-card]]:bg-[rgba(18,24,36,.82)] [&_[data-game-card]]:outline-white/10 [&_[data-launch-name]]:type-tab [&_[data-launch-name]]:[font-size:24px] ${className}`}>
-      <div inert>
-        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, show, !r.cut, size)}</div>} open={() => {}} />
-      </div>
-      <button type="button" data-hold={r.held || undefined} aria-label={r.done ? "Play it again" : r.held ? "Carry on" : "Stop here"} onClick={r.done ? r.again : r.hold} className="absolute inset-0" />
-      <AnimatePresence>
-        {r.loud && (
-          <m.div key="loud" data-loud={r.loud.words} initial={{ opacity: 0, scale: 1.25 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.24, ease: EASE }} className="pointer-events-none absolute inset-x-0 top-1/2 grid -translate-y-1/2 place-items-center gap-3 text-center">
-            {r.loud.photo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them
-              <img src={r.loud.photo} alt="" className="h-[124px] w-[104px] rounded-[4px] object-cover object-top shadow-[0_18px_50px_rgba(0,0,0,.6)] grayscale" />
-            ) : (
-              <span className="block overflow-hidden rounded-[4px] shadow-[0_0_0_5px_#fff,0_18px_50px_rgba(0,0,0,.6)]">
-                <Avatar id={r.loud.who.userId ?? r.loud.who.playerId} name={r.loud.who.name} size={104} />
-              </span>
-            )}
-            <span>
-              <b className="type-title block [text-shadow:0_6px_30px_rgba(0,0,0,.7)]" style={{ fontSize: 50, lineHeight: 0.88 }}>
-                {r.loud.words}
-              </b>
-              <b className="type-tab mt-1.5 block" style={{ fontSize: 24 }}>
-                {r.loud.sub}
-              </b>
-            </span>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
 }
 
 /** Who played it: the couch by how many they are, never a computer player. */
@@ -262,7 +78,7 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
           ))}
         </h1>
         <p className="mt-2 type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
-          {LINE[run.base] ?? run.plain}
+          {run.line ?? run.plain}
           <span className="mt-0.5 block type-small text-white/85">{under ? "" : "You've never played it. "}What if {names(last)} had?</span>
         </p>
       </div>

@@ -12,7 +12,8 @@ import { PlaceChip } from "../../ui/place-chip";
 import { showWords } from "@/lib/game/show-words";
 import type { HubModel } from "../home-lab/data";
 import { byWords, type Overlay } from "../home-lab/r3/kit";
-import { picture, Reel, LINE, type Run } from "./what-if";
+import { picture, type Run } from "../../play/run-card";
+import { Reel } from "./what-if";
 
 /** A tile's episodes, by number: no show's own words at this size. */
 const EPS = showWords({});
@@ -125,12 +126,12 @@ function Tile({ run }: { run: Run }) {
       <NavLink href={`/home/play?w=${run.key}`} data-tile={run.base} className="dark nd-press block overflow-hidden rounded-[4px] bg-card text-white">
         <span aria-hidden className="block overflow-hidden" style={{ height: 138 }}>
           <span className="block px-3 pt-3" style={{ width: 330, transform: `scale(${k})`, transformOrigin: "0 0" }} inert>
-            {picture(run, run.weeks[run.weeks.length - 1], { words: EPS } as never)}
+            {picture(run, run.weeks.length - 1, { words: EPS } as never)}
           </span>
         </span>
         <span className="block px-3 pb-3 pt-2">
           <b className="type-caption block text-num">{run.name}</b>
-          <span className="mt-1 block min-h-[34px] type-small text-white/75">{LINE[run.base] ?? run.plain}</span>
+          <span className="mt-1 block min-h-[34px] type-small text-white/75">{run.line ?? run.plain}</span>
         </span>
       </NavLink>
     </li>

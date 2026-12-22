@@ -289,7 +289,7 @@ function Moved({ by }: { by: number }) {
  * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode. `among`: the read its
  * stages are in, where it isn't yours (the couch's).
  */
-export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, tall = false, picture = null }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** Few enough games that each closed card has its whole picture, not the low one (docs/design-round/card-picture-shape.md). */ tall?: boolean; /** Its picture as something else plays it (a season week by week: Play and the wall), in place of the card's own. */ picture?: ReactNode }) {
+export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, tall = false, picture, faces = false }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** Few enough games that each closed card has its whole picture, not the low one (docs/design-round/card-picture-shape.md). */ tall?: boolean; /** Its picture as something else plays it (a season week by week: Play and the wall), in place of the card's own. */ picture?: ReactNode; /** With `picture`: your people over it, as the tab has them. */ faces?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const [open, setOpen] = useState(startOpen);
   const ctx = { next: show.upNext?.number ?? null, watcher };
@@ -315,7 +315,8 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const from = over ? played : now;
   const team = you?.team.length ? teamFaces(from.cast, you.team, over ? -1 : n, (c) => castName(c, from)) : null;
   const main = played.page.main;
-  const marks = !watcher && counted && !over && has && !g.coop && !!nightGl.you && (main === "ballot" || main === "card");
+  // A replay has no answers of its own to read (`picture` given, a node or null: play/run-card.tsx).
+  const marks = picture === undefined && !watcher && counted && !over && has && !g.coop && !!nightGl.you && (main === "ballot" || main === "card");
   const target = { seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id };
   // A sheet's marks, a card's, your calls: the last episode's, so they're under its row (with nothing to date them they read as this one's).
   const lastMarks = marks && !isSeasonWinner(glanceLead(all, g).fact);
@@ -432,15 +433,11 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
         </span>
         {w.fact && (
           <small data-card-goal className="type-small mt-0.5 block text-muted-foreground">
-            {overUnder ? <OverUnderFact show={show} g={g} watcher={watcher} /> : w.fact}
+            {overUnder ? picture === undefined ? <OverUnderFact show={show} g={g} watcher={watcher} /> : "Your guess is in" : w.fact}
           </small>
         )}
-        {picture ?? (
-          <>
-            {(!shot || shot.size === "rest") && people}
-            {shot && drawn(shot, shot.size === "low" ? "mt-3" : "mt-3.5")}
-          </>
-        )}
+        {(picture ? faces : !shot || shot.size === "rest") && people}
+        {picture ?? (shot && drawn(shot, shot.size === "low" ? "mt-3" : "mt-3.5"))}
       </NavLink>
       {behind.length > 0 && <p className="-mt-1 pb-2.5 text-detail text-muted-foreground">Hidden from {behind.length > 2 ? `${behind.slice(0, -1).join(", ")} and ${behind[behind.length - 1]}` : behind.join(" and ")} until they finish</p>}
       {rows.map((m) => (

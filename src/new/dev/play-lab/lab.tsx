@@ -4,7 +4,7 @@
 // development only (its route refuses anything else); no production screen links here or changes.
 //   /home/play                                 its first view, and the page under it
 //   /home/play?w=traitors-guillotine[&play=0]  one kind of game, a screen, the next in sight (scripts/dev-test/what-if.js writes them)
-//   /home/play?wall=survivor                   the wall: every kind of game, playing at once on one season (admins' own)
+// The wall, every kind of game playing on one season, is an admins' page: /desk/wall (../../play/wall.tsx).
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
@@ -21,10 +21,10 @@ import { useHubModel } from "../home-lab/data";
 import type { Overlay } from "../home-lab/r3/kit";
 import { colourField } from "../../sports/team-field";
 import { First } from "./first";
-import { Wall, type WallIndex } from "./wall";
-import { Reel, WhatIf, type Run } from "./what-if";
+import type { Run } from "../../play/run-card";
+import { Reel, WhatIf } from "./what-if";
 
-export function PlayLab({ runs, tiles, overlay, wall }: { runs: Run[]; tiles: Run[]; overlay: Overlay | null; wall: WallIndex | null }) {
+export function PlayLab({ runs, tiles, overlay }: { runs: Run[]; tiles: Run[]; overlay: Overlay | null }) {
   clockFor(false);
   const me = useMe();
   const params = useSearchParams();
@@ -52,7 +52,7 @@ export function PlayLab({ runs, tiles, overlay, wall }: { runs: Run[]; tiles: Ru
           <ChevronLeft className="size-5" aria-hidden />
           Home
         </NavLink>
-        <h1 className="type-caption absolute inset-x-24 text-center text-num">{wall ? "The wall" : "Games"}</h1>
+        <h1 className="type-caption absolute inset-x-24 text-center text-num">Games</h1>
         <span className="ml-auto flex items-center">
           <NotesBell />
           <span className="grid size-11 place-items-center">
@@ -64,9 +64,7 @@ export function PlayLab({ runs, tiles, overlay, wall }: { runs: Run[]; tiles: Ru
       </header>
       <LookProvider look={look}>
         {settled &&
-          (wall ? (
-            <Wall index={wall} runs={runs} withShow={(r, f) => <WithShow run={r}>{f}</WithShow>} />
-          ) : params.get("w") ? (
+          (params.get("w") ? (
             <Reel items={runs} render={one(true)} />
           ) : (
             <First model={model} runs={runs} tiles={tiles} overlay={overlay} one={one} />

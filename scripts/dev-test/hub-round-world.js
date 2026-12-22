@@ -202,6 +202,8 @@ async function up(pool) {
     const c = await real.copySeason(pool, { source, ...SEASONS[key], by: users.alex ?? users.jordan });
     seasons[key] = c.seasonId;
   }
+  // Who voted for whom, where the research says (a bounty's record, on a game and in a replay: vote-records.ts, play-wall.ts).
+  await copyVotes(pool, source, { survivor: { show: "survivor", season: 51 }, ...SEASONS }, seasons);
   await pool.query("UPDATE shows SET name = 'Survivor', network = 'CBS' WHERE slug = 'zt-nd-survivor'").catch(() => pool.query("UPDATE shows SET name = 'Survivor' WHERE slug = 'zt-nd-survivor'"));
   await pool.query("UPDATE show_seasons SET name = 'Survivor 51' WHERE id = $1", [seasons.survivor]);
   // Each season as it stood that day: what hadn't aired hadn't been written up, and a season is over only once its last has aired.
@@ -262,6 +264,23 @@ async function up(pool) {
   const out = { scene, at: s.at, couchId: made.couchId, seasons, games, users };
   fs.writeFileSync(path.join(DIR, "world.json"), JSON.stringify(out, null, 2));
   return out;
+}
+
+/** Each season's votes, from the source's research onto its zt show: nothing else of what the research said. */
+async function copyVotes(pool, source, from, seasons) {
+  const src = new Pool({ connectionString: process.env.AUTH_DATABASE_URL.replace(/\/[^/?]+(\?|$)/, `/${source}$1`) });
+  try {
+    for (const [key, id] of Object.entries(seasons)) {
+      if (!from[key]) continue;
+      const { rows } = await src.query("SELECT r.episode_number AS n, r.payload->'castaways' AS people FROM episode_research r JOIN shows s ON s.id = r.show_id WHERE s.slug = $1 AND r.season_number = $2 AND r.source = 'combined'", [from[key].show, from[key].season]);
+      for (const { n, people } of rows) {
+        const castaways = (people ?? []).map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => /^(name|leftTheGame|exitMethod)$|[vV]ote(dFor|sReceived)$/.test(k))));
+        await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, source, payload, provenance) SELECT show_id, season_number, $2, 'combined', $3, '{}' FROM show_seasons WHERE id = $1", [id, n, JSON.stringify({ castaways })]);
+      }
+    }
+  } finally {
+    await src.end();
+  }
 }
 
 /**
