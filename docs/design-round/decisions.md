@@ -4991,6 +4991,48 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 19: three that are how a game works, and one person in a game (the redesign lane, session 69; BACKLOG 622)
+
+The main session's order (10:16 AM). Intent l7-p19-alone-intent.md (intent:wireframe), PFD l7-p19-alone-pfd.md (solve), Impeccable shape l7-p19-alone-shape.md; the check l7-p19-critique.md (27/40),
+l7-p19-pfd-eval.md (66), l7-p19-cold-read.md, one batch after it. Story https://claude.ai/artifact/B4AS26wXEr64R8HzbJECZ1.
+
+**The top scorer's twist is a move** (action-items.js twistItems; tests/twist-due.test.js; scripts/dev-test/check-due-now.js)
+- It's due for its chooser on the strip, Home, the Games row and the card, by when it closes, and gone once chosen. It opens in a sheet over the screen they're on, as a step of the moves run
+  (twist-sheet.tsx). The state never holds the choice, so the server hands its rows to the moves (twists.ts twistRows); a game with no twist costs no query.
+- **Nobody behind hears it:** whose it is says who scored most, so it waits until they've watched that episode, on every view and in the reminder. The reminder goes a day and two hours before the twist
+  closes, not before the episode airs, which is hours later.
+- **It says why it's theirs, by the game's rule** ("You scored least in Ep 8", "You lead after Ep 8"), and "You tied for most in Ep 5, ahead overall" where the standings chose between two: the page said
+  "scored most" for every rule.
+
+**A draft its set time opens tells its people** (state-logic.js DraftLogic.openByTime; draft-pushes.js; tests/draft-open.test.js)
+- The first read after its time opens it under the game's lock and tells them once (league-read.ts); the hourly job does where nobody has looked (db/reminders.js openDrafts). Both use one set of words,
+  and so does Start.
+- **Everyone in a turn-based draft hears,** not only whoever is up: "Couch Cup: the draft has started / Riley picks first · you're 3rd". Before, Start told one person.
+- A draft whose time passed more than a day ago opens without a word. A draw tells nobody it opened: it deals itself, and "Couch Cup is drafted" follows.
+
+**Two level share the place, or it says what split them** (src/lib/game/level-split.ts; tests/level-split.test.js)
+- The engine already shared the place where nothing split them. Where its ranking did (points, the seed, an Outlast's best castaway), every view now says so in a few words, on the row above: "Ahead of Sam
+  on points", "Eric lasted longer". Yours beside a name: "Behind Riley on points". No place or total moved (scoring-shapes: 50 reads gain the field).
+- The page's plate said "1st" and a gap to the wrong person for someone 2nd and level with the leader. It says the card's line.
+- On the card, a head to head's playoffs say how far each went ("lost the final"), since that orders the rows.
+
+**One person in a game** (src/lib/game/alone.ts, src/new/show/alone-season.tsx, night-bars.tsx; tests/alone.test.js): your nights stand where your rivals stood.
+- **No place, no win, no night's best against nobody,** on any view. The number is where the place was ("25 points", "5 in a row", "$115"), then one yardstick the game already holds: a share of possible points,
+  how many of yours are still in, up or down on the bank, the finish. Where it holds none, your best night.
+- **Standings is My season:** the number, the best night, a bar a night, and for a draft where each of yours ranks among everyone on the show. The reveal's slide ends on the same bars.
+- **"Your best night yet" is said only when it is,** from the second night on. The season's end is its number: nobody wins against nobody.
+- The couch's own game, with one of you, says "you": it said "Final · You won" on its page over "You lost" on its card, since a table of one is always 1st.
+- **Decided here:** lost points and falling prices are grey bars, not red (DESIGN.md keeps red for who leaves and what's live); the best night is green only while it stands out (up to a third of the nights).
+- **What one person can't play** is the engine's to say (Start a game's own rule), and isn't drawn: head to head, weeks won, knockouts, teams, secret roles, a rotating host, the majority's question.
+
+**Light mode, 320 px, 200% text** (the Games tab's cards and the game page, four people and one)
+- Light: a game's name stood dark on its dark picture, and your own number on a race graph was white on white. Both fixed (the graph is shared with sports: `--race-you`, white in Night as before).
+- 320 px: on Scores the faces lay over the names; they drop under them. Names on My team wrap, never cut. The tabs scroll when they don't fit.
+- 200% text: the place ran under the face on a card, and "Ep 9 · your lineup" stood a word a line. Both fixed. The cards held in light and at 320 otherwise.
+
+**Found by the Play design on a real Guillotine:** someone cut weeks ago had "the night's best". Nobody out before an episode has a night in it now (glance.ts goneBefore), on the card, Scores and the awards. The
+live site has the same line; it can wait for the release, since no points or places are wrong.
+
 ## 2026-12-22 · Lane 7, part 18: one truth for a game's end, and twelve people in a game (the redesign lane, session 68; BACKLOG 622)
 
 The main session's order (9:15 AM, then 10:16 AM): bingo's end said on two sentences, then twelve people as one rule. The sports auction, first in the hand-off, moves to a part of its

@@ -286,7 +286,7 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null, standings =
     return (
       <div data-final-tab="solo" className="grid gap-3">
         <AloneSeason show={show} wg={wg} gl={gl} />
-        <SeasonBest show={show} wg={wg} gl={gl} champ={champs.list[0] ?? null} />
+        <SeasonBest show={show} wg={wg} gl={gl} champ={champs.list[0] ?? null} lean />
         <YourSeasonPicks show={show} wg={wg} />
         {again}
       </div>

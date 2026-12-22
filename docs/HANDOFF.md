@@ -759,6 +759,14 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 69, 2026-12-22: lane 7, part 19, three that are how a game works, and one person in a game** (BACKLOG 622; decisions.md "Lane 7, part 19"; shape l7-p19-alone-shape.md; the check 27/40, PFD 66,
+  cold read, one batch after them; story https://claude.ai/artifact/B4AS26wXEr64R8HzbJECZ1). New: src/lib/game/alone.ts (one person: the number, the yardstick, the nights), src/lib/game/level-split.ts (what split two level), both read off a table's row
+  (game-view.ts tableOf `alone`, `split`); action-items.js `opts.twists`; DraftLogic.openByTime and src/lib/server/draft-pushes.js (the app's and the hourly job's one set of words); db/reminders.js openDrafts and
+  remindTwist. CARDS_FORMAT 31. **At its release** the hourly job starts opening drafts and reminding about twists by itself; no migration. Tools: `game-types-world.js up … --people=1` (more-people.js alone) and
+  `--twist`; check-due-now.js (the twist on every view, a timed draft telling four people once); browser.js reads `THEME=studio` and `TEXT=2` (light needs the account's theme too: .ui-atlas/scratch/theme.js).
+  Long checks on a4cdfbb7b: golden.js against 40f8c1ac5, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't start a game in this lane's database, as before);
+  blind.js run --bots on Survivor 49, 166 games, 165 played through (BACKLOG 571's trivia, as before); the season-forward rehearsal not run (it needs a production backup: the main session's). **Next:** part 20, twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms; then the sports auction.
+
   **Session 68, 2026-12-22: lane 7, part 18, one truth for a game's end, and twelve people in a game** (BACKLOG 622; decisions.md "Lane 7, part 18"; shape l7-p18-twelve-shape.md; the check
   28/40, PFD 72, cold read). Who can still move a finished game is one rule (src/lib/game/still-to-watch.ts) read by the page, its card, the reveal, Home, the Games row and the bell; people are
   named, counted and listed by one rule (src/lib/game/people-named.ts). `game-types-world.js up … --people=12` seats twelve in every witness game (more-people.js). CARDS_FORMAT 30. **Next:** the main

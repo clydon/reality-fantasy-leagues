@@ -187,14 +187,29 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0; the cells outside the list, 94 to 50 after part 17). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 19 done (session 69): the twist as a move, timed drafts, level places, one person in a game, and light, 320 px and 200% text on the cards and the page** (decisions.md "Lane 7, part 19"; no cell of the
+  grid moves). Next, in the order's numbers below: 4 (twelve on Tonight, the chat, the people sheet, the draft rooms), then 5 (the sports auction).
+  Left from this part:
+  - **How you'd have done last season, alone:** "25 points" has nothing outside your own season to stand beside. A finished game of the same kind by the same person is the comparison; it needs a read that finds it
+    (the hub's: the speed lane's files). [M]
+  - Alone, a pool's My season shows its run as squares, not who you picked under each; the picks are on Picks. [S]
+  - Alone, "My answers" and "Answers", "My bets" and "Bets" read as one thing twice (the cold read). "Past answers" is a rename of a tab four people use too: one rule for both. [S]
+  - Alone, a finished row on Home whose game holds no yardstick says "Final" (best ball, questions, bingo): the hub's read has no nights to say the best of. [S · the speed lane's files]
+  - The market's slide says "Team up $15 from $100" and never what moved it. [S]
+  - A game's colour square differs between the reveal's slides and the watch along, and between two reveals. [S · one colour a game]
+  - "Who wins immunity? It didn't happen" on a night a tribe won it: nobody won it alone. [XS · the question's words]
+  - "Start Jelly, bench Eric" under a set lineup doesn't say it's advice. [XS]
+  - A draw or an auction's people hear when it's done, but a draw's set time is told only by its deal. [XS]
+  - Scores' plays in the watch along's "Also started" still count someone cut before the night (from the code: no frame). [XS]
+  - At 320 px the matchup's reasons are cut ("Receive…") and the other games' records stand a word a line. [S · with "The other games on Matchup" below]
 - **Part 18 done (session 68): one truth for a game's end, and twelve people in a game** (decisions.md "Lane 7, part 18"; no cell of the grid moves). The order after it is the
   main session's (2026-12-22, 10:16 AM), each its own part or half of one:
-  1. **Three that are how a game works:** the top scorer's twist as a due move (action-items.js has none: the strip, Home, the Games row, the bell, the reminder; who chooses is twists.ts's
+  1. (Done, part 19.) **Three that are how a game works:** the top scorer's twist as a due move (action-items.js has none: the strip, Home, the Games row, the bell, the reminder; who chooses is twists.ts's
      chooserAt over the final results, the choice in twist_choices, so the item needs the server's read, as an auction's sheet did); a draft that opens by its set time tells its people
      (push-events.ts notifyDraftOpen is called only by whoever presses Start: draft.ts; draftTimeCame has no moment of its own, so the hourly job or the first read has to say it once: its key
      `dopen:<league>`); two level on points share the place, or say in three words what split them, on every view. [M each]
-  2. **Alone:** one person, no computer players, every way to win. Shaped once, as twelve was. [L]
-  3. **Light mode on the cards and the game page, then 320 px and 200% text on the same.** Fix what breaks, don't redraw. [M]
+  2. (Done, part 19.) **Alone:** one person, no computer players, every way to win. Shaped once, as twelve was. [L]
+  3. (Done, part 19.) **Light mode on the cards and the game page, then 320 px and 200% text on the same.** Fix what breaks, don't redraw. [M]
   4. **Twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms.** The auction's and the blind draft's row of who's in is twelve faces with names in 358 px. [M]
   5. **The sports auction,** a part of its own. Its engine: SlotLogic.draftKeeps already picks for a legal team; AuctionLogic.outcome's fill, bot-logic.js auctionBids and a winning
      bid that would leave a position empty should use it, best first by `castValues` (stamped on every write: db.ts), a show's fill untouched. Its sheet: l7-p18-sheet-intent.md and
