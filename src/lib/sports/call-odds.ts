@@ -5,7 +5,7 @@ import FIT from "./call-odds.json";
 // to your moment, the game's line and the week's projections, so every phone at that play says the same. The NFL's own rates: 2025's
 // games as the app settles them (window.ts windowCall), fitted by scripts/dev-test/call-odds.js, which writes call-odds.json and holds it
 // against weeks it never saw. One model a kind of question, the better of the two that were tried on the same weeks
-// (docs/design-round/midgame-calls-odds.md): how a drive ends, whether it scores, a number getting to its target, who has more of it by
+// (docs/design-round/midgame-calls-build.md): how a drive ends, whether it scores, a number getting to its target, who has more of it by
 // then, which side scores more in the 2nd half, who scores next, a side scoring again. Pure. Nothing where there's nothing to say it from.
 
 /** How a drive ends, in the order the fit has them (make-game.ts callOptions' answers). */

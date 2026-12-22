@@ -301,6 +301,15 @@ async function main() {
       ok((await p.locator("[data-mid-result]").count()) === 0 && (await p.locator("[data-mid-chip]").count()) === 1, "its result held from him, though the live game has it");
       await p.close();
 
+      // Three first answers in the same moment: one call. And what can't be one is refused.
+      const z = plan.find((q) => q.id !== x.id);
+      const put = async (who, more = {}) => (await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers })).call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: z.id, at: z.at, make: z.make, answer: Object.keys(z.odds)[0], moment: z.at + 9000, ...more });
+      const all = await Promise.all(["alex", "riley", "sam"].map((who) => put(who)));
+      const at = (await rows()).filter((q) => q.play === z.id);
+      ok(all.every((q) => q.status === 200) && at.length === 1 && Object.keys(at[0].said).length === 3, "three first answers at once are one call", JSON.stringify(all.map((q) => q.status)));
+      const bad = [await put("sam", { answer: "maybe" }), await put("sam", { play: "p1", at: z.at - 40 * 60_000, make: { ...z.make, call: "drive" } }), await put("sam", { moment: Date.now() }), await put("casey")];
+      ok(bad.map((q) => q.status).join() === "409,400,409,404", "an answer it hasn't got, a call that isn't one, too late, and someone off the couch are refused", bad.map((q) => `${q.status} ${q.body?.error}`).join(" | "));
+
       // Riley's own call over the app's.
       const y = plan.find((z) => z.at > x.at + 12 * 60_000 && z.kind !== "half") ?? plan[4];
       const { page: q } = await as("alex", w);
