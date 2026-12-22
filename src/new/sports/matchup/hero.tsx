@@ -59,8 +59,28 @@ export function gameName(g: MatchupCouchGame, week: string | null): string {
   return playName(g.kind === "week" && !g.join.on && week ? { ...g.join, on: { what: week } } : g.join);
 }
 
-/** First names, yours as You first, three then "+N" (the user's rule: a face never says who someone is on its own). */
-const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f) => f.name).join(" · ")}${faces.length > 3 ? ` +${faces.length - 3}` : ""}` : "");
+/** First names, yours as You first (the user's rule: a face never says who someone is on its own); past three, how many, every name in the
+ *  list under the hero (WhoPicked: lane 6 part 65, twelve on one matchup cut its names and lost its count). */
+const namesOf = (faces: Picker[]) => (faces.length <= 3 ? faces.map((f) => f.name).join(" · ") : faces[0].you ? `You and ${faces.length - 1} more` : `${faces.length} people`);
+
+/** Everyone on each side, past three of them: each face with its name, yours first, under its own half (people-named.ts's rule T4). */
+function WhoPicked({ sides }: { sides: { id: string; name: string; faces: Picker[] }[] }) {
+  if (!sides.some((s) => s.faces.length > 3)) return null;
+  return (
+    <div data-matchup-who className="mt-3 grid grid-cols-2 gap-x-4">
+      {sides.map((s, k) => (
+        <ul key={s.id} aria-label={`On the ${s.name}`} className={`flex flex-wrap content-start gap-x-3 gap-y-1.5 ${k ? "justify-end" : ""}`}>
+          {s.faces.map((f) => (
+            <li key={f.userId} className="flex items-center gap-1.5">
+              <Avatar id={f.userId} name={f.name} size={20} />
+              <span className={`text-detail ${f.you ? "font-bold" : "text-muted-foreground"}`}>{f.name}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  );
+}
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
@@ -121,7 +141,7 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
       <span data-matchup-faces={t.id} className={`absolute inset-x-0 bottom-0 flex min-h-[52px] flex-col justify-center gap-1 bg-black/35 py-1.5 ${away ? "items-start pl-4 pr-10" : "items-end pl-10 pr-4"}`}>
         {/* Faces in the names' order on both sides (PFD: the home side's ringed face sat outermost while its names read "You" first). */}
         <span className={`flex gap-1 ${dim ? "opacity-60" : ""}`}>
-          {faces.slice(0, 4).map((f) => (
+          {faces.slice(0, faces.length > 4 ? 2 : 4).map((f) => (
             <span key={f.userId} className={`roll-in relative rounded-[3px] ${f.you ? "outline-2 outline-offset-1 outline-white" : ""}`}>
               <Avatar id={f.userId} name={f.name} size={22} />
               {state === "won" && (
@@ -131,6 +151,7 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
               )}
             </span>
           ))}
+          {faces.length > 4 && <span aria-hidden className="grid h-[22px] place-items-center rounded-[3px] bg-black/45 px-1 text-badge font-bold tabular-nums text-white">+{faces.length - 2}</span>}
           {!faces.length && <span className="h-[22px]" />}
         </span>
         <span data-matchup-names={t.id} className="max-w-full truncate text-[12px] font-semibold text-white/85">{namesOf(faces) || " "}</span>
@@ -312,6 +333,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
       </div>
+      <WhoPicked sides={[away, home].map((t) => ({ id: t.id, name: t.name, faces: facesOf(t.id) }))} />
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (

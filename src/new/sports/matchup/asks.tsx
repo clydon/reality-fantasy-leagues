@@ -28,14 +28,15 @@ import { startWord } from "@/lib/sports/make-game";
 
 type Pending = { id: string; answer: string | null };
 
-/** The couch's faces on one answer, yours first and ringed, and under them who they are: You first, then first names, three before
- *  "+N" (the user's rule: a face never says who someone is on its own; the cold read: "Sam +1" hid a name). A size below the pair's. */
+/** The couch's faces on one answer, yours first and ringed, and under them who they are: You first, then every first name (the user's rule:
+ *  a face never says who someone is on its own; the cold read: "Sam +1" hid a name). Past three, two faces and how many more, the
+ *  names on as many lines as they take (lane 6 part 65: twelve on a matchup). A size below the pair's. */
 function Faces({ people, meId, ticked, part }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; part?: "faces" | "names" }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
   return (
     <span data-ask-faces={part ?? "both"} className={`flex max-w-full flex-col items-center gap-0.5 ${part === "names" ? "" : "min-h-5"}`}>
       {part !== "names" && <span className="flex items-center justify-center gap-1">
-        {ordered.slice(0, 4).map((p) => (
+        {ordered.slice(0, ordered.length > 3 ? 2 : 4).map((p) => (
           <span key={p.userId} className={`roll-in relative rounded-[3px] ${p.userId === meId ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
             <Avatar id={p.userId} name={p.name} size={20} />
             {ticked && (
@@ -45,11 +46,11 @@ function Faces({ people, meId, ticked, part }: { people: { userId: string; name:
             )}
           </span>
         ))}
+        {ordered.length > 3 && <span aria-hidden className="grid h-5 place-items-center rounded-[3px] bg-background/60 px-1 text-badge font-bold tabular-nums text-muted-foreground">+{ordered.length - 2}</span>}
       </span>}
       {part !== "faces" && ordered.length > 0 && (
-        <span data-ask-names className="max-w-full truncate text-detail text-muted-foreground">
-          {ordered.slice(0, 3).map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
-          {ordered.length > 3 ? ` +${ordered.length - 3}` : ""}
+        <span data-ask-names className={`max-w-full text-detail text-muted-foreground ${ordered.length > 3 ? "text-balance text-center leading-snug" : "truncate"}`}>
+          {ordered.length > 3 ? ordered.map((p) => (p.userId === meId ? "You" : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1") : ordered.map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
         </span>
       )}
     </span>

@@ -11,6 +11,7 @@ import { ArrowDown, ArrowRight, EyeOff } from "lucide-react";
 import { cellOf, cellSays, payNames, squaresLead } from "@/lib/sports/squares-view";
 import { startWord } from "@/lib/sports/make-game";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
+import { FitLine } from "../ui/fit-line";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-view";
@@ -48,7 +49,7 @@ export type SquaresMomentIn = { pays: SquaresPay[]; totals: Record<string, numbe
 export function SquaresBoard({ g, seasonId, league, inset = false, moment = null }: { g: GameView; seasonId: string; league: string; inset?: boolean; moment?: SquaresMomentIn | null }) {
   const ev = useEpisodeGames(seasonId, g.squares?.episode ?? null).data?.games.find((x) => x.league === league) ?? null;
   if (!g.squares) return null;
-  if (!ev) return <div aria-busy className={`${inset ? "mt-2" : "mx-4 mt-4"} h-[460px] animate-pulse rounded-[8px] bg-card motion-reduce:animate-none`} />;
+  if (!ev) return <div aria-busy className={`${inset ? "mt-2 bg-secondary/60" : "mx-4 mt-4 bg-card"} h-[460px] animate-pulse rounded-[8px] motion-reduce:animate-none`} />;
   return <Board g={g} v={g.squares} seasonId={seasonId} league={league} ev={ev} inset={inset} moment={moment} />;
 }
 
@@ -195,7 +196,9 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
                 ) : (
                   <b className="type-num text-num-row leading-none text-muted-foreground">–</b>
                 )}
-                <span className={`truncate text-detail leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</span>
+                <span className={`min-w-0 leading-tight ${yours ? "font-semibold" : "text-muted-foreground"}`}>
+                  <FitLine sizes={[13, 12, 11, 10]}>{paid ? (p.seat === me ? "You" : seats.get(p.seat ?? "")?.name ?? "") : nobody ? "Nobody's" : plural(p.points, "point")}</FitLine>
+                </span>
               </li>
             );
           })}

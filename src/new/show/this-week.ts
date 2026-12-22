@@ -59,6 +59,9 @@ export interface WeekCard {
   /** Round e3n: the hero's display line in place of "You" (a sport's seat out of the championship, or its season over and not won:
    *  "3rd · 5–11"). */
   big?: string | null;
+  /** Lane 6 part 65: a sport's game that's over leads with who won it, large, and you beside it (it was a large "You" over "Bo won · you 3rd
+   *  of 3"); `you` null where you're among them. */
+  ended?: { winners: { playerId: string; userId: string | null; name: string }[]; title: boolean; value: string | null; you: { userId: string | null; playerId: string; place: string; value: string | null } | null } | null;
   /** The week the card's matchup sheet opens on. */
   episode: number | null;
 }
@@ -181,6 +184,31 @@ export function weekShowOf(tone: WeekTone | null | undefined, o: { revealEp: num
 }
 
 export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
+  const w = cardOf(g, c);
+  const ended = w && c.sport ? endedOf(g, c, w) : null;
+  // The hero says who won and where you came: no second line saying it again.
+  return w && ended ? { ...w, ended, state: "", big: null } : w;
+}
+
+/** Who won a game that's over, and you beside them; null where there's no winner to lead with: still on, called off, nobody scored, everyone
+ *  level, a couch's own game, you alone, or one matchup whose score is the card. */
+function endedOf(g: GameView, c: WeekContext, w: WeekCard): WeekCard["ended"] {
+  const me = g.you;
+  if (!me || w.tone !== "over" || g.coop || g.table.length < 2 || (w.kind !== "standing" && !w.champion) || w.label === "The draft" || g.through < (g.from ?? 1)) return null;
+  const champ = g.table.find((r) => r.record?.champion) ?? null;
+  const won = champ ? [champ] : g.table.filter((r) => r.place === 1);
+  if (!won.length || won.length === g.table.length) return null;
+  const value = (r: TableRow) => (g.matchups && r.record ? recordWords(r.record, g.categories?.by === "categories") : c.total ? c.total(r) : null);
+  const sorted = [...won].sort((a, b) => Number(b.you) - Number(a.you));
+  return {
+    winners: sorted.map((r) => ({ playerId: r.playerId, userId: r.userId ?? null, name: r.you ? "You" : first(r.name) })),
+    title: !!champ && !!g.matchups?.playoffs,
+    value: value(won[0]),
+    you: won.some((r) => r.you) ? null : { userId: me.userId ?? null, playerId: me.playerId, place: me.rank.startsWith("T") ? `Tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place), value: value(me) },
+  };
+}
+
+function cardOf(g: GameView, c: WeekContext): WeekCard | null {
   const me = g.you;
   if (!me) return null;
   const single = oneGame(g);

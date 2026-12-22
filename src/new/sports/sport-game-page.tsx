@@ -1,5 +1,6 @@
 "use client";
 
+import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, CheckSquare, ChevronRight, Eye, EyeOff, Lock, Play, Star, X } from "lucide-react";
 import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
@@ -76,6 +77,9 @@ export function useBehindIn(seasonId: string | null, episode: number | null, lea
   });
   return behindSaid(held.sort((a, b) => (a.moment ?? 0) - (b.moment ?? 0))[0] ?? null);
 }
+
+/** Who's on one side of a result, you first ("You, Sam and 4 more": people-named.ts). */
+const whoSaid = (ps: { you?: boolean; name: string }[]) => someNamed([...ps].sort((a, b) => Number(!!b.you) - Number(!!a.you)).map((p) => (p.you ? "You" : p.name)));
 
 export type PickStats = Record<string, { line: string; lead: boolean }>;
 
@@ -269,7 +273,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
               {!right.length ? ": it doesn't count" : mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
             <small className="mt-0.5 block text-detail text-muted-foreground">
-              {[gained.length ? `${gained.map((p) => (p.you ? "You" : p.name)).join(", ")} +${q.points}` : null, others.length ? `${others.map((p) => (p.you ? "You" : p.name)).join(", ")} 0` : null].filter(Boolean).join(" · ")}
+              {[gained.length ? `${whoSaid(gained)} +${q.points}` : null, others.length ? `${whoSaid(others)} 0` : null].filter(Boolean).join(" · ")}
             </small>
           </span>
         </section>

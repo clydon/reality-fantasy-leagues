@@ -13,6 +13,7 @@
 // recording): said once on its matchup with its Show, its rows keeping only what you picked, and the record leaves it out. One way of
 // writing a record everywhere ("7 of 10 right"); a rate only over three picks or more.
 
+import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
@@ -311,8 +312,8 @@ export function placeWords(r: SportResult): string | null {
   if (r.players < 2 || !r.winners.length) return null;
   if (r.level) return r.players === 2 ? `Tied with ${first(r.winners.find((w) => !w.you)?.name ?? "them")}` : `All ${r.players} tied`;
   const others = r.winners.filter((w) => !w.you);
-  if (r.winners.some((w) => w.you)) return others.length ? `Tied first with ${others.map((w) => first(w.name)).join(", ")}` : "You won";
-  return `${others.map((w) => first(w.name)).join(" and ")} won${r.players > 2 && r.you.place ? ` · you ${ordinal(r.you.place)}` : ""}`;
+  if (r.winners.some((w) => w.you)) return others.length ? `Tied first with ${someNamed(others.map((w) => first(w.name)))}` : "You won";
+  return `${someNamed(others.map((w) => first(w.name)))} won${r.players > 2 && r.you.place ? ` · you ${ordinal(r.you.place)}` : ""}`;
 }
 
 /** A finished game's outcome: its line (your answer first), its mark, and its words for a screen reader. */

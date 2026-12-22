@@ -643,7 +643,7 @@ function Beats({
           <p className="text-sm text-muted-foreground">{error}</p>
         ) : !r ? (
           <span aria-busy className="type-caption animate-pulse text-[22px] text-muted-foreground">
-            Episode {n}
+            {episodeName ?? `Episode ${n}`}
           </span>
         ) : (
           <div key={beats[at].key} data-beat={beats[at].key} className="nd-beat w-full">

@@ -10,7 +10,7 @@
 //   whole  a team of three drafted for the season, every one scores, four games a week (lane 6 part 62)
 //   weeks  the gallery's Weekly high score (sp-weeks): the same league ranked by weeks won, four games a week
 //
-//   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--out=<world.json>]
+//   node scripts/dev-test/sports-cats-world.js up [--games=h2h,roto] [--completed=4] [--events=6] [--ann=3] [--shown=bo] [--recent=2] [--people=12] [--out=<world.json>]
 //   node scripts/dev-test/sports-cats-world.js down [--out=<world.json>]
 // Its states: mid-season (the default: 4 of 6 games played); over (--completed=6 --events=6); before anything's played (--completed=0);
 // several worlds at once each with their own --out and, for the same game, its own --link (a league holds one show).
@@ -62,7 +62,7 @@ async function up() {
     if (!g) throw new Error(`No game ${id}: ${Object.keys(GAMES).join(", ")}`);
     const events = arg("events", "") ? Number(arg("events")) : g.events;
     const done = Math.min(completed, events ?? completed);
-    const s = R.open(proof({ ...g, timing: "live-only", completed: done, ...(events ? { events } : {}), ann: Number(arg("ann", Math.max(0, done - 1))), seed: 12 }));
+    const s = R.open(proof({ ...g, timing: "live-only", completed: done, ...(events ? { events } : {}), ann: Number(arg("ann", Math.max(0, done - 1))), seed: 12, people: Number(arg("people", 3)) }));
     const doc = s.export().input;
     const snap = s.snapshot();
     const ids = await L.up(snap, doc);

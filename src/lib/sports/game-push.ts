@@ -303,7 +303,7 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
   const top = x.points?.top;
   if (top && (top.you || top.names.length)) {
     const them = top.names.map((n) => n.split(" ")[0]);
-    const who = top.you ? (them.length ? `You and ${them.length > 1 ? `${them.length} others` : them[0]} tied for the week` : "You won the week") : them.length > 1 ? `${them.slice(0, -1).join(", ")} and ${them.at(-1)} tied for the week` : `${them[0]} won the week`;
+    const who = top.you ? (them.length ? `You and ${them.length > 1 ? `${them.length} others` : them[0]} tied for the week` : "You won the week") : them.length > 1 ? `${names(them)} tied for the week` : `${them[0]} won the week`;
     const score = top.you ? (them.length ? `${pts(x.points!.points)} each` : `${pts(x.points!.points)}, the top score`) : top.points != null ? `you scored ${pts(x.points!.points)} to ${them.length > 1 ? "their" : `${them[0]}'s`} ${pts(top.points)}` : `you scored ${pts(x.points!.points)}`;
     // The standing less its place (the place is the season's, said by the weeks: "1 week won · Ann has 3").
     const rest = x.standing ? x.standing.split(" · ").filter((s) => !/^(Tied )?\d+(st|nd|rd|th)$/.test(s)) : [];

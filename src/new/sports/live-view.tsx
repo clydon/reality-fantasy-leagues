@@ -39,6 +39,7 @@ import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { countOf } from "@/lib/sports/call-view";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
+import { rowsShown } from "@/lib/game/people-named";
 import { midAnswers, nightOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { WeekHere } from "./week-here";
 import { slateQuestion } from "./slate";
@@ -890,7 +891,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       </header>
 
       {/* The bar row: the game so far on your clock, each score a pin in the colour of the side that scored; while you watch, its doors
-          at the end, Plays and Stats, each opening the top for one look. */}
+          at the end, Plays and Stats, each opening the top for one look. Over, the recap is the one way in, both its tabs (lane 6 part 65: they
+          were offered twice). */}
       <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
         <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-sport-bar>
           <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
@@ -909,7 +911,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           ))}
           {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}
         </div>
-        {overviewOn && (
+        {overviewOn && !(atEnd && sides.length === 2) && (
           <>
             <BarDoor id="plays" label="Plays" count={playsCount} open={deep?.part === "plays" && sp.looking} onOpen={() => lookInto("plays")} />
             <BarDoor id="stats" label="Stats" count={0} open={deep?.part === "stats" && sp.looking} onOpen={() => lookInto("stats")} />
@@ -1667,7 +1669,9 @@ function YourGames({ onIt, calls: yourCalls, night, focus, league, event, sides,
     const season = race ? weeksSeason(g) : null;
     const table = race ?? ((held && !teamGame) || share ? tableAtMoment(g.table, it?.counted ?? null, atMoment.over, share) : g.table);
     const you = table.find((r) => r.you) ?? null;
-    const near = you ? table.filter((r) => Math.abs(r.place - you.place) <= 1 || r.place === 1).slice(0, 4) : table.slice(0, 4);
+    // Four, or six of more: who leads and whoever is either side of you (people-named.ts; twelve level at the top left you out of the first
+    // four: lane 6 part 65).
+    const near = rowsShown(table, (r) => r.you);
     const { letters, color } = gameMark(g.leagueId, g.name);
     // A team game's people on this game, in its fold line ("3 of yours on it · 4 points"), never "3 playing" (the plan's batch 7).
     const ep = episodeOf(g.leagueId);
@@ -1769,8 +1773,8 @@ function YourGames({ onIt, calls: yourCalls, night, focus, league, event, sides,
               )
             )}
             <ol className={`mt-2.5 ${hold ? "hidden" : ""}`}>
-              {near.map((r) => (
-                <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
+              {near.map((r, i) => (
+                <li key={r.playerId} data-after-skip={(i > 0 && table[table.indexOf(r) - 1] !== near[i - 1]) || undefined} className={`flex items-center data-[after-skip]:mt-1.5 data-[after-skip]:border-t data-[after-skip]:border-border data-[after-skip]:pt-2 gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
                   <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
                   <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                   <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>

@@ -375,9 +375,12 @@ export function CallFace(p: {
 /** The night's calls on this game, added up (step 5: "Calls tonight: Andrew 4, You 3"): each person's points across the calls. */
 export function CallTally({ rows }: { rows: { name: string; you: boolean; points: number }[] }) {
   if (!rows.length) return null;
+  // One line: past four, you, then whoever has the most, then how many more (lane 6 part 65: twelve ran off it without you).
+  const shown = rows.length > 4 ? [...rows.filter((r) => r.you), ...rows.filter((r) => !r.you)].slice(0, 3) : rows;
   return (
     <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
-      <b className="font-bold text-foreground">Calls tonight:</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      <b className="font-bold text-foreground">Calls tonight:</b> {shown.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      {rows.length > shown.length ? ` · ${rows.length - shown.length} more` : ""}
     </p>
   );
 }

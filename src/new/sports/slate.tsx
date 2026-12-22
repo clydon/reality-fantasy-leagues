@@ -11,10 +11,11 @@
 // opens it. Lit means yours (the field with the white rule, green once it came true); a final's loser fades; a final you haven't seen
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
+import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, TrendingUp } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
 import { Btn } from "../ui/parts";
 import { chanceFromLine, outlook, tally, type Outlook, type SlateGame, type SlatePerson } from "@/lib/sports/slate-standings";
@@ -448,7 +449,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
  *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
 function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: "clock" | "shield" | null; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
-  const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
+  // Past eight, the six a glance shows (people-named.ts): who leads, and you with whoever is either side of you; everyone, a tap.
+  const [all, setAll] = useState(false);
+  const shown = table.length > 8 && !all ? rowsShown(table, (r) => r.you) : table;
+  const skips = new Set(shown.flatMap((r, i) => (i > 0 && table[table.indexOf(r) - 1] !== shown[i - 1] ? [r.id] : [])));
   const [lit, setLit] = useState<string | null>(null);
   const lookOf = useLookOrNull();
   if (held) {
@@ -484,7 +488,14 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       {graph && <RaceChart race={graph.race} caption="Right picks, game by game" unit="Right picks" top={graph.top} xLabels={graph.labels} lit={lit} onLit={setLit} />}
       <ol className="mt-3 flex flex-col gap-2">
         {shown.map((r) => (
-          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${r.you ? "chosen" : ""}`}>
+          <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className={`relative rounded-[3px] ${skips.has(r.id) ? "mt-3" : ""} ${r.you ? "chosen" : ""}`}>
+            {skips.has(r.id) && (
+              <span aria-hidden data-slate-skip className="absolute -top-[17px] left-[53px] flex flex-col gap-[3px]">
+                {[0, 1, 2].map((k) => (
+                  <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />
+                ))}
+              </span>
+            )}
             {lit === r.id && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] rounded-l-[3px]" style={{ background: lookOf?.colour(r.id) }} />}
             <button
               type="button"
@@ -492,7 +503,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
               aria-pressed={graph && !r.you ? lit === r.id : undefined}
               aria-label={graph && !r.you ? `Show ${r.name}'s line` : undefined}
               onClick={() => setLit((x) => (r.you || x === r.id ? null : r.id))}
-              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,72px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
+              className="nd-press grid min-h-11 w-full grid-cols-[34px_24px_minmax(0,96px)_1fr_auto] items-center gap-2 rounded-[3px] py-1 pr-2 text-left disabled:cursor-default"
             >
             <span className="type-num text-right text-num-row text-muted-foreground">{ordinalPlace(r.place)}</span>
             {/* The face carries the row's link to its line, as each line ends in its face (lane 6 part 10, both lanes: a swatch beside a
@@ -510,6 +521,12 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
           </li>
         ))}
       </ol>
+      {table.length > 8 && (
+        <button type="button" data-slate-all aria-expanded={all} onClick={() => setAll((x) => !x)} className="mt-1 inline-flex min-h-11 items-center gap-0.5 text-body-small font-semibold">
+          {all ? "Show fewer" : `All ${table.length}`}
+          <ChevronDown className={`size-4 ${all ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+      )}
       {!finals && <p className="mt-1.5 text-detail text-muted-foreground">A point for each right pick, as the games finish</p>}
     </section>
   );
@@ -527,7 +544,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
   let line: React.ReactNode;
   switch (look.kind) {
     case "over":
-      line = look.place === 1 ? (look.tiedWith.length ? `It's over: you tied ${look.tiedWith.join(" and ")} for 1st.` : "It's over: you won the week.") : `It's over: you finished ${place(look.place)}.`;
+      line = look.place === 1 ? (look.tiedWith.length ? `It's over: you tied ${someNamed(look.tiedWith)} for 1st.` : "It's over: you won the week.") : `It's over: you finished ${place(look.place)}.`;
       break;
     case "clinched":
       line = "Whatever happens, 1st is yours.";
@@ -668,7 +685,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   const face = (list: Picker[], side: "away" | "home") => (
     <span className={`flex min-w-0 items-center gap-1.5 ${side === "home" ? "justify-end" : ""}`}>
       <span className="flex flex-none gap-0.5">
-        {list.slice(0, 3).map((p) => (
+        {list.slice(0, 2).map((p) => (
           <span key={p.id} className={`rounded-[3px] ${p.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>
             <Avatar id={p.id} name={p.name} size={18} />
           </span>
@@ -734,6 +751,6 @@ const andWords = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${
 /** Who's playing, said short: "Riley and Sam are playing", "Riley, Sam and 3 more are playing", "Nobody's playing yet". */
 function playingWords(names: string[], done = false): string {
   if (!names.length) return done ? "Nobody played" : "Nobody's playing yet";
-  const said = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const said = someNamed(names);
   return done ? `${said} played` : `${said} ${names.length === 1 ? "is" : "are"} playing`;
 }

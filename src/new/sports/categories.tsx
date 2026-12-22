@@ -7,6 +7,7 @@
 //   Roto: "2nd · 21 roto points · 1 behind Ann" over the strip with your roto points in each category (white where you're first),
 //   then Every category: a table, a category a row, everyone's value in it and the points it earned, the totals last.
 // The values are the engine's (lib/sports/categories-view.ts), off the viewer's copy: nothing past their mark.
+import { someNamed } from "@/lib/game/people-named";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { sportOf } from "@/lib/sports";
@@ -228,7 +229,7 @@ function Roto({ g, v, league }: { g: GameView; v: CategoriesView; league: string
   // cell's roto points, "1", read as 1st when it meant last), the leader named.
   const top = Math.max(...rows.map((r) => r.total));
   const leaders = rows.filter((r) => r.total === top);
-  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${leaders.map((r) => nameOf(r.playerId)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
+  const lead = leaders.some((r) => r.playerId === me) ? (leaders.length > 1 ? `You share the lead with ${pts(top)} roto points` : `You lead with ${pts(top)} roto points`) : `${someNamed(leaders.map((r) => nameOf(r.playerId)))} ${leaders.length > 1 ? "lead" : "leads"} with ${pts(top)} roto points`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   // You first, then everyone by their total.
   const order = [mine, ...rows.filter((r) => r.playerId !== me)];

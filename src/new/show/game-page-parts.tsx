@@ -3,6 +3,7 @@
 import { weekFor } from "@/lib/sports/categories-view";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
+import { rowsShown } from "@/lib/game/people-named";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
@@ -570,12 +571,18 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "Top that episode": the episode's top is its square's figure in full ink, the rest muted.
   const said = g.page.get === "none" && p0.kind !== "pick" && p0.kind !== "result";
   const p = every || said ? { ...p0, next: null } : p0;
-  const placed = [...m.couch.podium, ...m.couch.rows];
+  // In the table's order: the podium holds you beside its three, so seventh of twelve stood fourth here (lane 6 part 65).
+  const at = new Map(g.table.map((x, i) => [x.playerId, i]));
+  const both = [...m.couch.podium, ...m.couch.rows];
+  const placed = tiles ? both : [...both].sort((a, b) => (at.get(a.playerId) ?? 0) - (at.get(b.playerId) ?? 0));
   // Held, the rows say no order either (lane 6 part 64: "–" beside each name, the names as they finished): you, then by name.
   const all = held ? [...placed].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name)) : placed;
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
-  const rows = !big || open ? all : all.filter((s, i) => i < BIG - 2 || s.you);
+  // Folded, the six a glance shows (people-named.ts): who leads, and you with whoever is either side of you; a break where some are left out.
+  const rows = !big || open ? all : tiles ? all.filter((s, i) => i < BIG - 2 || s.you) : rowsShown(all, (s) => s.you, BIG - 2);
+  const place = rows.map((s) => all.indexOf(s));
+  const skipAt = (i: number) => !tiles && i > 0 && place[i] !== place[i - 1] + 1;
   const latest = p.episodes.at(-1) ?? null;
   // A sport's one game has one column, its points the total beside it, headed with a team ("BUF 24.8" over a team of three Chiefs: lane 6
   // part 59's critique): the total alone.
@@ -626,7 +633,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const cut = m.couch.cutAfter ?? (po && all.length > po.teams ? po.teams : null);
   // A sport's playoff cut, as its spec has it (round e3n): the line, not a heading over the seats under it.
   const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : po.seeds?.length ? "Missed" : "Playoffs") : null);
-  const cutAt = (i: number) => cut !== null && cut === i && i > 0;
+  const cutAt = (i: number) => cut !== null && i > 0 && (tiles ? cut === i : place[i - 1] < cut && cut <= place[i]);
   // BACKLOG 471 (the user, 2026-12-13: projections "before a game starts, even during"): before it, the column is each seat's projected
   // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.
   const projected = !held && g.table.some((r) => r.projected != null);
@@ -662,6 +669,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div className={HH} />
           {rows.map((s, i) => (
             <div key={s.playerId}>
+              {skipAt(i) && <SkipRow dots />}
               {cutAt(i) && <CutRow label={cutLabel ?? "The cut"} />}
               <button
                 type="button"
@@ -697,6 +705,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
               const sq = (eps.length ? (p.rows[s.playerId] ?? []) : []).map((x) => (cut != null && x.episode > cut ? { ...x, points: null, total: null, best: false } : x));
               return (
                 <div key={s.playerId}>
+                  {skipAt(i) && <SkipRow />}
                   {cutAt(i) && <CutRow />}
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
@@ -726,6 +735,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div aria-label={unit === "Cats" ? "Categories won, lost and tied" : undefined} className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
+              {skipAt(i) && <SkipRow />}
               {cutAt(i) && <CutRow />}
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
                 {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
@@ -841,6 +851,15 @@ export function CutRow({ label }: { label?: string }) {
     <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
       {/* (The label runs past the names into the squares' column: its backing stops that column's dashes at it.) */}
       {label ? <span className="relative z-[1] bg-card pr-1.5">{label}</span> : null}
+    </div>
+  );
+}
+
+/** Where a folded table leaves people out: three dots under the faces, a gap in the other columns. */
+function SkipRow({ dots = false }: { dots?: boolean }) {
+  return (
+    <div aria-hidden data-game-skip={dots || undefined} className="flex h-[18px] flex-col justify-center gap-[3px] pl-[9px]">
+      {dots && [0, 1, 2].map((k) => <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />)}
     </div>
   );
 }

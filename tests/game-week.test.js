@@ -87,6 +87,25 @@ test("the season over without a champion: your place, never a match against a by
   assert.match(w.state, /^You finished/);
 });
 
+test("a sport's season over leads with who won it, and you beside them (lane 6 part 65)", () => {
+  const { g } = card("show-champion");
+  const at = (g) => thisWeek(g, { words: WORDS, sport: true, next: null, move: null, seen: g.through, locked: null, reveal: null, aired: g.through });
+  const champ = g.table.find((r) => r.record?.champion);
+  const mine = { ...g, table: g.table.map((r) => ({ ...r, record: { ...r.record, champion: r.playerId === (g.table.find((x) => !x.you)).playerId } })) };
+  const them = at(mine);
+  assert.deepEqual([them.ended.winners.length, them.ended.title, them.state], [1, true, ""]);
+  assert.notEqual(them.ended.winners[0].name, "You");
+  assert.match(them.ended.you.place, /^(Tied )?\d+(st|nd|rd|th)$/);
+  // Won: you alone, large, nobody beside.
+  const won = at({ ...g, you: g.you, table: g.table.map((r) => ({ ...r, record: { ...r.record, champion: !!r.you } })) });
+  assert.deepEqual([won.ended.winners.map((x) => x.name), won.ended.you], [["You"], null]);
+  // Everyone level, or a show's: the card as it was.
+  const level = at({ ...g, matchups: null, table: g.table.map((r) => ({ ...r, place: 1, record: null })) });
+  assert.equal(level.ended ?? null, null);
+  assert.equal(card("show-champion").w.ended, undefined);
+  assert.ok(champ);
+});
+
 test("a one-game game: the result leads, never a season's words (real people showed it, Designs needed 42)", () => {
   const { w } = card("show-results", {
     edit: (g) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { countOf, resultOf } from "@/lib/sports/call-view";
@@ -200,7 +201,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
             ))}
           </span>
           <small className="type-small truncate text-muted-foreground">
-            {had.map((x) => x.name).join(" and ")} called it{r.right ? " too" : ""}
+            {someNamed(had.map((x) => x.name))} called it{r.right ? " too" : ""}
           </small>
         </span>
       )}

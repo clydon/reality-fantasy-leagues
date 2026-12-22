@@ -10,6 +10,7 @@ import { useWeekShow } from "../sports/week-show";
 import { ShowButton } from "../sports/scores";
 import { airTime, dayOf, timeOf } from "../clock";
 import { epName } from "@/lib/game/show-words";
+import { someNamed } from "@/lib/game/people-named";
 import { playoffRun } from "@/lib/game/playoff-runs";
 import { raceStep } from "@/lib/sports/race";
 import { matchSlots } from "@/lib/lineup-slots";
@@ -336,7 +337,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           {rest.join(" · ")}
         </span>
       </p>
-      {champion ? (
+      {w.ended ? (
+        <EndLead e={w.ended} label={label} onOpen={() => onMatchup(w.episode)} />
+      ) : champion ? (
         <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} className="nd-press mt-3 flex w-full items-center gap-3 text-left">
           <Avatar id={champion.userId ?? champion.playerId} name={champion.name} size={56} />
           <span className="min-w-0">
@@ -502,6 +505,38 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           </button>
         ))}
     </section>
+  );
+}
+
+/** A sport's game over (lane 6 part 65): who won it, large, and you beside them with where you came. Winners' faces overlap, up to three. */
+function EndLead({ e, label, onOpen }: { e: NonNullable<WeekCard["ended"]>; label: string; onOpen: () => void }) {
+  const faces = e.winners.slice(0, 3);
+  const size = faces.length > 1 ? 40 : 56;
+  const names = someNamed(e.winners.map((x) => x.name));
+  return (
+    <button type="button" data-open-matchup data-week-ended={e.winners.map((x) => x.name).join(",")} onClick={onOpen} aria-label={`${names} won${e.you ? `, you came ${e.you.place}` : ""}. ${label}`} className="nd-press mt-3 flex w-full items-center gap-3 text-left">
+      <span className="flex flex-none -space-x-3">
+        {faces.map((x) => (
+          <span key={x.playerId} className={faces.length > 1 ? "rounded-[4px] ring-2 ring-background" : ""}>
+            <Avatar id={x.userId ?? x.playerId} name={x.name} size={size} />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="type-caption block text-balance text-headline-card italic leading-[.95] [overflow-wrap:anywhere]">{`${names} won${e.title ? " the title" : ""}`}</b>
+        {e.value && <span className="type-num mt-1.5 block text-num-row text-muted-foreground">{e.value}</span>}
+      </span>
+      {e.you && (
+        <span data-week-ended-you className="flex flex-none items-center gap-2 border-l border-border pl-3">
+          <Avatar id={e.you.userId ?? e.you.playerId} name="You" size={36} />
+          <span className="max-w-20">
+            <b className="block text-row font-semibold leading-tight">You</b>
+            <span className="block text-detail leading-tight text-muted-foreground">{e.you.place}</span>
+            {e.you.value && <span className="block text-detail tabular-nums leading-tight text-muted-foreground">{e.you.value}</span>}
+          </span>
+        </span>
+      )}
+    </button>
   );
 }
 

@@ -1,3 +1,4 @@
+import { someNamed } from "../game/people-named";
 import { num } from "../game/glance";
 import { amountOf, leadOf, leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
 import { matchOf, sportMatch, type MatchIn } from "../game/match-words";
@@ -63,14 +64,14 @@ export function stakeWords(stake: { need: number | null; slip: string[] }, n: nu
   if (!stake.slip.length) return "1st is out of reach";
   const who = stake.slip.map(first);
   // "It" read as this week (lane 6 part 64's critique): the season, by name.
-  return `You win the season only if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
+  return `You win the season only if ${someNamed(who)} ${who.length > 1 ? "slip" : "slips"}`;
 }
 
 /** The same for a row, before the week begins (part 63): "final week: take 8 of 9 to win". */
 export function stakeShort(stake: { need: number | null; slip: string[] }, n: number): string {
   if (stake.need === 0) return "you've won the season";
   if (stake.need !== null) return `final week: take ${stake.need === n ? `all ${n}` : `${stake.need} of ${n}`} to win`;
-  return stake.slip.length ? `final week: you need ${stake.slip.map(first).join(" and ")} to slip too` : "1st is out of reach";
+  return stake.slip.length ? `final week: you need ${someNamed(stake.slip.map(first))} to slip too` : "1st is out of reach";
 }
 
 /** Head to head by points as your seat stands (lane 6 part 47; results.ts, watch-yours.tsx): whom you play next and in which round, out
@@ -543,8 +544,7 @@ function placeLead(x: SportGlanceIn, shape: GlanceShape, fact0: string | null, u
     const won = x.winners.some((w) => w.you);
     // "You won" / "You and Riley tied for 1st" / "Jordan won · you were 2nd" (the end grammar, the game's name left to the view).
     const others = x.winners.filter((w) => !w.you).map((w) => w.name.split(" ")[0]);
-    const names = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs[0]} and ${xs.length - 1} more`);
-    const head = won ? (others.length ? `You and ${names(others)} tied for 1st` : "You won") : others.length > 1 ? `${names(others)} tied for 1st` : `${others[0]} won`;
+    const head = won ? (others.length ? `${someNamed(["You", ...others])} tied for 1st` : "You won") : others.length > 1 ? `${someNamed(others)} tied for 1st` : `${others[0]} won`;
     const line = !won && you ? `${head} · you were ${placeWords(you.place, tied).toLowerCase()}` : head;
     const chip = won ? (x.winners.length > 1 ? "Tied 1st" : "Won") : you ? ordinal(you.place) : "Over";
     // The tally only beside an outright win (the spec's table: a tie and a loss say who, and your place).
@@ -588,7 +588,7 @@ export function catsTally(c: GlanceCats | undefined, r: { total: number; record?
 function catsWords(x: SportGlanceIn, c: GlanceCats): SportGlance | null {
   const records = c.records ?? [];
   const leaders = records.filter((r) => r.place === 1);
-  const watcher = leaders.length ? `${leaders.map((r) => first(r.name)).join(" and ")} ${leaders.length > 1 ? "lead" : "leads"} · ${recordWords(c, leaders[0])}` : "";
+  const watcher = leaders.length ? `${someNamed(leaders.map((r) => first(r.name)))} ${leaders.length > 1 ? "lead" : "leads"} · ${recordWords(c, leaders[0])}` : "";
   const you = records.find((r) => r.you);
   if (x.over && x.winners.length) {
     const end = placeLead(x, "place", you ? recordWords(c, you) : null);
@@ -641,7 +641,7 @@ export function endedLead(v: Pick<GameView, "over" | "table" | "page"> & Partial
   const tops = v.table.filter((r) => r.place === 1);
   if (!v.over || !you || v.table.length < 2 || !tops.length) return null;
   const others = tops.filter((r) => !r.you).map((r) => first(r.name));
-  const names = others.length <= 2 ? others.join(" and ") : `${others[0]} and ${others.length - 1} more`;
+  const names = someNamed(others);
   const tied = v.table.filter((r) => r.place === you.place).length > 1;
   const byPoints = leadOf(v.page) === "points-race" || v.page.rank === "roto";
   const gap = (a: number, b: number) => Math.round((a - b) * 10) / 10;
@@ -782,7 +782,7 @@ export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: Re
   const top = Math.max(0, ...by.values());
   if (!top) return null;
   const lead = [...by].filter(([, n]) => n === top).map(([who]) => who);
-  const who = lead.length > 2 ? `${lead.slice(0, -1).join(", ")} and ${lead.at(-1)}` : lead.join(" and ");
+  const who = someNamed(lead);
   return `${who} won ${pts(top)}${lead.length > 1 ? " each" : ""} · none for you`;
 }
 
@@ -798,7 +798,7 @@ export function weekEndFact(table: { place: number; name: string; you?: boolean 
   const tops = table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]);
   if (me?.place === 1) return tops.length ? null : "You won the week";
   if (!tops.length) return null;
-  return tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`;
+  return tops.length === 1 ? `${tops[0]} won` : `${someNamed(tops)} tied for 1st`;
 }
 
 /** A seat in a week's race (weekRace): this week's points so far, its place among them. */
@@ -976,10 +976,7 @@ export function moveWords(text: string): string {
  */
 export function oneGameFinal(g: { table: { place: number; name: string; total: number; you?: boolean }[]; players: number }, outcome: string | null, first = false): string {
   const you = g.table.find((r) => r.you);
-  const names = (rs: { name: string }[]) => {
-    const n = rs.map((r) => r.name.split(" ")[0]);
-    return n.length > 2 ? `${n.slice(0, 2).join(", ")} and ${n.length - 2} more` : n.join(" and ");
-  };
+  const names = (rs: { name: string }[]) => someNamed(rs.map((r) => r.name.split(" ")[0]));
   const gap = (a: number, b: number) => num(Math.round((a - b) * 10) / 10);
   let lead: string | null = null;
   if (you && g.players > 1) {
@@ -1030,8 +1027,8 @@ export function recapStanding(
   // A game that's over says who won, as its page does (lane 6 part 37: the week's door at its final said "Top: Jordan" beside the
   // page's "It's over: you finished 3rd"); others level at the top, "Alex and Jordan tied for 1st".
   const tops = g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]);
-  const ended = !won && g.over && tops.length ? (tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`) : null;
-  const sub = all ? `All ${g.players} tied` : level.length ? `Top: ${level.length > 2 ? `you, ${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.length === 2 ? `you, ${level[0]} and ${level[1]}` : `you and ${level[0]}`}` : ended ? ended : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
+  const ended = !won && g.over && tops.length ? (tops.length === 1 ? `${tops[0]} won` : `${someNamed(tops)} tied for 1st`) : null;
+  const sub = all ? `All ${g.players} tied` : level.length ? `Top: ${someNamed(["you", ...level])}` : ended ? ended : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
   const badge = g.you && !all ? (won ? (level.length ? "Tied 1st" : g.over ? "Won" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`) : null;
   return { sub, badge, won };
 }

@@ -658,7 +658,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   : behindIt && week.kind === "standing"
                     ? { ...week, label: "Your clock is behind", tone: "behind", state: `${wg.players} playing · result hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
                   : wg.over && week.kind === "standing"
-                    ? { ...week, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
+                    ? week.ended && !calledOff
+                      ? { ...week, ended: picksRow?.every((p) => p.right !== null) && week.ended.you ? { ...week.ended, you: { ...week.ended.you, value: `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` } } : week.ended, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      : { ...week, ended: null, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
