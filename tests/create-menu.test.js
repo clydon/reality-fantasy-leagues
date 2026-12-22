@@ -123,7 +123,9 @@ const menuOf = (blocks, aliases = {}) => {
 const tilesOf = (o) => M.tileGroups(o).flatMap((g) => g.bases.map((b) => b.id));
 
 test("a tile that can't play here but folds an option that does shows that option in its place, and isn't one of its own ways", () => {
-  const stand = { belowDeck: ["halves", "calls", "most"], pluribus: ["calls", "most"], snl: ["majority"] };
+  // (Below Deck's Fantasy league stands for itself: the one moment only the couch can say is left out of its points, never the tile.)
+  assert.equal(menuOf(Samples.belowDeck).state("fantasy"), "plays");
+  const stand = { belowDeck: ["calls", "most"], pluribus: ["calls", "most"], snl: ["majority"] };
   for (const [show, want] of Object.entries(stand)) {
     const o = menuOf(Samples[show]);
     const tiles = tilesOf(o);

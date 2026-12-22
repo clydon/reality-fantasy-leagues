@@ -40,7 +40,7 @@ import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
 import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
-import { OwnMomentsPart, type OwnMoment } from "./own-moments";
+import { LeftOut, OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
 import { MakePlayers, MakeSetup, matchWords, type MatchGame } from "./matchup";
 import { LockRow, StatColumns, StatPoints, WeekPicks, isWeekPicks } from "./sport-parts";
@@ -1165,6 +1165,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             if (fit.fitted.length) toast(fit.fitted.map((f) => f.said).join("; "), { undo: () => setGame(game) });
           }}
         />
+        {row === "scoring" && <LeftOut moments={gm.leftOut(game.spec, pg)} own={scoredByMoments} />}
         {scoredByMoments && <OwnMomentsPart flavor={flavor} moments={game.own} alone={aloneIn(game, input)} onChange={(own) => setGame({ ...game, own })} />}
       </>
     );
@@ -1658,7 +1659,10 @@ function BaseBody(p: {
   const valueOf = (r: string) => {
     if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : shortParts[0] ?? (rowLine(r) || defaultLine(r));
-    if (r === "scoring") return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : "The show's points");
+    if (r === "scoring") {
+      const out = gm.leftOut(game.spec, pg).length;
+      return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
+    }
     // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
     const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
     if (stat) return (rowLine(r) || defaultLine(r)).replace(/^Most points\b/, stat.most.replace(/ wins$/, ""));
