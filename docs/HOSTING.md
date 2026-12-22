@@ -55,6 +55,11 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set. The warm-up knows it's
   production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
   set `CARDS_WARM=on`.
+- **Connections kept open** (`src/lib/server/pool.ts`, 2026-12-22, PLAN-speed step 1; not released yet): the server keeps an idle database
+  connection 4 minutes instead of 10 seconds (up to 10 of them), with TCP keepalive after 30 quiet seconds. Neon suspends its compute after
+  5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
+  automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
+  after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
