@@ -1248,8 +1248,9 @@ export function teamNightWords(
   const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
   const tied = t.rows.some((r) => r !== me && r.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
-  // Head to head's first game decided: nobody had a place before it (everyone 0-0), so the place alone, never "Down to 2nd" (lane 6 part 52).
-  const fresh = !!part.match && t.rows.every((r) => r.before.place === t.rows[0].before.place);
+  // A game's first results: nobody had a place before them (head to head, everyone 0-0: lane 6 part 52; points, nobody's any: BACKLOG 652),
+  // so the place alone, never "Down to 2nd".
+  const fresh = part.match ? t.rows.every((r) => r.before.place === t.rows[0].before.place) : t.rows.every((r) => r.before.total === 0);
   const change = fresh ? at : me.after.place < me.before.place ? `up to ${at}` : me.after.place > me.before.place ? `down to ${at}` : `still ${at}`;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   if (extra.cut?.you) return { head: "you were cut", body: `Lowest score in Ep ${n}` };

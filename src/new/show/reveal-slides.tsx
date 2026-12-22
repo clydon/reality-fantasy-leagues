@@ -139,7 +139,7 @@ export function GameSlide({
   const nt = s.night && !m?.cats && !(league && (end || wk || m?.season || (ends && s.seasonEnd))) ? s.night : null;
   const big = nt ? cap(say(nt.head)) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
-  const fact = nt ? say(nt.standing) : none ? "" : m ? [m.cats?.took, m.season ?? change?.words, m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : wk ? wk.fact : lw ? lw.fact : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
+  const fact = nt ? say(nt.standing) : none ? "" : m ? [m.cats?.took, m.season && league && ends ? null : (m.season ?? change?.words), m.season ? null : m.record].filter(Boolean).join(" · ") : own ? own.line : end ? [...end.slice(1), change?.fact].filter(Boolean).join(" · ") : wk ? wk.fact : lw ? lw.fact : change ? change.fact : g?.line ? g.line : l?.soFar ? "So far · full scores to come" : "";
   const red = nt ? nt.cost : lost;
   // Rows a starter while they fit beside the ladder; a lineup of six or more keeps the faces, and so does a sport's (its starters' stats
   // aren't moments: a row would have no why). An episode's goals are the rows of a game played on them (each goal, and who of yours hit

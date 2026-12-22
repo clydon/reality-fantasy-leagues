@@ -508,7 +508,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a
   // built name, "BRACKET · US OPEN", under a card titled "Bracket"), and so does a sport's reveal ask.
   const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : "";
-  const titleName = slateQ || slatePending ? (slateQ?.games?.some((x) => !x.started) ? "This week's picks" : `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2")) : sportTitle ? sportTitle.title : g.name;
+  const titleName = slateQ || slatePending ? `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2") : sportTitle ? sportTitle.title : g.name;
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
   const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;

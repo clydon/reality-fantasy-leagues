@@ -509,7 +509,6 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
             <PlayGameRow
               key={x.leagueId}
               g={x.join}
-              now={now}
               onClick={() => nav.push(paths.gamePage(x.seasonId, x.leagueId))}
               start={<ShowArt seasonId={`team-play-${x.leagueId}`} artUrl={art.get(x.seasonId) ?? null} name={x.join.on?.what ?? x.join.name} bare className="size-11 flex-none rounded-[3px]" />}
               under={

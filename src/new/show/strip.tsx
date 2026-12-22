@@ -10,7 +10,7 @@ import { draftRoomPage, draftSoonWords, draftWhen } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { openCall } from "./calls";
-import { doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
+import { castName, doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
 import { knownMark } from "../couch/where";
 import type { GameView } from "../data";
 import { Face } from "./parts";
@@ -146,7 +146,8 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const tag = epName(show.words, L.episode, "tag");
   const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
-  const names = L.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+  // An athlete by surname, a castaway by first name (BACKLOG 652: "Avery, Blake, Cameron start" on a sport's).
+  const names = L.starters.map((id) => (isSport(show) ? castName(faceIn(g, id), g) : first(faceIn(g, id)?.name ?? ""))).filter(Boolean);
   if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? (isSport(show) ? "Claim replacements in Waivers" : "Choose who comes in") : null, href: owed.length ? waivers : undefined };
   if (L.starters.length < can) {
     const empty = can - L.starters.length;

@@ -14,23 +14,13 @@ export interface Nameable {
   on: { what: string } | null;
   gameName: string;
   name: string;
-  /** Its next lock. */
-  kickoff?: string | null;
-  /** Over (as far as you've seen): a week is named by its week then, however recent its kickoff (lane 6 part 11: "This week's
-   *  picks · Jordan won" on the Games sheet beside the page's "Week 12 picks"). */
-  over?: boolean;
 }
 
-const DAY = 86_400_000;
-
-export function playName(g: Nameable, now = Date.now()): string {
+export function playName(g: Nameable): string {
   if (g.picked) return "Who wins";
   const what = g.on?.what ?? null;
-  // A week's sheet: this week's while its next lock is within the week, else its week's.
-  if (g.sport && !g.event && what && /^Week \d+$/.test(what)) {
-    const at = g.kickoff ? Date.parse(g.kickoff) : NaN;
-    return !g.over && Number.isFinite(at) && at - now < 7 * DAY && at - now > -4 * DAY ? "This week's picks" : `${what} picks`;
-  }
+  // A week's sheet by its week, before, during and after ("This week's picks" on one screen was "Week 12 picks" on the next: lane 6 part 63).
+  if (g.sport && !g.event && what && /^Week \d+$/.test(what)) return `${what} picks`;
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
@@ -42,13 +32,13 @@ export function playName(g: Nameable, now = Date.now()): string {
 }
 
 /** A sports game's name in any list from its name and what it's on (Home's rows, the league's Games tab, the results): playName's one
- *  name, so a week reads "This week's picks" (or "Week 12 picks") on every surface, never "Pick'em · Week 12" beside it (lane 6 part
- *  2; the main session's critique of part 1's frames). A one-game game keeps its matchup after the name ("Who wins · Eagles at Jets"),
- *  which the matchup groups read off. `kickoff`: its next lock, where the list knows it. */
-export function sportsGameName(g: { name: string; gameName?: string; on: { what: string } | null; kickoff?: string | null; event?: string | null }, now = Date.now()): string {
+ *  name, so a week reads "Week 12 picks" on every surface, never "Pick'em · Week 12" beside it (lane 6 part 2; the main session's
+ *  critique of part 1's frames). A one-game game keeps its matchup after the name ("Who wins · Eagles at Jets"), which the matchup
+ *  groups read off. */
+export function sportsGameName(g: { name: string; gameName?: string; on: { what: string } | null; event?: string | null }): string {
   const kind = g.name.replace(/\s*·.*$/, "");
   const what = g.on?.what ?? null;
-  const name = playName({ picked: /^call it$/i.test(kind) ? "call" : null, sport: true, event: g.event ?? null, on: g.on, gameName: g.gameName ?? kind, name: g.name, kickoff: g.kickoff ?? null }, now);
+  const name = playName({ picked: /^call it$/i.test(kind) ? "call" : null, sport: true, event: g.event ?? null, on: g.on, gameName: g.gameName ?? kind, name: g.name });
   if (!what || /^Week \d+$/.test(what) || name === what) return name;
   return `${name} · ${what}`;
 }

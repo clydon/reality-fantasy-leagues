@@ -397,7 +397,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-row font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-row font-semibold">{playName(g)}</b>
         {who(g)}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -533,13 +533,13 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A sports game's league (its season's), for its glance words (lane 6: sports/glance-words.tsx); a row of one game only.
   const leagueOf = (g: JoinGame) => homeRead?.shows.find((s) => s.games.some((x) => x.leagueId === g.leagueId))?.sportsLeague ?? null;
   const sportRows: { key: string; title: string; line: string; first: JoinGame; due: boolean; one?: boolean; all?: string[] }[] = [
-    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName({ ...g, over: !!glance.get(g.leagueId)?.ended || !!g.played }, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
     ...[...byEvent.values()]
       .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
       .map((xs) => ({
         key: xs[0].event!,
-        title: xs[0].on?.what ?? playName(xs[0], now),
-        line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0], now),
+        title: xs[0].on?.what ?? playName(xs[0]),
+        line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0]),
         first: xs[0],
         due: xs.some((g) => moves.some((m) => m.leagueId === g.leagueId)),
         one: xs.length === 1,
@@ -667,7 +667,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
               {/* Then the ones still going, a game that's over last (part 13: Race to 50, won by Alex, led the finale's list). */}
               {[...x.games].sort((a, b) => Number(moves.some((v) => v.leagueId === b.leagueId)) - Number(moves.some((v) => v.leagueId === a.leagueId)) || Number(glance.get(a.leagueId)?.life === "end") - Number(glance.get(b.leagueId)?.life === "end")).map((g) => {
                 const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
-                return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
+                return row(g.leagueId, playName(g), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
               })}
               {x.away.map((m) =>
                 row(m.leagueId, m.leagueName, moveLine(m), null, () => {
@@ -700,7 +700,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                       return (
                         <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
                           <span className="min-w-0 flex-1">
-                            <b className="line-clamp-2 text-row font-semibold text-muted-foreground">{playName(g, now)}</b>
+                            <b className="line-clamp-2 text-row font-semibold text-muted-foreground">{playName(g)}</b>
                             <span className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{fact}</span>
                           </span>
                           {h?.chip && <PlaceChip form={h.chip} tone="muted" />}

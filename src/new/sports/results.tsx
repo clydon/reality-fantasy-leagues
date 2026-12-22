@@ -99,15 +99,13 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   const { yours } = useLeagueGames(league);
   return useMemo(() => {
     const byId = new Map((q.data?.games ?? []).map((g) => [g.id, g]));
-    // Its next lock (a game of its not yet begun), for "This week's picks" against "Week 12 picks" (play-name.ts, the Games sheet's rule).
-    const nextOf = (r: SportResult) => r.events.map((e) => byId.get(e)?.at ?? null).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0] ?? null;
     const kindOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now).split(" · ")[0];
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null }).split(" · ")[0];
     };
     const nameOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now);
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null });
     };
     const heldOf = (id: string | null) => {
       if (!known) return true;

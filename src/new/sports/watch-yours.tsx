@@ -22,7 +22,7 @@ import { leaderOfAsk } from "@/lib/sports/game-asks";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { totalSaid } from "@/lib/sports/play-name";
+import { playName, totalSaid } from "@/lib/sports/play-name";
 import { catsLead, chipLines, endedLead, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 import type { NightCall } from "@/lib/sports/call-view";
@@ -97,6 +97,8 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
   const mine = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry");
   const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), poll ? 30_000 : false);
   const atViews = useGamesAt(held ? momentGames(mine, views) : [], moment.at, moment.event);
+  // A week's picks by the name every list has for them (play-name.ts), never "Pick'em · Week 12" beside "Week 12 picks".
+  const isWeek = (g: MatchupCouchGame) => !g.join.event && /^Week \d+$/.test(g.join.on?.what ?? "");
   return mine.map((g) => {
     // Behind live, a categories or a team game's view at your moment (its rows yours again: nothing in it is past where you are).
     const atV = viewAtMoment(atViews.get(g.leagueId), g.episode);
@@ -123,7 +125,7 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // Over at your moment: who won, as its page says it (game-glance.ts endedLead), never still a race.
     const end = v && !hold && !v.squares ? endedLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : end ? { module: said ? ("categories" as const) : leadId, ...end } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
-    return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
+    return { leagueId: g.leagueId, name: isWeek(g) ? playName(g.join) : (v?.name ?? g.join.name), measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
   });
 }
 

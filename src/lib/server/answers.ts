@@ -7,6 +7,7 @@ import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { moveMoment } from "./air-times";
+import { surname } from "@/lib/sports/matchup-game";
 import { satNames, satWords } from "@/lib/sports/play-name";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
 import type { BracketField, BracketStanding } from "@/lib/game/sequence/bracket";
@@ -1391,8 +1392,13 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const d = await readQuestions(r, n);
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
-  // A person by what they go by (cast-name.js), a group by its whole name.
-  const firstOf = (id: string) => calledOf(d.cast.find((c) => c.id === id)) || nameOf(id);
+  // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 652), a group by
+  // its whole name.
+  const athletes = d.cast.some((c) => c.last);
+  const firstOf = (id: string) => {
+    const c = d.cast.find((x) => x.id === id);
+    return (c && athletes ? surname(c.name, c.last) : calledOf(c)) || nameOf(id);
+  };
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
   const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
   const n0 = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString("en-US");

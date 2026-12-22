@@ -51,8 +51,8 @@ test("two calls alike on one game: the line under each, held or said, names whic
   assert.equal(a.result.title, b.result.title);
   assert.equal(a.result.body, "Over/under · Eagles at Jets, 24 to 17");
   assert.equal(b.result.body, "More than 6 goals? · Eagles at Jets, 24 to 17");
-  const half = finalPush({ ...call("nyj", "wrong"), which: "Who scores more in the 1st half?", pick: { mine: "nyj", words: "Jets", outcome: "wrong", side: false, part: true } });
-  assert.equal(half.result.body, "Who scores more in the 1st half? · Eagles at Jets", "the game's final isn't the half's");
+  const half = finalPush({ ...call("nyj", "wrong"), which: "Who wins the 1st half?", pick: { mine: "nyj", words: "Jets", outcome: "wrong", side: false, part: true } });
+  assert.equal(half.result.body, "Who wins the 1st half? · Eagles at Jets", "the game's final isn't the half's");
   assert.equal(finalPush({ ...call("under", "wrong"), which: "More than 44 points?", pick: { mine: "under", words: "44 or fewer", outcome: "wrong", side: false, total: true } }).result.body, "More than 44 points? · Eagles at Jets, 41 in all");
   assert.equal(b.held.body, "More than 6 goals? · your pick's result is hidden");
 });

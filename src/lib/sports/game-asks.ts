@@ -174,8 +174,8 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   const parts = partChoices(league, { status: "pre", period: 1, left: 1, lastPlay: null, moment: 0 }).choices;
   const partAsk = (part: (typeof parts)[number], folded: boolean): GameAsk => ({
     id: `part.${part.id.replace(/[^a-z0-9]/g, "").slice(0, 8)}`,
-    ask: `Who scores more in ${part.the}?`,
-    // "Who scores more in the 2nd half?" lost its "half" on a long matchup's lists.
+    // One question, one name (lane 6 part 63): the matchup asked "Who scores more in the 1st half?" of what every list called this.
+    ask: `Who wins ${part.the}?`,
     name: `Who wins ${part.the}?`,
     shape: "side",
     answers: teams,

@@ -363,7 +363,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               {/* The move due next first (round e3f: under the GIF tile and Share it came fourth). */}
               {dueMove && (
                 <Btn
-                  tone="ink"
+                  tone="must"
                   wide
                   data-reveal-move={dueMove.tag}
                   onClick={() => {
@@ -385,8 +385,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               {r.next && !replay ? (
                 <>
                   {/* The next one in the same place: back still closes the reveal. */}
-                  <Btn tone={dueMove ? undefined : "ink"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
-                    Reveal Episode {r.next}
+                  <Btn tone={dueMove ? undefined : "must"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
+                    Reveal {sportsLeague ? epName(show.words, r.next, "short") : `Episode ${r.next}`}
                   </Btn>
                   <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
                   <button type="button" onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
@@ -396,7 +396,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               ) : watcherNext && !replay && !games ? (
                 watcherNext.seen ? (
                   <>
-                    <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
+                    <Btn tone="must" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
                       {show.words.ep} {watcherNext.n}&rsquo;s recap
                     </Btn>
                     <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
@@ -424,7 +424,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     >
                       I&rsquo;ve seen {show.words.ep} {watcherNext.n} too
                     </Btn>
-                    <Btn tone="ink" wide onClick={backPassing}>
+                    <Btn tone="must" wide onClick={backPassing}>
                       Back to {name}
                     </Btn>
                   </>
@@ -434,7 +434,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   Back to {sportGame ? "the game" : name}
                 </button>
               ) : (
-                <Btn tone="ink" wide data-reveal-back onClick={leave}>
+                <Btn tone="must" wide data-reveal-back onClick={leave}>
                   Back to {sportGame ? "the game" : name}
                 </Btn>
               )}

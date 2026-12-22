@@ -15,7 +15,7 @@ const call = (which, pick, held = false, o = {}) => {
   return { ...(held ? said.held : said.result), link: `/game/${which}`, unread: true, on: ON, ...(held ? { held: true } : {}), ...o };
 };
 const PICKS = [
-  ["Who scores more in the 1st half?", { mine: "12", words: "Chiefs", outcome: "wrong", part: true }],
+  ["Who wins the 1st half?", { mine: "12", words: "Chiefs", outcome: "wrong", part: true }],
   ["Most passing yards?", { mine: "m", words: "Mahomes #15", outcome: "right" }],
   ["More than 44 points?", { mine: "under", words: "44 or fewer", outcome: "wrong", total: true }],
   ["Call it", { mine: "2", words: "Bills", outcome: "right", side: true }],

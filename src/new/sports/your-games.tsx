@@ -64,7 +64,7 @@ const isLive = (g: WeekGame, now: number) => begun(g, now) && g.state !== "post"
 const isOver = (g: WeekGame, now: number) => begun(g, now) && (g.state === "post" || g.final);
 const called = (g: WeekGame) => !!g.called && g.called !== "suspended";
 const matchupWords = (name: string) => (name.includes(" · ") ? name.slice(name.indexOf(" · ") + 3) : name);
-const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, kickoff: j.kickoff ?? null, event: j.event ?? null });
+const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, event: j.event ?? null });
 const matchupKind = (j: JoinGame) => joinName(j).split(" · ")[0];
 
 /** A team's game this week: on now, else its next, else its last (league-page.tsx's weekGameOf, for a matchup). */
@@ -102,7 +102,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   const rows: Row[] = yours.map(({ g, seasonId }) => {
     const m = moveOf(g.leagueId);
     const t = (mine?.times ?? []).find((x) => x.leagueId === g.leagueId);
-    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, kickoff: t?.next ?? null, event: t?.event ?? null }, now);
+    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: t?.event ?? null });
     const pick = t?.event ? ((mine?.games ?? []).find((x) => x.event === t.event && x.leagueId === g.leagueId)?.pick ?? null) : null;
     return {
       leagueId: g.leagueId,
