@@ -132,7 +132,9 @@ export function seasonRaceOf(o: {
     byWeek[people[k].id] = eps.map((ep) => {
       const sq = o.rows[r.playerId]?.find((x) => x.episode === ep);
       const cw = measure === "categories" && o.cats ? weekFor(o.cats, r.playerId, ep) : null;
-      if (measure === "categories") run += cw ? cw.won + cw.tied / 2 : 0;
+      const roto = measure === "roto" ? o.cats?.rotoBy?.find((x) => x.episode === ep)?.totals[r.playerId] : undefined;
+      if (roto !== undefined) run = roto;
+      else if (measure === "categories") run += cw ? cw.won + cw.tied / 2 : 0;
       else if (wins) run += sq?.result ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
       else if (measure === "weeks") run += sq?.won ? 1 : 0;
       else if (h2h) run += sq?.points ?? 0;

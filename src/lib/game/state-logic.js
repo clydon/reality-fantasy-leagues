@@ -1860,6 +1860,19 @@ class RotoLogic {
     const totals = StatsLogic.totals(state, StatsLogic.played(state), seats, c.categories);
     return { totals, rows: Cats.roto(totals, c.categories, state.statDefs || {}) };
   }
+  // Each seat's roto points as they stood after each episode played (lane 6 part 61: a season's graph; it drew three flat lines, each
+  // week's points being nobody's): [{ episode, totals: { [seat]: roto points } }], the last one the table's own.
+  static byEpisode(state){
+    const c = StatsLogic.categories(state);
+    const seats = (state.players || []).filter(p => !isGhost(p) && p.active !== false).map(p => p.id);
+    const defs = state.statDefs || {};
+    const sofar = new Map(seats.map(id => [id, []]));
+    return StatsLogic.played(state).map(ep => {
+      seats.forEach(id => sofar.set(id, Cats.addedLines([...sofar.get(id), ...StatsLogic.countedLines(state, ep, id)], defs)));
+      const rows = Cats.roto(new Map(seats.map(id => [id, Cats.categoryTotals(sofar.get(id), c.categories, defs)])), c.categories, defs);
+      return { episode: ep.number, totals: Object.fromEntries(rows.map(r => [r.id, r.total])) };
+    });
+  }
   // The score rows with their roto points as their total and `roto` ({ points: { [stat]: points }, totals: { [stat]: value } }),
   // ranked by them (a tie keeps the seats' order); a row that's no seat keeps its own.
   static apply(state, rows){

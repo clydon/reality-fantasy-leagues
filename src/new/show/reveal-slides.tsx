@@ -22,7 +22,7 @@ import { WORDS, wonStory, type StorySeat, type StoryWords, type WonStory } from 
 import { glanceCats } from "@/lib/sports/categories-view";
 import { catsTally } from "@/lib/sports/game-glance";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
-import { CategoryStrip } from "../sports/categories";
+import { CategoryStrip, RotoPlaces } from "../sports/categories";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -162,7 +162,7 @@ export function GameSlide({
     <div data-reveal-slide={s.leagueId}>
       <Kicker id={s.leagueId} name={name} tail={tail} />
       <Big lost={red} won={/^(You|Your team) won( the season)?$/.test(big)}>{big}</Big>
-      {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{fact}</p>}
+      {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{cap(fact)}</p>}
       {nt?.claim && <Claim c={nt.claim} />}
       {s.note && <Note>{s.note}</Note>}
       {s.stages && <StageTrack steps={s.stages} />}
@@ -173,9 +173,15 @@ export function GameSlide({
           <CategoryStrip league={league} cells={m.cats.cells} />
         </div>
       )}
+      {/* Roto: where you stand in each category, never the starters' points (each one's were "0"). */}
+      {s.roto && league && (
+        <div data-reveal-roto className="mt-4">
+          <RotoPlaces league={league} cells={s.roto} />
+        </div>
+      )}
       {rows && <Yours l={s.lineup!} passes={nt!.bench?.passes ?? null} moved={s.moved} />}
       {same && !m?.cats && <p className="type-small mt-4 text-muted-foreground">Same lineup as {same}</p>}
-      {!rows && !s.goals && !m?.cats && s.lineup && s.lineup.starters.length > 0 && (
+      {!rows && !s.goals && !m?.cats && !s.roto && s.lineup && s.lineup.starters.length > 0 && (
         <div data-reveal-yours className="mt-4 flex flex-wrap gap-x-3 gap-y-2">
           {/* An athlete by surname, never cut, his number under it (lane 6 part 55: "Devon", a first name); a castaway by first name. Someone
               who went home from your bench stands beside them, greyed: the news, or a replacement owed, is about them. */}
@@ -205,7 +211,7 @@ export function GameSlide({
               {f.slot && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
               <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>
                 {/* A finalist reached the end (lib/game/exits.ts): their place, never Out. */}
-                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : "In"}
+                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : league ? null : "In"}
               </small>
             </span>
           ))}

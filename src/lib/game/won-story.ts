@@ -323,6 +323,14 @@ export function wonStory(g: GameView, all: GameView[] = [], words: Partial<Story
     return { picture: race(won, episodes, `Categories won after each ${w.each}`, "Categories won"), turn: drawn(leadTurn(named, won, episodes, winnerIds, w)) };
   }
 
+  // Roto: everyone's points as they stood after each week (they rise and fall: a category taken is another's lost).
+  const rotoBy = g.categories?.by === "roto" ? (g.categories.rotoBy ?? []).filter((x) => episodes.includes(x.episode)) : [];
+  if (rotoBy.length >= 2) {
+    const at = rotoBy.map((x) => x.episode);
+    const stood = Object.fromEntries(rows.map((r) => [r.playerId, rotoBy.map((x) => x.totals[r.playerId] ?? 0)]));
+    return { picture: race(stood, at, `Roto points after each ${w.each}`, "Roto points"), turn: drawn(leadTurn(named, stood, at, winnerIds, w)) };
+  }
+
   const plain = (): WonStory => ({
     picture: {
       kind: "bars",

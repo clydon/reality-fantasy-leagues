@@ -705,6 +705,8 @@ declare const StateLogic: {
   RotoLogic: {
     on(state: LeagueState): boolean;
     table(state: LeagueState): { totals: Map<string, import("./sequence/categories").CategoryTotals>; rows: import("./sequence/categories").RotoRow[] };
+    /** Each seat's roto points as they stood after each episode played, in order. */
+    byEpisode(state: LeagueState): { episode: number; totals: Record<string, number> }[];
     apply<R extends { playerId: string; total: number }>(state: LeagueState, rows: R[]): R[];
   };
   ActiveRosterLogic: {

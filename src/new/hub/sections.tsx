@@ -33,6 +33,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { NoSignal } from "../show/getting-ready";
 import { gameDoor, toTheMove } from "../sports/sheets";
+import { useGlances, useResults } from "../sports/results";
 import { lineupDueLine } from "@/lib/sports/lineup-words";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
@@ -155,6 +156,18 @@ export function moveHref(m: Move, seasonId: string): string {
   return paths.show(seasonId, "tonight");
 }
 
+/** A sport's games of yours on Home's hero: each with how it stands as the league's Games tab says it (held, only what you've seen), and
+ *  whether it's over. */
+function useSportRows(show: HomeShow): SportPlateRow[] {
+  const league = show.sportsLeague ?? "";
+  const res = useResults(league, null, !!league);
+  const said = useGlances(league, res, useNow(false));
+  if (!league || !res.ready) return [];
+  return res.seen
+    .filter((x) => show.games.some((g) => g.leagueId === x.r.leagueId && !g.archived))
+    .map((x) => ({ row: { id: x.r.leagueId, name: x.kind ?? x.r.name, glance: said.get(x.r.leagueId)?.line ?? "", danger: false, to: paths.gamePage(show.seasonId, x.r.leagueId) }, over: x.r.over && !x.held }));
+}
+
 /**
  * The next thing (the design round's step 7, docs/design-round/step7-hub-spec.md): the show on next on its art, its episode and
  * when said once, and on a caption plate the one thing it needs from you, needs-you first: results to reveal, else your due move
@@ -164,7 +177,19 @@ export function moveHref(m: Move, seasonId: string): string {
  * Watch along only when there's something out to watch. The whole card opens the show (the user, 2026-10-30): the name's link
  * stretches over it, and the plate, a planned night and Watch along sit above it with their own taps.
  */
-export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow; couch: Couch | null; hub?: CouchHub }) {
+export function UpNext(p: UpNextIn) {
+  // A sport's reads are asked for a sport alone.
+  return p.show.show.kind === "sport" ? <SportUpNext {...p} /> : <UpNextOf {...p} sportRows={[]} />;
+}
+
+type UpNextIn = { home: Home; show: HomeShow; couch: Couch | null; hub?: CouchHub };
+type SportPlateRow = { row: PlateRow; over: boolean };
+
+function SportUpNext(p: UpNextIn) {
+  return <UpNextOf {...p} sportRows={useSportRows(p.show)} />;
+}
+
+function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows: SportPlateRow[] }) {
   const up = show.upNext;
   const reveal = show.results?.reveal ?? null;
   const final = !reveal ? (show.results?.final ?? null) : null;
@@ -203,10 +228,13 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
   const joinHere = !playing && couch ? (couch.games.find((g) => g.seasonId === show.seasonId && !g.archived && !g.yourRole && !g.solo) ?? null) : null;
   // Your games here, a row each in its own unit (lane 7 part 3): the ones going on, then any that ended with the last episode you watched,
   // told until the next one (part 13; it left Home the night it ended).
-  const mine = (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived);
+  // A sport's are its results read's, the league's Games tab's own words (lane 6 part 61: the hub reads a show's episodes, and said
+  // "Starts Ep 1" of a season league in its last week).
+  const sport = show.show.kind === "sport";
+  const mine = sport ? [] : (hub?.games ?? []).filter((g) => g.seasonId === show.seasonId && !g.archived);
   const going = mine.filter((g) => g.life !== "end" && g.life !== "archived" && (g.chip || g.fact || g.line));
   const ended = going.length ? mine.filter((g) => g.life === "end" && g.through === (show.seenThrough ?? show.latestAired)) : [];
-  const listed = plateRows([...going, ...ended], show.seasonId, (id) => verbOf(show.games.find((g) => g.leagueId === id)));
+  const listed = sport ? sportRows.map((x) => x.row) : plateRows([...going, ...ended], show.seasonId, (id) => verbOf(show.games.find((g) => g.leagueId === id)));
   const kind = reveal ? "reveal" : move ? "move" : final ? "final" : live ? "live" : playing && up ? "set" : "none";
   // A night the couch planned on this show (the soonest you can watch: never past your next episode) takes Watch along's place.
   const next = show.seenThrough == null ? Number.POSITIVE_INFINITY : show.seenThrough + 1;
@@ -283,13 +311,14 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     const setLine = progress ? `${progress.done} of ${progress.of} ${progress.label}` : null;
     // The finale (l1-views-shape.md §4): "All set for the finale", the game it hangs on with where you stand (the couch's hub read:
     // "Couch Cup · 2 points ahead of Jordan"; "you win if ..." waits for finale scenarios at a glance, the shape's A2).
-    const finale = !game && show.episodeCount != null && up.number === show.episodeCount;
+    // A sport's last week is a week by its name, never a finale.
+    const finale = !sport && !game && show.episodeCount != null && up.number === show.episodeCount;
     const atFinale = finale ? (hub?.games ?? []).find((g) => g.seasonId === show.seasonId && g.life === "final" && g.fact) : undefined;
     // "All set" only where a move exists and is made (the main session, 2026-12-20): a game that asks nothing this episode (best ball,
     // Outlast after its draft, Out of a hat) says where you stand instead, "2nd · 4 points behind Jordan", as its card does.
     const yours = show.games.filter((g) => !g.archived && g.yourRole);
     // A game you can't score in any more asks nothing either (lane 7 part 12).
-    const gone = new Set((hub?.games ?? []).filter((g) => g.out || g.life === "end").map((g) => g.leagueId));
+    const gone = new Set([...(sport ? [] : (hub?.games ?? [])).filter((g) => g.out || g.life === "end").map((g) => g.leagueId), ...sportRows.filter((x) => x.over).map((x) => x.row.id)]);
     const asks = yours.some((g) => !gone.has(g.leagueId) && (g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale)));
     // Every game waiting on the same first episode says it once, on the head ("3 games start Ep 6"); each row then what its game asks.
     const starts = listed.length > 1 ? [...new Set(listed.map((r) => r.starts ?? "-"))] : [];
@@ -298,7 +327,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
     plate = !asks && rows.length <= 1 && !together ? {
       tag: tagOf(up.number),
       tone: "set",
-      title: rows[0] ? rows[0].glance : `${tagOf(up.number, "short")} next`,
+      title: rows[0]?.glance ? rows[0].glance : `${tagOf(up.number, "short")} next`,
       line: rows[0] ? rows[0].name : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
       to: href,
     } : {
@@ -306,7 +335,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
       tone: "set",
       title: !asks ? `Nothing to set for ${tagOf(up.number, "short")}` : finale ? "All set for the finale" : `All set for ${tagOf(up.number, "short")}`,
       // One game says its standing on the line (the couch's count left the plate: Home's round); more say it a row each.
-      line: own ? "Change anything until you start" : together ? together : rows.length === 1 ? `${rows[0].name} · ${rows[0].glance}` : rows.length ? null : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : hub ? setLine : null, // never the couch's count while the rows are on their way
+      line: own ? "Change anything until you start" : together ? together : rows.length === 1 ? [rows[0].name, rows[0].glance].filter(Boolean).join(" · ") : rows.length ? null : atFinale ? `${atFinale.name} · ${atFinale.fact!.replace(/^Finale next(?: · )?/, "") || "finale next"}` : hub ? setLine : null, // never the couch's count while the rows are on their way
       to: href,
       rows: rows.length > 1 ? rows.slice(0, 3) : undefined,
       more: Math.max(0, rows.length - 3),

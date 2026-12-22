@@ -449,14 +449,16 @@ export async function notifyFinaleNext(userId: string, leagueId: string, seen: n
 
 /** Its row, where you stand from the standing Home reads (gameWordsAt), every kind of game's (lane 7 part 12). */
 async function finaleRow(userId: string, leagueId: string, seen: number): Promise<Row | null> {
-  const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null; episodes: number | null }>(
-    `SELECT l.state, l.name, m.player_id, ss.episode_count AS episodes
+  const { rows } = await pool.query<{ state: LeagueState; name: string; player_id: string | null; episodes: number | null; kind: string | null }>(
+    `SELECT l.state, l.name, m.player_id, ss.episode_count AS episodes, s.kind
        FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 ${LEAGUE_SEASON_JOIN}
       WHERE l.id = $1 AND l.deleted_at IS NULL`,
     [leagueId, userId]
   );
   const r = rows[0];
   if (!r?.player_id || !r.state || (r.state.settings as { archivedAt?: string; stageOf?: string } | undefined)?.archivedAt) return null;
+  // A sport has weeks, never a finale: its week's own notice says whom you play next, the championship by its name (sports/game-pushes.ts).
+  if (r.kind === "sport") return null;
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
   // A stage's last night is its game's to say.
   if ((state.settings as { stageOf?: string }).stageOf) return null;

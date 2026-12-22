@@ -10,7 +10,7 @@ import { rec, recordWords } from "./glance";
 import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWords } from "./modules";
 import { signed } from "./lineup-view";
-import { categoriesOf, weekFor } from "../sports/categories-view";
+import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
 import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
@@ -415,7 +415,7 @@ export interface RevealTable {
   /** Won by weeks won (lane 6 part 50): who won this episode (player ids; ties as the game's rule has them). */
   won?: string[];
   /** What its totals count when it isn't points (BACKLOG 613.4): bingo's lines, Weekly Calls' right calls ("3 lines ahead of Riley"). */
-  unit?: "lines" | "calls" | "worth" | "episodes" | "bank";
+  unit?: "lines" | "calls" | "worth" | "episodes" | "bank" | "roto";
   /** Lane 7 part 2, couch teams: the ladder a row a team (your place is your team's), before and after the episode. */
   teams?: { id: string; name: string; members: { id: string; name: string; you?: boolean; /** Their own night (lane 8 part 1), so a team's change adds up. */ night?: number }[]; /** Its night is its people's average, not their sum. */ mean?: boolean; you: boolean; before: { place: number; total: number }; after: { place: number; total: number } }[];
   /** Lane 7 part 2, Knockouts: the next cut, the seats below its line (the ladder draws it) and the episode it falls after. */
@@ -473,6 +473,8 @@ export interface RevealPart {
    *  seasonEndWords' ("You won the season", "Bo won the season · you finished 3rd"); null otherwise. (`ended`, below, is a game over
    *  before this episode.) */
   seasonEnd?: string | null;
+  /** Roto (lane 6 part 61): your place in each category, and the week before's. */
+  roto?: { stat: string; place: number; was: number | null; of: number }[];
   /** Lane 2 (l2-shape.md §D): head to head's game this episode in words ("You lost to Riley by 2"), its result, and your record after. */
   match?: {
     words: string;
@@ -530,7 +532,7 @@ export function categoriesMatch(
   return {
     words: result === "win" ? `You beat ${them}` : result === "loss" ? `You lost to ${them}` : `You tied ${them}`,
     result,
-    record: record ? `${record.wins} categories won, ${record.losses} lost${record.ties ? `, ${record.ties} tied` : ""}` : "",
+    record: record ? `${record.wins} ${record.wins === 1 ? "category" : "categories"} won, ${record.losses} lost${record.ties ? `, ${record.ties} tied` : ""}` : "",
     cats: { took: `Took ${w.won} of ${w.cats.length}`, cells: w.cats.map((c) => ({ stat: c.stat, won: c.won })) },
   };
 }
@@ -874,7 +876,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }),
     ...(nowView.weeksWon ? { won: now.filter((r) => nowView.plays.rows[r.playerId]?.find((x) => x.episode === n)?.won).map((r) => r.playerId) } : {}),
     // The game's own unit, as its page counts it (glance.ts: a line a point unless bingo pays more; Weekly Calls' right calls).
-    ...(nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : typeof bankStart === "number" ? { unit: "bank" as const } : {}),
+    ...(nowView.page.rank === "roto" ? { unit: "roto" as const } : nowView.linePoints === 1 ? { unit: "lines" as const } : nowView.page.get === "none" && nowView.page.questions.some((q) => q.control === "calls") ? { unit: "calls" as const } : typeof bankStart === "number" ? { unit: "bank" as const } : {}),
   };
 
   // Lane 7 part 2: who else started yours, named as the ladder names them (its colours are the people's).
@@ -919,7 +921,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
 
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
+  const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
+  return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
 }
 
 /** A person's group where the game asks one from each (get.across): the tribe they were drafted from with its colour (it's the slot they
@@ -1174,6 +1177,8 @@ export interface RevealSlide {
   table: RevealTable | null;
   match?: RevealPart["match"];
   seasonEnd?: string | null;
+  /** Roto (lane 6 part 61): your place in each category, and the week before's. */
+  roto?: { stat: string; place: number; was: number | null; of: number }[];
   night?: RevealPart["night"];
   name?: string;
   note?: string | null;
@@ -1202,6 +1207,7 @@ export function slidesOf(parts: RevealPart[]): RevealSlide[] {
       table,
       match: p.match ?? null,
       seasonEnd: p.seasonEnd ?? null,
+      ...(p.roto ? { roto: p.roto } : {}),
       night: p.night ?? null,
       name: p.name,
       ...(p.note ? { note: p.note } : {}),

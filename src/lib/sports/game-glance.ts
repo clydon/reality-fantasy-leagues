@@ -533,7 +533,7 @@ function placeLead(x: SportGlanceIn, shape: GlanceShape, fact0: string | null, u
 const first = (name: string) => name.split(" ")[0];
 /** A record in a categories game's own unit: "21 categories won, 15 lost, 1 tied"; by matchups "3 wins, 1 loss". */
 export function recordWords(c: GlanceCats, r: { wins: number; losses: number; ties: number }): string {
-  if (c.by === "categories") return `${r.wins} categories won, ${r.losses} lost${r.ties ? `, ${r.ties} tied` : ""}`;
+  if (c.by === "categories") return `${r.wins} ${r.wins === 1 ? "category" : "categories"} won, ${r.losses} lost${r.ties ? `, ${r.ties} tied` : ""}`;
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   return [n(r.wins, "win", "wins"), n(r.losses, "loss", "losses"), r.ties ? n(r.ties, "tie", "ties") : ""].filter(Boolean).join(", ");
 }

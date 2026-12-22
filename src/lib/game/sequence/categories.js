@@ -65,6 +65,19 @@ function categoryTotals(lines, cats, defs) {
   return out;
 }
 
+/** Lines added into as few as say the same (categoryTotals of these is categoryTotals of those): one a set of groups, since a rate
+ *  counts only its group's lines. What keeps a season's running totals cheap. */
+function addedLines(lines, defs) {
+  const by = new Map();
+  for (const l of lines) {
+    const key = [...groupsOf(l, defs)].sort().join('|');
+    const into = by.get(key) || {};
+    for (const [k, v] of Object.entries(l)) if (typeof v === 'number') into[k] = (into[k] || 0) + v;
+    by.set(key, into);
+  }
+  return [...by.values()];
+}
+
 /**
  * A window's lines (`byEpisode`: { [episode]: { [holding]: line } }, the server's LeagueGames.lines) for the holdings that count
  * in each of its episodes (`heldAt(episode)`: ids, a lineup's starters then, best ball's or a whole team's), from `from` to `to`.
@@ -292,4 +305,4 @@ function categoryMatchups(played, o) {
   return out;
 }
 
-module.exports = { weigh, rateOf, categoryTotals, windowLines, compareCategory, categoryMatchup, categoryWeek, categoryRecords, roto, categoryMatchups };
+module.exports = { weigh, rateOf, categoryTotals, addedLines, windowLines, compareCategory, categoryMatchup, categoryWeek, categoryRecords, roto, categoryMatchups };

@@ -33,6 +33,20 @@ export interface CategoriesView {
   lastWeek?: number;
   /** Roto: each seat's total in each category and the points it earned there, best total first. */
   roto?: { playerId: string; total: number; points: Record<string, number>; values: Record<string, number | null> }[];
+  /** Roto: each seat's points as they stood after each week played (RotoLogic.byEpisode), what its season's graph plots. */
+  rotoBy?: { episode: number; totals: Record<string, number> }[];
+}
+
+/** Roto as a seat's reveal says it (lane 6 part 61: eighteen faces, each "0"): its place in each category, and before that week. */
+export function rotoPlaces(now: CategoriesView | null, was: CategoriesView | null, playerId: string): { stat: string; place: number; was: number | null; of: number }[] {
+  const placeIn = (v: CategoriesView | null, stat: string) => {
+    const mine = v?.roto?.find((r) => r.playerId === playerId)?.points[stat];
+    return mine === undefined ? null : 1 + v!.roto!.filter((r) => r.points[stat] > mine).length;
+  };
+  return (now?.stats ?? []).flatMap((stat) => {
+    const place = placeIn(now, stat);
+    return place === null ? [] : [{ stat, place, was: placeIn(was, stat), of: now!.roto!.length }];
+  });
 }
 
 type Cats = { by: "categories" | "matchups" | "roto"; categories: string[] };
@@ -52,7 +66,7 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
   if (c.by === "roto") {
     try {
       const t = StateLogic.RotoLogic.table(view);
-      return { ...base, roto: t.rows.map((r) => ({ playerId: r.id, total: r.total, points: r.points, values: { ...(t.totals.get(r.id) ?? {}) } })) };
+      return { ...base, roto: t.rows.map((r) => ({ playerId: r.id, total: r.total, points: r.points, values: { ...(t.totals.get(r.id) ?? {}) } })), rotoBy: StateLogic.RotoLogic.byEpisode(view) };
     } catch {
       return base;
     }

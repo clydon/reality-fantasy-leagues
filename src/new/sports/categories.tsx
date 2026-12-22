@@ -63,6 +63,34 @@ export function CategoryStrip({ league, cells }: { league: string; cells: { stat
   );
 }
 
+/** Your place in each of a roto game's categories, as the reveal's slide draws them (lane 6 part 61): led in white, a place gained or
+ *  lost since the week before beside it. */
+export function RotoPlaces({ league, cells }: { league: string; cells: { stat: string; place: number; was: number | null; of: number }[] }) {
+  const sport = sportOf(league) as unknown as { stat?: (k: string) => { short?: string; label?: string } | undefined } | null;
+  return (
+    <ol className="grid grid-cols-5 gap-[3px]" data-roto-strip>
+      {cells.map((c) => {
+        const s = sport?.stat?.(c.stat);
+        const moved = c.was === null || c.was === c.place ? null : c.place < c.was ? "up" : "down";
+        return (
+          <li
+            key={c.stat}
+            data-cat={c.stat}
+            aria-label={`${s?.label ?? c.stat}: ${ordinal(c.place)} of ${c.of}${moved ? `, ${moved} from ${ordinal(c.was!)}` : ""}`}
+            className={`flex h-14 flex-col items-center justify-center rounded-[3px] border-t-[3px] bg-secondary ${c.place === 1 ? "border-foreground text-foreground" : "border-transparent text-muted-foreground"}`}
+          >
+            <b className="type-num inline-flex items-center gap-0.5 text-num-row leading-none">
+              {ordinal(c.place)}
+              {moved && <ChevronRight aria-hidden className={`size-3.5 stroke-[3] ${moved === "up" ? "-rotate-90 text-good" : "rotate-90 text-live"}`} />}
+            </b>
+            <span className="mt-1 whitespace-nowrap text-badge font-semibold leading-none">{s?.short ?? c.stat}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** The card's one tap down ("Every category"), in place. */
 function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
   return (
