@@ -99,7 +99,7 @@ export interface NightRow {
   /** Right calls, of how many settled. */
   right: number;
   of: number;
-  /** 1 for the most, the same for two who are level on both; null without points. */
+  /** 1 for the most, the same for two who are level on both; null without points, or while nobody has more than anyone. */
   place: number | null;
 }
 
@@ -118,7 +118,8 @@ export function tableOf(calls: PointCall[], others: NightCall[] = []): NightRow[
   rows.sort((a, b) => least(b) - least(a) || b.right - a.right || Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
   rows.forEach((r, i) => {
     const over = rows[i - 1];
-    r.place = r.bank == null ? null : over && over.bank === r.bank && over.right === r.right ? over.place : i + 1;
+    // No place while everyone's level: it would say someone leads.
+    r.place = r.bank == null || (rows.length > 1 && rows.every((x) => x.bank == null || x.bank === rows[0].bank)) ? null : over && over.bank === r.bank && over.right === r.right ? over.place : i + 1;
   });
   return rows;
 }

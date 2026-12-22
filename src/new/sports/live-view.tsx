@@ -762,7 +762,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     ) : lensIds.length > 0 ? (
       <YoursPanel
         rowRef={rowRef}
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} /> : null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}` : null} callsBet={rowBet} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={midRowOn(mid, false) ? "calls" : chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} /> : null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}` : null} callsBet={rowBet} />}
         row={
           sp.stop === "compact" ? null : midRowOn(mid, chosen === "calls") ? (
             <MidRow mid={mid} sides={sides} league={league} callsOn={chosen === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />

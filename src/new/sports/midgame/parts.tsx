@@ -117,7 +117,7 @@ export function Pair({ v, odds, bet = null, sides, league, mine, said, onAnswer 
     </div>
   );
 }
-/** Everyone on an answer. With points, their faces, what each put on it beside theirs; past two, those with the same on it share the
+/** Everyone on an answer. With points, their faces, what each put on it before theirs; past two, those with the same on it share the
  *  number. Never a name cut: whose they are is said aloud, and in Calls. Without points, faces and names. */
 function SaidIt({ here }: { here: Said }) {
   const face = (w: Said[number], n: number) => (
@@ -132,15 +132,14 @@ function SaidIt({ here }: { here: Said }) {
         <small className="truncate text-detail text-muted-foreground">{names(here)}</small>
       </span>
     );
-  const by = here.length < 3 ? here.map((w) => ({ bet: w.bet ?? 0, who: [w] })) : [...new Set(here.map((w) => w.bet ?? 0))].map((bet) => ({ bet, who: here.filter((w) => (w.bet ?? 0) === bet) }));
+  const by = here.length < 3 ? here.map((w) => ({ bet: w.bet ?? null, who: [w] })) : [...new Set(here.map((w) => w.bet ?? null))].map((bet) => ({ bet, who: here.filter((w) => (w.bet ?? null) === bet) }));
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" aria-label={names(here)}>
       {by.map((g, i) => (
         <span key={i} className={`flex items-center gap-0.5 ${g.who.length > 1 ? "flex-wrap" : ""}`}>
-          {/* Shared, the number leads its faces, so it never wraps away from them. */}
-          {g.bet > 0 && here.length > 2 && <b className="type-num mr-0.5 text-num-row leading-none text-foreground">{g.bet}</b>}
+          {/* The number leads its faces, so it never wraps away from them. */}
+          {g.bet != null && <b className="type-num mr-0.5 text-num-row leading-none text-foreground">{g.bet}</b>}
           {g.who.map((w, n) => face(w, i + n))}
-          {g.bet > 0 && here.length < 3 && <b className="type-num ml-0.5 text-num-row leading-none text-foreground">{g.bet}</b>}
         </span>
       ))}
     </span>
@@ -171,11 +170,11 @@ export function Sizes({ bet, left, onSize, over = false }: { bet: number; left: 
   const say = (n: number) => (n === TAP / 2 ? `Half, ${n} on it` : n === TAP * 2 ? `Double, ${n} on it` : `${n} on it`);
   return (
     <span role="group" aria-label="How much is on it" data-mid-stake={bet} className={`relative flex flex-none ${over ? "h-12 border-l border-border bg-secondary" : "h-11 items-center"}`}>
-      {over && <small aria-hidden className="pointer-events-none absolute inset-x-0 top-[7px] text-center text-[10px] font-extrabold uppercase leading-none tracking-[0.06em] text-muted-foreground">On it</small>}
+      {over && <small aria-hidden className="pointer-events-none absolute inset-x-0 top-[7px] text-center text-badge font-bold uppercase leading-none tracking-[0.03em] text-muted-foreground">On it, of {left}</small>}
       {sizes.map((n, i) => (
-        <button key={n} type="button" data-mid-size={n} aria-pressed={n === bet} aria-label={say(n)} onClick={() => onSize(n)} className={`nd-press group/size flex justify-center focus-visible:outline-none ${over ? "h-12 w-10 items-end pb-[7px]" : "h-11 w-11 items-center"}`}>
-          <span className={`flex items-center justify-center group-focus-visible/size:outline-[3px] group-focus-visible/size:-outline-offset-[3px] group-focus-visible/size:outline-foreground ${over ? `h-[23px] w-full ${n === bet ? "[box-shadow:inset_0_-2px_0_var(--foreground)]" : ""}` : `h-8 w-full border-y border-r border-edge ${i === 0 ? "rounded-l-[3px] border-l" : ""} ${i === sizes.length - 1 ? "rounded-r-[3px]" : ""} ${n === bet ? "chosen" : ""}`}`}>
-            <b className={`type-num leading-none ${over ? "text-num-row" : "text-num-row"} ${n === bet ? "" : "text-muted-foreground"}`}>{n}</b>
+        <button key={n} type="button" data-mid-size={n} aria-pressed={n === bet} aria-label={say(n)} onClick={() => onSize(n)} className={`nd-press group/size flex justify-center focus-visible:outline-none ${over ? `h-12 w-10 items-end pb-[7px] ${n === bet ? "chosen" : ""}` : "h-11 w-11 items-center"}`}>
+          <span className={`flex items-center justify-center group-focus-visible/size:outline-[3px] group-focus-visible/size:-outline-offset-[3px] group-focus-visible/size:outline-foreground ${over ? "h-[23px] w-full" : `h-8 w-full border-y border-r border-edge ${i === 0 ? "rounded-l-[3px] border-l" : ""} ${i === sizes.length - 1 ? "rounded-r-[3px]" : ""} ${n === bet ? "chosen" : ""}`}`}>
+            <b className={`type-num text-num-row leading-none ${n === bet ? "" : "text-muted-foreground"}`}>{n}</b>
           </span>
         </button>
       ))}
@@ -199,7 +198,7 @@ export function NightTable({ rows, top = null }: { rows: NightRow[]; /** Only th
             <Avatar id={r.who} name={r.name} size={26} bot={r.who.startsWith("bot:")} />
             <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
             <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
-            <b className={`type-num w-11 flex-none text-right text-num leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank ?? "–"}</b>
+            {r.bank == null ? <small className="type-small w-16 flex-none text-right text-muted-foreground">no points</small> : <b className={`type-num w-11 flex-none text-right text-num leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>}
           </li>
         ))}
       </ol>

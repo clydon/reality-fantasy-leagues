@@ -416,7 +416,8 @@ async function points() {
         await watch(sam, w);
         await there(sam.page, "[data-mid-bank], [data-mid-stake]", 30000);
         const b = await bankOn(sam.page);
-        if (b !== 200) wrong.push(`sam at the half has ${b}`);
+        // With no game of his own here there's no chip for it till he's answered.
+        if (b !== 200 && (b != null || (await sam.page.locator("[data-wa-chip]").count()))) wrong.push(`sam at the half has ${b}`);
       }
       const here = [alex, jordan, off, sam].filter(Boolean);
       const on = await Promise.all(here.map((b) => there(b.page, `${ASK}[data-mid-phase="ask"]`, 40000)));
@@ -509,8 +510,9 @@ async function points() {
       }
       await riley.page.waitForTimeout(4500);
       const [has, want] = [await bankOn(riley.page), sumOf(await betsIn(w), plan, settles, fixture.username("riley"), x.at)];
-      if (has !== want) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
-      await riley.page.locator('[data-wa-chip="calls"]').click().catch(() => {});
+      // No game of her own here: the chip comes with her first answer.
+      if (has !== want && !(has == null && want === 200)) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
+      await riley.page.locator('[data-wa-chip="calls"]').click({ timeout: 800 }).catch(() => {});
       await riley.page.waitForTimeout(300);
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}`);
       // Everyone's, at her moment: her row's line has the first three.

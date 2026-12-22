@@ -117,12 +117,14 @@ test("the table: most points, then right calls, then level; points off after the
   ];
   const rows = tableOf(calls);
   assert.deepEqual(rows.map((r) => [r.who, r.bank, r.right, r.of, r.place]), [["max", 220, 2, 2, 1], ["you", 220, 1, 1, 2], ["ada", 200, 1, 2, 3], ["sam", 200, 1, 2, 3], ["zoe", null, 2, 2, null]]);
-  // Everyone level: one place, you named first.
+  // Everyone level: you named first.
   const level = tableOf([call(10, 50, [["max", "yes", 20], ["you", "yes", 20]])]);
-  assert.deepEqual(level.map((r) => [r.who, r.place]), [["you", 1], ["max", 1]]);
+  assert.deepEqual(level.map((r) => [r.who, r.place]), [["you", null], ["max", null]], "nobody leads while everyone has the same");
+  const two = tableOf([call(10, 50, [["max", "yes", 20], ["you", "yes", 20], ["sam", "no", 20]], "yes", 15)]);
+  assert.deepEqual(two.map((r) => [r.who, r.place]), [["you", 1], ["max", 1], ["sam", 3]]);
   // A person's call counts for right ones and moves no points.
   const more = tableOf(calls, [{ right: ["yes"], answers: [{ who: "you", name: "you", you: true, answer: "yes" }] }]);
-  assert.deepEqual(more.slice(0, 2).map((r) => [r.who, r.bank, r.right, r.place]), [["max", 220, 2, 1], ["you", 220, 2, 1]].sort((a, b) => (a[0] === "you" ? -1 : 1)));
+  assert.deepEqual(more.slice(0, 2).map((r) => [r.who, r.bank, r.right, r.place]), [["max", 220, 2, 1], ["you", 220, 2, 1]].sort((a) => (a[0] === "you" ? -1 : 1)));
 });
 
 test("computer players who sat in for a few are off the table once a friend's on it", () => {

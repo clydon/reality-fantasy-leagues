@@ -160,7 +160,7 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
         ? "Level: it counts for nobody"
         : "It counts for nobody"
       : a?.kind === "total"
-        ? `${a.of ? make.ofName : "They"} got to ${yes ? a.to : s.now}${a.of ? "" : " together"}${yes ? "" : `, ${a.to - (s.now ?? 0)} short`}`
+        ? `${a.of ? make.ofName : "They"} got to ${s.now ?? a.to}${a.of ? "" : " together"}${!yes ? `, ${a.to - (s.now ?? 0)} short` : (s.now ?? a.to) > a.to ? `, past ${a.to}` : ""}`
         : a?.kind === "scores"
           ? a.team
             ? `${side(a.team)} ${yes ? "scored" : "didn't score"}${make.part?.to.kind === "unit" ? "" : " again"}`

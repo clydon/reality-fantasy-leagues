@@ -125,10 +125,18 @@ async function main() {
       await answer("riley", x, "no");
       await answer("sam", x, "yes");
       await answer("alex", x, "yes");
-      await a.at(settles(x).at - 6000, true);
+      await a.at(settles(x).at - 14_000, true);
+      await a.p.locator('[data-wa-chip="calls"]').waitFor({ timeout: 12_000 }).catch(() => {});
       await a.calls();
+      const bank = () => a.p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 1000 }).catch(() => "none");
       await a.wait("[data-mid-result]");
       await a.shot("a4-settled-right");
+      const was = await bank();
+      await a.p.waitForTimeout(150);
+      await a.shot("a4-on-its-way");
+      await a.p.waitForTimeout(900);
+      await a.shot("a4-landed");
+      console.log(`   the bank as the graphic says it: ${was}, and once it's landed: ${await bank()}`);
     }
     if (wants("pair")) {
       const x = of("pair");
