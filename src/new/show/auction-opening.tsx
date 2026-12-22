@@ -94,7 +94,7 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
               <b className="type-score text-headline">{money(lot.price)}</b>
             </div>
             {/* The bids it beat: room for everyone else's, so the photo keeps its size from beat to beat. */}
-            <div className="mx-4 flex-none" style={{ height: others * 44 + 8 }}>
+            <div className="mx-4 flex-none" style={{ height: others * 44 + (game.seats.length > 6 ? 30 : 8) }}>
               {lot.others.length ? (
                 <ul className="nd-rise" style={{ animationDelay: `${REST}ms` }}>
                   {lot.others.slice(0, 5).map((o) => (
@@ -107,6 +107,7 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
                       <b className="type-num text-num text-muted-foreground">{money(o.bid)}</b>
                     </li>
                   ))}
+                  {lot.others.length > 5 && <li data-auction-more className="pt-1 text-body-small text-muted-foreground">and {lot.others.length - 5} more bid less</li>}
                 </ul>
               ) : (
                 <p className="nd-rise pt-3 text-body-small text-muted-foreground" style={{ animationDelay: `${REST}ms` }}>

@@ -16,12 +16,16 @@ export const draftWhen = (iso: string, now = Date.now()) => {
 export function draftSoonWords(soon: DraftSoon, runs: boolean, when: (iso: string) => string, ep = "Ep"): { title: string; line: string; due: boolean; backstage: boolean } {
   // A time after the game's first episode airs: nobody would have a team for it, so it's the runner's to move (round 5's check).
   if (soon.late && runs) return { title: `Move the draft before ${ep} ${soon.late}`, line: `It's set for ${when(soon.at!)}, after it airs`, due: true, backstage: false };
-  if (soon.at) return { title: `The draft starts ${when(soon.at)}`, line: runs ? "It starts by itself" : "You pick your team then", due: false, backstage: false };
+  if (soon.at) return { title: `The draft starts ${when(soon.at)}`, line: runs ? "It starts by itself" : soon.kind === "draw" ? "The teams are drawn then" : "You pick your team then", due: false, backstage: false };
   if (soon.waits) return { title: soon.waits, line: "Nothing to do till then", due: false, backstage: false };
   if (runs && soon.needs) return { title: soon.needs === "players" ? "The draft needs one more person" : "The draft needs its cast", line: soon.needs === "players" ? "Someone else has to join it first" : "It comes in when the show announces it", due: false, backstage: true };
-  if (runs) return { title: "Start the draft", line: "Nobody can pick until you do", due: soon.startDue, backstage: false };
-  return { title: `Waiting for ${soon.runBy ?? "whoever runs the game"} to start the draft`, line: "You pick your team when it starts", due: false, backstage: false };
+  if (runs) return { ...startWords(soon.kind), due: soon.startDue, backstage: false };
+  return { title: `Waiting for ${soon.runBy ?? "whoever runs the game"} to ${soon.kind === "draw" ? "draw the teams" : "start the draft"}`, line: soon.kind === "draw" ? "You get yours then" : "You pick your team when it starts", due: false, backstage: false };
 }
+
+/** What starting a draft asks of whoever runs it: names out of a hat are drawn, nobody picks (part 20's check: "Everyone gets 4 drawn at random"
+ *  over "Nobody can pick until you do"). */
+export const startWords = (kind: string | null | undefined): { title: string; line: string } => (kind === "draw" ? { title: "Draw the teams", line: "Nobody has a team until you do" } : { title: "Start the draft", line: "Nobody can pick until you do" });
 
 /** The draft room a game's draft is in. */
 export const draftRoomPage = (kind: string | null | undefined) => (kind === "blind" ? "blind" : "draft");

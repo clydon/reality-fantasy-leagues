@@ -19,6 +19,7 @@ import { toast } from "../ui/toast";
 import { useOpenReveal, useRevealAsk } from "./reveal";
 import { repeatedReveals } from "@/lib/game/chat-fold";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { someNamed } from "@/lib/game/people-named";
 import { useNight } from "../appearance";
 
 // Chat (the mock's show.js tabChat and watching.js wChat; docs/PLAN-new-design.md step 4): the couch's one chat about
@@ -53,7 +54,7 @@ export function dayLabel(iso: string) {
 /** "riley revealed episode 5" as the design says it: "riley revealed Episode 5". */
 const revealWords = (text: string) => text.replace(/\b(episodes?)(?= \d)/i, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
 
-export const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+export const names = (list: string[]) => someNamed(list);
 
 type Item =
   | { kind: "day"; key: string; label: string }

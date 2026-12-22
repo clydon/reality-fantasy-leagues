@@ -3,6 +3,7 @@
 import { called, calledOf, plainName } from "@/lib/game/cast-name.js";
 import { useSyncExternalStore } from "react";
 import { airTime, lockTime } from "../clock";
+import { startWords } from "./draft-words";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -77,9 +78,9 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       // Whoever runs the game (action-items.js runnerItems): nobody picks until they start it (docs/design-round/draft-start-spec.md).
       return {
         key,
-        title: m.draftLate && m.episode != null ? `Move the draft before ${epAt(m.episode)}` : "Start the draft",
-        line: `${m.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"}${which}`,
-        action: "Draft room",
+        title: m.draftLate && m.episode != null ? `Move the draft before ${epAt(m.episode)}` : startWords(m.draft).title,
+        line: `${m.draftLate ? "It's set for after it airs" : startWords(m.draft).line}${which}`,
+        action: m.draft === "draw" ? "Open the draw" : "Draft room",
         href: `${paths.showPage(seasonId, m.draft === "blind" ? "blind" : "draft")}?game=${m.leagueId}`,
       };
     case "draftTurn":

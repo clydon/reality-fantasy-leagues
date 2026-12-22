@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { someNamed, teamNamed, rowsShown } = jiti("../src/lib/game/people-named.ts");
+const { facesShown, someNamed, teamNamed, rowsShown } = jiti("../src/lib/game/people-named.ts");
 const W = jiti("../src/lib/game/pool-words.ts");
 
 test("three are named, more are counted, all of them are everyone", () => {
@@ -50,4 +50,10 @@ test("couch teams level at the top: nobody's team won", () => {
   const seat = (name, side, place, you = false) => ({ name, side, place, you });
   assert.equal(M.togetherWords({ teams: [seat("Alex", "t1", 1, true), seat("Riley", "t1", 1), seat("Sam", "t2", 1), seat("Jo", "t2", 1)] }), "The teams finished level");
   assert.equal(M.togetherWords({ teams: [seat("Alex", "t1", 1, true), seat("Riley", "t1", 1), seat("Sam", "t2", 3), seat("Jo", "t2", 3)] }), "Your team won");
+});
+
+test("faces standing together: four whole, past that three and how many more", () => {
+  assert.deepEqual(facesShown([1, 2, 3, 4]), { faces: [1, 2, 3, 4], more: 0 });
+  assert.deepEqual(facesShown([1, 2, 3, 4, 5]), { faces: [1, 2, 3], more: 2 });
+  assert.deepEqual(facesShown([1, 2, 3, 4], 3), { faces: [1, 2, 3], more: 1 });
 });

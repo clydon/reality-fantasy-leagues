@@ -6,7 +6,7 @@ import { lockTime } from "../clock";
 import type { Move } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { draftRoomPage, draftSoonWords, draftWhen } from "./draft-words";
+import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { openCall } from "./calls";
@@ -269,8 +269,8 @@ export function stripState(show: ShowData): StripState | null {
     return {
       tone: "due",
       tag: "Draft",
-      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : "Start the draft"}${moreIn(show, more)}`,
-      line: moreLine(show, `${late ? "It's set for after it airs" : "Nobody can pick until you do"}${twin ? ` · ${start.leagueName}` : ""}`, more),
+      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : startWords(start.draft).title}${moreIn(show, more)}`,
+      line: moreLine(show, `${late ? "It's set for after it airs" : startWords(start.draft).line}${twin ? ` · ${start.leagueName}` : ""}`, more),
     };
   }
   if (open.length) {

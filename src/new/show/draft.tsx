@@ -8,7 +8,7 @@ import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
 import { epName } from "@/lib/game/show-words";
 import { backupsOf as bidBackups, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
 import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
-import { gameColour } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { POSITION_ORDER, slotWord } from "./game-week";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -22,6 +22,7 @@ import { toast } from "../ui/toast";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
+import { crowded, HelpSomeone, TeamRows, WaitingOn } from "./draft-people";
 import { andList } from "@/lib/game/modules";
 import { Segmented } from "../settings/controls";
 import { useCastNames } from "../sports/faces";
@@ -186,7 +187,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
               onClick={() => setChosen(g.leagueId)}
               className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === game?.leagueId ? "chosen" : "bg-secondary text-muted-foreground"}`}
             >
-              <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
+              <i className="size-2.5 rounded-full" style={{ background: gameMark(g.leagueId, g.name).color }} aria-hidden />
               {onOne ? draftSaid(g.name).head : g.name}
             </button>
           ))}
@@ -352,7 +353,7 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
         <Face
           src={face.photo}
           name={face.name}
-          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--chyron-line)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
+          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
         />
         {price !== undefined && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{`$${price}`}</span>}
         <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
@@ -569,6 +570,20 @@ function PicksBoard({ game, onFace }: { game: DraftGame; onFace?: (c: DraftFace)
     const k = game.turns.slice(from, from + order.length).indexOf(order[col]);
     return k < 0 ? -1 : from + k;
   };
+  // Past five, a row a person (draft-people.tsx): twelve columns left a name two letters.
+  if (crowded(game)) {
+    const row = (col: number) =>
+      Array.from({ length: rounds }, (_, r) => {
+        const n = cell(r, col);
+        const pick = n < 0 ? undefined : game.picks[n];
+        return { face: (pick?.castawayId && faces.get(pick.castawayId)) || null, n: n < 0 ? undefined : n + 1, now: n === game.made && game.phase === "live", yours: order[col] === game.you };
+      });
+    return (
+      <div data-picks-board className="pb-6 pt-3">
+        <TeamRows rows={order.flatMap((p, col) => (seatOf(game, p) ? [{ seat: seatOf(game, p)!, cells: row(col) }] : []))} name={nm.name} onFace={onFace} rounds at={game.phase === "live" ? Math.floor(game.made / Math.max(1, order.length)) : null} />
+      </div>
+    );
+  }
   return (
     <div data-picks-board className="px-2 pb-6 pt-3">
       <div className="grid gap-x-1 gap-y-1.5" style={{ gridTemplateColumns: `22px repeat(${order.length}, minmax(0, 1fr))` }}>
@@ -600,8 +615,9 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
         const pick = game.picks[n];
         const face = pick?.castawayId ? faces.get(pick.castawayId) : null;
         const now = n === game.made && game.phase === "live";
+        const yours = game.turns[n] === game.you;
         return (
-          <span key={c} data-pick-cell={n + 1} data-now={now || undefined} className={`flex min-w-0 flex-col items-center rounded-[3px] py-1 ${now ? "outline-2 -outline-offset-2 outline-chyron-line" : ""}`}>
+          <span key={c} data-pick-cell={n + 1} data-now={now || undefined} className={`flex min-w-0 flex-col items-center rounded-[3px] py-1 ${now ? `outline-2 -outline-offset-2 ${yours ? "outline-chyron-line" : "outline-edge"}` : ""}`}>
             {face ? (
               <button type="button" data-door-cast={face.name} disabled={!onFace} onClick={() => onFace?.(face)} className="nd-press flex w-full min-w-0 flex-col items-center">
                 <Face src={face.photo} name={face.name} className="size-9 rounded-[3px] text-xs" />
@@ -611,7 +627,7 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
                 {face.number && <small className="type-num text-badge leading-tight text-muted-foreground">#{face.number}</small>}
               </button>
             ) : (
-              <span className={`type-num grid size-9 place-items-center text-detail ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
+              <span className={`type-num grid size-9 place-items-center text-detail ${now ? (yours ? "text-chyron-line" : "text-foreground") : "text-muted-foreground/60"}`}>{n + 1}</span>
             )}
           </span>
         );
@@ -1015,10 +1031,18 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               </Btn>
             </>
           ) : (
-            <span className="flex-1">
-              <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
-              <b className="text-base">Tap a {sport ? "player" : show.words.person.toLowerCase()}</b>
-            </span>
+            <>
+              <span className="flex-1">
+                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
+                <b className="text-base">{view === "board" ? "Tap" : "Choose"} a {sport ? "player" : show.words.person.toLowerCase()}</b>
+              </span>
+              {/* On Picks or Queue there's nobody to tap: the way to them (the check). */}
+              {view !== "board" && (
+                <Btn tone="must" data-see-available onClick={() => setView("board")} className="h-12">
+                  See who&rsquo;s free
+                </Btn>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1101,8 +1125,13 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
       </div>
       <p className="mb-2 text-detail text-muted-foreground">
         {/* The snake as this game's seats run it (it said "1, 2, 3, then 3, 2, 1" for four and five seats too: E3's Outlast review). */}
-        {game.size} {game.size === 1 ? "pick" : "picks"} each. Picks go down the list, then back up: {game.seats.map((_, i) => i + 1).join(", ")}, then{" "}
-        {game.seats.map((_, i) => game.seats.length - i).join(", ")}.
+        {game.size === 1 ? (
+          "1 pick each, down the list."
+        ) : (
+          <>
+            {game.size} picks each. Picks go down the list, then back up: {crowded(game) ? `1 to ${game.seats.length}, then ${game.seats.length} to 1` : `${game.seats.map((_, i) => i + 1).join(", ")}, then ${game.seats.map((_, i) => game.seats.length - i).join(", ")}`}.
+          </>
+        )}
       </p>
       <ol>
         {game.seats.map((s, i) => (
@@ -1202,6 +1231,8 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   const shown = lockedHere ? (game.mine ?? []) : team;
   const faces = new Map(game.cast.map((c) => [c.id, c]));
   const waiting = game.seats.filter((s) => !game.locked.includes(s.playerId));
+  // Whoever isn't in, you aside: past three of them, picking for one is a button and a list (l7-p18-twelve-shape.md T13).
+  const away = waiting.filter((s) => !s.you);
   const forName = forWho ? (seatOf(game, forWho)?.name ?? "someone") : null;
 
   // How many the sheet names: a team, or everyone left to pick when that's fewer (BACKLOG 60: a later stage's draft from who's
@@ -1240,14 +1271,14 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               <EyeOff className="size-5" aria-hidden />
             </span>
           }
-          kick={forName ? `Picking for ${forName}` : "Pick in private"}
-          line={lockedHere ? "Locked in · waiting for the couch" : short ? `Only ${need} left to pick: choose ${need === 1 ? "them" : `all ${need}`}. Nobody sees until everyone's in.` : `Choose ${game.size}. Nobody sees until everyone's in.`}
+          kick={forName ? `Picking for ${forName}` : lockedHere ? "You're in" : "Pick in private"}
+          line={lockedHere ? "You can change your team until everyone's in" : short ? `Only ${need} left to pick: choose ${need === 1 ? "them" : `all ${need}`}. Nobody sees until everyone's in.` : `Choose ${game.size}. Nobody sees until everyone's in.`}
         />
       ) : (
         <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
       )}
 
-      <div data-in-row className="flex justify-around px-4 pt-3">
+      {crowded(game) ? <WaitingOn game={game} verb="picking" /> : <div data-in-row className="flex justify-around px-4 pt-3">
         {game.seats.map((s) => {
           const isIn = game.locked.includes(s.playerId);
           return (
@@ -1258,7 +1289,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
             </span>
           );
         })}
-      </div>
+      </div>}
 
       {forWho && (
         <div data-for-bar className="mx-4 mt-2 flex items-center gap-2 rounded-[3px] bg-[rgba(255,197,49,.12)] px-2.5 py-2 text-detail outline-1 -outline-offset-1 outline-chyron-line">
@@ -1340,12 +1371,22 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         }
       />
 
-      {live && game.runs && waiting.some((s) => !s.you) && !forWho && (
+      {live && game.runs && away.length > 3 && !forWho && (
+        <HelpSomeone
+          seats={away}
+          title="Pick for someone away"
+          line="You won't see anything they picked."
+          onPick={(id) => {
+            setForWho(id);
+            setTeam([]);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {live && game.runs && away.length > 0 && away.length <= 3 && !forWho && (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-6 pt-1 text-detail text-muted-foreground">
           <span>Someone away?</span>
-          {waiting
-            .filter((s) => !s.you)
-            .map((s) => (
+          {away.map((s) => (
               <button
                 key={s.playerId}
                 type="button"
@@ -1370,7 +1411,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 <small className="block text-xs text-muted-foreground">
                   {game.locked.length} of {game.seats.length} in
                 </small>
-                <b className="type-caption block truncate text-[22px]">{waiting.length ? `Waiting for ${waiting.length === 1 ? first(waiting[0].name) : `${waiting.length} more`}` : "Revealing…"}</b>
+                <b className="type-caption block text-[22px] leading-none">{waiting.length ? `Waiting for ${waiting.length === 1 ? first(waiting[0].name) : `${waiting.length} more`}` : "Revealing…"}</b>
               </span>
               <Btn
                 data-unlock
@@ -1526,6 +1567,7 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
   const done = !forWho && youIn && !changing;
   const shown = done ? (a.mine ?? []) : rows;
   const waiting = game.seats.filter((s) => !game.locked.includes(s.playerId));
+  const away = waiting.filter((s) => !s.you);
   const forName = forWho ? (seatOf(game, forWho)?.name ?? "someone") : null;
   const person = sport ? "player" : show.words.person.toLowerCase();
   const people = sport ? "players" : show.words.people.toLowerCase();
@@ -1571,7 +1613,8 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
         <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
       )}
 
-      {game.seats.length > 1 && (
+      {crowded(game) && <WaitingOn game={game} verb="bidding" />}
+      {game.seats.length > 1 && !crowded(game) && (
         <div data-in-row className="flex justify-around px-4 pt-3">
           {game.seats.map((s) => {
             const isIn = game.locked.includes(s.playerId);
@@ -1673,12 +1716,22 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
         }
       />
 
-      {live && game.runs && waiting.some((s) => !s.you) && !forWho && (
+      {live && game.runs && away.length > 3 && !forWho && (
+        <HelpSomeone
+          seats={away}
+          title="Bid for someone away"
+          line="You won't see anything they bid themselves."
+          onPick={(id) => {
+            setForWho(id);
+            setRows([]);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {live && game.runs && away.length > 0 && away.length <= 3 && !forWho && (
         <div className={`flex flex-wrap items-center gap-2 px-4 pb-6 text-detail text-muted-foreground ${done ? "pt-6" : "pt-1"}`}>
           <span>Someone away?</span>
-          {waiting
-            .filter((s) => !s.you)
-            .map((s) => (
+          {away.map((s) => (
               <button
                 key={s.playerId}
                 type="button"
@@ -1705,7 +1758,7 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
                 <small className="block text-detail text-muted-foreground">
                   {game.locked.length} of {game.seats.length} in
                 </small>
-                <b className="type-head block truncate">{waiting.length ? `Waiting for ${andList(waiting.map((s) => first(s.name)))}` : "Opening…"}</b>
+                <b className="type-head block">{waiting.length ? `Waiting for ${waiting.length > 2 && crowded(game) ? `${waiting.length} more` : andList(waiting.map((s) => first(s.name)))}` : "Opening…"}</b>
               </span>
               <Btn
                 data-unbid
@@ -1835,6 +1888,8 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   // Whether it had been seen when the page opened: the animation plays this once, then the mark is set.
   const [still] = useState(() => game.kind === "auction" || readRevealSeen().split(",").includes(game.leagueId));
   const paid = new Map((game.auction?.lots ?? []).map((l) => [l.castawayId, l.price]));
+  // Won on a tie, drawn at random: said beside the price, or someone who bid the same reads it as a mistake (the cold read).
+  const tied = new Set((game.auction?.lots ?? []).filter((l) => l.tied).map((l) => l.castawayId));
   useEffect(() => {
     if (!seenRaw.split(",").includes(game.leagueId)) {
       const t = setTimeout(() => markRevealSeen(game.leagueId), 1500);
@@ -1852,15 +1907,26 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
   const topFace = top && top[1] > 1 ? faces.get(top[0]) : null;
   const name = showName(show);
+  // Past five teams (l7-p18-twelve-shape.md T14, T16): yours turns over as ever, then everyone else's are rows, all in by two seconds;
+  // eleven more turning over one by one took ten, over 2,000 px.
+  const big = crowded(game) ? teams.filter((t) => t.playerId === game.you) : teams;
+  const small = crowded(game) ? teams.filter((t) => t.playerId !== game.you) : [];
+  const told = small.length ? (big.length ? 0.9 : 0) + small.length * 0.1 : teams.length * 0.9;
   // Your team alone fills the screen (round e3r check: five small faces over half a screen of black): three across, the faces large.
+  const next = show.upNext && (
+    <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
+      Set your {epName(show.words, show.upNext.number, "short")} lineup
+      {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
+    </BtnLink>
+  );
   const cols = teams.length === 1 ? "grid-cols-3" : game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
   return (
-    <div data-blind-reveal className={`dark -mb-28 flex-1 bg-[#0b0a10] px-4 pb-36 pt-6 text-foreground ${still ? "nd-still" : ""}`}>
+    <div data-blind-reveal className={`dark -mb-28 flex-1 bg-[#0b0a10] [--row-ground:#0b0a10] px-4 pb-36 pt-6 text-foreground ${still ? "nd-still" : ""}`}>
       <span className="type-label text-muted-foreground">
         {game.name} · {name}
       </span>
       <h1 className="type-caption mb-4 mt-1.5 text-[52px] leading-none">{teams.length > 1 ? "The teams" : "Your team"}</h1>
-      {teams.map((t, i) => {
+      {big.map((t, i) => {
         const s = seatOf(game, t.playerId);
         return (
           <div key={t.playerId} data-team={t.playerId} className="nd-team-in mb-4" style={{ ["--d" as string]: `${i * 0.9}s` }}>
@@ -1887,7 +1953,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                         </b>
                         {paid.has(id) && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{cash(paid.get(id)!)}</span>}
                         {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
-                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-badge font-extrabold text-chyron-foreground">×{n}</span>}
+                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
                     </div>
@@ -1898,7 +1964,17 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           </div>
         );
       })}
-      <div className="nd-team-in mt-2.5" style={{ ["--d" as string]: `${teams.length * 0.9 + 0.6}s` }}>
+      {small.length > 0 && (
+        <div className="-mx-4 mb-5 mt-6">
+          <TeamRows
+            rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
+            name={nm.name}
+            onFace={onAgain ? (c) => onAgain(c.id) : undefined}
+            delay={big.length ? 0.9 : 0}
+          />
+        </div>
+      )}
+      <div className="nd-team-in mt-2.5" style={{ ["--d" as string]: `${told + 0.6}s` }}>
         {topFace && (
           <p className="mb-3.5 text-sm leading-snug text-muted-foreground">
             <b className="text-foreground">{first(topFace.name)}</b> is on {top![1]} teams. Shared ownership: everyone who has them scores with them.
@@ -1913,13 +1989,12 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
         {/* The next step leads (round e3r §7: the reveal ended on a white "Go to the show" with nothing about what's next). */}
         {show.upNext ? (
           <>
-            <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
-              Set your {epName(show.words, show.upNext.number, "short")} lineup
-              {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
-            </BtnLink>
-            <BtnLink wide href={paths.show(seasonId)} replace className="mt-2">
+            {small.length ? null : next}
+            <BtnLink wide href={paths.show(seasonId)} replace className={small.length ? "" : "mt-2"}>
               Go to {name}
             </BtnLink>
+            {/* Under twelve teams the next step was a screen down: it waits at the foot (T15). */}
+            {small.length > 0 && <div data-teams-foot className="nd-fixed-x nd-dock fixed bottom-0 z-30 border-t border-border bg-card px-4 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-3">{next}</div>}
           </>
         ) : (
           <BtnLink tone="must" wide href={paths.show(seasonId)} replace>
@@ -2030,7 +2105,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
             )}
             {(waiting || game.made === 0 || game.canUndo) && label("Order")}
             {game.made === 0 && (
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {game.seats.map((s) => (
                   <Avatar key={s.playerId} id={s.userId ?? s.playerId} name={s.name} size={34} />
                 ))}

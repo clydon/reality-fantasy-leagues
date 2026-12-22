@@ -5,6 +5,7 @@
 //   open-W1   Tonight's Lineup League card opened (the expander)  page-W1.. each witness's game page (W1 lineup, W2 pool, W3 Outlast)
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
+//   where, gifs, chat, wastart   the couch on Tonight, its GIFs, its chat, and the next episode's start (couch-night.js up first)
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
@@ -189,6 +190,13 @@ async function tap(loc) {
   return loc.click({ timeout: 4000 }).then(() => true, () => false);
 }
 
+/** The show's Tonight, once it's known (its frame paints first, held). */
+async function tonightIn(p) {
+  await goto(p, show);
+  await p.waitForFunction(() => document.querySelector("[data-season-strip]"), null, { timeout: 30000 }).catch(() => {});
+  await settle(p, 1500);
+}
+
 /** Each view: how to get there from a fresh page; `whole` also shoots the page scrolled through. */
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
@@ -206,7 +214,26 @@ const STEPS = {
     },
   },
   bell: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
-  tonight: { whole: true, go: (p) => goto(p, show) },
+  tonight: { whole: true, go: (p) => tonightIn(p) },
+  // The couch on Tonight (lane 7 part 20; couch-night.js up first): where everyone is, everyone's GIFs, and the show's chat.
+  where: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.locator("button[data-a2-couch]").first())) ? settle(p, 1500) : "none") },
+  gifs: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.locator("[data-gif-strip] button").last())) ? settle(p, 1500) : "none") },
+  chat: { whole: true, go: async (p) => (await goto(p, `${show}/chat`), await p.waitForSelector("[data-chat]", { timeout: 15000 }).catch(() => {}), settle(p, 800)) },
+  // A planned night (couch-night.js --plan): who's in, on Tonight's plate, and its watch along's start together.
+  plan: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.locator("[data-plan-open]").first())) ? settle(p, 1500) : "none") },
+  together: {
+    go: async (p) => {
+      await tonightIn(p);
+      const id = await p.locator("[data-plan]").first().getAttribute("data-plan", { timeout: 4000 }).catch(() => null);
+      if (!id) return "none";
+      await goto(p, `${show}/tonight?page=watch&ep=${EP}&plan=${id}`);
+      await settle(p, 1500);
+    },
+  },
+  // What whoever runs the games has to chase: who hasn't.
+  seewho: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.getByText("See who").first())) ? settle(p, 5000) : "none") },
+  // The next episode's start: who's on it now, or who's in together (couch-night.js --plan).
+  wastart: { go: async (p) => (await goto(p, `${show}/tonight?page=watch&ep=${EP}`), settle(p, 1500)) },
   board: {
     go: async (p) => {
       // Your games' (or the couch's) cards, on the Games tab since Tonight A 2.0's part 3.

@@ -3,6 +3,8 @@
 // may be sent (30 seconds late and never early), the clock, and what a reaction may carry. The server (src/lib/server/watch-along.ts)
 // and the screen (src/new/show/watch-along.tsx) both read these.
 
+import { someNamed } from "./people-named";
+
 /** Others' reactions arrive this long after their moment, never before it (the mock's SAFETY). */
 export const LATE_MS = 30_000;
 /** The four quick reactions, in the bar's order (the mock's REACT_KINDS). */
@@ -246,10 +248,7 @@ export function liveClock(airedForMs: number | null, watchers: Watcher[]): { at:
 }
 
 /** "riley and sam", "riley, sam and 2 more". */
-export function namesLine(names: string[]): string {
-  if (names.length <= 2) return names.join(" and ");
-  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
-}
+export const namesLine = (names: string[]): string => someNamed(names);
 
 /** Tonight's card, and the start screen: who on the couch left reactions on the episode (a count, never what they said). */
 export function leftLine(people: string[], count: number): string {
@@ -275,6 +274,8 @@ export const TOGETHER_STOP_AFTER_MS = 60 * 60_000;
 export const COUNTDOWN_MS = 5000;
 /** A shared start can be started this long before its planned time (and the live airing at its airtime). */
 export const START_EARLY_MS = 15 * 60_000;
+/** Whether a planned night's watch along is open: the live airing has started, or a shared start is 15 minutes off (or past). */
+export const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
 
 export type TogetherChange = "start" | "pause" | "resume" | "ad" | "show" | "move";
 export const TOGETHER_CHANGES: readonly TogetherChange[] = ["start", "pause", "resume", "ad", "show", "move"];

@@ -56,6 +56,9 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
     }
     // Those who didn't choose keep their id's colour while it's theirs alone here, else take the first one nobody here has.
     const taken = new Set(colours.values());
+    // More people than colours: two share one whatever's done, so everyone keeps their own (part 20's check: Riley was blue on Tonight and
+    // orange in the auction, moved by somebody else's blue). The face and the name tell them apart.
+    if (people.length > PALETTE.length) for (const id of people) colours.set(id, paletteColour(faces.get(id)?.colour) ?? colourOf(id));
     for (const id of people) {
       if (colours.has(id)) continue;
       const own = colourOf(id);

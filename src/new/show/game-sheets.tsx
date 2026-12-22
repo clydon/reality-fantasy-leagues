@@ -12,7 +12,8 @@ import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { gameColour, ordinal, ownName } from "../games";
+import { ordinal, ownName } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { nightKind, type NightKind, type Square } from "@/lib/game/game-plays";
@@ -545,7 +546,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
   const set = next ? next.set[r.playerId] : undefined;
   const k = g.plays.kind;
   const many = sq.length + (next ? 1 : 0) > 8;
-  const colour = gameColour(g.gameName);
+  const colour = gameMark(g.leagueId, g.name).color;
   const vals = sq.map((s) => s.points ?? 0);
   // A week's size either way: a negative one is a hatched bar of its size (lineup-sheet.tsx draws it the same), never the dashed box
   // of a week still to come.

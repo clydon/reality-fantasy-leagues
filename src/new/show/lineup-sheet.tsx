@@ -6,7 +6,8 @@ import { Clock } from "lucide-react";
 import type { GameView, LineupWeek, TableRow } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { airTime } from "../clock";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { Btn } from "../ui/parts";
 import { useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
@@ -103,7 +104,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
   const avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
   const best = totals.length ? Math.max(...totals) : 0;
   const many = items.length > 8;
-  const colour = gameColour(g.gameName);
+  const colour = gameMark(g.leagueId, g.name).color;
 
   return (
     <div data-lineup-sheet={r.playerId}>

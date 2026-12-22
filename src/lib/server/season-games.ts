@@ -1,7 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { once } from "./request-once";
 import * as Spec from "@/lib/game/game-spec/index.js";
-import { asItStands, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
+import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
 import type { LeagueState } from "@/lib/game/types";
@@ -27,6 +27,7 @@ import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeLis
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { copyState } from "@/lib/game/copy-state.js";
+import { seasonPicks } from "@/lib/game/season-picks";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -846,13 +847,13 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   const qs = view.page?.questions ?? [];
   if (rows && h.playerId && qs.length && qs.every((q) => q.section === "once"))
     view.calls = Object.fromEntries(rows.filter((r) => r.playerId === h.playerId && r.episode === 0).map((r) => [r.question, r.answer]));
-  // Who the couch picked to win, once the calls have locked (a result counted: they lock before the game's first episode), for a
-  // watcher's plate ("Sharonda and Mike picked to win · 2 each").
+  // Who the couch picked to win, for a watcher's plate ("Sharonda and Mike picked to win · 2 each"), once this viewer has seen the episode
+  // that locks that very call: "Seal your winner" can change until the finale, so its count is a secret till then (season-picks.ts).
   const winQ = qs.length && qs.every((q) => q.section === "once") ? qs.find((q) => q.control === "person" && q.pick <= 1 && /\bwin/i.test(q.ask)) : null;
   if (rows && winQ && view.through >= Math.max(1, view.from ?? 1)) {
-    const n = new Map<string, number>();
-    for (const r of rows) if (r.question === winQ.id && r.episode === 0 && typeof r.answer === "string") n.set(r.answer, (n.get(r.answer) ?? 0) + 1);
-    view.winners = [...n].map(([id, k]) => ({ id, name: view.cast.find((c) => c.id === id)?.name ?? "Someone", n: k })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    const finale = finaleEpisode((await seasonSchedules([seasonId])).get(seasonId))?.number ?? null;
+    const picked = seasonPicks({ state: h.state, question: winQ.id, through: view.through, finale, rows, nameOf: (id) => view.cast.find((c) => c.id === id)?.name ?? "Someone" });
+    if (picked) view.winners = picked;
   }
   return view;
 }

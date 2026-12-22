@@ -190,7 +190,18 @@ async function load(pool, couch) {
  * ids on each `up`, and a face and colour are seeded by id, so alex wore another face in each before and after frame). Keyed by
  * first name: one of the bunch each (src/lib/faces.ts BUNCH) and one palette colour each (src/lib/people.ts PALETTE).
  */
-const LOOKS = { alex: ["fox", "#8db85e"], riley: ["owl", "#5089c9"], jordan: ["panda", "#e86f9a"], sam: ["tiger", "#f2804b"], casey: ["koala", "#a76bb0"] };
+const LOOKS = { alex: ["fox", "#8db85e"], riley: ["owl", "#5089c9"], jordan: ["panda", "#e86f9a"], sam: ["tiger", "#f2804b"], casey: ["koala", "#a76bb0"],
+  // More people's (more-people.js, draft-fixture.js --people), so a before and an after show the same twelve.
+  christopher: ["crab", "#cfc8bb"], priya: ["penguin", "#a76bb0"], jo: ["dog", "#f2804b"], maximilian: ["bison", "#5089c9"], dana: ["bear", "#e86f9a"], theo: ["butterfly", "#8db85e"], nina: ["ladybug", "#cfc8bb"], omar: ["elephant", "#a76bb0"] };
+
+/** Their fixed face and colour for people whose usernames start `prefix` ("zt_nd_", "zt_dr_"), whoever has one. */
+async function looks(pool, prefix) {
+  const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE starts_with(username, $1)`, [prefix]);
+  for (const r of rows) {
+    const look = LOOKS[r.username.slice(prefix.length)];
+    if (look) await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [r.id, `animal:${look[0]}`, look[1]]);
+  }
+}
 
 /** The zt_nd people's faces: each one's fixed face and colour (LOOKS; no picture over them); "initial", their initials as before faces. */
 async function faces(pool, face) {
@@ -214,7 +225,7 @@ async function down(pool) {
   await pool.query(`DELETE FROM couch_pictures WHERE key LIKE $1 AND couch_id IN (SELECT id FROM couches WHERE name LIKE 'ZT %')`, [`team:${FB}:%`]);
 }
 
-module.exports = { STANDS_FOR, leader, dressTeams, dressEvents, dressLeagues, load, down };
+module.exports = { looks, STANDS_FOR, leader, dressTeams, dressEvents, dressLeagues, load, down };
 
 if (require.main === module) {
   const { Pool } = require("pg");
