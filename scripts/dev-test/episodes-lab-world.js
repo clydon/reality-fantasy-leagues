@@ -1,7 +1,7 @@
 // Dev-only world for the Episodes round's lab (docs/design-round/episodes-*.md; src/new/dev/episodes-lab/): tonight-lab-world.js's stage
 // (Survivor 51 as it happened on the zt_nd couch, The Traitors 5, Below Deck 13), then what a record needs that Tonight didn't: each
-// accepted result's sources (the pages that reported it), the real tribe changes (Dina, Ep 4) and the season's own rulebook, copied
-// from the same local database onto the zt season.
+// accepted result's sources (the pages that reported it), the real tribe changes (Dina, Ep 4), who was sent to Exile, who voted for
+// whom, and the season's own rulebook, copied from the same local database onto the zt season.
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=after|complete|traitors|below-deck [--source=restore_finale]
 //   node scripts/dev-test/tonight-lab-world.js down
@@ -34,6 +34,21 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local 
     await pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND kind = 'group'", [zt]);
     for (const g of groups)
       await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, status, from_research, decided_at) VALUES ($1, $2, 'group', $3, $4, 'accepted', true, now())", [zt, g.episode_number, g.castaway_name, g.method]);
+    // Who was sent to Exile, which the fixture leaves out (each episode it holds).
+    await pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND kind = 'exiled'", [zt]);
+    const { rows: exiled } = await src.query("SELECT episode_number, castaway_name FROM season_decisions WHERE season_id = $1 AND kind = 'exiled' AND status = 'accepted' AND episode_number <= $2", [real, w.through]);
+    for (const x of exiled)
+      await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, status, from_research, decided_at) VALUES ($1, $2, 'exiled', $3, 'accepted', true, now())", [zt, x.episode_number, x.castaway_name]);
+    // Who voted for whom (vote-records.ts reads it from the research's combined answer), on Survivor and on the show copied beside it.
+    const copies = [["survivor", 51, zt], ...({ traitors: [["the-traitors", 5, w.seasonId]] }[w.stage] ?? [])];
+    for (const [slug, n, season] of copies) {
+      const { rows: [to] } = await pool.query("SELECT show_id, season_number FROM show_seasons WHERE id = $1", [season]);
+      const { rows: answers } = await src.query("SELECT er.episode_number, er.payload, er.provenance FROM episode_research er JOIN shows s ON s.id = er.show_id WHERE s.slug = $1 AND er.season_number = $2 AND er.source = 'combined'", [slug, n]);
+      await pool.query("DELETE FROM episode_research WHERE show_id = $1 AND season_number = $2 AND source = 'combined'", [to.show_id, to.season_number]);
+      for (const a of answers)
+        await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source) VALUES ($1, $2, $3, $4, $5, 'combined')", [to.show_id, to.season_number, a.episode_number, JSON.stringify(a.payload), JSON.stringify(a.provenance ?? {})]);
+      console.log(`[episodes-world] ${answers.length} episodes' votes on ${slug}, ${exiled.length} sent to Exile`);
+    }
     // Dina, the tribe the swap made, in each game's tribes with its colour (the site has it; the fixture starts with two).
     await pool.query(`UPDATE leagues SET state = jsonb_set(state, '{tribes}', state->'tribes' || '[{"id":"zt_dina","name":"Dina","color":"#f3214a"}]'::jsonb) WHERE state->'settings'->>'showId' = $1 AND NOT (state->'tribes' @> '[{"name":"Dina"}]'::jsonb)`, [w.show.slug]);
     // The season's own rulebook (its moments' names: "Played a Shot in the Dark", never the event's code name).

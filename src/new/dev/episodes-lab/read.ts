@@ -8,6 +8,9 @@ import { seasonFactsFor } from "@/lib/server/season-stats";
 import { leagueStates } from "@/lib/server/league-states";
 import { seenThrough } from "@/lib/server/guard";
 import { games } from "@/lib/server/show-space";
+import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
+import * as Formats from "@/lib/game/formats/index.js";
+import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
 
 // The Episodes lab's own reads (docs/design-round/episodes-*.md), development only: each result up to your mark with the pages that
 // reported it, who started whom each episode in the couch's games scored by moments, and what a fix would do to every total. The last is
@@ -35,8 +38,37 @@ export interface LabGame {
   /** Who each seat started, by episode and seat. */
   lineups: Record<number, Record<string, string[]>>;
 }
+/** One thing the season's rulebook counts, whether or not anyone has it yet. */
+export interface BookStat {
+  id: string;
+  /** The rulebook's whole sentence. */
+  label: string;
+  short: string;
+  /** It gives away a secret role, so it's only told of people who've left. */
+  secret: boolean;
+}
+/** A part of the show and what it counts, in the order the rulebook runs them. */
+export interface BookPart {
+  id: string;
+  label: string;
+  stats: BookStat[];
+  /** The show's vote: its four counts by what they are (who got none, who got some and stayed, with and against the majority). */
+  vote?: { none: string; stayed: string; right: string; wrong: string };
+}
+/** One night's votes, up to your mark: how many against each person, and who wrote down whom where the pages say. */
+export interface VoteNight {
+  ep: number;
+  /** Someone was voted out (or could have been) and the votes are in: never read an absent one as nobody getting any. */
+  known: boolean;
+  against: Record<string, number>;
+  wrote: [string, string][];
+  /** Whoever left by the vote (never someone murdered or who quit the same night). */
+  out: string[];
+}
 export interface SeasonRecord {
   mark: number;
+  parts: BookPart[];
+  votes: VoteNight[];
   facts: Fact[];
   photos: Record<string, string | null>;
   games: LabGame[];
@@ -71,7 +103,7 @@ export async function seasonRecord(user: SessionUser, seasonId: string, couchId:
   const [{ rows }, { rows: cast }, mine, view] = await Promise.all([
     pool.query(
       `SELECT id, episode_number AS ep, kind, castaway_name AS name, COALESCE(event_type, '') AS type, method, sources FROM season_decisions
-        WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group') AND episode_number <= $2 ORDER BY episode_number, created_at, id`,
+        WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled') AND episode_number <= $2 ORDER BY episode_number, created_at, id`,
       [seasonId, mark]
     ),
     pool.query("SELECT name, photo_url FROM season_cast WHERE season_id = $1", [seasonId]),
@@ -81,8 +113,20 @@ export async function seasonRecord(user: SessionUser, seasonId: string, couchId:
   // A result that gives away a secret role (the Traitors) only once they've left, as the season's stats tell it.
   const secret = secretEvents(StateLogic.formatOf(view.facts), view.book);
   const left = new Set(rows.filter((r) => r.kind === "elimination").map((r) => r.name));
+  const keyOf = (id: string) => view.book.aliases?.events?.[id] ?? id;
+  // Exile is its own kind of result; its moment is the rulebook's.
+  const exile = momentsFor(view.book.blocks).find((x) => x.exile);
+  for (const r of rows) if (r.kind === "exiled") Object.assign(r, { kind: "event", type: exile ? keyOf(exile.id) : "exiled" });
+  const seen = new Set(rows.filter((r) => !secret.has(r.type) || left.has(r.name)).map((r) => r.type));
+  const parts = partsOfSeason(view.book.blocks, keyOf).map((p) => ({
+    ...p,
+    // A secret nobody's been told yet isn't "nobody": it isn't listed.
+    stats: p.stats.filter((s) => !secret.has(s.id) || seen.has(s.id)).map((s) => ({ ...s, secret: secret.has(s.id) })),
+  }));
   return {
     mark,
+    parts,
+    votes: await votesOfSeason(seasonId, mark, view.facts, rows, parts),
     facts: rows.filter((r) => !secret.has(r.type) || left.has(r.name)).map((r) => ({ ...r, sources: Array.isArray(r.sources) ? r.sources : [] })),
     photos: Object.fromEntries(cast.map((c) => [c.name, publicMediaSrc(c.photo_url)])),
     games: mine.map(({ id, name, state, seat }) => {
@@ -99,6 +143,63 @@ export async function seasonRecord(user: SessionUser, seasonId: string, couchId:
       };
     }),
   };
+}
+
+/** Everything the season can count, by the show's own parts in the rulebook's order, its vote's four marked. (stats/show.ts showChips leaves out
+ *  a part nobody decides, so today's table has none of Below Deck's charter.) */
+function partsOfSeason(blocks: Parameters<typeof momentsFor>[0], keyOf: (id: string) => string): BookPart[] {
+  const ids = momentsFor(blocks);
+  const named = (xs: unknown) => (xs ?? []) as { id: string; name: string }[];
+  const parts = [
+    ...named(blocks.segments).map((s) => ({ key: `segment:${s.id}`, label: s.name, of: ids.filter((x) => x.from.segment === s.id) })),
+    ...named(blocks.twists).map((t) => ({ key: `twist:${t.id}`, label: t.name, of: ids.filter((x) => x.from.twist === t.id) })),
+    { key: "waysOut", label: blockLabel(blocks, "waysOut") ?? "Ways out", of: ids.filter((x) => x.from.wayOut) },
+    { key: "finale", label: "Finale", of: ids.filter((x) => x.from.finale) },
+    { key: "anyTime", label: "Any time", of: ids.filter((x) => x.from.custom && !x.from.segment && !x.from.twist) },
+  ].filter((p) => p.of.length);
+  return parts.map((c) => {
+    const seg = c.key.startsWith("segment:") ? c.key.slice(8) : null;
+    const four = seg ? (["ZeroVotes", "SurvivedVotes", "VotedWithMajority", "VotedAgainstMajority"] as const).map((x) => ids.find((i) => i.id === `${seg}${x}`)?.id) : [];
+    const [none, stayed, right, wrong] = four.map((x) => (x ? keyOf(x) : ""));
+    const stats = [...new Map(c.of.map((x) => [keyOf(x.id), { id: keyOf(x.id), label: x.label, short: x.short, secret: false }])).values()];
+    return { id: c.key, label: c.label, stats, ...(four.length && four.every(Boolean) ? { vote: { none, stayed, right, wrong } } : {}) };
+  });
+}
+
+/** Each episode's votes from the season's research, the way vote-records.ts reads who voted for whom, with the count beside it: the pages often
+ *  give a count without every name. Only episodes up to `mark`. */
+async function votesOfSeason(seasonId: string, mark: number, state: LeagueState, rows: { ep: number; kind: string; name: string; type: string; method: string | null }[], parts: BookPart[]): Promise<VoteNight[]> {
+  const defs = Formats.votesOf(StateLogic.formatOf(state));
+  const four = parts.find((p) => p.vote)?.vote;
+  if (!defs.length || !four) return [];
+  const { rows: said } = await pool.query(
+    `SELECT er.episode_number AS ep, er.payload->'castaways' AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
+      WHERE ss.id = $1 AND er.source = 'combined' AND er.episode_number <= $2`,
+    [seasonId, mark]
+  );
+  const by = new Map(said.map((r) => [Number(r.ep), Array.isArray(r.cast) ? (r.cast as Record<string, unknown>[]) : []]));
+  const nameOf = (n: unknown) => (typeof n === "string" && n.trim() ? (StateLogic.Core.findCastawayByName(state, n).castaway?.name ?? null) : null);
+  const exits = new Set(defs.flatMap((d) => d.exitMethods.map((x) => x.toLowerCase())));
+  return Array.from({ length: mark }, (_, i) => i + 1).map((ep) => {
+    const against: Record<string, number> = {};
+    const wrote: [string, string][] = [];
+    for (const c of by.get(ep) ?? []) {
+      const who = nameOf(c.name);
+      if (!who) continue;
+      for (const d of defs) {
+        const n = d.count ? Number(c[d.count]) : 0;
+        if (n > 0) against[who] = (against[who] ?? 0) + n;
+        for (const t of [c[d.key]].flat()) {
+          const to = nameOf(t);
+          if (to && to !== who) wrote.push([who, to]);
+        }
+      }
+    }
+    const here = rows.filter((r) => r.ep === ep);
+    const out = here.filter((r) => r.kind === "elimination" && exits.has((r.method ?? "").toLowerCase())).map((r) => r.name);
+    const voted = out.length > 0 || here.some((r) => r.type === four.stayed || r.type === four.right);
+    return { ep, known: !voted || Object.keys(against).length > 0, against, wrote, out };
+  });
 }
 
 /** What taking results out and putting others in would do to each player's total, in every game of yours here scored by moments. */

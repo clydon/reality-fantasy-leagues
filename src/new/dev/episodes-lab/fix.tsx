@@ -6,7 +6,7 @@
 // (store.tsx). Development only.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, ChevronRight, ExternalLink, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarRange, Check, ChevronRight, ExternalLink, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/components/motion";
 import { bodiesFor, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
 import { stagesOf } from "@/lib/game/score-stages";
@@ -119,8 +119,10 @@ export interface Ctx {
   call: Call;
   /** Results the case shows as not in yet, so a fix is priced from there. */
   without?: Change[];
-  /** The other tab's door: someone's season in Castaways, or an episode here. */
-  go: (to: { tab: "cast"; name: string } | { tab: "episodes"; ep: number }) => void;
+  /** The other tab's door: someone's season in Castaways, a stat's (every-stat.md), or an episode here. */
+  go: (to: { tab: "cast"; name: string } | { tab: "stat"; id: string; name?: string } | { tab: "episodes"; ep: number }) => void;
+  /** What Castaways calls the stat a result is counted in, when it has one. */
+  statName?: (type: string) => string | undefined;
 }
 
 /** A row's faces, up to three (a tribe as its field). */
@@ -449,6 +451,16 @@ export function MomentSheet({ ctx, moment: mo, who, onClose, onBack }: { ctx: Ct
                 </ul>
               )}
             </div>
+            {mo.kind === "event" && ctx.statName?.(mo.type) && (
+              <button type="button" data-door="stat" onClick={() => ctx.go({ tab: "stat", id: mo.type, name: about && !about.group ? about.name : undefined })} className="nd-press -mx-4 flex min-h-14 items-center gap-3 border-y border-border px-4 text-left">
+                <CalendarRange className="size-5 flex-none text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b className="type-row block">{ctx.statName(mo.type)}</b>
+                  <small className="type-small block text-muted-foreground">Everyone, all season</small>
+                </span>
+                <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+              </button>
+            )}
             {ctx.game && mo.kind === "event" && f?.state !== "checking" && <Moves w={value} head="What it was worth" none={worthOf(mo, ctx.game, ctx.facts) ? `Nobody had ${mine.length ? whoOf(mine, call) : names} in` : "0 in every game"} />}
             {f?.state !== "checking" && (
               <>

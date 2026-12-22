@@ -4,7 +4,9 @@
 // episode two ways, with the doors between them, on the show's real reads (useShow, the season's stats, Score it's shapes, and the lab's own
 // record: read.ts). Local development only; nothing a fix does here is sent anywhere. (Round 1's A, B and C are in git: 0ada2afe.)
 //   /show/<seasonId>/episodes-lab?d=rundown|scorecard|reel|remix[&ep=8][&hold=1][&case=missing|kept|opinions|fixed]
-//   /show/<seasonId>/episodes-lab?tab=cast[&v=both|grid|lines][&by=totals|episode][&view=faces][&who=Danny Kilby]
+//   /show/<seasonId>/episodes-lab?tab=cast&v=both|grid|lines[&by=totals|episode][&view=faces][&who=Danny Kilby]     round 2's season view
+//   /show/<seasonId>/episodes-lab?tab=cast[&page=stat|person|two|table][&id=votes:stayed][&by=episode][&who=Devin Way][&b=...][&view=faces]
+//     every stat (docs/design-round/every-stat.md)
 // A case stages a real one: Ep 6 as the bot's first look had it (Toka's win, no Dina), Ep 12's reward kept, Ep 8's idol after someone's
 // second opinion, and Ep 8 once the idol is off the two who only played a Shot in the Dark. `hold`: a sent fix stays Being checked.
 import { useMemo, useState } from "react";
@@ -29,6 +31,9 @@ import { FixesProvider, applyFixes, useFixes, type Asked, type Fixing } from "./
 import { LowerThird } from "./pieces";
 import { Reel, Remix, Rundown, Scorecard, type Direction, type EpisodeProps } from "./episodes";
 import { CastTab } from "./castaways";
+import { StatPage, StatsHome, useScrollBack, type Go, type Page } from "./every-stat";
+import { PersonPage, TablePage, TwoPage } from "./every-stat-people";
+import { bookOf } from "./stats";
 
 const DIRECTIONS: Record<Direction, (p: EpisodeProps) => React.ReactNode> = { rundown: Rundown, scorecard: Scorecard, reel: Reel, remix: Remix };
 /** Stands in for the cast's own "goes by" name (season_cast.goes_by), which this copy of the season doesn't hold yet. */
@@ -81,8 +86,8 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
             without={asked === "missing" ? WIN : undefined}
             now={now}
             d={d && DIRECTIONS[d] ? d : "remix"}
-            start={{ tab: params.get("tab") === "cast" ? "cast" : "episodes", ep, who: params.get("who") }}
-            version={params.get("v") === "lines" ? "lines" : params.get("v") === "grid" ? "grid" : "both"}
+            start={{ tab: params.get("tab") === "cast" ? "cast" : "episodes", ep, who: params.get("who"), page: { k: (params.get("page") as Page["k"]) ?? "stats", id: params.get("id") ?? undefined, by: params.get("by") === "episode" ? "episode" : "totals", name: params.get("who") ?? undefined, b: params.get("b") ?? undefined, view: params.get("view") === "faces" ? "faces" : "stats" }, y: 0 }}
+            version={(["both", "grid", "lines"] as const).find((v) => v === params.get("v")) ?? "every"}
             by={params.get("by") === "totals" ? "totals" : "episode"}
             view={params.get("view") === "faces" ? "faces" : "stats"}
           />
@@ -92,13 +97,40 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
   );
 }
 
-function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, start, version, by, view }: { show: ShowData; lab: Lab; stats: SeasonStats; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; now: number; d: Direction; start: { tab: "episodes" | "cast"; ep: number; who: string | null }; version: "both" | "grid" | "lines"; by: "totals" | "episode"; view: "faces" | "stats" }) {
+/** Where you are in the lab, and how far down: what Back goes to. */
+interface At {
+  tab: "episodes" | "cast";
+  ep: number;
+  who: string | null;
+  page: Page;
+  y: number;
+}
+
+function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, start, version, by, view }: { show: ShowData; lab: Lab; stats: SeasonStats; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; now: number; d: Direction; start: At; version: "both" | "grid" | "lines" | "every"; by: "totals" | "episode"; view: "faces" | "stats" }) {
   const nav = useNav();
   const { fixes } = useFixes();
   const [at, setAt] = useState(start);
+  const [past, setPast] = useState<At[]>([]);
+  const [lately, setLately] = useState<string[]>([]);
+  const [moves, setMoves] = useState(0);
+  /** Somewhere new, over where you are now. */
+  const goTo = (next: Partial<At>) => {
+    setMoves((m) => m + 1);
+    setPast((p) => [...p, { ...at, y: scrollY }]);
+    setAt({ ...at, y: 0, ...next });
+  };
+  const goBack = () => {
+    const was = past.at(-1);
+    setMoves((m) => m + 1);
+    setPast((p) => p.slice(0, -1));
+    setAt(was ?? { ...at, tab: "cast", page: { k: "stats" }, y: 0 });
+  };
+  useScrollBack(at.y, String(moves));
   const sc = useQuery({ queryKey: ["episodes-lab-shapes", seasonId, couchId, at.ep], queryFn: () => scoreApi.shapes(seasonId, couchId, at.ep), staleTime: Infinity });
   // The record with every settled fix in it: every number on the page is worked out from this one.
   const settled = useMemo(() => applyFixes(record, fixes.filter((f) => f.landed && (f.out.length || f.in.length))), [record, fixes]);
+  const book = useMemo(() => bookOf(settled, stats.cast, lab.stage === "complete"), [settled, stats.cast, lab.stage]);
+  const see = (id: string) => setLately((l) => [id, ...l.filter((x) => x !== id)]);
   const ctx: Ctx | null = sc.data
     ? {
         seasonId,
@@ -109,34 +141,64 @@ function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, s
         sc: sc.data,
         game: settled.games[0],
         without,
+        statName: version === "every" ? (type) => book.statOf(type)?.label : undefined,
         call: (n) => lab.short[n] ?? n.split(" ")[0],
         go: (to) => {
-          setAt((o) => (to.tab === "cast" ? { ...o, tab: "cast", who: to.name } : { ...o, tab: "episodes", ep: to.ep }));
-          scrollTo(0, 0);
+          if (version !== "every") {
+            setAt((o) => (to.tab === "episodes" ? { ...o, tab: "episodes", ep: to.ep } : { ...o, tab: "cast", who: to.name ?? null }));
+            return scrollTo(0, 0);
+          }
+          if (to.tab === "stat") see(book.statOf(to.id)?.key ?? to.id);
+          goTo(to.tab === "episodes" ? { tab: "episodes", ep: to.ep } : to.tab === "stat" ? { tab: "cast", page: { k: "stat", id: book.statOf(to.id)?.key ?? to.id, by: "episode", name: to.name } } : { tab: "cast", page: { k: "person", name: to.name } });
         },
       }
     : null;
   const h = show.header!;
   const season = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
   const Direction = DIRECTIONS[d];
-  const back = { label: "Home", onClick: () => nav.back(paths.home) };
+  const was = past.at(-1);
+  const nameOf = (a: At) => (a.tab === "episodes" ? `Episode ${a.ep}` : a.page.k === "stat" ? (book.by.get(a.page.id ?? "")?.label ?? "Stats") : a.page.k === "person" ? (lab.short[a.page.name!] ?? "Back") : a.page.k === "two" ? `${lab.short[a.page.name!]} and ${lab.short[a.page.b!]}` : a.page.k === "table" ? "The table" : a.page.view === "faces" ? "Faces" : "Stats");
+  const home = { label: "Home", onClick: () => nav.back(paths.home) };
+  const back = was && at.tab === "episodes" ? { label: nameOf(was), onClick: goBack } : home;
+  const go: Go = {
+    to: (page) => {
+      if (page.k === "stat" && page.id) see(page.id);
+      goTo({ page });
+    },
+    patch: (page) => {
+      if (page.id && at.page.k === "stat") see(page.id);
+      setAt((o) => ({ ...o, page: { ...o.page, ...page } }));
+    },
+    back: goBack,
+    from: was ? nameOf(was) : "Stats",
+    lately,
+  };
+  const Pages = { stats: StatsHome, stat: StatPage, person: PersonPage, two: TwoPage, table: TablePage };
   return (
     <div data-episodes-lab={at.tab === "cast" ? version : d} data-ready={ctx ? "" : undefined}>
-      <main style={{ paddingBottom: d === "reel" && at.tab === "episodes" ? "66px" : "calc(150px + env(safe-area-inset-bottom, 0px))" }}>
+      <main style={{ paddingBottom: (d === "reel" && at.tab === "episodes") || (at.tab === "cast" && at.page.k === "table") ? "66px" : "calc(150px + env(safe-area-inset-bottom, 0px))" }}>
         {!ctx ? (
           <Held />
+        ) : at.tab === "cast" && version === "every" ? (
+          <>
+            {at.page.k === "stats" && <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={home} menu={null} />}
+            {(() => {
+              const View = Pages[at.page.k];
+              return <View key={`${at.page.k}:${moves}`} ctx={ctx} lab={lab} stats={stats} book={book} page={at.page} go={go} mark={markWords(lab.mark, show.latestAired ?? lab.mark, lab.show.total)} />;
+            })()}
+          </>
         ) : at.tab === "cast" ? (
           <>
             <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={back} menu={null} />
             <p className="type-row flex h-12 items-center border-b border-border px-4">{markWords(lab.mark, show.latestAired ?? lab.mark, lab.show.total)}</p>
-            <CastTab key={at.who ?? ""} ctx={ctx} lab={lab} stats={stats} version={version} view={view} at={at.who} by={by} />
+            <CastTab key={at.who ?? ""} ctx={ctx} lab={lab} stats={stats} version={version === "every" ? "both" : version} view={view} at={at.who} by={by} />
           </>
         ) : (
           <Direction ctx={ctx} lab={lab} ep={at.ep} turn={stats.turns.find((t) => t.from === at.ep)?.label ?? null} bar={<GlassBar title={season} back={back} />} onEpisode={(ep) => setAt((o) => ({ ...o, ep }))} />
         )}
       </main>
       {at.tab === "cast" && <LowerThird ep={at.ep} />}
-      <Tabs show={show} seasonId={seasonId} tab={at.tab} onTab={(tab) => (setAt((o) => ({ ...o, tab })), scrollTo(0, 0))} />
+      <Tabs show={show} seasonId={seasonId} tab={at.tab} onTab={(tab) => (setPast([]), setAt((o) => ({ ...o, tab, page: { k: "stats", view: o.page.view }, y: 0 })), scrollTo(0, 0))} />
       <span hidden>{now}</span>
     </div>
   );
