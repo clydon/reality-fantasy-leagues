@@ -43,6 +43,9 @@ const pad = (s, n) => String(s).padEnd(n);
   let [over, under, asked, games, named, right, unsaid] = [0, 0, 0, 0, 0, 0, 0];
   const byKind = {};
   const drift = {};
+  // Real minutes from one call to the next, and how many each game had.
+  const waits = [];
+  const counts = [];
   for (const e of EVENTS) {
     const s = await read(e, `https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${e}`);
     const plays = sport.timeline(s).filter((p) => p.final || !p.at || Date.parse(p.at) <= to);
@@ -83,6 +86,8 @@ ${sides[0].short} at ${sides[1].short} (${e})`);
       continue;
     }
     const prompts = promptsOf(input);
+    counts.push(prompts.length);
+    prompts.forEach((p, i) => i && waits.push((p.at - prompts[i - 1].at) / 60_000));
     const stored = storedGame(sport, s);
     const g = { ...stored, plays: keptPlays(plays) };
     if (!QUIET) console.log(`\n${sides[0].short} at ${sides[1].short} (${e})`);
@@ -132,6 +137,11 @@ ${sides[0].short} at ${sides[1].short} (${e})`);
     }
   }
   console.log(`\n${asked} prompts in ${games} games (${Object.entries(byKind).map(([k, n]) => `${k} ${n}`).join(", ")})`);
+  if (waits.length) {
+    const w = [...waits].sort((x, y) => x - y);
+    const q = (f) => w[Math.floor(f * (w.length - 1))].toFixed(1);
+    console.log(`a game: ${Math.min(...counts)} to ${Math.max(...counts)}, ${(asked / games).toFixed(1)} on average; real minutes between two: least ${q(0)}, one in ten under ${q(0.1)}, middle ${q(0.5)}, most ${q(1)}`);
+  }
   console.log(`lines: ${over} over, ${under} under`);
   for (const [k, d] of Object.entries(drift)) console.log(`  ${pad(k, 8)}${d.over} of ${d.n} over; line ${(d.line / d.n).toFixed(1)}, came to ${(d.got / d.n).toFixed(1)}`);
   console.log(`whose drive comes next: right ${right} of ${named}, not said ${unsaid}`);

@@ -12,9 +12,9 @@ import { windowOpenedAt } from "./window";
 // Make a game's (make-game.ts makeSpec): this only picks one. Pure, from the plays up to your moment: the same plays give the same
 // prompts, so someone live and someone an hour behind are asked the same things at the same points of the game. Football only so far.
 //
-// When: at a break (a score, a punt gone to a timeout, a turnover, a quarter's end, the half), never sooner than 5 minutes of game
-// clock after the last prompt or 10 real minutes after a call a person made. The last 5 minutes before the half ask nothing, so the
-// half itself always can; the two-minute warnings and the last 5 minutes of the game don't ask (what's left is over too soon).
+// When: at a break (a score, a punt gone to a timeout, a turnover, a quarter's end, the half), never sooner than 2 minutes of game
+// clock and 5 real ones after the last prompt, or 10 real minutes after a call a person made. The last 2 minutes before the half ask
+// nothing, so the half itself always can; the last 2 of the game don't either (what's left is over too soon).
 // What: something that starts now (the user: "something in the short term to watch for"): how the next drive ends, a player's yards or
 // both teams' points from here to the half or the end, in the next quarter at a quarter's break, in the 2nd half (and who wins it) at
 // the half. Whichever kind hasn't been asked for longest; never the same kind or the same person twice running.
@@ -79,8 +79,11 @@ export interface CallPrompt {
   person: string | null;
 }
 
-/** Game clock between two of the app's prompts (seconds), and real time after a call a person made. */
-export const PROMPT_GAP_S = 5 * 60;
+/** Between two of the app's prompts: game clock (seconds), and real time. About 12 a game (the user, 2026-12-21: "I think 12 per game is
+ *  good"): 10 to 16 in Sunday 2026-12-20's games, eleven real minutes apart in the middle (scripts/dev-test/call-prompts-replay.js). */
+export const PROMPT_GAP_S = 2 * 60;
+export const PROMPT_GAP_MS = 5 * 60_000;
+/** Real time after a call a person made. */
 export const AFTER_CALL_MS = 10 * 60_000;
 /** A prompt's call counts as the prompt's own (never a person's) when it asks the same thing this soon after. */
 const SAME_MS = 5 * 60_000;
@@ -186,7 +189,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
   const out: CallPrompt[] = [];
   const plays = o.plays.filter((p) => !p.final);
   const lines: Record<string, Stats> = {};
-  let lastAt: number | null = null;
+  let lastAt: { gone: number; at: number } | null = null;
   const used: { kind: PromptKind; person: string | null }[] = [];
   for (let i = 0; i < plays.length; i++) {
     const p = plays[i];
@@ -198,7 +201,8 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     const left = between ? 0 : clockS(p.clock);
     if (left == null) continue;
     const gone = (p.period - 1) * QUARTER_S + (QUARTER_S - left);
-    if (lastAt != null && gone - lastAt < PROMPT_GAP_S) continue;
+    // The half always asks its own, however lately the last one was.
+    if (lastAt && kind !== "half" && (gone - lastAt.gone < PROMPT_GAP_S || at - lastAt.at < PROMPT_GAP_MS)) continue;
     // The half's own question keeps its place, and the end of a game has nothing left worth calling.
     if ((p.period === 2 && !between && left < PROMPT_GAP_S) || (p.period === 4 && left < PROMPT_GAP_S)) continue;
     // A call someone made: 10 minutes to itself. One made from a prompt is that prompt's, not a person's.
@@ -211,7 +215,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if (!made) continue;
     out.push({ ...made, text: makeWords(o.league, made.make).sentence, id: p.id, at, until: at + LIFE_MS[kind] });
     used.push({ kind: made.kind, person: made.person });
-    lastAt = gone;
+    lastAt = { gone, at };
   }
   return out;
 }

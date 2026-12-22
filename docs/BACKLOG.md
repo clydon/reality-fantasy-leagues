@@ -63,6 +63,16 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
+slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
+https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
+PROMPT_GAP_MS).
+- **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
+  dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
+- **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
+  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
+
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
 the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path

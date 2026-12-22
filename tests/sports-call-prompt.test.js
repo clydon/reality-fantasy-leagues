@@ -32,13 +32,16 @@ const clock = (p) => {
   return (p.period - 1) * 900 + 900 - (/^end/.test(p.kind) ? 0 : m * 60 + s);
 };
 
-test("only at a break, 5 minutes of game clock apart, and none in the last 5 of a half", () => {
+test("only at a break, 2 minutes of game clock and 5 real ones apart, none in the last 2 of a half, and the half always asks", () => {
   for (const g of games) {
     const out = P.promptsOf(g);
-    assert.ok(out.length >= 3 && out.length <= 9, `an occasional call: ${out.length} in a game`);
+    assert.ok(out.length >= 3 && out.length <= 17, `about a dozen in a whole game: ${out.length}`);
     const from = out.map((x) => g.plays.find((p) => p.id === x.id));
-    for (let i = 1; i < from.length; i++) assert.ok(clock(from[i]) - clock(from[i - 1]) >= P.PROMPT_GAP_S, "5 minutes apart");
-    for (const p of from) if (p.period % 2 === 0 && !/^end/.test(p.kind)) assert.ok(p.period * 900 - clock(p) >= 300, "the half keeps its place; a game's end asks nothing");
+    for (let i = 1; i < from.length; i++) if (from[i].kind !== "end-of-half") {
+      assert.ok(clock(from[i]) - clock(from[i - 1]) >= P.PROMPT_GAP_S, "2 minutes of game clock apart");
+      assert.ok(Date.parse(from[i].at) - Date.parse(from[i - 1].at) >= P.PROMPT_GAP_MS, "5 real minutes apart");
+    }
+    for (const p of from) if (p.period % 2 === 0 && !/^end/.test(p.kind)) assert.ok(p.period * 900 - clock(p) >= P.PROMPT_GAP_S, "the half keeps its place; a game's end asks nothing");
   }
 });
 
