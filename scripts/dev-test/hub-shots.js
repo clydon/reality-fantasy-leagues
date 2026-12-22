@@ -71,7 +71,7 @@ async function beside(browser, a, b, out) {
         console.log(moved.length ? (bad++, `  MOVED when the couch's read landed: ${moved.join(", ")}`) : "  nothing moved when the couch's read landed");
       }
       if (v !== "open") {
-        await page.locator(`[data-tile][aria-label*="${v}" i]`).first().evaluate((e) => e.click());
+        await page.locator(`[data-tile][aria-label*="${v}" i]`).first().evaluate((e) => e.getAttribute("aria-pressed") !== "true" && e.click()); // (lit already, a tap would go in)
         await page.waitForTimeout(700);
       }
       if (!has("cold")) await page.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});

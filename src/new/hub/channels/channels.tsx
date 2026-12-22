@@ -249,7 +249,7 @@ function Says({ c, enter }: { c: Channel; enter: () => void }) {
         </b>
         <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
       </Enter>
-      {(c.under || held) && <span className="mt-0.5 block min-h-[21px] text-row text-white/85">{c.under}</span>}
+      {(c.under || held) && <span className="mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
     </>
   );
 }
@@ -326,7 +326,7 @@ function Where({ h, c, open }: { h: Hub; c: Channel; open: () => void }) {
               <span className="type-num ch-ep w-0">&#8203;</span>
             ) : (
               <span className="text-white/80">
-                Ep <span className="type-num ch-ep text-white">{s.ep}</span>
+                {w.ep} <span className="type-num ch-ep text-white">{s.ep}</span>
               </span>
             )}
           </span>

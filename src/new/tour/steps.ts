@@ -50,9 +50,19 @@ export interface TourContext {
   moves: boolean;
   /** A show on your shelf turns over to your games (it has the corner). */
   flip: boolean;
+  /** Their Home is Channels (hub/channels/): the same steps in its words, on its parts. */
+  channels?: boolean;
 }
 
-export function tourSteps({ solo, reminders, show, replay, sealed = null, moves, flip }: TourContext): TourStep[] {
+/** What Channels says and lights where today's Home's words or parts aren't its own. */
+const ON_CHANNELS: Partial<Record<TourStep["id"], Partial<TourStep>>> = {
+  home: { line: "One show at a time, and the first thing it needs from you.", targets: ["[data-says]", "[data-act]"] },
+  shows: { line: "Slide the posters, or tap one, to change the show.", optional: false },
+  more: { title: "More", line: "The TV guide, Couch points and every stat, when you want them." },
+  guide: { title: "TV guide" },
+};
+
+export function tourSteps({ solo, reminders, show, replay, sealed = null, moves, flip, channels = false }: TourContext): TourStep[] {
   const steps: TourStep[] = [
     { id: "welcome", title: "Welcome", line: "Watch with your people. Make any show a game.", targets: [] },
     { id: "home", title: "Your Home", line: "What needs you is always up top.", targets: ["[data-status]", "[data-upnext]"], union: true },
@@ -63,8 +73,8 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
     { id: "more", part: "down", optional: true, title: "More on the couch", line: "Rankings, every game and the numbers, when you want them.", targets: ["[data-more-couch]"] },
     // Back up top, hands on: the line goes to the moves you need to make, for real (the tour waits: tour/back.tsx).
     moves
-      ? { id: "moves", title: "Your moves", line: "Tap the white plate: it takes you straight to your move.", targets: ['[data-status="moves"]'], act: { kind: "moves", label: "Tap it", skip: "Skip this step" } }
-      : { id: "moves", title: "Your moves", line: "When something needs you, it shows up here, one tap away.", targets: ["[data-status]", "[data-upnext]"] },
+      ? { id: "moves", title: "Your moves", line: channels ? "Tap the yellow bar: it takes you straight to your move." : "Tap the white plate: it takes you straight to your move.", targets: ['[data-status="moves"]'], act: { kind: "moves", label: "Tap it", skip: "Skip this step" } }
+      : { id: "moves", title: "Your moves", line: "When something needs you, it shows up here, one tap away.", targets: channels ? ["[data-act]", "[data-says]"] : ["[data-status]", "[data-upnext]"] },
     // Practice saves nothing; what it adds sits on Home for the tour, tagged Practice, then goes (the user, 2026-11-01).
     {
       id: "add",
@@ -126,7 +136,7 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
       targets: [],
     },
   ];
-  return steps;
+  return channels ? steps.map((s) => ({ ...s, ...ON_CHANNELS[s.id] })) : steps;
 }
 
 /** Each step's number, beats of one part sharing theirs, and how many there are. */

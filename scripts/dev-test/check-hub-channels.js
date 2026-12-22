@@ -1,0 +1,386 @@
+// Dev-only: every way in, out and back of Channels, the hub (docs/PLAN-hub.md slice 1), on a phone at 390, on the world hub-i-world.js has
+// up at stage A3 (alex: two moves due, one of theirs behind; casey only watches).
+//   BASE=http://localhost:3035 node scripts/dev-test/check-hub-channels.js [--only=<words of a part>] [--shots=<dir>]
+//
+//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
+//   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
+//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
+//                 and that nothing but transforms and opacity moved
+//   twice         a double tap on the row or the bar does one thing
+//   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
+//   where         everyone on it, and someone opened from there
+//   afresh        put away for half an hour, it opens on what can't wait
+//   tour          ?tour=1 plays through, each step lighting something of Channels'
+//   no couch      someone on none: their shows, how to start one, and nothing of a couch's
+//   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
+// Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
+// it changes. Exit 1 on a failure.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { open, BASE } = require("./browser");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+const WORLD = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "hub-i", "world.json"), "utf8"));
+const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "hub-i", "clock.json"), "utf8"));
+const SHOTS = arg("shots", "");
+const url = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local database only");
+if (WORLD.stage !== "A3") throw new Error("needs hub-i-world.js up --stage=A3");
+const pool = new Pool({ connectionString: url });
+const q = (sql, v) => pool.query(sql, v).then((r) => r.rows);
+
+let failed = 0;
+const check = (ok, what, got) => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || got === undefined ? "" : `  (${JSON.stringify(got)})`}`);
+  if (!ok) failed++;
+};
+const shot = async (page, name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }));
+
+async function phone(who, o = {}) {
+  const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, ...o });
+  await b.page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
+  b.page.on("pageerror", (e) => check(false, "no page error", String(e).slice(0, 200)));
+  return b;
+}
+const home = async (page, q = "") => {
+  await page.goto(`${BASE}/home${q}`, { waitUntil: "load", timeout: 180000 });
+  await page.locator("[data-channels]").waitFor({ timeout: 60000 });
+};
+const channel = (page) => page.locator("[data-channel]").getAttribute("data-channel");
+const order = (page) => page.locator("[data-tile]").evaluateAll((es) => es.map((e) => e.dataset.tile));
+const sheet = (page) => page.locator("[role=dialog][data-open]").first();
+const shut = async (page) => {
+  await page.keyboard.press("Escape");
+  await page.locator("[role=dialog][data-open]").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(300);
+};
+const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
+
+const PARTS = {
+  kept: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      await page.route(/\/api\/(screen|couches|me|sports|seasons)/, async (r) => {
+        if (r.request().method() === "GET") await new Promise((f) => setTimeout(f, 3000));
+        await r.continue().catch(() => {});
+      });
+      const t = Date.now();
+      await page.goto(`${BASE}/home`, { waitUntil: "commit" });
+      await page.locator("[data-channels]").waitFor({ timeout: 2900 }).catch(() => {});
+      const there = Date.now() - t;
+      check(there < 2900 && (await page.locator("[data-channels]").count()) === 1, `the page from the phone, every read 3 s away (${there} ms on this server)`);
+      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-where],[data-act],[data-living],[data-row]")].map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 30), Math.round(e.getBoundingClientRect().top * 2) / 2])));
+      const before = await places();
+      await shot(page, "kept");
+      await page.waitForTimeout(5500);
+      const after = await places();
+      check(Object.keys(before).length > 3 && JSON.stringify(before) === JSON.stringify(after), "and nothing in the first view moves, or says another thing, when the server answers", { before, after });
+    } finally {
+      await close();
+    }
+  },
+
+  row: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForTimeout(1200);
+      const was = await order(page);
+      check((await channel(page)) === ids.survivor && was[0] === ids.survivor, "it opens on the soonest move due");
+      check((await page.locator("[data-act]").evaluate((e) => getComputedStyle(e.firstElementChild).backgroundColor)) !== "" && (await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgb(255, 255, 255)", "the bar has the yellow, so Games' count is white");
+      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await page.waitForTimeout(700);
+      check((await channel(page)) === ids["the-traitors"], "a tap on another poster tunes to it");
+      check((await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) !== "rgb(255, 255, 255)", "nothing's due here: Games' count is the yellow");
+      check(JSON.stringify(await order(page)) === JSON.stringify(was), "the row holds its order");
+      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await page.waitForURL(/\/show\//, { timeout: 60000 });
+      check(page.url().includes(ids["the-traitors"]), "a second tap on the lit poster goes in");
+      const fold = page.locator(".nd-showbar").first();
+      await fold.waitFor({ timeout: 60000 });
+      await page.waitForTimeout(3500);
+      await page.locator(".nd-showbar button, .nd-showbar a").first().tap();
+      await page.waitForURL(/\/home/, { timeout: 30000 });
+      await page.locator("[data-channels]").waitFor();
+      await page.waitForTimeout(900);
+      check((await channel(page)) === ids["the-traitors"], "back from the show: the channel it was left by");
+      check(JSON.stringify(await order(page)) === JSON.stringify(was), "and the row as it was");
+      await shot(page, "back");
+      await page.locator("[data-enter]").first().click({ position: { x: 190, y: 150 } });
+      await page.waitForURL(/\/show\//, { timeout: 60000 });
+      check(true, "the picture goes in too");
+      await page.waitForTimeout(2500);
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      check((await channel(page)) === ids["the-traitors"], "the phone's own back: the same channel");
+    } finally {
+      await close();
+    }
+  },
+
+  thumb: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1000);
+      const cdp = await page.context().newCDPSession(page);
+      const box = await page.locator("[data-row]").boundingBox();
+      await page.evaluate(() => {
+        const w = window;
+        w.__seen = [];
+        w.__frames = [];
+        w.__bad = new Set();
+        w.__shift = 0;
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.__shift += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
+        new MutationObserver(() => {
+          const c = document.querySelector("[data-channel]")?.dataset.channel;
+          if (c && w.__seen.at(-1) !== c) w.__seen.push(c);
+          for (const a of document.getAnimations()) for (const k of a.effect?.getKeyframes?.() ?? []) for (const p of Object.keys(k)) if (!["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(p)) w.__bad.add(p);
+        }).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
+      });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
+      const slide = async (from, to) => {
+        const y = box.y + 60;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
+        const n = 40;
+        for (let k = 1; k <= n; k++) {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + ((to - from) * k) / n, y }] });
+          await new Promise((f) => setTimeout(f, 14));
+        }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      };
+      await cdp.send("Tracing.start", { categories: "devtools.timeline,disabled-by-default-devtools.timeline.frame", transferMode: "ReportEvents" });
+      const events = [];
+      cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
+      for (let r = 0; r < 2; r++) {
+        await slide(370, 60);
+        await page.waitForTimeout(400);
+        await slide(60, 370);
+        await page.waitForTimeout(400);
+      }
+      const done = new Promise((f) => cdp.once("Tracing.tracingComplete", f));
+      await cdp.send("Tracing.end");
+      await done;
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const seen = await page.evaluate(() => ({ seen: window.__seen, bad: [...window.__bad], shift: window.__shift }));
+      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in two slides there and back)`, seen.seen);
+      check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
+      check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
+      const long = events.filter((e) => e.name === "RunTask" && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
+      const dropped = events.filter((e) => e.name === "DroppedFrame").length;
+      const drawn = events.filter((e) => e.name === "DrawFrame").length;
+      const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
+      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${drawn} frames drawn, ${dropped} dropped; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms in all${process.env.NODE_ENV === "production" ? "" : " (a dev build: React's own checks are in this)"}`);
+    } finally {
+      await close();
+    }
+  },
+
+  twice: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForTimeout(1200);
+      const far = page.locator(`[data-tile="${ids["below-deck"]}"]`);
+      const b = await far.boundingBox();
+      await page.touchscreen.tap(b.x + 30, b.y + 40);
+      await page.touchscreen.tap(b.x + 30, b.y + 40);
+      await page.waitForTimeout(900);
+      check(/\/home/.test(page.url()) && (await channel(page)) === ids["below-deck"], "a double tap on a poster tunes to it, and doesn't go in", page.url());
+    } finally {
+      await close();
+    }
+  },
+
+  addresses: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      for (const [ask, says] of [["?start=1", /games/i], ["?page=break", /games/i]]) {
+        await home(page, ask);
+        await sheet(page).waitFor({ timeout: 20000 });
+        await page.waitForURL(/\/home$/, { timeout: 8000 }).catch(() => {});
+        check(says.test(await sheet(page).innerText()) && !/start=1|page=break/.test(page.url()), `${ask} opens Games, and the address is Home's again`, page.url());
+      }
+      for (const [ask, sel] of [["?page=guide", "text=/TV guide/i"], ["?page=rankings", '[data-couch-page="rankings"]']]) {
+        await home(page, ask);
+        check(await page.locator(sel).first().waitFor({ timeout: 15000 }).then(() => true, () => false), `${ask} opens its page`);
+      }
+      await home(page);
+      await page.waitForTimeout(800);
+      await page.locator('[data-way="guide"]').tap();
+      await page.waitForTimeout(700);
+      check(/page=guide/.test(page.url()), "More's TV guide opens it");
+      await page.goBack();
+      await page.waitForTimeout(500);
+      check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
+      await page.evaluate(() => scrollTo(0, 0));
+      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["your picture", '[data-tour="you"]'], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
+        await page.locator(sel).first().tap();
+        check(await sheet(page).waitFor({ timeout: 10000 }).then(() => true, () => false), `${what} opens`);
+        if (what === "your picture") check(/settings/i.test(await sheet(page).innerText()), "with Your settings on it (the gear's place)");
+        await shut(page);
+      }
+    } finally {
+      await close();
+    }
+  },
+
+  where: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForTimeout(1000);
+      await page.locator("[data-where]").tap();
+      await sheet(page).waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, "where");
+      check((await page.locator("[data-who-row]").count()) === 3, "a tap on where everyone is: all of them");
+      await page.locator("[data-who-row]").last().tap();
+      await page.waitForTimeout(900);
+      check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
+      await shot(page, "person");
+      await shut(page);
+      await page.locator("[data-show-row]").nth(1).scrollIntoViewIfNeeded();
+      await page.locator("[data-show-row]").nth(1).tap();
+      check(await page.locator("[data-who-row]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "and from Where everyone is, under the fold");
+    } finally {
+      await close();
+    }
+  },
+
+  afresh: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForTimeout(900);
+      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await page.waitForTimeout(600);
+      const put = (state, min) => page.evaluate(([s, m]) => {
+        const at = Date.now() + m * 60_000;
+        Date.now = () => at;
+        Object.defineProperty(document, "visibilityState", { value: s, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, [state, min]);
+      await put("hidden", 0);
+      await put("visible", 5);
+      await page.waitForTimeout(400);
+      check((await channel(page)) === ids["the-traitors"], "five minutes away: the channel it was on");
+      await put("hidden", 0);
+      await put("visible", 30);
+      await page.waitForTimeout(700);
+      check((await channel(page)) === ids.survivor, "half an hour away: what can't wait");
+    } finally {
+      await close();
+    }
+  },
+
+  tour: async () => {
+    const { page, close } = await phone("alex", { tour: true });
+    try {
+      await home(page, "?tour=1");
+      await page.locator("[data-tour-go]").waitFor({ timeout: 30000 });
+      await page.locator("[data-tour-go]").click();
+      const said = [];
+      for (let k = 0; k < 16; k++) {
+        await page.waitForTimeout(1500);
+        const at = await page.locator("[role=dialog][data-tour]").first().getAttribute("data-tour").catch(() => null);
+        if (!at || said.some((x) => x[0] === at)) break;
+        // (The page rides to it first.)
+        await page.locator('[role=dialog][data-tour-lit="on"]').waitFor({ timeout: at === "done" ? 100 : 5000 }).catch(() => {});
+        const lit = await page.locator("[role=dialog][data-tour]").first().getAttribute("data-tour-lit");
+        said.push([at, lit]);
+        await shot(page, `tour-${k}-${at}`);
+        if (at === "done") break;
+        // (A step with something to tap is passed by, the practices being check-new-tour.js's.)
+        await page.locator("[data-tour-skip-step], [data-tour-next]").first().click();
+      }
+      const steps = said.map((x) => x[0]);
+      check(["home", "shows", "more", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
+      check(said.filter(([s]) => s !== "done").every(([, lit]) => lit === "on"), "each step lighting something of Channels'", said);
+    } finally {
+      await close();
+      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
+    }
+  },
+
+  "no couch": async () => {
+    const casey = WORLD.users.casey;
+    const rows = await q("DELETE FROM couch_members WHERE user_id = $1 RETURNING *", [casey]);
+    try {
+      const { page, close } = await phone("casey");
+      try {
+        await home(page);
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await page.waitForTimeout(1200);
+        await shot(page, "no-couch");
+        check((await page.locator('[data-where="solo"]').count()) === 1, "on their own: the season itself, no faces");
+        check((await page.locator("[data-hub-couch]").count()) === 0 && (await page.locator("[data-feed-list]").count()) === 0, "nothing of a couch's");
+        check((await page.locator("[data-solo-start-couch]").count()) >= 1, "how to start one, under it");
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "no-couch-whole.png"), fullPage: true });
+      } finally {
+        await close();
+      }
+    } finally {
+      for (const r of rows) await q("INSERT INTO couch_members (couch_id, user_id, role, joined_at, via) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", [r.couch_id, r.user_id, r.role, r.joined_at, r.via]);
+    }
+  },
+
+  "the switch": async () => {
+    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [WORLD.users.alex]);
+    const { page, close } = await phone("alex");
+    try {
+      await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
+      await page.locator("[data-upnext]").waitFor({ timeout: 60000 });
+      check((await page.locator("[data-channels]").count()) === 0 && (await page.locator('[data-hub="focus"], [data-hub="grow"]').count()) === 1, "off for everybody: today's Home");
+      await page.goto(`${BASE}/settings`, { waitUntil: "load", timeout: 180000 });
+      const row = page.locator('[data-setting="hub"]');
+      await row.waitFor({ timeout: 60000 });
+      await row.scrollIntoViewIfNeeded();
+      check((await row.getAttribute("aria-checked")) === "false", "its row in Settings, Appearance: off");
+      await row.tap();
+      await page.waitForTimeout(900);
+      await shot(page, "settings");
+      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "on, and kept on the account");
+      const seen = [];
+      await page.exposeFunction("__saw", (x) => seen.push(x));
+      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-gear]") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
+      await home(page);
+      await page.waitForTimeout(1500);
+      check(!seen.includes("today") && !seen.includes("both"), "Home is Channels from the first paint", [...new Set(seen)]);
+      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await row.waitFor();
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await row.tap();
+      // (A tap within a third of a second of an answer landing is let go: kept-reads.tsx onTap. Nobody's that quick.)
+      await page.getByRole("button", { name: "Undo" }).waitFor();
+      await page.waitForTimeout(500);
+      await page.getByRole("button", { name: "Undo" }).tap();
+      await page.waitForTimeout(300);
+      const at = [];
+      for (let k = 0; k < 8; k++) at.push(await row.getAttribute("aria-checked")), await page.waitForTimeout(500);
+      check(at.at(-1) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back", at);
+    } finally {
+      await close();
+      await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [WORLD.users.alex]);
+    }
+  },
+};
+
+(async () => {
+  await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users)]);
+  for (const [name, run] of Object.entries(PARTS)) {
+    if (!name.includes(arg("only", ""))) continue;
+    console.log(`-- ${name}`);
+    await run().catch((e) => check(false, `${name} ran`, String(e).slice(0, 400)));
+  }
+  await pool.end();
+  process.exit(failed ? 1 : 0);
+})();

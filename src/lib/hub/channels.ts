@@ -36,8 +36,9 @@ export interface Watch {
   /** "Survivor", and with its season "Survivor 51". */
   name: string;
   full: string;
-  /** What the show calls an episode. */
+  /** What the show calls an episode, and that short ("Ep"). */
   word: string;
+  ep: string;
   /** Its wide picture (never a poster in its place), and where across it the middle of what matters is (0 to 1); its poster. */
   art: { src: string; x: number } | null;
   poster: string | null;
@@ -92,7 +93,8 @@ export interface Now {
 export type Act = { title: string; line: string; href: string; due: boolean } & (
   /** `at`: when it locks. */
   | { kind: "move"; soon: boolean; at: number | null }
-  | { kind: "reveal" | "final" | "draft" | "game" }
+  /** `end`: a season I played has just finished. */
+  | { kind: "reveal" | "final" | "draft" | "game" | "end" }
   | { kind: "join" | "start"; faces: Person[] }
   /** `n`: the one to watch. */
   | { kind: "watch"; faces: Person[]; n: number }
@@ -160,6 +162,7 @@ type Raw = Home["shows"][number] | Home["couchShows"][number];
 
 function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Record<string, number> }[], now: number): Watch {
   const name = plainName(raw.show.name);
+  const words = showWords(raw.show.terms);
   const out = raw.latestAired;
   // Everything as it comes (no spoiler protection): up to the last one out.
   const mine = home ? (home.seenThrough ?? out) : null;
@@ -177,7 +180,8 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
     id: raw.seasonId,
     name,
     full: `${name}${raw.seasonNumber ? ` ${raw.seasonNumber}` : ""}`,
-    word: showWords(raw.show.terms).episode,
+    word: words.episode,
+    ep: words.ep.length > 1 ? words.ep : words.episode,
     art: wide.src ? { src: wide.src, x: seen ? seen.left + seen.width / 2 : 0.5 } : null,
     poster: splitFrame(raw.show.artUrl).src,
     yours: !!home,
@@ -317,6 +321,8 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   };
 }
 
+/** "5 episodes", in the show's own word. */
+const eps = (w: Watch, n: number) => `${n} ${w.word.toLowerCase()}${n === 1 ? "" : "s"}`;
 const cardOf = (m: Move, w: Watch) => moveCard(m, w.id, false, false, w.word);
 
 interface Ctx {
@@ -339,11 +345,12 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const ep = (n: number) => `${w.word} ${n}`;
   const moves = x.due.filter((y) => y.w.id === w.id).map((y) => y.m);
   const others = w.who.filter((y) => !y.p.you);
-  if (!w.yours) return { kind: "start", due: false, title: "Start it", faces: others.map((y) => y.p), line: w.out === 0 ? "Before it begins" : w.out === w.total && w.over ? `All ${w.total} are out` : `${w.out} ${w.out === 1 ? "is" : "are"} out`, href: paths.show(w.id) };
+  if (!w.yours) return { kind: "start", due: false, title: "Start it", faces: others.map((y) => y.p), line: w.out === 0 ? "Before it begins" : w.out === w.total && w.over ? `All ${eps(w, w.total)} are out` : `${eps(w, w.out)} out`, href: paths.show(w.id) };
   const m = moves[0];
   const at = time(m?.deadline);
   const reveal = w.home?.results?.reveal;
-  if (reveal && !(at != null && !m.late && at - now < 12 * HOUR)) {
+  // Never the one that's on this minute: it's being watched.
+  if (reveal && !(liveFor(w) && reveal.episode === w.next!.n) && !(at != null && !m.late && at - now < 12 * HOUR)) {
     const then = moves.length ? `, then ${moves.length} ${moves.length === 1 ? "move" : "moves"}` : "";
     return { kind: "reveal", due: true, title: `Reveal ${ep(reveal.episode)}`, line: `${reveal.stage === "early" ? "Early results are in" : "The results are in"}${then}`, href: paths.reveal(w.id, reveal.episode) };
   }
@@ -362,6 +369,10 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (w.left > 0) {
     const n = firstOf(w);
     return { kind: "watch", due: false, title: `Watch ${ep(n)}`, line: seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
+  }
+  if (justOver(w, now)) {
+    const g = x.games.find((y) => y.seasonId === w.id && y.ended);
+    return { kind: "end", due: false, title: "See how it ended", line: g?.line ? g.line.replace(/ · /g, ", ") : ownName(w.games[0]), href: paths.gamePage(w.id, g?.leagueId ?? w.games[0].leagueId) };
   }
   const draft = w.games.find((g) => g.draftSoon && !g.draftSoon.waits);
   if (draft?.draftSoon) {
@@ -393,7 +404,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     w.out === 0 ? (near != null ? startsIn(near, now)[0] : "Not out yet")
     : w.old && w.left > 0 && w.mine ? `${w.mine} down, ${w.left} to go`
     : w.left === 1 ? outSince(w.outAt, now)
-    : w.left > 1 ? (w.mine === 0 ? `${w.left} out, all to come` : `${w.left} to catch up on`)
+    : w.left > 1 ? (w.mine === 0 ? `${eps(w, w.left)} out` : `${eps(w, w.left)} to catch up on`)
     : w.over ? "You finished it"
     : "You’re up to date";
   // How my game on it ended ("You won Lineup League"), once the couch's read has it.
@@ -411,7 +422,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : live ? (w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
     : w.old && w.left > 0 ? `From ${w.year}, any night is its night`
     : w.out === 0 ? nextLine
-    : w.over && w.left === 0 ? (w.finishedAt ? `${cap(finishedWords(w.finishedAt, now))}, all ${w.total}` : null)
+    : w.over && w.left === 0 ? (w.finishedAt ? `${cap(finishedWords(w.finishedAt, now))}, all ${eps(w, w.total)}` : null)
     : act && act.kind !== "start" && act.kind !== "game" ? place
     : null;
   let pace: string | null = null;
@@ -420,7 +431,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const tag =
     starter ? `${starter.p.name} started`
     : live ? "On now"
-    : w.left > 0 ? (w.old ? `Ep ${w.mine! + 1} next` : w.left === 1 ? `Ep ${w.out} out` : `${w.left} to watch`)
+    : w.left > 0 ? (w.old ? `${w.ep} ${w.mine! + 1} next` : w.left === 1 ? `${w.ep} ${w.out} out` : `${w.left} to watch`)
     : near != null ? (tonight ? (new Date(near).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
     : w.over ? "Finished"
     : w.out ? "Up to date"
